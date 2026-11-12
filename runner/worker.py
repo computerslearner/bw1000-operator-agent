@@ -37,6 +37,8 @@ def run(request_path):
         torch.set_num_threads(1)
         torch.set_num_interop_threads(1)
         rows, policy = load_task()
+        if hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt", ROOT / "env/activate.sh"]) != request["environment_id"]:
+            raise RuntimeError("environment changed after submission")
         if hash_files([p for p in TASK_DIR.iterdir() if p.is_file()]) != request["task_hash"]:
             raise ValueError("task changed after submission")
         source = Path(request["source"]).resolve()
@@ -95,6 +97,8 @@ def run(request_path):
         stage = result["stage"]
         status = {"compile": "compile_failed", "timing": "timing_failed"}.get(stage, "platform_error")
         result.update(status=status, error=repr(exc))
+        if stage in ("compile", "correctness", "timing"):
+            result[stage].update(status="failed", seconds=time.perf_counter() - started)
         traceback.print_exc()
         save(result_path, result)
         return 1

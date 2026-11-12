@@ -44,7 +44,7 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
     environment_id = hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt",
                                  ROOT / "env/activate.sh"])
     request = {"source": str(snapshot), "source_hash": source_hash, "task_hash": task_hash,
-               "plan": plan, "check_only": bool(check_only)}
+               "plan": plan, "check_only": bool(check_only), "environment_id": environment_id}
     (directory / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     before = device_snapshot()
     process = run_command([sys.executable, "-m", "runner.worker", str(directory / "request.json")],
@@ -66,7 +66,9 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
               "task_id": TASK_ID, "task_hash": task_hash,
               "candidate_id": hashlib.sha256(identity).hexdigest()[:16],
               "source_path": str(source), "source_hash": source_hash, "plan": plan,
-              "environment_id": environment_id, "is_fixture": fixture, **result,
+              "environment_id": environment_id,
+              "runner_hash": hash_files(list((ROOT / "runner").glob("*.py"))),
+              "is_fixture": fixture, **result,
               "process": process, "device_before": before, "device_after": after,
               "profile": {"status": "not_collected", "reason": "separate diagnostic invocation"},
               "formal_performance_eligible": False,
