@@ -40,3 +40,26 @@ def check_result(a, b, old_a, old_b, y, expected, *, rtol, atol):
                                max_abs_error=max_abs)
     return {"status": "passed", "max_abs_error": max_abs,
             "max_relative_error_on_nonzero_reference": max_relative}
+
+
+def run_cases(kernels, rows, policy, *, device="cuda", synchronize=None):
+    from tasks.add_relu_fp32_v1.reference import make_inputs, reference, validate_inputs
+    synchronize = synchronize or torch.cuda.synchronize
+    results = []
+    with torch.inference_mode():
+        for case in rows:
+            a, b = make_inputs(case["N"], case["seed"], device=device,
+                               pattern=case["pattern"])
+            validate_inputs(a, b)
+            old_a, old_b = a.clone(), b.clone()
+            expected = reference(old_a, old_b)
+            y = torch.full_like(a, float("nan"))
+            kernels[case["N"]](a, b, y)
+            synchronize()
+            try:
+                result = check_result(a, b, old_a, old_b, y, expected,
+                                      rtol=policy["rtol"], atol=policy["atol"])
+            except CorrectnessError as exc:
+                result = {"status": "failed", "reason": exc.reason, **exc.details}
+            results.append({**case, **result})
+    return results
