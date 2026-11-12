@@ -1,6 +1,16 @@
-"""Development-only evaluation entry points for reviewed local candidates."""
-from pathlib import Path
-from runner.contract import ROOT
+"""Development CLI for reviewed local candidates; not an untrusted-code sandbox."""
+import argparse
+import hashlib
+import json
+import sys
+import time
+import uuid
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from runner.contract import ROOT, TASK_DIR, TASK_ID, hash_files, load_task, positive_integer
+from runner.environment import child_environment, device_snapshot
+from runner.process import run_command
 
 
 def validate_candidate(source, *, fixture=False):
@@ -11,3 +21,82 @@ def validate_candidate(source, *, fixture=False):
     if not path.is_file() or path.suffix != ".py" or path.stat().st_size > 131072:
         raise ValueError("candidate must be a Python source file of at most 128 KiB")
     return path
+
+
+def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False):
+    source = validate_candidate(source, fixture=fixture)
+    positive_integer(block, "block")
+    positive_integer(threads, "threads")
+    if block > 65536 or threads > 1024:
+        raise ValueError("plan exceeds this development runner's limits")
+    rows, policy = load_task()
+    started = time.perf_counter()
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    run_id = now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
+    directory = ROOT / "reports/evaluations" / run_id
+    directory.mkdir(parents=True)
+    data = source.read_bytes()
+    snapshot = directory / "candidate.py"
+    snapshot.write_bytes(data)
+    source_hash = hashlib.sha256(data).hexdigest()
+    plan = {"block": block, "threads": threads}
+    task_hash = hash_files([p for p in TASK_DIR.iterdir() if p.is_file()])
+    environment_id = hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt",
+                                 ROOT / "env/activate.sh"])
+    request = {"source": str(snapshot), "source_hash": source_hash, "task_hash": task_hash,
+               "plan": plan, "check_only": bool(check_only)}
+    (directory / "request.json").write_text(json.dumps(request, indent=2) + "\n")
+    before = device_snapshot()
+    process = run_command([sys.executable, "-m", "runner.worker", str(directory / "request.json")],
+                          directory / "worker.log", timeout_seconds=policy["worker_timeout_seconds"],
+                          output_limit_bytes=policy["output_limit_bytes"], env=child_environment())
+    after = device_snapshot()
+    worker_path = directory / "worker_result.json"
+    result = json.loads(worker_path.read_text()) if worker_path.exists() else {
+        "status": "platform_error", "stage": "startup", "error": "worker produced no report",
+        "compile": {"status": "not_run"}, "correctness": {"status": "not_run"},
+        "timing": {"status": "not_run"}}
+    if process["status"] in ("timed_out", "output_limit", "log_error"):
+        result["status"] = process["status"]
+    elif result["status"] == "running" or (result["status"] == "passed" and process["returncode"] != 0):
+        result["status"] = "platform_error"
+    identity = json.dumps({"source": source_hash, "plan": plan, "task": task_hash,
+                           "environment": environment_id}, sort_keys=True).encode()
+    report = {"schema_version": "1.0", "run_id": run_id, "created_at": now.isoformat(),
+              "task_id": TASK_ID, "task_hash": task_hash,
+              "candidate_id": hashlib.sha256(identity).hexdigest()[:16],
+              "source_path": str(source), "source_hash": source_hash, "plan": plan,
+              "environment_id": environment_id, "is_fixture": fixture, **result,
+              "process": process, "device_before": before, "device_after": after,
+              "profile": {"status": "not_collected", "reason": "separate diagnostic invocation"},
+              "formal_performance_eligible": False,
+              "scope": "reviewed local development code; no security sandbox",
+              "decision": "not_ranked_fixture" if fixture else "development_only",
+              "cost": {"candidate_attempts": 1, "model_tokens": 0,
+                       "total_wall_seconds": time.perf_counter() - started}}
+    path = directory / "report.json"
+    with path.open("x") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2, allow_nan=False)
+        f.write("\n")
+    return report, path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--candidate", default="kernels/add_relu_fp32.py")
+    parser.add_argument("--block", type=int, default=256)
+    parser.add_argument("--threads", type=int, default=128)
+    parser.add_argument("--check-only", action="store_true")
+    parser.add_argument("--fixture", action="store_true")
+    args = parser.parse_args()
+    try:
+        report, path = evaluate_candidate(args.candidate, block=args.block, threads=args.threads,
+                                          check_only=args.check_only, fixture=args.fixture)
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(json.dumps({"status": report["status"], "report": str(path)}, ensure_ascii=False))
+    return 0 if report["status"] == "passed" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
