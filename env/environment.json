@@ -1,0 +1,77 @@
+{
+  "recorded_at": "2026-11-12T16:41:45+0800",
+  "project_root": "/home/ubuntu/hlk",
+  "host": "VM-1-28-ubuntu",
+  "os": "Linux-5.4.119-19-0009.56-x86_64-with-glibc2.35",
+  "python": {
+    "executable": "/home/ubuntu/hlk/.venv/bin/python",
+    "version": "3.10.12"
+  },
+  "dtk": {
+    "path": "/opt/dtk-25.04.2",
+    "hipcc_version": "dcc version: 25.08.0-0\nclang version 17.0.0\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /opt/dtk-25.04.2/llvm/bin"
+  },
+  "torch": {
+    "distribution_version": "2.5.1+das.opt1.dtk25042",
+    "runtime_version": "2.5.1",
+    "path": "/home/ubuntu/hlk/.venv/lib/python3.10/site-packages/torch/__init__.py",
+    "hip_version": "6.3.25405",
+    "wheel_sha256": "c5064c2643f6587ae226afeca9359b04c06da5621a8cdf428bd1ed6b6caf3e89"
+  },
+  "tilelang": {
+    "version": "0.1.12+cuda.git28bb2c7e",
+    "path": "/home/ubuntu/hlk/third_party/tilelang-hygon/tilelang/__init__.py",
+    "git_commit": "28bb2c7e214323efdebefea7d4772970db48c6c0",
+    "git_status": "",
+    "cmake_args": "-DUSE_CUDA=OFF -DUSE_ROCM=/opt/dtk -DUSE_HCU=ON; Release"
+  },
+  "device_mapping": {
+    "count": 8,
+    "devices": [
+      {
+        "runtime_index": 0,
+        "pci_bus_id": "0000:05:00.0"
+      },
+      {
+        "runtime_index": 1,
+        "pci_bus_id": "0000:2b:00.0"
+      },
+      {
+        "runtime_index": 2,
+        "pci_bus_id": "0000:14:00.0"
+      },
+      {
+        "runtime_index": 3,
+        "pci_bus_id": "0000:1c:00.0"
+      },
+      {
+        "runtime_index": 4,
+        "pci_bus_id": "0000:86:00.0"
+      },
+      {
+        "runtime_index": 5,
+        "pci_bus_id": "0000:b8:00.0"
+      },
+      {
+        "runtime_index": 6,
+        "pci_bus_id": "0000:bf:00.0"
+      },
+      {
+        "runtime_index": 7,
+        "pci_bus_id": "0000:9e:00.0"
+      }
+    ],
+    "assigned_pci_bus_id": "0000:2b:00.0",
+    "assigned_runtime_index": 1
+  },
+  "visibility": {
+    "HIP_VISIBLE_DEVICES": "1"
+  },
+  "local_compatibility": {
+    "torch_c_dlpack_ext": "0.1.5+hlk.hip1",
+    "patch": "env/patches/torch-c-dlpack-ext-hip.patch",
+    "headers": "runtime/sysroot",
+    "note": "DLPack ROCm build loaded using rocm suffix; no system package installation"
+  },
+  "scope": "Project directory writes only; shared DTK and driver reused"
+}

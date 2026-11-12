@@ -1,0 +1,11 @@
+--- a/torch_c_dlpack_ext/core.py
++++ b/torch_c_dlpack_ext/core.py
+@@ -52,7 +52,7 @@
+         extension = "dylib"
+     else:
+         extension = "so"
+-    suffix = "cuda" if torch.cuda.is_available() else "cpu"
++    suffix = ("rocm" if torch.version.hip is not None else "cuda") if torch.cuda.is_available() else "cpu"
+     lib_path = (
+         Path(__file__).parent
+         / f"libtorch_c_dlpack_addon_torch{version.major}{version.minor}-{suffix}.{extension}"
