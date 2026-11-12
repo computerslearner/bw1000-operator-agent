@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HLK development evaluation result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "task_id",
+    "task_hash",
+    "candidate_id",
+    "source_hash",
+    "environment_id",
+    "runner_hash",
+    "status",
+    "stage",
+    "compile",
+    "correctness",
+    "timing",
+    "process",
+    "is_fixture",
+    "formal_performance_eligible"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "timing_unstable",
+        "compile_failed",
+        "correctness_failed",
+        "timing_failed",
+        "platform_error",
+        "timed_out",
+        "output_limit",
+        "log_error"
+      ]
+    },
+    "stage": {
+      "enum": [
+        "device",
+        "startup",
+        "compile",
+        "correctness",
+        "timing",
+        "complete"
+      ]
+    },
+    "is_fixture": {
+      "type": "boolean"
+    },
+    "formal_performance_eligible": {
+      "const": false
+    },
+    "source_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "compile": {
+      "type": "object",
+      "required": [
+        "status"
+      ]
+    },
+    "correctness": {
+      "type": "object",
+      "required": [
+        "status"
+      ]
+    },
+    "timing": {
+      "type": "object",
+      "required": [
+        "status"
+      ]
+    },
+    "process": {
+      "type": "object",
+      "required": [
+        "status",
+        "returncode",
+        "seconds"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "correctness_failed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "timing": {
+            "properties": {
+              "status": {
+                "const": "not_run"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
