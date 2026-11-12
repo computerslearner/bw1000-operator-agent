@@ -1,0 +1,28 @@
+{
+  "task_id": "add_relu_fp32_v1",
+  "split": "dev",
+  "cases": [
+    {
+      "N": 1024,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "N": 1003,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "patterns": [
+    "random",
+    "zeros",
+    "alternating",
+    "tail_probe"
+  ]
+}

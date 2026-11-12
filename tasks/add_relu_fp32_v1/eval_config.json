@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "dtype": "float32",
+  "layout": "contiguous",
+  "rtol": 0.00001,
+  "atol": 0.000001,
+  "mutate_inputs": false,
+  "timing": {
+    "policy": "normal_call_amortized_wall",
+    "warmup": 20,
+    "iterations_per_group": 100,
+    "groups": 9,
+    "max_relative_iqr": 0.15
+  },
+  "compile_cache": "disabled",
+  "worker_timeout_seconds": 90,
+  "output_limit_bytes": 1048576
+}
