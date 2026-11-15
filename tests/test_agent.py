@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
+from operator_bench import agent as agent_module
 from operator_bench.agent import ask_model, evaluate_tool, run, validate_decision
 
 
@@ -49,8 +50,8 @@ class DecisionTests(unittest.TestCase):
             args = SimpleNamespace(budget=3, output=str(Path(temp) / 'agent.json'), mode='student',
                                    target='solutions', task='relu', n=33)
             policy = SimpleNamespace(decide=lambda history, left: None if history else dict(block=64, reason='first'))
-            with patch('operator_bench.agent.importlib.import_module', return_value=policy), patch(
-                    'operator_bench.agent.evaluate_tool', return_value=dict(status='ok', correct=True, latency_ms=1)):
+            with patch.object(agent_module.importlib, 'import_module', return_value=policy), patch.object(
+                    agent_module, 'evaluate_tool', return_value=dict(status='ok', correct=True, latency_ms=1)):
                 result = run(args)
             self.assertEqual(len(result['reports']), 1)
             self.assertEqual(result['best']['block'], 64)
