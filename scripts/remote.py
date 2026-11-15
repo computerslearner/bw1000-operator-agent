@@ -1,4 +1,4 @@
-"""WSL 内通过 Windows 已有 SSH 配置同步、运行和取回；无密码、无密钥复制。"""
+"""WSL 内通过 Windows 已有 SSH 配置同步、运行和取回；不保存密码或复制私钥。"""
 import argparse
 import io
 import json

@@ -150,3 +150,15 @@
 - [x] T14 部署与入口替换：新学习目录 /home/cyrus/operator-agent-study；WSL→服务器→结果取回可用；保护练习和笔记修改。
 
 课程验收记录与原始数据见 [环境和运行](../docs/环境和运行.md) 和 [results](../results/README.md)。教材完成和学生学会是两个不同的状态，exercises 中的任务保留为待手写内容。
+
+## T15. 磐智204 / RTX 5090 执行副本（2026-11-15）
+
+- [x] 当前入口切换为 company-server，课程上传到 `/disk2/hanlingkang/operator-agent-study`，保留原 L40 环境及实测。
+- [x] 个人环境 Python 3.11.14、PyTorch 2.9.1+cu128、CUDA 编译器 12.9；管理页 GPU 1 对应唯一物理 index 0，使用 UUID 固定设备。
+- [x] 服务器上 22 项单元测试、独立 CUDA ReLU 五个长度、三个算子各 32 用例、五份计时报告及四候选固定顺序搜索通过。
+- [x] 通过 Windows 原生 SSH 取回完整证据到 Windows 和 WSL；保留两次环境准备失败的原始记录，未放宽验证规则。
+- [ ] 当前密码跳板连接下的 WSL 自动同步交互验收；本轮 Windows 启动 WSL 的密码提示未正常显示。
+- [ ] 真实模型服务：用户明确选择稍后配置，不将 grid 记录当作 live Agent。
+- [ ] 本平台 Profiler：PATH 中未检测到 ncu；原 L40 Profiler 记录不作为此平台的采集结果。
+
+这次是课程执行平台迁移，不将 RTX 5090 结果改标为 L40，也不改动毕设原要求中的正式 L40 独立对照条目。
