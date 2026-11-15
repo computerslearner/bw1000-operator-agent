@@ -38,6 +38,7 @@ def deploy(source, destination):
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, target)
+            target.chmod(0o755 if path.suffix == '.sh' else 0o644)
             baseline[key] = incoming
     state.write_text(json.dumps(baseline, ensure_ascii=False, indent=2), encoding='utf-8')
     print('部署完成：', destination)
