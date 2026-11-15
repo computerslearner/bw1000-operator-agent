@@ -17,7 +17,11 @@ SSH = shutil.which('ssh.exe') or shutil.which('ssh')
 def remote(config, command, **kwargs):
     if not SSH:
         raise RuntimeError('未找到 ssh.exe 或 ssh；请在已配置 SSH 的环境运行')
-    return subprocess.run([SSH, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10',
+    batch_mode = 'yes' if config.get('batch_mode', True) else 'no'
+    timeout = int(config.get('connect_timeout', 10))
+    if timeout < 1:
+        raise ValueError('connect_timeout 必须大于零')
+    return subprocess.run([SSH, '-o', 'BatchMode=' + batch_mode, '-o', 'ConnectTimeout=' + str(timeout),
                            config['host'], command], check=True, **kwargs)
 
 
@@ -29,7 +33,7 @@ def pack():
                 continue
             def filter_member(member):
                 if (any(part in {'.git', '.venv', '__pycache__', '.env'} for part in Path(member.name).parts)
-                        or Path(member.name).name in {'remote.json', 'model.json'} or member.issym() or member.islnk()):
+                        or Path(member.name).name in {'remote.json', 'model.json', 'gpu.env'} or member.issym() or member.islnk()):
                     return None
                 return member
             tf.add(path, arcname=path.name, filter=filter_member)

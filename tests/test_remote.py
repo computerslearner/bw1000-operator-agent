@@ -3,7 +3,8 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
-from scripts.remote import restore_results
+from unittest.mock import patch
+from scripts.remote import pack, remote, restore_results
 
 
 def archive(entries):
@@ -21,6 +22,27 @@ def archive(entries):
 
 
 class ResultTransferTests(unittest.TestCase):
+    def test_push_excludes_destination_machine_configuration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'configs').mkdir()
+            (root / 'configs/gpu.env').write_text('export CUDA_VISIBLE_DEVICES=GPU-source-machine')
+            (root / 'configs/remote.example.json').write_text('{}')
+            with patch('scripts.remote.ROOT', root):
+                data = pack()
+            with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+                self.assertNotIn('configs/gpu.env', archive.getnames())
+                self.assertIn('configs/remote.example.json', archive.getnames())
+
+    def test_password_jump_host_can_use_configured_timeout(self):
+        config = {'host': 'company-server', 'batch_mode': False, 'connect_timeout': 120}
+        with patch('scripts.remote.subprocess.run') as run:
+            remote(config, 'hostname')
+        command = run.call_args.args[0]
+        self.assertIn('BatchMode=no', command)
+        self.assertIn('ConnectTimeout=120', command)
+        self.assertEqual(command[-2:], ['company-server', 'hostname'])
+
     def test_pulling_reports_keeps_the_local_course_index(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
