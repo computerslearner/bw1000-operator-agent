@@ -1,4 +1,4 @@
-// 教学原创：FP32、连续内存；先看 docs/02_CUDA与PyTorch.md，再独立实现。
+// 教学原创：FP32、连续内存；先看 docs/学习手册.md 第 2 课，再独立实现。
 #include <torch/extension.h>
 #include <c10/cuda/CUDAGuard.h>
 #include <c10/cuda/CUDAStream.h>

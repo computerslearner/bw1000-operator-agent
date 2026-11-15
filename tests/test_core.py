@@ -21,12 +21,13 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(reports[0]['status'], 'error')
 
     def test_invalid_latency_is_never_best(self):
-        for value in [0, -1, math.nan, math.inf]:
+        for value in [0, -1, math.nan, math.inf, True]:
             self.assertIsNone(best_report([dict(status='ok', correct=True, latency_ms=value)]))
 
     def test_zero_budget_is_rejected(self):
-        with self.assertRaises(ValueError):
-            search([], lambda _: {}, budget=0)
+        for value in [0, -1, True, 1.5]:
+            with self.assertRaises(ValueError):
+                search([], lambda _: {}, budget=value)
 
 
 if __name__ == '__main__':

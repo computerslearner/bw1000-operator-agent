@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 import torch
 from .cuda import load_cuda, ROOT
+from .check import check
 
 
 def measure(fn, *, warmup=10, repeats=50, groups=5):
@@ -41,6 +42,7 @@ def evaluate(task='relu', block=256, n=1048576, rows=128, target='solutions'):
     compile_start = time.perf_counter()
     module = load_cuda(target)
     compile_seconds = time.perf_counter() - compile_start
+    validation = check(target=target, device='cuda', task=task, block=block)
     x = torch.randn((rows, n) if task.startswith('reduce_sum') else (n,), device='cuda')
     b = torch.randn_like(x)
     before, b_before = x.clone(), b.clone()
@@ -70,6 +72,8 @@ def evaluate(task='relu', block=256, n=1048576, rows=128, target='solutions'):
                 candidate_timing=candidate_time, reference_timing=reference_time,
                 compile_or_load_seconds=compile_seconds,
                 source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                evaluator_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                validation=validation,
                 torch=torch.__version__, cuda=torch.version.cuda,
                 device=torch.cuda.get_device_name(),
                 timing_scope='normal call incl output allocation; wall sync average',

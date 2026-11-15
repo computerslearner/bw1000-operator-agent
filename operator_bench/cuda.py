@@ -14,5 +14,8 @@ def load_cuda(target='exercises'):
     from torch.utils.cpp_extension import load
     source = ROOT / target / 'cuda_ops.cu'
     digest = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
-    return load(name='oplab_' + digest, sources=[str(source)],
+    # 共用环境缺少 Python.h 时使用项目内解包的官方开发头文件，不改系统。
+    local_headers = ROOT / 'temp/python-dev/usr/include'
+    includes = [str(local_headers / 'python3.10'), str(local_headers)] if local_headers.exists() else []
+    return load(name='oplab_' + digest, sources=[str(source)], extra_include_paths=includes,
                 extra_cuda_cflags=['-O2', '-lineinfo'], verbose=False)
