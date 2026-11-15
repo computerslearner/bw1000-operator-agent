@@ -2,7 +2,7 @@
 
 目标：你能从参考计算出发，手写 CUDA 算子，测准速度，解释优化，再把工具交给模型调用。教材按能力顺序组织，不按固定周数赶进度。
 
-**从这里开始：[学习手册](docs/学习手册.md)。** 第一次只做第 0、1 课，别先打开全部答案。
+**从这里开始：[学习手册](docs/学习手册.md)。** 开头是整体路线、每阶段交付物和“第一次作业：CPU ReLU”；先按这份作业开始。
 
 | 入口 | 内容 |
 | --- | --- |
@@ -46,7 +46,7 @@ python -m unittest discover -s tests
 | 7 | 写预算搜索、工具接口和最小反馈循环，接入现成模型 |
 | 8 | 继续 Softmax/RMSNorm/MatMul，并规划 DSH 和 DCU 迁移 |
 
-每课交一个简短记录：题目、源码版本、运行命令、正确性、原始数据、解释、仍不确定的地方。记录和实测报告放 results/，不要只留下终端截图。
+每部分交“自己写的代码 + 原始结果 + 一页以内说明”。作业代码放 exercises，个人记录放 results/learning/；具体目录和验收条件见学习手册开头。第一次交 exercises/reference.py 中的 relu，以及 results/learning/01_reference/README.md。
 
 旧 tutor 归档在 Windows 的 `D:/Job/毕业设计/学习/tutor成果归档/`；WSL 对应 `/mnt/d/Job/毕业设计/学习/tutor成果归档/`。本工程是新的学习入口，旧源码和笔记仍可查阅。
 
