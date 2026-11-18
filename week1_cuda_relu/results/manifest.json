@@ -1,0 +1,77 @@
+{
+  "week": "1",
+  "purpose": "CUDA ReLU baseline delivery",
+  "imported_on": "2026-11-18",
+  "environment": {
+    "host": "company-server / 磐智204",
+    "device": "NVIDIA GeForce RTX 5090",
+    "device_index": 0,
+    "block": 256,
+    "dtype": "float32",
+    "cuda_arch": "sm_120",
+    "sizes": [
+      31,
+      32,
+      33,
+      1000,
+      1003
+    ]
+  },
+  "commands": {
+    "compile": "/usr/local/cuda-12.9/bin/nvcc -std=c++17 -O2 -arch=sm_120 src/relu_baseline.cu -o build/relu_baseline",
+    "run": "bash scripts/run_week1.sh",
+    "compare": "python3 src/compare.py --reference results/reference.json --baseline results/baseline.json --output results/correctness.json"
+  },
+  "correctness": {
+    "status": "ok",
+    "correct": true,
+    "reference_kind": "pytorch_reference",
+    "candidate_kind": "cuda_relu_baseline",
+    "cases": 5,
+    "mismatches": [],
+    "device": "NVIDIA GeForce RTX 5090",
+    "block": 256
+  },
+  "files": {
+    ".gitignore": {
+      "bytes": 13,
+      "sha256": "ba27208a63f38d6935f560c4a0abdabfe33746de4e27585b25b9fb2bf843c221"
+    },
+    "README.md": {
+      "bytes": 3746,
+      "sha256": "b60d644800116f221335df198cef95c903764f1766b0e8792587659198bc3a2b"
+    },
+    "results/baseline.json": {
+      "bytes": 9629,
+      "sha256": "67578e17492af34feca1298bc169daf0d835f951418d41848b7030e4250e651c"
+    },
+    "results/correctness.json": {
+      "bytes": 212,
+      "sha256": "2bf84722959632664c8b7ba5b2d32b476a79402b2328515fde47333c3fd40d3f"
+    },
+    "results/reference.json": {
+      "bytes": 56089,
+      "sha256": "68dd949b589c8c986227d664b15eeb0ed104fb9648d673341ab8b6de5217a6c0"
+    },
+    "results/run.log": {
+      "bytes": 642,
+      "sha256": "e98fd798aa95e17159af9d7e575731dd2ddcfbebb9f17f8451eec2816a02df7f"
+    },
+    "scripts/run_week1.sh": {
+      "bytes": 808,
+      "sha256": "dfc0b24a5cce41ade158d3c232035253e3cd6bed923d24dfa5ad20bad93514d4"
+    },
+    "src/compare.py": {
+      "bytes": 1769,
+      "sha256": "b3d23ce1a06a5d630aaf384f0ddb418bc69d8421184445c1972676ff50f37353"
+    },
+    "src/reference.py": {
+      "bytes": 1781,
+      "sha256": "9d159148c31580a90f2cb169b8c8b3b80623fcc35cdae65e2f563a255d69a152"
+    },
+    "src/relu_baseline.cu": {
+      "bytes": 3011,
+      "sha256": "2e4af7e816ab662e04a15fc7be3825d507c1b1b49e5728998596c8eb2629874e"
+    }
+  }
+}
