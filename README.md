@@ -138,8 +138,10 @@ python -m runner.evaluate --task op02_f32_weekly_v2
 
 加`--scope all`执行本算子8个开发形状，加`--check-only`只检查。省略candidate时按任务选择对应HCU源码；历史默认任务保持独立。CPU输入用seed2026/2027，保存并复用在`results/inputs/weekly-v2.0-op02-f32-v1/`。三项专项分别为R06最后一列为1、R03正负抵消、R01全一；另做R01同输入地址两次调用与旧输出保护。
 
-启动容差atol=1e-3、rtol=1e-5，仍为provisional，尚未共同冻结。43项软件测试通过，OP01重构后DCU检查通过；ReduceSum全部8形状20项检查通过诊断，最大绝对误差`3.0517578125e-05`。最终报告为`reports/evaluations/20261126_131435_938258_f752cc/report.json`，保存8行coverage和2640行独立Event/wall采样。多数wall观测比参考慢，R06约1.13倍；这不是独立确认后的性能收益，也尚无hipprof瓶颈结论。
+启动容差atol=1e-3、rtol=1e-5，仍为provisional，尚未共同冻结。OP02初版43项软件测试通过，计时适配修正后共44项通过；ReduceSum全部8形状20项检查重新通过诊断，最大绝对误差`3.0517578125e-05`。最终报告为`reports/evaluations/20261126_132531_779000_89347d/report.json`，保存8行coverage和2640行独立Event/wall采样。多数wall观测比参考慢，R06本次约1.21倍；这不是独立确认后的性能收益，也尚无hipprof瓶颈结论。
 
 受控漏最后一列的反例为`tests/fixtures/reduce_missing_tail.py`；在`--fixture --scope dcu --check-only`下实际检出numeric_fail，尾元素专项最大误差1，timing=not_run。报告为`reports/evaluations/20261126_131515_594649_fceae3/report.json`，不进入排名。
 
 两项DCU首测均已有v2.0开发实测，仍需共同容差登记/冻结、独立复跑及进一步Profile。Agent的v2.0任务适配与预算搜索尚未执行；不把现有历史Agent配置当作已经覆盖本周任务。
+
+计时复核修正：将动态参考模块解析、编译对象/输出形状等静态准备移到采样之外；采样只执行正常参考调用、正常输出分配和候选计算。新增测试确认模块只解析一次、每次输出正常分配且旧输出不被覆盖。原OP02初版报告`reports/evaluations/20261126_131435_938258_f752cc/report.json`保留为评测工具诊断记录，不与修正后样本混合统计。OP01也按修正后的共用入口进行独立回归，旧契约和原始记录继续保留。

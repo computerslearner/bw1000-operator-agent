@@ -228,6 +228,18 @@ def current_toolchain():
     return data
 
 
+def make_timed_calls(task, kernels, row, inputs):
+    """Resolve registry metadata before sampling; both calls allocate their normal output."""
+    reference_function = task.reference.reference
+    compiled = kernels[task.shape_key(row)]
+    shape, device = task.output_shape(inputs), inputs[0].device
+    def candidate():
+        output = torch.empty(shape, dtype=torch.float32, device=device)
+        compiled(*inputs, output)
+        return output
+    return lambda: reference_function(*inputs), candidate
+
+
 @torch.inference_mode()
 def run_request(task, request_path):
     import csv
@@ -371,7 +383,8 @@ def run_request(task, request_path):
                     if row["pattern"] != "uniform" or row["seed"] != 2026:
                         continue
                     inputs = load(row)
-                    data = benchmark_weekly_pair(lambda: task.reference.reference(*inputs), lambda: invoke(*inputs))
+                    reference_call, candidate_call = make_timed_calls(task, kernels, row, inputs)
+                    data = benchmark_weekly_pair(reference_call, candidate_call)
                     metadata = {"run_id": request["run_id"], "task_id": task.task_id, "numeric_profile": "F32-v1",
                         "shape_id": row["shape_id"], "seed": 2026, "device_id": result["device"]["pci_bus_id"],
                         "candidate_id": request["candidate_id"], "spec_version": "weekly-v2.0",

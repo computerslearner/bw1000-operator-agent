@@ -5,10 +5,33 @@ from pathlib import Path
 import torch
 
 from runner.compiler import build_shapes
-from runner.weekly import inspect_output
+from runner.weekly import inspect_output, make_timed_calls
 
 
 class WeeklyCommonTests(unittest.TestCase):
+    def test_timed_calls_resolve_metadata_once_and_allocate_each_output(self):
+        from types import SimpleNamespace
+        queries=[]
+        class Task:
+            @property
+            def reference(self):
+                queries.append("resolve")
+                return SimpleNamespace(reference=lambda x:x.sum(-1,keepdim=True))
+            def output_shape(self,inputs):return (inputs[0].shape[0],1)
+            def shape_key(self,row):return (row["M"],row["N"])
+        x=torch.ones((3,33))
+        def kernel(value,output):output.copy_(value.sum(-1,keepdim=True))
+        reference,candidate=make_timed_calls(Task(),{(3,33):kernel},{"M":3,"N":33},(x,))
+        self.assertEqual(queries,["resolve"])
+        first=candidate()
+        self.assertTrue(torch.equal(reference(),first))
+        x.mul_(2)
+        second=candidate()
+        self.assertTrue(torch.equal(reference(),second))
+        self.assertTrue(torch.equal(first,torch.full((3,1),33.)))
+        self.assertNotEqual(first.untyped_storage().data_ptr(),second.untyped_storage().data_ptr())
+        self.assertEqual(queries,["resolve"])
+
     def test_matrix_output_errors_report_linear_and_matrix_positions(self):
         x = torch.ones((3, 33))
         expected = x.sum(-1, keepdim=True)
