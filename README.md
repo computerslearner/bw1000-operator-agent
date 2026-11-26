@@ -214,3 +214,33 @@ python -m runner.compare --baseline-report reports/evaluations/20261126_141910_0
 两配置各20项正确性通过，最大绝对误差均为3.0517578125e-05，容差仍provisional。生成HIP确认17段循环不变，partial[2]变为partial[1]，最终AllReduce由128变256线程。256线程另采R05/R06 profile，目录分别为`reports/profiles/20261126_142407_536438_94022a`、`reports/profiles/20261126_142441_926696_40ef05`；每份20条kernel，实际grid分别1/128块、每块256线程、启动动态共享内存1024 B。插桩kernel median/p90分别3.52/3.68、5.60/6.40 μs，仅作诊断。
 
 动态共享内存由原512 B增为1024 B是观测事实，但没有occupancy、静态LDS、VGPR或带宽计数器证明其为退化原因。R07尚缺专属profile，下一项只诊断其128/256线程退化，不继续扩线程或分段参数。Agent的v2.0适配及Profile反馈接模型继续待办。
+
+
+## OP02 R07长行诊断（2026-11-26）
+
+补R07=[4,16384]的128/256线程各20次独立hipprof，并仅对R07做一次正常配对复测；不改内核或默认128线程。代码/测试提交9aa6993，57项软件测试通过。profile入口接受R07，compare入口可用--shape-id选择单形状，不传时仍对照8形状。
+
+```bash
+python -m runner.profile --baseline-report reports/evaluations/20261126_141910_054182_476781/report.json --shape-id R07 --implementation candidate
+```
+
+上例candidate为128线程报告中的自定义核；改用256线程报告可独立采另一份。仅R07正常配对：
+
+```bash
+python -m runner.compare --baseline-report reports/evaluations/20261126_141910_054182_476781/report.json --candidate-report reports/evaluations/20261126_142012_065328_34635b/report.json --shape-id R07
+```
+
+新正常报告在`reports/comparisons/20261126_143758_457656_ae61ca/`，330行原始采样、2项重新正确性检查通过。完整20项门槛仍依赖两份已核对的输入报告。
+
+| 观测 | 128线程wall μs | 256线程wall μs | 128/256 |
+|---|---:|---:|---:|
+| 前一轮8形状运行中的R07 | 11.304 | 33.147 | 0.341 |
+| 本轮R07新进程 | 10.860 | 14.219 | 0.764 |
+
+退化方向复现，但本轮256线程约慢31%，不支持把旧2.93倍作为稳定比例；两个运行分别保留，不合并或挑最好。使用相同3轮、20次预热、50个单次Event、5组×50次wall及seed17交替顺序，仍为开发观测，非正式性能结论。
+
+两份新profile分别为`reports/profiles/20261126_143505_823755_b5b1c3`（128线程）和`20261126_143546_375025_f14644`（256线程）。实际grid均4块，每块线程分别128/256，动态共享内存512/1024 B；各20条同一种kernel、20次启动API、184条HIP API。kernel记录median/p90为5.60/53.28、13.68/14.88 μs，128线程最长370.08 μs；长尾使插桩总耗时排序与正常wall不同，不能用来计算优化加速比。没有带宽、occupancy、VGPR或计算/访存占比计数器。
+
+R07生成HIP的128线程版本使用`hcu_buffer_load<float,2,false>`接收两个相邻值，256线程使用普通标量数组表达式，两者都是64段循环、相同逻辑输入量。当前HCU归约模板的共享缓冲阶段从1变2、源码路径显式同步点从2变4。它们确认代码路径不同，未证明哪一项贡献了多少时间，也未核对最终ISA指令。额外kernel或更多启动API次数不受支持。
+
+下一项只固定256线程、block256、64段循环及原归约，尝试同宽度buffer_load<float,1>替换普通读取，先查生成代码再做正确性和R07配对计时；本轮没有实现。容差共同冻结、正式独立确认、本人复现和v2.0 Agent/Profile反馈接模型继续待办。
