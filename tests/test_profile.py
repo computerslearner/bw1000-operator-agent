@@ -18,6 +18,14 @@ class ProfileCaptureTests(unittest.TestCase):
         for repeats in (0,True,101):
             with self.assertRaises(ValueError):validate_selection(self.baseline(),"R05","candidate",repeats)
 
+    def test_r07_selection_uses_the_long_row_shape_and_rejects_mismatched_dimensions(self):
+        baseline=self.baseline()
+        baseline['inputs']['cases']['R07-uniform-s2026']={'M':4,'N':16384,'seed':2026}
+        selected=validate_selection(baseline,'R07','candidate',20)
+        self.assertEqual((selected['M'],selected['N']),(4,16384))
+        baseline['inputs']['cases']['R07-uniform-s2026']['N']=4097
+        with self.assertRaises(ValueError):validate_selection(baseline,'R07','candidate',20)
+
     def test_trace_region_has_exact_call_count_and_synchronizes_before_stop(self):
         events=[]
         class Control:

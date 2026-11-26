@@ -43,7 +43,19 @@ def validate_pair(baseline, candidate):
         raise ValueError("this experiment changes only threads 128 to 256 at block 256")
 
 
-def compare(baseline_path, candidate_path):
+def select_timing_rows(records, shape_id=None):
+    rows = sorted((r for r in records.values() if r['pattern'] == 'uniform' and r['seed'] == 2026),
+                  key=lambda r: r['shape_id'])
+    if len(rows) != 8 or {r['shape_id'] for r in rows} != {f'R{i:02}' for i in range(1,9)}:
+        raise ValueError('eight saved timing shapes are required')
+    if shape_id is not None:
+        rows = [r for r in rows if r['shape_id'] == shape_id]
+        if not rows:
+            raise ValueError('selected shape is absent from the approved inputs')
+    return rows
+
+
+def compare(baseline_path, candidate_path, *, shape_id=None):
     import os
     from importlib.metadata import version
     os.environ["TILELANG_DISABLE_CACHE"] = "1"
@@ -74,6 +86,7 @@ def compare(baseline_path, candidate_path):
               "input_reports": [{"path": str(p), "sha256": digest(p)} for p in paths],
               "runner_hash": hash_files(list((ROOT / "runner").glob("*.py"))),
               "implementation_labels": {"reference": "baseline_threads128", "candidate": "trial_threads256"},
+              "shape_selection": shape_id or "all",
               "primary_metric": "wall_group_mean_us", "profile": {"status": "not_collected"},
               "formal_performance_eligible": False, "decision": "retain_default128_pending_review",
               "correctness": {"status": "not_run"}, "timing": {"status": "not_run", "shapes": []},
@@ -105,10 +118,7 @@ def compare(baseline_path, candidate_path):
                 raise ValueError("approved candidate snapshot changed")
         source = directory / "candidate.py"
         source.write_bytes((paths[0].parent / "candidate.py").read_bytes())
-        rows = sorted((r for r in result["inputs"]["cases"].values()
-                       if r["pattern"] == "uniform" and r["seed"] == 2026), key=lambda r: r["shape_id"])
-        if len(rows) != 8:
-            raise ValueError("eight saved timing shapes are required")
+        rows = select_timing_rows(result["inputs"]["cases"], shape_id)
         result["stage"] = "compile"
         save(output, result)
         kernels, builds = [], []
@@ -173,8 +183,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline-report", required=True)
     parser.add_argument("--candidate-report", required=True)
+    parser.add_argument("--shape-id", choices=tuple(f"R{i:02}" for i in range(1,9)))
     args = parser.parse_args()
-    result, path = compare(args.baseline_report, args.candidate_report)
+    result, path = compare(args.baseline_report, args.candidate_report, shape_id=args.shape_id)
     print(json.dumps({"status": result["status"], "report": str(path)}))
     return 0 if result["status"] == "diagnostic_measured" else 2
 

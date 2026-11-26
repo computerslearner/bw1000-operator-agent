@@ -22,6 +22,15 @@ class ConfigurationComparisonTests(unittest.TestCase):
         candidate["plan"]["threads"] = 256
         return baseline, candidate
 
+    def test_shape_selection_keeps_only_r07_seed2026_and_preserves_default_all(self):
+        from runner.compare import select_timing_rows
+        records={f'R{i:02}':{'shape_id':f'R{i:02}','M':4,'N':16384,'seed':2026,'pattern':'uniform'} for i in range(1,9)}
+        records['other_seed']={**records['R07'],'seed':2027}
+        records['special']={**records['R07'],'pattern':'ones'}
+        self.assertEqual(len(select_timing_rows(records)),8)
+        self.assertEqual(select_timing_rows(records,'R07'),[records['R07']])
+        with self.assertRaises(ValueError):select_timing_rows(records,'R09')
+
     def test_same_saved_values_and_only_thread_count_change_are_accepted(self):
         validate_pair(*self.pair())
 

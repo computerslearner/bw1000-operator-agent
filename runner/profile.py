@@ -27,15 +27,15 @@ def digest(path):
 
 def validate_selection(baseline, shape_id, implementation, repeats):
     positive_integer(repeats,"repeats")
-    if repeats>100 or shape_id not in ("R05","R06") or implementation not in ("reference","candidate"):
-        raise ValueError("only R05/R06 reference/candidate captures of at most 100 calls are supported")
+    if repeats>100 or shape_id not in ("R05","R06","R07") or implementation not in ("reference","candidate"):
+        raise ValueError("only R05/R06/R07 reference/candidate captures of at most 100 calls are supported")
     if (baseline.get("task_id"),baseline.get("numeric_profile"),baseline.get("spec_version")) != (
             "OP02","F32-v1","weekly-v2.0"):
         raise ValueError("an OP02/F32-v1 weekly-v2.0 baseline is required")
     if baseline.get("status") not in ("provisional_pass","passed") or baseline.get("correctness",{}).get("status") not in ("provisional_pass","passed"):
         raise ValueError("the baseline must have passed its diagnostic correctness gate")
     record=baseline["inputs"]["cases"][shape_id+"-uniform-s2026"]
-    expected=(1,4097) if shape_id=="R05" else (128,4097)
+    expected={"R05":(1,4097),"R06":(128,4097),"R07":(4,16384)}[shape_id]
     if (record["M"],record["N"],record["seed"]) != (*expected,2026):
         raise ValueError("saved case differs from the selected weekly shape")
     return record
@@ -321,7 +321,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--analyze",help="normalize an existing capture without running GPU work")
     parser.add_argument("--baseline-report")
-    parser.add_argument("--shape-id",choices=("R05","R06"))
+    parser.add_argument("--shape-id",choices=("R05","R06","R07"))
     parser.add_argument("--implementation",choices=("reference","candidate"))
     parser.add_argument("--repeats",type=int,default=20)
     parser.add_argument("--worker-request",help=argparse.SUPPRESS)
