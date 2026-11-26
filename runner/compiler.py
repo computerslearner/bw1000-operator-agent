@@ -23,14 +23,16 @@ def build_shapes(source, shapes, plan, directory):
     directory.mkdir(parents=True, exist_ok=True)
     for n in sorted(set(shapes)):
         start = time.perf_counter()
-        kernel = module.build(n, **plan)
+        kernel = module.build(*n, **plan) if isinstance(n, tuple) else module.build(n, **plan)
         elapsed = time.perf_counter() - start
         if not callable(kernel):
             raise ValueError("build must return a callable kernel")
-        generated = directory / f"kernel_{n}.hip"
+        label = "_".join(map(str, n)) if isinstance(n, tuple) else str(n)
+        generated = directory / f"kernel_{label}.hip"
         if callable(getattr(kernel, "get_kernel_source", None)):
             generated.write_text(kernel.get_kernel_source())
         kernels[n] = kernel
-        records.append({"N": n, "status": "passed", "seconds": elapsed,
+        dimensions = {"shape": list(n)} if isinstance(n, tuple) else {"N": n}
+        records.append({**dimensions, "status": "passed", "seconds": elapsed,
                         "generated_source": str(generated) if generated.exists() else None})
     return kernels, records

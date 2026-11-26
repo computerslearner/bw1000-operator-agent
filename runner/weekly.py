@@ -1,0 +1,399 @@
+"""Shared saved-input, checking and reporting path for registered weekly tasks."""
+import hashlib
+import importlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import torch
+from runner.contract import ROOT, hash_files
+
+
+@dataclass(frozen=True)
+class WeeklyTask:
+    key: str
+    task_id: str
+    input_names: tuple
+    dimensions: tuple
+    dcu_shapes: tuple
+    atol: float
+    rtol: float
+    row_output: bool = False
+
+    @property
+    def directory(self):
+        return ROOT / "tasks" / self.key
+
+    @property
+    def reference(self):
+        return importlib.import_module("tasks." + self.key + ".reference")
+
+    def shape_key(self, row):
+        shape = tuple(row[axis] for axis in self.dimensions)
+        return shape if len(shape) > 1 else shape[0]
+
+    def output_shape(self, inputs):
+        return (inputs[0].shape[0], 1) if self.row_output else inputs[0].shape
+
+
+def load_contract(task, scope="dcu"):
+    if scope not in ("dcu", "all"):
+        raise ValueError("scope must be dcu or all")
+    manifest = json.loads((task.directory / "cases.json").read_text())
+    policy = json.loads((task.directory / "eval_config.json").read_text())
+    tolerance = json.loads((task.directory / "tolerance_record.json").read_text())
+    if (manifest["spec_version"], manifest["task_id"], manifest["numeric_profile"]) != (
+            "weekly-v2.0", task.task_id, "F32-v1"):
+        raise ValueError("unexpected task identity")
+    if (tolerance["state"], tolerance["atol"], tolerance["rtol"]) != (
+            "provisional", task.atol, task.rtol):
+        raise ValueError("only the registered provisional tolerance is supported")
+    policy["tolerance"] = tolerance
+    allowed = set(task.dcu_shapes) if scope == "dcu" else {s["shape_id"] for s in manifest["shapes"]}
+    rows = []
+    for shape in manifest["shapes"]:
+        if shape["shape_id"] in allowed:
+            for seed in manifest["seeds"]:
+                rows.append({**shape, "seed": seed, "pattern": "uniform",
+                             "case_id": f'{shape["shape_id"]}-uniform-s{seed}'})
+    rows.extend(manifest["specials"])
+    return rows, policy
+
+
+def tensor_hash(*inputs):
+    digest = hashlib.sha256()
+    for tensor in inputs:
+        digest.update(tensor.detach().cpu().contiguous().numpy().tobytes())
+    return digest.hexdigest()
+
+
+def prepare_inputs(task, rows, directory):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "manifest.json"
+    generator_hash = hashlib.sha256((task.directory / "reference.py").read_bytes()).hexdigest()
+    manifest = json.loads(path.read_text()) if path.exists() else {
+        "spec_version": "weekly-v2.0", "task_id": task.task_id, "numeric_profile": "F32-v1",
+        "torch": torch.__version__, "generator_sha256": generator_hash, "cases": {}}
+    if manifest["generator_sha256"] != generator_hash or manifest["task_id"] != task.task_id:
+        raise ValueError("input generator or task changed; register a distinct dataset version")
+    for row in rows:
+        file = directory / (row["case_id"] + ".pt")
+        record = manifest["cases"].get(row["case_id"])
+        if record is None:
+            if file.exists():
+                raise ValueError("unregistered input file already exists")
+            inputs = task.reference.make_inputs(row)
+            with file.open("xb") as stream:
+                torch.save(dict(zip(task.input_names, inputs)), stream)
+            manifest["cases"][row["case_id"]] = {**row, "file": str(file),
+                "file_sha256": hashlib.sha256(file.read_bytes()).hexdigest(),
+                "input_sha256": tensor_hash(*inputs)}
+        else:
+            if any(record.get(k) != v for k, v in row.items()):
+                raise ValueError("saved case definition differs from the contract")
+            if not file.exists() or hashlib.sha256(file.read_bytes()).hexdigest() != record["file_sha256"]:
+                raise ValueError("saved input bytes changed")
+            payload = torch.load(file, map_location="cpu", weights_only=True)
+            inputs = tuple(payload[name] for name in task.input_names)
+            task.reference.validate_inputs(*inputs)
+            if tensor_hash(*inputs) != record["input_sha256"]:
+                raise ValueError("saved input values changed")
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+    temporary.replace(path)
+    return manifest
+
+
+def bytes_equal(a, b):
+    return torch.equal(a.contiguous().view(torch.uint8), b.contiguous().view(torch.uint8))
+
+
+def inspect_output(inputs, old_inputs, output, expected, *, atol, rtol):
+    if not bool(torch.isfinite(expected).all()):
+        return {"status": "reference_error", "reason": "reference_nonfinite"}
+    reason = None
+    if not isinstance(output, torch.Tensor):
+        reason = "output_type"
+    elif output.shape != expected.shape:
+        reason = "shape"
+    elif output.dtype != expected.dtype:
+        reason = "dtype"
+    elif output.device != expected.device:
+        reason = "device"
+    elif not output.is_contiguous():
+        reason = "noncontiguous_output"
+    elif any(output.untyped_storage().data_ptr() == x.untyped_storage().data_ptr() for x in inputs):
+        reason = "output_aliases_input"
+    elif any(not bytes_equal(x, old) for x, old in zip(inputs, old_inputs)):
+        reason = "input_modified"
+    if reason:
+        return {"status": "interface_fail", "reason": reason}
+    if not bool(torch.isfinite(output).all()):
+        return {"status": "numeric_fail", "reason": "nonfinite_output"}
+    delta = (output - expected).abs()
+    worst = int(delta.argmax().item())
+    bad = int((delta > atol + rtol * expected.abs()).sum().item())
+    remainder, position = worst, []
+    for size in reversed(expected.shape):
+        position.append(remainder % size)
+        remainder //= size
+    result = {"status": "provisional_pass" if bad == 0 else "numeric_fail",
+              "max_abs_error": float(delta.flatten()[worst].item()), "bad_element_count": bad,
+              "worst_index": worst, "worst_position": list(reversed(position)),
+              "reference_at_worst": float(expected.flatten()[worst].item()),
+              "candidate_at_worst": float(output.flatten()[worst].item())}
+    if bad == 0:
+        torch.testing.assert_close(output, expected, atol=atol, rtol=rtol,
+                                   equal_nan=False, check_dtype=True, check_device=True)
+    return result
+
+
+def check_call(task, function, inputs, *, atol, rtol):
+    task.reference.validate_inputs(*inputs)
+    actual_inputs = tuple(x.clone() for x in inputs)
+    expected = task.reference.reference(*(x.clone() for x in inputs))
+    try:
+        output = function(*actual_inputs)
+        if inputs[0].device.type != "cpu":
+            torch.cuda.synchronize()
+        return inspect_output(actual_inputs, inputs, output, expected, atol=atol, rtol=rtol)
+    except Exception as exc:
+        return {"status": "runtime_fail", "reason": type(exc).__name__, "error": str(exc)}
+
+
+def check_lifecycle(task, function, inputs, *, atol, rtol):
+    actual_inputs = tuple(x.clone() for x in inputs)
+    task.reference.validate_inputs(*actual_inputs)
+    try:
+        expected = task.reference.reference(*(x.clone() for x in actual_inputs))
+        first = function(*actual_inputs)
+        initial = inspect_output(actual_inputs, inputs, first, expected, atol=atol, rtol=rtol)
+        if initial["status"] != "provisional_pass":
+            return initial
+        saved_first = first.clone()
+        actual_inputs[0].mul_(0.5)
+        for value in actual_inputs[1:]:
+            value.neg_()
+        before = tuple(x.clone() for x in actual_inputs)
+        second_expected = task.reference.reference(*(x.clone() for x in actual_inputs))
+        second = function(*actual_inputs)
+        if inputs[0].device.type != "cpu":
+            torch.cuda.synchronize()
+        checked = inspect_output(actual_inputs, before, second, second_expected, atol=atol, rtol=rtol)
+        if not bytes_equal(first, saved_first):
+            return {"status": "interface_fail", "reason": "old_output_overwritten"}
+        return {**checked, "same_input_addresses": True, "old_output_unchanged": True}
+    except Exception as exc:
+        return {"status": "runtime_fail", "reason": type(exc).__name__, "error": str(exc)}
+
+
+def write_coverage(directory, result):
+    import csv
+    rows = result.get("coverage")
+    if not rows:
+        return
+    path = directory / "coverage.csv"
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows({**row, "failure_reasons": json.dumps(row["failure_reasons"])} for row in rows)
+    result["coverage_csv"] = str(path)
+
+
+def current_toolchain():
+    import ctypes
+    import subprocess
+    data = {"dtk_path": str(Path("/opt/dtk").resolve())}
+    queries = {"hipcc_version": ["/opt/dtk/bin/hipcc", "--version"],
+               "tilelang_git_commit": ["git", "-C", str(ROOT / "third_party/tilelang-hygon"),
+                                      "rev-parse", "HEAD"]}
+    for name, command in queries.items():
+        try:
+            data[name] = subprocess.check_output(command, text=True, timeout=10).strip()
+        except Exception as exc:
+            data[name], data[name + "_reason"] = None, repr(exc)
+    for name, api in (("hip_driver_version_raw", "hipDriverGetVersion"),
+                      ("hip_runtime_version_raw", "hipRuntimeGetVersion")):
+        try:
+            lib = ctypes.CDLL("/opt/dtk/hip/lib/libamdhip64.so")
+            function = getattr(lib, api)
+            function.argtypes = [ctypes.POINTER(ctypes.c_int)]
+            value = ctypes.c_int()
+            if function(ctypes.byref(value)) != 0:
+                raise RuntimeError(api + " failed")
+            data[name] = value.value
+        except Exception as exc:
+            data[name], data[name + "_reason"] = None, repr(exc)
+    return data
+
+
+@torch.inference_mode()
+def run_request(task, request_path):
+    import csv
+    import time
+    import traceback
+    from importlib.metadata import version
+    from runner.compiler import build_shapes
+    from runner.device import verify_assigned_device
+    from runner.timing import benchmark_weekly_pair
+    from runner.worker import save
+
+    request_path = Path(request_path)
+    directory = request_path.parent
+    request = json.loads(request_path.read_text())
+    result_path = directory / "worker_result.json"
+    result = {"schema_version": "1.1", "status": "running", "stage": "device", "task_id": task.task_id,
+              "spec_version": "weekly-v2.0", "numeric_profile": "F32-v1",
+              "task_key": task.key, "scope_selection": request["scope"],
+              "compile": {"status": "not_run"}, "correctness": {"status": "not_run"},
+              "timing": {"status": "not_run"}}
+    started = time.perf_counter()
+    save(result_path, result)
+    try:
+        result["device"] = verify_assigned_device()
+        torch.set_num_threads(1)
+        torch.set_num_interop_threads(1)
+        rows, policy = load_contract(task, request["scope"])
+        result["tolerance_record"] = policy["tolerance"]
+        result["tolerance_state"] = policy["tolerance"]["state"]
+        result["timing_protocol_id"] = policy["timing_protocol_id"]
+        source = Path(request["source"]).resolve()
+        if source.parent != directory or hashlib.sha256(source.read_bytes()).hexdigest() != request["source_hash"]:
+            raise ValueError("candidate snapshot changed")
+        if hash_files([p for p in task.directory.iterdir() if p.is_file()]) != request["task_hash"]:
+            raise ValueError("task contract changed after submission")
+        if hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt", ROOT / "env/activate.sh"]) != request["environment_id"]:
+            raise ValueError("environment changed after submission")
+        if hashlib.sha256((ROOT / policy["spec_path"]).read_bytes()).hexdigest() != policy["spec_sha256"]:
+            raise ValueError("specification bytes changed")
+        recorded = json.loads((ROOT / "env/environment.json").read_text())
+        result["runtime"] = {name: version(name) for name in ("torch", "tilelang", "apache-tvm-ffi")}
+        if (result["runtime"]["torch"] != recorded["torch"]["distribution_version"] or
+                result["runtime"]["tilelang"] != recorded["tilelang"]["version"]):
+            raise RuntimeError("installed versions differ from the recorded environment")
+        result["environment_record"] = recorded
+        result["environment_current"] = current_toolchain()
+        result["precision_settings"] = {
+            "torch_version": torch.__version__, "hip_version": torch.version.hip,
+            "input_output_accumulation": "float32", "autograd": False,
+            "tf32": None, "tf32_reason": "FP32 elementwise/reduction on HIP; no matrix-multiply precision mode applies",
+            "target": "hcu", "mcpu": torch.cuda.get_device_properties(0).gcnArchName.split(":")[0],
+            "compile_options": "tilelang.compile target=hcu, mcpu=device architecture; source snapshot is authoritative",
+            "additional_compile_flags": None, "additional_compile_flags_reason": "no explicit flags supplied by this candidate",
+            "spec_sha256": policy["spec_sha256"]}
+        result["stage"] = "inputs"
+        lifecycle = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
+        input_rows = rows if any(r["case_id"] == lifecycle["case_id"] for r in rows) else rows + [lifecycle]
+        dataset = ROOT / "results/inputs" / ("weekly-v2.0-" + task.task_id.lower() + "-f32-v1")
+        manifest = prepare_inputs(task, input_rows, dataset)
+        result["inputs"] = {"manifest": str(dataset / "manifest.json"),
+                            "manifest_sha256": hashlib.sha256((dataset / "manifest.json").read_bytes()).hexdigest(),
+                            "generator_torch": manifest["torch"], "generator_sha256": manifest["generator_sha256"],
+                            "cases": {r["case_id"]: manifest["cases"][r["case_id"]] for r in input_rows}}
+        result["stage"] = "compile"
+        started = time.perf_counter()
+        save(result_path, result)
+        kernels, builds = build_shapes(source, [task.shape_key(r) for r in input_rows], request["plan"], directory / "generated")
+        result["compile"] = {"status": "passed", "seconds": time.perf_counter() - started,
+                             "shapes": builds, "cache_policy": "disabled", "cache_hit": False}
+
+        def load(row):
+            item = manifest["cases"][row["case_id"]]
+            payload = torch.load(item["file"], map_location="cpu", weights_only=True)
+            inputs = tuple(payload[name] for name in task.input_names)
+            if tensor_hash(*inputs) != item["input_sha256"]:
+                raise ValueError("input values changed before device copy")
+            return tuple(value.to("cuda") for value in inputs)
+
+        def invoke(*inputs, poison=False):
+            output = torch.empty(task.output_shape(inputs), dtype=torch.float32, device=inputs[0].device)
+            if poison:
+                output.fill_(float("nan"))
+            key = tuple(inputs[0].shape) if len(task.dimensions) > 1 else inputs[0].numel()
+            kernels[key](*inputs, output)
+            return output
+
+        result["stage"] = "correctness"
+        started = time.perf_counter()
+        tolerance = {key: policy["tolerance"][key] for key in ("atol", "rtol")}
+        checks = []
+        for row in rows:
+            inputs = load(row)
+            checked = check_call(task, lambda *values: invoke(*values,poison=True), inputs, **tolerance)
+            checks.append({**row, **checked, "tolerance_version": policy["tolerance"]["version"]})
+        inputs = load(lifecycle)
+        life = check_lifecycle(task, invoke, inputs, **tolerance)
+        checks.append({**lifecycle, "case_id": lifecycle["shape_id"] + "-lifecycle", "pattern": "lifecycle",
+                       **life, "tolerance_version": policy["tolerance"]["version"]})
+        passed = all(c["status"] == "provisional_pass" for c in checks)
+        result["correctness"] = {"status": "provisional_pass" if passed else "failed",
+                                 "cases": checks, "seconds": time.perf_counter() - started}
+        all_shapes = json.loads((task.directory / "cases.json").read_text())["shapes"]
+        result["coverage"] = []
+        for shape in all_shapes:
+            related = [c for c in checks if c["shape_id"] == shape["shape_id"]]
+            ordinary = [c for c in related if c["pattern"] == "uniform"]
+            status = ("provisional_pass" if len(ordinary) == 2 and
+                      all(c["status"] == "provisional_pass" for c in related) else
+                      "not_run" if not ordinary else "failed")
+            result["coverage"].append({**shape, "correctness_status": status,
+                "ordinary_cases": len(ordinary), "case_count": len(related),
+                "tolerance_state": "provisional", "timing_status": "not_run",
+                "speedup": None, "task_id": task.task_id, "numeric_profile": "F32-v1",
+                "spec_version": "weekly-v2.0", "candidate_id": request["candidate_id"],
+                "device_id": result["device"]["pci_bus_id"],
+                "failure_reasons": [c.get("reason", c["status"]) for c in related if c["status"] != "provisional_pass"],
+                "report": str(directory / "report.json")})
+        save(result_path, result)
+        if not passed:
+            failures = [c["status"] for c in checks if c["status"] != "provisional_pass"]
+            result.update(status=("interface_fail" if "interface_fail" in failures else
+                                  "reference_error" if "reference_error" in failures else
+                                  "runtime_fail" if "runtime_fail" in failures else "numeric_fail"))
+            write_coverage(directory, result)
+            save(result_path, result)
+            return 2
+        if request["check_only"]:
+            result["timing"] = {"status": "not_run", "reason": "check_only"}
+        else:
+            result["stage"] = "timing"
+            started = time.perf_counter()
+            save(result_path, result)
+            measured = []
+            fields = ("run_id task_id numeric_profile shape_id seed device_id candidate_id implementation metric "
+                      "round_id sample_id inner_repeats elapsed_us spec_version timing_protocol_id "
+                      "tolerance_version group_total_us").split()
+            with (directory / "raw_timing.csv").open("x", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=fields)
+                writer.writeheader()
+                for row in rows:
+                    if row["pattern"] != "uniform" or row["seed"] != 2026:
+                        continue
+                    inputs = load(row)
+                    data = benchmark_weekly_pair(lambda: task.reference.reference(*inputs), lambda: invoke(*inputs))
+                    metadata = {"run_id": request["run_id"], "task_id": task.task_id, "numeric_profile": "F32-v1",
+                        "shape_id": row["shape_id"], "seed": 2026, "device_id": result["device"]["pci_bus_id"],
+                        "candidate_id": request["candidate_id"], "spec_version": "weekly-v2.0",
+                        "timing_protocol_id": policy["timing_protocol_id"],
+                        "tolerance_version": policy["tolerance"]["version"]}
+                    writer.writerows({**metadata, **sample} for sample in data["samples"])
+                    measured.append({**row, **data})
+                    coverage = next(c for c in result["coverage"] if c["shape_id"] == row["shape_id"])
+                    coverage.update(timing_status="diagnostic_measured", speedup=data["wall_speedup"])
+            result["timing"] = {"status": "diagnostic_measured", "seconds": time.perf_counter()-started,
+                                 "shapes": measured, "csv": str(directory / "raw_timing.csv")}
+        result.update(status="provisional_pass", stage="complete")
+        write_coverage(directory, result)
+        save(result_path, result)
+        return 0
+    except Exception as exc:
+        stage = result["stage"]
+        result.update(status={"compile":"compile_fail", "timing":"timing_failed"}.get(stage,"platform_error"),
+                      error=repr(exc))
+        if stage in ("compile", "correctness", "timing"):
+            result[stage].update(status="failed",seconds=time.perf_counter()-started)
+        traceback.print_exc()
+        write_coverage(directory, result)
+        save(result_path, result)
+        return 1
