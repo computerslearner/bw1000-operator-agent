@@ -8,7 +8,7 @@
 
 | 目录 | 职责与当前实现 |
 |---|---|
-| `kernels/hcu/` | BW1000/DCU 内核。当前为 `add_relu_fp32.py` 和 `reduce_sum_fp32.py`，使用 TileLang 的 HCU 后端生成 HIP 内核 |
+| `kernels/hcu/` | BW1000/DCU 内核。基线为 `add_relu_fp32.py` 和 `reduce_sum_fp32.py`，实验候选为 `reduce_sum_fp32_buffer.py`，使用 TileLang 的 HCU 后端生成 HIP 内核 |
 | `kernels/cuda/`（规划） | NVIDIA CUDA 内核；有实际实现时再创建，不复制 5090 教学工程 |
 | `tasks/<task_id>/` | 独立参考实现、输入清单、数值与计时契约；可执行任务为历史 `add_relu_fp32_v1` 及独立的 `op01_f32_weekly_v2`、`op02_f32_weekly_v2` |
 | `runner/` | 设备核验、编译、正确性、正常调用计时、进程控制与报告；Agent 复用这一入口 |
@@ -244,3 +244,33 @@ python -m runner.compare --baseline-report reports/evaluations/20261126_141910_0
 R07生成HIP的128线程版本使用`hcu_buffer_load<float,2,false>`接收两个相邻值，256线程使用普通标量数组表达式，两者都是64段循环、相同逻辑输入量。当前HCU归约模板的共享缓冲阶段从1变2、源码路径显式同步点从2变4。它们确认代码路径不同，未证明哪一项贡献了多少时间，也未核对最终ISA指令。额外kernel或更多启动API次数不受支持。
 
 下一项只固定256线程、block256、64段循环及原归约，尝试同宽度buffer_load<float,1>替换普通读取，先查生成代码再做正确性和R07配对计时；本轮没有实现。容差共同冻结、正式独立确认、本人复现和v2.0 Agent/Profile反馈接模型继续待办。
+
+
+## OP02固定256线程的buffer标量加载候选（2026-11-26）
+
+新增`kernels/hcu/reduce_sum_fp32_buffer.py`，固定block=threads=256，只把普通标量读取换为同宽度hcu_buffer_load<float,1>，原基线与默认128线程保持原状。T.import_source的自定义代码需先包含hip/hip_runtime.h；首次包含顺序错误导致compile_fail，修正后全部20项正确性通过，最大绝对误差3.0517578125e-05，容差仍provisional。首次失败报告`reports/evaluations/20261126_152410_205803_b18cef/`及日志保留；成功报告`reports/evaluations/20261126_152452_486739_6fc96e/`。
+
+候选独立检查：
+
+```bash
+python -m runner.evaluate --task op02_f32_weekly_v2 --scope all --candidate kernels/hcu/reduce_sum_fp32_buffer.py --block 256 --threads 256 --check-only
+```
+
+`runner/compare.py --experiment scalar-buffer`只允许登记的原版/候选、相同256线程计划和R07；原threads模式仍要求同源码，规则没有放宽。两份源码快照和生成HIP各自保存，避免相同线程数下覆盖。59项软件测试通过，原计时函数和内核不变。
+
+```bash
+python -m runner.compare --baseline-report reports/evaluations/20261126_142012_065328_34635b/report.json --candidate-report reports/evaluations/20261126_152452_486739_6fc96e/report.json --shape-id R07 --experiment scalar-buffer
+```
+
+reference标签是普通标量读取256线程，candidate是buffer标量读取256线程；不是128默认起点或PyTorch计时。
+
+| 独立R07正常运行 | 普通标量wall μs | buffer标量wall μs | wall比值 | 耗时降低 |
+|---|---:|---:|---:|---:|
+| 20261126_152738_650406_20b1d1 | 14.280 | 10.838 | 1.318 | 24.1% |
+| 20261126_152949_364381_f21a26 | 14.297 | 10.744 | 1.331 | 24.8% |
+
+两份报告在reports/comparisons相应目录，各330行原始采样；均按原3轮、每阶段20次预热、50个Event单次样本、5组×50次wall及seed17交替顺序。独立开发复测方向一致，不合并样本择优，不宣称冻结后的正式验收。生成HIP主核除加载累加行外文本相同，均64段循环、原256线程AllReduce、相同FP32输入输出。
+
+两份独立profile为`reports/profiles/20261126_152843_112879_a7903c`（普通标量）和`20261126_152914_757024_9bcf2c`（buffer标量）。实际均4块×256线程、动态共享内存1024 B、20条kernel/20次启动API。插桩kernel median/p90为14.56/14.88、3.36/3.84 μs；kernel并集291.36/70.56 μs，首尾跨度304.16/307.20 μs，间隙12.80/236.64 μs。它们用于诊断，不作正常加速比或计算/访存比例；最终ISA、缓存、带宽、VGPR及occupancy仍未核对。
+
+本次支持加载表达式及其编译路径影响R07表现，无需先改归约就观察到改善；不证明旧128/256全部差异都由某条访存指令造成。保留实验候选，默认仍128线程；下一项与128起点做多形状直接对照，不能用旧128时间与新候选跨运行相除。Agent登记、真实模型/Profile反馈、正式冻结和个人复现继续分别推进。
