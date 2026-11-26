@@ -1,6 +1,6 @@
 import unittest
 
-from runner.profile import validate_selection, trace_calls
+from runner.profile import validate_selection, trace_calls, analyze_trace, parse_launch_arguments
 
 
 class ProfileCaptureTests(unittest.TestCase):
@@ -40,6 +40,58 @@ class ProfileCaptureTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             trace_calls(fail,3,Control(),"scope",synchronize=lambda:None)
         self.assertEqual(events,["start","stop"])
+
+
+class ProfileAnalysisTests(unittest.TestCase):
+    def metadata(self):
+        return {"status":"captured","repeats":2,"command":["hipprof","--trace-off"],
+                "implementation":"candidate","range_label":"test",
+                "worker":{"diagnostic_window":{"calls":2},"trace_control":"roctracer_start/stop"}}
+
+    def document(self):
+        base=2**60+123
+        arguments="hipModuleLaunchKernel(gridDimX=1, gridDimY=1, gridDimZ=1, blockDimX=128, blockDimY=1, blockDimZ=1, sharedMemBytes=512)"
+        def event(name,pid,start,end,**extra):
+            return {"ph":"X","name":name,"pid":str(pid),"ts":"0","dur":"999999",
+                    "args":{"BeginNs":str(base+start),"EndNs":str(base+end),
+                            "DurationNs":str(end-start),**extra}}
+        return {"traceEvents":[
+            {"ph":"M","pid":0,"name":"process_name","args":{"name":"[1] Runtime API"}},
+            {"ph":"M","pid":1,"name":"process_name","args":{"name":"[3] Compute on Device 1"}},
+            event("hipModuleLaunchKernel",0,10,500,api_type="hip"),
+            event("main_kernel",1,1000,5000,args=arguments),
+            event("hipModuleLaunchKernel",0,6000,6500,api_type="hip"),
+            event("main_kernel",1,7000,13000,args=arguments),
+            event("hipDeviceSynchronize",0,12000,15000,api_type="hip")]}
+
+    def test_ns_fields_override_rounded_chrome_times_and_preserve_scope_counts(self):
+        result=analyze_trace(self.document(),self.metadata())
+        self.assertEqual(result["kernel_calls"],2)
+        self.assertEqual(result["kernel_timing"]["median_us"],5)
+        self.assertEqual(result["kernel_sum_us"],10)
+        self.assertEqual(result["kernel_active_union_us"],10)
+        self.assertEqual(result["kernel_span_us"],12)
+        self.assertEqual(result["inter_kernel_gap_us"],2)
+        self.assertEqual(result["launch_configurations"][0]["grid_blocks"],[1,1,1])
+        self.assertEqual(result["launch_configurations"][0]["block_threads"],[128,1,1])
+        self.assertFalse(result["named_range_observed"])
+        self.assertIsNone(result["hardware_counters"]["memory_bandwidth"])
+
+    def test_both_hip_launch_argument_formats_and_missing_fields_are_distinguished(self):
+        parsed=parse_launch_arguments("hipLaunchKernel(numBlocks={z=1, y=1, x=128}, dimBlocks={z=1, y=1, x=512}, sharedMemBytes=2048)")
+        self.assertEqual(parsed["grid_blocks"],[128,1,1])
+        self.assertEqual(parsed["threads_per_block"],512)
+        self.assertEqual(parsed["dynamic_shared_bytes"],2048)
+        missing=parse_launch_arguments("")
+        self.assertIsNone(missing["grid_blocks"])
+        self.assertIsNone(missing["dynamic_shared_bytes"])
+
+    def test_empty_or_unscoped_trace_cannot_be_reported_as_zero_cost(self):
+        with self.assertRaises(ValueError):analyze_trace({"traceEvents":[]},self.metadata())
+        wrong=self.metadata();wrong["command"]=["hipprof"]
+        with self.assertRaises(ValueError):analyze_trace(self.document(),wrong)
+        wrong=self.metadata();wrong["worker"]["diagnostic_window"]["calls"]=3
+        with self.assertRaises(ValueError):analyze_trace(self.document(),wrong)
 
 
 if __name__ == "__main__":

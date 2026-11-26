@@ -145,3 +145,35 @@ python -m runner.evaluate --task op02_f32_weekly_v2
 两项DCU首测均已有v2.0开发实测，仍需共同容差登记/冻结、独立复跑及进一步Profile。Agent的v2.0任务适配与预算搜索尚未执行；不把现有历史Agent配置当作已经覆盖本周任务。
 
 计时复核修正：将动态参考模块解析、编译对象/输出形状等静态准备移到采样之外；采样只执行正常参考调用、正常输出分配和候选计算。新增测试确认模块只解析一次、每次输出正常分配且旧输出不被覆盖。原OP02初版报告`reports/evaluations/20261126_131435_938258_f752cc/report.json`保留为评测工具诊断记录，不与修正后样本混合统计。OP01也按修正后的共用入口进行独立回归，旧契约和原始记录继续保留。
+
+
+## OP02 R05/R06 hipprof诊断（2026-11-26）
+
+入口为`runner/profile.py`，测试为`tests/test_profile.py`，当前共50项软件测试通过。每条采集命令仅处理一个形状的一种实现：
+
+```bash
+python -m runner.profile --baseline-report reports/evaluations/20261126_132531_779000_89347d/report.json --shape-id R05 --implementation candidate
+```
+
+仅解析已有采集，不运行GPU：
+
+```bash
+python -m runner.profile --analyze reports/profiles/20261126_135126_877976_5c4692
+```
+
+采集重用基线候选快照、任务及seed2026输入并核对哈希；编译/正确性/预热在记录前完成。hipprof以trace-off启动，使用roctracer_start/stop记录20次正常调用，包含输出分配与末尾同步。当前导出器没有可见roctx命名范围事件；实际范围通过显式开关和20条目标kernel/20条启动API核对。解析采用原始整数BeginNs/EndNs，未改写trace。
+
+| 形状/实现 | grid | block线程 | 动态共享内存B | 插桩kernel median/p90 μs | 采集目录（reports/profiles下） |
+|---|---|---|---:|---|---|
+| R05首版 | 1×1×1 | 128×1×1 | 512 | 4.96 / 49.44 | 20261126_135126_877976_5c4692 |
+| R05参考 | 1×1×1 | 512×1×1 | 2048 | 9.04 / 9.28 | 20261126_135436_012490_2f4306 |
+| R06首版 | 128×1×1 | 128×1×1 | 512 | 4.48 / 4.64 | 20261126_140017_597120_dd5ce9 |
+| R06参考 | 16×1×1 | 64×8×1 | 0 | 12.48 / 12.96 | 20261126_140114_187944_c1f08a |
+
+各目录保留metadata/request/worker_result/capture.log、trace JSON/DB/CSV、生成HIP及analysis.json。前两份采集代码为提交a882e82版本，后两份加入了解析器，但worker、TraceControl和trace_calls未改；采集与解析源码哈希分别登记。
+
+正常benchmark继续使用`reports/evaluations/20261126_132531_779000_89347d/report.json`：R05参考/候选wall为8.00944/10.63616 μs，R06为12.89132/10.65138 μs。上述Profiler时长不进入正常性能表，不作加速比。R05候选有5条约49—50 μs长尾；R06候选kernel区间并集92.80 μs、首尾跨度315.84 μs，中间223.04 μs没有记录到目标kernel，但不能据此断言是访存或全由Python造成。API与GPU区间重叠，不能相加推算计算/访存比例。
+
+R05两者均只有1个block，因此一个block不能单独解释相对退化。生成HIP确认候选串行遍历17个列片段、每线程两个局部累加值，再做128线程归约；线程和局部工作分配是待验证的优化方向。没有采集硬件带宽、occupancy、VGPR和静态LDS，均保持未知；动态共享内存不是总LDS，kernel.csv的100%也不是计算时间占比。
+
+本轮未改核。唯一下一实验：保持block=256、一行一块及FP32契约，比较threads128/256；先检查生成代码和全部8形状正确性，再按原正常Event/wall协议配对复测，保留退化。正式容差冻结、独立确认、v2.0 Agent适配、Profile反馈接模型及本人复现仍未完成。

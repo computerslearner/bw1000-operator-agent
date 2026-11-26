@@ -194,8 +194,132 @@ def run_worker(request_path):
         return 2
 
 
+def parse_launch_arguments(arguments):
+    import math
+    import re
+    fields={key:int(value) for key,value in re.findall(
+        r"\b(gridDim[XYZ]|blockDim[XYZ]|sharedMemBytes)\s*=\s*(\d+)",arguments)}
+    def dimensions(prefix,structure):
+        names=[prefix+axis for axis in "XYZ"]
+        if all(name in fields for name in names):
+            return [fields[name] for name in names]
+        match=re.search(r"\b"+structure+r"\s*=\s*\{([^}]+)\}",arguments)
+        values=dict(re.findall(r"\b([xyz])\s*=\s*(\d+)",match.group(1))) if match else {}
+        return [int(values[axis]) for axis in "xyz"] if all(axis in values for axis in "xyz") else None
+    grid=dimensions("gridDim","numBlocks")
+    block=dimensions("blockDim","dimBlocks")
+    return {"grid_blocks":grid,"block_threads":block,
+            "total_blocks":math.prod(grid) if grid else None,
+            "threads_per_block":math.prod(block) if block else None,
+            "dynamic_shared_bytes":fields.get("sharedMemBytes")}
+
+
+def analyze_trace(document,metadata):
+    from collections import Counter,defaultdict
+    from runner.timing import weekly_summary
+    worker=metadata.get("worker",{})
+    calls=worker.get("diagnostic_window",{}).get("calls")
+    if (metadata.get("status")!="captured" or "--trace-off" not in metadata.get("command",[]) or
+            "roctracer_start/stop" not in worker.get("trace_control","") or
+            type(calls) is not int or calls<1 or calls!=metadata.get("repeats")):
+        raise ValueError("an explicitly gated successful capture with matching call count is required")
+    events=document.get("traceEvents",[])
+    tracks={str(e["pid"]):e.get("args",{}).get("name","") for e in events
+            if e.get("ph")=="M" and e.get("name")=="process_name"}
+    kernels=[e for e in events if e.get("ph")=="X" and
+             "Compute on Device" in tracks.get(str(e.get("pid")),"")]
+    apis=[e for e in events if e.get("ph")=="X" and e.get("args",{}).get("api_type")=="hip"]
+    names=Counter(e["name"] for e in kernels)
+    if not kernels or not apis or any(count!=calls for count in names.values()):
+        raise ValueError("missing activity or unexpected per-kernel counts; do not report zero cost")
+    if metadata["implementation"]=="reference" and "main_kernel" in names:
+        raise ValueError("candidate warmup activity leaked into the reference trace")
+
+    def interval(event):
+        args=event.get("args",{})
+        try:
+            start,end=int(args["BeginNs"]),int(args["EndNs"])
+        except (KeyError,ValueError,TypeError) as exc:
+            raise ValueError("exact nanosecond trace fields are required") from exc
+        if end<=start:
+            raise ValueError("invalid trace interval")
+        return start,end
+
+    intervals=sorted(interval(e) for e in kernels)
+    union=0
+    left,right=intervals[0]
+    for start,end in intervals[1:]:
+        if start<=right:
+            right=max(right,end)
+        else:
+            union+=right-left
+            left,right=start,end
+    union+=right-left
+    span=max(end for _,end in intervals)-min(start for start,_ in intervals)
+    durations=[(end-start)/1000 for start,end in intervals]
+    api_stats=defaultdict(lambda:{"calls":0,"total_us":0.0})
+    for event in apis:
+        start,end=interval(event)
+        stat=api_stats[event["name"]]
+        stat["calls"]+=1
+        stat["total_us"]+=(end-start)/1000
+    configurations={}
+    for event in kernels:
+        config=parse_launch_arguments(event.get("args",{}).get("args",""))
+        key=json.dumps({"kernel":event["name"],**config},sort_keys=True)
+        if key not in configurations:
+            configurations[key]={"kernel":event["name"],**config,"calls":0}
+        configurations[key]["calls"]+=1
+    all_intervals=intervals+[interval(e) for e in apis]
+    trace_span=(max(end for _,end in all_intervals)-min(start for start,_ in all_intervals))/1000
+    return {"feedback_schema":"hipprof-trace-v1","status":"analyzed","normal_benchmark":False,
+            "profiled_calls":calls,"kernel_calls":len(kernels),"kernel_names":dict(names),
+            "scope_selection":"entire explicitly gated trace, verified by per-kernel call counts",
+            "named_range_observed":any(metadata.get("range_label","") and
+                                       metadata["range_label"] in str(e) for e in events),
+            "kernel_timing":weekly_summary(durations),"kernel_sum_us":sum(durations),
+            "kernel_active_union_us":union/1000,"kernel_span_us":span/1000,
+            "inter_kernel_gap_us":(span-union)/1000,"observed_trace_span_us":trace_span,
+            "hip_api_calls":len(apis),"hip_api_summed_us":sum(s["total_us"] for s in api_stats.values()),
+            "hip_api_by_name":dict(sorted(api_stats.items(),key=lambda pair:-pair[1]["total_us"])),
+            "launch_configurations":list(configurations.values()),
+            "hardware_counters":{"status":"not_collected","memory_bandwidth":None,
+                                 "occupancy":None,"vgpr_per_thread":None,"static_lds_bytes":None,
+                                 "compute_memory_time_split":None},
+            "limits":["Trace durations include profiler perturbation and are not normal benchmark samples.",
+                      "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+                      "Dynamic shared memory in launch arguments is not total LDS allocation.",
+                      "Grid size alone does not prove the performance bottleneck."]}
+
+
+def analyze_profile(directory):
+    directory=Path(directory).resolve()
+    if not directory.is_relative_to(ROOT/"reports/profiles"):
+        raise ValueError("analysis input must be inside reports/profiles")
+    path=directory/"metadata.json"
+    metadata=json.loads(path.read_text())
+    trace=directory/"trace.json"
+    if digest(trace)!=metadata["artifacts"]["trace.json"]:
+        raise ValueError("raw trace changed since capture")
+    result=analyze_trace(json.loads(trace.read_text()),metadata)
+    result.update(run_id=metadata["run_id"],shape_id=metadata["shape_id"],shape=metadata["shape"],
+                  implementation=metadata["implementation"],baseline_report=metadata["baseline_report"],
+                  baseline_sha256=metadata["baseline_sha256"],trace_sha256=digest(trace),
+                  profile_source_sha256=metadata["profile_source_sha256"],
+                  analysis_source_sha256=digest(__file__),
+                  source_hash=metadata["worker"]["source_hash"],
+                  input_sha256=metadata["worker"]["input_sha256"],
+                  formal_performance_eligible=False)
+    save(directory/"analysis.json",result)
+    metadata["analysis"]={"status":"analyzed","summary":str(directory/"analysis.json"),
+                          "sha256":digest(directory/"analysis.json")}
+    save(path,metadata)
+    return result
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--analyze",help="normalize an existing capture without running GPU work")
     parser.add_argument("--baseline-report")
     parser.add_argument("--shape-id",choices=("R05","R06"))
     parser.add_argument("--implementation",choices=("reference","candidate"))
@@ -204,6 +328,10 @@ def main():
     args=parser.parse_args()
     if args.worker_request:
         return run_worker(args.worker_request)
+    if args.analyze:
+        result=analyze_profile(args.analyze)
+        print(json.dumps({"status":result["status"],"analysis":str(Path(args.analyze)/"analysis.json")}))
+        return 0
     if not all((args.baseline_report,args.shape_id,args.implementation)):
         parser.error("baseline-report, shape-id and implementation are required")
     try:
