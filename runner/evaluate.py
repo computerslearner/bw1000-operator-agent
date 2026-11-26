@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from runner.contract import ROOT, TASK_DIR, TASK_ID, hash_files, load_task, positive_integer
+from runner.contract import ROOT, TASK_DIR, TASK_ID, hash_files, load_task, positive_integer, evaluation_task
 from runner.environment import child_environment, device_snapshot
 from runner.process import run_command
 
@@ -26,13 +26,14 @@ def validate_candidate(source, *, fixture=False):
     return path
 
 
-def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False):
+def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False,
+                       task_key=TASK_ID, scope="dcu"):
     source = validate_candidate(source, fixture=fixture)
     positive_integer(block, "block")
     positive_integer(threads, "threads")
     if block > 65536 or threads > 1024:
         raise ValueError("plan exceeds this development runner's limits")
-    rows, policy = load_task()
+    rows, policy, task_directory, task_metadata = evaluation_task(task_key, scope)
     started = time.perf_counter()
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
     run_id = now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
@@ -43,10 +44,13 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
     snapshot.write_bytes(data)
     source_hash = hashlib.sha256(data).hexdigest()
     plan = {"block": block, "threads": threads}
-    task_hash = hash_files([p for p in TASK_DIR.iterdir() if p.is_file()])
+    task_hash = hash_files([p for p in task_directory.iterdir() if p.is_file()])
     environment_id = hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt",
                                  ROOT / "env/activate.sh"])
-    request = {"source": str(snapshot), "source_hash": source_hash, "task_hash": task_hash,
+    identity = json.dumps({"source": source_hash, "plan": plan, "task": task_hash,
+                           "environment": environment_id}, sort_keys=True).encode()
+    request = {"task_key": task_key, "scope": scope, "run_id": run_id,
+               "candidate_id": hashlib.sha256(identity).hexdigest()[:16], "source": str(snapshot), "source_hash": source_hash, "task_hash": task_hash,
                "plan": plan, "check_only": bool(check_only), "environment_id": environment_id}
     (directory / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     before = device_snapshot()
@@ -61,12 +65,10 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
         "timing": {"status": "not_run"}}
     if process["status"] in ("timed_out", "output_limit", "log_error"):
         result["status"] = process["status"]
-    elif result["status"] == "running" or (result["status"] == "passed" and process["returncode"] != 0):
+    elif result["status"] == "running" or (result["status"] in ("passed", "provisional_pass") and process["returncode"] != 0):
         result["status"] = "platform_error"
-    identity = json.dumps({"source": source_hash, "plan": plan, "task": task_hash,
-                           "environment": environment_id}, sort_keys=True).encode()
     report = {"schema_version": "1.0", "run_id": run_id, "created_at": now.isoformat(),
-              "task_id": TASK_ID, "task_hash": task_hash,
+              **task_metadata, "task_hash": task_hash,
               "candidate_id": hashlib.sha256(identity).hexdigest()[:16],
               "source_path": str(source), "source_hash": source_hash, "plan": plan,
               "environment_id": environment_id,
@@ -89,6 +91,8 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", default="kernels/hcu/add_relu_fp32.py")
+    parser.add_argument("--task", dest="task_key", choices=(TASK_ID, "op01_f32_weekly_v2"), default=TASK_ID)
+    parser.add_argument("--scope", choices=("dcu", "all"), default="dcu")
     parser.add_argument("--block", type=int, default=256)
     parser.add_argument("--threads", type=int, default=128)
     parser.add_argument("--check-only", action="store_true")
@@ -96,11 +100,12 @@ def main():
     args = parser.parse_args()
     try:
         report, path = evaluate_candidate(args.candidate, block=args.block, threads=args.threads,
-                                          check_only=args.check_only, fixture=args.fixture)
+                                          check_only=args.check_only, fixture=args.fixture,
+                                          task_key=args.task_key, scope=args.scope)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps({"status": report["status"], "report": str(path)}, ensure_ascii=False))
-    return 0 if report["status"] == "passed" else 2
+    return 0 if report["status"] in ("passed", "provisional_pass") else 2
 
 
 if __name__ == "__main__":

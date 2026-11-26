@@ -1,0 +1,67 @@
+{
+  "spec_version": "weekly-v2.0",
+  "task_id": "OP01",
+  "numeric_profile": "F32-v1",
+  "split": "dev",
+  "seeds": [
+    2026,
+    2027
+  ],
+  "shapes": [
+    {
+      "shape_id": "A01",
+      "N": 128
+    },
+    {
+      "shape_id": "A02",
+      "N": 31
+    },
+    {
+      "shape_id": "A03",
+      "N": 33
+    },
+    {
+      "shape_id": "A04",
+      "N": 1003
+    },
+    {
+      "shape_id": "A05",
+      "N": 1024
+    },
+    {
+      "shape_id": "A06",
+      "N": 4097
+    },
+    {
+      "shape_id": "A07",
+      "N": 65536
+    },
+    {
+      "shape_id": "A08",
+      "N": 1048576
+    }
+  ],
+  "specials": [
+    {
+      "shape_id": "A04",
+      "N": 1003,
+      "seed": null,
+      "pattern": "sign_combo",
+      "case_id": "A04-sign-combo"
+    },
+    {
+      "shape_id": "A02",
+      "N": 31,
+      "seed": null,
+      "pattern": "zeros",
+      "case_id": "A02-zeros"
+    }
+  ],
+  "lifecycle": {
+    "shape_id": "A01",
+    "N": 128,
+    "seed": 2026,
+    "pattern": "uniform",
+    "case_id": "A01-uniform-s2026"
+  }
+}

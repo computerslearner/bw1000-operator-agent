@@ -10,7 +10,7 @@
 |---|---|
 | `kernels/hcu/` | BW1000/DCU 内核。当前为 `add_relu_fp32.py`，使用 TileLang 的 HCU 后端生成 HIP 内核 |
 | `kernels/cuda/`（规划） | NVIDIA CUDA 内核；有实际实现时再创建，不复制 5090 教学工程 |
-| `tasks/<task_id>/` | 独立参考实现、输入清单、数值与计时契约；当前可执行任务为 `add_relu_fp32_v1` |
+| `tasks/<task_id>/` | 独立参考实现、输入清单、数值与计时契约；可执行任务为历史 `add_relu_fp32_v1` 与独立的 `op01_f32_weekly_v2` |
 | `runner/` | 设备核验、编译、正确性、正常调用计时、进程控制与报告；Agent 复用这一入口 |
 | `agent/` | `run.py`：候选校验、预算、执行与反馈；`model.py`：OpenAI-compatible 模型决策接口 |
 | `configs/` | `agent_add_relu.json` 登记任务、HCU 候选空间与模型参数 |
@@ -38,7 +38,7 @@ python examples/add_relu_fp32/check.py
 python -m runner.evaluate --candidate kernels/hcu/add_relu_fp32.py --block 256 --threads 128
 ```
 
-第一条只检查正确性；第二条在正确性通过后计时。终端打印report.json的绝对路径。报告目录唯一，不覆盖先前运行。当前任务固定读取tasks/add_relu_fp32_v1四件套，CLI不能传入更宽松容差或最终测试路径。
+第一条只检查正确性；第二条在正确性通过后计时。终端打印report.json的绝对路径。报告目录唯一，不覆盖先前运行。默认旧任务固定读取tasks/add_relu_fp32_v1四件套，CLI不能传入更宽松容差或最终测试路径。
 
 错误反例：
 
@@ -88,10 +88,38 @@ unit测试不执行设备计算；第二条串行执行三次真实正确候选�
 - 工程框架工作分支为 `feature/dcu-engineering-core`；提交由 Codex 署名，保存在服务器仓库，未推送远程。
 - 当前环境与补丁见env/activate.README.md；不要删除editable安装依赖的third_party/tilelang-hygon目录。
 
-## 本轮验证（2026-11-26）
+## 工程框架首次验证（2026-11-26）
 
 - 31 项软件测试通过，覆盖原有评测器与新增预算、失败处理、后端路径、模型响应及排名边界。
 - 固定策略真实 DCU 验证：一次基线评测，通过24例正确性及正常计时，轨迹为 `results/agent/20261126_122515_692337_09909d/trajectory.json`。
 - Qwen 真实联调：一次模型决策选择 `block512`，基线与候选各24例通过；使用 `--check-only`，不产生性能优胜者。原始轨迹为 `results/agent/20261126_122533_855453_fa16b8/trajectory.json`，成本记录补充后的复验轨迹为 `results/agent/20261126_122814_549549_2bdeb4/trajectory.json`。
 - 指定设备核验为 BW1000_H、PCI `0000:2b:00.0`；共享设备采样不是独占证明。
 - 本轮沿用历史 DCU `add_relu_fp32_v1` 开发任务及原容差，没有将其改标为共享规范 v2.0。后续按 v2.0 建立独立契约并校准/登记容差，保留旧证据。
+
+## OP01/F32-v1 接入共享规范 v2.0（2026-11-26）
+
+独立任务位于 `tasks/op01_f32_weekly_v2/`：`reference.py`、`cases.json`、`eval_config.json`、`tolerance_record.json`。规范原文保存在 [docs/本周共享算子统一任务规范_v2.0.md](docs/本周共享算子统一任务规范_v2.0.md)，其原始文件字节SHA256纳入配置和报告。复用 `kernels/hcu/add_relu_fp32.py`，没有改写旧任务或其历史证据。
+
+本周 DCU 指定 A04/A05 两个形状的完整评测入口：
+
+```bash
+python -m runner.evaluate --task op01_f32_weekly_v2
+```
+
+同一个算子扩展到全部8个开发形状：
+
+```bash
+python -m runner.evaluate --task op01_f32_weekly_v2 --scope all
+```
+
+加 `--check-only` 仅检查正确性。普通输入按每个形状/seed独立初始化CPU生成器，在[-1,1)连续生成A、B，使用seed2026/2027；正负组合、全零与生命周期检查单列。输入在 `results/inputs/weekly-v2.0-op01-f32-v1/` 保存并校验生成器、文件和张量内容哈希，后续运行优先加载已有输入。
+
+容差启动值atol=rtol=1e-6，状态为provisional；通过时只返回provisional_pass，不自动冻结或晋升。此版本任务报告使用schema1.1，历史任务仍为1.0。正确性后才进入正常输出分配的完整调用计时，输入生成、搬运、编译和检查均在计时外；独立Event单次与wall组均值使用3轮、每轮20次预热、50个Event样本与5组×50次wall，保存seed17实际调度、中位数和nearest-rank p90。
+
+每次报告目录输出 `report.json`、`coverage.csv`、`raw_timing.csv`（check-only或错误项不生成虚假计时文件），另保留候选快照、生成HIP与worker日志。采样失败、未运行或数值失败保持实际状态，不用零耗时代替。
+
+本轮36项软件测试通过；全部8形状、16个普通输入、2项专项及1项两次调用检查共19项通过，最大绝对误差0；8形状保存2640行计时CSV和8行覆盖表。最终报告：`reports/evaluations/20261126_125557_797793_935980/report.json`。多数小形状慢于PyTorch参考；A08一次wall观测约1.28倍，而Event约0.81倍，方向不同，尚未完成独立确认，不能写成已确认加速或瓶颈结论。
+
+旧漏尾反例在默认block256下因N31小于一块而构建失败，原记录保留；用其支持的block16运行后，正确检出numeric_fail且timing=not_run，报告为 `reports/evaluations/20261126_125439_669115_4692f6/report.json`。不把构建失败冒充数值检错通过。
+
+Agent默认仍使用此前的历史任务联调配置；本轮新增的是v2.0独立评测入口，没有混用两版评分或发起新模型搜索。容差共同登记/冻结、独立复跑、Profile诊断及Agent的v2.0任务适配继续分步推进。

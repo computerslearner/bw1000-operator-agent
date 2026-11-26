@@ -28,6 +28,9 @@ def run(request_path):
         raise ValueError("worker request must be inside the project report directory")
     directory = request_path.parent
     request = json.loads(request_path.read_text())
+    if request.get("task_key") == "op01_f32_weekly_v2":
+        from runner.weekly_op01 import run_request
+        return run_request(request_path)
     result_path = directory / "worker_result.json"
     result = {"status": "running", "stage": "device", "compile": {"status": "not_run"},
               "correctness": {"status": "not_run"}, "timing": {"status": "not_run"}}

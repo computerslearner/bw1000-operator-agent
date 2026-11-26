@@ -22,7 +22,10 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "1.0"
+      "enum": [
+        "1.0",
+        "1.1"
+      ]
     },
     "status": {
       "enum": [
@@ -34,7 +37,13 @@
         "platform_error",
         "timed_out",
         "output_limit",
-        "log_error"
+        "log_error",
+        "provisional_pass",
+        "compile_fail",
+        "numeric_fail",
+        "interface_fail",
+        "reference_error",
+        "runtime_fail"
       ]
     },
     "stage": {
@@ -44,7 +53,8 @@
         "compile",
         "correctness",
         "timing",
-        "complete"
+        "complete",
+        "inputs"
       ]
     },
     "is_fixture": {
@@ -103,6 +113,80 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "spec_version"
+        ],
+        "properties": {
+          "spec_version": {
+            "const": "weekly-v2.0"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "spec_version",
+          "numeric_profile",
+          "task_key"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.1"
+          },
+          "task_id": {
+            "const": "OP01"
+          },
+          "numeric_profile": {
+            "const": "F32-v1"
+          },
+          "tolerance_state": {
+            "const": "provisional"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "numeric_fail",
+              "interface_fail",
+              "reference_error",
+              "runtime_fail",
+              "compile_fail"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "timing": {
+            "properties": {
+              "status": {
+                "const": "not_run"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "provisional_pass"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "tolerance_record",
+          "tolerance_state"
+        ]
       }
     }
   ]
