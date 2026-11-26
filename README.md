@@ -1,6 +1,33 @@
-# HLK BW1000 算子实验
+# HLK BW1000 算子与 Agent 工程
 
 当前已通过G1环境验收，并完成首题FP32 Add+ReLU的独立开发评测。代码由Codex协助实现，使用者应亲自理解、修改和复现；公共评测工具不作为个人研究创新。
+
+## 工程结构
+
+本项目在 `/home/ubuntu/hlk` 持续建设，按工程模块维护。新增文件须服务于实现、验证或复现；目录按需创建。
+
+| 目录 | 职责与当前实现 |
+|---|---|
+| `kernels/hcu/` | BW1000/DCU 内核。当前为 `add_relu_fp32.py`，使用 TileLang 的 HCU 后端生成 HIP 内核 |
+| `kernels/cuda/`（规划） | NVIDIA CUDA 内核；有实际实现时再创建，不复制 5090 教学工程 |
+| `tasks/<task_id>/` | 独立参考实现、输入清单、数值与计时契约；当前可执行任务为 `add_relu_fp32_v1` |
+| `runner/` | 设备核验、编译、正确性、正常调用计时、进程控制与报告；Agent 复用这一入口 |
+| `agent/` | `run.py`：候选校验、预算、执行与反馈；`model.py`：OpenAI-compatible 模型决策接口 |
+| `configs/` | `agent_add_relu.json` 登记任务、HCU 候选空间与模型参数 |
+| `tests/` | CPU 单元测试与 `fixtures/` 错误反例；实机集成使用独立 CLI 显式执行 |
+| `schemas/` | 评测报告格式；原始报告仍保留环境、任务、源码与 runner 哈希 |
+| `results/agent/<run_id>/` | 每次 Agent 的 `trajectory.json`：配置、决策、反馈、成本与最优候选 ID |
+| `reports/evaluations/<run_id>/` | 独立评测原始报告、候选快照、生成的 HIP 源码和工作进程日志 |
+| `env/`、`scripts/` | 固定环境、设备映射、补丁和必要的安装/检查入口 |
+| `third_party/`、`runtime/`、`packages/` | 环境重建依赖；editable 安装依赖的源码与构建产物必须保留 |
+| `docs/` | 必要的工程说明与决定记录；不为每个动作增加教学讲义 |
+| `temp/`、`.cache/`、`logs/` | 集中存放过程产物、工具缓存与日志，不作为核心源码 |
+
+`kernels/add_relu_fp32.py` 仅保留旧导入兼容，实际实现唯一维护于 `kernels/hcu/add_relu_fp32.py`。旧 runner 路径会在保存快照前解析到实际 HCU 源码，避免只记录一层导入包装。`examples/` 为既有入口，保留兼容，不再扩展为逐课工程。
+
+HCU 和 CUDA 按编译目标区分；海光 PyTorch 中的 `torch.cuda` / `device="cuda"` 是 HIP 兼容接口，不代表这里在运行 NVIDIA CUDA。未来新增后端还须实现相应 runner 与设备校验，单独建立目录不代表后端已支持。
+
+调用链：`configs → agent → runner → kernels/hcu`；`runner` 依据 `tasks` 中的独立参考验算，结果回到 `agent`，原始证据写入 `reports`。
 
 ## 运行
 
@@ -8,7 +35,7 @@
 cd /home/ubuntu/hlk
 source env/activate.sh
 python examples/add_relu_fp32/check.py
-python -m runner.evaluate --candidate kernels/add_relu_fp32.py --block 256 --threads 128
+python -m runner.evaluate --candidate kernels/hcu/add_relu_fp32.py --block 256 --threads 128
 ```
 
 第一条只检查正确性；第二条在正确性通过后计时。终端打印report.json的绝对路径。报告目录唯一，不覆盖先前运行。当前任务固定读取tasks/add_relu_fp32_v1四件套，CLI不能传入更宽松容差或最终测试路径。
@@ -20,6 +47,28 @@ python -m runner.evaluate --candidate tests/fixtures/missing_tail.py --fixture
 ```
 
 预期返回correctness_failed和非零退出码，计时not_run。这个结果表示反例被检出，不表示平台故障。fixture始终不参加性能排名。
+
+## Agent 基本实现
+
+默认采用固定顺序，只评测基线一个配置；包含编译、24 例正确性、正常调用计时和轨迹保存：
+
+```bash
+python -m agent.run --max-attempts 1
+```
+
+基线占用一次预算。配置登记两个参数配置：`baseline` 为 block256/threads128，`block512` 为 block512/threads128，两者使用同一份内核。它们是参数候选，不是两个优化算法；当前没有晋升新的默认实现。
+
+真实模型选择入口（两次评测包含必测基线，这条命令仅检查正确性）：
+
+```bash
+python -m agent.run --policy live --max-attempts 2 --check-only
+```
+
+模型使用用户指定的 `Qwen3.8-Flash-Next`，地址及 max_tokens1024、temperature0.7 在配置中维护；请求关闭思考，不流式返回。若后续服务需要认证，仅通过 `HLK_MODEL_API_KEY` 环境变量传入，不能写入配置或报告。工作进程环境不传递模型密钥。
+
+模型只选择登记候选 ID，不能直接执行生成代码。固定/模型策略复用 runner；失败评测计一次尝试，不稳定或任务/环境/形状不一致的结果不参与排名。正常计时评分采用各形状候选时延中位数的几何平均，相对本次基线计算比值；只检查正确性时 score 与最优候选均为空。选择结果仅写入轨迹，不自动修改默认内核。模型请求次数、服务报告的 token、usage 未知次数、请求耗时、评测/编译耗时及总墙钟分别记录。这个默认预算是框架联调配置，不是正式 fixed/live 公平对照协议。
+
+模型空间当前只有一个非基线配置。真实调用通过只能说明接口与执行链可用，不能证明搜索或策略优势。所有运行保持 `formal_performance_eligible=false`。
 
 ## 测试
 
@@ -35,6 +84,14 @@ unit测试不执行设备计算；第二条串行执行三次真实正确候选�
 - 本CLI只用于已审阅的本地代码，子进程控制不构成安全沙箱，尚未向模型开放工具。
 - 编译缓存当前强制关闭，编译时间单独记录；没有实现跨环境缓存复用。
 - 独占设备与正式测试清单尚未确认，所有测量标为development_only。
-- 模型服务、模型名称和入口依用户要求留空。
-- 项目在feature/add-relu-evaluator分支，提交由Codex署名，仅保存在本机服务器，未推送远程。
+- 已接入受限的候选选择与 Qwen 接口；完整代码生成、hipprof 反馈、策略切换与正式研究实验继续逐项实现。
+- 工程框架工作分支为 `feature/dcu-engineering-core`；提交由 Codex 署名，保存在服务器仓库，未推送远程。
 - 当前环境与补丁见env/activate.README.md；不要删除editable安装依赖的third_party/tilelang-hygon目录。
+
+## 本轮验证（2026-11-26）
+
+- 31 项软件测试通过，覆盖原有评测器与新增预算、失败处理、后端路径、模型响应及排名边界。
+- 固定策略真实 DCU 验证：一次基线评测，通过24例正确性及正常计时，轨迹为 `results/agent/20261126_122515_692337_09909d/trajectory.json`。
+- Qwen 真实联调：一次模型决策选择 `block512`，基线与候选各24例通过；使用 `--check-only`，不产生性能优胜者。原始轨迹为 `results/agent/20261126_122533_855453_fa16b8/trajectory.json`，成本记录补充后的复验轨迹为 `results/agent/20261126_122814_549549_2bdeb4/trajectory.json`。
+- 指定设备核验为 BW1000_H、PCI `0000:2b:00.0`；共享设备采样不是独占证明。
+- 本轮沿用历史 DCU `add_relu_fp32_v1` 开发任务及原容差，没有将其改标为共享规范 v2.0。后续按 v2.0 建立独立契约并校准/登记容差，保留旧证据。

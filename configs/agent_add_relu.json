@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "task_id": "add_relu_fp32_v1",
+  "backend": "hcu",
+  "candidates": [
+    {
+      "id": "baseline",
+      "source": "kernels/hcu/add_relu_fp32.py",
+      "plan": {
+        "block": 256,
+        "threads": 128
+      }
+    },
+    {
+      "id": "block512",
+      "source": "kernels/hcu/add_relu_fp32.py",
+      "plan": {
+        "block": 512,
+        "threads": 128
+      }
+    }
+  ],
+  "model": {
+    "base_url": "http://62.234.219.72:8003/v1",
+    "name": "Qwen3.8-Flash-Next",
+    "max_tokens": 1024,
+    "temperature": 0.7,
+    "timeout_seconds": 60
+  }
+}

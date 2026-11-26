@@ -15,6 +15,9 @@ from runner.process import run_command
 
 def validate_candidate(source, *, fixture=False):
     path = (ROOT / source).resolve()
+    # Resolve the historical entry before snapshotting, so the actual backend source is hashed.
+    if not fixture and path == ROOT / "kernels/add_relu_fp32.py":
+        path = ROOT / "kernels/hcu/add_relu_fp32.py"
     allowed = (ROOT / ("tests/fixtures" if fixture else "kernels")).resolve()
     if not path.is_relative_to(allowed):
         raise ValueError("candidate must be inside the selected project candidate directory")
@@ -85,7 +88,7 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", default="kernels/add_relu_fp32.py")
+    parser.add_argument("--candidate", default="kernels/hcu/add_relu_fp32.py")
     parser.add_argument("--block", type=int, default=256)
     parser.add_argument("--threads", type=int, default=128)
     parser.add_argument("--check-only", action="store_true")
