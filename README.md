@@ -149,7 +149,7 @@ python -m runner.evaluate --task op02_f32_weekly_v2
 
 ## OP02 R05/R06 hipprof诊断（2026-11-26）
 
-入口为`runner/profile.py`，测试为`tests/test_profile.py`，当前共50项软件测试通过。每条采集命令仅处理一个形状的一种实现：
+入口为`runner/profile.py`，测试为`tests/test_profile.py`，该阶段共50项软件测试通过。每条采集命令仅处理一个形状的一种实现：
 
 ```bash
 python -m runner.profile --baseline-report reports/evaluations/20261126_132531_779000_89347d/report.json --shape-id R05 --implementation candidate
@@ -177,3 +177,40 @@ python -m runner.profile --analyze reports/profiles/20261126_135126_877976_5c469
 R05两者均只有1个block，因此一个block不能单独解释相对退化。生成HIP确认候选串行遍历17个列片段、每线程两个局部累加值，再做128线程归约；线程和局部工作分配是待验证的优化方向。没有采集硬件带宽、occupancy、VGPR和静态LDS，均保持未知；动态共享内存不是总LDS，kernel.csv的100%也不是计算时间占比。
 
 本轮未改核。唯一下一实验：保持block=256、一行一块及FP32契约，比较threads128/256；先检查生成代码和全部8形状正确性，再按原正常Event/wall协议配对复测，保留退化。正式容差冻结、独立确认、v2.0 Agent适配、Profile反馈接模型及本人复现仍未完成。
+
+
+## OP02 128/256线程直接对照（2026-11-26）
+
+保持block=256、一行一块及FP32契约，只改变threads；内核源码及128线程默认值保持原状。新增`runner/compare.py`，复用已有编译器、设备检查、正确性与`benchmark_weekly_pair`。两份输入报告必须在全部20项正确性通过，且源码/任务/环境/容差/物理卡/保存输入一致；同一配对进程再检查16项计时输入，全部通过后才采样。55项软件测试通过。
+
+本轮两个配置分别检查：
+
+```bash
+python -m runner.evaluate --task op02_f32_weekly_v2 --scope all --block 256 --threads 128 --check-only
+python -m runner.evaluate --task op02_f32_weekly_v2 --scope all --block 256 --threads 256 --check-only
+```
+
+按本轮保存的正确性报告直接配对：
+
+```bash
+python -m runner.compare --baseline-report reports/evaluations/20261126_141910_054182_476781/report.json --candidate-report reports/evaluations/20261126_142012_065328_34635b/report.json
+```
+
+报告在`reports/comparisons/20261126_142247_606209_2e238a/`，保存JSON、2640行CSV、候选快照及两种配置生成的HIP。这里reference标签表示128线程，candidate表示256线程，并非PyTorch；不与旧PyTorch时长相除。
+
+| 形状 | 128线程wall μs | 256线程wall μs | wall比值128/256 | Event比值 |
+|---|---:|---:|---:|---:|
+| R01 | 11.345 | 11.323 | 1.002 | 0.991 |
+| R02 | 11.276 | 11.152 | 1.011 | 3.383 |
+| R03 | 11.260 | 11.255 | 1.000 | 1.011 |
+| R04 | 11.295 | 10.831 | 1.043 | 0.993 |
+| R05 | 11.548 | 11.257 | 1.026 | 1.108 |
+| R06 | 12.016 | 14.562 | 0.825 | 0.944 |
+| R07 | 11.304 | 33.147 | 0.341 | 0.301 |
+| R08 | 10.923 | 11.242 | 0.972 | 0.981 |
+
+使用原3轮、每阶段20次预热、50个Event单次样本和5组×50次wall协议，主指标仍为wall_group_mean_us。R05小幅改善且跨内部轮次波动，R06/R07退化；R05/R06描述性wall比值几何平均0.9201，全部8形状0.8590。不支持默认替换，保留128线程，不宣称冻结收益或独立确认完成。R02的Event大比值与wall不一致，不能用来宣称内核快3倍。
+
+两配置各20项正确性通过，最大绝对误差均为3.0517578125e-05，容差仍provisional。生成HIP确认17段循环不变，partial[2]变为partial[1]，最终AllReduce由128变256线程。256线程另采R05/R06 profile，目录分别为`reports/profiles/20261126_142407_536438_94022a`、`reports/profiles/20261126_142441_926696_40ef05`；每份20条kernel，实际grid分别1/128块、每块256线程、启动动态共享内存1024 B。插桩kernel median/p90分别3.52/3.68、5.60/6.40 μs，仅作诊断。
+
+动态共享内存由原512 B增为1024 B是观测事实，但没有occupancy、静态LDS、VGPR或带宽计数器证明其为退化原因。R07尚缺专属profile，下一项只诊断其128/256线程退化，不继续扩线程或分段参数。Agent的v2.0适配及Profile反馈接模型继续待办。
