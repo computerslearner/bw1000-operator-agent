@@ -1,0 +1,86 @@
+{
+  "spec_version": "weekly-v2.0",
+  "task_id": "OP02",
+  "numeric_profile": "F32-v1",
+  "split": "dev",
+  "seeds": [
+    2026,
+    2027
+  ],
+  "shapes": [
+    {
+      "shape_id": "R01",
+      "M": 4,
+      "N": 64
+    },
+    {
+      "shape_id": "R02",
+      "M": 3,
+      "N": 33
+    },
+    {
+      "shape_id": "R03",
+      "M": 2,
+      "N": 1003
+    },
+    {
+      "shape_id": "R04",
+      "M": 128,
+      "N": 1024
+    },
+    {
+      "shape_id": "R05",
+      "M": 1,
+      "N": 4097
+    },
+    {
+      "shape_id": "R06",
+      "M": 128,
+      "N": 4097
+    },
+    {
+      "shape_id": "R07",
+      "M": 4,
+      "N": 16384
+    },
+    {
+      "shape_id": "R08",
+      "M": 256,
+      "N": 256
+    }
+  ],
+  "specials": [
+    {
+      "shape_id": "R06",
+      "M": 128,
+      "N": 4097,
+      "seed": null,
+      "pattern": "tail_spike",
+      "case_id": "R06-tail-spike"
+    },
+    {
+      "shape_id": "R03",
+      "M": 2,
+      "N": 1003,
+      "seed": null,
+      "pattern": "cancellation",
+      "case_id": "R03-cancellation"
+    },
+    {
+      "shape_id": "R01",
+      "M": 4,
+      "N": 64,
+      "seed": null,
+      "pattern": "ones",
+      "case_id": "R01-ones"
+    }
+  ],
+  "lifecycle": {
+    "shape_id": "R01",
+    "M": 4,
+    "N": 64,
+    "seed": 2026,
+    "pattern": "uniform",
+    "case_id": "R01-uniform-s2026"
+  }
+}

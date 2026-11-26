@@ -77,4 +77,9 @@ def evaluation_task(task_key=TASK_ID, scope="dcu"):
         rows, policy = load_contract(scope)
         return rows, policy, weekly_directory, {"task_id": "OP01", "task_key": task_key,
             "spec_version": "weekly-v2.0", "numeric_profile": "F32-v1"}
+    if task_key == "op02_f32_weekly_v2":
+        from runner.weekly_op02 import load_contract, TASK_DIR as weekly_directory
+        rows, policy = load_contract(scope)
+        return rows, policy, weekly_directory, {"task_id": "OP02", "task_key": task_key,
+            "spec_version": "weekly-v2.0", "numeric_profile": "F32-v1"}
     raise ValueError("unregistered evaluation task")

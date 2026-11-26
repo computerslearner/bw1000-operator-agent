@@ -8,9 +8,9 @@
 
 | 目录 | 职责与当前实现 |
 |---|---|
-| `kernels/hcu/` | BW1000/DCU 内核。当前为 `add_relu_fp32.py`，使用 TileLang 的 HCU 后端生成 HIP 内核 |
+| `kernels/hcu/` | BW1000/DCU 内核。当前为 `add_relu_fp32.py` 和 `reduce_sum_fp32.py`，使用 TileLang 的 HCU 后端生成 HIP 内核 |
 | `kernels/cuda/`（规划） | NVIDIA CUDA 内核；有实际实现时再创建，不复制 5090 教学工程 |
-| `tasks/<task_id>/` | 独立参考实现、输入清单、数值与计时契约；可执行任务为历史 `add_relu_fp32_v1` 与独立的 `op01_f32_weekly_v2` |
+| `tasks/<task_id>/` | 独立参考实现、输入清单、数值与计时契约；可执行任务为历史 `add_relu_fp32_v1` 及独立的 `op01_f32_weekly_v2`、`op02_f32_weekly_v2` |
 | `runner/` | 设备核验、编译、正确性、正常调用计时、进程控制与报告；Agent 复用这一入口 |
 | `agent/` | `run.py`：候选校验、预算、执行与反馈；`model.py`：OpenAI-compatible 模型决策接口 |
 | `configs/` | `agent_add_relu.json` 登记任务、HCU 候选空间与模型参数 |
@@ -123,3 +123,23 @@ python -m runner.evaluate --task op01_f32_weekly_v2 --scope all
 旧漏尾反例在默认block256下因N31小于一块而构建失败，原记录保留；用其支持的block16运行后，正确检出numeric_fail且timing=not_run，报告为 `reports/evaluations/20261126_125439_669115_4692f6/report.json`。不把构建失败冒充数值检错通过。
 
 Agent默认仍使用此前的历史任务联调配置；本轮新增的是v2.0独立评测入口，没有混用两版评分或发起新模型搜索。容差共同登记/冻结、独立复跑、Profile诊断及Agent的v2.0任务适配继续分步推进。
+
+## OP02/F32-v1 ReduceSum接入（2026-11-26）
+
+核心源码：`kernels/hcu/reduce_sum_fp32.py`；独立任务四件套：`tasks/op02_f32_weekly_v2/`；任务适配：`runner/weekly_op02.py`。OP01和OP02共用`runner/weekly.py`中的输入归档、接口/生命周期检查和报告流程，共用原timing模块的Event/wall协议；编译器以完整(M,N)区分不同矩阵，避免同N不同行数的编译对象混用。原OP01任务定义和保存输入未改，新的runner_hash与历史测量保持独立。
+
+首版每行一个HCU block，`block=256`表示列分段长度，`threads=128`表示线程数。逐段加载到FP32累加片段，再调用TileLang的HCU归约，输出`[M,1]`；不存在降精度或用PyTorch求和代替候选内核。参考是同设备`torch.sum(x,dim=-1,keepdim=True,dtype=torch.float32)`。
+
+DCU指定R04/R06两形状的完整入口：
+
+```bash
+python -m runner.evaluate --task op02_f32_weekly_v2
+```
+
+加`--scope all`执行本算子8个开发形状，加`--check-only`只检查。省略candidate时按任务选择对应HCU源码；历史默认任务保持独立。CPU输入用seed2026/2027，保存并复用在`results/inputs/weekly-v2.0-op02-f32-v1/`。三项专项分别为R06最后一列为1、R03正负抵消、R01全一；另做R01同输入地址两次调用与旧输出保护。
+
+启动容差atol=1e-3、rtol=1e-5，仍为provisional，尚未共同冻结。43项软件测试通过，OP01重构后DCU检查通过；ReduceSum全部8形状20项检查通过诊断，最大绝对误差`3.0517578125e-05`。最终报告为`reports/evaluations/20261126_131435_938258_f752cc/report.json`，保存8行coverage和2640行独立Event/wall采样。多数wall观测比参考慢，R06约1.13倍；这不是独立确认后的性能收益，也尚无hipprof瓶颈结论。
+
+受控漏最后一列的反例为`tests/fixtures/reduce_missing_tail.py`；在`--fixture --scope dcu --check-only`下实际检出numeric_fail，尾元素专项最大误差1，timing=not_run。报告为`reports/evaluations/20261126_131515_594649_fceae3/report.json`，不进入排名。
+
+两项DCU首测均已有v2.0开发实测，仍需共同容差登记/冻结、独立复跑及进一步Profile。Agent的v2.0任务适配与预算搜索尚未执行；不把现有历史Agent配置当作已经覆盖本周任务。

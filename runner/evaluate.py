@@ -28,6 +28,9 @@ def validate_candidate(source, *, fixture=False):
 
 def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False,
                        task_key=TASK_ID, scope="dcu"):
+    if source is None:
+        source = ("kernels/hcu/reduce_sum_fp32.py" if task_key == "op02_f32_weekly_v2"
+                  else "kernels/hcu/add_relu_fp32.py")
     source = validate_candidate(source, fixture=fixture)
     positive_integer(block, "block")
     positive_integer(threads, "threads")
@@ -90,8 +93,8 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", default="kernels/hcu/add_relu_fp32.py")
-    parser.add_argument("--task", dest="task_key", choices=(TASK_ID, "op01_f32_weekly_v2"), default=TASK_ID)
+    parser.add_argument("--candidate", default=None)
+    parser.add_argument("--task", dest="task_key", choices=(TASK_ID, "op01_f32_weekly_v2", "op02_f32_weekly_v2"), default=TASK_ID)
     parser.add_argument("--scope", choices=("dcu", "all"), default="dcu")
     parser.add_argument("--block", type=int, default=256)
     parser.add_argument("--threads", type=int, default=128)
