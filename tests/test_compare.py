@@ -31,6 +31,27 @@ class ConfigurationComparisonTests(unittest.TestCase):
         self.assertEqual(select_timing_rows(records,'R07'),[records['R07']])
         with self.assertRaises(ValueError):select_timing_rows(records,'R09')
 
+    def loading_pair(self):
+        from runner.contract import ROOT
+        baseline,candidate=self.pair()
+        baseline['plan']['threads']=256
+        baseline['source_path']=str(ROOT/'kernels/hcu/reduce_sum_fp32.py')
+        candidate['source_path']=str(ROOT/'kernels/hcu/reduce_sum_fp32_buffer.py')
+        candidate['source_hash']='buffer-source'
+        return baseline,candidate
+
+    def test_registered_scalar_buffer_pair_keeps_the_same_256_thread_plan(self):
+        validate_pair(*self.loading_pair(),experiment='scalar-buffer')
+        with self.assertRaises(ValueError):validate_pair(*self.loading_pair())
+
+    def test_loading_pair_rejects_unregistered_sources_or_other_plan_changes(self):
+        for change in ('threads','source','input'):
+            baseline,candidate=self.loading_pair()
+            if change=='threads':candidate['plan']['threads']=128
+            if change=='source':candidate['source_path']='/tmp/unregistered.py'
+            if change=='input':candidate['inputs']['cases']['case']['input_sha256']='other'
+            with self.assertRaises(ValueError):validate_pair(baseline,candidate,experiment='scalar-buffer')
+
     def test_same_saved_values_and_only_thread_count_change_are_accepted(self):
         validate_pair(*self.pair())
 

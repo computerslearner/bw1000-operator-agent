@@ -1,4 +1,4 @@
-"""One OP02 experiment: pair the approved 128/256-thread configurations."""
+"""Controlled OP02 comparisons with approved reports and the shared timing protocol."""
 import argparse
 import csv
 import hashlib
@@ -16,7 +16,7 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def validate_pair(baseline, candidate):
+def validate_pair(baseline, candidate, *, experiment="threads"):
     for report in (baseline, candidate):
         if (report.get("task_id"), report.get("numeric_profile"), report.get("spec_version"),
                 report.get("scope_selection")) != ("OP02", "F32-v1", "weekly-v2.0", "all"):
@@ -31,16 +31,30 @@ def validate_pair(baseline, candidate):
                 or {c["shape_id"] for c in coverage} != {f"R{i:02}" for i in range(1, 9)}
                 or any(c["correctness_status"] != "provisional_pass" for c in coverage)):
             raise ValueError("both configurations must pass the complete correctness gate")
-    for key in ("source_hash", "task_hash", "environment_id", "tolerance_record"):
+    for key in ("task_hash", "environment_id", "tolerance_record"):
         if not baseline.get(key) or baseline[key] != candidate.get(key):
             raise ValueError("comparison differs in " + key)
     if baseline["device"]["pci_bus_id"] != candidate["device"]["pci_bus_id"]:
         raise ValueError("comparison requires the same physical device")
     if not baseline["inputs"]["cases"] or baseline["inputs"]["cases"] != candidate["inputs"]["cases"]:
         raise ValueError("comparison requires identical saved input records, not merely matching seeds")
-    if (baseline["plan"], candidate["plan"]) != (
-            {"block": 256, "threads": 128}, {"block": 256, "threads": 256}):
-        raise ValueError("this experiment changes only threads 128 to 256 at block 256")
+    if not baseline.get("source_hash") or not candidate.get("source_hash"):
+        raise ValueError("source hashes are required")
+    if experiment == "threads":
+        if baseline["source_hash"] != candidate["source_hash"]:
+            raise ValueError("thread comparison requires the same source")
+        if (baseline["plan"], candidate["plan"]) != (
+                {"block": 256, "threads": 128}, {"block": 256, "threads": 256}):
+            raise ValueError("thread comparison changes only threads 128 to 256")
+    elif experiment == "scalar-buffer":
+        expected = [ROOT/"kernels/hcu/reduce_sum_fp32.py", ROOT/"kernels/hcu/reduce_sum_fp32_buffer.py"]
+        if ([Path(r.get("source_path", "")).resolve() for r in (baseline, candidate)] != expected
+                or baseline["plan"] != {"block":256,"threads":256}
+                or candidate["plan"] != baseline["plan"]
+                or baseline["source_hash"] == candidate["source_hash"]):
+            raise ValueError("scalar-buffer comparison requires the registered source pair at block=threads=256")
+    else:
+        raise ValueError("unknown comparison experiment")
 
 
 def select_timing_rows(records, shape_id=None):
@@ -55,7 +69,7 @@ def select_timing_rows(records, shape_id=None):
     return rows
 
 
-def compare(baseline_path, candidate_path, *, shape_id=None):
+def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads"):
     import os
     from importlib.metadata import version
     os.environ["TILELANG_DISABLE_CACHE"] = "1"
@@ -72,12 +86,15 @@ def compare(baseline_path, candidate_path, *, shape_id=None):
     if any(not p.is_relative_to(ROOT / "reports/evaluations") for p in paths):
         raise ValueError("input reports must be inside reports/evaluations")
     reports = [json.loads(p.read_text()) for p in paths]
-    validate_pair(*reports)
+    validate_pair(*reports, experiment=experiment)
+    if experiment == "scalar-buffer" and shape_id != "R07":
+        raise ValueError("the scalar-buffer experiment is scoped to R07")
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
     run_id = now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
     directory = ROOT / "reports/comparisons" / run_id
     directory.mkdir(parents=True)
-    result = {"schema_version": "op02-thread-comparison-v1", "run_id": run_id,
+    result = {"schema_version": "op02-thread-comparison-v1" if experiment == "threads" else "op02-scalar-buffer-comparison-v1",
+              "experiment": experiment, "source_hashes": [r["source_hash"] for r in reports], "run_id": run_id,
               "created_at": now.isoformat(), "status": "running", "stage": "provenance",
               "task_id": "OP02", "numeric_profile": "F32-v1", "spec_version": "weekly-v2.0",
               "plans": [r["plan"] for r in reports], "source_hash": reports[0]["source_hash"],
@@ -85,7 +102,8 @@ def compare(baseline_path, candidate_path, *, shape_id=None):
               "tolerance_record": reports[0]["tolerance_record"],
               "input_reports": [{"path": str(p), "sha256": digest(p)} for p in paths],
               "runner_hash": hash_files(list((ROOT / "runner").glob("*.py"))),
-              "implementation_labels": {"reference": "baseline_threads128", "candidate": "trial_threads256"},
+              "implementation_labels": ({"reference": "baseline_threads128", "candidate": "trial_threads256"}
+                  if experiment == "threads" else {"reference": "plain_scalar_threads256", "candidate": "buffer_scalar_threads256"}),
               "shape_selection": shape_id or "all",
               "primary_metric": "wall_group_mean_us", "profile": {"status": "not_collected"},
               "formal_performance_eligible": False, "decision": "retain_default128_pending_review",
@@ -117,16 +135,21 @@ def compare(baseline_path, candidate_path, *, shape_id=None):
             if digest(path.parent / "candidate.py") != report["source_hash"]:
                 raise ValueError("approved candidate snapshot changed")
         source = directory / "candidate.py"
-        source.write_bytes((paths[0].parent / "candidate.py").read_bytes())
+        source.write_bytes((paths[1].parent / "candidate.py").read_bytes())
+        sources = [source, source]
+        if experiment == "scalar-buffer":
+            sources[0] = directory / "baseline.py"
+            sources[0].write_bytes((paths[0].parent / "candidate.py").read_bytes())
         rows = select_timing_rows(result["inputs"]["cases"], shape_id)
         result["stage"] = "compile"
         save(output, result)
         kernels, builds = [], []
-        for report in reports:
+        for index, (report, source) in enumerate(zip(reports, sources)):
+            label = f"threads{report['plan']['threads']}" if experiment == "threads" else ("plain_scalar" if index == 0 else "buffer_scalar")
             compiled, records = build_shapes(source, [(r["M"], r["N"]) for r in rows],
-                                             report["plan"], directory / f"threads{report['plan']['threads']}")
+                                             report["plan"], directory / label)
             kernels.append(compiled)
-            builds.append({"plan": report["plan"], "shapes": records})
+            builds.append({"plan": report["plan"], "source_hash": report["source_hash"], "shapes": records})
         result["compile"] = {"status": "passed", "configurations": builds, "cache_policy": "disabled"}
         result["stage"] = "correctness"
         checks, prepared = [], []
@@ -144,7 +167,8 @@ def compare(baseline_path, candidate_path, *, shape_id=None):
                         out = torch.full((value.shape[0], 1), float("nan"), dtype=torch.float32, device=value.device)
                         kernel(value, out)
                         return out
-                    checks.append({"shape_id": row["shape_id"], "threads": reports[index]["plan"]["threads"],
+                    checks.append({"shape_id": row["shape_id"], "implementation": "reference" if index == 0 else "candidate",
+                                   "threads": reports[index]["plan"]["threads"],
                                    **check_call(TASK, checked, inputs, **tolerance)})
                     calls.append(make_timed_calls(TASK, compiled, row, inputs)[1])
                 prepared.append((row, calls))
@@ -184,8 +208,9 @@ def main():
     parser.add_argument("--baseline-report", required=True)
     parser.add_argument("--candidate-report", required=True)
     parser.add_argument("--shape-id", choices=tuple(f"R{i:02}" for i in range(1,9)))
+    parser.add_argument("--experiment", choices=("threads", "scalar-buffer"), default="threads")
     args = parser.parse_args()
-    result, path = compare(args.baseline_report, args.candidate_report, shape_id=args.shape_id)
+    result, path = compare(args.baseline_report, args.candidate_report, shape_id=args.shape_id, experiment=args.experiment)
     print(json.dumps({"status": result["status"], "report": str(path)}))
     return 0 if result["status"] == "diagnostic_measured" else 2
 
