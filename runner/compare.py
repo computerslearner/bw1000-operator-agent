@@ -112,6 +112,7 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
     directory.mkdir(parents=True)
     result = {"schema_version": {"threads": "op02-thread-comparison-v1", "scalar-buffer": "op02-scalar-buffer-comparison-v1",
                                "agent-registry": "op02-agent-comparison-v1", "source-bundle": "weekly-source-comparison-v1"}[experiment],
+              "cpu_affinity": sorted(os.sched_getaffinity(0)),
               "experiment": experiment, "source_hashes": [r["source_hash"] for r in reports], "run_id": run_id,
               "created_at": now.isoformat(), "status": "running", "stage": "provenance",
               "task_id": task.task_id, "task_key": task.key, "numeric_profile": reports[0]["numeric_profile"],

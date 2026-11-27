@@ -7,6 +7,7 @@ from pathlib import Path
 from optimization.candidates import CandidateStore
 from optimization.isolation import IMAGE, ENTRYPOINT, container_base
 from runner.contract import ROOT, evaluation_task
+from runner.environment import pci_load_window
 from runner.device_package import PACKAGES, checked_graph
 from runner.observation import digest, evaluation_report, observation_task
 from runner.process import run_command, save
@@ -90,9 +91,15 @@ def compile_package(work, candidate, baseline, seconds, slot):
     receipt.write_text(digest(dest))
     return dest
 
-def score(work,module,args,run_id,packages,baseline,seconds,slot):
+def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=None):
     kind = {"runner.evaluate":"evaluations","runner.compare":"comparisons","runner.profile":"profiles"}[module]
     command,bind = container(work)
+    if cpu_affinity is not None:
+        import os
+        if (not isinstance(cpu_affinity,list) or not cpu_affinity
+                or any(type(cpu) is not int or cpu not in os.sched_getaffinity(0) for cpu in cpu_affinity)):
+            raise ValueError("scoring CPUs outside the available CPU set")
+        command.extend(["--cpuset-cpus",",".join(map(str,sorted(set(cpu_affinity))))])
     for name in ("agent","schemas","tasks/task_catalog.json","tasks/"+baseline["task_key"]):
         bind(ROOT/name,ROOT/name)
     for pkg in set(packages):
@@ -117,6 +124,7 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot):
     out.mkdir(exist_ok=True)
     bind(out,ROOT/"reports"/kind,readonly=False)
     arguments = ["-m",module,*args,"--run-id",run_id]
+    before = pci_load_window(baseline["device"]["pci_bus_id"])
     try:
         run_container(work,command,arguments,seconds,slot)
     except RuntimeError:
@@ -128,6 +136,7 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot):
     data = json.loads((source/file).read_bytes())
     if data.get("run_id") != run_id or data.get("status") == "running":
         raise ValueError("score report incomplete")
+    data["host_load"] = {"before":before,"after":pci_load_window(baseline["device"]["pci_bus_id"])}
     data.update(execution_backend="isolated-device",device_packages={p.stem:digest(p) for p in packages},
                 timing_backend="HIP module launch via ctypes",scoring_image=IMAGE)
     save(source/file,data)

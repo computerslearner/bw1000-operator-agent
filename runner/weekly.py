@@ -1,5 +1,6 @@
 """Shared saved-input, checking and reporting path for registered weekly tasks."""
 import hashlib
+import math
 import importlib
 import json
 from dataclasses import dataclass
@@ -191,7 +192,34 @@ def native_check(task, function, inputs, atol, rtol, *, lifecycle=False):
                 raise ValueError("candidate modified protected input storage")
 
 
+def check_residual_rounding(function, device):
+    # A single nonzero lane makes the reduction order irrelevant.
+    x = torch.zeros((1,128),dtype=torch.float16,device=device)
+    residual = torch.zeros_like(x)
+    gamma = torch.ones(128,dtype=x.dtype,device=device)
+    x[0,0] = 0.001556396484375
+    residual[0,0] = 0.0024890899658203125
+    expected = 1.2705078125
+    actual = function(x,residual,gamma)[0,0].item()
+    return {"passed":actual==expected,"observed":actual if math.isfinite(actual) else None,
+            "expected":expected,"case":"single_active_lane_fp16_residual_v1"}
+
+
 def check_call(task, function, inputs, *, atol, rtol):
+    result = check_regular_call(task,function,inputs,atol=atol,rtol=rtol)
+    if (result["status"]=="provisional_pass" and getattr(task,"key",None)=="residual_rmsnorm_v1"
+            and tuple(inputs[0].shape)==(1,128)):
+        try:
+            witness = check_residual_rounding(function,inputs[0].device)
+        except Exception as error:
+            return {"status":"runtime_fail","reason":"residual_rounding_probe","error":str(error)}
+        result["residual_rounding"] = witness
+        if not witness["passed"]:
+            result.update(status="numeric_fail",reason="residual_intermediate_rounding")
+    return result
+
+
+def check_regular_call(task, function, inputs, *, atol, rtol):
     task.reference.validate_inputs(*inputs)
     from runner.device_package import PACKAGES
     if PACKAGES.is_dir():

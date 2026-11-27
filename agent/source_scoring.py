@@ -31,9 +31,12 @@ def stage(state, work, label, module, args, ids, slot):
     def invoke(folder,*unused,run_id):
         packages = [compile_package(folder/("compile-"+cid),CandidateStore().load(cid),baseline,seconds(),slot)
                     for cid in dict.fromkeys(ids)]
-        path, result = score(folder/"score",module,args,run_id,packages,baseline,seconds(),slot)
+        path, result = score(folder/"score",module,args,run_id,packages,baseline,seconds(),slot,cpu_affinity=state["spec"].get("cpu_affinity"))
         return published(path, result)
     def published(path, result):
+        expected = state["spec"].get("cpu_affinity")
+        if module == "runner.compare" and expected is not None and result.get("cpu_affinity") != expected:
+            raise ValueError("observed scoring CPU set differs from protocol")
         if module == "runner.profile" and result["status"] == "captured" and result["analysis"]["status"] != "analyzed":
             from runner.profile import analyze_profile
             analyze_profile(path.parent)

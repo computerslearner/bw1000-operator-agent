@@ -9,6 +9,19 @@ from runner.weekly import inspect_output, make_timed_calls
 
 
 class WeeklyCommonTests(unittest.TestCase):
+    def test_rounding_witness_distinguishes_semantics_within_provisional_tolerance(self):
+        from runner.weekly import check_residual_rounding
+        from tasks.residual_rmsnorm_v1.reference import reference
+        correct = check_residual_rounding(reference,"cpu")
+        def omitted(x,residual,gamma):
+            value = x.float()+residual.float()
+            return (value*torch.rsqrt(value.square().mean(-1,keepdim=True)+1e-5)*gamma.float()).half()
+        wrong = check_residual_rounding(omitted,"cpu")
+        self.assertTrue(correct["passed"])
+        self.assertFalse(wrong["passed"])
+        self.assertEqual(wrong["observed"],1.271484375)
+        self.assertLess(abs(wrong["observed"]-correct["expected"]),0.001)
+
     def test_timed_calls_resolve_metadata_once_and_allocate_each_output(self):
         from types import SimpleNamespace
         queries=[]

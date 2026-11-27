@@ -1,0 +1,132 @@
+"""Freeze and replay a development qualification of one source-campaign candidate."""
+import argparse
+import hashlib
+import json
+import re
+import time
+from pathlib import Path
+
+from agent.source_campaign import location
+from agent.source_scoring import bound, noise_gate, pair, qualifies, receipt
+from optimization.jobs import device_slot
+from optimization.isolation import IMAGE
+from runner.contract import ROOT
+from runner.observation import evaluation_report, observation_task
+from runner.process import save
+
+
+def freeze(campaign, child):
+    origin = location(campaign) / "campaign.json"
+    state = json.loads(origin.read_bytes())
+    base = state["baseline"]
+    if child == base or not state["candidates"].get(child, {}).get("valid"):
+        raise ValueError("select a distinct candidate that passed correctness")
+    reports = {}
+    for cid in (base, child):
+        item = state["candidates"][cid]
+        path, report, checksum = evaluation_report(bound(item["evaluation"]))
+        task, rows = observation_task(report, full=True)
+        if (report["source_candidate_id"] != cid or task.key != state["task"]
+                or report["source_manifest_sha256"] != item["manifest"]):
+            raise ValueError("source evaluation identity changed")
+        reports[cid] = {"evaluation": {"path":str(path),"sha256":checksum}, "manifest":item["manifest"]}
+        if cid == base:
+            baseline = report
+        elif any(report[k] != baseline[k] for k in ("inputs","plan","environment_id","task_hash","timing_protocol_id")):
+            raise ValueError("source evaluations have different contracts")
+    config = json.loads(bound(state["spec"]["config"]).read_bytes())
+    policy = config["protocol"]
+    selected = {k:policy[k] for k in ("min_gain_floor","max_relative_iqr","max_shape_regression","confirmation_runs")}
+    code = {}
+    for directory in ("runner","optimization","agent"):
+        for path in sorted((ROOT/directory).glob("*.py")):
+            code[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return {"schema":1,"scope":"development","task":state["task"],"origin":receipt(origin),"baseline":base,
+            "child":child,"candidates":reports,"task_hash":baseline["task_hash"],"tolerance":baseline["tolerance_record"],
+            "shapes":[r["shape_id"] for r in rows],"timing_protocol":baseline["timing_protocol_id"],
+            "device":baseline["device"],"image":IMAGE,"cpu_affinity":sorted(config["runtime"]["cpu_affinity"]),
+            "protocol":selected,"controls":2,"confirmations":max(2,selected["confirmation_runs"]),
+            "wall_seconds":1800,"source_sha256":code,"formal_performance_eligible":False}
+
+
+def decision(gates, screen, confirmations, policy):
+    min_gain = max(g["min_gain"] for g in gates)
+    gate = {"stable":all(g["stable"] for g in gates),"min_gain":min_gain}
+    if not gate["stable"]:
+        return "unstable_self_control"
+    if not qualifies(screen,gate,policy):
+        return "screen_failed"
+    if any(not qualifies(result,gate,policy) for result in confirmations):
+        return "confirmation_failed"
+    if len(confirmations) < max(2,policy["confirmation_runs"]):
+        return "needs_confirmation"
+    return "confirmed_development"
+
+
+def run(campaign, child, trial=None):
+    manifest = freeze(campaign,child)
+    if trial is not None:
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}",trial):
+            raise ValueError("invalid independent trial ID")
+        manifest["trial"] = trial
+    identity = hashlib.sha256(json.dumps(manifest,sort_keys=True,allow_nan=False).encode()).hexdigest()
+    folder = ROOT/"results/source_optimization/qualifications"/identity
+    with device_slot(folder/".lock"):
+        plan = folder/"manifest.json"
+        if plan.exists() and json.loads(plan.read_bytes()) != manifest:
+            raise ValueError("qualification manifest changed")
+        if not plan.exists():
+            save(plan,manifest)
+        result_path = folder/"qualification.json"
+        if result_path.exists():
+            previous = json.loads(result_path.read_bytes())
+            if previous["manifest_sha256"] != receipt(plan)["sha256"]:
+                raise ValueError("qualification manifest checksum changed")
+            for row in previous["runs"]:
+                bound(row["report"])
+            if previous["status"] != "running":
+                return result_path,previous
+        else:
+            previous = {"manifest_sha256":receipt(plan)["sha256"],"started":time.time(),"status":"running","runs":[]}
+            save(result_path,previous)
+        base, policy = manifest["baseline"],manifest["protocol"]
+        state = {"spec":{"baseline":manifest["candidates"][base]["evaluation"],"cpu_affinity":manifest["cpu_affinity"],
+                         "limits":{"wall":manifest["wall_seconds"]}},
+                 "started":previous["started"],"candidates":manifest["candidates"]}
+        def measure(label,candidate,slot):
+            proof,summary = pair(state,folder,label,base,candidate,slot)
+            report = json.loads(bound(proof).read_bytes())
+            if (report.get("cpu_affinity") != manifest["cpu_affinity"] or report["scoring_image"] != manifest["image"]
+                    or report["task_hash"] != manifest["task_hash"] or report["timing_protocol_id"] != manifest["timing_protocol"]
+                    or report["full_shape_ids"] != manifest["shapes"] or report["device"] != manifest["device"]
+                    or [r["source_candidate_id"] for r in report["input_reports"]] != [base,candidate]):
+                raise ValueError("measurement differs from the frozen qualification")
+            row = {"label":label,"report":proof,"summary":summary,"host_load":report.get("host_load")}
+            existing = next((r for r in previous["runs"] if r["label"]==label),None)
+            if existing and existing != row:
+                raise ValueError("completed measurement changed")
+            if not existing:
+                previous["runs"].append(row)
+                save(result_path,previous)
+            return summary
+        with device_slot() as slot:
+            gates = [noise_gate(measure(f"control-{i+1}",base,slot),policy) for i in range(manifest["controls"])]
+            screen = measure("screen",child,slot)
+            confirmations = []
+            status = decision(gates,screen,confirmations,policy)
+            while status == "needs_confirmation":
+                confirmations.append(measure(f"confirm-{len(confirmations)+1}",child,slot))
+                status = decision(gates,screen,confirmations,policy)
+        previous.update(status=status,gates=gates,selected=child if status=="confirmed_development" else base)
+        save(result_path,previous)
+        return result_path,previous
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("campaign")
+    cli.add_argument("candidate")
+    cli.add_argument("--trial",help="identify a separately scheduled acquisition window")
+    args = cli.parse_args()
+    path,result = run(args.campaign,args.candidate,args.trial)
+    print(json.dumps({"report":str(path),"status":result["status"],"selected":result["selected"]}))

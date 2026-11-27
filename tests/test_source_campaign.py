@@ -13,6 +13,19 @@ from runner.process import save
 
 
 class CampaignTests(unittest.TestCase):
+    def test_qualification_rejects_unstable_controls_and_checks_each_confirmation(self):
+        from optimization.qualification import decision
+        policy = {"confirmation_runs":2,"max_relative_iqr":0.1,"max_shape_regression":0.1}
+        gates = [{"stable":True,"min_gain":gain} for gain in (0.03,0.08)]
+        good = {"geomean_speedup":1.1,"worst_time_regression":0.0,"max_relative_iqr":0.02}
+        marginal = {**good,"geomean_speedup":1.07}
+        self.assertEqual(decision(gates,marginal,[],policy),"screen_failed")
+        self.assertEqual(decision(gates,good,[good],policy),"needs_confirmation")
+        self.assertEqual(decision(gates,good,[good,marginal],policy),"confirmation_failed")
+        self.assertEqual(decision(gates,good,[good,good],policy),"confirmed_development")
+        gates[0]["stable"] = False
+        self.assertEqual(decision(gates,good,[good,good],policy),"unstable_self_control")
+
     def test_source_and_measurements_bind_to_parent_and_shape(self):
         view = {"allowed_actions":["patch","profile"],"shape_ids":["S2"],
                 "candidates":{"a":{"valid":True},"b":{"valid":False}},

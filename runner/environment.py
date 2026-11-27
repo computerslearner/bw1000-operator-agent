@@ -2,6 +2,8 @@
 import json
 import os
 import subprocess
+import time
+from pathlib import Path
 from runner.contract import ROOT
 
 
@@ -26,3 +28,23 @@ def device_snapshot():
                 "meaning": "instantaneous sample; not proof of exclusive access"}
     except Exception as exc:
         return {"status": "not_available", "reason": repr(exc)}
+
+def pci_load_window(pci_bus_id, *, samples=3, interval=0.2):
+    """Sample the assigned physical device outside timed groups."""
+    if pci_bus_id != "0000:2b:00.0":
+        raise ValueError("load window requires the assigned BW1000 PCI address")
+    directory = Path("/sys/bus/pci/devices") / pci_bus_id
+    fields = {"gpu_busy_percent":"gpu_busy_percent","mem_busy_percent":"mem_busy_percent",
+              "vram_used_bytes":"mem_info_vram_used","vram_total_bytes":"mem_info_vram_total"}
+    rows = []
+    for i in range(samples):
+        row = {"unix_time":time.time()}
+        for key,filename in fields.items():
+            try:
+                row[key] = int((directory/filename).read_text().strip())
+            except (ValueError,OSError):
+                row[key] = None
+        rows.append(row)
+        if i+1 < samples:
+            time.sleep(interval)
+    return {"pci_bus_id":pci_bus_id,"samples":rows,"source":"host_pci_sysfs"}

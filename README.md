@@ -430,3 +430,8 @@ python -m agent.source_campaign resume my-reduce
 每轮保存原始模型请求与响应、源码和观测引用。F0 提供源码和正确性，F1 增加正常时延，F2 提供原始 Profile，F3 提供结构化事实。模型可修改、修复、指定形状补采或复测、停止。配对和确认消耗同一预算。全形状筛选及至少两次独立进程确认均通过才更新任务最佳版本。接受未确认候选进入下一轮修复由模型显式选择父版本。
 
 候选 Python 在无网络的单卡编译容器中生成 gfx936 设备对象、参数映射、启动序列和临时张量描述。评分容器使用独立进程和工程参考实现，只运行设备对象，经完整调用计时后发布证据。当前后端支持指针参数、静态启动维度、连续张量及显式临时分配。完整调用包含 Python/ctypes HIP 启动开销，和历史 TileLang 调用采用不同执行路径。比较时在同一后端重跑两端。运行轨迹位于 `results/source_optimization/campaigns/<任务ID>/campaign.json`。
+
+
+对已有正确候选执行独立开发复核可运行 `python -m optimization.qualification <campaign> <candidate-id>`。清单在计时前绑定双方评测、任务契约、运行代码、镜像、CPU 集和阈值。固定两次基线自对照、一次全形状筛选，满足门槛后进行至少两次独立确认。结果、各次报告哈希和按 PCI 地址采样的宿主负载保存在 `results/source_optimization/qualifications/<清单哈希>/`。重复运行相同清单复用回执。开发复核只输出选择结果，正式验收使用独立冻结的最终集。
+
+归一化数值校准可用 `python -m analysis.norm_precision <全形状评测报告>` 在原始开发输入上对比 FP64 参照。Residual+RMSNorm 的完整评测及配对正确性检查在 D01 加测单个非零元素，核验残差相加后的 FP16 舍入。
