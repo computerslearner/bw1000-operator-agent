@@ -52,7 +52,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -80,6 +80,10 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         if path != base_path or owner.id != parent.id:
             raise ValueError("initial profile does not belong to baseline")
         spec["profile"] = ref(Path(profile) / "metadata.json")
+    if lifecycle_feedback:
+        if mode != "F3" or matched_actions:
+            raise ValueError("source lifetime feedback requires a separate F3 source campaign")
+        spec["lifecycle_feedback"] = True
     if model_seed is not None:
         if type(model_seed) is not int or not 0 <= model_seed < 2**31:
             raise ValueError("invalid model sampling seed")
@@ -157,6 +161,18 @@ def context(s):
         owners[source_id] = [cid]
         payload["candidates"][cid] = {"manifest_sha256":row["manifest"],"source_evidence":source_id,"valid":row["valid"], "files": {k:v.decode() for k,v in c.files.items()}
                                       if cid != parent.id else "see files"}
+        if spec.get("lifecycle_feedback") and row.get("evaluation"):
+            from analysis.device_resources import source_feedback
+            evaluation = record(checked(row["evaluation"]))
+            if evaluation["source_candidate_id"] != cid:
+                raise ValueError("resource evaluation belongs to another candidate")
+            view = source_feedback(evaluation)
+            if view["available"]:
+                evidence_id = "resources:" + cid[:16]
+                view["id"] = evidence_id
+                ids.add(evidence_id)
+                owners[evidence_id] = [cid]
+            payload["candidates"][cid]["source_lifetimes"] = view
     for i,event in enumerate(s["history"]):
         if "evidence" in event:
             checked(event["evidence"])
@@ -414,6 +430,7 @@ def main():
     new.add_argument("--session")
     new.add_argument("--mode",choices=["F0","F1","F2","F3"],default="F3")
     new.add_argument("--focus",default="")
+    new.add_argument("--lifecycle-feedback",action="store_true")
     new.add_argument("--review",action="store_true")
     for key in LIMITS:
         new.add_argument("--profile-budget" if key == "profile" else "--"+key, dest="limit_"+key, type=int,default=LIMITS[key])
@@ -425,7 +442,7 @@ def main():
     args = cli.parse_args()
     if args.cmd == "start":
         start(args.id,baseline=args.baseline,profile=args.profile,session=args.session,mode=args.mode,
-              focus=args.focus,review=args.review,config_path=args.config,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
+              focus=args.focus,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
     s = record(location(args.id)/"campaign.json") if args.cmd == "show" else (approve(args.id,args.sha256) if args.cmd=="approve" else resume(args.id))
     print(json.dumps(summary(s),ensure_ascii=False))
 

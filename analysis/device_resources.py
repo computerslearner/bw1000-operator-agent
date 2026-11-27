@@ -40,3 +40,19 @@ def describe(report):
             "package_sha256":expected,"files":candidate.manifest["files"],"plan":report["plan"],
             "shapes":{k:resources(case) for k,case in bundle["cases"].items()},
             "limits":["hardware DRAM transactions","private register liveness","occupancy"]}
+
+def source_feedback(report):
+    """Describe cross-launch workspace lifetimes for the exact evaluated source."""
+    if report.get("source_candidate_id") not in report.get("device_packages", {}):
+        return {"available": False, "reason": "evaluation has no bound device package"}
+    evidence = describe(report)
+    shapes = {}
+    for name, graph in evidence["shapes"].items():
+        shapes[name] = {field: graph[field] for field in
+                        ("launch_count", "workspace_allocated_bytes", "first_to_last_use_peak_bytes", "workspace")}
+    return {"available": True, "source_candidate_id":evidence["candidate"],
+            "source_manifest_sha256":evidence["manifest_sha256"], "device_package_sha256":evidence["package_sha256"],
+            "shapes":shapes, "scope":"compiled launch graph and explicit workspaces",
+            "unobserved":evidence["limits"]+["retention versus recomputation inside one kernel","physical HBM bytes"],
+            "decision":"An intermediate passed between launches can motivate a fusion or recomputation hypothesis. "
+                       "Compare measured normal-call times and check rounding after the change."}
