@@ -68,6 +68,37 @@ def independent_results(folder, protocol):
             "completed": len(tasks), "expected": matrix["expected"], "tasks": tasks}
 
 
+def matrix_coverage(name, matrix, protocol):
+    from itertools import product
+    if name == "search":
+        fields = ("task", "method", "seed", "liveness", "budget")
+        dimensions = (protocol["spaces"], protocol["methods"], protocol["seeds"],
+                      protocol["liveness"], protocol["budgets"])
+    elif name == "feedback":
+        fields = ("task", "repeat", "mode")
+        dimensions = (protocol["tasks"], protocol["seeds"], protocol["feedback_modes"])
+    else:
+        fields = ("task",)
+        dimensions = (protocol["tasks"],)
+    ordered = list(product(*dimensions))
+    expected = set(ordered)
+    seen = set()
+    if matrix.get("expected_cells", matrix.get("expected")) != len(expected):
+        raise ValueError(f"{name} published denominator differs from registered design")
+    for row in matrix["rows"]:
+        identity = tuple(row[field] for field in fields)
+        if identity not in expected or identity in seen:
+            raise ValueError(f"duplicate or unregistered {name} cell: {identity}")
+        seen.add(identity)
+        if name == "search":
+            attempts = min(row["budget"], len(protocol["spaces"][row["task"]]))
+            if (row["attempts"] != attempts or row["exhausted"] != (attempts < row["budget"])
+                    or not 0 <= row["failures"] <= attempts):
+                raise ValueError(f"search budget accounting differs for {identity}")
+    missing = [dict(zip(fields, key)) for key in ordered if key not in seen]
+    return {"completed": len(seen), "expected": len(expected), "complete": not missing, "missing": missing}
+
+
 def summarize(folder):
     protocol = plan(folder)
     result = {"protocol_sha256":digest(folder/"protocol.json"),"tasks":{},"qualifications":[],
@@ -124,8 +155,7 @@ def summarize(folder):
         path = folder/(name+"_matrix.json")
         if path.exists():
             data = record(path)
-            result[target] = {"completed":len(data["rows"]),"expected":data.get("expected_cells",data.get("expected")),
-                              "file":str(path),"sha256":digest(path)}
+            result[target] = {**matrix_coverage(name, data, protocol), "file": str(path), "sha256": digest(path)}
     result["independent_baselines"] = independent_results(folder, protocol)
     save(folder/"summary.json",result)
     return result
