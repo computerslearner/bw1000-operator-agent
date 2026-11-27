@@ -80,7 +80,7 @@ def assess(s,work,item,slot,checkpoint):
         raise ValueError("child/parent binding changed")
     baseline = json.loads(bound(s["spec"]["baseline"]).read_bytes())
     data = s["candidates"].setdefault(cid,{"manifest":child.manifest_sha256,"files":child.manifest["files"],
-                                           "valid":False})
+                                           "valid":False,"introduced_by":str(work)})
     args = ["--task",s["task"],"--scope","all","--candidate-id",cid]
     for k,v in baseline["plan"].items():
         args += ["--"+k,str(v)]

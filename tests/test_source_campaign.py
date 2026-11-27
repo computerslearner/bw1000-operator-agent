@@ -25,6 +25,19 @@ class CampaignTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"development shape"):
                 campaign.validate({**action,"action":"profile","shape_id":shape,"parent_id":cid},view)
 
+    def test_identical_child_on_later_turn_spends_no_device_budget(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            patch_file = root/"proposal.diff"
+            patch_file.write_text("diff")
+            child = SimpleNamespace(id="b",manifest={"files":{"k.py":"hash"}})
+            state = {"history":[],"candidates":{"b":{"files":child.manifest["files"],"introduced_by":str(root/"1")}}}
+            decision = {"kind":"patch","child":"b","candidate_id":"a","patch":campaign.ref(patch_file)}
+            with patch.object(campaign.CandidateStore,"load",return_value=child):
+                campaign.perform(state,root/"2",decision)
+            self.assertEqual(state["history"][-1]["kind"],"duplicate")
+
     def test_feedback_levels_limit_device_actions(self):
         state = {"spec":{"mode":"F0","limits":campaign.LIMITS},"used":{"patch":0,"profile":0,"pair":0},
                  "candidates":{"a":{"valid":True}}}

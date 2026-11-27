@@ -220,7 +220,8 @@ def perform(s, folder, item):
     if kind in ("patch","repair"):
         child = CandidateStore().load(item["child"])
         checked(item["patch"])
-        if any(key != child.id and row["files"] == child.manifest["files"] for key,row in s["candidates"].items()):
+        if any(row["files"] == child.manifest["files"] and row.get("introduced_by") != str(folder)
+               for row in s["candidates"].values()):
             s["history"].append({"kind":"duplicate","candidate_id":cid,"visible":"equivalent source already tried"})
             return
         if s["spec"].get("review") and item.get("approved_sha256") != item["patch"]["sha256"]:
