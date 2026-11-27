@@ -162,5 +162,26 @@ class SearchTests(unittest.TestCase):
         self.assertIsNone(state['best_improved'])
         self.assertEqual(state['outcome'],'integration_validated_no_performance_claim')
 
+    def test_interrupted_run_is_persisted_as_failed_not_validated(self):
+        class Interrupted(FakeBackend):
+            def evaluate(self,*args): raise KeyboardInterrupt()
+        with self.assertRaises(KeyboardInterrupt): self.execute(Interrupted())
+        state=json.loads((self.root/'output/trajectory.json').read_text(encoding='utf-8'))
+        self.assertEqual(state['status'],'failed')
+        self.assertEqual(state['stop_reason'],'interrupted')
+
+    def test_one_invalid_action_can_be_repaired_within_the_same_model_budget(self):
+        self.config['decision_repair_limit']=1
+        seen=[]
+        def choose(payload,directory,seconds):
+            seen.append(payload)
+            if len(seen)==1:
+                return {'action':'profile','candidate_id':'untested','shape_id':'R07','reason':'invalid'}, {}
+            return {'action':'stop','reason':'corrected'}, {}
+        state=self.execute(policy='live',choose=choose)
+        self.assertEqual(state['status'],'completed')
+        self.assertIn('last_rejection',seen[1])
+        self.assertEqual(state['cost']['model_calls'],2)
+
 
 if __name__=='__main__': unittest.main()

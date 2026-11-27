@@ -25,6 +25,8 @@ def save(path, value):
 def validate_settings(config):
     if config.get('purpose','optimization') not in ('integration','optimization'):
         raise ValueError('purpose must be integration or optimization')
+    if type(config.get('decision_repair_limit',0)) is not int or not 0<=config.get('decision_repair_limit',0)<=2:
+        raise ValueError('decision repair limit must be 0, 1 or 2')
     fields = ('new_candidates', 'model_calls', 'profile_calls', 'wall_seconds',
               'evaluation_seconds', 'profile_seconds', 'confirmation_seconds')
     budgets = config['budgets']
@@ -88,6 +90,8 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
     stagnation = {s:0 for s in registry.strategies}
     strategy = registry.candidates[registry.baseline]['strategy']
     best_metric = None
+    decision_repairs=0
+    last_rejection=None
 
     def remaining(): return max(0., budget['wall_seconds']-(clock()-started))
     def persist():
@@ -211,6 +215,11 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
                     'remaining_candidate_budget':max(0,budget['new_candidates']-state['cost']['new_candidate_attempts']),
                     'remaining_profile_budget':budget['profile_calls']-state['cost']['profile_attempts'] if mode in ('F2','F3') else 0,
                     'feedback_mode':mode,'common_priors':config.get('common_priors',[])}
+                payload['allowed_profile_requests']=[{'candidate_id':r['candidate_id'],'shape_id':shape}
+                    for r in state['history'] if r['correct'] for shape in ('R05','R06','R07')
+                    if profile_allowed and not any(p['candidate_id']==r['candidate_id'] and p['shape_id']==shape
+                                                 for p in state['profile_events'])]
+                if last_rejection is not None: payload['last_rejection']=last_rejection
                 if config.get('expert_rules_in_model_feedback') and mode in ('F2','F3'):
                     payload['expert_rule_increment']=[p['rule_diagnosis'] for r in state['history'] for p in r.get('profiles',[])]
                     payload['feedback_condition']=mode+'+expert_rules'
@@ -241,6 +250,10 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
                                 state['cost']['model_usage_unknown_calls'] -= 1
                         except (ValueError,AttributeError): pass
                     state['decisions'].append({'status':'rejected','error':repr(exc),'directory':str(decision_dir)})
+                    if decision_repairs<config.get('decision_repair_limit',0):
+                        decision_repairs+=1
+                        last_rejection={'reason':repr(exc),'instruction':'Choose only from the explicit allowed action lists; this repair consumes a model call.'}
+                        continue
                     state['stop_reason']='invalid_model_decision'; break
                 finally:
                     state['cost']['model_wall_seconds'] += clock()-tick
@@ -276,7 +289,8 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
         state['error']=repr(exc); state['stop_reason']='framework_error'
         return state
     finally:
-        state['status']='completed' if state['stop_reason'] not in ('framework_error','baseline_failed_or_unstable','invalid_model_decision') else 'failed'
+        if state['stop_reason'] is None: state['stop_reason']='interrupted'
+        state['status']='completed' if state['stop_reason'] not in ('framework_error','baseline_failed_or_unstable','invalid_model_decision','interrupted') else 'failed'
         state['outcome']=('integration_validated_no_performance_claim' if integration and state['status']=='completed'
                           else 'development_gain_confirmed' if state['best_improved'] else 'target_not_met')
         persist()

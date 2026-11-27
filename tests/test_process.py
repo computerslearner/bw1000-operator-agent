@@ -34,3 +34,16 @@ class ProcessTests(unittest.TestCase):
                                  timeout_seconds=5, output_limit_bytes=1024)
             self.assertEqual(result["status"], "failed")
             self.assertEqual(result["returncode"], 7)
+
+    def test_timeout_propagates_through_an_evaluator_that_owns_another_worker_session(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);marker=root/'escaped_nested_worker'
+            child=f"import time;from pathlib import Path;time.sleep(1.2);Path({str(marker)!r}).touch()"
+            parent=root/'nested.py'
+            parent.write_text('import sys\nfrom runner.process import run_command\n'+
+                f"run_command([sys.executable,'-c',{child!r}],{str(root/'inner.log')!r},timeout_seconds=10,output_limit_bytes=1024)\n")
+            result=run_command([sys.executable,str(parent)],root/'outer.log',timeout_seconds=.4,
+                               output_limit_bytes=1024,env=__import__('runner.environment',fromlist=['child_environment']).child_environment())
+            time.sleep(1.3)
+            self.assertFalse(marker.exists(),'nested worker survived its evaluation budget')
+            self.assertEqual(result['status'],'timed_out')

@@ -50,16 +50,30 @@ def run_command(argv, log_path, *, timeout_seconds, output_limit_bytes, env=None
     reader = threading.Thread(target=drain, daemon=True)
     reader.start()
     timed_out = False
-    while process.poll() is None:
-        if exceeded.is_set():
-            break
-        if time.monotonic() - start >= timeout_seconds:
-            timed_out = True
-            break
-        time.sleep(.01)
-    _terminate_group(process)
-    reader.join(timeout=2)
-    process.stdout.close()
+    owns_signal_handler = threading.current_thread() is threading.main_thread()
+    previous_handler = signal.getsignal(signal.SIGTERM) if owns_signal_handler else None
+    def interrupted(signum, frame):
+        raise SystemExit(128 + signum)
+    if owns_signal_handler:
+        signal.signal(signal.SIGTERM, interrupted)
+    try:
+        while process.poll() is None:
+            if exceeded.is_set():
+                break
+            if time.monotonic() - start >= timeout_seconds:
+                timed_out = True
+                break
+            time.sleep(.01)
+    finally:
+        # An evaluator can itself own a separately isolated worker session.
+        # Propagate cancellation before the outer controller exits.
+        try:
+            _terminate_group(process)
+            reader.join(timeout=2)
+            process.stdout.close()
+        finally:
+            if owns_signal_handler:
+                signal.signal(signal.SIGTERM, previous_handler)
     if reader.is_alive() or errors:
         status = "log_error"
     elif exceeded.is_set():
