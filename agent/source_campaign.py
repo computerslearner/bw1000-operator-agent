@@ -1,5 +1,6 @@
 """Persistent, evidence-bound source optimization campaigns on the assigned HCU."""
 import argparse
+from contextlib import nullcontext
 import json
 import re
 import time
@@ -295,7 +296,7 @@ def perform(s, folder, item):
         if s["spec"].get("review") and item.get("approved_sha256") != item["patch"]["sha256"]:
             s.update(status="awaiting_review")
             return
-        with device_slot() as slot:
+        with device_slot(wait_seconds=min(900, max(0.1, remaining(s)))) as slot:
             checkpoint = lambda: save(location(s["id"])/"campaign.json",s)
             event = source_scoring.assess(s,folder,item,slot,checkpoint)
         if s["spec"]["mode"] != "F0":
@@ -304,7 +305,7 @@ def perform(s, folder, item):
                 event["visible"]["outcome"] = outcome
         s["history"].append(event)
         return
-    with device_slot() as slot:
+    with device_slot(wait_seconds=min(900, max(0.1, remaining(s)))) as slot:
         if kind == "remeasure":
             proof,summary = source_scoring.pair(s,folder,"remeasure",s["baseline"],cid,slot,item["shape_id"])
             path = checked(proof)
@@ -322,7 +323,7 @@ def perform(s, folder, item):
     summary["execution_backend"] = "isolated-device"
     s["history"].append({"kind":kind,"candidate_id":cid,"visible":summary,"evidence":ref(path)})
 
-def resume(task_id):
+def resume(task_id, *, model_turn=nullcontext):
     folder = location(task_id)
     path = folder / "campaign.json"
     with device_slot(folder/".lock"):
@@ -344,7 +345,8 @@ def resume(task_id):
             work.mkdir(exist_ok=True)
             if s["pending"] == "model":
                 try:
-                    item = ask(s,work)
+                    with model_turn():
+                        item = ask(s,work)
                 except (ValueError,KeyError,IndexError,TypeError) as exc:
                     turn["invalid"] = str(exc)[:500]
                     s["history"].append({"kind":"invalid_decision","visible":turn["invalid"]})

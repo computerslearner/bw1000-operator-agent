@@ -1,5 +1,6 @@
 """Run the frozen BW1000 study and retain the original reports for every observation."""
 import argparse
+from contextlib import contextmanager
 import itertools
 import json
 import random
@@ -155,12 +156,14 @@ def feedback_matrix(folder):
         ident = f"opt-v1-{task}-{repeat}-{mode}"
         baseline, profile = profiles[task]
         state_path = source_campaign.location(ident)/"campaign.json"
-        with device_slot(folder / ".model-admission.lock", wait_seconds=86400):
-            if not state_path.is_file() or record(state_path)["status"] == "ready":
+        @contextmanager
+        def model_turn():
+            with device_slot(folder / ".model-admission.lock", wait_seconds=86400):
                 wait_model(spec)
-            source_campaign.start(ident, baseline=baseline, profile=profile.parent if mode in ("F2","F3") else None,
-                                  mode=mode, limits=spec["feedback_limits"], matched_actions=True, model_seed=repeat)
-            s = source_campaign.resume(ident)
+                yield
+        source_campaign.start(ident, baseline=baseline, profile=profile.parent if mode in ("F2","F3") else None,
+                              mode=mode, limits=spec["feedback_limits"], matched_actions=True, model_seed=repeat)
+        s = source_campaign.resume(ident, model_turn=model_turn)
         rows.append({"task":task,"repeat":repeat,"mode":mode,"campaign":str(state_path),
                      "baseline":s["baseline"],"selected":s["best"],"spent":s["used"],"reason":s.get("reason"),
                      "token_usage":[t.get("usage",{}) for t in s["turns"]],
