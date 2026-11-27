@@ -15,7 +15,7 @@ from runner.observation import evaluation_report, observation_task
 from runner.process import save
 
 
-def freeze(campaign, child):
+def freeze(campaign, child, *, cpu_affinity=None):
     origin = location(campaign) / "campaign.json"
     state = json.loads(origin.read_bytes())
     base = state["baseline"]
@@ -38,6 +38,11 @@ def freeze(campaign, child):
             raise ValueError("source evaluations have different contracts")
     config = json.loads(bound(state["spec"]["config"]).read_bytes())
     policy = config["protocol"]
+    configured = config.get("runtime", {}).get("cpu_affinity")
+    cpus = configured if cpu_affinity is None else cpu_affinity
+    if (not cpus or any(type(core) is not int or core < 0 for core in cpus)
+            or len(set(cpus)) != len(cpus) or (configured and sorted(configured) != sorted(cpus))):
+        raise ValueError("qualification requires an explicit, consistent scoring CPU set")
     selected = {k:policy[k] for k in ("min_gain_floor","max_relative_iqr","max_shape_regression","confirmation_runs")}
     code = {}
     for directory in ("runner","optimization","agent"):
@@ -46,7 +51,7 @@ def freeze(campaign, child):
     return {"schema":1,"scope":"development","task":state["task"],"origin":receipt(origin),"baseline":base,
             "child":child,"candidates":reports,"task_hash":baseline["task_hash"],"tolerance":baseline["tolerance_record"],
             "shapes":[r["shape_id"] for r in rows],"timing_protocol":baseline["timing_protocol_id"],
-            "device":baseline["device"],"image":IMAGE,"cpu_affinity":sorted(config["runtime"]["cpu_affinity"]),
+            "device":baseline["device"],"image":IMAGE,"cpu_affinity":sorted(cpus),
             "protocol":selected,"controls":2,"confirmations":max(2,selected["confirmation_runs"]),
             "wall_seconds":1800,"source_sha256":code,"formal_performance_eligible":False}
 
@@ -65,8 +70,13 @@ def decision(gates, screen, confirmations, policy):
     return "confirmed_development"
 
 
-def run(campaign, child, trial=None):
-    manifest = freeze(campaign,child)
+def run(campaign, child, trial=None, *, cpu_affinity=None, window=None):
+    manifest = freeze(campaign, child, cpu_affinity=cpu_affinity)
+    if window is not None:
+        opens, closes = window
+        if not (type(opens) is int and type(closes) is int and opens < closes):
+            raise ValueError("invalid acquisition window")
+        manifest["window_unix"] = [opens, closes]
     if trial is not None:
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}",trial):
             raise ValueError("invalid independent trial ID")
@@ -111,7 +121,19 @@ def run(campaign, child, trial=None):
                 previous["runs"].append(row)
                 save(result_path,previous)
             return summary
-        with device_slot(wait_seconds=900) as slot:
+        if window:
+            while time.time() < opens:
+                time.sleep(min(30, opens - time.time()))
+            if time.time() >= closes:
+                previous.update(status="window_missed", selected=base)
+                save(result_path, previous)
+                return result_path, previous
+            state["spec"]["limits"]["wall"] = min(manifest["wall_seconds"], closes - state["started"])
+        with device_slot(wait_seconds=min(900, max(1, closes - time.time())) if window else 900) as slot:
+            if window and time.time() >= closes:
+                previous.update(status="window_missed", selected=base)
+                save(result_path, previous)
+                return result_path, previous
             gates = [noise_gate(measure(f"control-{i+1}",base,slot),policy) for i in range(manifest["controls"])]
             screen = measure("screen",child,slot)
             confirmations = []
@@ -119,6 +141,8 @@ def run(campaign, child, trial=None):
             while status == "needs_confirmation":
                 confirmations.append(measure(f"confirm-{len(confirmations)+1}",child,slot))
                 status = decision(gates,screen,confirmations,policy)
+        if window and time.time() > closes:
+            status = "window_expired"
         previous.update(status=status,gates=gates,selected=child if status=="confirmed_development" else base)
         save(result_path,previous)
         return result_path,previous
@@ -129,6 +153,8 @@ if __name__ == "__main__":
     cli.add_argument("campaign")
     cli.add_argument("candidate")
     cli.add_argument("--trial",help="identify a separately scheduled acquisition window")
+    cli.add_argument("--cpu", type=int, nargs="+")
+    cli.add_argument("--window-unix", type=int, nargs=2, metavar=("OPEN", "CLOSE"))
     args = cli.parse_args()
-    path,result = run(args.campaign,args.candidate,args.trial)
+    path,result = run(args.campaign,args.candidate,args.trial,cpu_affinity=args.cpu,window=args.window_unix)
     print(json.dumps({"report":str(path),"status":result["status"],"selected":result["selected"]}))

@@ -1,0 +1,133 @@
+"""Summarize cumulative search costs and paired lifecycle effects from frozen trials."""
+import argparse
+import math
+from pathlib import Path
+from analysis.study_summary import verified
+from optimization.thesis_study import record
+from runner.observation import digest
+from runner.process import save
+
+
+def search_costs(folder):
+    path = folder / "search_matrix.json"
+    if not path.is_file():
+        return {"prefixes": [], "paired_liveness": [], "unique_trajectories": 0, "physical_attempts": 0, "physical_attempt_seconds": 0.0}
+    rows = record(path)["rows"]
+    curves = {}
+    prefixes = []
+    paired = {}
+    for row in rows:
+        key = (row["task"], row["method"], row["seed"], row["liveness"])
+        if key not in curves:
+            trial = verified(row["trajectory"], row["trajectory_sha256"])
+            best = None
+            seconds = 0.0
+            failures = 0
+            curve = []
+            for i, attempt in enumerate(trial["attempts"], 1):
+                seconds += attempt["attempt_wall_seconds"]
+                us = attempt.get("wall_geomean_us")
+                if us is None:
+                    failures += 1
+                elif best is None or us < best["us"]:
+                    best = {"us":us,"candidate_id":attempt["candidate_id"],"plan":attempt["plan"]}
+                curve.append({"attempt":i,"failures":failures,"cumulative_seconds":seconds,"best":best})
+            curves[key] = curve
+        curve = curves[key][:row["budget"]]
+        if not curve or len(curve) != row["attempts"]:
+            raise ValueError("prefix length differs from recorded search")
+        end = curve[-1]
+        if end["failures"] != row["failures"] or not math.isclose(end["cumulative_seconds"],row["attempt_seconds"]):
+            raise ValueError("prefix cost differs from recorded search")
+        prefixes.append({k:row[k] for k in ("task","method","seed","liveness","budget","exhausted")} |
+                        {"trajectory":row["trajectory"],"curve":curve})
+        paired.setdefault((row["task"],row["method"],row["seed"],row["budget"]),{})[row["liveness"]] = end
+    effects = []
+    for (task,method,seed,budget), arms in paired.items():
+        if not all(arm in arms and arms[arm]["best"] for arm in (False,True)):
+            continue
+        effects.append({"task":task,"method":method,"seed":seed,"budget":budget,
+                        "best_wall_ratio_off_over_on":arms[False]["best"]["us"]/arms[True]["best"]["us"],
+                        "seconds_off":arms[False]["cumulative_seconds"],"seconds_on":arms[True]["cumulative_seconds"]})
+    return {
+        "prefixes": prefixes,
+        "paired_liveness": effects,
+        "unique_trajectories": len(curves),
+        "physical_attempts": sum(len(curve) for curve in curves.values()),
+        "physical_attempt_seconds": sum(curve[-1]["cumulative_seconds"] for curve in curves.values()),
+    }
+
+
+def feedback_costs(folder):
+    matrix = folder / "feedback_matrix.json"
+    outcomes = record(matrix)["rows"] if matrix.is_file() else []
+    groups = []
+    acquisitions = {}
+    for stage in sorted((folder / "profiles").glob("*/capture.stage.json")):
+        result = record(stage).get("result")
+        if result is None:
+            continue
+        checksum = result["report_sha256"]
+        profile = verified(result["report"], checksum)
+        trace_path = Path(result["report"]).parent / "trace.json"
+        if digest(trace_path) != profile["artifacts"]["trace.json"]:
+            raise ValueError("raw Profile trace changed")
+        if profile["task_key"] != stage.parent.name or profile["status"] != "captured":
+            raise ValueError("invalid Profile acquisition")
+        acquisitions[checksum] = {
+            "task": profile["task_key"], "shape_id": profile["shape_id"],
+            "trace_sha256": profile["artifacts"]["trace.json"],
+            "seconds": profile["process"]["seconds"], "groups": [],
+        }
+
+    for row in outcomes:
+        campaign = record(row["campaign"])
+        spec = campaign["spec"]
+        if (campaign["baseline"] != row["baseline"] or campaign["status"] != "stopped"
+                or spec["mode"] != row["mode"] or campaign["task"] != row["task"]
+                or spec["profile"] != row["initial_profile"]):
+            raise ValueError("feedback outcome differs from campaign")
+        usage = row["token_usage"]
+        if len(usage) != row["spent"]["model"]:
+            raise ValueError("model attempts differ from token usage records")
+        known = [u for u in usage if type(u.get("total_tokens")) is int]
+        source = row["initial_profile"]
+        if bool(source) != (row["mode"] in ("F2", "F3")):
+            raise ValueError("wrong Profile channel")
+        checksum = source["sha256"] if source else None
+        if source:
+            capture = acquisitions[checksum]
+            if capture["task"] != row["task"] or digest(Path(source["path"])) != checksum:
+                raise ValueError("feedback mode used a different source acquisition")
+            capture["groups"].append(campaign["id"])
+        groups.append({
+            "task":row["task"], "repeat":row["repeat"], "mode":row["mode"],
+            "spent":row["spent"], "reported_tokens":sum(u["total_tokens"] for u in known),
+            "unknown_usage_calls":len(usage)-len(known),
+            "profile_acquisition_seconds":acquisitions[checksum]["seconds"] if source else 0,
+            "profile_sha256":checksum, "baseline":row["baseline"], "selected":row["selected"],
+            "reason":row["reason"], "campaign_sha256":digest(Path(row["campaign"])),
+            "correct_nonbaseline_candidates":sum(c["valid"] for cid, c in campaign["candidates"].items()
+                                                 if cid != row["baseline"]),
+            "invalid_responses":sum("invalid" in turn for turn in campaign["turns"]),
+        })
+    return {
+        "groups": groups, "acquisitions": acquisitions,
+        "physical_capture_seconds": sum(c["seconds"] for c in acquisitions.values()),
+        "standalone_capture_seconds": sum(g["profile_acquisition_seconds"] for g in groups),
+        "reported_tokens": sum(g["reported_tokens"] for g in groups),
+        "unknown_usage_calls": sum(g["unknown_usage_calls"] for g in groups),
+    }
+
+
+def summarize_costs(folder):
+    result = {"protocol_sha256": digest(folder / "protocol.json"),
+              "search": search_costs(folder), "feedback": feedback_costs(folder)}
+    save(folder / "cost_analysis.json", result)
+    return result
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("study", type=Path)
+    summarize_costs(cli.parse_args().study.resolve())
