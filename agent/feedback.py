@@ -33,7 +33,7 @@ def profile_facts(analysis, report, source_report, source_sha256):
     def add(name, value, unit, scope, original, missing=None):
         if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value < 0):
             raise ValueError("nonfinite or negative profile observation")
-        facts.append({"id": analysis["shape_id"]+":"+name, "name": name, "value": value,
+        facts.append({"id": report["candidate_id"]+":"+analysis["shape_id"]+":"+name, "name": name, "value": value,
             "unit": unit, "scope": scope, "original_field": original,
             "source_report": str(source_report), "source_sha256": source_sha256,
             "is_estimate": False, "missing_reason": missing if value is None else None})
