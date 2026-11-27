@@ -246,7 +246,7 @@ def run_request(task, request_path):
     import time
     import traceback
     from importlib.metadata import version
-    from runner.compiler import build_shapes
+    from runner.compiler import build_shapes, evaluation_source
     from runner.device import verify_assigned_device
     from runner.timing import benchmark_weekly_pair
     from runner.worker import save
@@ -270,9 +270,7 @@ def run_request(task, request_path):
         result["tolerance_record"] = policy["tolerance"]
         result["tolerance_state"] = policy["tolerance"]["state"]
         result["timing_protocol_id"] = policy["timing_protocol_id"]
-        source = Path(request["source"]).resolve()
-        if source.parent != directory or hashlib.sha256(source.read_bytes()).hexdigest() != request["source_hash"]:
-            raise ValueError("candidate snapshot changed")
+        source, source_root = evaluation_source(request, directory)
         if hash_files([p for p in task.directory.iterdir() if p.is_file()]) != request["task_hash"]:
             raise ValueError("task contract changed after submission")
         if hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt", ROOT / "env/activate.sh"]) != request["environment_id"]:
@@ -306,7 +304,7 @@ def run_request(task, request_path):
         result["stage"] = "compile"
         started = time.perf_counter()
         save(result_path, result)
-        kernels, builds = build_shapes(source, [task.shape_key(r) for r in input_rows], request["plan"], directory / "generated")
+        kernels, builds = build_shapes(source, [task.shape_key(r) for r in input_rows], request["plan"], directory / "generated", source_root=source_root)
         result["compile"] = {"status": "passed", "seconds": time.perf_counter() - started,
                              "shapes": builds, "cache_policy": "disabled", "cache_hit": False}
 

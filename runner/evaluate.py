@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from runner.contract import ROOT, TASK_DIR, TASK_ID, hash_files, load_task, positive_integer, evaluation_task
+from runner.contract import ROOT, TASK_ID, hash_files, positive_integer, evaluation_task
 from runner.environment import child_environment, device_snapshot
 from runner.process import run_command
 from runner.task_registry import get_task_adapter, registered_task_keys
@@ -28,39 +28,55 @@ def validate_candidate(source, *, fixture=False):
 
 
 def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False,
-                       task_key=TASK_ID, scope="dcu"):
+                       task_key=TASK_ID, scope="dcu", source_candidate_id=None):
     adapter = get_task_adapter(task_key)
-    if source is None:
-        source = adapter.default_source
-    source = validate_candidate(source, fixture=fixture)
+    if source_candidate_id is None:
+        source = validate_candidate(adapter.default_source if source is None else source, fixture=fixture)
+    elif source is not None or fixture:
+        raise ValueError("registered source candidates cannot be combined with a source path or fixture")
     positive_integer(block, "block")
     positive_integer(threads, "threads")
     if block > 65536 or threads > 1024:
         raise ValueError("plan exceeds this development runner's limits")
-    rows, policy, task_directory, task_metadata = evaluation_task(task_key, scope)
+    _, policy, task_directory, task_metadata = evaluation_task(task_key, scope)
+    task_hash = hash_files([p for p in task_directory.iterdir() if p.is_file()])
+    candidate = None
+    if source_candidate_id is not None:
+        from optimization.candidates import CandidateStore
+        candidate = CandidateStore().load(source_candidate_id, task_key=task_key, task_hash=task_hash)
     started = time.perf_counter()
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
     run_id = now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
     directory = ROOT / "reports/evaluations" / run_id
     directory.mkdir(parents=True)
-    data = source.read_bytes()
-    snapshot = directory / "candidate.py"
-    snapshot.write_bytes(data)
-    source_hash = hashlib.sha256(data).hexdigest()
+    provenance = {}
+    env = child_environment()
+    if candidate is None:
+        data = source.read_bytes()
+        snapshot = directory / "candidate.py"
+        snapshot.write_bytes(data)
+        source_hash = hashlib.sha256(data).hexdigest()
+    else:
+        snapshot = candidate.materialize(directory / "source_bundle")
+        entry = candidate.manifest["entry"]
+        source = candidate.directory / "source" / entry
+        source_hash = candidate.manifest["files"][entry]
+        provenance = {"source_candidate_id": candidate.id,
+                      "source_manifest_sha256": candidate.manifest_sha256}
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
     plan = {"block": block, "threads": threads}
-    task_hash = hash_files([p for p in task_directory.iterdir() if p.is_file()])
     environment_id = hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt",
                                  ROOT / "env/activate.sh"])
-    identity = json.dumps({"source": source_hash, "plan": plan, "task": task_hash,
+    identity = json.dumps({"source": source_candidate_id or source_hash, "plan": plan, "task": task_hash,
                            "environment": environment_id}, sort_keys=True).encode()
-    request = {"task_key": task_key, "scope": scope, "run_id": run_id,
+    request = {"task_key": task_key, "scope": scope, "run_id": run_id, **provenance,
                "candidate_id": hashlib.sha256(identity).hexdigest()[:16], "source": str(snapshot), "source_hash": source_hash, "task_hash": task_hash,
                "plan": plan, "check_only": bool(check_only), "environment_id": environment_id}
     (directory / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     before = device_snapshot()
     process = run_command([sys.executable, "-m", "runner.worker", str(directory / "request.json")],
                           directory / "worker.log", timeout_seconds=policy["worker_timeout_seconds"],
-                          output_limit_bytes=policy["output_limit_bytes"], env=child_environment())
+                          output_limit_bytes=policy["output_limit_bytes"], env=env)
     after = device_snapshot()
     worker_path = directory / "worker_result.json"
     result = json.loads(worker_path.read_text()) if worker_path.exists() else {
@@ -72,7 +88,7 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
     elif result["status"] == "running" or (result["status"] in ("passed", "provisional_pass") and process["returncode"] != 0):
         result["status"] = "platform_error"
     report = {"schema_version": "1.0", "run_id": run_id, "created_at": now.isoformat(),
-              **task_metadata, "task_hash": task_hash,
+              **task_metadata, **provenance, "task_hash": task_hash,
               "candidate_id": hashlib.sha256(identity).hexdigest()[:16],
               "source_path": str(source), "source_hash": source_hash, "plan": plan,
               "environment_id": environment_id,
@@ -94,7 +110,9 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", default=None)
+    candidates = parser.add_mutually_exclusive_group()
+    candidates.add_argument("--candidate")
+    candidates.add_argument("--candidate-id", dest="source_candidate_id")
     parser.add_argument("--list-tasks", action="store_true", help="list executable task contracts")
     parser.add_argument("--task", dest="task_key", choices=registered_task_keys(), default=TASK_ID)
     parser.add_argument("--scope", choices=("dcu", "all"), default="dcu")
@@ -110,7 +128,8 @@ def main():
     try:
         report, path = evaluate_candidate(args.candidate, block=args.block, threads=args.threads,
                                           check_only=args.check_only, fixture=args.fixture,
-                                          task_key=args.task_key, scope=args.scope)
+                                          task_key=args.task_key, scope=args.scope,
+                                          source_candidate_id=args.source_candidate_id)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps({"status": report["status"], "report": str(path)}, ensure_ascii=False))

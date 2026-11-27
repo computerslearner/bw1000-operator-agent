@@ -92,6 +92,14 @@
         "returncode",
         "seconds"
       ]
+    },
+    "source_candidate_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   },
   "allOf": [
@@ -192,5 +200,13 @@
         ]
       }
     }
-  ]
+  ],
+  "dependentRequired": {
+    "source_candidate_id": [
+      "source_manifest_sha256"
+    ],
+    "source_manifest_sha256": [
+      "source_candidate_id"
+    ]
+  }
 }

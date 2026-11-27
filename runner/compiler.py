@@ -1,23 +1,63 @@
 """Load and build a candidate only inside the evaluation worker."""
+import hashlib
 import importlib.util
+import sys
+from types import ModuleType
 import time
 import uuid
 from pathlib import Path
 
 
-def load_candidate(path):
-    spec = importlib.util.spec_from_file_location("candidate_" + uuid.uuid4().hex, path)
+def evaluation_source(request, directory):
+    source = Path(request["source"])
+    candidate_id = request.get("source_candidate_id")
+    if candidate_id is None:
+        source = source.resolve()
+        if (source.parent != directory
+                or hashlib.sha256(source.read_bytes()).hexdigest() != request["source_hash"]):
+            raise ValueError("candidate snapshot changed")
+        return source, None
+    from optimization.candidates import valid_digest, verify_bundle
+
+    manifest_digest = request.get("source_manifest_sha256")
+    if not valid_digest(manifest_digest):
+        raise ValueError("missing or invalid candidate manifest hash")
+    bundle = directory / "source_bundle"
+    candidate = verify_bundle(bundle, candidate_id=candidate_id,
+                              task_key=request["task_key"], task_hash=request["task_hash"],
+                              manifest_sha256=manifest_digest)
+    root = bundle / "source"
+    entry_name = candidate.manifest["entry"]
+    if source != root / entry_name or request["source_hash"] != candidate.manifest["files"][entry_name]:
+        raise ValueError("candidate entry does not match the source bundle")
+    return source, root
+
+
+def load_candidate(path, *, source_root=None):
+    name = "candidate_" + uuid.uuid4().hex
+    if source_root is not None:
+        package = ModuleType(name)
+        package.__path__ = [str(source_root)]
+        sys.modules[name] = package
+        parts = Path(path).relative_to(source_root).with_suffix("").parts
+        return check_candidate_module(importlib.import_module(".".join((name, *parts))))
+
+    spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise ValueError("candidate must be an importable Python source file")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return check_candidate_module(module)
+
+
+def check_candidate_module(module):
     if not callable(getattr(module, "build", None)):
-        raise ValueError("candidate must define build(n, *, block, threads)")
+        raise ValueError("candidate must define build for the registered task")
     return module
 
 
-def build_shapes(source, shapes, plan, directory):
-    module = load_candidate(source)
+def build_shapes(source, shapes, plan, directory, *, source_root=None):
+    module = load_candidate(source, source_root=source_root)
     kernels, records = {}, []
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,4 @@
 """Subprocess worker for reviewed development candidates; no model credentials."""
-import hashlib
 import json
 import sys
 import time
@@ -8,7 +7,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import torch
-from runner.compiler import build_shapes
+from runner.compiler import build_shapes, evaluation_source
 from runner.contract import ROOT, TASK_DIR, hash_files, load_task
 from runner.correctness import run_cases
 from runner.device import verify_assigned_device
@@ -52,9 +51,7 @@ def run_legacy(request_path):
             raise RuntimeError("environment changed after submission")
         if hash_files([p for p in TASK_DIR.iterdir() if p.is_file()]) != request["task_hash"]:
             raise ValueError("task changed after submission")
-        source = Path(request["source"]).resolve()
-        if source.parent != directory or hashlib.sha256(source.read_bytes()).hexdigest() != request["source_hash"]:
-            raise ValueError("candidate snapshot changed")
+        source, source_root = evaluation_source(request, directory)
         result["runtime"] = {name: version(name) for name in ("torch", "tilelang", "apache-tvm-ffi")}
         recorded = json.loads((ROOT / "env/environment.json").read_text())
         if (result["runtime"]["torch"] != recorded["torch"]["distribution_version"]
@@ -65,7 +62,7 @@ def run_legacy(request_path):
         save(result_path, result)
         started = time.perf_counter()
         kernels, builds = build_shapes(source, [r["N"] for r in rows],
-                                       request["plan"], directory / "generated")
+                                       request["plan"], directory / "generated", source_root=source_root)
         result["compile"] = {"status": "passed", "seconds": time.perf_counter() - started,
                              "shapes": builds, "cache_policy": "disabled", "cache_hit": False}
         result["stage"] = "correctness"
