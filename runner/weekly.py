@@ -116,6 +116,18 @@ def prepare_inputs(task, rows, directory):
     return manifest
 
 
+def development_inputs(task, rows):
+    lifecycle = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
+    input_rows = rows if any(r["case_id"] == lifecycle["case_id"] for r in rows) else rows + [lifecycle]
+    dataset = ROOT / "results/inputs" / f"{task.spec_version}-{task.task_id.lower()}-{task.numeric_profile.lower()}"
+    manifest = prepare_inputs(task, input_rows, dataset)
+    inputs = {"manifest": str(dataset / "manifest.json"),
+                        "manifest_sha256": hashlib.sha256((dataset / "manifest.json").read_bytes()).hexdigest(),
+                        "generator_torch": manifest["torch"], "generator_sha256": manifest["generator_sha256"],
+                        "cases": {r["case_id"]: manifest["cases"][r["case_id"]] for r in input_rows}}
+    return lifecycle, input_rows, inputs
+
+
 def bytes_equal(a, b):
     return torch.equal(a.contiguous().view(torch.uint8), b.contiguous().view(torch.uint8))
 
@@ -374,14 +386,7 @@ def run_request(task, request_path):
             "additional_compile_flags": None, "additional_compile_flags_reason": "no explicit flags supplied by this candidate",
             "spec_sha256": policy["spec_sha256"]}
         result["stage"] = "inputs"
-        lifecycle = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
-        input_rows = rows if any(r["case_id"] == lifecycle["case_id"] for r in rows) else rows + [lifecycle]
-        dataset = ROOT / "results/inputs" / f"{task.spec_version}-{task.task_id.lower()}-{task.numeric_profile.lower()}"
-        manifest = prepare_inputs(task, input_rows, dataset)
-        result["inputs"] = {"manifest": str(dataset / "manifest.json"),
-                            "manifest_sha256": hashlib.sha256((dataset / "manifest.json").read_bytes()).hexdigest(),
-                            "generator_torch": manifest["torch"], "generator_sha256": manifest["generator_sha256"],
-                            "cases": {r["case_id"]: manifest["cases"][r["case_id"]] for r in input_rows}}
+        lifecycle, input_rows, result["inputs"] = development_inputs(task, rows)
         result["stage"] = "compile"
         started = time.perf_counter()
         save(result_path, result)
@@ -390,7 +395,7 @@ def run_request(task, request_path):
                              "shapes": builds, "cache_policy": "disabled", "cache_hit": False}
 
         def load(row):
-            item = manifest["cases"][row["case_id"]]
+            item = result["inputs"]["cases"][row["case_id"]]
             payload = torch.load(item["file"], map_location="cpu", weights_only=True)
             inputs = tuple(payload[name] for name in task.input_names)
             if tensor_hash(*inputs) != item["input_sha256"]:

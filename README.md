@@ -437,3 +437,7 @@ python -m agent.source_campaign resume my-reduce
 归一化数值校准可用 `python -m analysis.norm_precision <全形状评测报告>` 在原始开发输入上对比 FP64 参照。Residual+RMSNorm 的完整评测及配对正确性检查在 D01 加测单个非零元素，核验残差相加后的 FP16 舍入。
 
 源码任务按开发形状比较编译得到的完整设备对象、启动描述、工作区和输入输出信息。等价候选运行独立正确性检查并跳过计时，重复提交相同源码只消耗模型调用。编译容器内存为 2 GiB，设备评分容器为 4 GiB。新任务使用按轮生成的 JSON Schema 约束动作和父候选，并在允许性能反馈的级别返回筛选门槛与退化形状。
+
+## 从任务契约生成 HCU 源码
+
+在工程根目录激活环境后执行 `python -m agent.generation start --task op01_f32_weekly_v2`。本入口调用一次项目模型，登记完整源码包，按正式工程的开发契约编译、校验并计时。用 `python -m agent.generation show <run_id>` 查看候选、阶段及报告。原始请求与响应保存在 `results/source_generation/<run_id>/`。已审查的完整响应可用 `--replay <json>` 回放，来源单独登记。通过后的标准评测报告可作为 `agent.source_campaign start --baseline` 的输入。

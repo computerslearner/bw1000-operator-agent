@@ -40,11 +40,15 @@ def container(work, *, memory="2g"):
     return command,bind
 
 def geometry(baseline):
-    import torch
     task, _ = observation_task(baseline,full=True)
+    return input_geometry(task, baseline["inputs"])
+
+
+def input_geometry(task, inputs_record):
+    import torch
     cases = {}
     # Specials and lifecycle may have shapes absent from performance rows.
-    for row in baseline["inputs"]["cases"].values():
+    for row in inputs_record["cases"].values():
         dims = [row[a] for a in task.dimensions]
         key = "x".join(map(str,dims))
         if key in cases:
@@ -59,7 +63,7 @@ def geometry(baseline):
         cases[key] = {"key":key,"shape":dims,"io":io}
     return cases
 
-def compile_package(work, candidate, baseline, seconds, slot):
+def compile_package(work, candidate, baseline, seconds, slot, *, cases=None):
     signature = digest(Path(__file__).with_name("device_export.py"))
     dest = CACHE/signature/str(baseline["plan"]["block"])/str(baseline["plan"]["threads"])/(candidate.id+".json")
     receipt = dest.with_suffix(".sha256")
@@ -67,7 +71,7 @@ def compile_package(work, candidate, baseline, seconds, slot):
         if digest(dest) != receipt.read_text():
             raise ValueError("compiled device package changed")
         return dest
-    cases = geometry(baseline)
+    cases = geometry(baseline) if cases is None else {k: dict(v) for k, v in cases.items()}
     command,bind = container(work)
     request = work/"request.json"
     save(request,{"entry":candidate.manifest["entry"],"plan":baseline["plan"],"cases":list(cases.values())})
