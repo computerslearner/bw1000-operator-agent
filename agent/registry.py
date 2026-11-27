@@ -85,7 +85,8 @@ def validate_decision(decision, allowed, tested, evidence_ids, profile_allowed):
             raise ValueError("a falsifiable hypothesis is required")
         for hypothesis in hypotheses:
             if (not isinstance(hypothesis, dict) or not isinstance(hypothesis.get("evidence"), list)
-                    or not hypothesis.get("claim") or not hypothesis.get("alternative")
+                    or any(not isinstance(hypothesis.get(k),str) or not hypothesis[k].strip()
+                           for k in ("claim","alternative"))
                     or any(not isinstance(e, str) or e not in evidence_ids for e in hypothesis["evidence"])):
                 raise ValueError("hypotheses must cite known evidence and include an alternative")
         if any(not isinstance(decision.get(k), str) or not decision[k].strip()

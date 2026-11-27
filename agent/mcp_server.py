@@ -45,7 +45,8 @@ class ToolServer:
             value={'status':state['status'],'outcome':state['outcome'],'best_valid':state['best_valid'],
                    'trajectory':str(directory/'trajectory.json')}
         else: raise ValueError('unknown tool')
-        return {'isError':False,'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}]}
+        return {'isError':name=='run_search' and value['status']=='failed',
+                'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}]}
 
 
 def serve(server,source,sink):

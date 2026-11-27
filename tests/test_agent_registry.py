@@ -56,5 +56,11 @@ class RegistryTests(unittest.TestCase):
         validate_decision(profile, [], {"base"}, set(), True)
         with self.assertRaises(ValueError): validate_decision(profile, [], {"base"}, set(), False)
 
+    def test_hypothesis_claim_and_alternative_must_be_text(self):
+        decision={'action':'evaluate','candidate_id':'next','reason':'test',
+            'hypotheses':[{'claim':True,'evidence':['fact'],'alternative':'other'}],
+            'expected_observation':'lower','falsification':'higher','uncertainty':'unknown'}
+        with self.assertRaises(ValueError): validate_decision(decision,['next'],{'base'},{'fact'},False)
+
 
 if __name__ == "__main__": unittest.main()

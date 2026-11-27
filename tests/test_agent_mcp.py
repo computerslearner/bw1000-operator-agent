@@ -31,6 +31,11 @@ class MCPTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             server.handle({'method':'tools/call','params':{'name':'run_search','arguments':{'command':'rm'}}})
 
+    def test_failed_search_is_a_tool_error_instead_of_a_successful_tool_result(self):
+        with patch('agent.mcp_server.launch_search',return_value=({'status':'failed','outcome':'target_not_met','best_valid':None},__import__('pathlib').Path('/evidence'))):
+            result=self.server().handle({'method':'tools/call','params':{'name':'run_search','arguments':{}}})
+            self.assertTrue(result['isError'])
+
     def test_stdio_is_json_rpc_and_notifications_do_not_emit_responses(self):
         stream=io.StringIO('\n'.join([json.dumps({'jsonrpc':'2.0','id':1,'method':'ping'}),
             json.dumps({'jsonrpc':'2.0','method':'notifications/initialized'}),'{bad'])+'\n')

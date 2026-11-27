@@ -12,8 +12,8 @@
 | `kernels/cuda/`（规划） | NVIDIA CUDA 内核；有实际实现时再创建，不复制 5090 教学工程 |
 | `tasks/<task_id>/` | 独立参考实现、输入清单、数值与计时契约；可执行任务为历史 `add_relu_fp32_v1` 及独立的 `op01_f32_weekly_v2`、`op02_f32_weekly_v2` |
 | `runner/` | 设备核验、编译、正确性、正常调用计时、进程控制与报告；Agent 复用这一入口 |
-| `agent/` | `run.py`：候选校验、预算、执行与反馈；`model.py`：OpenAI-compatible 模型决策接口 |
-| `configs/` | `agent_add_relu.json` 登记任务、HCU 候选空间与模型参数 |
+| `agent/` | 保留Add+ReLU的`run.py/model.py`；v6增量由`search.py`调度，`registry.py`登记策略，`feedback.py`整理Profile，`advisor.py`调用模型，`backend.py`连接评测，`mcp_server.py`提供本地工具接口 |
+| `configs/` | `agent_add_relu.json`保留旧入口；`agent_reduce_sum.json`登记OP02策略、候选、预算、计时门槛和模型 |
 | `tests/` | CPU 单元测试与 `fixtures/` 错误反例；实机集成使用独立 CLI 显式执行 |
 | `schemas/` | 评测报告格式；原始报告仍保留环境、任务、源码与 runner 哈希 |
 | `results/agent/<run_id>/` | 每次 Agent 的 `trajectory.json`：配置、决策、反馈、成本与最优候选 ID |
@@ -81,10 +81,10 @@ unit测试不执行设备计算；第二条串行执行三次真实正确候选�
 
 ## 范围与后续
 
-- 本CLI只用于已审阅的本地代码，子进程控制不构成安全沙箱，尚未向模型开放工具。
+- CLI及本地MCP工具只执行登记的已审阅模板，子进程控制不构成任意生成代码的安全沙箱。
 - 编译缓存当前强制关闭，编译时间单独记录；没有实现跨环境缓存复用。
 - 独占设备与正式测试清单尚未确认，所有测量标为development_only。
-- 已接入受限的候选选择与 Qwen 接口；完整代码生成、hipprof 反馈、策略切换与正式研究实验继续逐项实现。
+- 已接入受限候选选择与Qwen接口，v6增量见文末：新增hipprof反馈、策略切换、预算和回退；完整源码生成、更多算法策略和正式研究实验仍独立建设。
 - 工程框架工作分支为 `feature/dcu-engineering-core`；提交由 Codex 署名，保存在服务器仓库，未推送远程。
 - 当前环境与补丁见env/activate.README.md；不要删除editable安装依赖的third_party/tilelang-hygon目录。
 
@@ -273,4 +273,54 @@ reference标签是普通标量读取256线程，candidate是buffer标量读取25
 
 两份独立profile为`reports/profiles/20261126_152843_112879_a7903c`（普通标量）和`20261126_152914_757024_9bcf2c`（buffer标量）。实际均4块×256线程、动态共享内存1024 B、20条kernel/20次启动API。插桩kernel median/p90为14.56/14.88、3.36/3.84 μs；kernel并集291.36/70.56 μs，首尾跨度304.16/307.20 μs，间隙12.80/236.64 μs。它们用于诊断，不作正常加速比或计算/访存比例；最终ISA、缓存、带宽、VGPR及occupancy仍未核对。
 
-本次支持加载表达式及其编译路径影响R07表现，无需先改归约就观察到改善；不证明旧128/256全部差异都由某条访存指令造成。保留实验候选，默认仍128线程；下一项与128起点做多形状直接对照，不能用旧128时间与新候选跨运行相除。Agent登记、真实模型/Profile反馈、正式冻结和个人复现继续分别推进。
+本次支持加载表达式及其编译路径影响R07表现，无需先改归约就观察到改善；不证明旧128/256全部差异都由某条访存指令造成。保留实验候选，默认仍128线程；不能用旧128时间与新候选跨运行相除。后续Agent增量见下一节，原观测身份和限制不变。
+
+## v6 Profile Agent 框架（2026-11-27）
+
+本增量沿v6第十一章/G6在现有工程实现，首个任务是OP02 ReduceSum。执行链为：
+
+```text
+配置/任务合同 → 策略注册与源码hash → 正确基线/自对照
+→ 正常计时/选择性hipprof → 原始或结构化事实
+→ 模型假设/证据/一个动作/反证 → 合法性与预算校验
+→ 同一CLI真实评测 → 反馈 → 切换/停止/回退
+```
+
+| 模块 | 实际职责 |
+|---|---|
+| `registry.py` | 区分策略和参数；候选的父版本、单因素变化、源码hash、合法路径、策略预算及fallback |
+| `feedback.py` | 区分normal与插桩数据；绑定输入/源码；字段保留单位/范围/来源；缺少计数器记null；提供不确定性诊断信号 |
+| `advisor.py`、`schemas/agent_decision.json` | Qwen输出evaluate/profile/stop；提出假设、证据、备选原因、预期及反证；请求响应原样保存 |
+| `search.py` | mandatory baseline、去重、总/分策略/模型/Profile/墙钟预算；失败记账、停滞切换、best_valid/best_improved、停止和回退 |
+| `backend.py` | 调用原runner.evaluate/profile/compare子进程；全量20例正确性，8形状normal计时；自对照校准及两次新进程候选确认 |
+| `mcp_server.py` | stdio JSON-RPC MCP；describe_task和run_search复用同一受控入口，每服务会话最多执行一次搜索 |
+
+`single_stage`登记默认128线程、普通256、普通64和block512/threads128；`buffer_scalar`登记已有buffer256。每条父子边只改线程、逻辑块长或加载路径；buffer必须在普通256正确后才可用。64线程和block512是新配置，必须新检查。buffer不是模型新发明；两阶段/向量化核尚未在此注册表实现，模型不能选择未实现动作。
+
+以下各是一条独立工程入口，先激活`env/activate.sh`：
+
+```bash
+python -m agent.search --policy fixed --feedback F3
+```
+
+```bash
+python -m agent.search --policy live --feedback F3
+```
+
+本地MCP服务入口：
+
+```bash
+python -m agent.mcp_server --config configs/agent_reduce_sum.json
+```
+
+外部MCP/DSH客户端需在此工程目录及已激活环境启动服务；stdio只传JSON-RPC，子进程日志写原报告目录。传输层实现和实机工具调用不代表已安装、配置或验收外部DSH客户端。模型仍只操作登记计划，不直接执行任意源码。
+
+配置`purpose=integration`用于本次框架验证：即使计时波动，仍可验证编译、差分、Profile、模型反馈和回退；禁用排名及晋升，返回原默认。`purpose=optimization`才启用优化搜索，必须先通过全量正确性和新进程基线自对照。若初测不稳而新的自对照稳定，保留initial_timing后用新观测继续；自对照仍不稳则停止。阈值不为通过测试而放宽。
+
+当前开发配置最多4个新候选、7次模型请求、4次Profile及1800秒总墙钟；基线额外单列，失败/重复建议均记账。每次Profile是一个形状的一种实现，内部20次调用仍单列。CPU亲和性配置为NUMA0的CPU16，仅作用本工程进程和子进程，实际集合随轨迹保存，不改变系统设置。
+
+优化模式以8形状完整调用wall计时为依据；候选短测领先仅作筛选，最终至少两次独立进程的同轮配对，并检查最差形状、IQR和收益门槛。门槛采用本轮基线自对照噪声与登记下限的较大者，仍属开发策略，不当作正式冻结的BW1000标准。默认内核不会被框架自动改写。
+
+F0/F1/F2/F3接口均已实现：F0不含时延、排名或保留理由；F1增加normal时延；F2提供实际原始trace及同源analysis；F3转换为带来源的事实和缺失项。专家规则默认不发送给模型；启用时条件标为`+expert_rules`，不能归因于格式本身。不同反馈组的公平性、上下文长度及正式重复次数仍须另行冻结；本次不宣称完成消融实验。
+
+输出继续位于`results/agent/<run_id>/`：trajectory、配置及框架源码hash、逐轮模型请求/响应/parsed、operations日志和独立原始报告引用。kernel/正常计时CSV/Profile仍在原`reports/`归属。API/activity没有带宽、occupancy、计算/访存比例时保持未知，不从间隙或跨进程wall差值反推出这些指标。
