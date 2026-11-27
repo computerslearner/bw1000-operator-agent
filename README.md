@@ -385,7 +385,7 @@ python -m runner.profile --analyze "$PROFILE_DIRECTORY"
 
 ## 多算子优化平台第 4 步至第 8 步 · 开发工程
 
-由已通过评测并采集 Profile 的源码包发起建议会话。`propose` 可返回建议或登记补丁，`show` 查看会话。审阅会话内的 `proposal.diff` 后，用其 SHA-256 验证该补丁。验证会串行占用本项目的 HCU 作业锁。重新执行会复用已记录的评测或配对结果。MCP 的 `source_session` 工具可查询会话与回执。
+由已通过评测并采集 Profile 的源码包发起建议会话。`propose` 可返回建议或登记补丁，`show` 查看会话。审阅会话内的 `proposal.diff` 后，用其 SHA-256 验证该补丁。本项目的评测和配对进程持有 HCU 作业锁直至退出。每次尝试先登记运行 ID，再启动评测或配对。同一条验证命令重试时会找回该 ID 下的已完成报告并补写 SHA-256 回执。中途停止的作业仍受重试预算限制。MCP 的 `source_session` 工具可查询会话与回执。
 
 ```bash
 python -m agent.source_workflow propose --profile "$PROFILE_DIR" --patch --feedback F3
@@ -404,4 +404,4 @@ python -m optimization.shape_selection --search "$SEARCH_REPORT" --shape 17 2003
 python -m optimization.fragment --shape 127 255 129
 ```
 
-开发通过依据各任务 provisional 契约。已实测 16 次预算的校准搜索、两组各三种融合结构、两个开发集外形状和四条计算片段路径。正式验收依赖冻结的测试集、设备及测量规则。单卡容器探针在现有 DTK 下枚举到 0 张卡，模型候选的当前实机路径要求源码审阅。
+开发通过依据各任务 provisional 契约。已实测 16 次预算的校准搜索、两组各三种融合结构、两个开发集外形状和四条计算片段路径。正式验收依赖冻结的测试集、设备及测量规则。受限容器可打开分配卡的 render 节点并完成 DRM 查询，现有 DTK 仍在 KFD 地址空间初始化前返回 `hipErrorNoDevice`。宿主工程经 PCI 核对可使用单张 BW1000_H。模型候选由源码审阅入口提交实机验证。
