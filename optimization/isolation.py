@@ -21,7 +21,7 @@ exec python -m runner.evaluate "$@"
 """
 
 
-def container_base(work):
+def container_base(work, *, memory="2g"):
     uid, gid = os.getuid(), os.getgid()
     if uid == 0:
         raise RuntimeError("start the HCU check from the project account")
@@ -31,7 +31,7 @@ def container_base(work):
                       f"hcu-worker:x:{uid}:{gid}:HCU worker:/tmp:/usr/bin/bash\n")
     command = ["docker", "run", "--rm", "--init", "--pull=never", "--network=none",
                "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-               "--pids-limit=128", "--memory=2g", "--cpus=2", "--user", f"{uid}:{gid}",
+               "--pids-limit=128", f"--memory={memory}", "--cpus=2", "--user", f"{uid}:{gid}",
                "--cidfile", str(cidfile), "--workdir", str(ROOT),
                "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,mode=1777,size=128m",
                "--tmpfs", "/jit:rw,exec,nosuid,nodev,mode=1777,size=512m",

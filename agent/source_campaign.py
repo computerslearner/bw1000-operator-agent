@@ -99,7 +99,7 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
             if state["spec"] != spec:
                 raise ValueError("campaign ID already bound to different inputs")
             return state
-        state = {"id": task_id, "spec": spec, "task": task.key, "baseline": parent.id, "best": parent.id,
+        state = {"feedback_version":3,"id": task_id, "spec": spec, "task": task.key, "baseline": parent.id, "best": parent.id,
                  "shape_ids": [r["shape_id"] for r in rows], "started": time.time(), "status": "ready",
                  "used": {k:0 for k in LIMITS if k != "wall"}, "candidates": candidates,
                  "history": history, "turns": [], "pending": None}
@@ -158,16 +158,34 @@ def context(s):
         owner = event.get("candidate_id")
         owners[evidence_id] = ([parent.id,owner] if event["kind"] in ("reviewed_round","remeasure")
                                else [owner] if owner else [])
+    if s.get("feedback_version",1) >= 2:
+        payload["execution_guidance"] = (
+            "build 显式传入 plan 中的参数。编辑前追踪真正生效的表达式。"
+            "根据观测评估已有策略和新的内核实现，说明改变的设备计算、访存或启动。"
+            "device_change 记录各形状的编译结果；等价版本请转向新的源码假设。"
+            "若有退化形状，优先分析受影响形状并保留其他形状的有效路径。")
+        for cid, row in s["candidates"].items():
+            eligible = list(payload["allowed_actions"])
+            if not row["valid"] or row.get("equivalent_to"):
+                eligible = [a for a in eligible if a not in ("profile","remeasure")]
+            if row["valid"] and "repair" in eligible:
+                eligible.remove("repair")
+            payload["candidates"][cid]["allowed_actions"] = eligible
+            if row.get("equivalent_to"):
+                payload["candidates"][cid]["equivalent_to"] = row["equivalent_to"]
     payload["evidence_owners"] = owners
     payload["evidence_ids"] = sorted(ids)
     return payload
 
 def validate(decision, payload):
     if not isinstance(decision, dict) or decision.get("action") not in payload["allowed_actions"]:
-        raise ValueError("choose one allowed action")
+        raise ValueError("choose one allowed action from "+", ".join(payload["allowed_actions"]))
     kind, cid = decision["action"], decision.get("parent_id")
     if not isinstance(cid,str) or cid not in payload["candidates"]:
         raise ValueError("parent_id must identify one supplied candidate")
+    choices = payload["candidates"][cid].get("allowed_actions",payload["allowed_actions"])
+    if kind not in choices:
+        raise ValueError("available actions for this parent: "+", ".join(choices))
     citations = decision.get("evidence_ids")
     if (not isinstance(citations,list) or not citations or
             any(not isinstance(v,str) or v not in payload["evidence_ids"] for v in citations)):
@@ -184,9 +202,34 @@ def validate(decision, payload):
         raise ValueError("measurement requires a validated candidate and development shape")
     return kind, cid
 
+def decision_schema(payload):
+    text = {"type":"string"}
+    citations = {"type":"array","items":{"type":"string","enum":payload["evidence_ids"]},"minItems":1}
+    edit = {"type":"object","properties":{k:text for k in ("path","before","after")},
+            "required":["path","before","after"],"additionalProperties":False}
+    branches = []
+    for kind in payload["allowed_actions"]:
+        parents = [cid for cid,row in payload["candidates"].items() if kind in row["allowed_actions"]]
+        if not parents:
+            continue
+        fields = {"action":{"enum":[kind]},"parent_id":{"enum":parents},"reason":text,"evidence_ids":citations}
+        required = list(fields)
+        if kind in ("patch","repair"):
+            fields.update(hypothesis=text,expected_observation=text,falsification=text,
+                          edits={"type":"array","items":edit,"minItems":1,"maxItems":8})
+            required.extend(("hypothesis","expected_observation","falsification","edits"))
+            fields["comparison_evidence_ids"] = {"type":"array","items":citations["items"]}
+        if kind in ("profile","remeasure"):
+            fields["shape_id"] = {"enum":payload["shape_ids"]}
+            required.append("shape_id")
+        branches.append({"type":"object","properties":fields,"required":required,"additionalProperties":False})
+    return {"anyOf":branches}
+
+
 def ask(s, folder):
     payload = context(s)
-    advisor = Advisor(record(checked(s["spec"]["config"]))["model"], system=SYSTEM)
+    schema = decision_schema(payload) if s.get("feedback_version",1) >= 3 else None
+    advisor = Advisor(record(checked(s["spec"]["config"]))["model"], system=SYSTEM, response_schema=schema)
     sent, response = folder / "request.json", folder / "response.json"
     if sent.exists() and record(sent) != advisor.request_data(payload):
         raise ValueError("outbound request changed")
@@ -201,10 +244,22 @@ def ask(s, folder):
     if kind in ("patch","repair"):
         parent = CandidateStore().load(cid)
         proposal = {k:decision.get(k) for k in ("reason","hypothesis","evidence_ids","expected_observation","falsification","edits")}
+        if s.get("feedback_version",1) >= 3 and isinstance(proposal["edits"],list):
+            # Complete-line matching still occurs against the exact parent source.
+            proposal["edits"] = [dict(edit) if isinstance(edit,dict) else edit for edit in proposal["edits"]]
+            for edit in proposal["edits"]:
+                if isinstance(edit,dict):
+                    for key in ("before","after"):
+                        value = edit.get(key)
+                        if isinstance(value,str) and value and not value.endswith("\n"):
+                            edit[key] = value+"\n"
         patch = proposal_patch({**proposal,"action":"patch"},parent.files,set(payload["evidence_ids"]),allow_patch=True)
         child = CandidateStore().apply(s["task"],cid,patch)
         (folder/"proposal.diff").write_bytes(patch)
         item.update(child=child.id, manifest=child.manifest_sha256, patch=ref(folder/"proposal.diff"))
+        duplicate = next((k for k,r in s["candidates"].items() if r["files"]==child.manifest["files"]),None)
+        if duplicate:
+            item["duplicate_of"] = duplicate
     if kind in ("remeasure","profile"):
         item["shape_id"] = decision["shape_id"]
     return item
@@ -220,9 +275,11 @@ def perform(s, folder, item):
     if kind in ("patch","repair"):
         child = CandidateStore().load(item["child"])
         checked(item["patch"])
-        if any(row["files"] == child.manifest["files"] and row.get("introduced_by") != str(folder)
-               for row in s["candidates"].values()):
-            s["history"].append({"kind":"duplicate","candidate_id":cid,"visible":"equivalent source already tried"})
+        match = next((key for key,row in s["candidates"].items() if row["files"]==child.manifest["files"]
+                      and row.get("introduced_by") != str(folder)),None)
+        if match is not None:
+            s["history"].append({"kind":"duplicate","candidate_id":cid,"visible":{"existing_candidate":match,
+                                 "message":"identical source already attempted; choose another edit"}})
             return
         if s["spec"].get("review") and item.get("approved_sha256") != item["patch"]["sha256"]:
             s.update(status="awaiting_review")
@@ -230,6 +287,10 @@ def perform(s, folder, item):
         with device_slot() as slot:
             checkpoint = lambda: save(location(s["id"])/"campaign.json",s)
             event = source_scoring.assess(s,folder,item,slot,checkpoint)
+        if s["spec"]["mode"] != "F0":
+            outcome = s["candidates"][item["child"]].get("outcome")
+            if outcome:
+                event["visible"]["outcome"] = outcome
         s["history"].append(event)
         return
     with device_slot() as slot:
@@ -286,7 +347,7 @@ def resume(task_id):
                 if item:
                     turn["action"] = item
                     cost = {"repair":"patch","remeasure":"pair"}.get(item["kind"],item["kind"])
-                    if cost in s["used"]:
+                    if cost in s["used"] and not item.get("duplicate_of"):
                         s["used"][cost] += 1
                 save(path,s)
                 if not item:

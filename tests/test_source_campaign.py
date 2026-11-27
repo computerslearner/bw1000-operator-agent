@@ -51,6 +51,48 @@ class CampaignTests(unittest.TestCase):
                 campaign.perform(state,root/"2",decision)
             self.assertEqual(state["history"][-1]["kind"],"duplicate")
 
+    def test_action_schema_excludes_equivalent_candidates_from_measurements(self):
+        view = {"evidence_ids":["source:a"],"shape_ids":["S1"],"allowed_actions":["stop","remeasure"],
+                "candidates":{"a":{"allowed_actions":["stop","remeasure"]},"b":{"allowed_actions":["stop"]}}}
+        branches = campaign.decision_schema(view)["anyOf"]
+        self.assertEqual(branches[1]["properties"]["parent_id"]["enum"],["a"])
+        self.assertEqual(branches[1]["properties"]["shape_id"]["enum"],["S1"])
+
+    def test_equivalent_packages_run_correctness_without_pairing(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            report = work/"report.json"
+            save(report,{"plan":{"block":256,"threads":128}})
+            state = {"task":"test","baseline":"a","spec":{"baseline":campaign.ref(report)},
+                     "candidates":{"a":{"valid":True}}}
+            item = {"child":"b","candidate_id":"a","manifest":"m"}
+            bundle = SimpleNamespace(manifest_sha256="m",manifest={"parent_id":"a","files":{}})
+            change = {"equivalent_to":"a","parent_id":"a","comparison_id":"a","shapes":8,"changed_shapes":[]}
+            passed = {"status":"provisional_pass","compile":{"status":"passed"},
+                      "correctness":{"status":"provisional_pass"}}
+            with patch.object(scoring.CandidateStore,"load",return_value=bundle), \
+                    patch.object(scoring,"device_change",return_value=change), \
+                    patch.object(scoring,"stage",return_value=(report,passed)) as evaluate, \
+                    patch.object(scoring,"pair",side_effect=AssertionError("equivalent code paired")):
+                event = scoring.assess(state,work,item,0,lambda:None)
+            self.assertIn("--check-only",evaluate.call_args.args[4])
+            self.assertTrue(state["candidates"]["b"]["valid"])
+            self.assertEqual(event["visible"]["outcome"],"equivalent_device_code")
+
+    def test_duplicate_source_keeps_patch_budget_and_charges_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)/"test"
+            folder.mkdir()
+            save(folder/"campaign.json",{"id":"test","status":"ready","started":time.time(),
+                 "spec":{"limits":{"wall":20,"model":1,"patch":1}},"used":{"model":0,"patch":0},
+                 "turns":[],"pending":None,"history":[]})
+            item = {"kind":"patch","duplicate_of":"seen"}
+            with patch.object(campaign,"CAMPAIGNS",Path(tmp)),patch.object(campaign,"ask",return_value=item), \
+                    patch.object(campaign,"perform"):
+                state = campaign.resume("test")
+            self.assertEqual(state["used"],{"model":1,"patch":0})
+
     def test_feedback_levels_limit_device_actions(self):
         state = {"spec":{"mode":"F0","limits":campaign.LIMITS},"used":{"patch":0,"profile":0,"pair":0},
                  "candidates":{"a":{"valid":True}}}
@@ -119,7 +161,7 @@ class CampaignTests(unittest.TestCase):
                     pairs.append(label)
                     return campaign.ref(base),{"geomean_speedup":1.2,"shapes":{"x":{"speedup":1.0}},
                                                "worst_time_regression":0.0,"max_relative_iqr":0.01}
-                with patch.object(scoring.CandidateStore,"load",return_value=child), \
+                with patch.object(scoring,"device_change",return_value={"equivalent_to":None,"parent_id":"a","comparison_id":"a","shapes":1,"changed_shapes":["x"]}), patch.object(scoring.CandidateStore,"load",return_value=child), \
                         patch.object(scoring,"stage",return_value=(base,passed)),patch.object(scoring,"pair",side_effect=paired):
                     event = scoring.assess(state,root,item,1,lambda:None)
                 self.assertEqual(state["candidates"]["b"]["outcome"],expected)

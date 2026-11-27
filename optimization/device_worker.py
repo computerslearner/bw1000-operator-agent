@@ -32,9 +32,9 @@ def run_container(work, command, arguments, seconds, slot):
         raise RuntimeError(f"container {process['status']}, exit {process['returncode']}: {log}")
     return log
 
-def container(work):
+def container(work, *, memory="2g"):
     work.mkdir(parents=True,exist_ok=True)
-    command,bind = container_base(work)
+    command,bind = container_base(work, memory=memory)
     for name in RUNTIME:
         bind(ROOT/name,ROOT/name)
     return command,bind
@@ -93,7 +93,8 @@ def compile_package(work, candidate, baseline, seconds, slot):
 
 def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=None):
     kind = {"runner.evaluate":"evaluations","runner.compare":"comparisons","runner.profile":"profiles"}[module]
-    command,bind = container(work)
+    scorer_memory = "4g"
+    command,bind = container(work, memory=scorer_memory)
     if cpu_affinity is not None:
         import os
         if (not isinstance(cpu_affinity,list) or not cpu_affinity
@@ -125,12 +126,12 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
     bind(out,ROOT/"reports"/kind,readonly=False)
     arguments = ["-m",module,*args,"--run-id",run_id]
     before = pci_load_window(baseline["device"]["pci_bus_id"])
+    file = "metadata.json" if kind=="profiles" else "report.json"
     try:
         run_container(work,command,arguments,seconds,slot)
     except RuntimeError:
-        if not (out/run_id/"report.json").is_file():
+        if not (out/run_id/file).is_file():
             raise
-    file = "metadata.json" if kind=="profiles" else "report.json"
     source = out/run_id
     target = ROOT/"reports"/kind/run_id
     data = json.loads((source/file).read_bytes())
@@ -138,7 +139,7 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
         raise ValueError("score report incomplete")
     data["host_load"] = {"before":before,"after":pci_load_window(baseline["device"]["pci_bus_id"])}
     data.update(execution_backend="isolated-device",device_packages={p.stem:digest(p) for p in packages},
-                timing_backend="HIP module launch via ctypes",scoring_image=IMAGE)
+                timing_backend="HIP module launch via ctypes",scoring_image=IMAGE,scorer_memory=scorer_memory)
     save(source/file,data)
     source.rename(target)
     return target/file,data

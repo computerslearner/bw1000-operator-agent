@@ -435,3 +435,5 @@ python -m agent.source_campaign resume my-reduce
 对已有正确候选执行独立开发复核可运行 `python -m optimization.qualification <campaign> <candidate-id>`。清单在计时前绑定双方评测、任务契约、运行代码、镜像、CPU 集和阈值。固定两次基线自对照、一次全形状筛选，满足门槛后进行至少两次独立确认。结果、各次报告哈希和按 PCI 地址采样的宿主负载保存在 `results/source_optimization/qualifications/<清单哈希>/`。重复运行相同清单复用回执。开发复核只输出选择结果，正式验收使用独立冻结的最终集。
 
 归一化数值校准可用 `python -m analysis.norm_precision <全形状评测报告>` 在原始开发输入上对比 FP64 参照。Residual+RMSNorm 的完整评测及配对正确性检查在 D01 加测单个非零元素，核验残差相加后的 FP16 舍入。
+
+源码任务按开发形状比较编译得到的完整设备对象、启动描述、工作区和输入输出信息。等价候选运行独立正确性检查并跳过计时，重复提交相同源码只消耗模型调用。编译容器内存为 2 GiB，设备评分容器为 4 GiB。新任务使用按轮生成的 JSON Schema 约束动作和父候选，并在允许性能反馈的级别返回筛选门槛与退化形状。

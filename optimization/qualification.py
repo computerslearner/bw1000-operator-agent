@@ -21,6 +21,8 @@ def freeze(campaign, child):
     base = state["baseline"]
     if child == base or not state["candidates"].get(child, {}).get("valid"):
         raise ValueError("select a distinct candidate that passed correctness")
+    if state["candidates"][child].get("equivalent_to"):
+        raise ValueError("candidate compiled to an already validated device package")
     reports = {}
     for cid in (base, child):
         item = state["candidates"][cid]

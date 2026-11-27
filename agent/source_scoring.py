@@ -1,4 +1,5 @@
 """Budgeted device-only evaluation, noise calibration and independent confirmation."""
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -69,12 +70,49 @@ def pair(s, work, label, base, child, slot, shape=None):
 def noise_gate(control, protocol):
     noise = max(max(row["speedup"],1/row["speedup"])-1 for row in control["shapes"].values())
     return {"stable":max(noise,control["max_relative_iqr"]) <= protocol["max_relative_iqr"],
+            "max_relative_iqr":control["max_relative_iqr"],
             "noise":noise,"min_gain":max(protocol["min_gain_floor"],3*noise)}
 
 def qualifies(row, calibration, protocol):
     return (calibration["stable"] and row["geomean_speedup"] >= 1+calibration["min_gain"]
             and row["worst_time_regression"] <= protocol["max_shape_regression"]
             and row["max_relative_iqr"] <= protocol["max_relative_iqr"])
+
+def device_change(s, work, item, baseline, slot):
+    def compiled(cid):
+        remaining = s["started"] + s["spec"]["limits"]["wall"] - time.time()
+        if remaining <= 0:
+            raise TimeoutError("campaign wall budget exhausted")
+        package = compile_package(work/("inspect-"+cid),CandidateStore().load(cid),baseline,min(240,remaining),slot)
+        payload = json.loads(package.read_bytes())
+        # Only the source manifest identity differs for byte-identical builds.
+        payload.pop("manifest")
+        canonical = json.dumps(payload,sort_keys=True,separators=(",",":")).encode()
+        return hashlib.sha256(canonical).hexdigest(),payload["cases"],receipt(package)
+    cid, parent = item["child"], item["candidate_id"]
+    child_hash, child_cases, child_pkg = compiled(cid)
+    comparison_id = parent if s["candidates"][parent]["valid"] else s["baseline"]
+    parent_hash, parent_cases, parent_pkg = compiled(comparison_id)
+    s["candidates"][comparison_id]["device_signature"] = parent_hash
+    s["candidates"][cid]["device_signature"] = child_hash
+    equivalent = next((key for key,row in s["candidates"].items()
+                       if key != cid and row["valid"] and row.get("device_signature")==child_hash
+                       and not row.get("equivalent_to")),None)
+    keys = sorted(parent_cases.keys() | child_cases.keys())
+    change = {"parent_id":parent,"comparison_id":comparison_id,"comparison_package":parent_pkg,"child_package":child_pkg,
+              "shapes":len(keys),"changed_shapes":[k for k in keys if parent_cases.get(k)!=child_cases.get(k)],
+              "equivalent_to":equivalent}
+    save(work/"device-change.json",change)
+    return change
+
+
+def gate_feedback(result, gate, policy):
+    return {"baseline_stable":gate["stable"],"baseline_max_relative_iqr":gate.get("max_relative_iqr"),
+            "baseline_side_difference":gate.get("noise"),"required_speedup":1+gate["min_gain"],
+            "iqr_limit":policy["max_relative_iqr"],"regression_limit":policy["max_shape_regression"],
+            "regressed_shapes":[k for k,v in result["shapes"].items()
+                                if 1/v["speedup"]-1 > policy["max_shape_regression"]]}
+
 
 def assess(s,work,item,slot,checkpoint):
     cid = item["child"]
@@ -87,11 +125,26 @@ def assess(s,work,item,slot,checkpoint):
     args = ["--task",s["task"],"--scope","all","--candidate-id",cid]
     for k,v in baseline["plan"].items():
         args += ["--"+k,str(v)]
+    # A pre-upgrade in-flight evaluation retains its reserved CLI arguments.
+    change = None
+    if not (work/"evaluation.stage.json").exists() or (work/"device-change.json").exists():
+        change = device_change(s,work,item,baseline,slot)
+        if change["equivalent_to"]:
+            args.append("--check-only")
     path, report = stage(s,work,"evaluation","runner.evaluate",args,[cid],slot)
     data.update(evaluation=receipt(path),valid=report["status"]=="provisional_pass")
     visible = {"compile":report["compile"]["status"],"correctness":report["correctness"]["status"]}
     event = {"kind":"patch_result","candidate_id":cid,"visible":visible,"evidence":receipt(path)}
+    if change is not None:
+        visible["device_change"] = {k:change[k] for k in ("parent_id","comparison_id","shapes","changed_shapes","equivalent_to")}
     if not data["valid"]:
+        visible["evaluation_failure"] = {"status":report["status"],"stage":report.get("stage"),
+                                        "worker_exit":report.get("process",{}).get("returncode"),
+                                        "detail":str(report.get("error") or "")[:500]}
+        return event
+    if change and change["equivalent_to"]:
+        data.update(outcome="equivalent_device_code",equivalent_to=change["equivalent_to"])
+        visible["outcome"] = data["outcome"]
         return event
     protocol = json.loads(bound(s["spec"]["config"]).read_bytes())["protocol"]
     def measure(label,other,trial):
@@ -119,6 +172,7 @@ def assess(s,work,item,slot,checkpoint):
         return event
     if s["spec"]["mode"] != "F0":
         visible["paired_timing"] = comparison
+        visible["screen_gate"] = gate_feedback(comparison,s["calibration"],protocol)
     data["outcome"] = "keep_baseline"
     if not qualifies(comparison,s["calibration"],protocol):
         return event
