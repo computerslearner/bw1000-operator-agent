@@ -55,6 +55,20 @@ class ConfigurationComparisonTests(unittest.TestCase):
     def test_same_saved_values_and_only_thread_count_change_are_accepted(self):
         validate_pair(*self.pair())
 
+    def test_agent_registry_accepts_direct_default_buffer_and_self_control_only_when_registered(self):
+        from types import SimpleNamespace
+        from runner.contract import ROOT
+        baseline, candidate = self.loading_pair()
+        baseline['plan']['threads'] = 128
+        registry = SimpleNamespace(root=ROOT, candidates={str(i): {
+            'source': str(__import__('pathlib').Path(r['source_path']).relative_to(ROOT)),
+            'source_sha256': r['source_hash'], 'plan': r['plan']} for i, r in enumerate((baseline,candidate))})
+        validate_pair(baseline, candidate, experiment='agent-registry', registry=registry)
+        validate_pair(baseline, baseline, experiment='agent-registry', registry=registry)
+        candidate['source_hash'] = 'unregistered'
+        with self.assertRaises(ValueError):
+            validate_pair(baseline, candidate, experiment='agent-registry', registry=registry)
+
     def test_different_source_contract_environment_or_device_is_rejected(self):
         for key in ("source_hash", "task_hash", "environment_id", "task_id"):
             baseline, candidate = self.pair()

@@ -16,7 +16,7 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def validate_pair(baseline, candidate, *, experiment="threads"):
+def validate_pair(baseline, candidate, *, experiment="threads", registry=None):
     for report in (baseline, candidate):
         if (report.get("task_id"), report.get("numeric_profile"), report.get("spec_version"),
                 report.get("scope_selection")) != ("OP02", "F32-v1", "weekly-v2.0", "all"):
@@ -53,6 +53,14 @@ def validate_pair(baseline, candidate, *, experiment="threads"):
                 or candidate["plan"] != baseline["plan"]
                 or baseline["source_hash"] == candidate["source_hash"]):
             raise ValueError("scalar-buffer comparison requires the registered source pair at block=threads=256")
+    elif experiment == "agent-registry":
+        if registry is None:
+            raise ValueError("a reviewed registry is required")
+        for report in (baseline, candidate):
+            if not any(Path(report.get("source_path", "")).resolve() == registry.root / item["source"]
+                       and report["source_hash"] == item["source_sha256"] and report["plan"] == item["plan"]
+                       for item in registry.candidates.values()):
+                raise ValueError("source and full plan are not registered")
     else:
         raise ValueError("unknown comparison experiment")
 
@@ -69,7 +77,7 @@ def select_timing_rows(records, shape_id=None):
     return rows
 
 
-def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads"):
+def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads", registry=None):
     import os
     from importlib.metadata import version
     os.environ["TILELANG_DISABLE_CACHE"] = "1"
@@ -86,14 +94,15 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
     if any(not p.is_relative_to(ROOT / "reports/evaluations") for p in paths):
         raise ValueError("input reports must be inside reports/evaluations")
     reports = [json.loads(p.read_text()) for p in paths]
-    validate_pair(*reports, experiment=experiment)
+    validate_pair(*reports, experiment=experiment, registry=registry)
     if experiment == "scalar-buffer" and shape_id != "R07":
         raise ValueError("the scalar-buffer experiment is scoped to R07")
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
     run_id = now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
     directory = ROOT / "reports/comparisons" / run_id
     directory.mkdir(parents=True)
-    result = {"schema_version": "op02-thread-comparison-v1" if experiment == "threads" else "op02-scalar-buffer-comparison-v1",
+    result = {"schema_version": {"threads": "op02-thread-comparison-v1", "scalar-buffer": "op02-scalar-buffer-comparison-v1",
+                               "agent-registry": "op02-agent-comparison-v1"}[experiment],
               "experiment": experiment, "source_hashes": [r["source_hash"] for r in reports], "run_id": run_id,
               "created_at": now.isoformat(), "status": "running", "stage": "provenance",
               "task_id": "OP02", "numeric_profile": "F32-v1", "spec_version": "weekly-v2.0",
@@ -103,7 +112,8 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
               "input_reports": [{"path": str(p), "sha256": digest(p)} for p in paths],
               "runner_hash": hash_files(list((ROOT / "runner").glob("*.py"))),
               "implementation_labels": ({"reference": "baseline_threads128", "candidate": "trial_threads256"}
-                  if experiment == "threads" else {"reference": "plain_scalar_threads256", "candidate": "buffer_scalar_threads256"}),
+                  if experiment == "threads" else {"reference": "plain_scalar_threads256", "candidate": "buffer_scalar_threads256"}
+                  if experiment == "scalar-buffer" else {"reference": "registered_baseline", "candidate": "registered_candidate"}),
               "shape_selection": shape_id or "all",
               "primary_metric": "wall_group_mean_us", "profile": {"status": "not_collected"},
               "formal_performance_eligible": False, "decision": "retain_default128_pending_review",
@@ -137,7 +147,7 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
         source = directory / "candidate.py"
         source.write_bytes((paths[1].parent / "candidate.py").read_bytes())
         sources = [source, source]
-        if experiment == "scalar-buffer":
+        if reports[0]["source_hash"] != reports[1]["source_hash"]:
             sources[0] = directory / "baseline.py"
             sources[0].write_bytes((paths[0].parent / "candidate.py").read_bytes())
         rows = select_timing_rows(result["inputs"]["cases"], shape_id)
@@ -145,7 +155,7 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
         save(output, result)
         kernels, builds = [], []
         for index, (report, source) in enumerate(zip(reports, sources)):
-            label = f"threads{report['plan']['threads']}" if experiment == "threads" else ("plain_scalar" if index == 0 else "buffer_scalar")
+            label = f"configuration{index}"
             compiled, records = build_shapes(source, [(r["M"], r["N"]) for r in rows],
                                              report["plan"], directory / label)
             kernels.append(compiled)
@@ -208,9 +218,18 @@ def main():
     parser.add_argument("--baseline-report", required=True)
     parser.add_argument("--candidate-report", required=True)
     parser.add_argument("--shape-id", choices=tuple(f"R{i:02}" for i in range(1,9)))
-    parser.add_argument("--experiment", choices=("threads", "scalar-buffer"), default="threads")
+    parser.add_argument("--experiment", choices=("threads", "scalar-buffer", "agent-registry"), default="threads")
+    parser.add_argument("--registry", help="reviewed project config; required for agent-registry")
     args = parser.parse_args()
-    result, path = compare(args.baseline_report, args.candidate_report, shape_id=args.shape_id, experiment=args.experiment)
+    registry = None
+    if args.experiment == "agent-registry":
+        from agent.registry import Registry
+        config_path = Path(args.registry or "").resolve()
+        if not config_path.is_relative_to(ROOT / "configs") or not config_path.is_file():
+            parser.error("agent-registry requires a project config in configs/")
+        registry = Registry(json.loads(config_path.read_text()), ROOT)
+    result, path = compare(args.baseline_report, args.candidate_report, shape_id=args.shape_id,
+                           experiment=args.experiment, registry=registry)
     print(json.dumps({"status": result["status"], "report": str(path)}))
     return 0 if result["status"] == "diagnostic_measured" else 2
 
