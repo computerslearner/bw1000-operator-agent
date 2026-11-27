@@ -39,3 +39,22 @@ class StudyTests(unittest.TestCase):
                     self.fail("device was allocated twice")
             with device_slot(path):
                 pass
+
+    def test_search_cost_counts_shared_budget_prefix_only_once(self):
+        from analysis.study_costs import search_costs
+        from runner.observation import digest
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            trajectory = folder / "search.json"
+            attempts = [{"attempt_wall_seconds":2.0,"wall_geomean_us":3.0,"candidate_id":"candidate","plan":{}},
+                        {"attempt_wall_seconds":5.0,"status":"failed"}]
+            trajectory.write_text(json.dumps({"attempts":attempts}))
+            base = {"task":"test","method":"grid","seed":17,"liveness":True,
+                    "trajectory":str(trajectory),"trajectory_sha256":digest(trajectory)}
+            rows = [{**base,"budget":1,"attempts":1,"exhausted":False,"failures":0,"attempt_seconds":2.0},
+                    {**base,"budget":4,"attempts":2,"exhausted":True,"failures":1,"attempt_seconds":7.0}]
+            (folder / "search_matrix.json").write_text(json.dumps({"rows":rows}))
+            costs = search_costs(folder)
+            self.assertEqual(costs["physical_attempts"],2)
+            self.assertEqual(costs["physical_attempt_seconds"],7.0)
+            self.assertEqual(costs["prefixes"][-1]["curve"][-1]["best"]["candidate_id"],"candidate")

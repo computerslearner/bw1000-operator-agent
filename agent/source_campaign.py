@@ -51,7 +51,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -79,6 +79,10 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         if path != base_path or owner.id != parent.id:
             raise ValueError("initial profile does not belong to baseline")
         spec["profile"] = ref(Path(profile) / "metadata.json")
+    if model_seed is not None:
+        if type(model_seed) is not int or not 0 <= model_seed < 2**31:
+            raise ValueError("invalid model sampling seed")
+        spec["model_seed"] = model_seed
     if matched_actions:
         spec["matched_actions"] = True
     if review:
@@ -233,7 +237,10 @@ def decision_schema(payload):
 def ask(s, folder):
     payload = context(s)
     schema = decision_schema(payload) if s.get("feedback_version",1) >= 3 else None
-    advisor = Advisor(record(checked(s["spec"]["config"]))["model"], system=SYSTEM, response_schema=schema)
+    model = record(checked(s["spec"]["config"]))["model"]
+    if "model_seed" in s["spec"]:
+        model = {**model, "seed":s["spec"]["model_seed"]}
+    advisor = Advisor(model, system=SYSTEM, response_schema=schema)
     sent, response = folder / "request.json", folder / "response.json"
     if sent.exists() and record(sent) != advisor.request_data(payload):
         raise ValueError("outbound request changed")

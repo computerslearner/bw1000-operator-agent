@@ -2,7 +2,8 @@
 import argparse
 import math
 from pathlib import Path
-from analysis.study_summary import verified
+from analysis.study_summary import geometric, verified
+from agent.backend import comparison_summary
 from optimization.thesis_study import record
 from runner.observation import digest
 from runner.process import save
@@ -100,8 +101,25 @@ def feedback_costs(folder):
             if capture["task"] != row["task"] or digest(Path(source["path"])) != checksum:
                 raise ValueError("feedback mode used a different source acquisition")
             capture["groups"].append(campaign["id"])
+        timings = []
+        for turn in campaign["turns"]:
+            action = turn.get("action", {})
+            for label, proof in action.get("pair_operations", {}).items():
+                if not proof:
+                    continue
+                report = verified(proof["path"], proof["sha256"])
+                metrics = comparison_summary(report)
+                timings.append({"label":label, "child":action.get("child"),
+                                "sha256":proof["sha256"],"geomean_speedup":metrics["geomean_speedup"],
+                                "worst_time_regression":metrics["worst_time_regression"]})
+        confirmations = [t["geomean_speedup"] for t in timings if t["label"].startswith("confirm-")
+                         and t["child"] == row["selected"]]
+        if row["selected"] != row["baseline"] and len(confirmations) < 2:
+            raise ValueError("selected candidate lacks two confirmation pairs")
+        selected_ratio = 1.0 if row["selected"] == row["baseline"] else geometric(confirmations)
         groups.append({
             "task":row["task"], "repeat":row["repeat"], "mode":row["mode"],
+            "selected_speedup":selected_ratio, "paired_measurements":timings,
             "spent":row["spent"], "reported_tokens":sum(u["total_tokens"] for u in known),
             "unknown_usage_calls":len(usage)-len(known),
             "profile_acquisition_seconds":acquisitions[checksum]["seconds"] if source else 0,
@@ -111,8 +129,20 @@ def feedback_costs(folder):
                                                  if cid != row["baseline"]),
             "invalid_responses":sum("invalid" in turn for turn in campaign["turns"]),
         })
+    by_cell = {(g["task"],g["repeat"],g["mode"]):g for g in groups}
+    comparisons = []
+    for (task, repeat, mode), raw in by_cell.items():
+        if mode != "F2" or (task,repeat,"F3") not in by_cell:
+            continue
+        structured = by_cell[task,repeat,"F3"]
+        if raw["baseline"] != structured["baseline"] or raw["profile_sha256"] != structured["profile_sha256"]:
+            raise ValueError("F2 and F3 did not share their source and measured observation")
+        comparisons.append({"task":task,"repeat":repeat,"capture_sha256":raw["profile_sha256"],
+                            "selected_speedup_F3_over_F2":structured["selected_speedup"]/raw["selected_speedup"],
+                            "reported_tokens_F3_minus_F2":structured["reported_tokens"]-raw["reported_tokens"],
+                            "unknown_usage_calls":raw["unknown_usage_calls"]+structured["unknown_usage_calls"]})
     return {
-        "groups": groups, "acquisitions": acquisitions,
+        "groups": groups, "acquisitions": acquisitions, "F2_F3_pairs": comparisons,
         "physical_capture_seconds": sum(c["seconds"] for c in acquisitions.values()),
         "standalone_capture_seconds": sum(g["profile_acquisition_seconds"] for g in groups),
         "reported_tokens": sum(g["reported_tokens"] for g in groups),

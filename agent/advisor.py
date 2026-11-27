@@ -47,6 +47,8 @@ class Advisor:
             {'role':'user','content':json.dumps(payload,ensure_ascii=False,allow_nan=False)}],
             'max_tokens':self.config['max_tokens'],'temperature':self.config['temperature'],
             'stream':False,'chat_template_kwargs':{'enable_thinking':self.config.get('enable_thinking', False)}}
+        if "seed" in self.config:
+            request_data["seed"] = self.config["seed"]
         if self.response_schema is not None:
             request_data["response_format"] = {"type":"json_schema","json_schema":{"name":"source_decision","schema":self.response_schema}}
         return request_data

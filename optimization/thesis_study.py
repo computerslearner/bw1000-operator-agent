@@ -138,7 +138,7 @@ def feedback_matrix(folder):
         if not state_path.is_file() or record(state_path)["status"] == "ready":
             wait_model(spec)
         source_campaign.start(ident, baseline=baseline, profile=profile.parent if mode in ("F2","F3") else None,
-                                      mode=mode, limits=spec["feedback_limits"], matched_actions=True)
+                                      mode=mode, limits=spec["feedback_limits"], matched_actions=True, model_seed=repeat)
         s = source_campaign.resume(ident)
         rows.append({"task":task,"repeat":repeat,"mode":mode,"campaign":str(state_path),
                      "baseline":s["baseline"],"selected":s["best"],"spent":s["used"],"reason":s.get("reason"),
