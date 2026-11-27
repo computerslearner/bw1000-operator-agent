@@ -31,15 +31,18 @@ class Advisor:
         self.config = config.copy()
         self.system = system
 
-    def propose(self, payload, directory, seconds):
-        if seconds <= 0: raise TimeoutError('model wall budget exhausted')
-        directory=Path(directory)
+    def request_data(self, payload):
         request_data={'model':self.config['name'],'messages':[
             {'role':'system','content':self.system},
             {'role':'user','content':json.dumps(payload,ensure_ascii=False,allow_nan=False)}],
             'max_tokens':self.config['max_tokens'],'temperature':self.config['temperature'],
             'stream':False,'chat_template_kwargs':{'enable_thinking':False}}
-        body=json.dumps(request_data,ensure_ascii=False,allow_nan=False).encode()
+        return request_data
+
+    def propose(self, payload, directory, seconds):
+        if seconds <= 0: raise TimeoutError('model wall budget exhausted')
+        directory=Path(directory)
+        body=json.dumps(self.request_data(payload),ensure_ascii=False,allow_nan=False).encode()
         if len(body)>1024*1024: raise ValueError('model context exceeds registered 1 MiB input limit')
         (directory/'request.json').write_bytes(body)
         headers={'Content-Type':'application/json'}
@@ -49,6 +52,9 @@ class Advisor:
         with urllib.request.urlopen(request,timeout=min(seconds,self.config['timeout_seconds'])) as response:
             raw=response.read(2*1024*1024+1)
         (directory/'response.json').write_bytes(raw)
+        return self.parse_response(raw, len(body))
+
+    def parse_response(self, raw, request_bytes):
         if len(raw)>2*1024*1024: raise ValueError('model response too large')
         data=json.loads(raw)
         if data.get('model')!=self.config['name']: raise ValueError('model identity differs from configuration')
@@ -59,5 +65,5 @@ class Advisor:
         tokens=usage.get('total_tokens',0)
         if type(tokens) is not int or tokens<0: raise ValueError('invalid token usage')
         return parsed,{'model':data['model'],'total_tokens':tokens,'usage_reported':'total_tokens' in usage,
-                       'request_bytes':len(body),'response_bytes':len(raw),
+                       'request_bytes':request_bytes,'response_bytes':len(raw),
                        'prompt_tokens':usage.get('prompt_tokens'),'completion_tokens':usage.get('completion_tokens')}

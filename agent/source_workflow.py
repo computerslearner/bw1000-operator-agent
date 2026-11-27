@@ -133,6 +133,17 @@ def proposal_context(task, report, parent, facts, *, mode, profile, allow_patch,
     return payload, evidence
 
 
+def apply_proposal(directory, state, parent, decision, evidence, allow_patch):
+    patch = proposal_patch(decision, parent.files, evidence, allow_patch=allow_patch)
+    if patch is None:
+        state.update(status="advice_ready")
+    else:
+        (directory / "proposal.diff").write_bytes(patch)
+        child = CandidateStore().apply(state["task_key"], parent.id, patch)
+        state.update(status="review_required", candidate_id=child.id,
+                     patch_sha256=sha256(patch), candidate_manifest_sha256=child.manifest_sha256)
+
+
 def propose(profile, config_path, *, allow_patch, instruction="", max_attempts=2, mode="F3"):
     task, report_path, report, checksum, parent, facts = load_profile_context(profile)
     config_path = Path(config_path).resolve()
@@ -157,14 +168,7 @@ def propose(profile, config_path, *, allow_patch, instruction="", max_attempts=2
             decision, usage = Advisor(config, system=SYSTEM).propose(payload, attempt, config["timeout_seconds"])
             record["usage"] = usage
             save(attempt / "decision.json", decision)
-            patch = proposal_patch(decision, parent.files, evidence, allow_patch=allow_patch)
-            if patch is None:
-                state.update(status="advice_ready")
-            else:
-                (directory / "proposal.diff").write_bytes(patch)
-                child = CandidateStore().apply(task.key, parent.id, patch)
-                state.update(status="review_required", candidate_id=child.id,
-                             patch_sha256=sha256(patch), candidate_manifest_sha256=child.manifest_sha256)
+            apply_proposal(directory, state, parent, decision, evidence, allow_patch)
             state["attempts"].append(record)
             break
         except (ValueError, OSError) as error:

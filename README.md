@@ -409,3 +409,7 @@ python -m optimization.fragment --shape 127 255 129
 ```bash
 python -m agent.source_workflow validate "$SESSION_ID" --reviewed-sha256 "$REVIEWED_PATCH_SHA" --isolated-check
 ```
+
+## 多轮源码优化任务
+
+`python -m agent.source_rounds "$SESSION_ID"` 从一次已审阅、已评测的源码会话准备第二轮输入并查询任务状态。初始父版本沿用已评测基线。增加 `--submit` 将请求发给同一模型；格式或补丁校验失败后可用 `--submit --retry-invalid` 做一次纠错。重复提交会查回已有结果。任务记录和初始请求位于 `results/source_optimization/tasks/<首轮会话 ID>/`，第二轮原始请求、响应和决策位于返回的 `session_id` 对应目录。生成补丁时沿用原有审阅和验证入口。
