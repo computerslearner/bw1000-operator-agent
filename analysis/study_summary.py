@@ -56,11 +56,24 @@ def summarize(folder):
         r = verified(item["report"],item["sha256"])
         result["holdout"].append({**item,"candidate":r["source_candidate_id"],"cold_selection_seconds":r.get("cold_selection_seconds"),
                                  "ratio_to_reference":r.get("timing",{}).get("wall_speedup")})
-    for file in sorted(folder.glob("fragment-*.json")):
+    for shape in protocol["fragment"]:
+        file = folder / ("fragment-" + "x".join(map(str,shape)) + ".json")
+        if not file.exists():
+            continue
         item = record(file)
         r = verified(item["report"],item["sha256"])
         result["fragments"].append({**item,"shape":r["shape"],"ratios":{k:m["wall_speedup"] for k,m in r["measurements"].items()}})
 
+    dispatch = folder / "fragment-dispatch.json"
+    if dispatch.exists():
+        result["fragment_dispatch"] = []
+        for row in record(dispatch)["rows"]:
+            receipt = row["report"]
+            report = verified(receipt["path"], receipt["sha256"])
+            if report["shape"] != row["shape"] or report["status"] != row["status"]:
+                raise ValueError("fragment dispatch report identity changed")
+            result["fragment_dispatch"].append({**row,"allocator":report.get("allocator",{}),
+                "ratios":{k:v["wall_speedup"] for k,v in report["measurements"].items()}})
     for name, target in [("search","search"),("feedback","feedback"),("generation","generation")]:
         path = folder/(name+"_matrix.json")
         if path.exists():
