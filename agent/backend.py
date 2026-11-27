@@ -1,4 +1,5 @@
 """ReduceSum adapter reusing the existing isolated CLI evaluator and hipprof."""
+from hashlib import sha256 as hash_bytes
 import json
 import math
 import statistics
@@ -17,7 +18,8 @@ from runner.process import run_command
 def comparison_summary(report):
     if report.get('status')!='diagnostic_measured': raise ValueError('normal comparison failed')
     rows=report['timing']['shapes']
-    if {r['shape_id'] for r in rows}!={f'R{i:02}' for i in range(1,9)} or len(rows)!=8:
+    expected = set(report.get('full_shape_ids', [f'R{i:02}' for i in range(1, 9)]))
+    if not expected or {r['shape_id'] for r in rows} != expected or len(rows) != len(expected):
         raise ValueError('confirmation must cover every development shape')
     shapes={}
     for row in rows:
@@ -108,12 +110,16 @@ class ReduceSumBackend:
         if (metadata['baseline_sha256']!=row['report_sha256'] or
                 metadata['worker']['device']['pci_bus_id']!=report['device']['pci_bus_id']):
             raise ValueError('profile provenance differs from the evaluation')
-        structured=profile_facts(analysis,report,str(analysis_path),sha256(analysis_path))
+        structured = profile_facts(analysis, report, str(analysis_path), sha256(analysis_path))
+        trace_path = path / 'trace.json'
+        trace_bytes = trace_path.read_bytes()
+        if hash_bytes(trace_bytes).hexdigest() != analysis['trace_sha256']:
+            raise ValueError('raw profile trace changed after normalization')
         structured['capture_context']={'run_id':metadata['run_id'],'created_at':metadata['created_at'],
             'command':metadata['command'],'cache_policy':'disabled','runtime':report.get('runtime'),
             'trace_sha256':analysis['trace_sha256']}
         return {'status':'analyzed','directory':str(path),'analysis_sha256':sha256(analysis_path),
-            'raw':{'analysis':analysis,'original_activity_trace':json.loads((path/'trace.json').read_text())},
+            'raw':{'analysis':analysis,'original_activity_trace':json.loads(trace_bytes)},
             'structured':structured,'process':process}
 
     def pair(self,base,row,seconds,label):

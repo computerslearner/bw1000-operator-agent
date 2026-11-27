@@ -14,7 +14,7 @@ def normal_summary(report):
             raise ValueError("normal wall timing requires 15 positive group means per shape")
         median = statistics.median(values)
         q = statistics.quantiles(values, n=4, method="inclusive")
-        result[row["shape_id"]] = {"shape": [row["M"], row["N"]], "median_us": median,
+        result[row["shape_id"]] = {"shape": row.get("shape") or [row[axis] for axis in ("M", "N") if axis in row], "median_us": median,
             "p90_us": sorted(values)[math.ceil(.9*len(values))-1], "relative_iqr": (q[2]-q[0])/median,
             "scope": "normal_call_including_output_allocation", "samples": len(values)}
     return result
@@ -25,7 +25,20 @@ def profile_facts(analysis, report, source_report, source_sha256):
             or analysis.get("implementation") != "candidate"
             or analysis.get("source_hash") != report["source_hash"]):
         raise ValueError("a matching candidate-only instrumented analysis is required")
-    case = report["inputs"]["cases"][analysis["shape_id"]+"-uniform-s2026"]
+    bundle_keys = ("source_candidate_id", "source_manifest_sha256")
+    if any(analysis.get(key) != report.get(key) for key in bundle_keys):
+        raise ValueError("profile belongs to a different source bundle")
+    identity = {key: report.get(key) for key in ("task_key", "task_hash", "candidate_id", "environment_id")}
+    identity["device_pci_bus_id"] = report["device"]["pci_bus_id"]
+    for key, value in identity.items():
+        if (key in analysis or report.get("source_candidate_id")) and analysis.get(key) != value:
+            raise ValueError(f"profile differs in {key}")
+    case = report["inputs"]["cases"].get(analysis["shape_id"] + "-uniform-s2026")
+    if case is None:
+        raise ValueError("profile shape was absent from the evaluation")
+    dimensions = [case[axis] for axis in ("M", "N") if axis in case]
+    if dimensions and dimensions != analysis["shape"]:
+        raise ValueError("profile belongs to different shape dimensions")
     if analysis.get("input_sha256") != case["input_sha256"]:
         raise ValueError("profile belongs to different input values")
     facts = []
@@ -42,6 +55,10 @@ def profile_facts(analysis, report, source_report, source_sha256):
     add("kernel_calls", analysis["kernel_calls"], "calls", "instrumented_trace", "kernel_calls")
     add("profiled_calls", analysis["profiled_calls"], "calls", "instrumented_trace", "profiled_calls")
     add("inter_kernel_gap_us", analysis["inter_kernel_gap_us"], "us", "instrumented_trace", "inter_kernel_gap_us")
+    for stage in analysis.get("observed_launch_sequence", []):
+        position = stage["position"]
+        add(f"launch_position{position}.median_us", stage["timing"]["median_us"], "us",
+            "instrumented_kernel_position", f"observed_launch_sequence[{position}].timing.median_us")
     for i, launch in enumerate(analysis.get("launch_configurations", [])):
         for field, unit in (("total_blocks", "blocks"), ("threads_per_block", "threads"), ("dynamic_shared_bytes", "bytes")):
             add(f"launch{i}.{field}", launch.get(field), unit, "launch_configuration",
@@ -56,7 +73,8 @@ def profile_facts(analysis, report, source_report, source_sha256):
         "shape_id": analysis["shape_id"], "shape": analysis["shape"],
         "input_sha256": analysis["input_sha256"], "observations": facts,
         "missing": [{"name": f["name"], "reason": f["missing_reason"]} for f in facts if f["value"] is None],
-        "limits": analysis.get("limits", [])}
+        "limits": analysis.get("limits", []),
+        **{key: report[key] for key in bundle_keys if key in report}}
 
 
 def diagnose(structured):

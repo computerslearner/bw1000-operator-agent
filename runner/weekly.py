@@ -228,7 +228,7 @@ def current_toolchain():
     return data
 
 
-def make_timed_calls(task, kernels, row, inputs):
+def make_timed_calls(task, kernels, row, inputs, *, poison_output=False):
     """Resolve registry metadata before sampling; both calls allocate their normal output."""
     reference_function = task.reference.reference
     compiled = kernels[task.shape_key(row)]
@@ -237,7 +237,11 @@ def make_timed_calls(task, kernels, row, inputs):
         output = torch.empty(shape, dtype=torch.float32, device=device)
         compiled(*inputs, output)
         return output
-    return lambda: reference_function(*inputs), candidate
+    def checked():
+        output = torch.full(shape, float("nan"), dtype=torch.float32, device=device)
+        compiled(*inputs, output)
+        return output
+    return lambda: reference_function(*inputs), checked if poison_output else candidate
 
 
 @torch.inference_mode()

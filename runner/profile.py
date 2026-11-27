@@ -1,4 +1,4 @@
-"""Separate hipprof diagnostics for the saved OP02 baseline; never normal timing."""
+"""Capture and normalize hipprof activity for approved weekly evaluations."""
 import argparse
 import ctypes
 import hashlib
@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from runner.observation import (check_observed_call, evaluation_report, observation_task,
+                                saved_inputs, snapshot_source, verify_runtime)
 from runner.contract import ROOT, hash_files, positive_integer
 from runner.environment import child_environment, device_snapshot
 from runner.process import run_command
@@ -27,6 +29,15 @@ def digest(path):
 
 def validate_selection(baseline, shape_id, implementation, repeats):
     positive_integer(repeats,"repeats")
+    if baseline.get("task_key") is not None:
+        if repeats > 100 or implementation not in ("reference", "candidate"):
+            raise ValueError("invalid Profile implementation or repeat count")
+        _, rows = observation_task(baseline)
+        for row in rows:
+            if row["shape_id"] == shape_id:
+                return row
+        raise ValueError("requested Profile shape is absent from the approved evaluation")
+
     if repeats>100 or shape_id not in ("R05","R06","R07") or implementation not in ("reference","candidate"):
         raise ValueError("only R05/R06/R07 reference/candidate captures of at most 100 calls are supported")
     if (baseline.get("task_id"),baseline.get("numeric_profile"),baseline.get("spec_version")) != (
@@ -83,28 +94,26 @@ def trace_calls(function,repeats,control,label,*,synchronize,clock_ns=time.perf_
 
 
 def capture(baseline_path,shape_id,implementation,*,repeats=20):
-    baseline_path=Path(baseline_path).resolve()
-    if not baseline_path.is_relative_to(ROOT/"reports/evaluations") or not baseline_path.is_file():
-        raise ValueError("baseline report must be inside reports/evaluations")
-    baseline=json.loads(baseline_path.read_text())
-    record=validate_selection(baseline,shape_id,implementation,repeats)
+    baseline_path, baseline, baseline_sha256 = evaluation_report(baseline_path)
+    record = validate_selection(baseline, shape_id, implementation, repeats)
+    task, _ = observation_task(baseline)
     now=datetime.now(ZoneInfo("Asia/Shanghai"))
     run_id=now.strftime("%Y%m%d_%H%M%S_%f")+"_"+uuid.uuid4().hex[:6]
     directory=ROOT/"reports/profiles"/run_id
     directory.mkdir(parents=True)
     temporary=directory/"temp"
     temporary.mkdir()
-    request={"baseline_report":str(baseline_path),"baseline_sha256":digest(baseline_path),
+    request={"baseline_report":str(baseline_path),"baseline_sha256":baseline_sha256,
              "shape_id":shape_id,"implementation":implementation,"repeats":repeats,
-             "range_label":"HLK_OP02_"+shape_id+"_"+implementation,
+             "range_label":"HLK_"+task.task_id+"_"+shape_id+"_"+implementation,
              "profile_source_sha256":digest(__file__)}
     request_path=directory/"request.json"
     save(request_path,request)
     command=["/opt/dtk/bin/hipprof","--hip-trace","--hiptx-trace","--trace-args","--trace-off",
              "-d",str(temporary),"-o",str(directory/"trace"),
              sys.executable,"-m","runner.profile","--worker-request",str(request_path)]
-    metadata={"run_id":run_id,"created_at":now.isoformat(),"task_id":"OP02","numeric_profile":"F32-v1",
-              "spec_version":"weekly-v2.0",**request,"shape":[record["M"],record["N"]],
+    metadata={"run_id":run_id,"created_at":now.isoformat(),"task_id":task.task_id,"task_key":task.key,"numeric_profile":baseline["numeric_profile"],
+              "spec_version":baseline["spec_version"],**request,"shape":[record[axis] for axis in task.dimensions],
               "command":command,"device_before":device_snapshot(),"status":"running",
               "analysis":{"status":"not_run"},"formal_performance_eligible":False,
               "normal_benchmark":False,"hardware_counters":{"status":"not_collected",
@@ -127,8 +136,7 @@ def run_worker(request_path):
     import torch
     from runner.compiler import build_shapes
     from runner.device import verify_assigned_device
-    from runner.weekly import check_call,make_timed_calls,tensor_hash
-    from runner.weekly_op02 import TASK
+    from runner.weekly import make_timed_calls
 
     request_path=Path(request_path).resolve()
     if not request_path.is_relative_to(ROOT/"reports/profiles"):
@@ -142,38 +150,27 @@ def run_worker(request_path):
         result["device"]=verify_assigned_device()
         torch.set_num_threads(1)
         torch.set_num_interop_threads(1)
-        baseline_path=Path(request["baseline_report"])
-        if digest(baseline_path)!=request["baseline_sha256"]:
+        baseline_path, baseline, checksum = evaluation_report(request["baseline_report"])
+        if checksum != request["baseline_sha256"]:
             raise ValueError("baseline report changed")
-        baseline=json.loads(baseline_path.read_text())
-        record=validate_selection(baseline,request["shape_id"],request["implementation"],request["repeats"])
-        if hash_files([p for p in TASK.directory.iterdir() if p.is_file()])!=baseline["task_hash"]:
-            raise ValueError("task/reference/tolerance changed since the baseline")
-        source=baseline_path.parent/"candidate.py"
-        if digest(source)!=baseline["source_hash"]:
-            raise ValueError("candidate snapshot changed")
-        file=Path(record["file"]).resolve()
-        if not file.is_relative_to(ROOT/"results/inputs") or digest(file)!=record["file_sha256"]:
-            raise ValueError("saved input file changed")
-        payload=torch.load(file,map_location="cpu",weights_only=True)
-        x=payload["x"]
-        if tensor_hash(x)!=record["input_sha256"]:
-            raise ValueError("saved input values changed")
-        x=x.to("cuda")
-        result.update(source_hash=baseline["source_hash"],task_hash=baseline["task_hash"],
-                      input_sha256=record["input_sha256"],plan=baseline["plan"],
-                      runner_hash=hash_files(list((ROOT/"runner").glob("*.py"))))
+        record = validate_selection(baseline, request["shape_id"], request["implementation"], request["repeats"])
+        task, _ = observation_task(baseline)
+        runtime = verify_runtime(baseline, result["device"])
+        sys.dont_write_bytecode = True
+        source, source_root = snapshot_source(baseline_path, baseline, directory / "source_snapshot")
+        inputs = saved_inputs(task, record)
+        result.update(source_hash=baseline["source_hash"], task_hash=baseline["task_hash"],
+                      input_sha256=record["input_sha256"], plan=baseline["plan"],
+                      candidate_id=baseline["candidate_id"], environment_id=baseline["environment_id"],
+                      runtime=runtime, runner_hash=hash_files(list((ROOT/"runner").glob("*.py"))))
+        for key in ("source_candidate_id", "source_manifest_sha256"):
+            if key in baseline:
+                result[key] = baseline[key]
         with torch.inference_mode():
-            kernels,builds=build_shapes(source,[(record["M"],record["N"])],
-                                         baseline["plan"],directory/"generated")
-            reference,candidate=make_timed_calls(TASK,kernels,record,(x,))
-            compiled=kernels[(record["M"],record["N"])]
-            def checked_call(value):
-                output=torch.empty((value.shape[0],1),device=value.device,dtype=torch.float32)
-                compiled(value,output)
-                return output
-            tolerance=baseline["tolerance_record"]
-            correctness=check_call(TASK,checked_call,(x,),atol=tolerance["atol"],rtol=tolerance["rtol"])
+            kernels, builds = build_shapes(source, [task.shape_key(record)], baseline["plan"],
+                                           directory / "generated", source_root=source_root)
+            reference, candidate = make_timed_calls(task, kernels, record, inputs)
+            correctness = check_observed_call(task, kernels, record, inputs, baseline["tolerance_record"])
             if correctness["status"]!="provisional_pass":
                 raise RuntimeError("profile candidate did not pass correctness")
             for function in (reference,candidate):
@@ -230,8 +227,8 @@ def analyze_trace(document,metadata):
              "Compute on Device" in tracks.get(str(e.get("pid")),"")]
     apis=[e for e in events if e.get("ph")=="X" and e.get("args",{}).get("api_type")=="hip"]
     names=Counter(e["name"] for e in kernels)
-    if not kernels or not apis or any(count!=calls for count in names.values()):
-        raise ValueError("missing activity or unexpected per-kernel counts; do not report zero cost")
+    if not kernels or not apis or len(kernels) % calls:
+        raise ValueError("missing activity or kernel count does not match the gated call count")
     if metadata["implementation"]=="reference" and "main_kernel" in names:
         raise ValueError("candidate warmup activity leaked into the reference trace")
 
@@ -244,6 +241,18 @@ def analyze_trace(document,metadata):
         if end<=start:
             raise ValueError("invalid trace interval")
         return start,end
+
+    ordered = sorted(kernels, key=interval)
+    width = len(ordered) // calls
+    signature = [event["name"] for event in ordered[:width]]
+    if [event["name"] for event in ordered] != signature * calls:
+        raise ValueError("kernel activity has no stable repeated launch order")
+    stages = []
+    for index, name in enumerate(signature):
+        stage_durations = [(end - start) / 1000 for start, end in
+                           (interval(event) for event in ordered[index::width])]
+        stages.append({"position": index, "kernel": name, "launches": len(stage_durations),
+                       "timing": weekly_summary(stage_durations)})
 
     intervals=sorted(interval(e) for e in kernels)
     union=0
@@ -274,7 +283,8 @@ def analyze_trace(document,metadata):
     trace_span=(max(end for _,end in all_intervals)-min(start for start,_ in all_intervals))/1000
     return {"feedback_schema":"hipprof-trace-v1","status":"analyzed","normal_benchmark":False,
             "profiled_calls":calls,"kernel_calls":len(kernels),"kernel_names":dict(names),
-            "scope_selection":"entire explicitly gated trace, verified by per-kernel call counts",
+            "scope_selection":"gated trace with repeating kernel name order",
+            "observed_launch_sequence":stages,
             "named_range_observed":any(metadata.get("range_label","") and
                                        metadata["range_label"] in str(e) for e in events),
             "kernel_timing":weekly_summary(durations),"kernel_sum_us":sum(durations),
@@ -286,7 +296,8 @@ def analyze_trace(document,metadata):
             "hardware_counters":{"status":"not_collected","memory_bandwidth":None,
                                  "occupancy":None,"vgpr_per_thread":None,"static_lds_bytes":None,
                                  "compute_memory_time_split":None},
-            "limits":["Trace durations include profiler perturbation and are not normal benchmark samples.",
+            "limits":["Launch positions follow observed kernel start order across the gated window.",
+                      "Trace durations include profiler perturbation and are not normal benchmark samples.",
                       "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
                       "Dynamic shared memory in launch arguments is not total LDS allocation.",
                       "Grid size alone does not prove the performance bottleneck."]}
@@ -310,9 +321,29 @@ def analyze_profile(directory):
                   source_hash=metadata["worker"]["source_hash"],
                   input_sha256=metadata["worker"]["input_sha256"],
                   formal_performance_eligible=False)
-    save(directory/"analysis.json",result)
-    metadata["analysis"]={"status":"analyzed","summary":str(directory/"analysis.json"),
-                          "sha256":digest(directory/"analysis.json")}
+    for key in ("candidate_id", "task_hash", "environment_id", "source_candidate_id", "source_manifest_sha256"):
+        if key in metadata["worker"]:
+            result[key] = metadata["worker"][key]
+    if metadata.get("task_key"):
+        result["task_key"] = metadata["task_key"]
+        result["device_pci_bus_id"] = metadata["worker"]["device"]["pci_bus_id"]
+    feedback = None
+    analysis_path = directory / "analysis.json"
+    if metadata.get("task_key") and metadata["implementation"] == "candidate":
+        from agent.feedback import profile_facts
+        _, evaluation, checksum = evaluation_report(metadata["baseline_report"])
+        if checksum != metadata["baseline_sha256"]:
+            raise ValueError("evaluation report changed since capture")
+        # Validate and hash the same serialized bytes that are written by save().
+        analysis_bytes = (json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode()
+        feedback = profile_facts(result, evaluation, analysis_path, hashlib.sha256(analysis_bytes).hexdigest())
+    save(analysis_path, result)
+    metadata["analysis"]={"status":"analyzed","summary":str(analysis_path),
+                          "sha256":digest(analysis_path)}
+    if feedback is not None:
+        evidence_path = directory / "feedback.json"
+        save(evidence_path, feedback)
+        metadata["analysis"]["feedback"] = {"path": str(evidence_path), "sha256": digest(evidence_path)}
     save(path,metadata)
     return result
 
@@ -321,7 +352,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--analyze",help="normalize an existing capture without running GPU work")
     parser.add_argument("--baseline-report")
-    parser.add_argument("--shape-id",choices=("R05","R06","R07"))
+    parser.add_argument("--shape-id")
     parser.add_argument("--implementation",choices=("reference","candidate"))
     parser.add_argument("--repeats",type=int,default=20)
     parser.add_argument("--worker-request",help=argparse.SUPPRESS)

@@ -1,7 +1,6 @@
-"""Controlled OP02 comparisons with approved reports and the shared timing protocol."""
+"""Paired normal timing from approved weekly evaluations."""
 import argparse
 import csv
-import hashlib
 import json
 import time
 import uuid
@@ -10,10 +9,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from runner.contract import ROOT, hash_files
-
-
-def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+from runner.observation import (check_observed_call, evaluation_report, observation_task,
+                                saved_inputs, snapshot_source, verify_runtime)
 
 
 def validate_pair(baseline, candidate, *, experiment="threads", registry=None):
@@ -79,44 +76,61 @@ def select_timing_rows(records, shape_id=None):
 
 def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads", registry=None):
     import os
-    from importlib.metadata import version
-    os.environ["TILELANG_DISABLE_CACHE"] = "1"
+    import sys
     import torch
     from runner.compiler import build_shapes
     from runner.device import verify_assigned_device
     from runner.environment import device_snapshot
     from runner.timing import benchmark_weekly_pair
-    from runner.weekly import check_call, current_toolchain, make_timed_calls, tensor_hash
-    from runner.weekly_op02 import TASK
+    from runner.weekly import current_toolchain, make_timed_calls
     from runner.worker import save
 
-    paths = [Path(p).resolve() for p in (baseline_path, candidate_path)]
-    if any(not p.is_relative_to(ROOT / "reports/evaluations") for p in paths):
-        raise ValueError("input reports must be inside reports/evaluations")
-    reports = [json.loads(p.read_text()) for p in paths]
-    validate_pair(*reports, experiment=experiment, registry=registry)
+    os.environ["TILELANG_DISABLE_CACHE"] = "1"
+    sys.dont_write_bytecode = True
+    paths, reports, report_hashes = zip(*(evaluation_report(path) for path in (baseline_path, candidate_path)))
+    if experiment == "source-bundle":
+        if not all(report.get("source_candidate_id") for report in reports):
+            raise ValueError("source-bundle comparison requires two registered source candidates")
+    else:
+        validate_pair(*reports, experiment=experiment, registry=registry)
+    task, rows = observation_task(reports[0], full=True)
+    other_task, other_rows = observation_task(reports[1], full=True)
+    if task.key != other_task.key or any(reports[0][key] != reports[1][key] for key in
+            ("task_hash", "environment_id", "tolerance_record", "timing_protocol_id", "inputs")):
+        raise ValueError("comparison requires the same task, environment, protocol and saved inputs")
+    if reports[0]["device"]["pci_bus_id"] != reports[1]["device"]["pci_bus_id"] or rows != other_rows:
+        raise ValueError("comparison requires the same device and input records")
+    full_shape_ids = [row["shape_id"] for row in rows]
     if experiment == "scalar-buffer" and shape_id != "R07":
         raise ValueError("the scalar-buffer experiment is scoped to R07")
+    if shape_id is not None:
+        rows = [row for row in rows if row["shape_id"] == shape_id]
+        if not rows:
+            raise ValueError("selected shape is absent from the approved inputs")
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
     run_id = now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
     directory = ROOT / "reports/comparisons" / run_id
     directory.mkdir(parents=True)
     result = {"schema_version": {"threads": "op02-thread-comparison-v1", "scalar-buffer": "op02-scalar-buffer-comparison-v1",
-                               "agent-registry": "op02-agent-comparison-v1"}[experiment],
+                               "agent-registry": "op02-agent-comparison-v1", "source-bundle": "weekly-source-comparison-v1"}[experiment],
               "experiment": experiment, "source_hashes": [r["source_hash"] for r in reports], "run_id": run_id,
               "created_at": now.isoformat(), "status": "running", "stage": "provenance",
-              "task_id": "OP02", "numeric_profile": "F32-v1", "spec_version": "weekly-v2.0",
+              "task_id": task.task_id, "task_key": task.key, "numeric_profile": reports[0]["numeric_profile"],
+              "spec_version": reports[0]["spec_version"], "timing_protocol_id": reports[0]["timing_protocol_id"],
+              "full_shape_ids": full_shape_ids,
               "plans": [r["plan"] for r in reports], "source_hash": reports[0]["source_hash"],
               "task_hash": reports[0]["task_hash"], "environment_id": reports[0]["environment_id"],
               "tolerance_record": reports[0]["tolerance_record"],
-              "input_reports": [{"path": str(p), "sha256": digest(p)} for p in paths],
+              "input_reports": [{"path": str(path), "sha256": checksum,
+                                 **{key: report[key] for key in ("source_candidate_id", "source_manifest_sha256") if key in report}}
+                                for path, report, checksum in zip(paths, reports, report_hashes)],
               "runner_hash": hash_files(list((ROOT / "runner").glob("*.py"))),
               "implementation_labels": ({"reference": "baseline_threads128", "candidate": "trial_threads256"}
                   if experiment == "threads" else {"reference": "plain_scalar_threads256", "candidate": "buffer_scalar_threads256"}
                   if experiment == "scalar-buffer" else {"reference": "registered_baseline", "candidate": "registered_candidate"}),
               "shape_selection": shape_id or "all",
               "primary_metric": "wall_group_mean_us", "profile": {"status": "not_collected"},
-              "formal_performance_eligible": False, "decision": "retain_default128_pending_review",
+              "formal_performance_eligible": False, "decision": "development_only" if experiment == "source-bundle" else "retain_default128_pending_review",
               "correctness": {"status": "not_run"}, "timing": {"status": "not_run", "shapes": []},
               "device_before": device_snapshot()}
     output = directory / "report.json"
@@ -124,40 +138,21 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
     save(output, result)
     try:
         result["device"] = verify_assigned_device()
-        if result["device"]["pci_bus_id"] != reports[0]["device"]["pci_bus_id"]:
-            raise ValueError("assigned device differs from the approved reports")
         torch.set_num_threads(1)
         torch.set_num_interop_threads(1)
-        if hash_files([p for p in TASK.directory.iterdir() if p.is_file()]) != reports[0]["task_hash"]:
-            raise ValueError("task/reference/tolerance changed")
-        if hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt", ROOT / "env/activate.sh"]) != reports[0]["environment_id"]:
-            raise ValueError("recorded environment changed")
-        result["runtime"] = {"torch": version("torch"), "tilelang": version("tilelang"), "hip": torch.version.hip}
-        if any(result["runtime"][key] != reports[0]["runtime"][key] for key in ("torch", "tilelang")):
-            raise ValueError("installed frameworks changed since the correctness gate")
+        for report in reports:
+            result["runtime"] = verify_runtime(report, result["device"])
         result["toolchain"] = current_toolchain()
         result["inputs"] = reports[0]["inputs"]
-        for record in result["inputs"]["cases"].values():
-            file = Path(record["file"]).resolve()
-            if not file.is_relative_to(ROOT / "results/inputs") or digest(file) != record["file_sha256"]:
-                raise ValueError("saved input file changed")
-        for path, report in zip(paths, reports):
-            if digest(path.parent / "candidate.py") != report["source_hash"]:
-                raise ValueError("approved candidate snapshot changed")
-        source = directory / "candidate.py"
-        source.write_bytes((paths[1].parent / "candidate.py").read_bytes())
-        sources = [source, source]
-        if reports[0]["source_hash"] != reports[1]["source_hash"]:
-            sources[0] = directory / "baseline.py"
-            sources[0].write_bytes((paths[0].parent / "candidate.py").read_bytes())
-        rows = select_timing_rows(result["inputs"]["cases"], shape_id)
+        sources = [snapshot_source(path, report, directory / f"source{index}")
+                   for index, (path, report) in enumerate(zip(paths, reports))]
         result["stage"] = "compile"
         save(output, result)
         kernels, builds = [], []
-        for index, (report, source) in enumerate(zip(reports, sources)):
+        for index, (report, (source, source_root)) in enumerate(zip(reports, sources)):
             label = f"configuration{index}"
-            compiled, records = build_shapes(source, [(r["M"], r["N"]) for r in rows],
-                                             report["plan"], directory / label)
+            compiled, records = build_shapes(source, [task.shape_key(row) for row in rows],
+                                             report["plan"], directory / label, source_root=source_root)
             kernels.append(compiled)
             builds.append({"plan": report["plan"], "source_hash": report["source_hash"], "shapes": records})
         result["compile"] = {"status": "passed", "configurations": builds, "cache_policy": "disabled"}
@@ -166,25 +161,18 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
         tolerance = {k: reports[0]["tolerance_record"][k] for k in ("atol", "rtol")}
         with torch.inference_mode():
             for row in rows:
-                x = torch.load(row["file"], map_location="cpu", weights_only=True)["x"]
-                if tensor_hash(x) != row["input_sha256"]:
-                    raise ValueError("saved tensor values changed")
-                inputs = (x.to("cuda"),)
+                inputs = saved_inputs(task, row)
                 calls = []
                 for index, compiled in enumerate(kernels):
-                    kernel = compiled[(row["M"], row["N"])]
-                    def checked(value, kernel=kernel):
-                        out = torch.full((value.shape[0], 1), float("nan"), dtype=torch.float32, device=value.device)
-                        kernel(value, out)
-                        return out
                     checks.append({"shape_id": row["shape_id"], "implementation": "reference" if index == 0 else "candidate",
                                    "threads": reports[index]["plan"]["threads"],
-                                   **check_call(TASK, checked, inputs, **tolerance)})
-                    calls.append(make_timed_calls(TASK, compiled, row, inputs)[1])
+                                   **check_observed_call(task, compiled, row, inputs, tolerance)})
+                    calls.append(make_timed_calls(task, compiled, row, inputs)[1])
                 prepared.append((row, calls))
             passed = all(c["status"] == "provisional_pass" for c in checks)
             result["correctness"] = {"status": "provisional_pass" if passed else "failed", "cases": checks,
-                                     "full_gates": "20 cases each in the two approved input reports"}
+                                     "full_gates": ([len(report["correctness"]["cases"]) for report in reports] if experiment == "source-bundle"
+                                                    else "20 cases each in the two approved input reports")}
             save(output, result)
             if not passed:
                 result["status"] = "numeric_fail"
@@ -198,7 +186,7 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
                     for row, calls in prepared:
                         data = benchmark_weekly_pair(*calls)
                         writer.writerows({"shape_id": row["shape_id"], **s} for s in data["samples"])
-                        result["timing"]["shapes"].append({"shape_id": row["shape_id"], "shape": [row["M"], row["N"]], **data})
+                        result["timing"]["shapes"].append({"shape_id": row["shape_id"], "shape": [row[axis] for axis in task.dimensions], **data})
                         save(output, result)
                 result["timing"]["status"] = "diagnostic_measured"
                 result.update(status="diagnostic_measured", stage="complete")
@@ -217,8 +205,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline-report", required=True)
     parser.add_argument("--candidate-report", required=True)
-    parser.add_argument("--shape-id", choices=tuple(f"R{i:02}" for i in range(1,9)))
-    parser.add_argument("--experiment", choices=("threads", "scalar-buffer", "agent-registry"), default="threads")
+    parser.add_argument("--shape-id")
+    parser.add_argument("--experiment", choices=("threads", "scalar-buffer", "agent-registry", "source-bundle"), default="threads")
     parser.add_argument("--registry", help="reviewed project config; required for agent-registry")
     args = parser.parse_args()
     registry = None
