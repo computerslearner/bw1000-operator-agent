@@ -339,3 +339,17 @@ F0/F1/F2/F3接口均已实现：F0不含时延、排名或保留理由；F1增�
 最终Qwen动作顺序为：基线R06 Profile → 基线R05 Profile → plain256评测 → plain256/R07 Profile → plain64评测 → tile512评测 → buffer256评测。它根据实际反馈申请额外观测，并提出了备选原因和反证条件；这些建议不自动成为已证实的瓶颈结论。例如“减少线程数可能减少串行迭代次数”并不符合当前固定block的源码：外层tile次数是ceildiv(N,block)，不随threads直接减少。证据ID合法只保证引用可追溯，不能保证模型的因果解释正确。
 
 本次完成G6所需的受控Agent工程闭环验证，未完成完整源码自由生成、外部DSH客户端接入、更多算法策略或正式F0—F3消融。优化模式早期四次稳定性停止记录也保留；未放宽10%离散度门槛、未更改任务数值合同或默认内核，MatMul未修改。本周原有两候选CUDA对照与本次四新候选DCU研究集成预算分别保存。
+
+## 多算子优化平台第一步：任务适配入口（2026-11-27）
+
+`runner/task_registry.py` 集中登记可执行任务、默认HCU源码、输入签名、形状轴及执行绑定。`runner.contract.evaluation_task`、CLI和worker共用此登记。目录中的planned任务需要实现并登记适配后才能执行。
+
+```bash
+python -m runner.evaluate --list-tasks
+python -m runner.evaluate --task op01_f32_weekly_v2 --scope all
+python -m runner.evaluate --task op02_f32_weekly_v2 --scope all
+```
+
+执行worker前先核对任务身份、开发scope和契约哈希，未知任务明确拒绝。原weekly_op01/weekly_op02接口和历史首题入口继续通过注册适配执行。后续新增算子将逐步扩展调用及输出适配，源码补丁管理为下一工程步骤。
+
+本次103项CPU测试通过。指定HCU上OP01的19项、OP02的20项检查均通过，各8形状正常采样2640行；历史首题24项回归通过。两项漏尾fixture均为numeric_fail且timing=not_run。报告分别位于reports/evaluations/20261127_181648_698365_3927a4、20261127_181746_442600_acc7ab、20261127_181820_647564_a1b0b1、20261127_181848_922340_1672e2、20261127_181858_796635_0d5a5b。OP01/OP02容差状态仍为provisional，测量身份为开发验证。实现提交ac9456d。
