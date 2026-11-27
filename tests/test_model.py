@@ -16,9 +16,8 @@ class ModelTests(unittest.TestCase):
     @patch("agent.model.urllib.request.urlopen")
     def test_deployed_profiles_enable_thinking_for_both_clients(self, urlopen):
         from agent.advisor import Advisor
-        from agent.generation import CONFIG
         from runner.contract import ROOT
-        for path in (CONFIG, ROOT / "configs/agent_add_relu_thinking.json"):
+        for path in (ROOT / "configs/agent_reduce_sum_thinking.json", ROOT / "configs/agent_add_relu_thinking.json"):
             cfg = json.loads(path.read_bytes())["model"]
             self.assertIs(Advisor(cfg).request_data({})["chat_template_kwargs"]["enable_thinking"], True)
             urlopen.return_value = self.answer()

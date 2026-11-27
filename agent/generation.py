@@ -18,7 +18,8 @@ from runner.weekly import development_inputs
 
 RUNS = ROOT / "results/source_generation"
 CONFIG = ROOT / "configs/agent_reduce_sum_thinking.json"
-EXAMPLES = {"op01_f32_weekly_v2": "kernels/hcu/reduce_sum_fp32.py"}
+EXAMPLES = {"op01_f32_weekly_v2": "kernels/hcu/reduce_sum_fp32.py",
+            "op02_f32_weekly_v2": "kernels/hcu/add_relu_fp32.py"}
 SYSTEM = """请从任务契约生成可编译的完整 TileLang HCU 源码。参考函数描述计算语义，
 另一算子的设备源码只展示当前版本支持的 TileLang API。入口定义 build(*shape, block=..., threads=...)，
 返回可用 (*inputs, output) 调用的已编译内核，覆盖所有有效元素及尾部，输出由调用方分配。
@@ -38,12 +39,15 @@ def read(path):
 
 
 def context(adapter):
-    rows, policy = adapter.load_contract("all")
+    _, policy = adapter.load_contract("all")
     contract = read(adapter.directory / "cases.json")
     reference = adapter.directory / "reference.py"
     example = ROOT / EXAMPLES[adapter.key]
     env = read(ROOT / "env/environment.json")
-    plan = read(ROOT / "configs/agent_add_relu.json")["candidates"][0]["plan"]
+    baseline_config = "agent_reduce_sum.json" if adapter.key == "op02_f32_weekly_v2" else "agent_add_relu.json"
+    defaults = read(ROOT / "configs" / baseline_config)
+    plan = next(row["plan"] for row in defaults["candidates"]
+                if row["id"] == defaults.get("baseline_id", "baseline"))
     task = adapter.task
     return {"task": adapter.metadata, "input_order": task.input_names, "shape_axes": task.dimensions,
             "input_dtype": task.input_dtype, "output_dtype": task.output_dtype, "plan": plan,
@@ -107,20 +111,55 @@ def evaluate(work, adapter, candidate, plan, run_id):
     return path, report
 
 
-def start(task, *, replay=None, run_id=None):
+def prepare(task, *, run_id=None, config_path=CONFIG, replay=None):
     adapter = get_task_adapter(task)
     prompt = context(adapter)
+    config_path = Path(config_path).resolve()
+    config = read(config_path)["model"]
+    request = Advisor(config, system=SYSTEM, response_schema=SCHEMA).request_data(prompt)
     folder = RUNS / report_run_id(run_id)
     folder.mkdir(parents=True, exist_ok=False)
-    state = {"id": folder.name, "task": task, "origin": "replay" if replay is not None else "model",
-             "plan": prompt["plan"], "model_calls": 0, "stage": "generate", "status": "running"}
+    save(folder / "prepared_request.json", request)
+    state = {"id": folder.name, "task": task, "plan": prompt["plan"], "stage": "prepare",
+             "status": "awaiting_model", "model_calls": 0, "origin": "model",
+             "config": {"path": str(config_path), "sha256": digest(config_path)},
+             "prepared_sha256": digest(folder / "prepared_request.json")}
+    if replay is not None:
+        save(folder / "replay.json", replay)
+        state.update(status="replay_ready", origin="replay", replay_sha256=digest(folder / "replay.json"))
+    save(folder / "generation.json", state)
+    return state
+
+
+def resume(run_id):
+    folder = RUNS / report_run_id(run_id)
+    if not (folder / "generation.json").is_file():
+        raise ValueError("unknown generation run")
+    with device_slot(folder / ".generation.lock"):
+        state = read(folder / "generation.json")
+        if state["status"] not in ("awaiting_model", "replay_ready"):
+            if state["status"] == "running":
+                raise RuntimeError("interrupted generation; inspect the recorded stage before retrying")
+            return state
+        return execute(folder, state)
+
+
+def execute(folder, state):
     record = folder / "generation.json"
-    save(record, state)
+    task = state["task"]
+    adapter = get_task_adapter(task)
+    prompt = context(adapter)
+    config_path = Path(state["config"]["path"])
+    if digest(config_path) != state["config"]["sha256"]:
+        raise ValueError("prepared model configuration changed")
+    config = read(config_path)["model"]
+    advisor = Advisor(config, system=SYSTEM, response_schema=SCHEMA)
+    prepared = folder / "prepared_request.json"
+    if digest(prepared) != state["prepared_sha256"] or read(prepared) != advisor.request_data(prompt):
+        raise ValueError("prepared request differs from current context")
     try:
-        if replay is None:
-            config = read(CONFIG)["model"]
-            advisor = Advisor(config, system=SYSTEM, response_schema=SCHEMA)
-            state["model_calls"] = 1
+        if state["origin"] == "model":
+            state.update(status="running", stage="generate", model_calls=1)
             save(record, state)
             started = time.monotonic()
             try:
@@ -128,8 +167,9 @@ def start(task, *, replay=None, run_id=None):
             finally:
                 state["model_seconds"] = time.monotonic() - started
         else:
-            response = replay
-            save(folder / "replay.json", response)
+            if digest(folder / "replay.json") != state["replay_sha256"]:
+                raise ValueError("prepared replay changed")
+            response = read(folder / "replay.json")
         state["stage"] = "register"
         candidate = register(task, response, folder)
         state.update(candidate=candidate.id, manifest_sha256=candidate.manifest_sha256,
@@ -145,21 +185,36 @@ def start(task, *, replay=None, run_id=None):
     return state
 
 
+def start(task, *, replay=None, run_id=None, config_path=CONFIG):
+    prepared = prepare(task, run_id=run_id, config_path=config_path, replay=replay)
+    return resume(prepared["id"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("start")
     run.add_argument("--task", required=True, choices=sorted(EXAMPLES))
+    run.add_argument("--config", type=Path, default=CONFIG)
     run.add_argument("--run-id")
     run.add_argument("--replay", type=Path, help="reviewed structured response for pipeline validation")
+    pending = commands.add_parser("prepare")
+    pending.add_argument("--task", required=True, choices=sorted(EXAMPLES))
+    pending.add_argument("--run-id")
+    pending.add_argument("--config", type=Path, default=CONFIG)
+    commands.add_parser("resume").add_argument("run_id")
     commands.add_parser("show").add_argument("run_id")
     args = parser.parse_args()
     if args.command == "show":
         result = read(RUNS / report_run_id(args.run_id) / "generation.json")
+    elif args.command == "prepare":
+        result = prepare(args.task, run_id=args.run_id, config_path=args.config)
+    elif args.command == "resume":
+        result = resume(args.run_id)
     else:
-        result = start(args.task, replay=read(args.replay) if args.replay else None, run_id=args.run_id)
+        result = start(args.task, replay=read(args.replay) if args.replay else None, run_id=args.run_id, config_path=args.config)
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0 if args.command == "show" or result["status"] == "provisional_pass" else 2
+    return 0 if args.command in ("show", "prepare") or result["status"] == "provisional_pass" else 2
 
 
 if __name__ == "__main__":

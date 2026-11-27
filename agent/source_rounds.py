@@ -140,6 +140,9 @@ def reported_usage(path):
         data = json.loads(path.read_bytes())
     except (UnicodeDecodeError, ValueError):
         return {}
+    if isinstance(data, dict) and data.get("object") == "response":
+        from agent.responses_api import usage
+        return usage(data)
     raw = data.get("usage") if isinstance(data, dict) else None
     return {key: raw[key] for key in ("total_tokens", "completion_tokens", "prompt_tokens")
             if isinstance(raw, dict) and type(raw.get(key)) is int and raw[key] >= 0} | reasoning_usage(raw if isinstance(raw, dict) else {})

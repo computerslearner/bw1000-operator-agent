@@ -443,3 +443,7 @@ python -m agent.source_campaign resume my-reduce
 在工程根目录激活环境后执行 `python -m agent.generation start --task op01_f32_weekly_v2`。本入口调用一次项目模型，登记完整源码包，按正式工程的开发契约编译、校验并计时。用 `python -m agent.generation show <run_id>` 查看候选、阶段及报告。原始请求与响应保存在 `results/source_generation/<run_id>/`。已审查的完整响应可用 `--replay <json>` 回放，来源单独登记。通过后的标准评测报告可作为 `agent.source_campaign start --baseline` 的输入。
 
 新启动的生成和优化任务默认使用 Qwen 的思考配置（`enable_thinking=true`，最大输出 8192 tokens，模型请求超时 900 秒）。原配置用于复现之前关闭思考的实验。
+
+生成入口支持 OP01 Add+ReLU 与 OP02 ReduceSum。共享千问忙时可用 `python -m agent.generation prepare --task op02_f32_weekly_v2` 保存任务和请求；`show <run_id>` 查看状态，`resume <run_id>` 显式调用模型并上机。默认使用千问思考配置。已有运行绑定模型配置和请求摘要。
+
+Astra high 为可选配置 `configs/source_astra_high.json`。具备外网和进程级 `OPENAI_API_KEY` 的工作站可用同版本 `agent/responses_api.py dcu-hlk agent.generation start --task op01_f32_weekly_v2 --config configs/source_astra_high.json` 转发该次请求；源码优化命令使用相同方式并传入 `agent.source_campaign`。

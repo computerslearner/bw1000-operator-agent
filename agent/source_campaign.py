@@ -51,7 +51,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -73,7 +73,7 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
     if parent.manifest_sha256 != base["source_manifest_sha256"]:
         raise ValueError("baseline manifest mismatch")
     spec = {"baseline": ref(base_path), "mode": mode, "session": session, "focus": focus,
-            "limits": budgets, "config": ref(CONFIG), "profile": None}
+            "limits": budgets, "config": ref(config_path), "profile": None}
     if profile and mode in ("F2","F3"):
         _, path, _, _, owner, _ = load_profile_context(profile)
         if path != base_path or owner.id != parent.id:
@@ -395,6 +395,7 @@ def main():
     commands = cli.add_subparsers(dest="cmd",required=True)
     new = commands.add_parser("start")
     new.add_argument("id")
+    new.add_argument("--config", type=Path, default=CONFIG)
     new.add_argument("--baseline")
     new.add_argument("--profile")
     new.add_argument("--session")
@@ -402,7 +403,7 @@ def main():
     new.add_argument("--focus",default="")
     new.add_argument("--review",action="store_true")
     for key in LIMITS:
-        new.add_argument("--"+key,type=int,default=LIMITS[key])
+        new.add_argument("--profile-budget" if key == "profile" else "--"+key, dest="limit_"+key, type=int,default=LIMITS[key])
     review = commands.add_parser("approve")
     review.add_argument("id")
     review.add_argument("sha256")
@@ -411,7 +412,7 @@ def main():
     args = cli.parse_args()
     if args.cmd == "start":
         start(args.id,baseline=args.baseline,profile=args.profile,session=args.session,mode=args.mode,
-              focus=args.focus,review=args.review,limits={k:getattr(args,k) for k in LIMITS})
+              focus=args.focus,review=args.review,config_path=args.config,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
     s = record(location(args.id)/"campaign.json") if args.cmd == "show" else (approve(args.id,args.sha256) if args.cmd=="approve" else resume(args.id))
     print(json.dumps(summary(s),ensure_ascii=False))
 

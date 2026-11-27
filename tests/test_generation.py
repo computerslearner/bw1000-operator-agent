@@ -52,3 +52,27 @@ class GenerationTests(unittest.TestCase):
             state = generation.json.loads(before)
             self.assertEqual((state["stage"], state["status"], state["model_calls"]), ("register", "failed", 0))
             self.assertEqual((Path(directory) / rid / "generation.json").read_bytes(), before)
+
+    def test_prepare_reduction_is_offline_and_detects_request_drift(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(generation, "RUNS", Path(directory)), \
+                patch.object(generation.Advisor, "propose", side_effect=AssertionError("unexpected model call")):
+            state = generation.prepare("op02_f32_weekly_v2")
+            folder = Path(directory) / state["id"]
+            self.assertEqual((state["status"], state["model_calls"]), ("awaiting_model", 0))
+            request = generation.read(folder / "prepared_request.json")
+            prompt = generation.json.loads(request["messages"][-1]["content"])
+            self.assertEqual(prompt["input_order"], ["x"])
+            self.assertEqual(len(prompt["shape_axes"]), 2)
+            self.assertTrue(request["chat_template_kwargs"]["enable_thinking"])
+            generation.save(folder / "prepared_request.json", {})
+            with self.assertRaisesRegex(ValueError, "prepared request"):
+                generation.resume(state["id"])
+            self.assertFalse((folder / "request.json").exists())
+
+    def test_resume_finished_generation_does_not_dispatch_again(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(generation, "RUNS", Path(directory)):
+            state = generation.prepare(self.task)
+            state.update(status="provisional_pass", model_calls=1)
+            generation.save(Path(directory) / state["id"] / "generation.json", state)
+            with patch.object(generation.Advisor, "propose", side_effect=AssertionError("duplicate call")):
+                self.assertEqual(generation.resume(state["id"]), state)

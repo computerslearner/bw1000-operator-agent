@@ -1,0 +1,17 @@
+{
+  "model": {
+    "api": "responses",
+    "name": "gpt-6.2-astra",
+    "reasoning_effort": "high",
+    "max_tokens": 16384,
+    "timeout_seconds": 600
+  },
+  "protocol": {
+    "profile_shape": "R07",
+    "stagnation_limit": 3,
+    "max_relative_iqr": 0.1,
+    "min_gain_floor": 0.03,
+    "max_shape_regression": 0.1,
+    "confirmation_runs": 2
+  }
+}
