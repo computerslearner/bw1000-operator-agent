@@ -50,3 +50,19 @@ class SourceWorkflowTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "busy"):
                     with device_slot(path):
                         self.fail("a second job entered")
+
+
+    def test_fusion_lifetimes_account_for_overlapping_temporary_buffers(self):
+        from analysis.fusion_liveness import features
+        shape = (127,255,129)
+        separate = features("matmul_bias_silu_v1", shape, "separate", tile=(16,16,16), threads=128)
+        full = features("matmul_bias_silu_v1", shape, "full", tile=(16,16,16), threads=128)
+        self.assertEqual(separate["peak_bytes"]["global_temporary"], 4 * shape[0] * shape[1])
+        self.assertEqual(separate["kernel_launches"], 3)
+        self.assertNotIn("global_temporary", full["peak_bytes"])
+
+    def test_search_space_has_distinct_plans_and_covers_budgeted_fusion(self):
+        from optimization.fusion_search import configurations
+        plans = list(configurations("matmul_bias_silu_v1"))
+        self.assertGreaterEqual(len(plans), 64)
+        self.assertEqual(len({(p["strategy"], tuple(p["tile"]), p["threads"]) for p in plans}), len(plans))

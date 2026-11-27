@@ -89,6 +89,10 @@ _ADAPTERS = {adapter.key: adapter for adapter in (
                 'tasks.layernorm_compat_v1.reference'),
     TaskAdapter('matmul_v1', 'MatMul-FP16', 'kernels/hcu/matmul_fp16.py',
                 'tasks.matmul_v1.reference'),
+    TaskAdapter('residual_rmsnorm_v1', 'ResidualRMSNorm-FP16', 'kernels/hcu/residual_rmsnorm_fp16.py',
+                'tasks.residual_rmsnorm_v1.reference'),
+    TaskAdapter('matmul_bias_silu_v1', 'MatMulBiasSiLU-FP16', 'kernels/hcu/matmul_bias_silu_fp16.py',
+                'tasks.matmul_bias_silu_v1.reference'),
 )}
 
 

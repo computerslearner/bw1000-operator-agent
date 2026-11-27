@@ -1,0 +1,89 @@
+{
+  "spec_version": "thesis-dev-v1",
+  "task_id": "MatMulBiasSiLU-FP16",
+  "numeric_profile": "FP16-dev-v1",
+  "split": "dev",
+  "seeds": [
+    2026,
+    2027
+  ],
+  "shapes": [
+    {
+      "shape_id": "D01",
+      "M": 16,
+      "N": 16,
+      "K": 16
+    },
+    {
+      "shape_id": "D02",
+      "M": 64,
+      "N": 64,
+      "K": 64
+    },
+    {
+      "shape_id": "D03",
+      "M": 256,
+      "N": 256,
+      "K": 256
+    },
+    {
+      "shape_id": "D04",
+      "M": 512,
+      "N": 512,
+      "K": 512
+    },
+    {
+      "shape_id": "D05",
+      "M": 128,
+      "N": 2048,
+      "K": 512
+    },
+    {
+      "shape_id": "D06",
+      "M": 2048,
+      "N": 128,
+      "K": 512
+    },
+    {
+      "shape_id": "D07",
+      "M": 127,
+      "N": 255,
+      "K": 129
+    },
+    {
+      "shape_id": "D08",
+      "M": 1024,
+      "N": 1024,
+      "K": 1024
+    }
+  ],
+  "specials": [
+    {
+      "shape_id": "D07",
+      "M": 127,
+      "N": 255,
+      "K": 129,
+      "seed": null,
+      "pattern": "tail_probe",
+      "case_id": "D07-tail"
+    },
+    {
+      "shape_id": "D02",
+      "M": 64,
+      "N": 64,
+      "K": 64,
+      "seed": null,
+      "pattern": "zeros",
+      "case_id": "D02-zeros"
+    }
+  ],
+  "lifecycle": {
+    "shape_id": "D01",
+    "M": 16,
+    "N": 16,
+    "K": 16,
+    "seed": 2026,
+    "pattern": "uniform",
+    "case_id": "D01-uniform-s2026"
+  }
+}
