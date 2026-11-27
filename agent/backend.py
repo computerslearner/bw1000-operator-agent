@@ -86,6 +86,7 @@ class ReduceSumBackend:
         if report.get('source_hash')!=candidate['source_sha256'] or report.get('plan')!=candidate['plan']:
             raise ValueError('evaluation source/plan differs from registered candidate')
         return {'candidate_id':candidate['id'],'status':report['status'],'correct':correct,
+            'failure':None if correct else {'stage':report.get('stage'),'message':str(report.get('error',report['status']))[:2000]},
             'compile_status':report.get('compile',{}).get('status'),'report':str(path),'report_sha256':sha256(path),
             'source_hash':report['source_hash'],'plan':report['plan'],'profiles':[],
             'timing':normal_summary(report) if correct and report.get('timing',{}).get('status')=='diagnostic_measured' else {},

@@ -18,11 +18,13 @@ from agent.registry import Registry, validate_decision, sha256
 
 def save(path, value):
     temporary = Path(path).with_suffix('.tmp')
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)+'\n')
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)+'\n',encoding='utf-8')
     temporary.replace(path)
 
 
 def validate_settings(config):
+    if config.get('purpose','optimization') not in ('integration','optimization'):
+        raise ValueError('purpose must be integration or optimization')
     fields = ('new_candidates', 'model_calls', 'profile_calls', 'wall_seconds',
               'evaluation_seconds', 'profile_seconds', 'confirmation_seconds')
     budgets = config['budgets']
@@ -64,6 +66,7 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
     path = output_dir/'trajectory.json'
     started = clock()
     budget, protocol = config['budgets'], config['protocol']
+    integration = config.get('purpose','optimization')=='integration'
     state = {'schema_version':'agent-search-v1','created_at':datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(),
         'configuration':copy.deepcopy(config),'registry':copy.deepcopy(registry.candidates),
         'execution_context':{'cpu_affinity':sorted(os.sched_getaffinity(0)) if hasattr(os,'sched_getaffinity') else None,
@@ -71,6 +74,7 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
         'framework_sources':{p.name:sha256(p) for p in Path(__file__).parent.glob('*.py')},
         'config_sha256':hashlib.sha256(json.dumps(config,sort_keys=True).encode()).hexdigest(),
         'policy':policy,'feedback_mode':mode,'status':'running','outcome':None,'stop_reason':None,
+        'purpose':'integration' if integration else 'optimization','performance_eligible':False,
         'history':[],'decisions':[],'strategy_switches':[], 'profile_events':[],
         'best_valid':None,'best_observed':None,'best_improved':None,
         'default_modified':False,'formal_performance_eligible':False,
@@ -128,12 +132,15 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
         for key in ('compile_seconds','correctness_seconds','normal_timing_seconds'):
             state['cost'][key] += row.get('cost',{}).get(key,0.)
         row.setdefault('profiles',[])
+        if integration:
+            row['timing_eligible']=False
+            row['timing_warning']='Integration-only observations; ranking and promotion are disabled.'
         state['history'].append(row)
-        value=metric(row,protocol['max_relative_iqr'])
+        value=None if integration else metric(row,protocol['max_relative_iqr'])
         if value is not None and (best_metric is None or value < best_metric):
             best_metric=value; state['best_observed']=candidate_id
             stagnation[candidate['strategy']]=0
-        elif candidate_id != registry.baseline:
+        elif candidate_id != registry.baseline and not integration:
             stagnation[candidate['strategy']] += 1
         persist()
         return row
@@ -150,7 +157,7 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
         except Exception as exc:
             state['calibration']={'status':'failed','error':repr(exc)}
         state['cost']['calibration_wall_seconds'] += clock()-tick
-        if state['calibration'].get('status')!='calibrated':
+        if state['calibration'].get('status')!='calibrated' and not integration:
             state['stop_reason']='baseline_failed_or_unstable'
             return state
         if state['calibration'].get('baseline_timing'):
@@ -158,11 +165,12 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
             baseline['timing']=state['calibration']['baseline_timing']
             baseline['timing_refresh_source']=state['calibration'].get('self_control',{}).get('report')
         best_metric=metric(baseline,protocol['max_relative_iqr'])
-        if best_metric is None:
+        if best_metric is None and not integration:
             state['stop_reason']='baseline_failed_or_unstable'
             return state
         state['best_valid']=registry.baseline
-        state['best_observed']=registry.baseline
+        state['best_observed']=None if integration else registry.baseline
+        state['performance_eligible']=not integration
         persist()
         if mode in ('F2','F3'):
             add_profile(baseline,protocol['profile_shape'])
@@ -173,7 +181,7 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
             available=[key for key in available if registry.candidates[key]['strategy'] in permitted]
             terminal = ('candidate_budget_exhausted' if state['cost']['new_candidate_attempts'] >= budget['new_candidates']
                         else 'candidate_space_exhausted' if not available else None)
-            if mode != 'F0' and stagnation[strategy] >= protocol['stagnation_limit']:
+            if not integration and mode != 'F0' and stagnation[strategy] >= protocol['stagnation_limit']:
                 alternatives=[k for k in available if registry.candidates[k]['strategy'] != strategy]
                 if alternatives: available=alternatives
             if policy=='fixed':
@@ -194,10 +202,11 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
                         evidence_ids.add('profile:'+row['candidate_id']+':raw')
                 profile_allowed=(not terminal and mode in ('F2','F3') and state['cost']['profile_attempts'] < budget['profile_calls'])
                 payload={'task':config['task_key'],'phase':'final_review' if terminal else 'search',
+                    'purpose':state['purpose'],'performance_ranking_enabled':state['performance_eligible'],
                     'contract':getattr(backend,'description',{}),'history':history,
                     'allowed_candidates':[registry.candidates[k] for k in allowed],
                     'strategy_registry':registry.strategies,
-                    'source_snippets':{key:(registry.root/item['source']).read_text()[:6000] for key,item in registry.candidates.items()},
+                    'source_snippets':{key:(registry.root/item['source']).read_text(encoding='utf-8')[:6000] for key,item in registry.candidates.items()},
                     'evidence_ids':sorted(evidence_ids),'profile_allowed':profile_allowed,
                     'remaining_candidate_budget':max(0,budget['new_candidates']-state['cost']['new_candidate_attempts']),
                     'remaining_profile_budget':budget['profile_calls']-state['cost']['profile_attempts'] if mode in ('F2','F3') else 0,
@@ -210,11 +219,12 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
                 save(decision_dir/'input.json',payload)
                 state['cost']['model_calls'] += 1
                 state['cost']['model_usage_unknown_calls'] += 1
-                persist(); tick=clock()
+                persist(); tick=clock(); usage_accounted=False
                 try:
                     decision,meta=choose(payload,decision_dir,min(remaining(),config.get('model',{}).get('timeout_seconds',60)))
                     state['cost']['model_tokens'] += meta.get('total_tokens',0)
                     if meta.get('usage_reported'): state['cost']['model_usage_unknown_calls'] -= 1
+                    usage_accounted=True
                     save(decision_dir/'parsed.json',{'decision':decision,'metadata':meta})
                     validate_decision(decision,allowed,{r['candidate_id'] for r in state['history'] if r['correct']},evidence_ids,profile_allowed)
                     if decision['action']=='profile' and any(
@@ -222,6 +232,14 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
                             for p in state['profile_events']):
                         raise ValueError('duplicate profile request')
                 except Exception as exc:
+                    if not usage_accounted and (decision_dir/'response.json').exists():
+                        try:
+                            usage=json.loads((decision_dir/'response.json').read_text(encoding='utf-8')).get('usage') or {}
+                            tokens=usage.get('total_tokens')
+                            if type(tokens) is int and tokens>=0:
+                                state['cost']['model_tokens'] += tokens
+                                state['cost']['model_usage_unknown_calls'] -= 1
+                        except (ValueError,AttributeError): pass
                     state['decisions'].append({'status':'rejected','error':repr(exc),'directory':str(decision_dir)})
                     state['stop_reason']='invalid_model_decision'; break
                 finally:
@@ -243,7 +261,7 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
             if row['correct'] and mode in ('F2','F3') and new_strategy:
                 add_profile(row,protocol['profile_shape'])
         if state['stop_reason'] is None: state['stop_reason']='wall_budget_exhausted'
-        if state['best_observed'] not in (None,registry.baseline) and remaining()>0:
+        if state['performance_eligible'] and state['best_observed'] not in (None,registry.baseline) and remaining()>0:
             row=next(r for r in state['history'] if r['candidate_id']==state['best_observed'])
             tick=clock(); persist()
             try:
@@ -259,7 +277,8 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
         return state
     finally:
         state['status']='completed' if state['stop_reason'] not in ('framework_error','baseline_failed_or_unstable','invalid_model_decision') else 'failed'
-        state['outcome']='development_gain_confirmed' if state['best_improved'] else 'target_not_met'
+        state['outcome']=('integration_validated_no_performance_claim' if integration and state['status']=='completed'
+                          else 'development_gain_confirmed' if state['best_improved'] else 'target_not_met')
         persist()
 
 

@@ -143,5 +143,24 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(state['stop_reason'],'baseline_failed_or_unstable')
         self.assertEqual(state['cost']['new_candidate_attempts'],0)
 
+    def test_reported_usage_is_counted_even_when_model_json_is_invalid(self):
+        def choose(payload,directory,seconds):
+            (directory/'response.json').write_text(json.dumps({'usage':{'total_tokens':99}}))
+            raise ValueError('invalid action JSON')
+        state=self.execute(policy='live',choose=choose)
+        self.assertEqual(state['cost']['model_tokens'],99)
+        self.assertEqual(state['cost']['model_usage_unknown_calls'],0)
+
+    def test_integration_mode_runs_diagnostics_without_ranking_or_promotion(self):
+        self.config['purpose']='integration'
+        class IntegrationBackend(FakeBackend):
+            def calibrate(self,row,seconds): return {'status':'unstable'}
+            def confirm(self,*args): raise AssertionError('integration cannot promote')
+        state=self.execute(IntegrationBackend())
+        self.assertEqual(len(state['history']),3)
+        self.assertEqual(state['best_valid'],'base')
+        self.assertIsNone(state['best_improved'])
+        self.assertEqual(state['outcome'],'integration_validated_no_performance_claim')
+
 
 if __name__=='__main__': unittest.main()

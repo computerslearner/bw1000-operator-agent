@@ -63,6 +63,13 @@ class FeedbackTests(unittest.TestCase):
         self.assertIn("small_grid", str(diagnostic))
         self.assertIn("hardware_counters_missing", str(diagnostic))
 
+    def test_compile_failure_details_survive_f0_without_performance_fields(self):
+        row={'candidate_id':'bad','status':'compile_fail','correct':False,'compile_status':'failed',
+             'failure':{'stage':'compile','message':'resource bound'},'timing':{'secret':1}}
+        result=feedback_view([row],'F0')[0]
+        self.assertEqual(result['failure']['message'],'resource bound')
+        self.assertNotIn('timing',result)
+
 
 if __name__ == "__main__":
     unittest.main()

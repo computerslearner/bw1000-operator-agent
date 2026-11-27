@@ -44,7 +44,7 @@ class BackendBoundaryTests(unittest.TestCase):
             with patch('urllib.request.urlopen',return_value=Response()),patch.dict('os.environ',{'HLK_MODEL_API_KEY':'do-not-save'}):
                 parsed,meta=Advisor(config).propose({'history':[]},Path(directory),10)
             self.assertEqual(parsed,choice);self.assertEqual(meta['total_tokens'],13)
-            self.assertNotIn('do-not-save',(Path(directory)/'request.json').read_text())
+            self.assertNotIn('do-not-save',(Path(directory)/'request.json').read_text(encoding='utf-8'))
             self.assertTrue((Path(directory)/'response.json').exists())
 
     def test_truncated_model_response_is_not_treated_as_a_valid_action(self):

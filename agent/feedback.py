@@ -79,8 +79,13 @@ def feedback_view(history, mode):
     rows = []
     for row in history:
         item = {key: row.get(key) for key in ("candidate_id", "status", "correct", "compile_status")}
+        if row.get("failure"):
+            item["failure"] = copy.deepcopy(row["failure"])
         if mode != "F0":
             item["timing"] = copy.deepcopy(row.get("timing", {}))
+            if "timing_eligible" in row:
+                item["timing_eligible"] = row["timing_eligible"]
+                item["timing_warning"] = row["timing_warning"]
         if mode in ("F2", "F3"):
             item["profiles"] = [copy.deepcopy(p["raw" if mode == "F2" else "structured"])
                                 for p in row.get("profiles", [])]
