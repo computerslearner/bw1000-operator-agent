@@ -70,13 +70,23 @@ def decision(gates, screen, confirmations, policy):
     return "confirmed_development"
 
 
-def run(campaign, child, trial=None, *, cpu_affinity=None, window=None):
+def idle_sample(sample, maximum):
+    rows = sample.get("samples", [])
+    return bool(rows) and all(isinstance(r.get(k), int) and 0 <= r[k] <= maximum
+                              for r in rows for k in ("gpu_busy_percent", "mem_busy_percent"))
+
+
+def run(campaign, child, trial=None, *, cpu_affinity=None, window=None, max_start_busy=None):
     manifest = freeze(campaign, child, cpu_affinity=cpu_affinity)
     if window is not None:
         opens, closes = window
         if not (type(opens) is int and type(closes) is int and opens < closes):
             raise ValueError("invalid acquisition window")
         manifest["window_unix"] = [opens, closes]
+    if max_start_busy is not None:
+        if window is None or type(max_start_busy) is not int or not 0 <= max_start_busy <= 100:
+            raise ValueError("initial load gate requires a window and a percentage from 0 to 100")
+        manifest["admission"] = {"max_gpu_and_mem_busy_percent":max_start_busy,"samples":5,"interval_seconds":0.25}
     if trial is not None:
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}",trial):
             raise ValueError("invalid independent trial ID")
@@ -134,6 +144,15 @@ def run(campaign, child, trial=None, *, cpu_affinity=None, window=None):
                 previous.update(status="window_missed", selected=base)
                 save(result_path, previous)
                 return result_path, previous
+            if max_start_busy is not None:
+                from runner.environment import pci_load_window
+                load = pci_load_window(manifest["device"]["pci_bus_id"], samples=5, interval=0.25)
+                previous["admission_load"] = load
+                if not idle_sample(load, max_start_busy):
+                    previous.update(status="start_load_exceeded", selected=base)
+                    save(result_path, previous)
+                    return result_path, previous
+                save(result_path, previous)
             gates = [noise_gate(measure(f"control-{i+1}",base,slot),policy) for i in range(manifest["controls"])]
             screen = measure("screen",child,slot)
             confirmations = []
@@ -155,6 +174,7 @@ if __name__ == "__main__":
     cli.add_argument("--trial",help="identify a separately scheduled acquisition window")
     cli.add_argument("--cpu", type=int, nargs="+")
     cli.add_argument("--window-unix", type=int, nargs=2, metavar=("OPEN", "CLOSE"))
+    cli.add_argument("--max-start-busy", type=int)
     args = cli.parse_args()
-    path,result = run(args.campaign,args.candidate,args.trial,cpu_affinity=args.cpu,window=args.window_unix)
+    path,result = run(args.campaign,args.candidate,args.trial,cpu_affinity=args.cpu,window=args.window_unix,max_start_busy=args.max_start_busy)
     print(json.dumps({"report":str(path),"status":result["status"],"selected":result["selected"]}))
