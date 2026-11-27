@@ -75,10 +75,15 @@ def feedback_costs(folder):
             raise ValueError("raw Profile trace changed")
         if profile["task_key"] != stage.parent.name or profile["status"] != "captured":
             raise ValueError("invalid Profile acquisition")
+        attempt_dir = Path(record(stage)["attempts"][-1]["directory"])
+        score_log = attempt_dir / "score" / "process.json"
+        score_seconds = record(score_log)["seconds"]
+        build_seconds = sum(record(f)["seconds"] for f in attempt_dir.glob("compile-*/process.json"))
         acquisitions[checksum] = {
             "task": profile["task_key"], "shape_id": profile["shape_id"],
             "trace_sha256": profile["artifacts"]["trace.json"],
-            "seconds": profile["process"]["seconds"], "groups": [],
+            "seconds": profile["process"]["seconds"], "scoring_container_seconds": score_seconds,
+            "uncached_compile_container_seconds": build_seconds, "groups": [],
         }
 
     for row in outcomes:
@@ -117,9 +122,17 @@ def feedback_costs(folder):
         if row["selected"] != row["baseline"] and len(confirmations) < 2:
             raise ValueError("selected candidate lacks two confirmation pairs")
         selected_ratio = 1.0 if row["selected"] == row["baseline"] else geometric(confirmations)
+        # A sent request with no durable response has unknown latency and usage.
+        durations = []
+        for turn in campaign["turns"]:
+            calls = Path(row["campaign"]).parent / str(turn["number"])
+            sent, received = calls / "request.json", calls / "response.json"
+            if sent.exists() and received.exists():
+                durations.append(max(0.0, received.stat().st_mtime - sent.stat().st_mtime))
         groups.append({
             "task":row["task"], "repeat":row["repeat"], "mode":row["mode"],
             "selected_speedup":selected_ratio, "paired_measurements":timings,
+            "known_model_response_seconds":sum(durations),"unknown_model_durations":len(usage)-len(durations),
             "spent":row["spent"], "reported_tokens":sum(u["total_tokens"] for u in known),
             "unknown_usage_calls":len(usage)-len(known),
             "profile_acquisition_seconds":acquisitions[checksum]["seconds"] if source else 0,
@@ -144,6 +157,10 @@ def feedback_costs(folder):
     return {
         "groups": groups, "acquisitions": acquisitions, "F2_F3_pairs": comparisons,
         "physical_capture_seconds": sum(c["seconds"] for c in acquisitions.values()),
+        "physical_profile_container_seconds":sum(c["scoring_container_seconds"] + c["uncached_compile_container_seconds"]
+                                                for c in acquisitions.values()),
+        "standalone_profile_container_seconds":sum((c["scoring_container_seconds"] + c["uncached_compile_container_seconds"])
+                                                   *len(c["groups"]) for c in acquisitions.values()),
         "standalone_capture_seconds": sum(g["profile_acquisition_seconds"] for g in groups),
         "reported_tokens": sum(g["reported_tokens"] for g in groups),
         "unknown_usage_calls": sum(g["unknown_usage_calls"] for g in groups),
