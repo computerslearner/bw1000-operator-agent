@@ -11,14 +11,9 @@ from runner.compiler import build_shapes, evaluation_source
 from runner.contract import ROOT, TASK_DIR, hash_files, load_task
 from runner.correctness import run_cases
 from runner.device import verify_assigned_device
+from runner.process import save
 from runner.timing import benchmark_pair
 from tasks.add_relu_fp32_v1.reference import make_inputs, reference
-
-
-def save(path, data):
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
-    temporary.replace(path)
 
 
 def run(request_path):

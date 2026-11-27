@@ -1,8 +1,10 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from agent.source_workflow import proposal_patch
+from agent.source_workflow import execute_stage, proposal_patch
 from optimization.jobs import device_slot, run_stage
 
 
@@ -42,6 +44,79 @@ class SourceWorkflowTests(unittest.TestCase):
             report.write_text('{"status":"modified"}')
             with self.assertRaisesRegex(ValueError, "changed"):
                 run_stage(root, "eval", ["verified"], invoke)
+
+
+    def test_stage_recovers_published_report_before_receipt_at_attempt_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # The evaluator publishes its report before returning to the controller.
+            def publish(argv, log, **kwargs):
+                run_id = argv[argv.index("--run-id") + 1]
+                path = root / "reports/evaluations" / run_id / "report.json"
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps({"run_id": run_id, "status": "provisional_pass"}))
+                raise KeyboardInterrupt
+
+            arguments = ["runner.evaluate", "evaluation", "--task", "test"]
+            with patch("agent.source_workflow.ROOT", root), patch(
+                "agent.source_workflow.run_command", side_effect=publish
+            ) as runner:
+                with self.assertRaises(KeyboardInterrupt):
+                    execute_stage(root, *arguments, maximum_attempts=1)
+                path, report = execute_stage(root, *arguments, maximum_attempts=1)
+                self.assertEqual(report["status"], "provisional_pass")
+                self.assertEqual(path.parent.name, report["run_id"])
+                runner.assert_called_once()
+            stage = json.loads((root / "evaluation.stage.json").read_text())
+            self.assertEqual(len(stage["attempts"]), 1)
+            self.assertEqual(stage["attempts"][0]["status"], "completed")
+            path.write_text('{"status":"modified"}')
+            with self.assertRaisesRegex(ValueError, "changed"):
+                execute_stage(root, *arguments, maximum_attempts=1)
+
+    def test_incomplete_comparison_is_retried_with_a_distinct_run_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_ids = []
+
+            def publish(argv, log, **kwargs):
+                run_id = argv[argv.index("--run-id") + 1]
+                run_ids.append(run_id)
+                path = root / "reports/comparisons" / run_id / "report.json"
+                path.parent.mkdir(parents=True)
+                report = {"run_id": run_id, "status": "running"}
+                if len(run_ids) == 1:
+                    path.write_text(json.dumps(report))
+                    raise KeyboardInterrupt
+                report.update(status="diagnostic_measured", device_after={}, cost_seconds=1)
+                path.write_text(json.dumps(report))
+                return {"status": "passed"}
+
+            arguments = ["runner.compare", "comparison", "--experiment", "source-bundle"]
+            with patch("agent.source_workflow.ROOT", root), patch(
+                "agent.source_workflow.run_command", side_effect=publish
+            ):
+                with self.assertRaises(KeyboardInterrupt):
+                    execute_stage(root, *arguments)
+                self.assertEqual(execute_stage(root, *arguments)[1]["status"], "diagnostic_measured")
+                self.assertEqual(len(set(run_ids)), 2)
+
+    def test_stage_rejects_a_report_from_another_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def publish(argv, log, **kwargs):
+                run_id = argv[argv.index("--run-id") + 1]
+                path = root / "reports/evaluations" / run_id / "report.json"
+                path.parent.mkdir(parents=True)
+                path.write_text('{"run_id":"other","status":"provisional_pass"}')
+                return {"status": "passed"}
+
+            with patch("agent.source_workflow.ROOT", root), patch(
+                "agent.source_workflow.run_command", side_effect=publish
+            ):
+                with self.assertRaisesRegex(ValueError, "run ID"):
+                    execute_stage(root, "runner.evaluate", "evaluation", "--task", "test")
 
     def test_device_slot_rejects_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:

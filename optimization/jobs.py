@@ -4,9 +4,9 @@ import json
 from contextlib import contextmanager
 from pathlib import Path
 
-from runner.contract import ROOT
+from runner.contract import ROOT, report_run_id
 from runner.observation import digest
-from runner.worker import save
+from runner.process import save
 
 LOCK = ROOT / "results/source_optimization/.hcu-device.lock"
 
@@ -20,7 +20,7 @@ def device_slot(path=LOCK):
             fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise RuntimeError("HCU reviewed-job slot is busy") from error
-        yield
+        yield stream.fileno()
 
 
 def receipt_result(receipt):
@@ -30,7 +30,14 @@ def receipt_result(receipt):
     return path, json.loads(path.read_bytes())
 
 
-def run_stage(directory, name, arguments, invoke, *, maximum_attempts=2):
+def complete_stage(record_path, record, path, report):
+    record["result"] = {"report": str(path), "report_sha256": digest(path)}
+    record["attempts"][-1].update(status="completed", result_status=report["status"])
+    save(record_path, record)
+    return path, report
+
+
+def run_stage(directory, name, arguments, invoke, *, maximum_attempts=2, recover=None):
     """Resume from completed reports. Preserve each attempt and bound retries."""
     record_path = directory / f"{name}.stage.json"
     record = (json.loads(record_path.read_bytes()) if record_path.exists()
@@ -40,19 +47,24 @@ def run_stage(directory, name, arguments, invoke, *, maximum_attempts=2):
     if "result" in record:
         return receipt_result(record["result"])
     attempts = record["attempts"]
+    if recover is not None and attempts and "run_id" in attempts[-1]:
+        result = recover(attempts[-1]["run_id"])
+        if result is not None:
+            return complete_stage(record_path, record, *result)
     if len(attempts) >= maximum_attempts:
         raise RuntimeError(f"{name} attempt budget exhausted")
     folder = directory / f"{name}-{len(attempts)+1}"
     folder.mkdir(exist_ok=True)
-    attempts.append({"directory": str(folder), "status": "started"})
+    attempt = {"directory": str(folder), "status": "started"}
+    invoke_options = {}
+    if recover is not None:
+        invoke_options["run_id"] = attempt["run_id"] = report_run_id()
+    attempts.append(attempt)
     save(record_path, record)
     try:
-        path, report = invoke(folder, *arguments)
-        record["result"] = {"report": str(path), "report_sha256": digest(path)}
-        attempts[-1].update(status="completed", result_status=report["status"])
+        result = invoke(folder, *arguments, **invoke_options)
     except BaseException:
-        attempts[-1]["status"] = "interrupted_or_failed"
-        raise
-    finally:
+        attempt["status"] = "interrupted_or_failed"
         save(record_path, record)
-    return path, report
+        raise
+    return complete_stage(record_path, record, *result)

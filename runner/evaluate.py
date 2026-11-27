@@ -4,13 +4,12 @@ import hashlib
 import json
 import sys
 import time
-import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from runner.contract import ROOT, TASK_ID, hash_files, positive_integer, evaluation_task
+from runner.contract import ROOT, TASK_ID, evaluation_task, hash_files, positive_integer, report_run_id
 from runner.environment import child_environment, device_snapshot
-from runner.process import run_command
+from runner.process import run_command, save
 from runner.task_registry import get_task_adapter, registered_task_keys
 
 
@@ -28,7 +27,7 @@ def validate_candidate(source, *, fixture=False):
 
 
 def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False,
-                       task_key=TASK_ID, scope="dcu", source_candidate_id=None):
+                       task_key=TASK_ID, scope="dcu", source_candidate_id=None, run_id=None, slot_fd=None):
     adapter = get_task_adapter(task_key)
     if source_candidate_id is None:
         source = validate_candidate(adapter.default_source if source is None else source, fixture=fixture)
@@ -46,7 +45,7 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
         candidate = CandidateStore().load(source_candidate_id, task_key=task_key, task_hash=task_hash)
     started = time.perf_counter()
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
-    run_id = now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
+    run_id = report_run_id(run_id, now=now)
     directory = ROOT / "reports/evaluations" / run_id
     directory.mkdir(parents=True)
     provenance = {}
@@ -76,7 +75,8 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
     before = device_snapshot()
     process = run_command([sys.executable, "-m", "runner.worker", str(directory / "request.json")],
                           directory / "worker.log", timeout_seconds=policy["worker_timeout_seconds"],
-                          output_limit_bytes=policy["output_limit_bytes"], env=env)
+                          output_limit_bytes=policy["output_limit_bytes"], env=env,
+                          pass_fds=() if slot_fd is None else (slot_fd,))
     after = device_snapshot()
     worker_path = directory / "worker_result.json"
     result = json.loads(worker_path.read_text()) if worker_path.exists() else {
@@ -102,9 +102,7 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
               "cost": {"candidate_attempts": 1, "model_tokens": 0,
                        "total_wall_seconds": time.perf_counter() - started}}
     path = directory / "report.json"
-    with path.open("x") as f:
-        json.dump(report, f, ensure_ascii=False, indent=2, allow_nan=False)
-        f.write("\n")
+    save(path, report)
     return report, path
 
 
@@ -120,6 +118,8 @@ def main():
     parser.add_argument("--threads", type=int, default=128)
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--fixture", action="store_true")
+    parser.add_argument("--run-id", help=argparse.SUPPRESS)
+    parser.add_argument("--slot-fd", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.list_tasks:
         print(json.dumps([get_task_adapter(key).describe() for key in registered_task_keys()],
@@ -129,7 +129,8 @@ def main():
         report, path = evaluate_candidate(args.candidate, block=args.block, threads=args.threads,
                                           check_only=args.check_only, fixture=args.fixture,
                                           task_key=args.task_key, scope=args.scope,
-                                          source_candidate_id=args.source_candidate_id)
+                                          source_candidate_id=args.source_candidate_id, run_id=args.run_id,
+                                          slot_fd=args.slot_fd)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps({"status": report["status"], "report": str(path)}, ensure_ascii=False))

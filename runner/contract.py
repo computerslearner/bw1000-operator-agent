@@ -2,12 +2,25 @@
 import hashlib
 import json
 import math
+import re
+import uuid
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 TASK_ID = "add_relu_fp32_v1"
 TASK_DIR = ROOT / "tasks" / TASK_ID
 PATTERNS = {"random", "zeros", "alternating", "tail_probe"}
+
+
+def report_run_id(run_id=None, *, now=None):
+    if run_id is None:
+        now = now or datetime.now(ZoneInfo("Asia/Shanghai"))
+        return now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
+    if not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9]{6}_[0-9a-f]{6}", run_id):
+        raise ValueError("invalid report run ID")
+    return run_id
 
 
 def positive_integer(value, name, *, minimum=1):

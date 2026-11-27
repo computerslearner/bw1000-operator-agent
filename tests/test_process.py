@@ -1,9 +1,11 @@
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
 
+from optimization.jobs import device_slot
 from runner.process import run_command
 
 
@@ -22,6 +24,38 @@ class ProcessTests(unittest.TestCase):
             self.assertEqual(result["status"], "timed_out")
             time.sleep(1.6)
             self.assertFalse(marker.exists())
+
+
+    def test_subprocess_keeps_device_slot_after_controller_closes_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            ready, release = root / 'ready', root / 'release'
+            command = (f"from pathlib import Path\nimport time\n"
+                       f"Path({str(ready)!r}).touch()\n"
+                       f"while not Path({str(release)!r}).exists(): time.sleep(.01)\n")
+            outcome = []
+            thread = None
+            try:
+                with device_slot(root / "lock") as fd:
+                    def run():
+                        outcome.append(run_command([sys.executable, "-c", command], root / "log",
+                                                   timeout_seconds=5, output_limit_bytes=1024, pass_fds=(fd,)))
+                    thread = threading.Thread(target=run)
+                    thread.start()
+                    until = time.monotonic() + 3
+                    while not ready.exists() and time.monotonic() < until:
+                        time.sleep(.01)
+                    self.assertTrue(ready.exists(), "worker did not start")
+                with self.assertRaisesRegex(RuntimeError, "busy"):
+                    with device_slot(root / "lock"):
+                        self.fail("a second job entered while the worker still owned the lock")
+            finally:
+                release.touch()
+                if thread is not None:
+                    thread.join(timeout=6)
+            self.assertEqual(outcome[0]["status"], "passed")
+            with device_slot(root / "lock"):
+                pass
 
     def test_output_is_bounded_and_nonzero_exit_is_not_success(self):
         with tempfile.TemporaryDirectory() as folder:

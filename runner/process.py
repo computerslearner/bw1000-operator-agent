@@ -1,9 +1,16 @@
 """Bound worker logs and lifetime; this is process control, not a security sandbox."""
+import json
 import os
 import signal
 import subprocess
 import threading
 import time
+
+
+def save(path, data):
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+    temporary.replace(path)
 
 
 def _terminate_group(process):
@@ -21,13 +28,13 @@ def _terminate_group(process):
         process.wait(timeout=2)
 
 
-def run_command(argv, log_path, *, timeout_seconds, output_limit_bytes, env=None):
+def run_command(argv, log_path, *, timeout_seconds, output_limit_bytes, env=None, pass_fds=()):
     if timeout_seconds <= 0 or output_limit_bytes <= 0:
         raise ValueError("timeout and output limit must be positive")
     start = time.monotonic()
     exceeded = threading.Event()
     process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                               start_new_session=True, env=env)
+                               start_new_session=True, env=env, pass_fds=pass_fds)
     errors = []
     def drain():
         written = 0

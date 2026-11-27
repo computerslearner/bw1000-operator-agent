@@ -5,6 +5,7 @@ import json
 import re
 import sys
 import uuid
+from functools import partial
 from pathlib import Path
 
 from agent.advisor import Advisor
@@ -12,11 +13,10 @@ from agent.backend import comparison_summary
 from agent.feedback import normal_summary, profile_facts
 from optimization.candidates import CandidateStore, PATCH_LIMIT, sha256, source_name, valid_digest
 from optimization.jobs import device_slot, run_stage
-from runner.contract import ROOT
+from runner.contract import ROOT, report_run_id
 from runner.environment import child_environment
 from runner.observation import digest, evaluation_report, observation_task
-from runner.process import run_command
-from runner.worker import save
+from runner.process import run_command, save
 
 SESSIONS = ROOT / "results/source_optimization"
 RESULT_SYSTEM = """你是 HCU 算子工程师。根据真实完整调用配对与正确性结果复盘。
@@ -200,22 +200,33 @@ def approved_candidate(directory, state, review_digest):
     return child
 
 
-def command(directory, module, label, *args, timeout=240):
+def command_report(run_id, module):
+    report_kind = {"runner.evaluate": "evaluations", "runner.compare": "comparisons"}[module]
+    path = ROOT / "reports" / report_kind / report_run_id(run_id) / "report.json"
+    if path.resolve() != path:
+        raise ValueError("stage report path changed")
+    if not path.exists():
+        return None
+    report = json.loads(path.read_bytes())
+    if report.get("run_id") != run_id:
+        raise ValueError("stage report run ID differs from the reserved run ID")
+    if report["status"] == "running" or (module == "runner.compare" and "cost_seconds" not in report):
+        return None
+    return path, report
+
+
+def command(directory, module, label, *args, run_id, slot_fd=None):
     log = directory / (label + ".log")
-    process = run_command([sys.executable, "-m", module, *args], log, timeout_seconds=timeout,
-                          output_limit_bytes=8*1024*1024, env=child_environment())
+    argv = [sys.executable, "-m", module, *args, "--run-id", run_id]
+    if slot_fd is not None and module == "runner.evaluate":
+        argv.extend(("--slot-fd", str(slot_fd)))
+    process = run_command(argv, log, timeout_seconds=240, output_limit_bytes=8*1024*1024,
+                          env=child_environment(), pass_fds=() if slot_fd is None else (slot_fd,))
     save(directory / (label + ".process.json"), process)
-    messages = log.read_text(errors="replace").splitlines()
-    for line in reversed(messages):
-        try:
-            result = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(result, dict) and "report" in result:
-            path = Path(result["report"]).resolve()
-            if path.is_relative_to(ROOT / "reports") and path.is_file():
-                return path, json.loads(path.read_bytes())
-    raise RuntimeError(f"{label} produced no report ({process['status']})")
+    result = command_report(run_id, module)
+    if result is None:
+        raise RuntimeError(f"{label} produced no complete report ({process['status']})")
+    return result
 
 
 def validate_source(session_id, review_digest):
@@ -223,15 +234,17 @@ def validate_source(session_id, review_digest):
     approved_candidate(directory, state, review_digest)
     if (directory / "validation.json").exists():
         return json.loads((directory / "validation.json").read_bytes())
-    with device_slot():
-        return _validate_source(session_id, review_digest)
+    with device_slot() as slot_fd:
+        return _validate_source(session_id, review_digest, slot_fd)
 
 
-def execute_stage(directory, module, label, *args):
-    return run_stage(directory, label, [module, label, *args], command)
+def execute_stage(directory, module, label, *args, name=None, maximum_attempts=2, slot_fd=None):
+    return run_stage(directory, name or label, [module, label, *args], partial(command, slot_fd=slot_fd),
+                     maximum_attempts=maximum_attempts,
+                     recover=partial(command_report, module=module))
 
 
-def _validate_source(session_id, review_digest):
+def _validate_source(session_id, review_digest, slot_fd):
     directory, state = open_session(session_id)
     child = approved_candidate(directory, state, review_digest)
     if (directory / "validation.json").exists():
@@ -239,14 +252,15 @@ def _validate_source(session_id, review_digest):
     source = state["plan"]
     path, report = execute_stage(directory, "runner.evaluate", "evaluation", "--task", state["task_key"],
                            "--candidate-id", child.id, "--scope", "all", "--block", str(source["block"]),
-                           "--threads", str(source["threads"]))
+                           "--threads", str(source["threads"]), slot_fd=slot_fd)
     validation = {"session_id": session_id, "candidate_id": child.id, "reviewed_patch_sha256": review_digest,
                   "evaluation": str(path), "evaluation_sha256": digest(path),
                   "status": "keep_parent", "evaluation_status": report["status"]}
     if report["status"] == "provisional_pass":
         try:
             pair_path, pair = execute_stage(directory, "runner.compare", "comparison", "--experiment", "source-bundle",
-                                      "--baseline-report", state["parent_report"], "--candidate-report", str(path))
+                                      "--baseline-report", state["parent_report"], "--candidate-report", str(path),
+                                      slot_fd=slot_fd)
             validation.update(comparison=str(pair_path), comparison_sha256=digest(pair_path),
                               timing=comparison_summary(pair), status="paired_review")
         except (RuntimeError, ValueError) as error:

@@ -3,12 +3,11 @@ import argparse
 import csv
 import json
 import time
-import uuid
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from runner.contract import ROOT, hash_files
+from runner.contract import ROOT, hash_files, report_run_id
 from runner.observation import (check_observed_call, evaluation_report, observation_task,
                                 saved_inputs, snapshot_source, verify_runtime)
 
@@ -74,7 +73,7 @@ def select_timing_rows(records, shape_id=None):
     return rows
 
 
-def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads", registry=None):
+def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads", registry=None, run_id=None):
     import os
     import sys
     import torch
@@ -83,7 +82,7 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
     from runner.environment import device_snapshot
     from runner.timing import benchmark_weekly_pair
     from runner.weekly import current_toolchain, make_timed_calls
-    from runner.worker import save
+    from runner.process import save
 
     os.environ["TILELANG_DISABLE_CACHE"] = "1"
     sys.dont_write_bytecode = True
@@ -108,7 +107,7 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
         if not rows:
             raise ValueError("selected shape is absent from the approved inputs")
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
-    run_id = now.strftime("%Y%m%d_%H%M%S_%f") + "_" + uuid.uuid4().hex[:6]
+    run_id = report_run_id(run_id, now=now)
     directory = ROOT / "reports/comparisons" / run_id
     directory.mkdir(parents=True)
     result = {"schema_version": {"threads": "op02-thread-comparison-v1", "scalar-buffer": "op02-scalar-buffer-comparison-v1",
@@ -206,6 +205,7 @@ def main():
     parser.add_argument("--baseline-report", required=True)
     parser.add_argument("--candidate-report", required=True)
     parser.add_argument("--shape-id")
+    parser.add_argument("--run-id", help=argparse.SUPPRESS)
     parser.add_argument("--experiment", choices=("threads", "scalar-buffer", "agent-registry", "source-bundle"), default="threads")
     parser.add_argument("--registry", help="reviewed project config; required for agent-registry")
     args = parser.parse_args()
@@ -217,7 +217,7 @@ def main():
             parser.error("agent-registry requires a project config in configs/")
         registry = Registry(json.loads(config_path.read_text()), ROOT)
     result, path = compare(args.baseline_report, args.candidate_report, shape_id=args.shape_id,
-                           experiment=args.experiment, registry=registry)
+                           experiment=args.experiment, registry=registry, run_id=args.run_id)
     print(json.dumps({"status": result["status"], "report": str(path)}))
     return 0 if result["status"] == "diagnostic_measured" else 2
 

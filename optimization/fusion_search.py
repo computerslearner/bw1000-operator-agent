@@ -10,10 +10,10 @@ from pathlib import Path
 
 import numpy as np
 
-from agent.source_workflow import command
+from agent.source_workflow import execute_stage
 from analysis.fusion_liveness import features
 from optimization.candidates import CandidateStore
-from optimization.jobs import device_slot, run_stage
+from optimization.jobs import device_slot
 from runner.contract import ROOT
 from runner.observation import digest
 from runner.task_registry import get_task_adapter
@@ -99,7 +99,7 @@ def search(task, method, budget, *, seed, liveness=True):
     state = {"task": task, "method": method, "maximum_attempts": budget, "seed": seed, "liveness": liveness,
              "scope": "development", "parent_id": parent.id, "space_size": len(space), "attempts": []}
     receipt = directory / "search.json"
-    with device_slot():
+    with device_slot() as slot_fd:
         save(receipt, state)
         for step in range(min(len(space), budget)):
             choice = rank(space, state["attempts"], method, rng)
@@ -112,7 +112,8 @@ def search(task, method, budget, *, seed, liveness=True):
                 candidate = materialize(store, task, parent, plan)
                 args = ["runner.evaluate", "evaluate", "--task", task, "--candidate-id", candidate.id,
                         "--scope", "all", "--block", str(plan["block"]), "--threads", str(plan["threads"])]
-                path, report = run_stage(directory, f"trial-{step+1}", args, command, maximum_attempts=1)
+                path, report = execute_stage(directory, *args, name=f"trial-{step+1}",
+                                             maximum_attempts=1, slot_fd=slot_fd)
                 choice.update(status=report["status"], candidate_id=candidate.id, report=str(path), report_sha256=digest(path))
                 if report["status"] == "provisional_pass":
                     measured = report["timing"]["shapes"]
