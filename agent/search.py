@@ -4,6 +4,8 @@ import copy
 import hashlib
 import json
 import math
+import os
+import sys
 import time
 import uuid
 from datetime import datetime
@@ -11,7 +13,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from agent.feedback import feedback_view, diagnose
-from agent.registry import Registry, validate_decision
+from agent.registry import Registry, validate_decision, sha256
 
 
 def save(path, value):
@@ -64,6 +66,9 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
     budget, protocol = config['budgets'], config['protocol']
     state = {'schema_version':'agent-search-v1','created_at':datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(),
         'configuration':copy.deepcopy(config),'registry':copy.deepcopy(registry.candidates),
+        'execution_context':{'cpu_affinity':sorted(os.sched_getaffinity(0)) if hasattr(os,'sched_getaffinity') else None,
+                             'python':sys.version},
+        'framework_sources':{p.name:sha256(p) for p in Path(__file__).parent.glob('*.py')},
         'config_sha256':hashlib.sha256(json.dumps(config,sort_keys=True).encode()).hexdigest(),
         'policy':policy,'feedback_mode':mode,'status':'running','outcome':None,'stop_reason':None,
         'history':[],'decisions':[],'strategy_switches':[], 'profile_events':[],
@@ -258,18 +263,13 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
         persist()
 
 
-def main():
+def launch_search(config_path, *, policy='fixed', mode='F3'):
     from runner.contract import ROOT
     from agent.backend import ReduceSumBackend
     from agent.advisor import Advisor
     import fcntl
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config',default='configs/agent_reduce_sum.json')
-    parser.add_argument('--policy',choices=('fixed','live'),default='fixed')
-    parser.add_argument('--feedback',choices=('F0','F1','F2','F3'),default='F3')
-    args=parser.parse_args()
-    config_path=(ROOT/args.config).resolve()
-    if not config_path.is_relative_to(ROOT/'configs'): parser.error('config must be inside configs/')
+    config_path=(ROOT/config_path).resolve()
+    if not config_path.is_relative_to(ROOT/'configs'): raise ValueError('config must be inside configs/')
     config=json.loads(config_path.read_text())
     registry=Registry(config,ROOT)
     run_id=datetime.now(ZoneInfo('Asia/Shanghai')).strftime('%Y%m%d_%H%M%S_')+uuid.uuid4().hex[:8]
@@ -277,10 +277,29 @@ def main():
     directory.parent.mkdir(parents=True,exist_ok=True)
     with (ROOT/'temp/profile-agent.lock').open('w') as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError: parser.error('another project profile-agent run holds the lock')
-        backend=ReduceSumBackend(config,config_path,directory)
-        choose=Advisor(config['model']).propose if args.policy=='live' else None
-        state=run_search(config,registry,backend,output_dir=directory,policy=args.policy,mode=args.feedback,choose=choose)
+        except BlockingIOError: raise ValueError('another project profile-agent run holds the lock')
+        original_affinity=os.sched_getaffinity(0)
+        try:
+            requested=config.get('runtime',{}).get('cpu_affinity')
+            if requested is not None:
+                if not requested or any(type(c) is not int or c not in original_affinity for c in requested):
+                    raise ValueError('requested CPU affinity is outside the allowed process set')
+                os.sched_setaffinity(0,set(requested))
+            backend=ReduceSumBackend(config,config_path,directory)
+            choose=Advisor(config['model']).propose if policy=='live' else None
+            state=run_search(config,registry,backend,output_dir=directory,policy=policy,mode=mode,choose=choose)
+        finally:
+            os.sched_setaffinity(0,original_affinity)
+    return state,directory
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--config',default='configs/agent_reduce_sum.json')
+    parser.add_argument('--policy',choices=('fixed','live'),default='fixed')
+    parser.add_argument('--feedback',choices=('F0','F1','F2','F3'),default='F3')
+    args=parser.parse_args()
+    state,directory=launch_search(args.config,policy=args.policy,mode=args.feedback)
     print(json.dumps({'status':state['status'],'outcome':state['outcome'],'best_valid':state['best_valid'],
                       'trajectory':str(directory/'trajectory.json')},ensure_ascii=False))
     return 0 if state['status']=='completed' else 2

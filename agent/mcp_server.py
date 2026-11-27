@@ -1,0 +1,76 @@
+"""Local stdio MCP transport. Every execution delegates to the bounded CLI engine."""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from agent.search import launch_search
+from runner.contract import ROOT
+
+
+class ToolServer:
+    def __init__(self,config_path):
+        self.config_path=str(config_path)
+        self.execution_used=False
+
+    def handle(self,request):
+        method=request['method']
+        if method=='initialize':
+            return {'protocolVersion':'2024-11-05','capabilities':{'tools':{}},
+                    'serverInfo':{'name':'hlk-agent','version':'0.1.0'}}
+        if method=='ping': return {}
+        if method=='tools/list':
+            return {'tools':[
+                {'name':'describe_task','description':'Read the registered task, candidates and budgets; no GPU or model work.',
+                 'inputSchema':{'type':'object','properties':{},'additionalProperties':False}},
+                {'name':'run_search','description':'Run one bounded reviewed-candidate search using the same CLI evaluator. One execution per server session.',
+                 'inputSchema':{'type':'object','properties':{'policy':{'enum':['fixed','live']},
+                    'feedback':{'enum':['F0','F1','F2','F3']}},'additionalProperties':False}}]}
+        if method!='tools/call': raise LookupError('unknown method')
+        params=request['params'];name=params['name'];arguments=params.get('arguments',{})
+        if not isinstance(arguments,dict): raise ValueError('arguments must be an object')
+        if name=='describe_task':
+            if arguments: raise ValueError('describe_task takes no arguments')
+            path=(ROOT/self.config_path).resolve()
+            if not path.is_relative_to(ROOT/'configs'): raise ValueError('config outside project configs')
+            value=json.loads(path.read_text())
+        elif name=='run_search':
+            if (set(arguments)-{'policy','feedback'} or arguments.get('policy','fixed') not in ('fixed','live')
+                    or arguments.get('feedback','F3') not in ('F0','F1','F2','F3')):
+                raise ValueError('unknown arguments, policy or feedback')
+            if self.execution_used:
+                return {'isError':True,'content':[{'type':'text','text':'Session execution budget exhausted; inspect the saved trajectory.'}]}
+            self.execution_used=True
+            state,directory=launch_search(self.config_path,policy=arguments.get('policy','fixed'),mode=arguments.get('feedback','F3'))
+            value={'status':state['status'],'outcome':state['outcome'],'best_valid':state['best_valid'],
+                   'trajectory':str(directory/'trajectory.json')}
+        else: raise ValueError('unknown tool')
+        return {'isError':False,'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}]}
+
+
+def serve(server,source,sink):
+    for line in source:
+        message=None
+        try:
+            if len(line)>1024*1024: raise ValueError('request exceeds 1 MiB')
+            message=json.loads(line)
+            if not isinstance(message,dict) or message.get('jsonrpc')!='2.0' or not isinstance(message.get('method'),str):
+                raise ValueError('invalid JSON-RPC request')
+            if 'id' not in message: continue
+            value=server.handle(message)
+            result={'jsonrpc':'2.0','id':message['id'],'result':value}
+        except Exception as exc:
+            code=-32700 if isinstance(exc,json.JSONDecodeError) else -32601 if isinstance(exc,LookupError) else -32602
+            result={'jsonrpc':'2.0','id':message.get('id') if isinstance(message,dict) else None,
+                    'error':{'code':code,'message':str(exc)}}
+        sink.write(json.dumps(result,ensure_ascii=False)+'\n');sink.flush()
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--config',default='configs/agent_reduce_sum.json')
+    args=parser.parse_args()
+    serve(ToolServer(args.config),sys.stdin,sys.stdout)
+
+
+if __name__=='__main__': main()
