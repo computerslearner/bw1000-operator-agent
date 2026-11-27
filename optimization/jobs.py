@@ -1,6 +1,7 @@
 """Exclusive reviewed HCU jobs with durable operation receipts."""
 import fcntl
 import json
+import subprocess
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -12,14 +13,21 @@ LOCK = ROOT / "results/source_optimization/.hcu-device.lock"
 
 
 @contextmanager
-def device_slot(path=LOCK):
+def device_slot(path=LOCK, *, wait_seconds=0):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as stream:
-        try:
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise RuntimeError("HCU reviewed-job slot is busy") from error
+        if wait_seconds:
+            # util-linux flock takes the inherited open file description, queuing in the kernel.
+            acquired = subprocess.run(["flock","-w",str(wait_seconds),str(stream.fileno())],
+                                      pass_fds=(stream.fileno(),),check=False)
+            if acquired.returncode != 0:
+                raise RuntimeError("HCU reviewed-job slot is busy")
+        else:
+            try:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise RuntimeError("HCU reviewed-job slot is busy") from error
         yield stream.fileno()
 
 

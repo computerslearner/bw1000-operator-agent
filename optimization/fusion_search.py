@@ -5,6 +5,7 @@ import itertools
 import json
 import math
 import random
+import time
 import uuid
 from pathlib import Path
 
@@ -81,7 +82,7 @@ def rank(remaining, history, method, rng):
     return min(remaining, key=lambda row: row["prior"])
 
 
-def search(task, method, budget, *, seed, liveness=True):
+def search(task, method, budget, *, seed, liveness=True, directory=None):
     adapter = get_task_adapter(task)
     rows, _ = adapter.load_contract("all")
     shapes = [[row[axis] for axis in adapter.task.dimensions]
@@ -94,22 +95,40 @@ def search(task, method, budget, *, seed, liveness=True):
         vector, estimates = profile_features(task, plan, shapes, liveness)
         space.append({"plan": plan, "vector": vector, "prior": sum(vector), "estimates": estimates})
     rng = random.Random(seed)
-    directory = ROOT / "results/fusion_search" / uuid.uuid4().hex
-    directory.mkdir(parents=True)
+    directory = Path(directory) if directory else ROOT / "results/fusion_search" / uuid.uuid4().hex
+    directory.mkdir(parents=True, exist_ok=True)
     state = {"task": task, "method": method, "maximum_attempts": budget, "seed": seed, "liveness": liveness,
              "scope": "development", "parent_id": parent.id, "space_size": len(space), "attempts": []}
     receipt = directory / "search.json"
-    with device_slot() as slot_fd:
-        save(receipt, state)
-        for step in range(min(len(space), budget)):
-            choice = rank(space, state["attempts"], method, rng)
-            space.remove(choice)
+    if receipt.exists():
+        previous = json.loads(receipt.read_bytes())
+        if any(previous[k] != state[k] for k in state if k != "attempts"):
+            raise ValueError("frozen search identity changed")
+        state = previous
+    for step in range(min(len(space), budget)):
+        prior = state["attempts"][:step]
+        choice = rank(space, prior, method, rng)
+        space.remove(choice)
+        if step < len(state["attempts"]):
+            saved = state["attempts"][step]
+            if saved["plan"] != choice["plan"]:
+                raise ValueError("search replay diverged")
+            choice = saved
+            if choice["status"] != "started":
+                if choice.get("report") and digest(Path(choice["report"])) != choice["report_sha256"]:
+                    raise ValueError("search evaluation changed")
+                continue
+        else:
             state["attempts"].append(choice)
             choice["status"] = "started"
             save(receipt, state)
+        with device_slot(wait_seconds=900) as slot_fd:
+            started = time.monotonic()
             try:
                 plan = choice["plan"]
                 candidate = materialize(store, task, parent, plan)
+                choice["source_evidence"] = {"manifest":candidate.manifest_sha256,"files":candidate.manifest["files"],
+                                             "plan":plan,"model":"registered_template","estimates":"logical"}
                 args = ["runner.evaluate", "evaluate", "--task", task, "--candidate-id", candidate.id,
                         "--scope", "all", "--block", str(plan["block"]), "--threads", str(plan["threads"])]
                 path, report = execute_stage(directory, *args, name=f"trial-{step+1}",
@@ -126,7 +145,10 @@ def search(task, method, budget, *, seed, liveness=True):
             except (OSError, ValueError, RuntimeError) as error:
                 choice.update(status="failed", error=str(error))
             finally:
+                choice["attempt_wall_seconds"] = time.monotonic() - started
                 save(receipt, state)
+        if step + 1 < min(state["space_size"], budget):
+            time.sleep(1.1)
     passed = [row for row in state["attempts"] if row.get("wall_geomean_us")]
     state["best_for_confirmation"] = min(passed, key=lambda row: row["wall_geomean_us"]) if passed else None
     state["status"] = "development_complete"

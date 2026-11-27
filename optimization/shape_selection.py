@@ -24,7 +24,7 @@ def distance(first, second):
     return sum(abs(math.log(a) - math.log(b)) for a, b in zip(first, second))
 
 
-def select(search_report, shape):
+def select(search_report, shape, policy="nearest"):
     candidates = [row for row in search_report["attempts"] if row.get("wall_geomean_us")]
     if not candidates:
         raise ValueError("search report contains no correct, timed candidates")
@@ -36,14 +36,28 @@ def select(search_report, shape):
         task, _ = observation_task(evaluation, full=True)
         if task.key != search_report["task"] or evaluation.get("source_candidate_id") != row["candidate_id"]:
             raise ValueError("candidate is not bound to the search task")
-        nearby = min(evaluation["timing"]["shapes"],
-                     key=lambda item: distance(shape, [item[axis] for axis in task.dimensions]))
-        score = nearby["candidate"]["wall_group_mean_us"]["median_us"]
+        ranked = sorted(evaluation["timing"]["shapes"],
+                        key=lambda item: distance(shape, [item[axis] for axis in task.dimensions]))
+        nearby = ranked[0]
+        if policy == "nearest":
+            score = nearby["candidate"]["wall_group_mean_us"]["median_us"]
+        elif policy == "weighted3":
+            neighbors = ranked[:3]
+            weights = [1/max(1e-6,distance(shape,[item[axis] for axis in task.dimensions])) for item in neighbors]
+            score = sum(w*math.log(item["candidate"]["wall_group_mean_us"]["median_us"])
+                        for w,item in zip(weights,neighbors))/sum(weights)
+            score = math.exp(score)
+        elif policy == "fixed":
+            score = 0 if row["candidate_id"] == search_report["parent_id"] and row["plan"]["threads"] == 128 else 1
+            if score != 0:
+                continue
+        else:
+            raise ValueError("unknown dispatch policy")
         options.append((score, row["candidate_id"], row["plan"], str(filename), nearby["shape_id"]))
     return min(options, key=lambda option: (option[0], option[1]))
 
 
-def validate_selection(path, shape, seed):
+def validate_selection(path, shape, seed, policy_name="nearest"):
     path = Path(path).resolve()
     if not path.is_relative_to(ROOT / "results/fusion_search") or path.name != "search.json":
         raise ValueError("selection requires a registered fusion search report")
@@ -56,15 +70,18 @@ def validate_selection(path, shape, seed):
     seen = {tuple(row[axis] for axis in task.dimensions) for row in contract}
     if shape in seen:
         raise ValueError("selection validation requires an unseen development shape")
-    score, candidate_id, plan, observation, neighbor = select(observed, shape)
+    import time
+    started = time.perf_counter()
+    score, candidate_id, plan, observation, neighbor = select(observed, shape, policy_name)
+    selection_seconds = time.perf_counter() - started
     directory = ROOT / "reports/shape_selection" / uuid.uuid4().hex
     directory.mkdir(parents=True)
     report = {"task_key": task.key, "shape": list(shape), "seed": seed, "source_candidate_id": candidate_id,
               "status": "running", "development_search": str(path), "development_search_sha256": digest(path),
               "prior_report": observation, "neighbor_shape_id": neighbor, "neighbor_wall_us": score,
-              "policy": "nearest_log_shape", "formal_performance_eligible": False}
+              "policy": policy_name, "cold_selection_seconds": selection_seconds, "formal_performance_eligible": False}
     output = directory / "report.json"
-    with device_slot():
+    with device_slot(wait_seconds=900):
         inputs = None
         try:
             report["device"] = verify_assigned_device()
@@ -86,7 +103,11 @@ def validate_selection(path, shape, seed):
                     task, kernels, row, values, poison_output=True)[1](), inputs, **tolerance)
                 if report["correctness"]["status"] != "provisional_pass":
                     raise ValueError("selected implementation failed the unseen shape correctness gate")
-                report["timing"] = benchmark_weekly_pair(*make_timed_calls(task, kernels, row, inputs))
+                reference, candidate_call = make_timed_calls(task, kernels, row, inputs)
+                dispatch = {tuple(shape):candidate_call}
+                def selected_call():
+                    return dispatch[tuple(row[axis] for axis in task.dimensions)]()
+                report["timing"] = benchmark_weekly_pair(reference, selected_call)
             report["status"] = "diagnostic_measured"
         except (ValueError, RuntimeError, OSError) as error:
             report.update(status="failed", reason=str(error)[:1800])

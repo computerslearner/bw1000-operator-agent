@@ -43,7 +43,7 @@ def compile_variants(store, key, shape, directory):
 
 
 @torch.inference_mode()
-def fragment(m, n, k, seed):
+def fragment(m, n, k, seed, *, library_paths=False):
     if any(not 1 <= axis <= 2048 for axis in (m, n, k)) or m*n*k > 2048**3:
         raise ValueError("fragment shape exceeds development bounds")
     directory = ROOT / "reports/fragments" / uuid.uuid4().hex
@@ -53,7 +53,7 @@ def fragment(m, n, k, seed):
               "runner_hash": hash_files([Path(__file__), *list((ROOT/"runner").glob("*.py"))])}
     path = directory / "report.json"
     save(path, report)
-    with device_slot():
+    with device_slot(wait_seconds=900):
         try:
             import sys
             sys.dont_write_bytecode = True
@@ -84,6 +84,26 @@ def fragment(m, n, k, seed):
                                   torch.allclose(result.float(), expected.float(), atol=3e-3, rtol=5e-3),
                         "max_abs_error": float((result.float()-expected.float()).abs().max())}
                     variants[label] = invoke
+            if library_paths:
+                def left():
+                    intermediate = torch.empty((m,n),device=a.device,dtype=torch.float16)
+                    mm["full"](a,b,bias,intermediate)
+                    return intermediate
+                def right(u):
+                    output = torch.empty_like(u)
+                    norm["retain"](u,residual,gamma,output)
+                    return output
+                variants = {"pytorch":lambda:ref_norm(ref_mm(a,b,bias),residual,gamma),
+                            "front_only":lambda:ref_norm(left(),residual,gamma),
+                            "back_only":lambda:right(ref_mm(a,b,bias)),
+                            "both":lambda:right(left())}
+                report["correctness"] = {}
+                for label, call in variants.items():
+                    value = call()
+                    report["correctness"][label] = {"passed":bool(torch.isfinite(value).all())
+                        and torch.allclose(value.float(),expected.float(),atol=3e-3,rtol=5e-3),
+                        "max_abs_error":(value.float()-expected.float()).abs().max().item()}
+            baseline_label = "pytorch" if library_paths else "separate_writeback"
             if tensor_hash(a,b,bias,residual,gamma) != report["input_sha256"]:
                 raise ValueError("fragment mutated an input")
             if not all(result["passed"] for result in report["correctness"].values()):
@@ -92,10 +112,10 @@ def fragment(m, n, k, seed):
                 writer = csv.DictWriter(stream,fieldnames=("path implementation metric round_id sample_id inner_repeats elapsed_us group_total_us").split())
                 writer.writeheader()
                 for label, invoke in variants.items():
-                    measured = benchmark_weekly_pair(variants["separate_writeback"], invoke)
+                    measured = benchmark_weekly_pair(variants[baseline_label], invoke)
                     writer.writerows({"path":label,**sample} for sample in measured["samples"])
                     report["measurements"][label] = measured
-            report.update(status="diagnostic_measured", baseline="separate_writeback")
+            report.update(status="diagnostic_measured", baseline=baseline_label)
         except (RuntimeError,ValueError,OSError) as error:
             report.update(status="failed", error=str(error)[:3000])
         finally:
@@ -107,8 +127,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shape", type=int, nargs=3, metavar=("M","N","K"), default=(127,255,129))
     parser.add_argument("--seed", type=int, default=17)
+    parser.add_argument("--library-paths", action="store_true")
     args = parser.parse_args()
-    path, status = fragment(*args.shape, args.seed)
+    path, status = fragment(*args.shape, args.seed, library_paths=args.library_paths)
     print(json.dumps({"status":status,"report":str(path),"sha256":digest(path)}))
     return 0 if status == "diagnostic_measured" else 2
 

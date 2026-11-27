@@ -1,5 +1,6 @@
 """Generate a root source bundle and evaluate it against the registered HCU contract."""
 import argparse
+import difflib
 import json
 import time
 from pathlib import Path
@@ -19,7 +20,15 @@ from runner.weekly import development_inputs
 RUNS = ROOT / "results/source_generation"
 CONFIG = ROOT / "configs/agent_reduce_sum_thinking.json"
 EXAMPLES = {"op01_f32_weekly_v2": "kernels/hcu/reduce_sum_fp32.py",
-            "op02_f32_weekly_v2": "kernels/hcu/add_relu_fp32.py"}
+            "op02_f32_weekly_v2": "kernels/hcu/add_relu_fp32.py",
+            "add_relu_fp16_v1": "kernels/hcu/reduce_sum_fp16.py",
+            "reduce_sum_v1": "kernels/hcu/add_relu_fp16.py",
+            "softmax_v1": "kernels/hcu/reduce_sum_fp16.py",
+            "rmsnorm_v1": "kernels/hcu/reduce_sum_fp16.py",
+            "matmul_v1": "kernels/hcu/reduce_sum_fp16.py",
+            "residual_rmsnorm_v1": "kernels/hcu/reduce_sum_fp16.py",
+            "matmul_bias_silu_v1": "kernels/hcu/reduce_sum_fp16.py",
+            "layernorm_compat_v1": "kernels/hcu/reduce_sum_fp16.py"}
 SYSTEM = """请从任务契约生成可编译的完整 TileLang HCU 源码。参考函数描述计算语义，
 另一算子的设备源码只展示当前版本支持的 TileLang API。入口定义 build(*shape, block=..., threads=...)，
 返回可用 (*inputs, output) 调用的已编译内核，覆盖所有有效元素及尾部，输出由调用方分配。
@@ -90,7 +99,7 @@ def evaluate(work, adapter, candidate, plan, run_id):
     torch.set_num_threads(1)
     rows, policy = adapter.load_contract("all")
     device = read(ROOT / "env/environment.json")["device_mapping"]["assigned_pci_bus_id"]
-    with device_slot() as slot:
+    with device_slot(wait_seconds=900) as slot:
         _, _, inputs = development_inputs(adapter.task, rows)
         ctx = {"task_key": adapter.key, "inputs": inputs, "plan": plan, "device": {"pci_bus_id": device}}
         geometry = input_geometry(adapter.task, inputs)
@@ -185,6 +194,83 @@ def execute(folder, state):
     return state
 
 
+def repair(run_id, *, budget=3):
+    if not 1 <= budget <= 3:
+        raise ValueError("development repair budget is 1..3 including initial generation")
+    folder = RUNS / report_run_id(run_id)
+    with device_slot(folder / ".generation.lock"):
+        path = folder / "generation.json"
+        state = read(path)
+        if state.get("origin") != "model" or state["model_calls"] == 0:
+            raise ValueError("repair requires a dispatched model run")
+        if state["status"] == "provisional_pass" or state["model_calls"] >= budget:
+            return state
+        if state["status"] == "running":
+            raise RuntimeError("generation outcome is unknown; inspect prior stage")
+        model_path = Path(state["config"]["path"])
+        if digest(model_path) != state["config"]["sha256"]:
+            raise ValueError("generation configuration changed")
+        adapter = get_task_adapter(state["task"])
+        advisor = Advisor(read(model_path)["model"],system=SYSTEM,response_schema=SCHEMA)
+        prompt = context(adapter)
+        prepared = folder / "prepared_request.json"
+        if digest(prepared) != state["prepared_sha256"] or read(prepared) != advisor.request_data(prompt):
+            raise ValueError("generation contract changed")
+        previous_folder = Path(state.get("attempt_directory", folder))
+        if not (previous_folder / "response.json").exists():
+            raise RuntimeError("prior model result unknown; no automatic redispatch")
+        parent = CandidateStore().load(state["candidate"]) if state.get("candidate") else None
+        feedback = {"stage":state["stage"], "status":state["status"],"error":state.get("error"),
+                    "prior_files":{k:v.decode() for k,v in parent.files.items()} if parent else {},
+                    "instruction":"Return a compact complete source bundle, concise reasoning and build notes. Prefer syntax used by the working example."}
+        if state.get("evaluation"):
+            rp = Path(state["evaluation"])
+            if digest(rp) != state["evaluation_sha256"]:
+                raise ValueError("prior evaluation changed")
+            report = read(rp)
+            feedback["failures"] = [r for r in report["correctness"].get("cases",[])
+                                    if r["status"] != "provisional_pass"][:3]
+        compiler = previous_folder / "compile/process.log"
+        if compiler.exists():
+            feedback["compiler_tail"] = compiler.read_bytes()[-3200:].decode(errors="replace")
+        prompt["previous_result"] = feedback
+        attempt = folder / f"repair-{state['model_calls']}"
+        attempt.mkdir()
+        save(attempt / "parent_state.json",state)
+        state.update(status="running",stage="repair_model",model_calls=state["model_calls"]+1,
+                     attempt_directory=str(attempt))
+        save(path,state)
+        try:
+            response, usage = advisor.propose(prompt,attempt,advisor.config["timeout_seconds"])
+            state["usage"] = usage
+            new = register(state["task"],response,attempt)
+            if parent:
+                if parent.manifest["entry"] != new.manifest["entry"]:
+                    raise ValueError("repair must keep the registered entry")
+                diff = []
+                for name in sorted(parent.files.keys() | new.files.keys()):
+                    old,updated = parent.files.get(name,b""),new.files.get(name,b"")
+                    if old == updated:
+                        continue
+                    diff.extend(difflib.unified_diff(old.decode().splitlines(True),updated.decode().splitlines(True),
+                                fromfile="a/"+name if name in parent.files else "/dev/null",
+                                tofile="b/"+name if name in new.files else "/dev/null"))
+                if not diff:
+                    raise ValueError("duplicate repair source")
+                new = CandidateStore().apply(state["task"],parent.id,"".join(diff).encode())
+            for key in ("evaluation","evaluation_sha256","error"):
+                state.pop(key,None)
+            state.update(candidate=new.id,manifest_sha256=new.manifest_sha256,stage="evaluate",evaluation_id=report_run_id())
+            save(path,state)
+            rp,report = evaluate(attempt,adapter,new,state["plan"],state["evaluation_id"])
+            state.update(status=report["status"],stage="completed",evaluation=str(rp),evaluation_sha256=digest(rp))
+        except Exception as exc:
+            state.update(status="failed",error=f"{type(exc).__name__}: {exc}")
+        finally:
+            save(path,state)
+        return state
+
+
 def start(task, *, replay=None, run_id=None, config_path=CONFIG):
     prepared = prepare(task, run_id=run_id, config_path=config_path, replay=replay)
     return resume(prepared["id"])
@@ -204,9 +290,12 @@ def main():
     pending.add_argument("--config", type=Path, default=CONFIG)
     commands.add_parser("resume").add_argument("run_id")
     commands.add_parser("show").add_argument("run_id")
+    commands.add_parser("repair").add_argument("run_id")
     args = parser.parse_args()
     if args.command == "show":
         result = read(RUNS / report_run_id(args.run_id) / "generation.json")
+    elif args.command == "repair":
+        result = repair(args.run_id)
     elif args.command == "prepare":
         result = prepare(args.task, run_id=args.run_id, config_path=args.config)
     elif args.command == "resume":

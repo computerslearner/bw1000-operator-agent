@@ -111,7 +111,7 @@ def run(campaign, child, trial=None):
                 previous["runs"].append(row)
                 save(result_path,previous)
             return summary
-        with device_slot() as slot:
+        with device_slot(wait_seconds=900) as slot:
             gates = [noise_gate(measure(f"control-{i+1}",base,slot),policy) for i in range(manifest["controls"])]
             screen = measure("screen",child,slot)
             confirmations = []

@@ -1,0 +1,1357 @@
+{
+  "scope": "BW1000 contract development study",
+  "tasks": [
+    "add_relu_fp16_v1",
+    "reduce_sum_v1",
+    "softmax_v1",
+    "rmsnorm_v1",
+    "matmul_v1",
+    "residual_rmsnorm_v1",
+    "matmul_bias_silu_v1",
+    "layernorm_compat_v1"
+  ],
+  "model": {
+    "base_url": "http://62.234.219.72:8003/v1",
+    "name": "Qwen3.8-Flash-Next",
+    "enable_thinking": true,
+    "max_tokens": 8192,
+    "temperature": 0.7,
+    "timeout_seconds": 900
+  },
+  "model_config_sha256": "d1e6713aa5302a12b9836e3acd071b33661be567eaa120ce7c2dd3e6dabf91a9",
+  "baselines": {
+    "add_relu_fp16_v1": {
+      "source": "kernels/hcu/add_relu_fp16.py",
+      "sha256": "9294d80ac6373d20d2ad24083d6bfbe650376922f59f4f57329909611fdec7b9",
+      "reference_sha256": "321a5d71d88da1436e9294722dc8bd2543504f2c0158735471179184a1b6dd0a",
+      "contract_sha256": "b6223cd1b36555058c0397f19a247b3455e471c534ed62ecef0c07d0301f63a3",
+      "tolerance_sha256": "cdc5278b5267bacaa4abe1793ec756765b63f939ac7c0cd0f5c059c9e8c8a70e"
+    },
+    "reduce_sum_v1": {
+      "source": "kernels/hcu/reduce_sum_fp16.py",
+      "sha256": "24f7f58bca0a841212e21b697fb9080b8ea7e55e3088ca5015fa940aad5573e4",
+      "reference_sha256": "1fcbccacb66d574fa2862f3bbb033cced37b4abf56be99b67d1a97c9e03a75ef",
+      "contract_sha256": "a98edbca8d531d418dd01963da41381cf924e4582986853301df8cbe4a6db139",
+      "tolerance_sha256": "3878186b4c47353ccac078e7b51f6211632f68fd42669b27c2a06be0393e7748"
+    },
+    "softmax_v1": {
+      "source": "kernels/hcu/softmax_fp16.py",
+      "sha256": "052ee254a817e9fa3255a6acb9dc1c95429ffeffc369c254602568b03c08ea00",
+      "reference_sha256": "ae26b10fe6e60a9dad891367e9b4e1a74092f5cbcb071f364df11320d6d66cd4",
+      "contract_sha256": "0f5a1e4e91968057cd789be445f5742d44083191535c333ee15949d325e35233",
+      "tolerance_sha256": "5d739353cd023f50b562457968787cf3e1dd0e46a7a1c63e29e21d56dc790674"
+    },
+    "rmsnorm_v1": {
+      "source": "kernels/hcu/rmsnorm_fp16.py",
+      "sha256": "3eafc260bf34e7d47306994fbb1a383c8d297a84ac4363dfb015b9a72f528fc5",
+      "reference_sha256": "f6aaec8615e9aff13049a9c995e5e3ccc4ca501aad3af2447a2253ffd6a6695a",
+      "contract_sha256": "8dd86d91986da32a8e74d634839fc26a94b236125a3dc76e99d7b80ea64bec07",
+      "tolerance_sha256": "cadcf92a7232baeb1d0a33f9456cdad30f01fbbb5ce72a5d44d7e180edc5e801"
+    },
+    "matmul_v1": {
+      "source": "kernels/hcu/matmul_fp16.py",
+      "sha256": "384d55b2b3186726d82330257f1fca5697e269d068ae44a456b5cd9b069288fe",
+      "reference_sha256": "8f1488de649ede894e502bfb512bafa5f06beb5e8999f253a8c284398798a3d3",
+      "contract_sha256": "5a40e353faee61a7ee1bd36dff7d2240373e1ac991a23fffe05753900f847895",
+      "tolerance_sha256": "204edb1283dfba363c36a981da49840c8e96a5b7342e1ecb5602c374878f62a6"
+    },
+    "residual_rmsnorm_v1": {
+      "source": "kernels/hcu/residual_rmsnorm_fp16.py",
+      "sha256": "7324cd27a20c69687475aa20664a8d9725a12f0be6652a5a69938bcee98614e6",
+      "reference_sha256": "d418edf131cd38d5b1483eb70e1fdc0303276eac9f29e1c442cd24001fe2cdfa",
+      "contract_sha256": "fc33767b6fdf47def14ae8f5d25d37f4d56d6a71f7989a90817c945a2cc34ef2",
+      "tolerance_sha256": "71b924705d177bd83b18e495d02b9fe7e436932aa0fa1a43d9b006c3ab47fc82"
+    },
+    "matmul_bias_silu_v1": {
+      "source": "kernels/hcu/matmul_bias_silu_fp16.py",
+      "sha256": "a673e19e2e6175a2a81a2e1a25718e42f31acf2c156d74559336f1334e9c3a77",
+      "reference_sha256": "9668f0e13f5f32b3ee24d98ee163c5e46fa012189a59b44e34734f18c7871691",
+      "contract_sha256": "652851171e1111d827cd2f5a274c8da54dad7af4cb3b1378bf83a363bb500a7e",
+      "tolerance_sha256": "ca5d4512d2e3fd3abb714cd05e135da08f8b37ec56fc3a0694e1bfd3981e65d8"
+    },
+    "layernorm_compat_v1": {
+      "source": "kernels/hcu/layernorm_fp16.py",
+      "sha256": "12c1d99228dfd9fa1b082aa91286fadb7fb5fe63e78973f3baf6761791060277",
+      "reference_sha256": "c18a913aa653846004338a336c7cfd1a966d489426112b0744eb8dd50120db5b",
+      "contract_sha256": "f7a823f1b9fc3191bec7d745872d055907befc583734d2984756bbe998d70a71",
+      "tolerance_sha256": "c6eca27ac6729deaec027770430571af5b5aa620217b6c3beecc389c781f3644"
+    }
+  },
+  "budgets": [
+    16,
+    32,
+    64
+  ],
+  "methods": [
+    "random",
+    "grid",
+    "static",
+    "structural",
+    "calibrated"
+  ],
+  "seeds": [
+    17,
+    29
+  ],
+  "spaces": {
+    "residual_rmsnorm_v1": [
+      {
+        "strategy": "retain",
+        "threads": 64,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "retain",
+        "threads": 128,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "retain",
+        "threads": 256,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "recompute",
+        "threads": 64,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "recompute",
+        "threads": 128,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "recompute",
+        "threads": 256,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 64,
+        "block": 128,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 64,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 64,
+        "block": 512,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 64,
+        "block": 1024,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 128,
+        "block": 128,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 128,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 128,
+        "block": 512,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 128,
+        "block": 1024,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 256,
+        "block": 128,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 256,
+        "block": 256,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 256,
+        "block": 512,
+        "tile": null
+      },
+      {
+        "strategy": "writeback",
+        "threads": 256,
+        "block": 1024,
+        "tile": null
+      }
+    ],
+    "matmul_bias_silu_v1": [
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "full",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "partial",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 64,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 128,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          16,
+          32,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          16,
+          32
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          8
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          16
+        ]
+      },
+      {
+        "strategy": "separate",
+        "threads": 256,
+        "block": 256,
+        "tile": [
+          32,
+          32,
+          32
+        ]
+      }
+    ]
+  },
+  "liveness": [
+    true,
+    false
+  ],
+  "holdout": {
+    "residual_rmsnorm_v1": [
+      [
+        11,
+        353
+      ],
+      [
+        47,
+        1501
+      ]
+    ],
+    "matmul_bias_silu_v1": [
+      [
+        48,
+        80,
+        112
+      ],
+      [
+        91,
+        157,
+        193
+      ]
+    ]
+  },
+  "fragment": [
+    [
+      48,
+      80,
+      112
+    ],
+    [
+      91,
+      157,
+      193
+    ]
+  ],
+  "shape_seed": 71,
+  "feedback_modes": [
+    "F0",
+    "F1",
+    "F2",
+    "F3"
+  ],
+  "feedback_limits": {
+    "model": 2,
+    "patch": 1,
+    "profile": 0,
+    "pair": 4,
+    "wall": 2400
+  },
+  "profile_shape_id": "D07",
+  "qualification": {
+    "cpu": 16,
+    "controls": 2,
+    "max_relative_iqr": 0.1,
+    "min_gain_floor": 0.03,
+    "max_shape_regression": 0.1,
+    "confirmation_runs": 2,
+    "windows": [
+      "first",
+      "independent"
+    ]
+  }
+}

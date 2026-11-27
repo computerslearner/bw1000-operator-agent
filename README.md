@@ -447,3 +447,9 @@ python -m agent.source_campaign resume my-reduce
 生成入口支持 OP01 Add+ReLU 与 OP02 ReduceSum。共享千问忙时可用 `python -m agent.generation prepare --task op02_f32_weekly_v2` 保存任务和请求；`show <run_id>` 查看状态，`resume <run_id>` 显式调用模型并上机。默认使用千问思考配置。已有运行绑定模型配置和请求摘要。
 
 Astra high 为可选配置 `configs/source_astra_high.json`。具备外网和进程级 `OPENAI_API_KEY` 的工作站可用同版本 `agent/responses_api.py dcu-hlk agent.generation start --task op01_f32_weekly_v2 --config configs/source_astra_high.json` 转发该次请求；源码优化命令使用相同方式并传入 `agent.source_campaign`。
+
+## BW1000 多算子优化实验
+
+八项 v6 任务均可用 `agent.generation prepare --task <task_key>` 准备请求，开发回放与真实生成按来源登记。已返回模型响应的失败运行可用 `repair <run_id>` 在三次总调用预算内修复。
+
+本批预注册配置为 `configs/bw1000_optimization_study.json`，运行目录为 `results/research/optimization-v1`。使用 `python -m optimization.thesis_study search <运行目录>` 或 `feedback <运行目录>` 续跑等预算搜索或反馈实验。搜索保留实际独立 64 上限轨迹，并提取 16/32 前缀，耗尽空间时登记实际次数。库实现接口为 `python -m optimization.library_baselines <运行目录>`，增加 `--pair` 可直接与登记候选比较。

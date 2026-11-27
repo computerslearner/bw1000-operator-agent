@@ -51,7 +51,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -79,6 +79,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         if path != base_path or owner.id != parent.id:
             raise ValueError("initial profile does not belong to baseline")
         spec["profile"] = ref(Path(profile) / "metadata.json")
+    if matched_actions:
+        spec["matched_actions"] = True
     if review:
         spec["review"] = True
     candidates = {parent.id: {"evaluation": ref(base_path), "manifest": parent.manifest_sha256,
@@ -113,6 +115,8 @@ def allowed(s):
         actions.append("patch")
         if any(not c["valid"] for c in s["candidates"].values()):
             actions.append("repair")
+    if s["spec"].get("matched_actions"):
+        return actions
     if mode in ("F2","F3") and used["profile"] < limits["profile"]:
         actions.append("profile")
     if mode != "F0" and used["pair"] < limits["pair"]:
