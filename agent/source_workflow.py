@@ -322,6 +322,7 @@ def main():
     evaluate = modes.add_parser("validate")
     evaluate.add_argument("session_id")
     evaluate.add_argument("--reviewed-sha256", required=True)
+    evaluate.add_argument("--isolated-check", action="store_true", help="run full correctness in the HCU container")
     feedback = modes.add_parser("feedback")
     feedback.add_argument("session_id")
     inspect = modes.add_parser("show")
@@ -332,7 +333,14 @@ def main():
             result = propose(args.profile, args.config, allow_patch=args.patch, instruction=args.focus,
                              mode=args.feedback)
         elif args.operation == "validate":
-            result = validate_source(args.session_id, args.reviewed_sha256)
+            if args.isolated_check:
+                from optimization.isolation import check_candidate
+
+                directory, state = open_session(args.session_id)
+                candidate = approved_candidate(directory, state, args.reviewed_sha256)
+                result = check_candidate(directory, candidate, state["plan"])
+            else:
+                result = validate_source(args.session_id, args.reviewed_sha256)
         elif args.operation == "feedback":
             result = report_feedback(args.session_id)
         else:
@@ -342,6 +350,8 @@ def main():
     except (ValueError, OSError, RuntimeError) as error:
         cli.error(str(error))
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if args.operation == "validate" and args.isolated_check:
+        return 0 if result["status"] == "provisional_pass" else 2
     return 2 if result["status"] == "proposal_failed" else 0
 
 

@@ -404,4 +404,8 @@ python -m optimization.shape_selection --search "$SEARCH_REPORT" --shape 17 2003
 python -m optimization.fragment --shape 127 255 129
 ```
 
-开发通过依据各任务 provisional 契约。已实测 16 次预算的校准搜索、两组各三种融合结构、两个开发集外形状和四条计算片段路径。正式验收依赖冻结的测试集、设备及测量规则。受限容器可打开分配卡的 render 节点并完成 DRM 查询，现有 DTK 仍在 KFD 地址空间初始化前返回 `hipErrorNoDevice`。宿主工程经 PCI 核对可使用单张 BW1000_H。模型候选由源码审阅入口提交实机验证。
+开发通过依据各任务 provisional 契约。已实测 16 次预算的校准搜索、两组各三种融合结构、两个开发集外形状和四条计算片段路径。正式验收依赖冻结的测试集、设备及测量规则。模型候选由源码审阅入口提交实机验证。容器正确性检查复用同一审阅哈希和任务契约。容器使用本机缓存镜像、专用 UID 记录及 TileLang 的可执行临时目录，只映射分配的 BW1000_H。报告写入会话的 `isolated_checks/`。常规 `validate` 执行完整评测和配对计时。
+
+```bash
+python -m agent.source_workflow validate "$SESSION_ID" --reviewed-sha256 "$REVIEWED_PATCH_SHA" --isolated-check
+```

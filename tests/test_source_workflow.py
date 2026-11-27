@@ -118,6 +118,29 @@ class SourceWorkflowTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "run ID"):
                     execute_stage(root, "runner.evaluate", "evaluation", "--task", "test")
 
+
+    def test_isolated_check_uses_container_identity_and_assigned_render_node(self):
+        from types import SimpleNamespace
+        from optimization.isolation import DEVICES, IMAGE, container_command
+
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            candidate = SimpleNamespace(directory=directory / "candidate", id="candidate-id",
+                                        manifest={"task_key": "test"})
+            with patch("optimization.isolation.os.getuid", return_value=1234), patch(
+                "optimization.isolation.os.getgid", return_value=2345
+            ):
+                command = container_command(directory, candidate, directory / "spec.md", "run-id",
+                                            {"block": 256, "threads": 128})
+            self.assertIn("hcu-worker:x:1234:2345:", (directory / "passwd").read_text())
+            self.assertIn(f"type=bind,source={directory / 'passwd'},target=/etc/passwd,readonly", command)
+            self.assertIn("/jit:rw,exec,nosuid,nodev,mode=1777,size=512m", command)
+            self.assertEqual([command[i + 1] for i, arg in enumerate(command) if arg == "--device"],
+                             [f"{device}:{device}:rw" for device in DEVICES])
+            self.assertEqual(set(DEVICES), {"/dev/kfd", "/dev/dri/renderD129", "/dev/dri/card2"})
+            for required in ("--network=none", "--read-only", "--cap-drop=ALL", IMAGE, "--check-only"):
+                self.assertIn(required, command)
+
     def test_device_slot_rejects_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "lock"
