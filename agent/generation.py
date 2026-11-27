@@ -43,6 +43,19 @@ SCHEMA = {"type": "object", "additionalProperties": False,
                                    "properties": {"path": TEXT, "content": TEXT}}}}}
 
 
+def generation_advisor(config):
+    if config.get("generation_output", "bundle") == "bundle":
+        return Advisor(config, system=SYSTEM, response_schema=SCHEMA)
+    if config["generation_output"] != "python_module" or config.get("api") == "responses":
+        raise ValueError("unsupported source generation output for this API")
+    from agent.python_module import PythonModuleAdvisor
+    instruction = """请输出一个完整可编译的 Python TileLang HCU 模块。最终答复只写源码，保留每一行和 Python 缩进。
+根据任务 reference、input_order、shape_axes 和给定 plan 实现顶层 build，接口遵循 example。
+返回可用 (*inputs, output) 调用的已编译内核，覆盖尾部；输出由调用方分配。
+沿用 example 中当前版本的 Tensor 签名与编译 API。给出所有实现代码。"""
+    return PythonModuleAdvisor(config, system=instruction)
+
+
 def read(path):
     return json.loads(path.read_bytes())
 
@@ -125,7 +138,7 @@ def prepare(task, *, run_id=None, config_path=CONFIG, replay=None):
     prompt = context(adapter)
     config_path = Path(config_path).resolve()
     config = read(config_path)["model"]
-    request = Advisor(config, system=SYSTEM, response_schema=SCHEMA).request_data(prompt)
+    request = generation_advisor(config).request_data(prompt)
     folder = RUNS / report_run_id(run_id)
     folder.mkdir(parents=True, exist_ok=False)
     save(folder / "prepared_request.json", request)
@@ -162,7 +175,7 @@ def execute(folder, state):
     if digest(config_path) != state["config"]["sha256"]:
         raise ValueError("prepared model configuration changed")
     config = read(config_path)["model"]
-    advisor = Advisor(config, system=SYSTEM, response_schema=SCHEMA)
+    advisor = generation_advisor(config)
     prepared = folder / "prepared_request.json"
     if digest(prepared) != state["prepared_sha256"] or read(prepared) != advisor.request_data(prompt):
         raise ValueError("prepared request differs from current context")
@@ -211,7 +224,7 @@ def repair(run_id, *, budget=3):
         if digest(model_path) != state["config"]["sha256"]:
             raise ValueError("generation configuration changed")
         adapter = get_task_adapter(state["task"])
-        advisor = Advisor(read(model_path)["model"],system=SYSTEM,response_schema=SCHEMA)
+        advisor = generation_advisor(read(model_path)["model"])
         prompt = context(adapter)
         prepared = folder / "prepared_request.json"
         if digest(prepared) != state["prepared_sha256"] or read(prepared) != advisor.request_data(prompt):

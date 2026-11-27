@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,25 @@ class GenerationTests(unittest.TestCase):
         return {"entry": "main.py", "build_notes": "explicit output", "reason": "fixture",
                 "files": [{"path": "main.py", "content": "from .impl import build\n"},
                           {"path": "impl.py", "content": "def build(*args): raise ValueError()\n"}]}
+
+    def test_plain_module_transport_preserves_nested_source_and_rejects_incomplete_calls(self):
+        from agent.generation import generation_advisor
+        advisor = generation_advisor({"name":"test", "generation_output":"python_module",
+                                      "temperature":0.7, "max_tokens":8192})
+        code = 'def build(n):\n    return {"kind": "hcu", "shape": n}\n'
+        def reply(content, reason="stop"):
+            envelope = {"model":"test","usage":{"total_tokens":12},"choices":[
+                {"message":{"content":content},"finish_reason":reason}]}
+            raw = json.dumps(envelope).encode()
+            return advisor.parse_response(raw,128)
+        self.assertNotIn("response_format",advisor.request_data({}))
+        parsed, usage = reply("```python\n" + code + "```")
+        self.assertEqual(parsed["files"][0]["content"],code)
+        self.assertEqual(usage["total_tokens"],12)
+        with self.assertRaises(ValueError):
+            reply("def build(n):\n    ...")
+        with self.assertRaises(ValueError):
+            reply(code,"length")
 
     def test_register_complete_multifile_root_without_import(self):
         with tempfile.TemporaryDirectory() as directory:
