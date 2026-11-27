@@ -17,7 +17,7 @@ from runner.observation import digest, evaluation_report, observation_task
 from runner.process import save
 
 CAMPAIGNS = SESSIONS / "campaigns"
-CONFIG = ROOT / "configs/agent_reduce_sum.json"
+CONFIG = ROOT / "configs/agent_reduce_sum_thinking.json"
 LIMITS = {"model": 7, "patch": 4, "profile": 4, "pair": 16, "wall": 1800}
 MAX_LIMITS = {"model":256, "patch":64, "profile":128, "pair":512, "wall":86400}
 SYSTEM = """你在 HCU 上优化给定源码。只输出一个 JSON 对象，解释用中文。每次选一个 allowed_actions 动作。

@@ -102,7 +102,7 @@ def serve(server,source,sink):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config',default='configs/agent_reduce_sum.json')
+    parser.add_argument('--config',default='configs/agent_reduce_sum_thinking.json')
     args=parser.parse_args()
     serve(ToolServer(args.config),sys.stdin,sys.stdout)
 

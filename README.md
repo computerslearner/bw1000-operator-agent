@@ -441,3 +441,5 @@ python -m agent.source_campaign resume my-reduce
 ## 从任务契约生成 HCU 源码
 
 在工程根目录激活环境后执行 `python -m agent.generation start --task op01_f32_weekly_v2`。本入口调用一次项目模型，登记完整源码包，按正式工程的开发契约编译、校验并计时。用 `python -m agent.generation show <run_id>` 查看候选、阶段及报告。原始请求与响应保存在 `results/source_generation/<run_id>/`。已审查的完整响应可用 `--replay <json>` 回放，来源单独登记。通过后的标准评测报告可作为 `agent.source_campaign start --baseline` 的输入。
+
+新启动的生成和优化任务默认使用 Qwen 的思考配置（`enable_thinking=true`，最大输出 8192 tokens，模型请求超时 900 秒）。原配置用于复现之前关闭思考的实验。

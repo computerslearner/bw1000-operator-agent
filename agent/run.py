@@ -183,7 +183,7 @@ def run(config, *, max_attempts=1, check_only=False, policy="fixed",
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", default=str(ROOT / "configs/agent_add_relu.json"))
+    parser.add_argument("--config", default=str(ROOT / "configs/agent_add_relu_thinking.json"))
     parser.add_argument("--policy", choices=("fixed", "live"), default="fixed")
     parser.add_argument("--max-attempts", type=int, default=1,
                         help="total evaluations including mandatory baseline; failures count")

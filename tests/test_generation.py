@@ -20,7 +20,9 @@ class GenerationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             with patch.object(generation, "CandidateStore", return_value=CandidateStore(work / "store")):
-                candidate = generation.register(self.task, self.response(), work)
+                response = self.response()
+                response["entry"] += ":build"
+                candidate = generation.register(self.task, response, work)
             self.assertEqual(set(candidate.files), {"main.py", "impl.py"})
             self.assertIsNone(candidate.manifest["parent_id"])
 

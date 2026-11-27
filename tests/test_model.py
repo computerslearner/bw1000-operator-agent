@@ -13,6 +13,18 @@ class ModelTests(unittest.TestCase):
                                    "max_tokens": 1024, "temperature": 0.7,
                                    "timeout_seconds": 10})
 
+    @patch("agent.model.urllib.request.urlopen")
+    def test_deployed_profiles_enable_thinking_for_both_clients(self, urlopen):
+        from agent.advisor import Advisor
+        from agent.generation import CONFIG
+        from runner.contract import ROOT
+        for path in (CONFIG, ROOT / "configs/agent_add_relu_thinking.json"):
+            cfg = json.loads(path.read_bytes())["model"]
+            self.assertIs(Advisor(cfg).request_data({})["chat_template_kwargs"]["enable_thinking"], True)
+            urlopen.return_value = self.answer()
+            ModelClient(cfg).choose([], [])
+            self.assertIs(json.loads(urlopen.call_args.args[0].data)["chat_template_kwargs"]["enable_thinking"], True)
+
     def answer(self, *, model="Qwen3.8-Flash-Next", content=None):
         return io.BytesIO(json.dumps({"model": model,
             "choices": [{"message": {"content": content or json.dumps(

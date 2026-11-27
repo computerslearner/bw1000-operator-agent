@@ -26,6 +26,12 @@ purpose=integration时仅验证工程闭环：时延可作待检验线索，不�
 每次只选一个动作。最终晋升由评价器决定，你不能宣布优化成功。'''
 
 
+def reasoning_usage(usage):
+    details = usage.get("completion_tokens_details")
+    count = details.get("reasoning_tokens") if isinstance(details, dict) else None
+    return {"reasoning_tokens": count} if type(count) is int and count >= 0 else {}
+
+
 class Advisor:
     def __init__(self, config, *, system=SYSTEM, response_schema=None):
         self.config = config.copy()
@@ -37,7 +43,7 @@ class Advisor:
             {'role':'system','content':self.system},
             {'role':'user','content':json.dumps(payload,ensure_ascii=False,allow_nan=False)}],
             'max_tokens':self.config['max_tokens'],'temperature':self.config['temperature'],
-            'stream':False,'chat_template_kwargs':{'enable_thinking':False}}
+            'stream':False,'chat_template_kwargs':{'enable_thinking':self.config.get('enable_thinking', False)}}
         if self.response_schema is not None:
             request_data["response_format"] = {"type":"json_schema","json_schema":{"name":"source_decision","schema":self.response_schema}}
         return request_data
@@ -75,4 +81,4 @@ class Advisor:
         if type(tokens) is not int or tokens<0: raise ValueError('invalid token usage')
         return parsed,{'model':data['model'],'total_tokens':tokens,'usage_reported':'total_tokens' in usage,
                        'request_bytes':request_bytes,'response_bytes':len(raw),
-                       'prompt_tokens':usage.get('prompt_tokens'),'completion_tokens':usage.get('completion_tokens')}
+                       'prompt_tokens':usage.get('prompt_tokens'),'completion_tokens':usage.get('completion_tokens'), **reasoning_usage(usage)}

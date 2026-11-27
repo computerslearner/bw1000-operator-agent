@@ -328,7 +328,7 @@ def launch_search(config_path, *, policy='fixed', mode='F3'):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config',default='configs/agent_reduce_sum.json')
+    parser.add_argument('--config',default='configs/agent_reduce_sum_thinking.json')
     parser.add_argument('--policy',choices=('fixed','live'),default='fixed')
     parser.add_argument('--feedback',choices=('F0','F1','F2','F3'),default='F3')
     args=parser.parse_args()

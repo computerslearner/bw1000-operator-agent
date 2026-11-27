@@ -5,7 +5,7 @@ import re
 import uuid
 from pathlib import Path
 
-from agent.advisor import Advisor
+from agent.advisor import Advisor, reasoning_usage
 from agent.backend import comparison_summary
 from agent.source_workflow import (SESSIONS, SYSTEM, apply_proposal, approved_candidate, load_profile_context,
                                    open_session, proposal_context)
@@ -142,7 +142,7 @@ def reported_usage(path):
         return {}
     raw = data.get("usage") if isinstance(data, dict) else None
     return {key: raw[key] for key in ("total_tokens", "completion_tokens", "prompt_tokens")
-            if isinstance(raw, dict) and type(raw.get(key)) is int and raw[key] >= 0}
+            if isinstance(raw, dict) and type(raw.get(key)) is int and raw[key] >= 0} | reasoning_usage(raw if isinstance(raw, dict) else {})
 
 
 def second_session_id(task_id):

@@ -23,7 +23,7 @@ class ModelClient:
                 ensure_ascii=False, allow_nan=False)}],
             "max_tokens": self.config["max_tokens"],
             "temperature": self.config["temperature"], "stream": False,
-            "chat_template_kwargs": {"enable_thinking": False}}
+            "chat_template_kwargs": {"enable_thinking": self.config.get("enable_thinking", False)}}
         headers = {"Content-Type": "application/json"}
         key = os.environ.get("HLK_MODEL_API_KEY")
         if key:

@@ -319,7 +319,7 @@ def main():
     modes = cli.add_subparsers(dest="operation", required=True)
     request = modes.add_parser("propose")
     request.add_argument("--profile", required=True)
-    request.add_argument("--config", default="configs/agent_reduce_sum.json")
+    request.add_argument("--config", default="configs/agent_reduce_sum_thinking.json")
     request.add_argument("--patch", action="store_true")
     request.add_argument("--focus", default="")
     request.add_argument("--feedback", choices=("F0","F1","F2","F3"), default="F3")

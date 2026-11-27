@@ -17,7 +17,7 @@ from runner.task_registry import get_task_adapter
 from runner.weekly import development_inputs
 
 RUNS = ROOT / "results/source_generation"
-CONFIG = ROOT / "configs/agent_reduce_sum.json"
+CONFIG = ROOT / "configs/agent_reduce_sum_thinking.json"
 EXAMPLES = {"op01_f32_weekly_v2": "kernels/hcu/reduce_sum_fp32.py"}
 SYSTEM = """请从任务契约生成可编译的完整 TileLang HCU 源码。参考函数描述计算语义，
 另一算子的设备源码只展示当前版本支持的 TileLang API。入口定义 build(*shape, block=..., threads=...)，
@@ -73,7 +73,7 @@ def register(task_key, response, directory):
         files[name] = item["content"].encode()
     if sum(map(len, files.values())) > SOURCE_LIMIT:
         raise ValueError("source package too large")
-    entry = response["entry"]
+    entry = response["entry"].removesuffix(":build")
     validate_entry(entry, files)
     with TemporaryDirectory(dir=directory) as staging:
         root = Path(staging) / "source"

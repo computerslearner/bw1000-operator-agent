@@ -1,0 +1,52 @@
+{
+  "schema_version": "agent-search-v1",
+  "purpose": "integration",
+  "decision_repair_limit": 1,
+  "task_key": "op02_f32_weekly_v2",
+  "baseline_id": "baseline128",
+  "strategies": {
+    "single_stage": {"max_attempts": 8, "fallback": ["buffer_scalar"]},
+    "buffer_scalar": {"max_attempts": 4, "fallback": ["single_stage"]}
+  },
+  "candidates": [
+    {"id":"baseline128","strategy":"single_stage","source":"kernels/hcu/reduce_sum_fp32.py","plan":{"block":256,"threads":128},"parent_id":null,"single_factor":"baseline"},
+    {"id":"plain256","strategy":"single_stage","source":"kernels/hcu/reduce_sum_fp32.py","plan":{"block":256,"threads":256},"parent_id":"baseline128","single_factor":"threads"},
+    {"id":"plain64","strategy":"single_stage","source":"kernels/hcu/reduce_sum_fp32.py","plan":{"block":256,"threads":64},"parent_id":"baseline128","single_factor":"threads"},
+    {"id":"tile512","strategy":"single_stage","source":"kernels/hcu/reduce_sum_fp32.py","plan":{"block":512,"threads":128},"parent_id":"baseline128","single_factor":"block"},
+    {"id":"buffer256","strategy":"buffer_scalar","source":"kernels/hcu/reduce_sum_fp32_buffer.py","plan":{"block":256,"threads":256},"parent_id":"plain256","single_factor":"loading_path"}
+  ],
+  "budgets": {
+    "new_candidates": 4,
+    "model_calls": 7,
+    "profile_calls": 4,
+    "wall_seconds": 1800,
+    "evaluation_seconds": 240,
+    "profile_seconds": 240,
+    "confirmation_seconds": 600
+  },
+  "protocol": {
+    "profile_shape": "R07",
+    "stagnation_limit": 3,
+    "max_relative_iqr": 0.10,
+    "min_gain_floor": 0.03,
+    "max_shape_regression": 0.10,
+    "confirmation_runs": 2
+  },
+  "expert_rules_in_model_feedback": false,
+  "runtime": {"cpu_affinity": [16]},
+  "common_priors": [
+    "Development pilot; DCU numeric rules remain provisional. This is not a formal F0-F3 comparison.",
+    "Plain and scalar-buffer source templates are existing shared engineering priors, not model discoveries.",
+    "The default remains baseline128. Parameter variants plain64 and tile512 require new full checks.",
+    "One logical column tile is not one physical thread block size. HCU wave mapping must follow actual generated code.",
+    "Two-stage/vectorized kernels are not implemented in this registry and cannot be selected."
+  ],
+  "model": {
+    "base_url": "http://62.234.219.72:8003/v1",
+    "name": "Qwen3.8-Flash-Next",
+    "enable_thinking": true,
+    "max_tokens": 8192,
+    "temperature": 0.7,
+    "timeout_seconds": 900
+  }
+}
