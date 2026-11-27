@@ -47,6 +47,12 @@ class Advisor:
             {'role':'user','content':json.dumps(payload,ensure_ascii=False,allow_nan=False)}],
             'max_tokens':self.config['max_tokens'],'temperature':self.config['temperature'],
             'stream':False,'chat_template_kwargs':{'enable_thinking':self.config.get('enable_thinking', False)}}
+        if "thinking_token_budget" in self.config:
+            budget = self.config["thinking_token_budget"]
+            if (type(budget) is not int or not 0 < budget < self.config["max_tokens"]
+                    or not self.config.get("enable_thinking")):
+                raise ValueError("thinking budget requires enabled reasoning and room for the response")
+            request_data["thinking_token_budget"] = budget
         if "seed" in self.config:
             request_data["seed"] = self.config["seed"]
         if self.response_schema is not None:

@@ -20,7 +20,10 @@ def compare(folder):
     matrix = record(folder / "search_matrix.json")
     sources = {}
     table = {key:{} for key in spec["spaces"]}
-    for row in matrix["rows"]:
+    sweeppath = folder / "matched-table.json"
+    sweep = record(sweeppath) if sweeppath.exists() else None
+    trajectories = ([sweep] if sweep else []) + matrix["rows"]
+    for row in trajectories:
         path = row["trajectory"]
         if path in sources:
             continue
@@ -73,7 +76,8 @@ def compare(folder):
             off,on = arms[False]["best_us"],arms[True]["best_us"]
             result["pairs"].append({"method":method,"seed":seed,"budget":budget,"off_over_on":off/on if off and on else None})
     output={"protocol_sha256":digest(folder/"protocol.json"),"scope":"shared observation replay",
-            "selection":"first observed plan in the frozen coordinator's trajectory order",
+            "selection":"completed MatMul grid with its original 64-observation prefix; otherwise first observed plan in coordinator order",
+            "grid_suffix_acquisitions":sweep["new_observations"] if sweep else 0,
             "sources":sources,"tasks":results}
     save(folder/"matched_search.json",output)
     return output
