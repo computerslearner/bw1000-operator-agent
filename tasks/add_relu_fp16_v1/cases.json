@@ -1,0 +1,67 @@
+{
+  "spec_version": "thesis-dev-v1",
+  "task_id": "AddReLU-FP16",
+  "numeric_profile": "FP16-dev-v1",
+  "split": "dev",
+  "seeds": [
+    2026,
+    2027
+  ],
+  "shapes": [
+    {
+      "shape_id": "D01",
+      "N": 256
+    },
+    {
+      "shape_id": "D02",
+      "N": 1024
+    },
+    {
+      "shape_id": "D03",
+      "N": 4096
+    },
+    {
+      "shape_id": "D04",
+      "N": 65536
+    },
+    {
+      "shape_id": "D05",
+      "N": 1048576
+    },
+    {
+      "shape_id": "D06",
+      "N": 4194304
+    },
+    {
+      "shape_id": "D07",
+      "N": 1003
+    },
+    {
+      "shape_id": "D08",
+      "N": 1048583
+    }
+  ],
+  "specials": [
+    {
+      "shape_id": "D07",
+      "N": 1003,
+      "seed": null,
+      "pattern": "tail_probe",
+      "case_id": "D07-tail"
+    },
+    {
+      "shape_id": "D02",
+      "N": 1024,
+      "seed": null,
+      "pattern": "zeros",
+      "case_id": "D02-zeros"
+    }
+  ],
+  "lifecycle": {
+    "shape_id": "D01",
+    "N": 256,
+    "seed": 2026,
+    "pattern": "uniform",
+    "case_id": "D01-uniform-s2026"
+  }
+}

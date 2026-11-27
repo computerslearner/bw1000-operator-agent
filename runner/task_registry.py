@@ -30,8 +30,9 @@ class TaskAdapter:
     def metadata(self):
         if self.module is None:
             return {'task_id': self.task_id}
+        task = self.task
         return {'task_id': self.task_id, 'task_key': self.key,
-                'spec_version': 'weekly-v2.0', 'numeric_profile': 'F32-v1'}
+                'spec_version': task.spec_version, 'numeric_profile': task.numeric_profile}
 
     def load_contract(self, scope='dcu'):
         if scope not in ('dcu', 'all'):
@@ -66,7 +67,7 @@ class TaskAdapter:
                 'inputs': list(task.input_names) if task else ['a', 'b'],
                 'shape_axes': list(task.dimensions) if task else ['N'],
                 'output': 'row_sum_keepdim' if task and task.row_output else 'input_shape',
-                'dtype': 'float32', 'scopes': ['dcu', 'all'],
+                'dtype': task.input_dtype if task else 'float32', 'scopes': ['dcu', 'all'],
                 'execution': 'weekly-f32' if task else 'legacy-add-relu'}
 
 
@@ -76,6 +77,18 @@ _ADAPTERS = {adapter.key: adapter for adapter in (
                 'runner.weekly_op01'),
     TaskAdapter('op02_f32_weekly_v2', 'OP02', 'kernels/hcu/reduce_sum_fp32.py',
                 'runner.weekly_op02'),
+    TaskAdapter('add_relu_fp16_v1', 'AddReLU-FP16', 'kernels/hcu/add_relu_fp16.py',
+                'tasks.add_relu_fp16_v1.reference'),
+    TaskAdapter('reduce_sum_v1', 'ReduceSum-FP16', 'kernels/hcu/reduce_sum_fp16.py',
+                'tasks.reduce_sum_v1.reference'),
+    TaskAdapter('softmax_v1', 'Softmax-FP16', 'kernels/hcu/softmax_fp16.py',
+                'tasks.softmax_v1.reference'),
+    TaskAdapter('rmsnorm_v1', 'RMSNorm-FP16', 'kernels/hcu/rmsnorm_fp16.py',
+                'tasks.rmsnorm_v1.reference'),
+    TaskAdapter('layernorm_compat_v1', 'LayerNorm-FP16-dev', 'kernels/hcu/layernorm_fp16.py',
+                'tasks.layernorm_compat_v1.reference'),
+    TaskAdapter('matmul_v1', 'MatMul-FP16', 'kernels/hcu/matmul_fp16.py',
+                'tasks.matmul_v1.reference'),
 )}
 
 

@@ -14,7 +14,7 @@ def normal_summary(report):
             raise ValueError("normal wall timing requires 15 positive group means per shape")
         median = statistics.median(values)
         q = statistics.quantiles(values, n=4, method="inclusive")
-        result[row["shape_id"]] = {"shape": row.get("shape") or [row[axis] for axis in ("M", "N") if axis in row], "median_us": median,
+        result[row["shape_id"]] = {"shape": row.get("shape") or [row[axis] for axis in ("M", "N", "K") if axis in row], "median_us": median,
             "p90_us": sorted(values)[math.ceil(.9*len(values))-1], "relative_iqr": (q[2]-q[0])/median,
             "scope": "normal_call_including_output_allocation", "samples": len(values)}
     return result
@@ -36,7 +36,7 @@ def profile_facts(analysis, report, source_report, source_sha256):
     case = report["inputs"]["cases"].get(analysis["shape_id"] + "-uniform-s2026")
     if case is None:
         raise ValueError("profile shape was absent from the evaluation")
-    dimensions = [case[axis] for axis in ("M", "N") if axis in case]
+    dimensions = [case[axis] for axis in ("M", "N", "K") if axis in case]
     if dimensions and dimensions != analysis["shape"]:
         raise ValueError("profile belongs to different shape dimensions")
     if analysis.get("input_sha256") != case["input_sha256"]:

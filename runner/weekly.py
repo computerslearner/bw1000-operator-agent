@@ -19,6 +19,11 @@ class WeeklyTask:
     atol: float
     rtol: float
     row_output: bool = False
+    spec_version: str = "weekly-v2.0"
+    numeric_profile: str = "F32-v1"
+    input_dtype: str = "float32"
+    output_dtype: str = "float32"
+    precision_description: str = "float32"
 
     @property
     def directory(self):
@@ -33,6 +38,9 @@ class WeeklyTask:
         return shape if len(shape) > 1 else shape[0]
 
     def output_shape(self, inputs):
+        shape_function = getattr(self.reference, "output_shape", None) if "K" in self.dimensions else None
+        if shape_function is not None:
+            return shape_function(inputs)
         return (inputs[0].shape[0], 1) if self.row_output else inputs[0].shape
 
 
@@ -43,7 +51,7 @@ def load_contract(task, scope="dcu"):
     policy = json.loads((task.directory / "eval_config.json").read_text())
     tolerance = json.loads((task.directory / "tolerance_record.json").read_text())
     if (manifest["spec_version"], manifest["task_id"], manifest["numeric_profile"]) != (
-            "weekly-v2.0", task.task_id, "F32-v1"):
+            task.spec_version, task.task_id, task.numeric_profile):
         raise ValueError("unexpected task identity")
     if (tolerance["state"], tolerance["atol"], tolerance["rtol"]) != (
             "provisional", task.atol, task.rtol):
@@ -73,7 +81,7 @@ def prepare_inputs(task, rows, directory):
     path = directory / "manifest.json"
     generator_hash = hashlib.sha256((task.directory / "reference.py").read_bytes()).hexdigest()
     manifest = json.loads(path.read_text()) if path.exists() else {
-        "spec_version": "weekly-v2.0", "task_id": task.task_id, "numeric_profile": "F32-v1",
+        "spec_version": task.spec_version, "task_id": task.task_id, "numeric_profile": task.numeric_profile,
         "torch": torch.__version__, "generator_sha256": generator_hash, "cases": {}}
     if manifest["generator_sha256"] != generator_hash or manifest["task_id"] != task.task_id:
         raise ValueError("input generator or task changed; register a distinct dataset version")
@@ -234,11 +242,11 @@ def make_timed_calls(task, kernels, row, inputs, *, poison_output=False):
     compiled = kernels[task.shape_key(row)]
     shape, device = task.output_shape(inputs), inputs[0].device
     def candidate():
-        output = torch.empty(shape, dtype=torch.float32, device=device)
+        output = torch.empty(shape, dtype=getattr(torch, getattr(task, "output_dtype", "float32")), device=device)
         compiled(*inputs, output)
         return output
     def checked():
-        output = torch.full(shape, float("nan"), dtype=torch.float32, device=device)
+        output = torch.full(shape, float("nan"), dtype=getattr(torch, getattr(task, "output_dtype", "float32")), device=device)
         compiled(*inputs, output)
         return output
     return lambda: reference_function(*inputs), checked if poison_output else candidate
@@ -260,7 +268,7 @@ def run_request(task, request_path):
     request = json.loads(request_path.read_text())
     result_path = directory / "worker_result.json"
     result = {"schema_version": "1.1", "status": "running", "stage": "device", "task_id": task.task_id,
-              "spec_version": "weekly-v2.0", "numeric_profile": "F32-v1",
+              "spec_version": task.spec_version, "numeric_profile": task.numeric_profile,
               "task_key": task.key, "scope_selection": request["scope"],
               "compile": {"status": "not_run"}, "correctness": {"status": "not_run"},
               "timing": {"status": "not_run"}}
@@ -290,8 +298,8 @@ def run_request(task, request_path):
         result["environment_current"] = current_toolchain()
         result["precision_settings"] = {
             "torch_version": torch.__version__, "hip_version": torch.version.hip,
-            "input_output_accumulation": "float32", "autograd": False,
-            "tf32": None, "tf32_reason": "FP32 elementwise/reduction on HIP; no matrix-multiply precision mode applies",
+            "input_output_accumulation": task.precision_description, "autograd": False,
+            "tf32": None, "tf32_reason": "HIP worker; no TF32 mode was applied",
             "target": "hcu", "mcpu": torch.cuda.get_device_properties(0).gcnArchName.split(":")[0],
             "compile_options": "tilelang.compile target=hcu, mcpu=device architecture; source snapshot is authoritative",
             "additional_compile_flags": None, "additional_compile_flags_reason": "no explicit flags supplied by this candidate",
@@ -299,7 +307,7 @@ def run_request(task, request_path):
         result["stage"] = "inputs"
         lifecycle = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
         input_rows = rows if any(r["case_id"] == lifecycle["case_id"] for r in rows) else rows + [lifecycle]
-        dataset = ROOT / "results/inputs" / ("weekly-v2.0-" + task.task_id.lower() + "-f32-v1")
+        dataset = ROOT / "results/inputs" / f"{task.spec_version}-{task.task_id.lower()}-{task.numeric_profile.lower()}"
         manifest = prepare_inputs(task, input_rows, dataset)
         result["inputs"] = {"manifest": str(dataset / "manifest.json"),
                             "manifest_sha256": hashlib.sha256((dataset / "manifest.json").read_bytes()).hexdigest(),
@@ -320,11 +328,11 @@ def run_request(task, request_path):
                 raise ValueError("input values changed before device copy")
             return tuple(value.to("cuda") for value in inputs)
 
-        def invoke(*inputs, poison=False):
-            output = torch.empty(task.output_shape(inputs), dtype=torch.float32, device=inputs[0].device)
+        def invoke(row, *inputs, poison=False):
+            output = torch.empty(task.output_shape(inputs), dtype=getattr(torch, task.output_dtype), device=inputs[0].device)
             if poison:
                 output.fill_(float("nan"))
-            key = tuple(inputs[0].shape) if len(task.dimensions) > 1 else inputs[0].numel()
+            key = task.shape_key(row)
             kernels[key](*inputs, output)
             return output
 
@@ -334,10 +342,10 @@ def run_request(task, request_path):
         checks = []
         for row in rows:
             inputs = load(row)
-            checked = check_call(task, lambda *values: invoke(*values,poison=True), inputs, **tolerance)
+            checked = check_call(task, lambda *values: invoke(row, *values, poison=True), inputs, **tolerance)
             checks.append({**row, **checked, "tolerance_version": policy["tolerance"]["version"]})
         inputs = load(lifecycle)
-        life = check_lifecycle(task, invoke, inputs, **tolerance)
+        life = check_lifecycle(task, lambda *values: invoke(lifecycle, *values), inputs, **tolerance)
         checks.append({**lifecycle, "case_id": lifecycle["shape_id"] + "-lifecycle", "pattern": "lifecycle",
                        **life, "tolerance_version": policy["tolerance"]["version"]})
         passed = all(c["status"] == "provisional_pass" for c in checks)
@@ -354,8 +362,8 @@ def run_request(task, request_path):
             result["coverage"].append({**shape, "correctness_status": status,
                 "ordinary_cases": len(ordinary), "case_count": len(related),
                 "tolerance_state": "provisional", "timing_status": "not_run",
-                "speedup": None, "task_id": task.task_id, "numeric_profile": "F32-v1",
-                "spec_version": "weekly-v2.0", "candidate_id": request["candidate_id"],
+                "speedup": None, "task_id": task.task_id, "numeric_profile": task.numeric_profile,
+                "spec_version": task.spec_version, "candidate_id": request["candidate_id"],
                 "device_id": result["device"]["pci_bus_id"],
                 "failure_reasons": [c.get("reason", c["status"]) for c in related if c["status"] != "provisional_pass"],
                 "report": str(directory / "report.json")})
@@ -387,13 +395,13 @@ def run_request(task, request_path):
                     inputs = load(row)
                     reference_call, candidate_call = make_timed_calls(task, kernels, row, inputs)
                     data = benchmark_weekly_pair(reference_call, candidate_call)
-                    metadata = {"run_id": request["run_id"], "task_id": task.task_id, "numeric_profile": "F32-v1",
+                    metadata = {"run_id": request["run_id"], "task_id": task.task_id, "numeric_profile": task.numeric_profile,
                         "shape_id": row["shape_id"], "seed": 2026, "device_id": result["device"]["pci_bus_id"],
-                        "candidate_id": request["candidate_id"], "spec_version": "weekly-v2.0",
+                        "candidate_id": request["candidate_id"], "spec_version": task.spec_version,
                         "timing_protocol_id": policy["timing_protocol_id"],
                         "tolerance_version": policy["tolerance"]["version"]}
                     writer.writerows({**metadata, **sample} for sample in data["samples"])
-                    measured.append({**row, **data})
+                    measured.append({**row, "shape": [row[axis] for axis in task.dimensions], **data})
                     coverage = next(c for c in result["coverage"] if c["shape_id"] == row["shape_id"])
                     coverage.update(timing_status="diagnostic_measured", speedup=data["wall_speedup"])
             result["timing"] = {"status": "diagnostic_measured", "seconds": time.perf_counter()-started,

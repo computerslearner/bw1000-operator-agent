@@ -14,8 +14,10 @@ from runner.weekly import check_call, make_timed_calls
 class TaskRegistryTests(unittest.TestCase):
     def test_only_executable_tasks_are_exposed(self):
         self.assertEqual(set(registered_task_keys()), {
-            'add_relu_fp32_v1', 'op01_f32_weekly_v2', 'op02_f32_weekly_v2'})
-        for key in ('../unregistered', 'matmul_v1', '', None):
+            'add_relu_fp32_v1', 'op01_f32_weekly_v2', 'op02_f32_weekly_v2',
+            'add_relu_fp16_v1', 'reduce_sum_v1', 'softmax_v1', 'rmsnorm_v1',
+            'layernorm_compat_v1', 'matmul_v1'})
+        for key in ('../unregistered', 'residual_rmsnorm_v1', '', None):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 get_task_adapter(key)
 
@@ -66,7 +68,7 @@ class TaskRegistryTests(unittest.TestCase):
             run = root / 'reports/evaluations/run'
             run.mkdir(parents=True)
             request = run / 'request.json'
-            request.write_text(json.dumps({'task_key': 'matmul_v1'}))
+            request.write_text(json.dumps({'task_key': 'residual_rmsnorm_v1'}))
             with patch.object(worker, 'ROOT', root), self.assertRaises(ValueError):
                 worker.run(request)
             self.assertFalse((run / 'worker_result.json').exists())
