@@ -66,3 +66,28 @@ class SourceWorkflowTests(unittest.TestCase):
         plans = list(configurations("matmul_bias_silu_v1"))
         self.assertGreaterEqual(len(plans), 64)
         self.assertEqual(len({(p["strategy"], tuple(p["tile"]), p["threads"]) for p in plans}), len(plans))
+
+
+    def test_feedback_levels_do_not_expose_unselected_observations(self):
+        import hashlib
+        import json
+        from types import SimpleNamespace
+        from agent.source_workflow import proposal_context
+        task = SimpleNamespace(key="test")
+        report = {"plan": {}, "tolerance_record": {}, "timing": {"shapes": []}}
+        parent = SimpleNamespace(files=self.code)
+        profile = {"shape_id": "R07", "observations": [{"id":"measured", "value":27}, {"id":"missing", "value":None}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            raw = b'{"traceEvents":[]}'
+            (directory / "trace.json").write_bytes(raw)
+            (directory / "metadata.json").write_text(json.dumps(
+                {"artifacts":{"trace.json": hashlib.sha256(raw).hexdigest()}}))
+            for mode in ("F0", "F1", "F2", "F3"):
+                context, facts = proposal_context(task, report, parent, profile, mode=mode, profile=directory,
+                                                  allow_patch=False, instruction="")
+                self.assertEqual("normal_timing" in context, mode != "F0")
+                self.assertEqual("raw_profile" in context, mode == "F2")
+                self.assertEqual("profile" in context, mode == "F3")
+                self.assertEqual("measured" in facts, mode == "F3")
+                self.assertNotIn("missing", facts)
