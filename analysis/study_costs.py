@@ -1,5 +1,7 @@
 """Summarize cumulative search costs and paired lifecycle effects from frozen trials."""
 import argparse
+import hashlib
+import json
 import math
 from pathlib import Path
 from analysis.study_summary import geometric, verified
@@ -59,10 +61,49 @@ def search_costs(folder):
     }
 
 
+def audit_initial_request(campaign, path, protocol):
+    if not path.exists():
+        return {"status":"request_not_dispatched"}
+    request = record(path)
+    view = json.loads(request["messages"][-1]["content"])
+    mode = campaign["spec"]["mode"]
+    model = protocol["model"]
+    expected = {"model":model["name"],"temperature":model["temperature"],"max_tokens":model["max_tokens"],
+                "seed":campaign["spec"]["model_seed"]}
+    if (any(request.get(k)!=v for k,v in expected.items()) or view["feedback_mode"]!=mode
+            or request["chat_template_kwargs"]["enable_thinking"]!=model["enable_thinking"]
+            or view["baseline_id"]!=campaign["baseline"] or view["task"]!=campaign["task"]):
+        raise ValueError("actual model request differs from registered arm")
+    files = {name:hashlib.sha256(content.encode()).hexdigest() for name,content in view["files"].items()}
+    if files != campaign["candidates"][campaign["baseline"]]["files"]:
+        raise ValueError("actual model request used different starting source")
+    for field, required in (("normal_timing",mode!="F0"),("raw_profile",mode=="F2"),("profile",mode=="F3")):
+        if (field in view) != required:
+            raise ValueError("initial request has the wrong feedback channel")
+    trace_hash = None
+    if mode in ("F2","F3"):
+        ref = campaign["spec"]["profile"]
+        profile = verified(ref["path"],ref["sha256"])
+        trace_hash = profile["artifacts"]["trace.json"]
+        folder = Path(ref["path"]).parent
+        if mode=="F2" and (view["raw_profile"]["sha256"]!=trace_hash
+                            or view["raw_profile"]["activity"]!=record(folder/"trace.json")):
+            raise ValueError("raw prompt differs from the saved trace")
+        if mode=="F3":
+            from agent.source_workflow import load_profile_context
+            facts=load_profile_context(folder)[-1]
+            if view["profile"]!=facts:
+                raise ValueError("structured prompt differs from the same acquired trace analysis")
+    return {"status":"verified","request_sha256":digest(path),"model_settings":expected,
+            "system_prompt_sha256":hashlib.sha256(request["messages"][0]["content"].encode()).hexdigest(),
+            "source_files":files,"trace_sha256":trace_hash}
+
+
 def feedback_costs(folder):
     matrix = folder / "feedback_matrix.json"
     outcomes = record(matrix)["rows"] if matrix.is_file() else []
     groups = []
+    protocol = record(folder / "protocol.json")
     acquisitions = {}
     for stage in sorted((folder / "profiles").glob("*/capture.stage.json")):
         result = record(stage).get("result")
@@ -132,6 +173,7 @@ def feedback_costs(folder):
         groups.append({
             "task":row["task"], "repeat":row["repeat"], "mode":row["mode"],
             "selected_speedup":selected_ratio, "paired_measurements":timings,
+            "initial_request":audit_initial_request(campaign, Path(row["campaign"]).parent/"1"/"request.json", protocol),
             "known_model_response_seconds":sum(durations),"unknown_model_durations":len(usage)-len(durations),
             "spent":row["spent"], "reported_tokens":sum(u["total_tokens"] for u in known),
             "unknown_usage_calls":len(usage)-len(known),
@@ -154,8 +196,23 @@ def feedback_costs(folder):
                             "selected_speedup_F3_over_F2":structured["selected_speedup"]/raw["selected_speedup"],
                             "reported_tokens_F3_minus_F2":structured["reported_tokens"]-raw["reported_tokens"],
                             "unknown_usage_calls":raw["unknown_usage_calls"]+structured["unknown_usage_calls"]})
+    mode_summary = []
+    for key in protocol["tasks"]:
+        for mode in protocol["feedback_modes"]:
+            completed = [g for g in groups if g["task"]==key and g["mode"]==mode]
+            if not completed:
+                continue
+            mode_summary.append({
+                "task":key,"mode":mode,"completed_repeats":sorted(g["repeat"] for g in completed),
+                "expected_repeats":protocol["seeds"],"promoted":sum(g["selected"]!=g["baseline"] for g in completed),
+                "selected_speedup_geomean":geometric([g["selected_speedup"] for g in completed]),
+                "model_calls":sum(g["spent"]["model"] for g in completed),
+                "patches":sum(g["spent"]["patch"] for g in completed),
+                "reported_tokens":sum(g["reported_tokens"] for g in completed),
+                "unknown_usage_calls":sum(g["unknown_usage_calls"] for g in completed),
+            })
     return {
-        "groups": groups, "acquisitions": acquisitions, "F2_F3_pairs": comparisons,
+        "groups": groups, "acquisitions": acquisitions, "F2_F3_pairs": comparisons,"by_task_and_mode":mode_summary,
         "physical_capture_seconds": sum(c["seconds"] for c in acquisitions.values()),
         "physical_profile_container_seconds":sum(c["scoring_container_seconds"] + c["uncached_compile_container_seconds"]
                                                 for c in acquisitions.values()),
