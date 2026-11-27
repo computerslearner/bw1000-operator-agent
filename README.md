@@ -368,3 +368,17 @@ python -m runner.evaluate --task op02_f32_weekly_v2 --scope all --candidate-id "
 PARENT_ID 和 CANDIDATE_ID 取自对应命令返回的 candidate_id，PATCH_PATH 指向已审阅的文本补丁。补丁路径以源码根目录为基准。候选 ID 绑定任务、契约、入口、文件哈希、父版本与补丁哈希。登记在 results/source_candidates 下，评测复制完整候选到当次报告的 source_bundle 目录。worker 核对清单、任务和所有文件后编译。原有 --candidate 路径仍适用于单文件评测。
 
 实现提交 c604553。109 项软件测试通过。OP01 单文件补丁 `20261127_185021_024265_c90cd6` 和 OP02 双文件补丁 `20261127_185052_526889_2a549e` 各完成 8 形状正常计时，分别通过 19 项、20 项检查。父版本回归及历史首题也已通过。OP01/OP02 数值状态为 provisional。多文件源码包的统一配对和 Profile 采集在方案第 3 步接入。
+
+## 多算子优化平台第 3 步 · 配对计时和 Profile
+
+在已激活的 HCU 工程环境中，用两份通过完整开发正确性检查的源码包评测报告执行配对。命令中的变量均为已有报告或采集目录。
+
+```bash
+python -m runner.compare --experiment source-bundle --baseline-report "$BASELINE_REPORT" --candidate-report "$CANDIDATE_REPORT"
+python -m runner.profile --baseline-report "$CANDIDATE_REPORT" --shape-id A06 --implementation candidate
+python -m runner.profile --analyze "$PROFILE_DIRECTORY"
+```
+
+配对和采集从任务契约取得形状与调用方式，核验保存的输入及源码快照。Profile 解析记录 gated 窗口内重复的 kernel 启动顺序。候选采集输出 `feedback.json`，其中观测可追溯到分析文件、原始轨迹和候选评测报告。API/activity 轨迹中缺失的硬件计数器以空值表示。
+
+`ea603d0` 通过 112 项软件测试。Add+ReLU 和 ReduceSum 各完成 8 形状配对和一次真实 hipprof 采集，两项配对共保存 5,280 行样本。旧 OP02 单文件配对和历史轨迹解析亦通过。
