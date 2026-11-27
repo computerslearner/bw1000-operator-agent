@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from agent.feedback import feedback_view
+from agent.feedback import feedback_view, diagnose
 from agent.registry import Registry, validate_decision
 
 
@@ -99,7 +99,9 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
             data={'status':'failed','error':repr(exc)}
         state['cost']['profile_wall_seconds'] += clock()-tick
         state['profile_events'].append({'candidate_id':row['candidate_id'],'shape_id':shape,**data})
-        if data.get('status')=='analyzed': row['profiles'].append(data)
+        if data.get('status')=='analyzed':
+            data['rule_diagnosis']=diagnose(data['structured'])
+            row['profiles'].append(data)
         persist()
 
     def evaluate(candidate_id):
@@ -181,6 +183,9 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
                     'remaining_candidate_budget':max(0,budget['new_candidates']-state['cost']['new_candidate_attempts']),
                     'remaining_profile_budget':budget['profile_calls']-state['cost']['profile_attempts'] if mode in ('F2','F3') else 0,
                     'feedback_mode':mode,'common_priors':config.get('common_priors',[])}
+                if config.get('expert_rules_in_model_feedback') and mode in ('F2','F3'):
+                    payload['expert_rule_increment']=[p['rule_diagnosis'] for r in state['history'] for p in r.get('profiles',[])]
+                    payload['feedback_condition']=mode+'+expert_rules'
                 decision_dir=output_dir/f"model_{state['cost']['model_calls']:02}"
                 decision_dir.mkdir()
                 save(decision_dir/'input.json',payload)
@@ -193,6 +198,10 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
                     if meta.get('usage_reported'): state['cost']['model_usage_unknown_calls'] -= 1
                     save(decision_dir/'parsed.json',{'decision':decision,'metadata':meta})
                     validate_decision(decision,allowed,{r['candidate_id'] for r in state['history'] if r['correct']},evidence_ids,profile_allowed)
+                    if decision['action']=='profile' and any(
+                            p['candidate_id']==decision['candidate_id'] and p['shape_id']==decision['shape_id']
+                            for p in state['profile_events']):
+                        raise ValueError('duplicate profile request')
                 except Exception as exc:
                     state['decisions'].append({'status':'rejected','error':repr(exc),'directory':str(decision_dir)})
                     state['stop_reason']='invalid_model_decision'; break

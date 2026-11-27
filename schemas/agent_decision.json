@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "V6 reviewed candidate decision",
+  "oneOf": [
+    {"type":"object","additionalProperties":false,"required":["action","candidate_id","reason","hypotheses","expected_observation","falsification","uncertainty"],
+     "properties":{"action":{"const":"evaluate"},"candidate_id":{"type":"string"},"reason":{"type":"string","minLength":1},
+       "hypotheses":{"type":"array","minItems":1,"items":{"type":"object","required":["claim","evidence","alternative"],"properties":{"claim":{"type":"string"},"alternative":{"type":"string"},"evidence":{"type":"array","items":{"type":"string"}}}}},
+       "expected_observation":{"type":"string","minLength":1},"falsification":{"type":"string","minLength":1},"uncertainty":{"type":"string","minLength":1}}},
+    {"type":"object","additionalProperties":false,"required":["action","candidate_id","shape_id","reason"],"properties":{"action":{"const":"profile"},"candidate_id":{"type":"string"},"shape_id":{"enum":["R05","R06","R07"]},"reason":{"type":"string","minLength":1}}},
+    {"type":"object","additionalProperties":false,"required":["action","reason"],"properties":{"action":{"const":"stop"},"reason":{"type":"string","minLength":1}}}
+  ]
+}

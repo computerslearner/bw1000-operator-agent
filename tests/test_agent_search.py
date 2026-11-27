@@ -22,7 +22,7 @@ class FakeBackend:
     def profile(self, row, shape, seconds):
         self.profiled.append(row['candidate_id'])
         return {'status': 'analyzed', 'raw': {'kernel_calls': 20},
-                'structured': {'observations': [{'id': 'R07:kernel_calls', 'value': 20}]}}
+                'structured': {'observations': [{'id': 'R07:kernel_calls', 'name': 'kernel_calls', 'value': 20}]}}
 
     def calibrate(self, row, seconds):
         return {'status': 'calibrated', 'min_gain': .03, 'max_relative_iqr': .1}
