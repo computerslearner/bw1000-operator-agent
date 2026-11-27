@@ -13,7 +13,6 @@ from runner.correctness import run_cases
 from runner.device import verify_assigned_device
 from runner.process import save
 from runner.timing import benchmark_pair
-from tasks.add_relu_fp32_v1.reference import make_inputs, reference
 
 
 def run(request_path):
@@ -28,6 +27,7 @@ def run(request_path):
 
 
 def run_legacy(request_path):
+    from tasks.add_relu_fp32_v1.reference import make_inputs, reference
     request_path = Path(request_path).resolve()
     if not request_path.is_relative_to(ROOT / "reports/evaluations"):
         raise ValueError("worker request must be inside the project report directory")

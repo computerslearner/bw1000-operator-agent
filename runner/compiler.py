@@ -57,6 +57,9 @@ def check_candidate_module(module):
 
 
 def build_shapes(source, shapes, plan, directory, *, source_root=None):
+    from runner.device_package import PACKAGES, load_graphs
+    if PACKAGES.is_dir():
+        return load_graphs(source_root, shapes, plan)
     module = load_candidate(source, source_root=source_root)
     kernels, records = {}, []
     directory = Path(directory)

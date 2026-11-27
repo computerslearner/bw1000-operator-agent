@@ -107,6 +107,8 @@ def prepare_inputs(task, rows, directory):
             task.reference.validate_inputs(*inputs)
             if tensor_hash(*inputs) != record["input_sha256"]:
                 raise ValueError("saved input values changed")
+    if path.is_file() and json.loads(path.read_bytes()) == manifest:
+        return manifest
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     temporary.replace(path)
@@ -157,8 +159,43 @@ def inspect_output(inputs, old_inputs, output, expected, *, atol, rtol):
     return result
 
 
+def native_check(task, function, inputs, atol, rtol, *, lifecycle=False):
+    original = tuple(x.detach().cpu().clone() for x in inputs)
+    actual = tuple(x.clone() for x in inputs)
+    def once():
+        before = tuple(x.detach().cpu().clone() for x in actual)
+        expected = task.reference.reference(*(x.clone() for x in actual)).detach().cpu().clone()
+        output = function(*actual)
+        torch.cuda.synchronize()
+        if not isinstance(output,torch.Tensor) or output.device != actual[0].device:
+            return {"status":"interface_fail","reason":"device_or_type"}, None
+        if not output.is_contiguous() or any(output.untyped_storage().data_ptr() == x.untyped_storage().data_ptr() for x in actual):
+            return {"status":"interface_fail","reason":"alias_or_layout"}, None
+        after = tuple(x.detach().cpu() for x in actual)
+        return inspect_output(after,before,output.detach().cpu(),expected,atol=atol,rtol=rtol),output
+    try:
+        check,first = once()
+        if not lifecycle or check["status"] != "provisional_pass":
+            return check
+        saved = first.detach().cpu().clone()
+        actual[0].mul_(0.5)
+        for value in actual[1:]:
+            value.neg_()
+        check,_ = once()
+        if not bytes_equal(first.detach().cpu(),saved):
+            return {"status":"interface_fail","reason":"old_output_overwritten"}
+        return {**check,"same_input_addresses":True,"old_output_unchanged":True}
+    finally:
+        for tensor,copy in zip(inputs,original):
+            if not bytes_equal(tensor.detach().cpu(),copy):
+                raise ValueError("candidate modified protected input storage")
+
+
 def check_call(task, function, inputs, *, atol, rtol):
     task.reference.validate_inputs(*inputs)
+    from runner.device_package import PACKAGES
+    if PACKAGES.is_dir():
+        return native_check(task,function,inputs,atol,rtol)
     actual_inputs = tuple(x.clone() for x in inputs)
     expected = task.reference.reference(*(x.clone() for x in inputs))
     try:
@@ -171,6 +208,10 @@ def check_call(task, function, inputs, *, atol, rtol):
 
 
 def check_lifecycle(task, function, inputs, *, atol, rtol):
+    from runner.device_package import PACKAGES
+    if PACKAGES.is_dir():
+        task.reference.validate_inputs(*inputs)
+        return native_check(task,function,inputs,atol,rtol,lifecycle=True)
     actual_inputs = tuple(x.clone() for x in inputs)
     task.reference.validate_inputs(*actual_inputs)
     try:

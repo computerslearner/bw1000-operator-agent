@@ -413,3 +413,20 @@ python -m agent.source_workflow validate "$SESSION_ID" --reviewed-sha256 "$REVIE
 ## 多轮源码优化任务
 
 `python -m agent.source_rounds "$SESSION_ID"` 从一次已审阅、已评测的源码会话准备第二轮输入并查询任务状态。初始父版本沿用已评测基线。增加 `--submit` 将请求发给同一模型；格式或补丁校验失败后可用 `--submit --retry-invalid` 做一次纠错。重复提交会查回已有结果。任务记录和初始请求位于 `results/source_optimization/tasks/<首轮会话 ID>/`，第二轮原始请求、响应和决策位于返回的 `session_id` 对应目录。生成补丁时沿用原有审阅和验证入口。
+
+
+### 自动多轮任务
+
+在 `source env/activate.sh` 后运行。起点可以是已通过全形状正确性验证的 source-bundle 评测，也可以是已完成审阅和配对的旧会话。任务 ID 绑定起点、反馈级别和预算，重复启动同一配置会复用原轨迹。
+
+```bash
+python -m agent.source_campaign start my-reduce --session a4b767746f3c499f88b62fcd5e5efc8e --mode F3 --model 5 --patch 2 --profile 1 --pair 8
+python -m agent.source_campaign show my-reduce
+python -m agent.source_campaign resume my-reduce
+```
+
+以评测为起点时使用 `--baseline <report.json>`，可用 `--profile <directory>` 绑定同一源码的已有采集。MCP 的 `source_campaign` 工具接受同名启动、查询及恢复操作。需要逐补丁审阅的任务在启动时使用 `--review`，核对轨迹内的 diff 后执行 `approve <任务ID> <补丁SHA256>`。自动模式直接使用设备代码评分路径。
+
+每轮保存原始模型请求与响应、源码和观测引用。F0 提供源码和正确性，F1 增加正常时延，F2 提供原始 Profile，F3 提供结构化事实。模型可修改、修复、指定形状补采或复测、停止。配对和确认消耗同一预算。全形状筛选及至少两次独立进程确认均通过才更新任务最佳版本。接受未确认候选进入下一轮修复由模型显式选择父版本。
+
+候选 Python 在无网络的单卡编译容器中生成 gfx936 设备对象、参数映射、启动序列和临时张量描述。评分容器使用独立进程和工程参考实现，只运行设备对象，经完整调用计时后发布证据。当前后端支持指针参数、静态启动维度、连续张量及显式临时分配。完整调用包含 Python/ctypes HIP 启动开销，和历史 TileLang 调用采用不同执行路径。比较时在同一后端重跑两端。运行轨迹位于 `results/source_optimization/campaigns/<任务ID>/campaign.json`。

@@ -26,6 +26,12 @@ class ToolServer:
                 {'name':'source_session','description':'Read a source proposal, validation status, and operation receipts.',
                  'inputSchema':{'type':'object','properties':{'session_id':{'type':'string'}},
                                 'required':['session_id'],'additionalProperties':False}},
+                {'name':'source_campaign','description':'Start, inspect or resume a bounded source optimization campaign.',
+                 'inputSchema':{'type':'object','properties':{'operation':{'enum':['start','show','resume']},
+                    'id':{'type':'string'},'baseline':{'type':'string'},'profile':{'type':'string'},
+                    'session':{'type':'string'},'mode':{'enum':['F0','F1','F2','F3']},'limits':{'type':'object'},
+                    'focus':{'type':'string'},'review':{'type':'boolean'}},
+                    'required':['operation','id'],'additionalProperties':False}},
                 {'name':'run_search','description':'Run one bounded reviewed-candidate search using the same CLI evaluator. One execution per server session.',
                  'inputSchema':{'type':'object','properties':{'policy':{'enum':['fixed','live']},
                     'feedback':{'enum':['F0','F1','F2','F3']}},'additionalProperties':False}}]}
@@ -46,6 +52,21 @@ class ToolServer:
                 path = directory / filename
                 if path.is_file():
                     value[filename[:-5]] = json.loads(path.read_bytes())
+        elif name=='source_campaign':
+            from agent.source_campaign import start, resume, location, record, summary
+            options = arguments.copy()
+            operation = options.pop("operation",None)
+            task_id = options.pop("id",None)
+            folder = location(task_id)
+            if operation == "start" and not set(options)-{"baseline","profile","session","mode","limits","focus","review"}:
+                start(task_id,**options)
+                value = summary(resume(task_id))
+            elif operation == "show" and not options:
+                value = summary(record(folder/"campaign.json"))
+            elif operation == "resume" and not options:
+                value = summary(resume(task_id))
+            else:
+                raise ValueError("invalid source campaign operation or arguments")
         elif name=='run_search':
             if (set(arguments)-{'policy','feedback'} or arguments.get('policy','fixed') not in ('fixed','live')
                     or arguments.get('feedback','F3') not in ('F0','F1','F2','F3')):

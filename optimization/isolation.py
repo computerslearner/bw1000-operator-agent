@@ -21,7 +21,7 @@ exec python -m runner.evaluate "$@"
 """
 
 
-def container_command(work, candidate, spec, run_id, plan):
+def container_base(work):
     uid, gid = os.getuid(), os.getgid()
     if uid == 0:
         raise RuntimeError("start the HCU check from the project account")
@@ -49,6 +49,11 @@ def container_command(work, candidate, spec, run_id, plan):
     for path in map(Path, ("/usr", "/lib64", "/lib/x86_64-linux-gnu", "/opt/dtk", "/opt/hyhal")):
         bind(path.resolve(), path)
     bind(passwd, "/etc/passwd")
+    return command, bind
+
+
+def container_command(work, candidate, spec, run_id, plan):
+    command, bind = container_base(work)
     for name in ("runner", "tasks", "kernels", "optimization", "env", "schemas", "runtime", ".venv",
                  "third_party"):
         path = ROOT / name

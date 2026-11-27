@@ -5,14 +5,13 @@ import hashlib
 import json
 import sys
 import time
-import uuid
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from runner.observation import (check_observed_call, evaluation_report, observation_task,
                                 saved_inputs, snapshot_source, verify_runtime)
-from runner.contract import ROOT, hash_files, positive_integer
+from runner.contract import ROOT, hash_files, positive_integer, report_run_id
 from runner.environment import child_environment, device_snapshot
 from runner.process import run_command
 
@@ -93,12 +92,12 @@ def trace_calls(function,repeats,control,label,*,synchronize,clock_ns=time.perf_
             "meaning":"diagnostic window under profiler instrumentation, not a performance sample"}
 
 
-def capture(baseline_path,shape_id,implementation,*,repeats=20):
+def capture(baseline_path,shape_id,implementation,*,repeats=20,run_id=None,timeout_seconds=240,pass_fds=()):
     baseline_path, baseline, baseline_sha256 = evaluation_report(baseline_path)
     record = validate_selection(baseline, shape_id, implementation, repeats)
     task, _ = observation_task(baseline)
     now=datetime.now(ZoneInfo("Asia/Shanghai"))
-    run_id=now.strftime("%Y%m%d_%H%M%S_%f")+"_"+uuid.uuid4().hex[:6]
+    run_id=report_run_id(run_id)
     directory=ROOT/"reports/profiles"/run_id
     directory.mkdir(parents=True)
     temporary=directory/"temp"
@@ -120,7 +119,7 @@ def capture(baseline_path,shape_id,implementation,*,repeats=20):
                 "bandwidth":None,"occupancy":None,"compute_memory_time_split":None,
                 "reason":"this invocation collects API/activity trace, not hardware counters"}}
     save(directory/"metadata.json",metadata)
-    process=run_command(command,directory/"capture.log",timeout_seconds=240,
+    process=run_command(command,directory/"capture.log",timeout_seconds=timeout_seconds,pass_fds=pass_fds,
                         output_limit_bytes=8*1024*1024,env=child_environment())
     worker_path=directory/"worker_result.json"
     worker=json.loads(worker_path.read_text()) if worker_path.exists() else {"status":"missing_worker_report"}
@@ -352,6 +351,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--analyze",help="normalize an existing capture without running GPU work")
     parser.add_argument("--baseline-report")
+    parser.add_argument("--run-id",help=argparse.SUPPRESS)
     parser.add_argument("--shape-id")
     parser.add_argument("--implementation",choices=("reference","candidate"))
     parser.add_argument("--repeats",type=int,default=20)
@@ -366,7 +366,7 @@ def main():
     if not all((args.baseline_report,args.shape_id,args.implementation)):
         parser.error("baseline-report, shape-id and implementation are required")
     try:
-        data,path=capture(args.baseline_report,args.shape_id,args.implementation,repeats=args.repeats)
+        data,path=capture(args.baseline_report,args.shape_id,args.implementation,repeats=args.repeats,run_id=args.run_id)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps({"status":data["status"],"profile":str(path)},ensure_ascii=False))

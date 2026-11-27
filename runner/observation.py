@@ -66,6 +66,9 @@ def observation_task(report, *, full=False):
 
 def snapshot_source(report_path, report, destination):
     from runner.compiler import evaluation_source
+    from runner.device_package import PACKAGES
+    if report.get("execution_backend") == "isolated-device" and not PACKAGES.is_dir():
+        raise ValueError("device-only evaluation requires the isolated scoring backend")
 
     if report.get("source_candidate_id") is None:
         source, _ = evaluation_source({**report, "source": str(report_path.parent / "candidate.py")},

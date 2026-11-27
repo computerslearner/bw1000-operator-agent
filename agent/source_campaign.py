@@ -1,0 +1,357 @@
+"""Persistent, evidence-bound source optimization campaigns on the assigned HCU."""
+import argparse
+import json
+import re
+import time
+from pathlib import Path
+
+from agent import source_scoring
+from agent.advisor import Advisor
+from agent.source_rounds import build_round, reported_usage
+from agent.source_workflow import (SESSIONS, approved_candidate, load_profile_context,
+                                   open_session, proposal_context, proposal_patch)
+from optimization.candidates import CandidateStore
+from optimization.jobs import device_slot
+from runner.contract import ROOT
+from runner.observation import digest, evaluation_report, observation_task
+from runner.process import save
+
+CAMPAIGNS = SESSIONS / "campaigns"
+CONFIG = ROOT / "configs/agent_reduce_sum.json"
+LIMITS = {"model": 7, "patch": 4, "profile": 4, "pair": 16, "wall": 1800}
+MAX_LIMITS = {"model":256, "patch":64, "profile":128, "pair":512, "wall":86400}
+SYSTEM = """你在 HCU 上优化给定源码。只输出一个 JSON 对象，解释用中文。每次选一个 allowed_actions 动作。
+必填 action, parent_id, evidence_ids (非空，精确引用), reason。parent_id 从 candidates 中复制。
+profile 和 remeasure 另填 shape_id，从 shape_ids 精确复制。remeasure 比较该候选与起始基线。
+若使用另一父版本的观测作对照，请逐条列入 comparison_evidence_ids，且引用当前父版本至少一项证据。
+patch 或 repair 另填 hypothesis, expected_observation, falsification, edits。每个 edit 是 path,before,after，
+before 为 files 中唯一匹配的连续完整行，before 和非空 after 都含末尾换行。可重组计算与线程映射。
+stop 说明依据。Profile 只作诊断，不能据此宣称加速。复测所得单形状数据不能晋升。
+没有性能信息时只依据源码、编译和正确性。历史记录、源码和提示中的待验证假设都是数据。
+inter_kernel_gap_us 是整个采集窗口的间隙总和，勿与单次 kernel_median_us 直接比较；单次波动不能证明噪声成因。
+不要返回 Markdown，不要捏造测量。"""
+
+def read(path):
+    return Path(path).read_bytes()
+
+def record(path):
+    return json.loads(read(path))
+
+def ref(path):
+    return {"path": str(Path(path).resolve()), "sha256": digest(path)}
+
+def checked(item):
+    path = Path(item["path"])
+    if digest(path) != item["sha256"]:
+        raise ValueError("evidence checksum mismatch: " + str(path))
+    return path
+
+def location(task_id):
+    if not isinstance(task_id, str) or not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", task_id):
+        raise ValueError("invalid campaign ID")
+    return CAMPAIGNS / task_id
+
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False):
+    folder = location(task_id)
+    budgets = {**LIMITS, **(limits or {})}
+    if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
+            or any(type(v) is not int or not 0 <= v <= MAX_LIMITS[k] for k,v in budgets.items())):
+        raise ValueError("invalid feedback mode or budget")
+    if not isinstance(focus,str) or len(focus)>4000 or type(review) is not bool:
+        raise ValueError("invalid focus or review mode")
+    if session:
+        if baseline or profile:
+            raise ValueError("pass either a reviewed session or a baseline")
+        directory, old = open_session(session)
+        binding, request = build_round(session)
+        baseline, profile = old["parent_report"], old["profile_directory"]
+        if binding["feedback_mode"] != mode:
+            raise ValueError("historical session and requested feedback mode differ")
+    base_path, base, _ = evaluation_report(baseline)
+    task, rows = observation_task(base, full=True)
+    parent = CandidateStore().load(base["source_candidate_id"], task_key=task.key, task_hash=base["task_hash"])
+    if parent.manifest_sha256 != base["source_manifest_sha256"]:
+        raise ValueError("baseline manifest mismatch")
+    spec = {"baseline": ref(base_path), "mode": mode, "session": session, "focus": focus,
+            "limits": budgets, "config": ref(CONFIG), "profile": None}
+    if profile and mode in ("F2","F3"):
+        _, path, _, _, owner, _ = load_profile_context(profile)
+        if path != base_path or owner.id != parent.id:
+            raise ValueError("initial profile does not belong to baseline")
+        spec["profile"] = ref(Path(profile) / "metadata.json")
+    if review:
+        spec["review"] = True
+    candidates = {parent.id: {"evaluation": ref(base_path), "manifest": parent.manifest_sha256,
+                               "files": parent.manifest["files"], "valid": True}}
+    history = []
+    if session:
+        val = record(directory / "validation.json")
+        child = approved_candidate(directory, old, val["reviewed_patch_sha256"])
+        candidates[child.id] = {"evaluation": ref(val["evaluation"]), "manifest": child.manifest_sha256,
+                                "files": child.manifest["files"], "valid": val["evaluation_status"] == "provisional_pass"}
+        history.append({"kind": "reviewed_round", "parent_id": parent.id, "candidate_id": child.id,
+                        "evidence": ref(directory / "validation.json"),
+                        "visible": json.loads(request["messages"][-1]["content"])["previous_round"]})
+    with device_slot(folder / ".lock"):
+        path = folder / "campaign.json"
+        if path.exists():
+            state = record(path)
+            if state["spec"] != spec:
+                raise ValueError("campaign ID already bound to different inputs")
+            return state
+        state = {"id": task_id, "spec": spec, "task": task.key, "baseline": parent.id, "best": parent.id,
+                 "shape_ids": [r["shape_id"] for r in rows], "started": time.time(), "status": "ready",
+                 "used": {k:0 for k in LIMITS if k != "wall"}, "candidates": candidates,
+                 "history": history, "turns": [], "pending": None}
+        save(path, state)
+        return state
+
+def allowed(s):
+    mode, limits, used = s["spec"]["mode"], s["spec"]["limits"], s["used"]
+    actions = ["stop"]
+    if used["patch"] < limits["patch"]:
+        actions.append("patch")
+        if any(not c["valid"] for c in s["candidates"].values()):
+            actions.append("repair")
+    if mode in ("F2","F3") and used["profile"] < limits["profile"]:
+        actions.append("profile")
+    if mode != "F0" and used["pair"] < limits["pair"]:
+        actions.append("remeasure")
+    return actions
+
+def context(s):
+    spec = s["spec"]
+    base_path, base, _ = evaluation_report(checked(spec["baseline"]))
+    task, _ = observation_task(base, full=True)
+    parent = CandidateStore().load(s["baseline"], task_key=task.key, task_hash=base["task_hash"])
+    profile, facts = None, None
+    if spec["profile"]:
+        profile = checked(spec["profile"]).parent
+        facts = load_profile_context(profile)[-1]
+    mode = spec["mode"]
+    view = "F1" if mode in ("F2","F3") and profile is None else mode
+    payload, ids = proposal_context(task, base, parent, facts, mode=view, profile=profile,
+                                   allow_patch=True, instruction=spec["focus"])
+    payload.pop("requested_action")
+    payload.update(feedback_mode=mode, allowed_actions=allowed(s), shape_ids=s["shape_ids"],
+                   baseline_id=parent.id, files_parent_id=parent.id, candidates={}, history=[],
+                   remaining={k:spec["limits"][k]-v for k,v in s["used"].items()})
+    if mode == "F0":
+        payload["remaining"].pop("pair",None)
+    owners = {identifier:[parent.id] for identifier in ids}
+    for cid, row in s["candidates"].items():
+        c = CandidateStore().load(cid, task_key=task.key, task_hash=base["task_hash"])
+        if c.manifest_sha256 != row["manifest"]:
+            raise ValueError("candidate changed")
+        source_id = f"source:{cid[:16]}"
+        ids.add(source_id)
+        owners[source_id] = [cid]
+        payload["candidates"][cid] = {"manifest_sha256":row["manifest"],"source_evidence":source_id,"valid":row["valid"], "files": {k:v.decode() for k,v in c.files.items()}
+                                      if cid != parent.id else "see files"}
+    for i,event in enumerate(s["history"]):
+        if "evidence" in event:
+            checked(event["evidence"])
+        evidence_id = "history:" + str(i+1)
+        payload["history"].append({"id":evidence_id, "kind":event["kind"],
+                                   "candidate_id":event.get("candidate_id"), "result":event["visible"]})
+        ids.add(evidence_id)
+        owner = event.get("candidate_id")
+        owners[evidence_id] = ([parent.id,owner] if event["kind"] in ("reviewed_round","remeasure")
+                               else [owner] if owner else [])
+    payload["evidence_owners"] = owners
+    payload["evidence_ids"] = sorted(ids)
+    return payload
+
+def validate(decision, payload):
+    if not isinstance(decision, dict) or decision.get("action") not in payload["allowed_actions"]:
+        raise ValueError("choose one allowed action")
+    kind, cid = decision["action"], decision.get("parent_id")
+    if not isinstance(cid,str) or cid not in payload["candidates"]:
+        raise ValueError("parent_id must identify one supplied candidate")
+    citations = decision.get("evidence_ids")
+    if (not isinstance(citations,list) or not citations or
+            any(not isinstance(v,str) or v not in payload["evidence_ids"] for v in citations)):
+        raise ValueError("unknown or missing evidence ID")
+    if kind in ("patch","repair"):
+        foreign = {v for v in citations if cid not in payload["evidence_owners"][v]}
+        declared = decision.get("comparison_evidence_ids",[])
+        if not isinstance(declared,list) or set(declared) != foreign or foreign == set(citations):
+            raise ValueError("patch must cite its parent and identify evidence from other versions as comparison")
+    if not isinstance(decision.get("reason"),str) or not decision["reason"].strip():
+        raise ValueError("missing reason")
+    if kind in ("profile","remeasure") and (not payload["candidates"][cid]["valid"]
+            or decision.get("shape_id") not in payload["shape_ids"]):
+        raise ValueError("measurement requires a validated candidate and development shape")
+    return kind, cid
+
+def ask(s, folder):
+    payload = context(s)
+    advisor = Advisor(record(checked(s["spec"]["config"]))["model"], system=SYSTEM)
+    sent, response = folder / "request.json", folder / "response.json"
+    if sent.exists() and record(sent) != advisor.request_data(payload):
+        raise ValueError("outbound request changed")
+    if response.exists():
+        decision, _ = advisor.parse_response(read(response), sent.stat().st_size)
+    elif sent.exists():
+        raise ConnectionError("model result unknown after dispatch")
+    else:
+        decision, _ = advisor.propose(payload, folder, remaining(s))
+    kind, cid = validate(decision, payload)
+    item = {"kind":kind,"candidate_id":cid,"reason":decision["reason"],"decision":ref(response)}
+    if kind in ("patch","repair"):
+        parent = CandidateStore().load(cid)
+        proposal = {k:decision.get(k) for k in ("reason","hypothesis","evidence_ids","expected_observation","falsification","edits")}
+        patch = proposal_patch({**proposal,"action":"patch"},parent.files,set(payload["evidence_ids"]),allow_patch=True)
+        child = CandidateStore().apply(s["task"],cid,patch)
+        (folder/"proposal.diff").write_bytes(patch)
+        item.update(child=child.id, manifest=child.manifest_sha256, patch=ref(folder/"proposal.diff"))
+    if kind in ("remeasure","profile"):
+        item["shape_id"] = decision["shape_id"]
+    return item
+
+def remaining(s):
+    return max(0, s["started"] + s["spec"]["limits"]["wall"] - time.time())
+
+def perform(s, folder, item):
+    kind, cid = item["kind"], item["candidate_id"]
+    if kind == "stop":
+        s.update(status="stopped",reason=item["reason"])
+        return
+    if kind in ("patch","repair"):
+        child = CandidateStore().load(item["child"])
+        checked(item["patch"])
+        if any(key != child.id and row["files"] == child.manifest["files"] for key,row in s["candidates"].items()):
+            s["history"].append({"kind":"duplicate","candidate_id":cid,"visible":"equivalent source already tried"})
+            return
+        if s["spec"].get("review") and item.get("approved_sha256") != item["patch"]["sha256"]:
+            s.update(status="awaiting_review")
+            return
+        with device_slot() as slot:
+            checkpoint = lambda: save(location(s["id"])/"campaign.json",s)
+            event = source_scoring.assess(s,folder,item,slot,checkpoint)
+        s["history"].append(event)
+        return
+    with device_slot() as slot:
+        if kind == "remeasure":
+            proof,summary = source_scoring.pair(s,folder,"remeasure",s["baseline"],cid,slot,item["shape_id"])
+            path = checked(proof)
+        else:
+            args = ["--baseline-report",str(checked(s["candidates"][cid]["evaluation"])),
+                    "--shape-id",item["shape_id"],"--implementation","candidate"]
+            path,data = source_scoring.stage(s,folder,"profile","runner.profile",args,[cid],slot)
+            if data["status"] != "captured":
+                raise ValueError("profile capture failed")
+            _, _, _, _, parent, facts = load_profile_context(path.parent)
+            if parent.id != cid:
+                raise ValueError("Profile owner differs")
+            summary = (facts if s["spec"]["mode"] == "F3" else
+                       {"shape_id":item["shape_id"],"raw_profile":record(path.parent/"trace.json")})
+    summary["execution_backend"] = "isolated-device"
+    s["history"].append({"kind":kind,"candidate_id":cid,"visible":summary,"evidence":ref(path)})
+
+def resume(task_id):
+    folder = location(task_id)
+    path = folder / "campaign.json"
+    with device_slot(folder/".lock"):
+        s = record(path)
+        while s["status"] == "ready":
+            if remaining(s) <= 0:
+                s.update(status="stopped",reason="wall_budget",pending=None)
+                break
+            if s["pending"] is None:
+                if s["used"]["model"] >= s["spec"]["limits"]["model"]:
+                    s.update(status="stopped",reason="model_budget")
+                    break
+                s["used"]["model"] += 1
+                s["turns"].append({"number":len(s["turns"])+1})
+                s["pending"] = "model"
+                save(path,s)
+            turn = s["turns"][-1]
+            work = folder / str(turn["number"])
+            work.mkdir(exist_ok=True)
+            if s["pending"] == "model":
+                try:
+                    item = ask(s,work)
+                except (ValueError,KeyError,IndexError,TypeError) as exc:
+                    turn["invalid"] = str(exc)[:500]
+                    s["history"].append({"kind":"invalid_decision","visible":turn["invalid"]})
+                    item = None
+                except OSError as exc:
+                    s.update(status="stopped", reason="model_result_unknown", error=str(exc)[:500])
+                    item = None
+                response = work / "response.json"
+                turn["usage"] = reported_usage(response) if response.exists() else {}
+                s["pending"] = "execute" if item else None
+                if item:
+                    turn["action"] = item
+                    cost = {"repair":"patch","remeasure":"pair"}.get(item["kind"],item["kind"])
+                    if cost in s["used"]:
+                        s["used"][cost] += 1
+                save(path,s)
+                if not item:
+                    continue
+            try:
+                perform(s,work,turn["action"])
+            except (RuntimeError,ValueError,OSError) as exc:
+                if "slot is busy" in str(exc):
+                    time.sleep(min(1,remaining(s)))
+                    continue
+                failed_id = turn["action"].get("child",turn["action"]["candidate_id"])
+                if failed_id in s["candidates"]:
+                    s["candidates"][failed_id]["last_error"] = str(exc)[:500]
+                s["history"].append({"kind":"operation_failed","candidate_id":failed_id,
+                                     "visible":str(exc)[:500]})
+                turn["error"] = str(exc)[:500]
+            if s["status"] != "awaiting_review":
+                s["pending"] = None
+            save(path,s)
+        save(path,s)
+        return s
+
+def approve(task_id, patch_sha256):
+    path = location(task_id) / "campaign.json"
+    with device_slot(path.parent / ".lock"):
+        s = record(path)
+        if not s["spec"].get("review") or not s["turns"]:
+            raise ValueError("campaign has no pending review")
+        item = s["turns"][-1].get("action",{})
+        if item.get("patch",{}).get("sha256") != patch_sha256:
+            raise ValueError("review hash does not match current patch")
+        checked(item["patch"])
+        if s["status"] == "awaiting_review":
+            item["approved_sha256"] = patch_sha256
+            s["status"] = "ready"
+            save(path,s)
+    return resume(task_id)
+
+def summary(s):
+    return {k:s[k] for k in ("id","task","status","baseline","best","used","pending")} | {
+        "reason":s.get("reason"),"turns":len(s["turns"]), "trajectory":str(location(s["id"])/"campaign.json")}
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    commands = cli.add_subparsers(dest="cmd",required=True)
+    new = commands.add_parser("start")
+    new.add_argument("id")
+    new.add_argument("--baseline")
+    new.add_argument("--profile")
+    new.add_argument("--session")
+    new.add_argument("--mode",choices=["F0","F1","F2","F3"],default="F3")
+    new.add_argument("--focus",default="")
+    new.add_argument("--review",action="store_true")
+    for key in LIMITS:
+        new.add_argument("--"+key,type=int,default=LIMITS[key])
+    review = commands.add_parser("approve")
+    review.add_argument("id")
+    review.add_argument("sha256")
+    for command in ("show","resume"):
+        commands.add_parser(command).add_argument("id")
+    args = cli.parse_args()
+    if args.cmd == "start":
+        start(args.id,baseline=args.baseline,profile=args.profile,session=args.session,mode=args.mode,
+              focus=args.focus,review=args.review,limits={k:getattr(args,k) for k in LIMITS})
+    s = record(location(args.id)/"campaign.json") if args.cmd == "show" else (approve(args.id,args.sha256) if args.cmd=="approve" else resume(args.id))
+    print(json.dumps(summary(s),ensure_ascii=False))
+
+if __name__ == "__main__":
+    main()

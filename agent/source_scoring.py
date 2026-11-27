@@ -1,0 +1,136 @@
+"""Budgeted device-only evaluation, noise calibration and independent confirmation."""
+import json
+import time
+from pathlib import Path
+
+from agent.backend import comparison_summary
+from optimization.candidates import CandidateStore
+from optimization.device_worker import compile_package, score
+from optimization.jobs import run_stage
+from runner.contract import ROOT, report_run_id
+from runner.observation import digest
+from runner.process import save
+
+def receipt(path):
+    return {"path":str(path),"sha256":digest(path)}
+
+def bound(item):
+    path = Path(item["path"])
+    if digest(path) != item["sha256"]:
+        raise ValueError("bound report changed")
+    return path
+
+def stage(state, work, label, module, args, ids, slot):
+    baseline = json.loads(bound(state["spec"]["baseline"]).read_bytes())
+    deadline = state["started"]+state["spec"]["limits"]["wall"]
+    def seconds():
+        left = min(240, deadline-time.time())
+        if left <= 0:
+            raise TimeoutError("campaign wall budget exhausted")
+        return left
+    def invoke(folder,*unused,run_id):
+        packages = [compile_package(folder/("compile-"+cid),CandidateStore().load(cid),baseline,seconds(),slot)
+                    for cid in dict.fromkeys(ids)]
+        path, result = score(folder/"score",module,args,run_id,packages,baseline,seconds(),slot)
+        return published(path, result)
+    def published(path, result):
+        if module == "runner.profile" and result["status"] == "captured" and result["analysis"]["status"] != "analyzed":
+            from runner.profile import analyze_profile
+            analyze_profile(path.parent)
+            result = json.loads(path.read_bytes())
+        return path,result
+    def recover(run_id):
+        kind,name = {"runner.evaluate":("evaluations","report.json"),"runner.compare":("comparisons","report.json"),
+                     "runner.profile":("profiles","metadata.json")}[module]
+        path = ROOT/"reports"/kind/report_run_id(run_id)/name
+        if path.exists():
+            result = json.loads(path.read_bytes())
+            if result.get("execution_backend") != "isolated-device" or set(result["device_packages"]) != set(ids):
+                raise ValueError("report does not match reserved device packages")
+            return published(path,result)
+        return None
+    return run_stage(work,label,[module,*args,*ids],invoke,maximum_attempts=1,recover=recover)
+
+def pair(s, work, label, base, child, slot, shape=None):
+    paths = [bound(s["candidates"][cid]["evaluation"]) for cid in (base,child)]
+    args = ["--experiment","source-bundle","--baseline-report",str(paths[0]),"--candidate-report",str(paths[1])]
+    if shape is not None:
+        args += ["--shape-id",shape]
+    path,report = stage(s,work,label,"runner.compare",args,[base,child],slot)
+    if report["status"] != "diagnostic_measured":
+        raise ValueError("device pair failed: "+report["status"])
+    if shape is not None:
+        report = {**report,"full_shape_ids":[shape]}
+    return receipt(path),comparison_summary(report)
+
+def noise_gate(control, protocol):
+    noise = max(max(row["speedup"],1/row["speedup"])-1 for row in control["shapes"].values())
+    return {"stable":max(noise,control["max_relative_iqr"]) <= protocol["max_relative_iqr"],
+            "noise":noise,"min_gain":max(protocol["min_gain_floor"],3*noise)}
+
+def qualifies(row, calibration, protocol):
+    return (calibration["stable"] and row["geomean_speedup"] >= 1+calibration["min_gain"]
+            and row["worst_time_regression"] <= protocol["max_shape_regression"]
+            and row["max_relative_iqr"] <= protocol["max_relative_iqr"])
+
+def assess(s,work,item,slot,checkpoint):
+    cid = item["child"]
+    child = CandidateStore().load(cid)
+    if child.manifest_sha256 != item["manifest"] or child.manifest["parent_id"] != item["candidate_id"]:
+        raise ValueError("child/parent binding changed")
+    baseline = json.loads(bound(s["spec"]["baseline"]).read_bytes())
+    data = s["candidates"].setdefault(cid,{"manifest":child.manifest_sha256,"files":child.manifest["files"],
+                                           "valid":False})
+    args = ["--task",s["task"],"--scope","all","--candidate-id",cid]
+    for k,v in baseline["plan"].items():
+        args += ["--"+k,str(v)]
+    path, report = stage(s,work,"evaluation","runner.evaluate",args,[cid],slot)
+    data.update(evaluation=receipt(path),valid=report["status"]=="provisional_pass")
+    visible = {"compile":report["compile"]["status"],"correctness":report["correctness"]["status"]}
+    event = {"kind":"patch_result","candidate_id":cid,"visible":visible,"evidence":receipt(path)}
+    if not data["valid"]:
+        return event
+    protocol = json.loads(bound(s["spec"]["config"]).read_bytes())["protocol"]
+    def measure(label,other,trial):
+        records = item.setdefault("pair_operations",{})
+        if label not in records:
+            if s["used"]["pair"] >= s["spec"]["limits"]["pair"]:
+                return None
+            records[label] = {}
+            s["used"]["pair"] += 1
+            checkpoint()
+        proof, result = pair(s,work,label,other,trial,slot)
+        records[label] = proof
+        return result
+    base = s["baseline"]
+    if "calibration" not in s:
+        control = measure("self-control",base,base)
+        if control is None:
+            data["outcome"] = "pending_calibration"
+            return event
+        s["calibration"] = noise_gate(control,protocol) | {"evidence":item["pair_operations"]["self-control"]}
+        checkpoint()
+    comparison = measure("screen",base,cid)
+    if comparison is None:
+        data["outcome"] = "unmeasured"
+        return event
+    if s["spec"]["mode"] != "F0":
+        visible["paired_timing"] = comparison
+    data["outcome"] = "keep_baseline"
+    if not qualifies(comparison,s["calibration"],protocol):
+        return event
+    for i in range(max(2,protocol["confirmation_runs"])):
+        check = measure(f"confirm-{i+1}",base,cid)
+        if check is None:
+            data["outcome"] = "pending_confirmation"
+            return event
+        if not qualifies(check,s["calibration"],protocol):
+            return event
+    if s["best"] != base:
+        check = measure("incumbent",s["best"],cid)
+        if check is None or not qualifies(check,s["calibration"],protocol):
+            data["outcome"] = "retain_incumbent"
+            return event
+    s["best"] = cid
+    data["outcome"] = "confirmed"
+    return event

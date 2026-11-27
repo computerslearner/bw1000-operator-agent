@@ -44,14 +44,20 @@ class Advisor:
         directory=Path(directory)
         body=json.dumps(self.request_data(payload),ensure_ascii=False,allow_nan=False).encode()
         if len(body)>1024*1024: raise ValueError('model context exceeds registered 1 MiB input limit')
-        (directory/'request.json').write_bytes(body)
+        request_path = directory/'request.json'
+        temporary = request_path.with_suffix('.tmp')
+        temporary.write_bytes(body)
+        temporary.replace(request_path)
         headers={'Content-Type':'application/json'}
         if os.environ.get('HLK_MODEL_API_KEY'):
             headers['Authorization']='Bearer '+os.environ['HLK_MODEL_API_KEY']
         request=urllib.request.Request(self.config['base_url'].rstrip('/')+'/chat/completions',data=body,headers=headers)
         with urllib.request.urlopen(request,timeout=min(seconds,self.config['timeout_seconds'])) as response:
             raw=response.read(2*1024*1024+1)
-        (directory/'response.json').write_bytes(raw)
+        response_path = directory/'response.json'
+        temporary = response_path.with_suffix('.tmp')
+        temporary.write_bytes(raw)
+        temporary.replace(response_path)
         return self.parse_response(raw, len(body))
 
     def parse_response(self, raw, request_bytes):
