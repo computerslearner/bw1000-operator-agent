@@ -353,3 +353,18 @@ python -m runner.evaluate --task op02_f32_weekly_v2 --scope all
 执行worker前先核对任务身份、开发scope和契约哈希，未知任务明确拒绝。原weekly_op01/weekly_op02接口和历史首题入口继续通过注册适配执行。后续新增算子将逐步扩展调用及输出适配，源码补丁管理为下一工程步骤。
 
 本次103项CPU测试通过。指定HCU上OP01的19项、OP02的20项检查均通过，各8形状正常采样2640行；历史首题24项回归通过。两项漏尾fixture均为numeric_fail且timing=not_run。报告分别位于reports/evaluations/20261127_181648_698365_3927a4、20261127_181746_442600_acc7ab、20261127_181820_647564_a1b0b1、20261127_181848_922340_1672e2、20261127_181858_796635_0d5a5b。OP01/OP02容差状态仍为provisional，测量身份为开发验证。实现提交ac9456d。
+
+## 多算子优化平台第 2 步 · 源码候选与补丁
+
+以下命令沿用已激活的 HCU 工程环境。登记入口文件时，可用多个 --include 指定同一源码根下的辅助文件。候选里的 Python 文件使用相对导入加载包内模块。
+
+```bash
+python -m optimization.candidates register --task op02_f32_weekly_v2 --source-root kernels/hcu --entry reduce_sum_fp32.py
+python -m optimization.candidates apply --task op02_f32_weekly_v2 --parent "$PARENT_ID" --patch "$PATCH_PATH"
+python -m optimization.candidates show "$CANDIDATE_ID"
+python -m runner.evaluate --task op02_f32_weekly_v2 --scope all --candidate-id "$CANDIDATE_ID"
+```
+
+PARENT_ID 和 CANDIDATE_ID 取自对应命令返回的 candidate_id，PATCH_PATH 指向已审阅的文本补丁。补丁路径以源码根目录为基准。候选 ID 绑定任务、契约、入口、文件哈希、父版本与补丁哈希。登记在 results/source_candidates 下，评测复制完整候选到当次报告的 source_bundle 目录。worker 核对清单、任务和所有文件后编译。原有 --candidate 路径仍适用于单文件评测。
+
+实现提交 c604553。109 项软件测试通过。OP01 单文件补丁 `20261127_185021_024265_c90cd6` 和 OP02 双文件补丁 `20261127_185052_526889_2a549e` 各完成 8 形状正常计时，分别通过 19 项、20 项检查。父版本回归及历史首题也已通过。OP01/OP02 数值状态为 provisional。多文件源码包的统一配对和 Profile 采集在方案第 3 步接入。
