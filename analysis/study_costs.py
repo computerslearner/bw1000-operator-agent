@@ -224,9 +224,44 @@ def feedback_costs(folder):
     }
 
 
+def generation_costs(folder):
+    path = folder / "generation_matrix.json"
+    if not path.exists():
+        return {"groups": [], "known_tokens": 0, "unknown_usage_calls": 0}
+    groups = []
+    for row in record(path)["rows"]:
+        state = verified(row["generation"], row["sha256"])
+        work = Path(row["generation"]).parent
+        if (state["origin"] != "model" or state["task"] != row["task"]
+                or state["model_calls"] != row["model_calls"] or state["status"] != row["status"]):
+            raise ValueError("generation receipt differs from the model matrix")
+        attempts = []
+        for index in range(state["model_calls"]):
+            directory = work if index == 0 else work / f"repair-{index}"
+            sent = directory / "request.json"
+            response = directory / "response.json"
+            result = {"attempt": index + 1, "request_sha256": digest(sent) if sent.exists() else None,
+                      "response_sha256": None, "usage": None}
+            if response.exists():
+                raw = record(response)
+                choice = raw["choices"][0] if raw.get("choices") else {}
+                message = choice.get("message") or {}
+                usage = raw.get("usage") or {}
+                result.update(response_sha256=digest(response), finish_reason=choice.get("finish_reason"),
+                              output_text_chars=len(message.get("content") or ""),
+                              response_model=raw.get("model"), usage=usage if "total_tokens" in usage else None)
+            attempts.append(result)
+        groups.append({"task": state["task"], "status": state["status"], "stage": state["stage"],
+                       "candidate": state.get("candidate"), "last_error": state.get("error"),
+                       "attempts": attempts, "source_evaluation_sha256": state.get("evaluation_sha256")})
+    attempts = [a for group in groups for a in group["attempts"]]
+    return {"groups": groups, "known_tokens": sum(a["usage"]["total_tokens"] for a in attempts if a["usage"]),
+            "unknown_usage_calls": sum(a["usage"] is None for a in attempts)}
+
+
 def summarize_costs(folder):
     result = {"protocol_sha256": digest(folder / "protocol.json"),
-              "search": search_costs(folder), "feedback": feedback_costs(folder)}
+              "search": search_costs(folder), "feedback": feedback_costs(folder), "generation": generation_costs(folder)}
     save(folder / "cost_analysis.json", result)
     return result
 
