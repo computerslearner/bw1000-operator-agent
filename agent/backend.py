@@ -132,6 +132,9 @@ class ReduceSumBackend:
             'self_control':result,'observed_max_relative_side_difference':noise,
             'min_gain':max(protocol['min_gain_floor'],3*noise),
             'max_relative_iqr':protocol['max_relative_iqr'],
+            'baseline_timing':{key:{'median_us':value['reference']['median_us'],
+                'relative_iqr':value['reference']['relative_iqr'],'scope':'fresh_process_normal_self_control',
+                'source_report':result['report'],'samples':15} for key,value in result['shapes'].items()},
             'meaning':'development noise guard from this run; not a frozen platform threshold'}
         return self.calibration
 

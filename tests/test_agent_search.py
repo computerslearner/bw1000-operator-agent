@@ -108,5 +108,40 @@ class SearchTests(unittest.TestCase):
         self.assertIn('buffer',[x['to'] for x in state['strategy_switches']])
         self.assertLessEqual(len(backend.profiled),2)
 
+    def test_three_slow_candidates_switch_strategy_without_promoting_them(self):
+        baseline,p256,buffer=self.config['candidates']
+        variants=[{**p256,'id':'p'+str(t),'plan':{'block':256,'threads':t}} for t in (64,512)]
+        self.config['candidates']=[baseline,p256,*variants,buffer]
+        self.config['budgets']['new_candidates']=4
+        class SlowBackend(FakeBackend):
+            def evaluate(self,candidate,seconds):
+                row=super().evaluate(candidate,seconds)
+                row['timing']['R07']['median_us']=10 if candidate['id']=='base' else 12
+                return row
+        state=self.execute(SlowBackend())
+        self.assertEqual(state['strategy_switches'][0]['to'],'buffer')
+        self.assertEqual(state['best_valid'],'base')
+        self.assertEqual(state['cost']['new_candidate_attempts'],4)
+
+    def test_unstable_initial_baseline_can_only_be_refreshed_by_a_stable_new_control(self):
+        class RefreshBackend(FakeBackend):
+            def evaluate(self,candidate,seconds):
+                row=super().evaluate(candidate,seconds)
+                if candidate['id']=='base': row['timing']['R07']['relative_iqr']=.3
+                return row
+            def calibrate(self,row,seconds):
+                return {'status':'calibrated','min_gain':.03,'max_relative_iqr':.1,
+                        'baseline_timing':{'R07':{'median_us':10.,'relative_iqr':.01}}}
+        state=self.execute(RefreshBackend())
+        self.assertEqual(state['best_valid'],'base')
+        self.assertEqual(state['history'][0]['initial_timing']['R07']['relative_iqr'],.3)
+
+    def test_unstable_self_control_stops_before_any_model_or_candidate(self):
+        class UnstableBackend(FakeBackend):
+            def calibrate(self,row,seconds): return {'status':'unstable'}
+        state=self.execute(UnstableBackend())
+        self.assertEqual(state['stop_reason'],'baseline_failed_or_unstable')
+        self.assertEqual(state['cost']['new_candidate_attempts'],0)
+
 
 if __name__=='__main__': unittest.main()

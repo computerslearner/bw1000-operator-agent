@@ -136,22 +136,36 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
     persist()
     try:
         baseline=evaluate(registry.baseline)
-        if metric(baseline,protocol['max_relative_iqr']) is None:
+        if not baseline.get('correct') or not baseline.get('timing'):
             state['stop_reason']='baseline_failed_or_unstable'
             return state
-        state['best_valid']=registry.baseline
         tick=clock()
         try:
             state['calibration']=backend.calibrate(baseline,min(remaining(),budget['confirmation_seconds']))
         except Exception as exc:
             state['calibration']={'status':'failed','error':repr(exc)}
         state['cost']['calibration_wall_seconds'] += clock()-tick
+        if state['calibration'].get('status')!='calibrated':
+            state['stop_reason']='baseline_failed_or_unstable'
+            return state
+        if state['calibration'].get('baseline_timing'):
+            baseline['initial_timing']=baseline['timing']
+            baseline['timing']=state['calibration']['baseline_timing']
+            baseline['timing_refresh_source']=state['calibration'].get('self_control',{}).get('report')
+        best_metric=metric(baseline,protocol['max_relative_iqr'])
+        if best_metric is None:
+            state['stop_reason']='baseline_failed_or_unstable'
+            return state
+        state['best_valid']=registry.baseline
+        state['best_observed']=registry.baseline
         persist()
         if mode in ('F2','F3'):
             add_profile(baseline,protocol['profile_shape'])
         while remaining()>0:
             available=[key for key in registry.available(state['history'])
                 if attempts[registry.candidates[key]['strategy']] < registry.strategies[registry.candidates[key]['strategy']]['max_attempts']]
+            permitted={strategy,*registry.strategies[strategy]['fallback']}
+            available=[key for key in available if registry.candidates[key]['strategy'] in permitted]
             terminal = ('candidate_budget_exhausted' if state['cost']['new_candidate_attempts'] >= budget['new_candidates']
                         else 'candidate_space_exhausted' if not available else None)
             if mode != 'F0' and stagnation[strategy] >= protocol['stagnation_limit']:
@@ -239,7 +253,7 @@ def run_search(config, registry, backend, *, output_dir, policy='fixed', mode='F
         state['error']=repr(exc); state['stop_reason']='framework_error'
         return state
     finally:
-        state['status']='completed' if state['stop_reason'] not in ('framework_error','baseline_failed_or_unstable') else 'failed'
+        state['status']='completed' if state['stop_reason'] not in ('framework_error','baseline_failed_or_unstable','invalid_model_decision') else 'failed'
         state['outcome']='development_gain_confirmed' if state['best_improved'] else 'target_not_met'
         persist()
 
