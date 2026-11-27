@@ -382,3 +382,26 @@ python -m runner.profile --analyze "$PROFILE_DIRECTORY"
 配对和采集从任务契约取得形状与调用方式，核验保存的输入及源码快照。Profile 解析记录 gated 窗口内重复的 kernel 启动顺序。候选采集输出 `feedback.json`，其中观测可追溯到分析文件、原始轨迹和候选评测报告。API/activity 轨迹中缺失的硬件计数器以空值表示。
 
 `ea603d0` 通过 112 项软件测试。Add+ReLU 和 ReduceSum 各完成 8 形状配对和一次真实 hipprof 采集，两项配对共保存 5,280 行样本。旧 OP02 单文件配对和历史轨迹解析亦通过。
+
+## 多算子优化平台第 4 步至第 8 步 · 开发工程
+
+由已通过评测并采集 Profile 的源码包发起建议会话。`propose` 可返回建议或登记补丁，`show` 查看会话。审阅会话内的 `proposal.diff` 后，用其 SHA-256 验证该补丁。验证会串行占用本项目的 HCU 作业锁。重新执行会复用已记录的评测或配对结果。MCP 的 `source_session` 工具可查询会话与回执。
+
+```bash
+python -m agent.source_workflow propose --profile "$PROFILE_DIR" --patch --feedback F3
+python -m agent.source_workflow show "$SESSION_ID"
+python -m agent.source_workflow validate "$SESSION_ID" --reviewed-sha256 "$REVIEWED_PATCH_SHA"
+python -m agent.source_workflow feedback "$SESSION_ID"
+```
+
+开发清单包含六个独立 FP16 基线及两项融合，每项覆盖八个形状。融合支持保留、重算、写回及分离、部分融合、全融合。生命周期输出是源码层逻辑量。下列入口可以规划预算实验、运行融合搜索、验证新形状与计量连接两项融合的计算片段。
+
+```bash
+python -m runner.evaluate --list-tasks
+python -m optimization.experiment_matrix --task residual_rmsnorm_v1 matmul_bias_silu_v1 --budget 16 32 64 --method random grid static structural calibrated --compare-liveness --plan
+python -m optimization.fusion_search --task residual_rmsnorm_v1 --method calibrated --budget 16
+python -m optimization.shape_selection --search "$SEARCH_REPORT" --shape 17 2003
+python -m optimization.fragment --shape 127 255 129
+```
+
+开发通过依据各任务 provisional 契约。已实测 16 次预算的校准搜索、两组各三种融合结构、两个开发集外形状和四条计算片段路径。正式验收依赖冻结的测试集、设备及测量规则。单卡容器探针在现有 DTK 下枚举到 0 张卡，模型候选的当前实机路径要求源码审阅。
