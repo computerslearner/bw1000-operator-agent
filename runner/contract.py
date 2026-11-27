@@ -69,17 +69,7 @@ def hash_files(paths):
 
 
 def evaluation_task(task_key=TASK_ID, scope="dcu"):
-    if task_key == TASK_ID:
-        rows, policy = load_task()
-        return rows, policy, TASK_DIR, {"task_id": TASK_ID}
-    if task_key == "op01_f32_weekly_v2":
-        from runner.weekly_op01 import load_contract, TASK_DIR as weekly_directory
-        rows, policy = load_contract(scope)
-        return rows, policy, weekly_directory, {"task_id": "OP01", "task_key": task_key,
-            "spec_version": "weekly-v2.0", "numeric_profile": "F32-v1"}
-    if task_key == "op02_f32_weekly_v2":
-        from runner.weekly_op02 import load_contract, TASK_DIR as weekly_directory
-        rows, policy = load_contract(scope)
-        return rows, policy, weekly_directory, {"task_id": "OP02", "task_key": task_key,
-            "spec_version": "weekly-v2.0", "numeric_profile": "F32-v1"}
-    raise ValueError("unregistered evaluation task")
+    from runner.task_registry import get_task_adapter
+    adapter = get_task_adapter(task_key)
+    rows, policy = adapter.load_contract(scope)
+    return rows, policy, adapter.directory, adapter.metadata

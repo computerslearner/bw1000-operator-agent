@@ -23,17 +23,22 @@ def save(path, data):
 
 
 def run(request_path):
+    from runner.contract import TASK_ID
+    from runner.task_registry import get_task_adapter
+    request_path = Path(request_path).resolve()
+    if not request_path.is_relative_to(ROOT / "reports/evaluations"):
+        raise ValueError("worker request must be inside the project report directory")
+    request = json.loads(request_path.read_text())
+    adapter = get_task_adapter(request.get("task_key", TASK_ID))
+    return adapter.run_request(request_path)
+
+
+def run_legacy(request_path):
     request_path = Path(request_path).resolve()
     if not request_path.is_relative_to(ROOT / "reports/evaluations"):
         raise ValueError("worker request must be inside the project report directory")
     directory = request_path.parent
     request = json.loads(request_path.read_text())
-    if request.get("task_key") == "op01_f32_weekly_v2":
-        from runner.weekly_op01 import run_request
-        return run_request(request_path)
-    if request.get("task_key") == "op02_f32_weekly_v2":
-        from runner.weekly_op02 import run_request
-        return run_request(request_path)
     result_path = directory / "worker_result.json"
     result = {"status": "running", "stage": "device", "compile": {"status": "not_run"},
               "correctness": {"status": "not_run"}, "timing": {"status": "not_run"}}

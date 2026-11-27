@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from runner.contract import ROOT, TASK_DIR, TASK_ID, hash_files, load_task, positive_integer, evaluation_task
 from runner.environment import child_environment, device_snapshot
 from runner.process import run_command
+from runner.task_registry import get_task_adapter, registered_task_keys
 
 
 def validate_candidate(source, *, fixture=False):
@@ -28,9 +29,9 @@ def validate_candidate(source, *, fixture=False):
 
 def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False,
                        task_key=TASK_ID, scope="dcu"):
+    adapter = get_task_adapter(task_key)
     if source is None:
-        source = ("kernels/hcu/reduce_sum_fp32.py" if task_key == "op02_f32_weekly_v2"
-                  else "kernels/hcu/add_relu_fp32.py")
+        source = adapter.default_source
     source = validate_candidate(source, fixture=fixture)
     positive_integer(block, "block")
     positive_integer(threads, "threads")
@@ -94,13 +95,18 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", default=None)
-    parser.add_argument("--task", dest="task_key", choices=(TASK_ID, "op01_f32_weekly_v2", "op02_f32_weekly_v2"), default=TASK_ID)
+    parser.add_argument("--list-tasks", action="store_true", help="list executable task contracts")
+    parser.add_argument("--task", dest="task_key", choices=registered_task_keys(), default=TASK_ID)
     parser.add_argument("--scope", choices=("dcu", "all"), default="dcu")
     parser.add_argument("--block", type=int, default=256)
     parser.add_argument("--threads", type=int, default=128)
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--fixture", action="store_true")
     args = parser.parse_args()
+    if args.list_tasks:
+        print(json.dumps([get_task_adapter(key).describe() for key in registered_task_keys()],
+                         ensure_ascii=False, indent=2))
+        return 0
     try:
         report, path = evaluate_candidate(args.candidate, block=args.block, threads=args.threads,
                                           check_only=args.check_only, fixture=args.fixture,
