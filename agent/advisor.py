@@ -27,14 +27,15 @@ purpose=integration时仅验证工程闭环：时延可作待检验线索，不�
 
 
 class Advisor:
-    def __init__(self, config):
+    def __init__(self, config, *, system=SYSTEM):
         self.config = config.copy()
+        self.system = system
 
     def propose(self, payload, directory, seconds):
         if seconds <= 0: raise TimeoutError('model wall budget exhausted')
         directory=Path(directory)
         request_data={'model':self.config['name'],'messages':[
-            {'role':'system','content':SYSTEM},
+            {'role':'system','content':self.system},
             {'role':'user','content':json.dumps(payload,ensure_ascii=False,allow_nan=False)}],
             'max_tokens':self.config['max_tokens'],'temperature':self.config['temperature'],
             'stream':False,'chat_template_kwargs':{'enable_thinking':False}}

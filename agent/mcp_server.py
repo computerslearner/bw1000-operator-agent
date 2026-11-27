@@ -23,6 +23,9 @@ class ToolServer:
             return {'tools':[
                 {'name':'describe_task','description':'Read the registered task, candidates and budgets; no GPU or model work.',
                  'inputSchema':{'type':'object','properties':{},'additionalProperties':False}},
+                {'name':'source_session','description':'Read a source proposal, validation status, and operation receipts.',
+                 'inputSchema':{'type':'object','properties':{'session_id':{'type':'string'}},
+                                'required':['session_id'],'additionalProperties':False}},
                 {'name':'run_search','description':'Run one bounded reviewed-candidate search using the same CLI evaluator. One execution per server session.',
                  'inputSchema':{'type':'object','properties':{'policy':{'enum':['fixed','live']},
                     'feedback':{'enum':['F0','F1','F2','F3']}},'additionalProperties':False}}]}
@@ -34,6 +37,15 @@ class ToolServer:
             path=(ROOT/self.config_path).resolve()
             if not path.is_relative_to(ROOT/'configs'): raise ValueError('config outside project configs')
             value=json.loads(path.read_text())
+        elif name=='source_session':
+            if set(arguments) != {'session_id'} or not isinstance(arguments['session_id'], str):
+                raise ValueError('source_session requires one session_id')
+            from agent.source_workflow import open_session
+            directory, value = open_session(arguments['session_id'])
+            for filename in ('evaluation.stage.json', 'comparison.stage.json', 'validation.json'):
+                path = directory / filename
+                if path.is_file():
+                    value[filename[:-5]] = json.loads(path.read_bytes())
         elif name=='run_search':
             if (set(arguments)-{'policy','feedback'} or arguments.get('policy','fixed') not in ('fixed','live')
                     or arguments.get('feedback','F3') not in ('F0','F1','F2','F3')):
