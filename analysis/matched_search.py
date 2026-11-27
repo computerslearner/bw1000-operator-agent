@@ -63,11 +63,24 @@ def compare(folder):
                 prefix = seen[:budget]
                 passed = [a for a in prefix if a["wall_geomean_us"] is not None]
                 best = min(passed,key=lambda a:a["wall_geomean_us"]) if passed else {}
+                curve = []
+                best_so_far = None
+                elapsed = 0.0
+                failures = 0
+                for index, item in enumerate(prefix, 1):
+                    elapsed += item["seconds"]
+                    latency = item["wall_geomean_us"]
+                    if latency is None:
+                        failures += 1
+                    elif best_so_far is None or latency < best_so_far:
+                        best_so_far = latency
+                    curve.append({"attempt":index, "best_us":best_so_far, "failures":failures,
+                                  "charged_observation_seconds":elapsed})
                 result["rows"].append({"method":method,"seed":seed,"liveness":live,"budget":budget,
                     "attempts":len(prefix),"failures":len(prefix)-len(passed),"exhausted":len(prefix)<budget,
                     "best_candidate":best.get("candidate_id"),"best_plan":best.get("plan"),
                     "best_us":best.get("wall_geomean_us"),"charged_observation_seconds":sum(a["seconds"] for a in prefix),
-                    "ordered_trials":[[a["trajectory"],a["trial"]] for a in prefix]})
+                    "curve":curve,"ordered_trials":[[a["trajectory"],a["trial"]] for a in prefix]})
         result["pairs"] = []
         for method,seed,budget in itertools.product(spec["methods"],spec["seeds"],spec["budgets"]):
             arms = {r["liveness"]:r for r in result["rows"] if (r["method"],r["seed"],r["budget"])==(method,seed,budget)}

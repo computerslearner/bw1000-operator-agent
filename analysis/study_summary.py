@@ -22,6 +22,52 @@ def verified(path, checksum):
     return record(path)
 
 
+def independent_results(folder, protocol):
+    root = folder / "independent-baselines"
+    path = root / "results.json"
+    if not path.is_file():
+        return {}
+    matrix = record(path)
+    freeze = verified(root / "freeze.json", matrix["freeze_sha256"])
+    if freeze["study_sha256"] != digest(folder / "protocol.json") or matrix["expected"] != len(protocol["tasks"]):
+        raise ValueError("independent baseline freeze differs from this study")
+    tasks = {}
+    for row in matrix["rows"]:
+        key = row["task"]
+        binding = freeze["tasks"][key]
+        report = verified(row["report"], row["sha256"])
+        if (key in tasks or report["task"] != key or report["candidate"] != binding["candidate"]
+                or report["freeze_sha256"] != matrix["freeze_sha256"] or report["status"] != row["status"]):
+            raise ValueError("independent evaluation differs from the frozen candidate")
+        cases = [f"H{i}-{pattern}-{seed}" for i in range(1, len(binding["shapes"]) + 1)
+                 for pattern in freeze["patterns"] for seed in (freeze["seeds"] if pattern == "uniform" else [0])]
+        cases += [f"H{i}-uniform-{freeze['timing_seed']}-lifecycle" for i in range(1, len(binding["shapes"]) + 1)]
+        expected = {(implementation, case) for implementation in ("native", "candidate") for case in cases}
+        actual = {(check["implementation"], check["case_id"]) for check in report["checks"]}
+        if expected != actual or len(expected) != len(report["checks"]):
+            raise ValueError("missing or duplicate independent checks")
+        valid = {name: all(c["status"] == "provisional_pass" for c in report["checks"]
+                           if c["implementation"] == name) for name in ("candidate", "native")}
+        if valid != report["valid"]:
+            raise ValueError("incorrect independent correctness gate")
+        ratios = {}
+        for label in ("contract_reference", "native"):
+            values = {sid: pairs[label]["wall_speedup"] for sid, pairs in report["shapes"].items() if label in pairs}
+            expected_shapes = {f"H{i}" for i in range(1, len(binding["shapes"]) + 1)}
+            eligible = valid["candidate"] and (label == "contract_reference" or valid["native"])
+            if set(values) != (expected_shapes if eligible else set()):
+                raise ValueError("independent timing coverage differs from its correctness gate")
+            if values:
+                worst = min(values, key=values.get)
+                ratios[label] = {"geomean": geometric(list(values.values())), "worst_id": worst,
+                                 "worst_shape": binding["shapes"][int(worst[1:]) - 1], "minimum": values[worst]}
+        tasks[key] = {"status": report["status"], "valid": valid, "checks_per_implementation": len(cases),
+                      "shapes": binding["shapes"], "ratios": ratios, "failures": row["failures"],
+                      "native": report["native"], "report_sha256": row["sha256"]}
+    return {"scope": freeze["scope"], "freeze_sha256": matrix["freeze_sha256"],
+            "completed": len(tasks), "expected": matrix["expected"], "tasks": tasks}
+
+
 def summarize(folder):
     protocol = plan(folder)
     result = {"protocol_sha256":digest(folder/"protocol.json"),"tasks":{},"qualifications":[],
@@ -80,6 +126,7 @@ def summarize(folder):
             data = record(path)
             result[target] = {"completed":len(data["rows"]),"expected":data.get("expected_cells",data.get("expected")),
                               "file":str(path),"sha256":digest(path)}
+    result["independent_baselines"] = independent_results(folder, protocol)
     save(folder/"summary.json",result)
     return result
 
