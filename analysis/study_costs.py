@@ -99,6 +99,31 @@ def audit_initial_request(campaign, path, protocol):
             "source_files":files,"trace_sha256":trace_hash}
 
 
+def posthoc_rounding(folder, campaign):
+    if campaign["task"] != "matmul_bias_silu_v1":
+        return None
+    index = folder / "rounding-audit/results.json"
+    if not index.is_file():
+        return {"status": "pending"}
+    entries = record(index)
+    relevant = [row for row in entries["rows"] if row["origin"] in ("registered", campaign["id"])]
+    observed = {}
+    for row in relevant:
+        proof = verified(row["report"], row["sha256"])
+        if (proof["candidate"] != row["candidate"] or proof["package_sha256"] != row["package_sha256"]
+                or proof["registration_sha256"] != entries["registration_sha256"]):
+            raise ValueError("independent rounding audit identity changed")
+        observed[row["candidate"]] = {"passed": proof["passed"], "sha256": row["sha256"],
+                                      "failed_steps": [k for k,v in proof["cases"].items() if not v["passed"]]}
+    best = campaign["best"]
+    if best not in observed:
+        return {"status": "pending", "candidates": observed}
+    eligible = observed[best]["passed"]
+    return {"status": "checked", "frozen_selected": best, "frozen_selected_passed": eligible,
+            "verified_selection": best if eligible else campaign["baseline"] if observed[campaign["baseline"]]["passed"] else None,
+            "candidates": observed}
+
+
 def feedback_costs(folder):
     matrix = folder / "feedback_matrix.json"
     outcomes = record(matrix)["rows"] if matrix.is_file() else []
@@ -173,6 +198,7 @@ def feedback_costs(folder):
         groups.append({
             "task":row["task"], "repeat":row["repeat"], "mode":row["mode"],
             "selected_speedup":selected_ratio, "paired_measurements":timings,
+            "independent_rounding":posthoc_rounding(folder, campaign),
             "initial_request":audit_initial_request(campaign, Path(row["campaign"]).parent/"1"/"request.json", protocol),
             "known_model_response_seconds":sum(durations),"unknown_model_durations":len(usage)-len(durations),
             "spent":row["spent"], "reported_tokens":sum(u["total_tokens"] for u in known),
