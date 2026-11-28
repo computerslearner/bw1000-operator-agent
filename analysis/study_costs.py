@@ -247,7 +247,10 @@ def feedback_costs(folder):
             requests.append({"turn": turn["number"], **proof})
             if sent.exists() and received.exists():
                 durations.append(max(0.0, received.stat().st_mtime - sent.stat().st_mtime))
+        deliveries_complete = bool(requests) and len(durations) == len(requests) and campaign.get("reason") not in (
+            "model_result_unknown", "model_admission_deadline")
         groups.append({
+            "all_model_responses_received": deliveries_complete,
             "task":row["task"], "repeat":row["repeat"], "mode":row["mode"],
             "selected_speedup":selected_ratio, "paired_measurements":timings,
             "independent_rounding":posthoc_rounding(folder, campaign),
@@ -272,6 +275,7 @@ def feedback_costs(folder):
         if raw["baseline"] != structured["baseline"] or raw["profile_sha256"] != structured["profile_sha256"]:
             raise ValueError("F2 and F3 did not share their source and measured observation")
         comparisons.append({"task":task,"repeat":repeat,"capture_sha256":raw["profile_sha256"],
+                            "delivery_complete":raw["all_model_responses_received"] and structured["all_model_responses_received"],
                             "selected_speedup_F3_over_F2":structured["selected_speedup"]/raw["selected_speedup"],
                             "reported_tokens_F3_minus_F2":structured["reported_tokens"]-raw["reported_tokens"],
                             "unknown_usage_calls":raw["unknown_usage_calls"]+structured["unknown_usage_calls"]})
