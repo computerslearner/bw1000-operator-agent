@@ -12,8 +12,8 @@ export MAX_JOBS=16
 source /opt/dtk/env.sh
 source "$HLK_ROOT/.venv/bin/activate"
 
-# Verified physical card 01 / PCI 0000:2b:00.0 maps to HIP index 1.
-export HIP_VISIBLE_DEVICES=1
+# Selected physical card 05 / PCI 0000:b8:00.0 maps to HIP index 5.
+export HIP_VISIBLE_DEVICES=5
 
 # Project-local extracted development headers and libraries; no system installation.
 export CPLUS_INCLUDE_PATH="$HLK_ROOT/runtime/sysroot/usr/include:${CPLUS_INCLUDE_PATH:-}"
