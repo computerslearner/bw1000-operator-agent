@@ -61,6 +61,42 @@ def search_costs(folder):
     }
 
 
+def audit_f0_history(campaign, history):
+    builds = []
+    for event in history:
+        result = event["result"]
+        if not isinstance(result, dict):
+            continue
+        if "paired_timing" in result or "screen_gate" in result:
+            raise ValueError("F0 received timing or a promotion gate")
+        if "outcome" not in result:
+            continue
+        if result["outcome"] != "equivalent_device_code" or event["kind"] != "patch_result":
+            raise ValueError("F0 received a decision outside compile and correctness feedback")
+        child = campaign["candidates"][event["candidate_id"]]
+        path = Path(child["introduced_by"]) / "device-change.json"
+        change = record(path)
+        compared = campaign["candidates"][change["comparison_id"]]
+        visible = {k: change[k] for k in ("parent_id", "comparison_id", "shapes", "changed_shapes", "equivalent_to")}
+        evaluation = verified(child["evaluation"]["path"], child["evaluation"]["sha256"])
+        allowed = {"compile": evaluation["compile"]["status"], "correctness": evaluation["correctness"]["status"],
+                   "device_change": visible, "outcome": "equivalent_device_code"}
+        if result != allowed or change["equivalent_to"] != change["comparison_id"] or change["changed_shapes"]:
+            raise ValueError("F0 device equivalence differs from compilation evidence")
+        packages = []
+        for key, candidate in (("comparison_package", compared), ("child_package", child)):
+            binding = change[key]
+            package = verified(binding["path"], binding["sha256"])
+            if package.pop("manifest") != candidate["manifest"]:
+                raise ValueError("F0 compilation evidence used a different source")
+            packages.append(package)
+        if packages[0] != packages[1] or len(packages[0]["cases"]) != change["shapes"]:
+            raise ValueError("F0 equivalence requires identical exported device code for all shapes")
+        builds.append({"candidate": event["candidate_id"], "device_change_sha256": digest(path),
+                       "comparison_package": change["comparison_package"], "child_package": change["child_package"]})
+    return builds
+
+
 def audit_request(campaign, path, protocol, baseline):
     if not path.exists():
         return {"status":"request_not_dispatched"}
@@ -84,10 +120,7 @@ def audit_request(campaign, path, protocol, baseline):
         from agent.feedback import normal_summary
         if view["normal_timing"] != normal_summary(baseline):
             raise ValueError("dispatched normal timings differ from the common baseline")
-    hidden = {"paired_timing", "screen_gate", "outcome"}
-    if mode == "F0" and any(isinstance(h["result"],dict) and hidden.intersection(h["result"])
-                            for h in view["history"]):
-        raise ValueError("F0 received a measurement or promotion outcome in later history")
+    equivalent_builds = audit_f0_history(campaign, view["history"]) if mode == "F0" else []
     trace_hash = None
     if mode in ("F2","F3"):
         ref = campaign["spec"]["profile"]
@@ -104,7 +137,7 @@ def audit_request(campaign, path, protocol, baseline):
                 raise ValueError("structured prompt differs from the same acquired trace analysis")
     return {"status":"verified","request_sha256":digest(path),"model_settings":expected,
             "system_prompt_sha256":hashlib.sha256(request["messages"][0]["content"].encode()).hexdigest(),
-            "source_files":files,"trace_sha256":trace_hash}
+            "source_files":files,"trace_sha256":trace_hash,"compile_equivalences":equivalent_builds}
 
 
 def posthoc_rounding(folder, campaign):

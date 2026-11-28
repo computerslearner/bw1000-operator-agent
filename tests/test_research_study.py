@@ -40,6 +40,37 @@ class StudyTests(unittest.TestCase):
             with device_slot(path):
                 pass
 
+
+    def test_f0_device_equivalence_is_bound_to_both_compiled_packages(self):
+        from analysis.study_costs import audit_f0_history
+        from agent.source_scoring import receipt
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            def write(name, value):
+                path = work / name
+                path.write_text(json.dumps(value))
+                return receipt(path)
+            cases = {"s": {"graph": ["same"]}}
+            change = {"parent_id": "p", "comparison_id": "p", "shapes": 1,
+                      "changed_shapes": [], "equivalent_to": "p"}
+            visible = {"compile": "passed", "correctness": "passed",
+                       "device_change": dict(change), "outcome": "equivalent_device_code"}
+            event = {"kind": "patch_result", "candidate_id": "c", "result": visible}
+            evaluation = write("eval.json", {"compile": {"status": "passed"}, "correctness": {"status": "passed"}})
+            campaign = {"candidates": {"c": {"manifest": "c-src", "introduced_by": tmp, "evaluation": evaluation},
+                                       "p": {"manifest": "p-src"}}}
+            change["comparison_package"] = write("parent.json", {"manifest": "p-src", "cases": cases})
+            change["child_package"] = write("child.json", {"manifest": "c-src", "cases": cases})
+            write("device-change.json", change)
+            self.assertEqual(len(audit_f0_history(campaign, [event])), 1)
+            for extra in ({"screen_gate": "keep"}, {"paired_timing": 1.1}, {"outcome": "keep_baseline"}):
+                with self.assertRaises(ValueError):
+                    audit_f0_history(campaign, [{**event, "result": {**visible, **extra}}])
+            change["child_package"] = write("child.json", {"manifest": "c-src", "cases": {"s": {"graph": ["changed"]}}})
+            write("device-change.json", change)
+            with self.assertRaisesRegex(ValueError, "identical exported"):
+                audit_f0_history(campaign, [event])
+
     def test_search_cost_counts_shared_budget_prefix_only_once(self):
         from analysis.study_costs import search_costs
         from runner.observation import digest
