@@ -1,7 +1,6 @@
 """Generate, evaluate and rank audited fusion variants under a bounded attempt budget."""
 import argparse
 import difflib
-import itertools
 import json
 import math
 import random
@@ -14,27 +13,14 @@ import numpy as np
 from agent.source_workflow import command_report, execute_stage
 from analysis.fusion_liveness import features
 from optimization.candidates import CandidateStore
+from optimization.candidate_spaces import FUSION_STRATEGIES, configurations
 from optimization.jobs import device_slot
 from runner.contract import ROOT
 from runner.observation import digest
 from runner.task_registry import get_task_adapter
 from runner.worker import save
 
-TASKS = {"residual_rmsnorm_v1": ("retain", "recompute", "writeback"),
-         "matmul_bias_silu_v1": ("full", "partial", "separate")}
-
-
-def configurations(task):
-    if task == "residual_rmsnorm_v1":
-        for strategy in TASKS[task]:
-            for threads in (64, 128, 256):
-                for block in ((128, 256, 512, 1024) if strategy == "writeback" else (256,)):
-                    yield {"strategy": strategy, "threads": threads, "block": block, "tile": None}
-    else:
-        for strategy, threads, tm, tn, tk in itertools.product(
-                TASKS[task], (64, 128, 256), (16, 32), (16, 32), (8, 16, 32)):
-            yield {"strategy": strategy, "threads": threads, "block": 256, "tile": [tm, tn, tk]}
-
+TASKS = FUSION_STRATEGIES
 
 def materialize(store, task, parent, plan):
     entry = parent.manifest["entry"]
