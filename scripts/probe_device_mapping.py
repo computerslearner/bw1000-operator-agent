@@ -15,8 +15,8 @@ for i in range(n.value):
  rc=lib.hipDeviceGetPCIBusId(b,len(b),i)
  if rc: raise RuntimeError(f'hipDeviceGetPCIBusId({i}) returned {rc}')
  rows.append({'runtime_index':i,'pci_bus_id':b.value.decode()})
-result={'count':n.value,'devices':rows,'assigned_pci_bus_id':'0000:2b:00.0'}
-matching=[r['runtime_index'] for r in rows if r['pci_bus_id'].lower()=='0000:2b:00.0']
+result={'count':n.value,'devices':rows,'assigned_pci_bus_id':'0000:b8:00.0'}
+matching=[r['runtime_index'] for r in rows if r['pci_bus_id'].lower()=='0000:b8:00.0']
 assert len(matching)==1,matching
 result['assigned_runtime_index']=matching[0]
 print(json.dumps(result,indent=2))

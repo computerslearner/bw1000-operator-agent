@@ -15,7 +15,8 @@ def verify_device():
     lib.hipDeviceGetPCIBusId.argtypes=[ctypes.c_char_p,ctypes.c_int,ctypes.c_int]
     buf=ctypes.create_string_buffer(64)
     assert lib.hipDeviceGetPCIBusId(buf,64,0)==0
-    assert buf.value.decode().lower()=='0000:2b:00.0'
+    mapping=json.loads((ROOT/'env/device_mapping.json').read_text())
+    assert buf.value.decode().lower()==mapping['assigned_pci_bus_id'].lower()
     assert torch.cuda.device_count()==1
     return buf.value.decode()
 

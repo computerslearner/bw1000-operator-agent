@@ -3,6 +3,8 @@ import json
 import os
 import subprocess
 import time
+
+from runner.device import assigned_pci_bus_id
 from pathlib import Path
 from runner.contract import ROOT
 
@@ -21,17 +23,19 @@ def child_environment():
 
 def device_snapshot():
     try:
+        mapping = json.loads((ROOT / "env/device_mapping.json").read_text())
+        index = str(mapping["assigned_runtime_index"])
         result = subprocess.run(
-            ["/opt/hyhal/bin/hy-smi", "-d", "1", "--showuse", "--showmeminfo", "vram", "--json"],
+            ["/opt/hyhal/bin/hy-smi", "-d", index, "--showuse", "--showmeminfo", "vram", "--json"],
             capture_output=True, text=True, timeout=5, check=True)
-        return {"status": "recorded", "data": json.loads(result.stdout),
+        return {"status": "recorded", "pci_bus_id": mapping["assigned_pci_bus_id"], "data": json.loads(result.stdout),
                 "meaning": "instantaneous sample; not proof of exclusive access"}
     except Exception as exc:
         return {"status": "not_available", "reason": repr(exc)}
 
 def pci_load_window(pci_bus_id, *, samples=3, interval=0.2):
     """Sample the assigned physical device outside timed groups."""
-    if pci_bus_id != "0000:2b:00.0":
+    if pci_bus_id.lower() != assigned_pci_bus_id():
         raise ValueError("load window requires the assigned BW1000 PCI address")
     directory = Path("/sys/bus/pci/devices") / pci_bus_id
     fields = {"gpu_busy_percent":"gpu_busy_percent","mem_busy_percent":"mem_busy_percent",

@@ -61,11 +61,11 @@
         "pci_bus_id": "0000:9e:00.0"
       }
     ],
-    "assigned_pci_bus_id": "0000:2b:00.0",
-    "assigned_runtime_index": 1
+    "assigned_pci_bus_id": "0000:b8:00.0",
+    "assigned_runtime_index": 5
   },
   "visibility": {
-    "HIP_VISIBLE_DEVICES": "1"
+    "HIP_VISIBLE_DEVICES": "5"
   },
   "local_compatibility": {
     "torch_c_dlpack_ext": "0.1.5+hlk.hip1",
@@ -73,5 +73,7 @@
     "headers": "runtime/sysroot",
     "note": "DLPack ROCm build loaded using rocm suffix; no system package installation"
   },
-  "scope": "Project directory writes only; shared DTK and driver reused"
+  "scope": "Project directory writes only; shared DTK and driver reused",
+  "device_mapping_updated_at": "2026-11-28T22:57:22.287838+08:00",
+  "device_mapping_update_reason": "User selected HCU5 for R07 four-version remeasurement; original software installation timestamp retained"
 }
