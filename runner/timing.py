@@ -58,7 +58,7 @@ def weekly_summary(values):
 
 
 def benchmark_weekly_pair(reference, candidate, *, synchronize=None,
-                          event_factory=None, stream=None, clock_ns=time.perf_counter_ns):
+                          event_factory=None, stream=None, clock_ns=time.perf_counter_ns, progress=None):
     """Fixed weekly-v2.0 protocol: separate Event singles and wall group means."""
     import random
     if synchronize is None or event_factory is None:
@@ -81,6 +81,8 @@ def benchmark_weekly_pair(reference, candidate, *, synchronize=None,
                 for _ in range(20):
                     function()
                 synchronize()
+            if progress:
+                progress("warmup_complete", round_id=round_id, metric=metric)
             for sample_id in range(count):
                 order = list(functions)
                 scheduler.shuffle(order)

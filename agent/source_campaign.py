@@ -52,7 +52,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -80,6 +80,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         if path != base_path or owner.id != parent.id:
             raise ValueError("initial profile does not belong to baseline")
         spec["profile"] = ref(Path(profile) / "metadata.json")
+    if deterministic_stop:
+        spec["deterministic_stop"] = True
     if lifecycle_feedback:
         if mode != "F3" or matched_actions:
             raise ValueError("source lifetime feedback requires a separate F3 source campaign")
@@ -339,35 +341,55 @@ def perform(s, folder, item):
     summary["execution_backend"] = "isolated-device"
     s["history"].append({"kind":kind,"candidate_id":cid,"visible":summary,"evidence":ref(path)})
 
-def resume(task_id, *, model_turn=nullcontext):
+def resume(task_id, *, model_turn=nullcontext, checkpoint=None):
+    from optimization.study_runtime import AdmissionExpired
     folder = location(task_id)
     path = folder / "campaign.json"
     with device_slot(folder/".lock"):
         s = record(path)
         while s["status"] == "ready":
-            if remaining(s) <= 0:
-                s.update(status="stopped",reason="wall_budget",pending=None)
+            if checkpoint:
+                checkpoint()
+            new_turn = s["pending"] is None
+            if new_turn and s["spec"].get("deterministic_stop") and allowed(s) == ["stop"]:
+                s.update(status="stopped", reason="only_stop_available")
                 break
-            if s["pending"] is None:
-                if s["used"]["model"] >= s["spec"]["limits"]["model"]:
-                    s.update(status="stopped",reason="model_budget")
-                    break
-                s["used"]["model"] += 1
-                s["turns"].append({"number":len(s["turns"])+1})
-                s["pending"] = "model"
-                save(path,s)
-            turn = s["turns"][-1]
-            work = folder / str(turn["number"])
-            work.mkdir(exist_ok=True)
-            if s["pending"] == "model":
+            number = len(s["turns"]) + 1 if new_turn else s["turns"][-1]["number"]
+            work = folder / str(number)
+            already_sent = s["pending"] == "model" and (work / "request.json").exists()
+            if remaining(s) <= 0 and not already_sent:
+                s.update(status="stopped", reason="wall_budget", pending=None)
+                break
+            if new_turn and s["used"]["model"] >= s["spec"]["limits"]["model"]:
+                s.update(status="stopped", reason="model_budget")
+                break
+            if new_turn or s["pending"] == "model":
                 try:
-                    with model_turn():
-                        item = ask(s,work)
+                    with (nullcontext() if already_sent else model_turn()):
+                        if checkpoint:
+                            checkpoint()
+                        if new_turn:
+                            s["used"]["model"] += 1
+                            s["turns"].append({"number": number})
+                            s["pending"] = "model"
+                            save(path, s)
+                        turn = s["turns"][-1]
+                        work.mkdir(exist_ok=True)
+                        item = ask(s, work)
+                except AdmissionExpired as exc:
+                    s.update(status="stopped", reason="model_admission_deadline", error=str(exc), pending=None)
+                    break
                 except (ValueError,KeyError,IndexError,TypeError) as exc:
+                    if not s["turns"] or s["turns"][-1]["number"] != number:
+                        raise
+                    turn = s["turns"][-1]
                     turn["invalid"] = str(exc)[:500]
                     s["history"].append({"kind":"invalid_decision","visible":turn["invalid"]})
                     item = None
                 except OSError as exc:
+                    if not s["turns"] or s["turns"][-1]["number"] != number:
+                        raise
+                    turn = s["turns"][-1]
                     s.update(status="stopped", reason="model_result_unknown", error=str(exc)[:500])
                     item = None
                 response = work / "response.json"
@@ -381,6 +403,9 @@ def resume(task_id, *, model_turn=nullcontext):
                 save(path,s)
                 if not item:
                     continue
+            turn = s["turns"][-1]
+            if checkpoint:
+                checkpoint()
             try:
                 perform(s,work,turn["action"])
             except (RuntimeError,ValueError,OSError) as exc:

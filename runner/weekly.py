@@ -348,6 +348,12 @@ def run_request(task, request_path):
     directory = request_path.parent
     request = json.loads(request_path.read_text())
     result_path = directory / "worker_result.json"
+    def shape_progress(phase, shape, **fields):
+        event = {"unix": time.time(), "phase": phase, "shape": shape, **fields}
+        with (directory / "shape-events.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(event, allow_nan=False) + "\n")
+        save(directory / "shape-progress.json", event)
+
     result = {"schema_version": "1.1", "status": "running", "stage": "device", "task_id": task.task_id,
               "spec_version": task.spec_version, "numeric_profile": task.numeric_profile,
               "task_key": task.key, "scope_selection": request["scope"],
@@ -390,7 +396,7 @@ def run_request(task, request_path):
         result["stage"] = "compile"
         started = time.perf_counter()
         save(result_path, result)
-        kernels, builds = build_shapes(source, [task.shape_key(r) for r in input_rows], request["plan"], directory / "generated", source_root=source_root)
+        kernels, builds = build_shapes(source, [task.shape_key(r) for r in input_rows], request["plan"], directory / "generated", source_root=source_root, progress=shape_progress)
         result["compile"] = {"status": "passed", "seconds": time.perf_counter() - started,
                              "shapes": builds, "cache_policy": "disabled", "cache_hit": False}
 
@@ -468,7 +474,12 @@ def run_request(task, request_path):
                         continue
                     inputs = load(row)
                     reference_call, candidate_call = make_timed_calls(task, kernels, row, inputs)
-                    data = benchmark_weekly_pair(reference_call, candidate_call)
+                    shape = task.shape_key(row)
+                    shape_progress("timing_start", shape, shape_id=row["shape_id"])
+                    def timing_progress(phase, **fields):
+                        shape_progress(phase, shape, shape_id=row["shape_id"], **fields)
+                    data = benchmark_weekly_pair(reference_call, candidate_call, progress=timing_progress)
+                    shape_progress("timing_end", shape, shape_id=row["shape_id"])
                     metadata = {"run_id": request["run_id"], "task_id": task.task_id, "numeric_profile": task.numeric_profile,
                         "shape_id": row["shape_id"], "seed": 2026, "device_id": result["device"]["pci_bus_id"],
                         "candidate_id": request["candidate_id"], "spec_version": task.spec_version,

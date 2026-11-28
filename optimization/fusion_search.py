@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from agent.source_workflow import execute_stage
+from agent.source_workflow import command_report, execute_stage
 from analysis.fusion_liveness import features
 from optimization.candidates import CandidateStore
 from optimization.jobs import device_slot
@@ -82,7 +82,7 @@ def rank(remaining, history, method, rng):
     return min(remaining, key=lambda row: row["prior"])
 
 
-def search(task, method, budget, *, seed, liveness=True, directory=None):
+def search(task, method, budget, *, seed, liveness=True, directory=None, checkpoint=None, notify=None):
     adapter = get_task_adapter(task)
     rows, _ = adapter.load_contract("all")
     shapes = [[row[axis] for axis in adapter.task.dimensions]
@@ -118,11 +118,39 @@ def search(task, method, budget, *, seed, liveness=True, directory=None):
                 if choice.get("report") and digest(Path(choice["report"])) != choice["report_sha256"]:
                     raise ValueError("search evaluation changed")
                 continue
-        else:
-            state["attempts"].append(choice)
-            choice["status"] = "started"
-            save(receipt, state)
+        if checkpoint:
+            checkpoint()
         with device_slot(wait_seconds=900) as slot_fd:
+            if checkpoint:
+                checkpoint()
+            if step == len(state["attempts"]):
+                state["attempts"].append(choice)
+                choice["status"] = "started"
+                save(receipt, state)
+            if notify:
+                notify(step + 1, "evaluating")
+            stage_file = directory / f"trial-{step+1}.stage.json"
+            if stage_file.is_file():
+                stage = json.loads(stage_file.read_bytes())
+                prior_attempts = stage.get("attempts", [])
+                if len(prior_attempts) == 1 and not stage.get("result"):
+                    old = prior_attempts[0]
+                    recovered = command_report(old["run_id"], "runner.evaluate") if old.get("run_id") else None
+                    if recovered is None:
+                        process = Path(old["directory"]) / "evaluate.process.json"
+                        info = json.loads(process.read_bytes()) if process.exists() else {}
+                        timed_out = info.get("status") == "timed_out"
+                        choice.update(status="failed" if timed_out else "interrupted",
+                                      error="timed out" if timed_out else "interrupted before the evaluation report",
+                                      stage_sha256=digest(stage_file))
+                        known = choice.get("attempt_wall_seconds", info.get("seconds"))
+                        choice["attempt_wall_seconds"] = known if known is not None else 0
+                        choice["cost_known"] = known is not None
+                        save(receipt, state)
+                        if notify:
+                            notify(step + 1, choice["status"])
+                        continue
+            previous_seconds = choice.get("attempt_wall_seconds", 0)
             started = time.monotonic()
             try:
                 plan = choice["plan"]
@@ -145,8 +173,10 @@ def search(task, method, budget, *, seed, liveness=True, directory=None):
             except (OSError, ValueError, RuntimeError) as error:
                 choice.update(status="failed", error=str(error))
             finally:
-                choice["attempt_wall_seconds"] = time.monotonic() - started
+                choice["attempt_wall_seconds"] = previous_seconds + (time.monotonic() - started)
                 save(receipt, state)
+        if notify:
+            notify(step + 1, choice["status"])
         if step + 1 < min(state["space_size"], budget):
             time.sleep(1.1)
     passed = [row for row in state["attempts"] if row.get("wall_geomean_us")]

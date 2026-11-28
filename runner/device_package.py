@@ -85,7 +85,7 @@ class LaunchGraph:
             extra = (C.c_void_p * 5)(1,C.addressof(packed),2,C.addressof(size),3)
             self.check(self.lib.hipModuleLaunchKernel(func,*launch,stream,None,extra))
 
-def load_graphs(source_root, shapes, plan):
+def load_graphs(source_root, shapes, plan, *, progress=None):
     import time
     from runner.observation import digest
     if source_root is None:
@@ -99,10 +99,14 @@ def load_graphs(source_root, shapes, plan):
         raise ValueError("device package/source or plan mismatch")
     kernels, records = {}, []
     for shape in sorted(set(shapes)):
+        if progress:
+            progress("device_package_load_start", shape)
         key = "x".join(map(str,shape if isinstance(shape,tuple) else (shape,)))
         start = time.perf_counter()
         row = package["cases"][key]
         kernels[shape] = LaunchGraph(row["graph"],row["io"])
         records.append({"shape":shape,"status":"passed","seconds":time.perf_counter()-start,
                         "device_package_sha256":digest(PACKAGES/(cid+".json"))})
+        if progress:
+            progress("device_package_load_end", shape, seconds=records[-1]["seconds"])
     return kernels,records
