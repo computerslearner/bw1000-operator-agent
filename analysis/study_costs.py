@@ -61,7 +61,7 @@ def search_costs(folder):
     }
 
 
-def audit_initial_request(campaign, path, protocol):
+def audit_request(campaign, path, protocol, baseline):
     if not path.exists():
         return {"status":"request_not_dispatched"}
     request = record(path)
@@ -79,7 +79,15 @@ def audit_initial_request(campaign, path, protocol):
         raise ValueError("actual model request used different starting source")
     for field, required in (("normal_timing",mode!="F0"),("raw_profile",mode=="F2"),("profile",mode=="F3")):
         if (field in view) != required:
-            raise ValueError("initial request has the wrong feedback channel")
+            raise ValueError("request has the wrong feedback channel")
+    if mode != "F0":
+        from agent.feedback import normal_summary
+        if view["normal_timing"] != normal_summary(baseline):
+            raise ValueError("dispatched normal timings differ from the common baseline")
+    hidden = {"paired_timing", "screen_gate", "outcome"}
+    if mode == "F0" and any(isinstance(h["result"],dict) and hidden.intersection(h["result"])
+                            for h in view["history"]):
+        raise ValueError("F0 received a measurement or promotion outcome in later history")
     trace_hash = None
     if mode in ("F2","F3"):
         ref = campaign["spec"]["profile"]
@@ -159,6 +167,14 @@ def feedback_costs(folder):
                 or spec["mode"] != row["mode"] or campaign["task"] != row["task"]
                 or spec["profile"] != row["initial_profile"]):
             raise ValueError("feedback outcome differs from campaign")
+        if (spec.get("limits") != protocol["feedback_limits"] or spec.get("model_seed") != row["repeat"]
+                or spec.get("matched_actions") is not True or campaign["used"] != row["spent"]):
+            raise ValueError("feedback resource limits, actions or assigned seed differ")
+        binding = record(folder / (row["task"] + ".baseline.json"))
+        if (spec["baseline"] != {"path":binding["evaluation"], "sha256":binding["evaluation_sha256"]}
+                or campaign["baseline"] != binding["candidate"]):
+            raise ValueError("feedback trial was initialized from a different frozen baseline")
+        baseline = verified(binding["evaluation"], binding["evaluation_sha256"])
         usage = row["token_usage"]
         if len(usage) != row["spent"]["model"]:
             raise ValueError("model attempts differ from token usage records")
@@ -190,16 +206,20 @@ def feedback_costs(folder):
         selected_ratio = 1.0 if row["selected"] == row["baseline"] else geometric(confirmations)
         # A sent request with no durable response has unknown latency and usage.
         durations = []
+        requests = []
         for turn in campaign["turns"]:
             calls = Path(row["campaign"]).parent / str(turn["number"])
             sent, received = calls / "request.json", calls / "response.json"
+            proof = audit_request(campaign, sent, protocol, baseline)
+            requests.append({"turn": turn["number"], **proof})
             if sent.exists() and received.exists():
                 durations.append(max(0.0, received.stat().st_mtime - sent.stat().st_mtime))
         groups.append({
             "task":row["task"], "repeat":row["repeat"], "mode":row["mode"],
             "selected_speedup":selected_ratio, "paired_measurements":timings,
             "independent_rounding":posthoc_rounding(folder, campaign),
-            "initial_request":audit_initial_request(campaign, Path(row["campaign"]).parent/"1"/"request.json", protocol),
+            "initial_request":requests[0] if requests else {"status":"request_not_dispatched"},
+            "requests":requests,
             "known_model_response_seconds":sum(durations),"unknown_model_durations":len(usage)-len(durations),
             "spent":row["spent"], "reported_tokens":sum(u["total_tokens"] for u in known),
             "unknown_usage_calls":len(usage)-len(known),
@@ -237,7 +257,13 @@ def feedback_costs(folder):
                 "reported_tokens":sum(g["reported_tokens"] for g in completed),
                 "unknown_usage_calls":sum(g["unknown_usage_calls"] for g in completed),
             })
+    system_hashes = {request["system_prompt_sha256"] for g in groups for request in g["requests"]
+                     if request["status"] == "verified"}
+    if len(system_hashes) > 1:
+        raise ValueError("feedback modes used different system prompts")
     return {
+        "verified_requests":sum(r["status"]=="verified" for g in groups for r in g["requests"]),
+        "undispatched_reservations":sum(r["status"]=="request_not_dispatched" for g in groups for r in g["requests"]),
         "groups": groups, "acquisitions": acquisitions, "F2_F3_pairs": comparisons,"by_task_and_mode":mode_summary,
         "physical_capture_seconds": sum(c["seconds"] for c in acquisitions.values()),
         "physical_profile_container_seconds":sum(c["scoring_container_seconds"] + c["uncached_compile_container_seconds"]
