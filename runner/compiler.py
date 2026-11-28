@@ -56,15 +56,17 @@ def check_candidate_module(module):
     return module
 
 
-def build_shapes(source, shapes, plan, directory, *, source_root=None):
+def build_shapes(source, shapes, plan, directory, *, source_root=None, progress=None):
     from runner.device_package import PACKAGES, load_graphs
     if PACKAGES.is_dir():
-        return load_graphs(source_root, shapes, plan)
+        return load_graphs(source_root, shapes, plan, progress=progress)
     module = load_candidate(source, source_root=source_root)
     kernels, records = {}, []
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     for n in sorted(set(shapes)):
+        if progress:
+            progress("compile_start", n)
         start = time.perf_counter()
         kernel = module.build(*n, **plan) if isinstance(n, tuple) else module.build(n, **plan)
         elapsed = time.perf_counter() - start
@@ -76,6 +78,8 @@ def build_shapes(source, shapes, plan, directory, *, source_root=None):
             generated.write_text(kernel.get_kernel_source())
         kernels[n] = kernel
         dimensions = {"shape": list(n)} if isinstance(n, tuple) else {"N": n}
+        if progress:
+            progress("compile_end", n, seconds=elapsed)
         records.append({**dimensions, "status": "passed", "seconds": elapsed,
                         "generated_source": str(generated) if generated.exists() else None})
     return kernels, records

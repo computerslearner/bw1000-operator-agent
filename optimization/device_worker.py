@@ -1,5 +1,7 @@
 """Compile candidate Python in a disposable container, score its device package separately."""
+import hashlib
 import json
+from functools import lru_cache
 import re
 import subprocess
 from pathlib import Path
@@ -63,15 +65,42 @@ def input_geometry(task, inputs_record):
         cases[key] = {"key":key,"shape":dims,"io":io}
     return cases
 
-def compile_package(work, candidate, baseline, seconds, slot, *, cases=None):
+@lru_cache(maxsize=16)
+def _binary_hash(path, size, changed_ns):
+    hasher = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def package_key(candidate, plan, cases, runtime):
+    binding = {"manifest": candidate.manifest_sha256, "entry": candidate.manifest["entry"],
+               "plan": plan, "cases": cases, "runtime": runtime}
+    return hashlib.sha256(json.dumps(binding, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def compile_package(work, candidate, baseline, seconds, slot, *, cases=None, cache_root=None):
+    from runner.weekly import current_toolchain
+    import torch
     signature = digest(Path(__file__).with_name("device_export.py"))
-    dest = CACHE/signature/str(baseline["plan"]["block"])/str(baseline["plan"]["threads"])/(candidate.id+".json")
+    cases = geometry(baseline) if cases is None else {k: dict(v) for k, v in cases.items()}
+    libs = ROOT / "third_party/tilelang-hygon/build/lib"
+    binaries = {}
+    for binary in (libs/"libtilelang.so", libs/"libtvm_compiler.so", Path("/opt/dtk/llvm/bin/clang")):
+        stat = binary.stat()
+        binaries[binary.name] = _binary_hash(binary, stat.st_size, stat.st_ctime_ns)
+    runtime = {"exporter":signature, "compiler_loader":digest(ROOT/"runner/compiler.py"), "image":IMAGE,
+               "boot":BOOT, "toolchain":current_toolchain(), "binaries":binaries,
+               "torch":str(torch.__version__), "hip":torch.version.hip,
+               "arch":torch.cuda.get_device_properties(0).gcnArchName, "flags":baseline["plan"]}
+    identity = package_key(candidate,baseline["plan"],cases,runtime)
+    dest = (CACHE if cache_root is None else Path(cache_root)) / identity / (candidate.id+".json")
     receipt = dest.with_suffix(".sha256")
     if receipt.exists():
         if digest(dest) != receipt.read_text():
             raise ValueError("compiled device package changed")
         return dest
-    cases = geometry(baseline) if cases is None else {k: dict(v) for k, v in cases.items()}
     command,bind = container(work)
     request = work/"request.json"
     save(request,{"entry":candidate.manifest["entry"],"plan":baseline["plan"],"cases":list(cases.values())})
