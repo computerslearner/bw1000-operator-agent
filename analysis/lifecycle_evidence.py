@@ -7,7 +7,7 @@ from runner.observation import digest
 from runner.task_registry import get_task_adapter
 
 
-def analyze(candidate,shape,plan,*,report=None,profile=None):
+def analyze(candidate,shape,plan,*,report=None,profile=None,pmc=None):
     adapter=get_task_adapter(candidate.manifest["task_key"])
     if candidate.manifest["task_hash"]!=adapter.contract_descriptor()["task_hash"]:
         raise ValueError("candidate numerical contract changed")
@@ -21,6 +21,7 @@ def analyze(candidate,shape,plan,*,report=None,profile=None):
     result={"schema_version":1,"task":adapter.key,"task_hash":candidate.manifest["task_hash"],
             "candidate":candidate.id,"manifest_sha256":candidate.manifest_sha256,
             "source_files":candidate.manifest["files"],"shape":list(shape),"plan":plan,
+            "hardware_resources":None,
             "source_lexical":lexical,"static_model":static,"compiled_graph":None,"hardware_profile":None,
             "coverage":{"static_model":"matched" if static else "unknown source structure",
                         "source_lexical":"explicit declarations only"}}
@@ -62,4 +63,19 @@ def analyze(candidate,shape,plan,*,report=None,profile=None):
             "scope":"instrumented activity; kernel time cannot substitute normal-call timing"}
         if result["compiled_graph"] is not None:
             result["profile_launch_count_matches"]=(raw["kernel_calls"]==raw["profiled_calls"]*len(result["compiled_graph"]["launches"]))
+    if pmc is not None:
+        import json
+        from pathlib import Path
+        path=Path(pmc["path"])
+        if digest(path)!=pmc["sha256"]:raise ValueError("PMC resource evidence changed")
+        facts=json.loads(path.read_bytes())
+        if facts.get("candidate")!=candidate.id or facts.get("source_manifest_sha256")!=candidate.manifest_sha256:
+            raise ValueError("PMC resources belong to another source")
+        if facts.get("case")!="x".join(map(str,shape)):
+            raise ValueError("PMC resources belong to another shape specialization")
+        if result["compiled_graph"] is None:
+            raise ValueError("PMC resource attachment requires bound compiled evidence")
+        if facts.get("package_sha256")!=result["compiled_graph"]["package_sha256"] or facts.get("device_pci_bus_id")!=report["device"]["pci_bus_id"]:
+            raise ValueError("PMC package or device differs from the evaluation")
+        result["hardware_resources"]={"evidence":pmc,**facts}
     return result
