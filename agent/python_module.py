@@ -30,14 +30,5 @@ def python_bundle(content):
 
 class PythonModuleAdvisor(Advisor):
     def parse_response(self, raw, request_bytes):
-        if len(raw) > 2 * 1024 * 1024:
-            raise ValueError("model response too large")
-        envelope = json.loads(raw)
-        choice = envelope["choices"][0]
-        if choice.get("finish_reason") == "stop":
-            bundle = python_bundle(choice["message"].get("content"))
-            choice["message"]["content"] = json.dumps(bundle, ensure_ascii=False)
-        normalized = json.dumps(envelope, ensure_ascii=False).encode()
-        result, usage = super().parse_response(normalized, request_bytes)
-        usage["response_bytes"] = len(raw)
-        return result, usage
+        text,usage=self.decode_response(raw,request_bytes)
+        return python_bundle(text),usage

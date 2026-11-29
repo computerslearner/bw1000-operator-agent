@@ -15,7 +15,7 @@ class GenerationTests(unittest.TestCase):
     def response(self):
         return {"entry": "main.py", "build_notes": "explicit output", "reason": "fixture",
                 "files": [{"path": "main.py", "content": "from .impl import build\n"},
-                          {"path": "impl.py", "content": "def build(*args): raise ValueError()\n"}]}
+                          {"path": "impl.py", "content": "def build(*args, **kwargs): raise ValueError()\n"}]}
 
     def test_plain_module_transport_preserves_nested_source_and_rejects_incomplete_calls(self):
         from agent.generation import generation_advisor

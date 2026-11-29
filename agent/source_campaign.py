@@ -284,8 +284,11 @@ def ask(s, folder):
                         if isinstance(value,str) and value and not value.endswith("\n"):
                             edit[key] = value+"\n"
         patch = proposal_patch({**proposal,"action":"patch"},parent.files,set(payload["evidence_ids"]),allow_patch=True)
-        child = CandidateStore().apply(s["task"],cid,patch)
         (folder/"proposal.diff").write_bytes(patch)
+        child = CandidateStore().apply(s["task"],cid,patch)
+        from agent.source_preflight import validate_sources
+        checked_source=validate_sources(child.files,child.manifest["entry"])
+        save(folder/"preflight.json",checked_source)
         item.update(child=child.id, manifest=child.manifest_sha256, patch=ref(folder/"proposal.diff"))
         duplicate = next((k for k,r in s["candidates"].items() if r["files"]==child.manifest["files"]),None)
         if duplicate:

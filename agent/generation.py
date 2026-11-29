@@ -46,7 +46,7 @@ SCHEMA = {"type": "object", "additionalProperties": False,
 def generation_advisor(config):
     if config.get("generation_output", "bundle") == "bundle":
         return Advisor(config, system=SYSTEM, response_schema=SCHEMA)
-    if config["generation_output"] != "python_module" or config.get("api") == "responses":
+    if config["generation_output"] != "python_module":
         raise ValueError("unsupported source generation output for this API")
     from agent.python_module import PythonModuleAdvisor
     instruction = """请输出一个完整可编译的 Python TileLang HCU 模块。最终答复只写源码，保留每一行和 Python 缩进。
@@ -101,6 +101,10 @@ def register(task_key, response, directory):
         raise ValueError("source package too large")
     entry = response["entry"].removesuffix(":build")
     validate_entry(entry, files)
+    from agent.source_preflight import validate_sources
+    adapter=get_task_adapter(task_key)
+    result=validate_sources(files,entry,len(adapter.task.dimensions))
+    save(Path(directory)/"preflight.json",{**result,"contract":adapter.contract_descriptor()})
     with TemporaryDirectory(dir=directory) as staging:
         root = Path(staging) / "source"
         write_sources(root, files)

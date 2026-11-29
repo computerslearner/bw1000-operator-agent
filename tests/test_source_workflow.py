@@ -137,7 +137,9 @@ class SourceWorkflowTests(unittest.TestCase):
             self.assertIn("/jit:rw,exec,nosuid,nodev,mode=1777,size=512m", command)
             self.assertEqual([command[i + 1] for i, arg in enumerate(command) if arg == "--device"],
                              [f"{device}:{device}:rw" for device in DEVICES])
-            self.assertEqual(set(DEVICES), {"/dev/kfd", "/dev/dri/renderD129", "/dev/dri/card2"})
+            self.assertEqual(len(DEVICES), 3)
+            self.assertIn("/dev/kfd",DEVICES)
+            self.assertTrue(any(p.startswith("/dev/dri/renderD") for p in DEVICES))
             for required in ("--network=none", "--read-only", "--cap-drop=ALL", IMAGE, "--check-only"):
                 self.assertIn(required, command)
 

@@ -10,7 +10,17 @@ from runner.observation import digest
 from runner.process import run_command, save
 
 IMAGE = "sha256:1d458166e8ae521516dd9a025f100685cf5d2809eeb419539a11d8b66f340242"
-DEVICES = ("/dev/kfd", "/dev/dri/renderD129", "/dev/dri/card2")
+def selected_devices():
+    from runner.device import assigned_pci_bus_id
+    drm=Path("/sys/bus/pci/devices")/assigned_pci_bus_id()/"drm"
+    cards=sorted(p.name for p in drm.glob("card[0-9]*"))
+    renders=sorted(p.name for p in drm.glob("renderD[0-9]*"))
+    if len(cards)!=1 or len(renders)!=1:
+        raise ValueError("assigned PCI device does not have one card and render node")
+    return ("/dev/kfd","/dev/dri/"+renders[0],"/dev/dri/"+cards[0])
+
+
+DEVICES = selected_devices()
 ENTRYPOINT = """set -e
 source env/activate.sh
 export HIP_VISIBLE_DEVICES=0
@@ -39,7 +49,7 @@ def container_base(work, *, memory="2g"):
     for name, value in {"HOME": "/tmp", "PYTHONDONTWRITEBYTECODE": "1",
                         "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}.items():
         command.extend(("--env", f"{name}={value}"))
-    for device in DEVICES:
+    for device in selected_devices():
         command.extend(("--device", f"{device}:{device}:rw"))
 
     def bind(source, target, *, readonly=True):
