@@ -2,6 +2,7 @@
 import difflib
 import itertools
 from dataclasses import dataclass
+from typing import Callable, Iterable
 
 from optimization.plans import CandidatePlan
 
@@ -33,7 +34,7 @@ def empty_plans():
 class CandidateSpace:
     name: str
     version: int
-    plans: object
+    plans: Callable[[], Iterable[dict]]
     default_strategy: str | None = None
 
     def __call__(self, task_key):

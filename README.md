@@ -453,3 +453,20 @@ Astra high 为可选配置 `configs/source_astra_high.json`。具备外网和进
 八项 v6 任务均可用 `agent.generation prepare --task <task_key>` 准备请求，开发回放与真实生成按来源登记。已返回模型响应的失败运行可用 `repair <run_id>` 在三次总调用预算内修复。
 
 本批预注册配置为 `configs/bw1000_optimization_study.json`，运行目录为 `results/research/optimization-v1`。使用 `python -m optimization.thesis_study search <运行目录>` 或 `feedback <运行目录>` 续跑等预算搜索或反馈实验。搜索保留实际独立 64 上限轨迹，并提取 16/32 前缀，耗尽空间时登记实际次数。库实现接口为 `python -m optimization.library_baselines <运行目录>`，增加 `--pair` 可直接与登记候选比较。
+
+
+## P1 任务扩展入口
+
+任务和组件通过 tasks/task_catalog.json 加载，adapter 与 optimization 使用接口版本 1。新增任务在 tasks/<key>/ 提供参考、输入、契约、容差和候选空间，在 kernels/ 提供实现，然后登记目录、模块入口及五类组件。后台评测进程从同一目录重新加载登记。
+
+candidate_space 是可调用的 CandidateSpace，返回结构化计划，并提供 materialize 方法。analyzer 接收 task_key、shape、plan。profile_parser 接收采集目录。selector 接收搜索报告、形状、策略名。backend 接收工作目录、任务、源码快照、计划以及阶段名和设备锁。无可靠静态模型的任务将 analyzer 登记为 null。
+
+CandidatePlan 校验策略、线程、block 和 tile。候选 IR 关联 task_hash、数值版本、空间版本、完整源码清单和设备评测。历史 SourceCandidate 的 ID 与文件结构继续有效。
+
+SiLU 扩展验证使用以下入口。
+
+    source env/activate.sh
+    python -m runner.evaluate --list-tasks
+    python -m optimization.fusion_search --task silu_fp16_dev_v1 --method grid --budget 4 --directory results/fusion_search/p1-silu-grid
+
+同一搜索目录恢复会读取已有回执。独立复跑使用新的目录。结果位于 results/engineering/p1/，SiLU 的容差和性能均为开发状态。

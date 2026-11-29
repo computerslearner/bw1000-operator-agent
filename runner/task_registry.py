@@ -91,10 +91,12 @@ class TaskAdapter:
 
 def read_catalog():
     data = json.loads((ROOT / "tasks/task_catalog.json").read_text())
-    if set(data) != {"schema_version", "tasks"} or data["schema_version"] != "1.0":
+    if not isinstance(data, dict) or set(data) != {"schema_version", "tasks"} or data["schema_version"] != "1.0":
         raise ValueError("unsupported task catalog version or fields")
     if not isinstance(data["tasks"], list):
         raise ValueError("task catalog must contain a task list")
+    if any(not isinstance(row, dict) for row in data["tasks"]):
+        raise ValueError("task records must be objects")
     keys = [row.get("task_id") for row in data["tasks"]]
     if (any(not isinstance(k, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,79}", k) for k in keys)
             or len(set(keys)) != len(keys)):

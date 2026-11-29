@@ -3,6 +3,7 @@ import importlib
 import re
 from dataclasses import dataclass
 from types import MappingProxyType
+from typing import Callable, Mapping
 
 from runner.task_registry import read_catalog
 
@@ -14,7 +15,7 @@ _EXTENSIONS = {}
 class TaskExtension:
     task_key: str
     version: int
-    components: object
+    components: Mapping[str, str | Callable | None]
 
     def resolve(self, kind):
         if kind not in COMPONENTS:

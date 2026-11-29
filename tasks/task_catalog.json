@@ -27,7 +27,7 @@
         "components": {
           "candidate_space": "optimization.candidate_spaces:empty_space",
           "analyzer": null,
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
@@ -48,7 +48,7 @@
         "components": {
           "candidate_space": "optimization.candidate_spaces:empty_space",
           "analyzer": null,
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
@@ -69,7 +69,7 @@
         "components": {
           "candidate_space": "optimization.candidate_spaces:empty_space",
           "analyzer": null,
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
@@ -90,7 +90,7 @@
         "components": {
           "candidate_space": "optimization.candidate_spaces:empty_space",
           "analyzer": null,
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
@@ -111,7 +111,7 @@
         "components": {
           "candidate_space": "optimization.candidate_spaces:empty_space",
           "analyzer": null,
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
@@ -132,7 +132,7 @@
         "components": {
           "candidate_space": "optimization.candidate_spaces:residual",
           "analyzer": "analysis.fusion_liveness:plan_features",
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
@@ -153,7 +153,7 @@
         "components": {
           "candidate_space": "optimization.candidate_spaces:matmul",
           "analyzer": "analysis.fusion_liveness:plan_features",
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
@@ -174,7 +174,7 @@
         "components": {
           "candidate_space": "optimization.candidate_spaces:empty_space",
           "analyzer": null,
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
@@ -223,7 +223,7 @@
         "components": {
           "candidate_space": "tasks.silu_fp16_dev_v1.extensions:space",
           "analyzer": "tasks.silu_fp16_dev_v1.extensions:features",
-          "profile_parser": "runner.profile:analyze_profile",
+          "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }

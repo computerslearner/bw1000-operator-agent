@@ -63,6 +63,10 @@ def rank(remaining, history, method, rng):
 
 
 def search(task, method, budget, *, seed, liveness=True, directory=None, checkpoint=None, notify=None):
+    if type(budget) is not int or budget <= 0 or type(seed) is not int or seed < 0:
+        raise ValueError("search budget must be positive and seed must be nonnegative")
+    if method not in ("random", "grid", "static", "structural", "calibrated"):
+        raise ValueError("unknown search method")
     adapter = get_task_adapter(task)
     rows, _ = adapter.load_contract("all")
     shapes = [[row[axis] for axis in adapter.task.dimensions]
@@ -169,11 +173,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", choices=registered_extensions(), required=True)
     parser.add_argument("--method", choices=("random", "grid", "static", "structural", "calibrated"), required=True)
-    parser.add_argument("--budget", choices=(3, 16, 32, 64), type=int, default=3)
+    parser.add_argument("--budget", type=int, default=3)
+    parser.add_argument("--directory", type=Path, help="reuse or resume a search receipt directory")
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--without-liveness", action="store_true")
     args = parser.parse_args()
-    report = search(args.task, args.method, args.budget, seed=args.seed, liveness=not args.without_liveness)
+    report = search(args.task, args.method, args.budget, seed=args.seed, liveness=not args.without_liveness, directory=args.directory)
     print(json.dumps({"report": str(report)}))
 
 
