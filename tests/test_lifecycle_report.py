@@ -49,3 +49,15 @@ class LifecycleReportTests(unittest.TestCase):
             self.assertEqual(result["receipt_count"],2)
             self.assertEqual(result["nested_receipts_excluded"],1)
             self.assertEqual(result["groups"]["standalone-pmc"]["failed_processes"],1)
+
+    def test_cost_ledger_includes_baseline_preparation_and_deduplicates_overlapping_roots(self):
+        from analysis.lifecycle_report import process_costs
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);study=root/"study";baseline=root/"baseline"
+            study.mkdir();baseline.mkdir()
+            save(study/"process.json",{"seconds":3,"status":"passed"})
+            save(baseline/"process.json",{"seconds":7,"status":"passed"})
+            result=process_costs(study,additional_roots=[baseline,baseline,study])
+            self.assertEqual(result["total_process_seconds"],10)
+            self.assertEqual(result["receipt_count"],2)
+            self.assertEqual(result["groups"]["baseline_preparation"]["process_seconds"],7)

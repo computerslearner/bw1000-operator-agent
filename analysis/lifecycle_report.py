@@ -78,8 +78,11 @@ def ranking_diagnostics(spec,pool,replayed):
             "unresolved_tie_count":len(ties),"unresolved_tie_examples":ties[:50],"formal_significance":False}
 
 
-def process_costs(folder):
-    paths=sorted(folder.rglob("process.json"),key=lambda p:(len(p.parts),str(p)))
+def process_costs(folder,*,additional_roots=()):
+    folder=folder.resolve()
+    roots={folder,*(Path(p).resolve() for p in additional_roots)}
+    paths=sorted({p for root in roots for p in root.rglob("process.json")},
+                 key=lambda p:(len(p.parts),str(p)))
     included=[];groups={};excluded=0;unknown=[]
     for path in paths:
         if any(parent.parent in path.parents for parent in included):
@@ -87,7 +90,9 @@ def process_costs(folder):
             continue
         included.append(path)
         row=read(path);seconds=row.get("seconds")
-        group=groups.setdefault(path.relative_to(folder).parts[0],
+        try:group_name=path.relative_to(folder).parts[0]
+        except ValueError:group_name="baseline_preparation"
+        group=groups.setdefault(group_name,
                                {"process_seconds":0.0,"receipts":0,"failed_processes":0})
         group["receipts"]+=1
         group["failed_processes"]+=row.get("status")!="passed"
@@ -95,7 +100,8 @@ def process_costs(folder):
             unknown.append(ref(path))
         else:
             group["process_seconds"]+=seconds
-    return {"scope":"sum of outer process durations, including failures; not GPU time or study elapsed time",
+    return {"scope":"P3 work and new baseline preparation; sum of outer process durations, including failures; not GPU time or study elapsed time",
+            "excluded_costs":["inherited P2 model/source preparation","unreceipted orchestration, queue waits and manual development"],
             "total_process_seconds":sum(g["process_seconds"] for g in groups.values()),
             "receipt_count":len(included),"nested_receipts_excluded":excluded,"groups":groups,
             "unknown_duration_receipts":unknown,"receipts":[ref(p) for p in included]}
@@ -166,7 +172,8 @@ def audit(folder):
         target=folder/name/"result.json"
         if target.exists():pmc.append({"result":ref(target),"status":"worker_failed" if read(target).get("worker") is None else read(target)["status"],
                                      "worker_verified":read(target).get("worker") is not None,"artifacts":len(read(target)["artifacts"])})
-    costs=process_costs(folder)
+    baseline_roots=[ROOT/"results/source_generation"/read(p)["id"] for p in folder.glob("*.baseline.json")]
+    costs=process_costs(folder,additional_roots=baseline_roots)
     save(folder/"process-costs.json",costs)
     result={"phase":"P3","status":"development_validation_completed","protocol":ref(folder/"protocol.json"),
         "device_pci_bus_id":spec["device_pci_bus_id"],"source_commit":__import__("subprocess").check_output(["git","rev-parse","HEAD"]).decode().strip(),
