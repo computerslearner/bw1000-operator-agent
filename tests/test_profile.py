@@ -104,3 +104,15 @@ class ProfileAnalysisTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProfileCounterCommandTests(unittest.TestCase):
+    def test_pmc_is_explicit_and_does_not_change_activity_default(self):
+        from pathlib import Path
+        from runner.profile import profile_command
+        activity=profile_command(Path("/capture"),Path("/request.json"),False)
+        pmc=profile_command(Path("/capture"),Path("/request.json"),True)
+        self.assertNotIn("--pmc",activity)
+        self.assertIn("--pmc",pmc)
+        self.assertEqual([x for x in pmc if x!="--pmc"],activity)
+        with self.assertRaises(ValueError):profile_command(Path("/capture"),Path("/request.json"),"yes")

@@ -92,7 +92,16 @@ def trace_calls(function,repeats,control,label,*,synchronize,clock_ns=time.perf_
             "meaning":"diagnostic window under profiler instrumentation, not a performance sample"}
 
 
-def capture(baseline_path,shape_id,implementation,*,repeats=20,run_id=None,timeout_seconds=240,pass_fds=()):
+def profile_command(directory,request_path,counter_probe=False):
+    if type(counter_probe) is not bool:
+        raise ValueError("counter probe must be an explicit boolean")
+    return ["/opt/dtk/bin/hipprof",*(["--pmc"] if counter_probe else []),
+            "--hip-trace","--hiptx-trace","--trace-args","--trace-off",
+            "-d",str(directory/"temp"),"-o",str(directory/"trace"),
+            sys.executable,"-m","runner.profile","--worker-request",str(request_path)]
+
+
+def capture(baseline_path,shape_id,implementation,*,repeats=20,run_id=None,timeout_seconds=240,pass_fds=(),counter_probe=False):
     baseline_path, baseline, baseline_sha256 = evaluation_report(baseline_path)
     record = validate_selection(baseline, shape_id, implementation, repeats)
     task, _ = observation_task(baseline)
@@ -108,9 +117,7 @@ def capture(baseline_path,shape_id,implementation,*,repeats=20,run_id=None,timeo
              "profile_source_sha256":digest(__file__)}
     request_path=directory/"request.json"
     save(request_path,request)
-    command=["/opt/dtk/bin/hipprof","--hip-trace","--hiptx-trace","--trace-args","--trace-off",
-             "-d",str(temporary),"-o",str(directory/"trace"),
-             sys.executable,"-m","runner.profile","--worker-request",str(request_path)]
+    command=profile_command(directory,request_path,counter_probe)
     metadata={"run_id":run_id,"created_at":now.isoformat(),"task_id":task.task_id,"task_key":task.key,"numeric_profile":baseline["numeric_profile"],
               "spec_version":baseline["spec_version"],**request,"shape":[record[axis] for axis in task.dimensions],
               "command":command,"device_before":device_snapshot(),"status":"running",
@@ -127,6 +134,10 @@ def capture(baseline_path,shape_id,implementation,*,repeats=20,run_id=None,timeo
     metadata["status"]=("captured" if process["returncode"]==0 and worker["status"]=="captured"
                          and (directory/"trace.json").exists() else "capture_failed")
     metadata["artifacts"]={p.name:digest(p) for p in directory.glob("trace*") if p.is_file()}
+    if counter_probe:
+        metadata["counter_probe"]={"enabled":True,"scope":"PMC may include warmup; candidate attribution and units require validation",
+            "artifacts":{str(p.relative_to(directory)):digest(p) for p in directory.rglob("*")
+                         if p.is_file() and p.suffix==".csv"},"validated_fields":None}
     save(directory/"metadata.json",metadata)
     return metadata,directory
 
@@ -367,6 +378,7 @@ def main():
     parser.add_argument("--run-id",help=argparse.SUPPRESS)
     parser.add_argument("--shape-id")
     parser.add_argument("--implementation",choices=("reference","candidate"))
+    parser.add_argument("--counter-probe",action="store_true",help="collect isolated PMC diagnostic artifacts without assuming their meaning")
     parser.add_argument("--repeats",type=int,default=20)
     parser.add_argument("--worker-request",help=argparse.SUPPRESS)
     args=parser.parse_args()
@@ -379,7 +391,7 @@ def main():
     if not all((args.baseline_report,args.shape_id,args.implementation)):
         parser.error("baseline-report, shape-id and implementation are required")
     try:
-        data,path=capture(args.baseline_report,args.shape_id,args.implementation,repeats=args.repeats,run_id=args.run_id)
+        data,path=capture(args.baseline_report,args.shape_id,args.implementation,repeats=args.repeats,run_id=args.run_id,counter_probe=args.counter_probe)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps({"status":data["status"],"profile":str(path)},ensure_ascii=False))
