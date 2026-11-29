@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "id": "bw1000-workloads-batch01",
+  "scope": "development mechanism study; not P7 or model-agent efficacy",
+  "source_model": {
+    "name": "Qwen2.5-7B",
+    "revision": "d149729398750b98c0af14eb82c78cfe92750796",
+    "H": 3584,
+    "I": 18944,
+    "source_dtype": "BF16",
+    "test_dtype": "contract FP16 (ReduceSum output FP32)",
+    "actual_model_trace": false,
+    "call_frequencies": null
+  },
+  "device_selection": "batch01/device-selection.json",
+  "same_pci_required": true,
+  "cpu": [
+    16
+  ],
+  "timing": {
+    "id": "bw1000-workloads-v1-full-call",
+    "normal": "9 alternating balanced groups, output/workspace allocation and all launches included; synchronize at group boundaries",
+    "warmup": 10,
+    "repeats": "clamp(ceil(10000/slower_single_pilot_us),3,50), identical for both arms",
+    "event_singles": 15,
+    "synchronized_singles": 15,
+    "cache": "compiled steady, same input/weight reused, no prepacking; caching allocator warm",
+    "cold_compile": "record separately; not subtracted from steady normal call",
+    "statistics_unit": "independent process/window; group means are not request percentiles"
+  },
+  "gates": {
+    "self_controls_per_window": 2,
+    "maximum_windows": 2,
+    "max_relative_iqr": 0.1,
+    "max_drift": 0.1,
+    "minimum_gain": "max(3%,3*maximum_AA_drift)",
+    "max_worst_shape_regression": 0.1,
+    "independent_confirmations": 2,
+    "unqualified_window": "correctness, compilation and diagnostic timings only; no performance selection"
+  },
+  "budgets": {
+    "process_timeout_seconds": 420,
+    "max_attempts_per_identity": 1,
+    "maximum_estimated_device_bytes": 8589934592,
+    "free_memory_fraction": 0.5,
+    "max_expansion_single_call_us": 200000,
+    "new_model_calls": 0
+  },
+  "inputs": {
+    "seeds": [
+      17,
+      29,
+      2026
+    ],
+    "patterns": [
+      "uniform",
+      "zeros",
+      "tail_probe"
+    ],
+    "timing_seed": 2026,
+    "lifecycle": true,
+    "exact_rounding_witness": "each fusion and each actual shape before timing, explicit omitted-rounding negative control"
+  },
+  "norm_variants": [
+    {
+      "strategy": "retain",
+      "threads": 64,
+      "block": 256
+    },
+    {
+      "strategy": "retain",
+      "threads": 128,
+      "block": 256
+    },
+    {
+      "strategy": "retain",
+      "threads": 256,
+      "block": 256
+    },
+    {
+      "strategy": "writeback",
+      "threads": 64,
+      "block": 256
+    },
+    {
+      "strategy": "writeback",
+      "threads": 128,
+      "block": 256
+    },
+    {
+      "strategy": "writeback",
+      "threads": 256,
+      "block": 256
+    },
+    {
+      "strategy": "recompute",
+      "threads": 64,
+      "block": 256
+    },
+    {
+      "strategy": "recompute",
+      "threads": 128,
+      "block": 256
+    },
+    {
+      "strategy": "recompute",
+      "threads": 256,
+      "block": 256
+    }
+  ],
+  "tasks": {
+    "residual_rmsnorm_v1": [
+      [
+        1,
+        3584
+      ],
+      [
+        128,
+        3584
+      ],
+      [
+        512,
+        3584
+      ],
+      [
+        7,
+        3585
+      ]
+    ],
+    "matmul_v1": [
+      [
+        1,
+        18944,
+        3584
+      ],
+      [
+        128,
+        18944,
+        3584
+      ]
+    ],
+    "matmul_bias_silu_v1": [
+      [
+        1,
+        18944,
+        3584
+      ],
+      [
+        128,
+        18944,
+        3584
+      ]
+    ],
+    "add_relu_fp16_v1": [
+      [
+        3584
+      ],
+      [
+        458752
+      ]
+    ],
+    "reduce_sum_v1": [
+      [
+        1,
+        3584
+      ],
+      [
+        128,
+        3584
+      ]
+    ],
+    "softmax_v1": [
+      [
+        28,
+        512
+      ],
+      [
+        28,
+        4096
+      ]
+    ],
+    "rmsnorm_v1": [
+      [
+        1,
+        3584
+      ],
+      [
+        128,
+        3584
+      ]
+    ],
+    "layernorm_compat_v1": [
+      [
+        1,
+        3584
+      ],
+      [
+        128,
+        3584
+      ]
+    ]
+  },
+  "extension_norm_variants": "T512 and artificial N3585: threads128 only",
+  "shape_roles": "all listed development; 7x3585 artificial tail stress. T1 decode geometry, T128 prefill, T512 throughput proxy; no measured model frequency. Softmax standalone score geometry; no causal mask or fused attention equivalence.",
+  "hypotheses": [
+    {
+      "change": "threads64/128/256 at fixed full-row mapping",
+      "parent": "registered retain128",
+      "prediction": "same row grid, different per-thread fragments and reduction/code resources",
+      "refutation": "device equivalence or full-call improvement below noise threshold"
+    },
+    {
+      "change": "retain to writeback or recompute at fixed threads128",
+      "prediction": "writeback adds intermediate 2*M*N bytes and launch; recompute may be folded by compiler",
+      "refutation": "equivalent code or no complete-call benefit"
+    },
+    {
+      "change": "use FP16 library GEMM versus scalar shared-tile registered implementation",
+      "prediction": "matrix instruction/library geometry benefits T128; exact C/D FP16 boundaries required",
+      "refutation": "numerical failure or conversion/dispatch cost removes complete-call gain"
+    }
+  ],
+  "hardware_bench": {
+    "sizes_bytes": [
+      4096,
+      262144,
+      16777216,
+      268435456
+    ],
+    "threads": 256,
+    "logical_copy_bytes": "2*payload_bytes per call, effective decimal GB/s=2*bytes/(us*1000)",
+    "states": [
+      "reuse_preallocated",
+      "allocate_output_each_call",
+      "four_buffer_rotation"
+    ],
+    "flush": "256MiB scratch touched outside event singles; cache status proxy, L2 size not assumed",
+    "gemm": "same FP16 input/output with FP32 accumulation library path, reduced-precision reduction disabled"
+  },
+  "promotion": "no candidate promoted before two qualified independent confirmations across frozen shape set; P7 remains separate",
+  "stop": "do not expand scalar matrix tiling if mature library wins; no blind retries; two failed AA windows end performance adjudication"
+}
