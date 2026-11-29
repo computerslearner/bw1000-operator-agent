@@ -102,7 +102,7 @@ def audit(folder):
     pmc=[]
     for name in ("standalone-pmc","standalone-pmc-worker-retry"):
         target=folder/name/"result.json"
-        if target.exists():pmc.append({"result":ref(target),"status":read(target)["status"],
+        if target.exists():pmc.append({"result":ref(target),"status":"worker_failed" if read(target).get("worker") is None else read(target)["status"],
                                      "worker_verified":read(target).get("worker") is not None,"artifacts":len(read(target)["artifacts"])})
     result={"phase":"P3","status":"development_validation_completed","protocol":ref(folder/"protocol.json"),
         "device_pci_bus_id":spec["device_pci_bus_id"],"source_commit":__import__("subprocess").check_output(["git","rev-parse","HEAD"]).decode().strip(),
@@ -112,7 +112,14 @@ def audit(folder):
         "known_device_process_seconds":process_seconds,"unknown_process_costs":unknown_costs,
         "independent_best":group_rows,"initial_design_matched":initial,"calibrated_shape_candidate_pairs":len(calibration),
         "calibration_mismatches":errors,"replay_missed_best_cases":sum(r["missed_pool_best"] for r in hypothetical),
-        "profile_evidence":profiles,"pmc_probes":pmc,"novel_recommended_tile":novel["recommended_tile"],
+        "profile_evidence":profiles,"pmc_probes":pmc,
+        "pmc_resource_fields":ref(folder/"pmc-resource-fields.json") if (folder/"pmc-resource-fields.json").exists() else None,
+        "novel_followup":ref(folder/"novel-followup.json") if (folder/"novel-followup.json").exists() else None,
+        "independent_cache_scope":"fresh timings with device-package export cache warmed by the common pool",
+        "feature_fields":{"base":["logical_read_write_MB","launch_count","log1p_tail_work_items"],
+                          "logical":["workspace_payload_peak_KiB","sum_of_shared_and_fragment_peaks_KiB"],
+                          "layered":["workspace_payload_peak_KiB","shared_payload_peak_KiB","fragment_payload_peak_KiB","block_payload_KiB_stages"]},
+        "workspace_size_meaning":"declared tensor payloads; allocator bins, cache reservation and driver allocation are not measured","novel_recommended_tile":novel["recommended_tile"],
         "novel_screen":novel["screen"],"promoted":False,"formal_performance_eligible":False,
         "limitations":["Static logical payloads do not establish physical registers, HBM traffic or occupancy.",
             "Replay reuses one table; its cumulative costs are hypothetical and separate from independent physical trials.",
