@@ -50,6 +50,18 @@ class GenerationStudyTests(unittest.TestCase):
             self.assertEqual(cost["attempt_seconds"],900)
             self.assertEqual(cost["usage"],{})
 
+    def test_malformed_response_cost_remains_a_known_call_with_unknown_tokens(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            save(root/"request.json",{})
+            save(root/"request-state.json",{"status":"invalid_response","seconds":4})
+            for raw in (b"not-json",b'{"choices":[]}',b'[]'):
+                (root/"response.json").write_bytes(raw)
+                cost=study.model_cost(root)
+                self.assertEqual(cost["response_seconds"],4)
+                self.assertEqual(cost["usage"],{})
+                self.assertIsNone(cost["finish_reason"])
+
     def test_completed_generation_is_recovered_without_model_admission(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

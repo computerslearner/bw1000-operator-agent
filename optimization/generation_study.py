@@ -70,8 +70,14 @@ def model_cost(work):
         row.update(attempt_seconds=record.get("seconds"),request_status=record.get("status"))
     if response.exists() and request.exists():
         row["response_seconds"]=read(state).get("seconds") if state.exists() else response.stat().st_mtime-request.stat().st_mtime
-        raw=read(response)
-        row["finish_reason"]=raw.get("choices",[{}])[0].get("finish_reason",raw.get("status"))
+        try:
+            raw=read(response)
+            choices=raw.get("choices") if isinstance(raw,dict) else None
+            choice=choices[0] if isinstance(choices,list) and choices and isinstance(choices[0],dict) else {}
+            row["finish_reason"]=choice.get("finish_reason",raw.get("status")) if isinstance(raw,dict) else None
+        except (ValueError,UnicodeDecodeError):
+            row["finish_reason"]=None
+            row["response_encoding"]="invalid_json"
     return row
 
 
@@ -176,7 +182,7 @@ def source_evaluation(folder,spec,budget):
                 with model_slot(folder,config,time.monotonic()+900,"generation",task=task,run=rid):
                     state=generation.resume(rid) if state["model_calls"]==0 or state["status"]=="running" else generation.repair(
                         rid,budget=spec["generation_attempt_budget"])
-            except (OSError,ValueError,RuntimeError,SyntaxError):
+            except (OSError,ValueError,RuntimeError,SyntaxError,KeyError,IndexError,TypeError):
                 state=read(path)
                 if (state["model_calls"],state["status"],state.get("stage"))==before:
                     raise
