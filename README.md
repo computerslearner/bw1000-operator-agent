@@ -537,3 +537,10 @@ evidence_bundle 导出源码快照、Git bundle、原始报告、采样和引用
 
 
 冻结的最终设备流程对应提交 9ce9eca；发布器随后修正了虚拟环境解释器符号链接的归档分类，系统解释器只进入外部运行依赖清单。发布器修正单独通过软件回归与实际导出校验，不改变原设备流程、计时或冻结协议。复查旧运行时使用其冻结代码版本，当前发布代码使用新运行目录。
+
+
+### 工程负载设备选择
+
+测试可先执行 `python -m runner.device_pool --record results/engineering/<run>/device-selection.json -- python -m <测试入口>`。选择器在独立未屏蔽进程核对全部八张卡的 HIP/PCI 映射，采五次负载和显存，锁定本工程卡级作业槽后复查。选择通过进程环境和容器传递，报告记录物理 PCI。同组参考、候选与恢复始终绑定该卡。扫描不提供其他用户作业的排他保证，正常计时仍需自对照和独立确认。原始 mem_busy_percent 暂保留为未验证字段，新实验协议单独登记准入指标。
+
+硬件证据入口为 `python -m runner.hardware results/engineering/<run>/hardware`，输出原生 HIP 属性、工具链命令、字节/频率单位、探针源码及二进制哈希。

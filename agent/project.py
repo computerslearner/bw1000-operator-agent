@@ -140,6 +140,10 @@ def start(directory, config):
             for item in value:check(item)
     check(config)
     identity={"schema_version":1,"config":config,"runtime":code_fingerprint()}
+    import os
+    if os.environ.get("HLK_DEVICE_PCI"):
+        from runner.device import assigned_pci_bus_id
+        identity["device_pci_bus_id"] = assigned_pci_bus_id()
     with device_slot(directory/".project.lock"):
         path=directory/"protocol.json"
         if path.exists():
@@ -157,6 +161,10 @@ def run(directory):
         path=directory/"project.json";state=json.loads(path.read_bytes())
         protocol=json.loads(bound(state["protocol"]).read_bytes())
         if protocol["runtime"]!=code_fingerprint():raise ValueError("prepared project code changed")
+        if protocol.get("device_pci_bus_id"):
+            from runner.device import assigned_pci_bus_id
+            if protocol["device_pci_bus_id"] != assigned_pci_bus_id():
+                raise ValueError("project resume must use its frozen physical device")
         stages=ordered(protocol["config"]);outputs={}
         for stage in stages:
             key=stage["id"];row=state["stages"][key];work=directory/key

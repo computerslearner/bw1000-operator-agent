@@ -49,6 +49,9 @@ def container_base(work, *, memory="2g"):
     for name, value in {"HOME": "/tmp", "PYTHONDONTWRITEBYTECODE": "1",
                         "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}.items():
         command.extend(("--env", f"{name}={value}"))
+    for name in ("HLK_DEVICE_PCI", "HLK_DEVICE_INDEX"):
+        if name in os.environ:
+            command.extend(("--env", f"{name}={os.environ[name]}"))
     for device in selected_devices():
         command.extend(("--device", f"{device}:{device}:rw"))
 

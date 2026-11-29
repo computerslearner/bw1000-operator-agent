@@ -12,7 +12,7 @@ from runner.contract import ROOT
 def child_environment():
     names = ("PATH HOME LANG LC_ALL TZ LD_LIBRARY_PATH LIBRARY_PATH C_INCLUDE_PATH "
              "CPLUS_INCLUDE_PATH ROCM_PATH HIP_PATH DTKROOT HYHAL_PATH AMDGPU_TARGETS "
-             "MIOPEN_FIND_MODE VIRTUAL_ENV HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES "
+             "MIOPEN_FIND_MODE VIRTUAL_ENV HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES HLK_DEVICE_PCI HLK_DEVICE_INDEX "
              "CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL TMPDIR XDG_CACHE_HOME "
              "TORCH_EXTENSIONS_DIR TILELANG_CACHE_DIR TILELANG_TMP_DIR TVM_FFI_CACHE_DIR").split()
     env = {name: os.environ[name] for name in names if name in os.environ}
@@ -23,6 +23,9 @@ def child_environment():
 
 def device_snapshot():
     try:
+        if os.environ.get("HLK_DEVICE_PCI"):
+            return {"status":"recorded", **pci_load_window(assigned_pci_bus_id(), samples=1),
+                    "meaning":"instantaneous PCI sample; no exclusive access claim"}
         mapping = json.loads((ROOT / "env/device_mapping.json").read_text())
         index = str(mapping["assigned_runtime_index"])
         result = subprocess.run(
