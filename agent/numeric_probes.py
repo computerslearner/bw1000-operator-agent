@@ -17,6 +17,8 @@ def verify(work, package, binding, candidate, slot):
     cases=json.loads(lines[0])
     if not isinstance(cases,dict) or not cases or any(not isinstance(v,dict) or type(v.get("passed")) is not bool for v in cases.values()):
         raise ValueError("invalid numerical witness result")
+    if set(cases)!=set(binding["case_ids"]):
+        raise ValueError("numeric probe omitted a registered contract witness")
     result={"candidate":candidate.id,"task_hash":candidate.manifest["task_hash"],"package_sha256":digest(package),
             "cases":cases,"passed":all(v["passed"] for v in cases.values())}
     save(work.parent/"semantic.json",result)
