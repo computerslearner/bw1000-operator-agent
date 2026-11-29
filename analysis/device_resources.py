@@ -24,7 +24,7 @@ def resources(case):
             "launches":[{k:c[k] for k in ("symbol","grid","block","shared","args")} for c in calls]}
 
 
-def describe(report):
+def bound_package(report):
     cid = report["source_candidate_id"]
     candidate = CandidateStore().load(cid,task_key=report["task_key"],task_hash=report["task_hash"])
     if candidate.manifest_sha256 != report["source_manifest_sha256"]:
@@ -36,8 +36,13 @@ def describe(report):
     bundle = json.loads(pkg.read_bytes())
     if bundle["plan"] != report["plan"] or bundle["manifest"] != candidate.manifest_sha256:
         raise ValueError("unexpected package binding")
-    return {"candidate":cid,"manifest_sha256":candidate.manifest_sha256,
-            "package_sha256":expected,"files":candidate.manifest["files"],"plan":report["plan"],
+    return candidate,pkg,bundle
+
+
+def describe(report):
+    candidate,pkg,bundle=bound_package(report)
+    return {"candidate":candidate.id,"manifest_sha256":candidate.manifest_sha256,
+            "package_sha256":digest(pkg),"files":candidate.manifest["files"],"plan":report["plan"],
             "shapes":{k:resources(case) for k,case in bundle["cases"].items()},
             "limits":["hardware DRAM transactions","private register liveness","occupancy"]}
 
