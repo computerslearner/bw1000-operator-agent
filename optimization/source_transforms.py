@@ -121,12 +121,14 @@ def map_columns(source,tile):
     fragments={};prefix=[];compute=[]
     for stmt in kernel.body:
         if isinstance(stmt,ast.Assign) and len(stmt.targets)==1 and isinstance(stmt.targets[0],ast.Name) and attribute(stmt.value,"alloc_fragment"):
+            if compute:raise ValueError("fragment allocation follows computation")
             shape=stmt.value.args[0]
             if not isinstance(shape,ast.Tuple) or len(shape.elts)!=1 or not isinstance(shape.elts[0],ast.Constant) or shape.elts[0].value!=1:
                 raise ValueError("requires singleton fragments")
             fragments[stmt.targets[0].id]=stmt
             prefix.append(stmt)
         elif isinstance(stmt,ast.Expr) and attribute(stmt.value,"clear"):
+            if compute:raise ValueError("noninitial clear cannot be moved across computation")
             prefix.append(stmt)
         else:compute.append(stmt)
     if not fragments or not compute:raise ValueError("no scalar computation to map")
@@ -141,6 +143,10 @@ def map_columns(source,tile):
                 elif isinstance(node.ctx,ast.Store):
                     if not isinstance(node.slice,ast.Tuple) or [ast.unparse(x) for x in node.slice.elts]!=[row,col]:
                         raise ValueError("store is not a unique output element")
+    allowed={"serial","Cast","exp","sqrt","rsqrt","log","tanh","abs","min","max","float16","float32"}
+    if any(isinstance(n,ast.Call) and not (isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name)
+               and n.func.value.id=="T" and n.func.attr in allowed) for stmt in compute for n in ast.walk(stmt)):
+        raise ValueError("column mapping cannot prove an opaque call is independent")
     casts_before=sum(attribute(n,"Cast") for n in ast.walk(tree))
     class Remap(ast.NodeTransformer):
         def visit_Subscript(self,node):
@@ -170,6 +176,12 @@ def apply(store,task,parent,plan,action,*,column_tile=None):
     if len(parent.files)!=1:raise ValueError("transform requires a single self-contained module")
     source=parent.files[entry].decode()
     if action=="storage_strategy":
+        from analysis.lifecycle_models import get_model
+        from optimization.plans import CandidatePlan
+        CandidatePlan.from_dict(plan)
+        model=get_model(task)
+        if model is None or plan["strategy"] not in model.strategies:
+            raise ValueError("task has no audited transform for the requested storage strategy")
         template=ROOT/get_task_adapter(task).default_source
         if template_signature(source)!=template_signature(template.read_text()):
             raise ValueError("source does not match audited multistrategy scaffold")

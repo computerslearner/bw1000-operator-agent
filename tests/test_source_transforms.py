@@ -63,3 +63,10 @@ def build(m,n,k,*,block=256,threads=128):
         self.assertIn("physical_registers",proposal["unknown"])
         evidence["manifest_sha256"]="other"
         with self.assertRaises(ValueError):propose_columns(candidate,evidence,[1024,1024,1024],[64],512)
+
+    def test_mapping_rejects_noninitial_clear_and_opaque_effects(self):
+        base="def build(m,n,k,*,block=256,threads=128):\n    def main(A,B,C):\n        with T.Kernel(m,n,threads=threads) as (row,col):\n            acc=T.alloc_fragment((1,), \"float32\")\n            T.clear(acc)\n            acc[0]=A[row,col]\n            C[row,col]=acc[0]\n    return tilelang.compile(main)\n"
+        with self.assertRaisesRegex(ValueError,"noninitial clear"):
+            map_columns(base.replace("C[row,col]=acc[0]","T.clear(acc)\n            C[row,col]=acc[0]"),64)
+        with self.assertRaisesRegex(ValueError,"opaque"):
+            map_columns(base.replace("acc[0]=A[row,col]","acc[0]=opaque(A[row,col])"),64)
