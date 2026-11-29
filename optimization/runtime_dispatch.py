@@ -16,19 +16,30 @@ def reference_catalog(task, target):
     save(Path(target),value);return value
 
 
-def freeze(search_path, target, *, policy="nearest", fixed_key=None):
+def freeze(search_path, target, *, policy="nearest", fixed_key=None, extra_evaluations=()):
     from analysis.device_resources import bound_package
     if policy not in ("fixed","nearest","weighted3"):raise ValueError("unknown dispatch policy")
     search=json.loads(Path(search_path).read_bytes());adapter=get_task_adapter(search["task"]);entries=[];seen=set();pci=set()
     if search["status"] not in ("completed","development_complete"):raise ValueError("search is incomplete")
-    for row in search["attempts"]:
+    attempts=list(search["attempts"])
+    for ref in extra_evaluations:
+        from runner.observation import observation_task
+        report=json.loads(bound(ref).read_bytes())
+        task,_=observation_task(report,full=True)
+        if task.key!=adapter.key or report["status"]!="provisional_pass":raise ValueError("agent runtime candidate is not correct for this task")
+        values=[r["candidate"]["wall_group_mean_us"]["median_us"] for r in report["timing"]["shapes"]]
+        if not values or any(not math.isfinite(v) or v<=0 for v in values):raise ValueError("invalid agent candidate timing")
+        attempts.append({"status":"provisional_pass","candidate_id":report["source_candidate_id"],
+                         "plan":report["plan"],"evaluation":ref,"key":"agent-"+report["candidate_id"],
+                         "wall_geomean_us":math.exp(sum(map(math.log,values))/len(values))})
+    for row in attempts:
         if row["status"]!="provisional_pass" or not row.get("wall_geomean_us"):continue
         evaluation=row.get("evaluation") or {"path":row["report"],"sha256":row["report_sha256"]}
         report=json.loads(bound(evaluation).read_bytes())
         candidate,path,package=bound_package(report)
         if report["task_hash"]!=adapter.contract_descriptor()["task_hash"] or report["source_candidate_id"]!=row["candidate_id"]:
             raise ValueError("dispatch candidate contract mismatch")
-        signature=(candidate.id,json.dumps(row["plan"],sort_keys=True))
+        signature=(candidate.id,json.dumps(report["plan"],sort_keys=True))
         if signature in seen:continue
         seen.add(signature);pci.add(report["device"]["pci_bus_id"])
         measurements=[{"shape":[r[a] for a in adapter.task.dimensions],"wall_us":r["candidate"]["wall_group_mean_us"]["median_us"]}
@@ -40,7 +51,7 @@ def freeze(search_path, target, *, policy="nearest", fixed_key=None):
     fixed_key=fixed_key or min(entries,key=lambda r:r["wall_geomean_us"])["key"]
     if fixed_key not in {r["key"] for r in entries}:raise ValueError("unknown fixed implementation")
     value={"schema_version":1,"task":adapter.key,"task_hash":adapter.contract_descriptor()["task_hash"],
-           "search":receipt(Path(search_path)),"policy":policy,"fixed_key":fixed_key,"entries":entries,
+           "search":receipt(Path(search_path)),"agent_evaluations":list(extra_evaluations),"policy":policy,"fixed_key":fixed_key,"entries":entries,
            "device_pci_bus_id":next(iter(pci)),"formal_performance_eligible":False}
     save(Path(target),value);return value
 

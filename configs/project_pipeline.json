@@ -192,14 +192,21 @@
       "id": "norm-catalog",
       "kind": "catalog",
       "needs": [
-        "norm-search"
+        "norm-search",
+        "source-agent"
       ],
       "inputs": {
         "search": {
           "stage": "norm-search",
           "output": "search"
         },
-        "policy": "weighted3"
+        "policy": "weighted3",
+        "extra_evaluations": [
+          {
+            "stage": "source-agent",
+            "output": "evaluation"
+          }
+        ]
       }
     },
     {

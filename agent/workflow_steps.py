@@ -113,11 +113,12 @@ def campaign(inputs, work):
             "model_calls":state["used"]["model"],"reason":state["reason"]}
 
 
-@register("catalog",("search",),("policy","fixed_key"))
+@register("catalog",("search",),("policy","fixed_key","extra_evaluations"))
 def catalog(inputs, work):
     from optimization.runtime_dispatch import freeze
     path=work/"catalog.json"
-    freeze(bound(inputs["search"]),path,policy=inputs.get("policy","nearest"),fixed_key=inputs.get("fixed_key"))
+    freeze(bound(inputs["search"]),path,policy=inputs.get("policy","nearest"),fixed_key=inputs.get("fixed_key"),
+           extra_evaluations=inputs.get("extra_evaluations",[]))
     return {"catalog":receipt(path)}
 
 

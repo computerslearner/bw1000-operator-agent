@@ -60,3 +60,30 @@ class RuntimeDispatchTests(unittest.TestCase):
             value["entries"]=[{"key":"source","candidate":"a"*64,"evaluation":receipt(report),"package":receipt(package)}]
             save(catalog,value)
             with self.assertRaisesRegex(ValueError,"specialization"):BoundOperator(catalog)
+
+
+    def test_runtime_catalog_consumes_agent_candidate_and_rejects_foreign_task(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from agent.source_scoring import receipt
+        from optimization.runtime_dispatch import freeze
+        from runner.process import save
+        from runner.task_registry import get_task_adapter
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);task="add_relu_fp16_v1";task_hash=get_task_adapter(task).contract_descriptor()["task_hash"]
+            report={"status":"provisional_pass","task_hash":task_hash,"source_candidate_id":"a"*64,
+                    "candidate_id":"baseline","plan":{"block":256,"threads":128},"device":{"pci_bus_id":"pci"},
+                    "timing":{"shapes":[{"shape_id":"D","N":3,"candidate":{"wall_group_mean_us":{"median_us":5.}}}]}}
+            base=root/"base.json";agent=root/"agent.json";save(base,report)
+            save(agent,{**report,"source_candidate_id":"c"*64,"candidate_id":"new-source"})
+            package=root/"package.json";save(package,{})
+            search=root/"search.json";save(search,{"task":task,"status":"completed","attempts":[{
+                "status":"provisional_pass","wall_geomean_us":5.,"candidate_id":"a"*64,"plan":report["plan"],"evaluation":receipt(base)}]})
+            def package_for(observed):return SimpleNamespace(id=observed["source_candidate_id"]),package,{}
+            with patch("analysis.device_resources.bound_package",side_effect=package_for),patch(
+                    "runner.observation.observation_task",return_value=(SimpleNamespace(key=task),[])):
+                result=freeze(search,root/"catalog.json",extra_evaluations=[receipt(agent)])
+                self.assertEqual({r["candidate"] for r in result["entries"]},{"a"*64,"c"*64})
+                self.assertEqual(result["agent_evaluations"],[receipt(agent)])
+            with patch("runner.observation.observation_task",return_value=(SimpleNamespace(key="other"),[])):
+                with self.assertRaisesRegex(ValueError,"this task"):freeze(search,root/"bad.json",extra_evaluations=[receipt(agent)])
