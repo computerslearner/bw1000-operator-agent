@@ -138,3 +138,22 @@ class GenerationFlowTests(unittest.TestCase):
         self.assertEqual(final["status"],"provisional_pass")
         child=generation.CandidateStore().load(final["candidate"])
         self.assertEqual(child.manifest["parent_id"],first["candidate"])
+
+    def test_truncation_repair_receives_actual_final_tail_and_compact_source_instruction(self):
+        state=generation.prepare("add_relu_fp16_v1")
+        raw=json.dumps({"model":generation.read(generation.CONFIG)["model"]["name"],"choices":[{
+            "finish_reason":"length","message":{"content":"unfinished discussion"}}],
+            "usage":{"total_tokens":8192}}).encode()
+        with patch("agent.model_backends.ChatCompletionsBackend.dispatch",return_value=raw):
+            with self.assertRaises(ValueError):
+                generation.resume(state["id"])
+        seen=[]
+        def fixed(payload,directory,seconds):
+            seen.append(payload["previous_result"])
+            return self.model(payload,directory,seconds)
+        with patch.object(Advisor,"propose",side_effect=fixed),patch.object(generation,"evaluate",side_effect=self.evaluate):
+            result=generation.repair(state["id"])
+        self.assertEqual(result["status"],"provisional_pass")
+        self.assertEqual(seen[0]["response_diagnostic"]["finish_reason"],"length")
+        self.assertEqual(seen[0]["response_diagnostic"]["final_text_tail"],"unfinished discussion")
+        self.assertIn("without discussion",seen[0]["instruction"])

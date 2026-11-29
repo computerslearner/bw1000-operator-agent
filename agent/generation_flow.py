@@ -185,6 +185,20 @@ def repair(folder,state,budget):
         feedback["compiler_diagnostics"].append(log.read_bytes()[-4000:].decode(errors="replace"))
     for proof in previous.glob("evaluation-*/semantic.json"):
         feedback["numeric_witnesses"]=read(proof)
+    try:
+        raw=read(previous/"response.json")
+    except (ValueError,UnicodeDecodeError):
+        raw={}
+    choices=raw.get("choices") if isinstance(raw,dict) else None
+    last=choices[0] if isinstance(choices,list) and choices and isinstance(choices[0],dict) else {}
+    message=last.get("message",{})
+    text=message.get("content") if isinstance(message,dict) else None
+    feedback["response_diagnostic"]={"finish_reason":last.get("finish_reason"),
+        "usage":reported_usage(previous/"response.json"),
+        "final_text_tail":text[-1800:] if isinstance(text,str) else None}
+    if last.get("finish_reason")=="length":
+        feedback["instruction"]=("The last response exhausted its output budget. Return only a compact, complete Python module, "
+            "without discussion or repeated analysis in final text. Preserve the numerical contract and finish every function.")
     prompt["previous_result"]=feedback
     state["parent_candidate"]=parent.id if parent else None
     work=folder/("repair-"+str(state["model_calls"]))
