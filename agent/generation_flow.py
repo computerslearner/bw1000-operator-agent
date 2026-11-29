@@ -186,6 +186,8 @@ def repair(folder,state,budget):
     prompt["previous_result"]=feedback
     state["parent_candidate"]=parent.id if parent else None
     work=folder/("repair-"+str(state["model_calls"]))
+    work.mkdir(exist_ok=True)
+    save(work/"parent_state.json",state)
     allocate(folder,state,prompt,work)
     try:
         return execute(folder,state)
