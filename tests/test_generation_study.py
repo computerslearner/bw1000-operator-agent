@@ -2,11 +2,13 @@ import json
 import tempfile
 import unittest
 from contextlib import nullcontext
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
 from optimization import generation_study as study
-from agent import source_scoring
+from agent import source_scoring, source_campaign
+from agent.advisor import Advisor
 from runner.process import save
 
 
@@ -85,6 +87,26 @@ class GenerationStudyTests(unittest.TestCase):
                 with self.assertRaises(TimeoutError):
                     study.source_evaluation(root,spec,2048)
             self.assertEqual(slot.call_count,1)
+
+    def test_opt_in_canonical_context_preserves_identical_prompt_text(self):
+        candidate=SimpleNamespace(id="base",manifest_sha256="hash",files={"k.py":b"code"})
+        candidate.manifest={"files":{"k.py":"digest"}}
+        state={"spec":{"baseline":{},"profile":None,"mode":"F1","focus":"","canonical_context":True,
+                       "limits":{"model":1,"patch":1,"profile":0,"pair":0}},
+               "baseline":"base","shape_ids":["S1"],"used":{"model":0,"patch":0,"profile":0,"pair":0},
+               "candidates":{"base":{"manifest":"hash","valid":True}},"history":[]}
+        config={"name":"fixture","max_tokens":8192,"temperature":0.7}
+        def payload(reverse):
+            items=[("requested_action","patch"),("z",{"b":2,"a":1}),("a",0)]
+            return dict(reversed(items) if reverse else items),{"evidence:x","evidence:y"}
+        with patch.object(source_campaign,"checked",return_value=Path("unused")), patch.object(
+                source_campaign,"evaluation_report",return_value=(Path("unused"),{"task_hash":"task"},None)), patch.object(
+                source_campaign,"observation_task",return_value=(SimpleNamespace(key="fixture"),[])), patch.object(
+                source_campaign.CandidateStore,"load",return_value=candidate), patch.object(
+                source_campaign,"proposal_context",side_effect=[payload(False),payload(True)]):
+            one=Advisor(config).request_data(source_campaign.context(state))
+            two=Advisor(config).request_data(source_campaign.context(state))
+        self.assertEqual(one,two)
 
     def test_relative_scoring_workspace_is_resolved_before_docker(self):
         with tempfile.TemporaryDirectory() as tmp:
