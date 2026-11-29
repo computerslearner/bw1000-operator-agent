@@ -26,9 +26,14 @@ def bound(ref):
     return path
 
 
-def register(folder):
-    if (folder/"protocol.json").exists():
-        return read(folder/"protocol.json")
+def protocol_path(folder,spec):
+    return folder/spec.get("protocol_file","protocol.json")
+
+
+def register(folder, name="protocol.json", supersedes=None):
+    path=folder/name
+    if path.exists():
+        return read(path)
     baseline=read(folder/"budget-baseline.json")
     profile=read(folder/"budget-profile.json")
     bound(profile)
@@ -38,7 +43,8 @@ def register(folder):
     for budget in (2048,4096):
         save(folder/f"budget-{budget}.json",{**config,"model":{**model,"thinking_token_budget":budget}})
     tasks=read(ROOT/"results/research/optimization-v1/protocol.json")["tasks"]
-    spec={"schema_version":1,"registered_unix":time.time(),"purpose":"P2 development generation and repair evaluation",
+    spec={"schema_version":2,"protocol_file":name,"canonical_context":True,
+          "supersedes":receipt(folder/supersedes) if supersedes else None,"registered_unix":time.time(),"purpose":"P2 development generation and repair evaluation",
           "baseline":{"path":baseline["evaluation"],"sha256":baseline["evaluation_sha256"]},
           "profile":profile,"model_config":receipt(generation.CONFIG),
           "budget_configs":{str(b):receipt(folder/f"budget-{b}.json") for b in (2048,4096)},
@@ -48,7 +54,7 @@ def register(folder):
           "selection_rule":"highest effective-patch rate, then lowest mean known model response seconds, then smaller budget; no effective patches uses the smaller budget as development fallback",
           "tasks":tasks,"generation_seed":17,"generation_attempt_budget":3,
           "output":"python_module","formal_performance_eligible":False}
-    save(folder/"protocol.json",spec)
+    save(path,spec)
     return spec
 
 
@@ -98,9 +104,9 @@ def budget_experiment(folder,spec):
         checkpoint(folder)
         seed,budget=trial["seed"],trial["budget"]
         config=bound(spec["budget_configs"][str(budget)])
-        ident=f"p2-budget-{digest(folder/'protocol.json')[:12]}-{seed}-{budget}"
+        ident=f"p2-budget-{digest(protocol_path(folder,spec))[:12]}-{seed}-{budget}"
         source_campaign.start(ident,baseline=baseline,profile=profile.parent,mode="F3",
-            config_path=config,limits=spec["budget_limits"],matched_actions=True,model_seed=seed,deterministic_stop=True)
+            config_path=config,limits=spec["budget_limits"],matched_actions=True,model_seed=seed,deterministic_stop=True,canonical_context=spec.get("canonical_context",False))
         work=source_campaign.location(ident)
         def admit():
             remaining=source_campaign.remaining(read(work/"campaign.json"))
@@ -132,7 +138,7 @@ def budget_experiment(folder,spec):
                 raise ValueError("budget arms used different initial model contexts")
         rows.append(row)
         chosen,arms=select_budget(rows)
-        save(folder/"budget-results.json",{"protocol":receipt(folder/"protocol.json"),"rows":rows,
+        save(folder/"budget-results.json",{"protocol":receipt(protocol_path(folder,spec)),"rows":rows,
             "arms":arms,"selected_budget":chosen,"complete":len(rows)==len(spec["budget_trials"])})
         print("budget",seed,budget,row["effective_patch"],flush=True)
     return read(folder/"budget-results.json")
@@ -188,7 +194,7 @@ def source_evaluation(folder,spec,budget):
              "attempts":attempts,"first_attempt_correct":bool(attempts and attempts[0]["status"]=="provisional_pass"),
              "final_correct":state["status"]=="provisional_pass"}
         rows.append(row)
-        save(folder/"generation-results.json",{"protocol":receipt(folder/"protocol.json"),
+        save(folder/"generation-results.json",{"protocol":receipt(protocol_path(folder,spec)),
              "model_config":receipt(config_path),"budget":budget,"rows":rows,
              "complete":len(rows)==len(spec["tasks"]),"first_attempt_correct":sum(r["first_attempt_correct"] for r in rows),
              "final_correct":sum(r["final_correct"] for r in rows)})
@@ -196,12 +202,12 @@ def source_evaluation(folder,spec,budget):
     return read(folder/"generation-results.json")
 
 
-def run(folder):
-    spec=read(folder/"protocol.json")
+def run(folder,name="protocol.json"):
+    spec=read(folder/name)
     bound(spec["baseline"]);bound(spec["profile"]);bound(spec["model_config"])
     budgets=budget_experiment(folder,spec)
     generated=source_evaluation(folder,spec,budgets["selected_budget"])
-    save(folder/"summary.json",{"phase":"P2","status":"completed","protocol":receipt(folder/"protocol.json"),
+    save(folder/"summary.json",{"phase":"P2","status":"completed","protocol":receipt(protocol_path(folder,spec)),
         "budget_results":receipt(folder/"budget-results.json"),"generation_results":receipt(folder/"generation-results.json"),
         "selected_thinking_budget":budgets["selected_budget"],"budget_arms":budgets["arms"],
         "tasks":len(generated["rows"]),"first_attempt_correct":generated["first_attempt_correct"],
@@ -213,7 +219,14 @@ if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("operation",choices=("register","run"))
     cli.add_argument("folder",type=Path)
+    cli.add_argument("--protocol",default="protocol.json")
+    cli.add_argument("--supersedes")
     args=cli.parse_args()
+    if Path(args.protocol).name!=args.protocol or args.supersedes and Path(args.supersedes).name!=args.supersedes:
+        cli.error("protocol references must be filenames in the study directory")
     folder=args.folder.resolve()
     with device_slot(folder/".study.lock"):
-        (register if args.operation=="register" else run)(folder)
+        if args.operation=="register":
+            register(folder,args.protocol,args.supersedes)
+        else:
+            run(folder,args.protocol)

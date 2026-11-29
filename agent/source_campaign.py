@@ -52,7 +52,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -80,6 +80,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         if path != base_path or owner.id != parent.id:
             raise ValueError("initial profile does not belong to baseline")
         spec["profile"] = ref(Path(profile) / "metadata.json")
+    if canonical_context:
+        spec["canonical_context"] = True
     if deterministic_stop:
         spec["deterministic_stop"] = True
     if lifecycle_feedback:
@@ -202,6 +204,8 @@ def context(s):
                 payload["candidates"][cid]["equivalent_to"] = row["equivalent_to"]
     payload["evidence_owners"] = owners
     payload["evidence_ids"] = sorted(ids)
+    if spec.get("canonical_context"):
+        payload = json.loads(json.dumps(payload,sort_keys=True,ensure_ascii=False,allow_nan=False))
     return payload
 
 def validate(decision, payload):
