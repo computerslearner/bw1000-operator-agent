@@ -31,6 +31,14 @@
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        }
       }
     },
     {
@@ -51,6 +59,14 @@
           "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
+        }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/add_relu_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
         }
       }
     },
@@ -73,6 +89,14 @@
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        }
       }
     },
     {
@@ -93,6 +117,14 @@
           "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
+        }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
         }
       }
     },
@@ -115,6 +147,14 @@
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        }
       }
     },
     {
@@ -135,6 +175,14 @@
           "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
+        }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
         }
       }
     },
@@ -157,6 +205,18 @@
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        },
+        "numeric_probe": {
+          "module": "optimization.rounding_audit",
+          "prefix": "ROUNDING_RESULT="
+        }
       }
     },
     {
@@ -178,6 +238,14 @@
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
         }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        }
       }
     },
     {
@@ -192,6 +260,14 @@
         "task_id": "OP01",
         "source": "kernels/hcu/add_relu_fp32.py",
         "module": "runner.weekly_op01"
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp32.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        }
       }
     },
     {
@@ -206,6 +282,14 @@
         "task_id": "OP02",
         "source": "kernels/hcu/reduce_sum_fp32.py",
         "module": "runner.weekly_op02"
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/add_relu_fp32.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        }
       }
     },
     {
@@ -226,6 +310,14 @@
           "profile_parser": "runner.profile:analyze_hcu_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
+        }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
         }
       }
     }

@@ -14,7 +14,7 @@ from optimization.jobs import device_slot
 from runner.contract import ROOT, report_run_id
 from runner.observation import digest, observation_task
 from runner.process import save
-from runner.task_registry import get_task_adapter
+from runner.task_registry import get_task_adapter, read_catalog
 from runner.weekly import development_inputs
 
 RUNS = ROOT / "results/source_generation"
@@ -60,24 +60,31 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def context(adapter):
+def context(adapter, *, include_contract=False):
     _, policy = adapter.load_contract("all")
     contract = read(adapter.directory / "cases.json")
     reference = adapter.directory / "reference.py"
-    example = ROOT / EXAMPLES[adapter.key]
+    binding=read_catalog()[adapter.key].get("generation")
+    if (not isinstance(binding,dict) or not {"version","example","plan"}<=set(binding)
+            or set(binding)-{"version","example","plan","numeric_probe"} or binding["version"]!=1):
+        raise ValueError("task has no supported generation binding")
+    example=(ROOT/binding["example"]).resolve()
+    if not example.is_relative_to(ROOT/"kernels") or example== (ROOT/adapter.default_source).resolve():
+        raise ValueError("generation example must be an independent kernel")
     env = read(ROOT / "env/environment.json")
-    baseline_config = "agent_reduce_sum.json" if adapter.key == "op02_f32_weekly_v2" else "agent_add_relu.json"
-    defaults = read(ROOT / "configs" / baseline_config)
-    plan = next(row["plan"] for row in defaults["candidates"]
-                if row["id"] == defaults.get("baseline_id", "baseline"))
+    plan=binding["plan"]
     task = adapter.task
-    return {"task": adapter.metadata, "input_order": task.input_names, "shape_axes": task.dimensions,
+    payload={"task": adapter.metadata, "input_order": task.input_names, "shape_axes": task.dimensions,
             "input_dtype": task.input_dtype, "output_dtype": task.output_dtype, "plan": plan,
             "shapes": contract["shapes"], "tolerance": policy["tolerance"], "reference": reference.read_text(),
             "reference_sha256": digest(reference), "example": example.read_text(),
-            "example_path": EXAMPLES[adapter.key], "example_sha256": digest(example),
+            "example_path": binding["example"], "example_sha256": digest(example),
             "target": {"backend": "hcu", "tilelang": env["tilelang"]["version"],
                        "hip": env["torch"]["hip_version"]}}
+    if include_contract:
+        payload["contract"]=adapter.contract_descriptor()
+        payload["contract_text"]=(ROOT/policy["spec_path"]).read_text()
+    return payload
 
 
 def register(task_key, response, directory):
@@ -115,13 +122,18 @@ def evaluate(work, adapter, candidate, plan, run_id):
     import torch
     torch.set_num_threads(1)
     rows, policy = adapter.load_contract("all")
-    device = read(ROOT / "env/environment.json")["device_mapping"]["assigned_pci_bus_id"]
+    from runner.device import assigned_pci_bus_id
+    device = assigned_pci_bus_id()
     with device_slot(wait_seconds=900) as slot:
         _, _, inputs = development_inputs(adapter.task, rows)
         ctx = {"task_key": adapter.key, "inputs": inputs, "plan": plan, "device": {"pci_bus_id": device}}
         geometry = input_geometry(adapter.task, inputs)
         timeout = policy["worker_timeout_seconds"]
         package = compile_package(work / "compile", candidate, ctx, timeout, slot, cases=geometry)
+        binding=read_catalog()[adapter.key]["generation"].get("numeric_probe")
+        if binding is not None:
+            from agent.numeric_probes import verify
+            verify(work/"numeric-probe",package,binding,candidate,slot)
         args = ["--task", adapter.key, "--candidate-id", candidate.id, "--scope", "all"]
         for key, value in plan.items():
             args.extend(["--" + key, str(value)])
@@ -139,14 +151,15 @@ def evaluate(work, adapter, candidate, plan, run_id):
 
 def prepare(task, *, run_id=None, config_path=CONFIG, replay=None):
     adapter = get_task_adapter(task)
-    prompt = context(adapter)
+    prompt = context(adapter, include_contract=True)
     config_path = Path(config_path).resolve()
     config = read(config_path)["model"]
     request = generation_advisor(config).request_data(prompt)
     folder = RUNS / report_run_id(run_id)
     folder.mkdir(parents=True, exist_ok=False)
     save(folder / "prepared_request.json", request)
-    state = {"id": folder.name, "task": task, "plan": prompt["plan"], "stage": "prepare",
+    save(folder / "prompt.json", prompt)
+    state = {"schema_version":2, "id": folder.name, "task": task, "plan": prompt["plan"], "stage": "prepare",
              "status": "awaiting_model", "model_calls": 0, "origin": "model",
              "config": {"path": str(config_path), "sha256": digest(config_path)},
              "prepared_sha256": digest(folder / "prepared_request.json")}
@@ -163,6 +176,9 @@ def resume(run_id):
         raise ValueError("unknown generation run")
     with device_slot(folder / ".generation.lock"):
         state = read(folder / "generation.json")
+        if state.get("schema_version")==2:
+            from agent.generation_flow import execute
+            return execute(folder,state)
         if state["status"] not in ("awaiting_model", "replay_ready"):
             if state["status"] == "running":
                 raise RuntimeError("interrupted generation; inspect the recorded stage before retrying")
@@ -218,6 +234,9 @@ def repair(run_id, *, budget=3):
     with device_slot(folder / ".generation.lock"):
         path = folder / "generation.json"
         state = read(path)
+        if state.get("schema_version")==2:
+            from agent.generation_flow import repair as resume_repair
+            return resume_repair(folder,state,budget)
         if state.get("origin") != "model" or state["model_calls"] == 0:
             raise ValueError("repair requires a dispatched model run")
         if state["status"] == "provisional_pass" or state["model_calls"] >= budget:
@@ -297,12 +316,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("start")
-    run.add_argument("--task", required=True, choices=sorted(EXAMPLES))
+    run.add_argument("--task", required=True, choices=sorted(k for k,r in read_catalog().items() if "generation" in r))
     run.add_argument("--config", type=Path, default=CONFIG)
     run.add_argument("--run-id")
     run.add_argument("--replay", type=Path, help="reviewed structured response for pipeline validation")
     pending = commands.add_parser("prepare")
-    pending.add_argument("--task", required=True, choices=sorted(EXAMPLES))
+    pending.add_argument("--task", required=True, choices=sorted(k for k,r in read_catalog().items() if "generation" in r))
     pending.add_argument("--run-id")
     pending.add_argument("--config", type=Path, default=CONFIG)
     commands.add_parser("resume").add_argument("run_id")

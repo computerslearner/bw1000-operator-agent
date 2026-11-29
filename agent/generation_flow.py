@@ -1,0 +1,193 @@
+"""Recoverable v2 source generation with one durable request per model attempt."""
+import difflib
+import json
+import time
+from pathlib import Path
+
+from agent.source_rounds import reported_usage
+from optimization.candidates import CandidateStore
+from optimization.jobs import run_stage
+from runner.contract import ROOT
+from runner.observation import digest
+from runner.process import save
+from runner.task_registry import get_task_adapter
+
+
+def read(path):
+    return json.loads(Path(path).read_bytes())
+
+
+def bound(ref):
+    path=Path(ref["path"])
+    if digest(path)!=ref["sha256"]:
+        raise ValueError("generation input changed")
+    return path
+
+
+def setup(folder,state):
+    from agent import generation
+    adapter=get_task_adapter(state["task"])
+    config=read(bound(state["config"]))["model"]
+    advisor=generation.generation_advisor(config)
+    prompt=generation.context(adapter,include_contract=True)
+    if (digest(folder/"prepared_request.json")!=state["prepared_sha256"]
+            or read(folder/"prepared_request.json")!=advisor.request_data(prompt)):
+        raise ValueError("prepared request differs from current context")
+    return adapter,advisor,prompt
+
+
+def allocate(folder,state,prompt,work):
+    work.mkdir(exist_ok=True)
+    if (work/"request.json").exists():
+        raise ValueError("unreserved generation request already exists")
+    save(work/"prompt.json",prompt)
+    state.setdefault("attempts",[]).append({"index":state["model_calls"]+1,"directory":str(work),
+        "prompt_sha256":digest(work/"prompt.json"),"status":"running","started":time.time()})
+    state.update(status="running",stage="generate",attempt_directory=str(work),
+                 model_calls=state["model_calls"]+1)
+    for key in ("evaluation","evaluation_sha256","error","failure_kind"):
+        state.pop(key,None)
+    save(folder/"generation.json",state)
+
+
+def repair_bundle(state,response,work):
+    from agent import generation
+    candidate=generation.register(state["task"],response,work)
+    parent_id=state.get("parent_candidate")
+    if parent_id is None:
+        return candidate
+    parent=CandidateStore().load(parent_id)
+    if candidate.manifest["entry"]!=parent.manifest["entry"]:
+        raise ValueError("repair must keep the registered entry")
+    diff=[]
+    for name in sorted(parent.files.keys() | candidate.files.keys()):
+        before,after=parent.files.get(name,b""),candidate.files.get(name,b"")
+        if before==after:
+            continue
+        diff.extend(difflib.unified_diff(before.decode().splitlines(True),after.decode().splitlines(True),
+                    fromfile="a/"+name if name in parent.files else "/dev/null",
+                    tofile="b/"+name if name in candidate.files else "/dev/null"))
+    if not diff:
+        raise ValueError("duplicate repair source")
+    patch="".join(diff).encode()
+    (work/"proposal.diff").write_bytes(patch)
+    return CandidateStore().apply(state["task"],parent_id,patch)
+
+
+def evaluate_once(work,state,adapter,candidate):
+    from agent import generation
+    def validated(path,report):
+        if (report.get("source_candidate_id")!=candidate.id
+                or report.get("source_manifest_sha256")!=candidate.manifest_sha256
+                or report.get("task_hash")!=candidate.manifest["task_hash"]
+                or report.get("plan")!=state["plan"]):
+            raise ValueError("generation evaluation binding changed")
+        return path,report
+    def invoke(stage,*args,run_id):
+        return validated(*generation.evaluate(stage,adapter,candidate,state["plan"],run_id))
+    def recover(run_id):
+        path=ROOT/"reports/evaluations"/run_id/"report.json"
+        if path.is_file():
+            return validated(path,read(path))
+        return None
+    return run_stage(work,"evaluation",[state["task"],candidate.id,state["plan"]],
+                     invoke,maximum_attempts=1,recover=recover)
+
+
+def execute(folder,state):
+    from agent import generation
+    if state["status"] not in ("running","awaiting_model","replay_ready"):
+        return state
+    adapter,advisor,prompt=setup(folder,state)
+    path=folder/"generation.json"
+    if state["status"]=="awaiting_model":
+        allocate(folder,state,prompt,folder)
+    if state["status"]=="replay_ready":
+        state.update(status="running",stage="register",attempt_directory=str(folder))
+        if digest(folder/"replay.json")!=state["replay_sha256"]:
+            raise ValueError("prepared replay changed")
+        save(folder/"normalized.json",read(folder/"replay.json"))
+        save(path,state)
+    work=Path(state["attempt_directory"])
+    try:
+        if state["stage"]=="generate":
+            prompt=read(work/"prompt.json")
+            current=state["attempts"][-1]
+            if digest(work/"prompt.json")!=current["prompt_sha256"]:
+                raise ValueError("generation prompt snapshot changed")
+            response,usage=advisor.propose(prompt,work,advisor.config["timeout_seconds"])
+            state["usage"]=usage
+            save(work/"normalized.json",response)
+            state["stage"]="register"
+            save(path,state)
+        if state["stage"]=="register":
+            response=read(work/"normalized.json")
+            candidate=repair_bundle(state,response,work)
+            state.update(candidate=candidate.id,manifest_sha256=candidate.manifest_sha256,stage="evaluate")
+            save(path,state)
+        if state["stage"]=="evaluate":
+            candidate=CandidateStore().load(state["candidate"])
+            report_path,report=evaluate_once(work,state,adapter,candidate)
+            state.update(status=report["status"],stage="completed",evaluation=str(report_path),
+                         evaluation_sha256=digest(report_path),evaluation_id=report_path.parent.name)
+    except Exception as error:
+        unknown=state["stage"]=="generate" and (work/"request.json").exists() and not (work/"response.json").exists()
+        state.update(status="model_result_unknown" if unknown else "failed",
+                     failure_kind="model_response" if state["stage"]=="generate" else state["stage"],
+                     error=type(error).__name__+": "+str(error)[:1800])
+        if state["stage"]=="register" and not (work/"preflight.json").exists():
+            save(work/"preflight.json",{"status":"failed","error":state["error"],"task_hash":adapter.contract_descriptor()["task_hash"]})
+        raise
+    finally:
+        if state.get("attempts"):
+            attempt=state["attempts"][-1]
+            attempt.update(status=state["status"],stage=state["stage"],
+                           seconds=max(0,time.time()-attempt["started"]),
+                           usage=reported_usage(work/"response.json") if (work/"response.json").exists() else {})
+            for filename,field in (("request.json","request_sha256"),("response.json","response_sha256")):
+                if (work/filename).exists():
+                    attempt[field]=digest(work/filename)
+            if state.get("evaluation"):
+                attempt["evaluation"]={"path":state["evaluation"],"sha256":state["evaluation_sha256"]}
+            if state.get("candidate"):
+                attempt["candidate"]=state["candidate"]
+            if state.get("error"):
+                attempt["error"]=state["error"]
+        save(path,state)
+    return state
+
+
+def repair(folder,state,budget):
+    if state["status"] in ("provisional_pass","model_result_unknown") or state["model_calls"]>=budget:
+        return state
+    if state["status"]=="running":
+        return execute(folder,state)
+    if state.get("origin")!="model" or not state["model_calls"]:
+        raise ValueError("repair requires a dispatched model run")
+    previous=Path(state["attempt_directory"])
+    if not (previous/"response.json").exists():
+        raise RuntimeError("prior model result unknown; no automatic redispatch")
+    _,_,prompt=setup(folder,state)
+    parent=CandidateStore().load(state["candidate"]) if state.get("candidate") else None
+    feedback={"stage":state["stage"],"status":state["status"],"error":state.get("error"),
+              "prior_files":{k:v.decode() for k,v in parent.files.items()} if parent else {},
+              "instruction":"Return a complete corrected module preserving the numerical contract and output interface."}
+    if not feedback["prior_files"] and (previous/"normalized.json").exists():
+        response=read(previous/"normalized.json")
+        feedback["prior_files"]={v["path"]:v["content"] for v in response.get("files",[]) if isinstance(v,dict) and "path" in v and "content" in v}
+    if state.get("evaluation"):
+        result=read(bound({"path":state["evaluation"],"sha256":state["evaluation_sha256"]}))
+        feedback["failures"]=[r for r in result.get("correctness",{}).get("cases",[]) if r["status"]!="provisional_pass"][:3]
+    feedback["compiler_diagnostics"]=[]
+    for log in sorted(previous.glob("evaluation-*/compile/process.log")):
+        feedback["compiler_diagnostics"].append(log.read_bytes()[-4000:].decode(errors="replace"))
+    for proof in previous.glob("evaluation-*/semantic.json"):
+        feedback["numeric_witnesses"]=read(proof)
+    prompt["previous_result"]=feedback
+    state["parent_candidate"]=parent.id if parent else None
+    work=folder/("repair-"+str(state["model_calls"]))
+    allocate(folder,state,prompt,work)
+    try:
+        return execute(folder,state)
+    except Exception:
+        return read(folder/"generation.json")

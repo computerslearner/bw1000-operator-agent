@@ -1,0 +1,111 @@
+import json
+import tempfile
+import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import patch
+
+from agent import generation, generation_flow
+from agent.advisor import Advisor
+from optimization.candidates import CandidateStore
+from runner.process import save
+
+
+class GenerationFlowTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root=Path(temp.name)
+        self.stack=ExitStack()
+        self.addCleanup(self.stack.close)
+        store=CandidateStore(self.root/"candidates")
+        self.stack.enter_context(patch.object(generation,"RUNS",self.root/"runs"))
+        self.stack.enter_context(patch.object(generation,"CandidateStore",return_value=store))
+        self.stack.enter_context(patch.object(generation_flow,"CandidateStore",return_value=store))
+        self.stack.enter_context(patch.object(generation_flow,"ROOT",self.root))
+        self.count=0
+
+    def response(self,version=1):
+        return {"entry":"kernel.py","files":[{"path":"kernel.py","content":
+            f"def build(n, *, block=256, threads=128):\n    return {version}\n"}],
+            "build_notes":"fixture","reason":"fixture"}
+
+    def model(self,payload,directory,seconds):
+        self.count+=1
+        body=Advisor(generation.read(generation.CONFIG)["model"]).request_data(payload)
+        save(directory/"request.json",body)
+        response=self.response(self.count)
+        save(directory/"response.json",{"model":"fixture","usage":{"total_tokens":11},"choices":[
+            {"finish_reason":"stop","message":{"content":json.dumps(response)}}]})
+        return response,{"total_tokens":11}
+
+    def evaluate(self,work,adapter,candidate,plan,run_id,status="provisional_pass",interrupt=False):
+        path=self.root/"reports/evaluations"/run_id/"report.json"
+        path.parent.mkdir(parents=True)
+        data={"status":status,"source_candidate_id":candidate.id,"source_manifest_sha256":candidate.manifest_sha256,
+              "task_hash":candidate.manifest["task_hash"],"plan":plan,"correctness":{"cases":[]}}
+        save(path,data)
+        if interrupt:
+            raise KeyboardInterrupt()
+        return path,data
+
+    def test_report_publication_crash_recovers_without_model_or_device_redispatch(self):
+        state=generation.prepare("add_relu_fp16_v1")
+        with patch.object(Advisor,"propose",side_effect=self.model), patch.object(
+                generation,"evaluate",side_effect=lambda *a:self.evaluate(*a,interrupt=True)) as device:
+            with self.assertRaises(KeyboardInterrupt):
+                generation.resume(state["id"])
+            result=generation.resume(state["id"])
+            self.assertEqual(result["status"],"provisional_pass")
+            self.assertEqual((self.count,device.call_count),(1,1))
+            self.assertEqual(result["model_calls"],1)
+
+    def test_response_crash_is_replayed_without_a_second_model_call(self):
+        state=generation.prepare("add_relu_fp16_v1")
+        model=Advisor(generation.read(generation.CONFIG)["model"])
+        raw=json.dumps({"model":model.config["name"],"choices":[{"finish_reason":"stop","message":{
+            "content":json.dumps(self.response())}}],"usage":{"total_tokens":11}}).encode()
+        def dispatch(config,body,timeout):
+            return raw
+        with patch("agent.model_backends.ChatCompletionsBackend.dispatch",side_effect=dispatch) as send, patch.object(
+                generation,"register",side_effect=KeyboardInterrupt), patch.object(generation,"evaluate",side_effect=self.evaluate):
+            with self.assertRaises(KeyboardInterrupt):
+                generation.resume(state["id"])
+        with patch("agent.model_backends.ChatCompletionsBackend.dispatch",side_effect=AssertionError("redispatch")), patch.object(
+                generation,"evaluate",side_effect=self.evaluate):
+            result=generation.resume(state["id"])
+        self.assertEqual(result["status"],"provisional_pass")
+        self.assertEqual(send.call_count,1)
+
+    def test_correctness_failure_repairs_source_and_preserves_lineage(self):
+        state=generation.prepare("add_relu_fp16_v1")
+        calls=[]
+        def score(*args):
+            calls.append(args[2].id)
+            return self.evaluate(*args,status="numeric_fail" if len(calls)==1 else "provisional_pass")
+        with patch.object(Advisor,"propose",side_effect=self.model), patch.object(generation,"evaluate",side_effect=score):
+            first=generation.resume(state["id"])
+            result=generation.repair(state["id"])
+        self.assertEqual((first["status"],result["status"]),("numeric_fail","provisional_pass"))
+        self.assertEqual(result["model_calls"],2)
+        candidate=generation.CandidateStore().load(result["candidate"])
+        self.assertEqual(candidate.manifest["parent_id"],first["candidate"])
+        self.assertEqual([a["status"] for a in result["attempts"]],["numeric_fail","provisional_pass"])
+
+    def test_unknown_response_is_terminal_and_cannot_trigger_repair(self):
+        state=generation.prepare("add_relu_fp16_v1")
+        with patch("agent.model_backends.ChatCompletionsBackend.dispatch",side_effect=TimeoutError("lost")) as send:
+            with self.assertRaises(TimeoutError):
+                generation.resume(state["id"])
+            result=generation.repair(state["id"])
+            generation.resume(state["id"])
+        self.assertEqual(result["status"],"model_result_unknown")
+        self.assertEqual((result["model_calls"],send.call_count),(1,1))
+
+    def test_syntax_failure_does_not_enter_device_evaluation(self):
+        state=generation.prepare("add_relu_fp16_v1",replay={
+            "entry":"kernel.py","files":[{"path":"kernel.py","content":"def build("}],
+            "build_notes":"fixture","reason":"fixture"})
+        with patch.object(generation,"evaluate") as device, self.assertRaises(SyntaxError):
+            generation.resume(state["id"])
+        device.assert_not_called()
