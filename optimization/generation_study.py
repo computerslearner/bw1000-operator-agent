@@ -32,6 +32,7 @@ def register(folder):
     baseline=read(folder/"budget-baseline.json")
     profile=read(folder/"budget-profile.json")
     bound(profile)
+    bound({"path":baseline["evaluation"],"sha256":baseline["evaluation_sha256"]})
     config=read(generation.CONFIG)
     model=config["model"]
     for budget in (2048,4096):
@@ -56,9 +57,12 @@ def model_cost(work):
     row={"request":receipt(request) if request.exists() else None,
          "response":receipt(response) if response.exists() else None,
          "usage":reported_usage(response) if response.exists() else {},
-         "response_seconds":None}
+         "response_seconds":None,"attempt_seconds":None,"request_status":None}
+    state=work/"request-state.json"
+    if state.exists():
+        record=read(state)
+        row.update(attempt_seconds=record.get("seconds"),request_status=record.get("status"))
     if response.exists() and request.exists():
-        state=work/"request-state.json"
         row["response_seconds"]=read(state).get("seconds") if state.exists() else response.stat().st_mtime-request.stat().st_mtime
         raw=read(response)
         row["finish_reason"]=raw.get("choices",[{}])[0].get("finish_reason",raw.get("status"))
@@ -161,13 +165,14 @@ def source_evaluation(folder,spec,budget):
                 break
             if state["model_calls"]>=spec["generation_attempt_budget"] and state["status"]!="running":
                 break
+            before=(state["model_calls"],state["status"],state.get("stage"))
             try:
                 with model_slot(folder,config,time.monotonic()+900,"generation",task=task,run=rid):
                     state=generation.resume(rid) if state["model_calls"]==0 or state["status"]=="running" else generation.repair(
                         rid,budget=spec["generation_attempt_budget"])
             except (OSError,ValueError,RuntimeError,SyntaxError):
                 state=read(path)
-                if state["model_calls"]==0:
+                if (state["model_calls"],state["status"],state.get("stage"))==before:
                     raise
             state=read(path)
         attempts=[]

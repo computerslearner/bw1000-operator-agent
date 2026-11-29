@@ -22,6 +22,8 @@ def bound(item):
     return path
 
 def stage(state, work, label, module, args, ids, slot):
+    work = Path(work).resolve()
+    work.mkdir(parents=True, exist_ok=True)
     baseline = json.loads(bound(state["spec"]["baseline"]).read_bytes())
     deadline = state["started"]+state["spec"]["limits"]["wall"]
     def seconds():
