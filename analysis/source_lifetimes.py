@@ -36,8 +36,14 @@ def constant(node,env):
 def extract(files,shape_env):
     lives=[];unresolved=[];mentions={}
     def visit(function,env,path):
+        def statements(body):
+            for node in body:
+                yield node
+                if isinstance(node,(ast.With,ast.For,ast.If,ast.While)):
+                    yield from statements(node.body)
+                    yield from statements(getattr(node,"orelse",[]))
         local=dict(env)
-        for node in function.body:
+        for node in statements(function.body):
             if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
                 visit(node,local,path)
             if not isinstance(node,ast.Assign) or len(node.targets)!=1 or not isinstance(node.targets[0],ast.Name):

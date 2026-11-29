@@ -42,10 +42,11 @@ class LifetimeTests(unittest.TestCase):
 def build(m,n,*,block=256,threads=128):
     width=max(threads,1 << (n-1).bit_length())
     def main():
-        a=T.alloc_fragment((width,), "float16")
-        b=T.alloc_shared((evil(),), "float32")
-        a[0]=1
-        out[0]=a[0]
+        with T.Kernel(m, threads=threads) as row:
+            a=T.alloc_fragment((width,), "float16")
+            b=T.alloc_shared((evil(),), "float32")
+            a[0]=1
+            out[0]=a[0]
 """
         result=extract({"k.py":code},{"m":7,"n":1003,"block":256,"threads":128})
         rows={r["name"]:r for r in result["lifetimes"]}
