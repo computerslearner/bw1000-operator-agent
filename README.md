@@ -475,7 +475,7 @@ SiLU 扩展验证使用以下入口。
 
 新生成任务使用版本 2 回执：prepare → generate → register/preflight → evaluate → completed。每次修复保留父状态、原始响应、完整源码与父子补丁。三次总模型调用包含首次生成。请求已落盘而响应缺失时标记 model_result_unknown，恢复不自动重新派发；已有响应和已发布评测可直接恢复消费。
 
-独立生成默认配置为 configs/source_generation.json：千问思考模式、2048 思考预算、8192 总输出上限和纯源码输出。ModelBackend 在 agent/model_backends.py 中登记 request、dispatch、decode；模型凭据从进程环境读取。生成绑定位于 tasks/task_catalog.json，源码静态检查不执行候选，数值正确性由隔离设备评分检查。MatMul+Bias+SiLU 另执行两次中间 FP16 舍入见证。
+独立生成默认配置为 configs/source_generation.json：千问思考模式、2048 思考预算、8192 总输出上限和纯源码输出。源码优化默认使用 configs/source_optimization.json，同为 2048 思考预算；旧实验继续绑定原配置。ModelBackend 在 agent/model_backends.py 中登记 request、dispatch、decode；模型凭据从进程环境读取。生成绑定位于 tasks/task_catalog.json，源码静态检查不执行候选，数值正确性由隔离设备评分检查。MatMul+Bias+SiLU 另执行两次中间 FP16 舍入见证。
 
     python -m agent.generation prepare --task reduce_sum_v1
     python -m agent.generation resume <run_id>
