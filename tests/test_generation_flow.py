@@ -112,3 +112,29 @@ class GenerationFlowTests(unittest.TestCase):
         with patch.object(generation,"evaluate") as device, self.assertRaises(SyntaxError):
             generation.resume(state["id"])
         device.assert_not_called()
+
+    def test_invalid_repair_feedback_keeps_latest_source_and_validated_parent(self):
+        state=generation.prepare("add_relu_fp16_v1")
+        with patch.object(Advisor,"propose",side_effect=self.model),patch.object(
+                generation,"evaluate",side_effect=lambda *a:self.evaluate(*a,status="numeric_fail")):
+            first=generation.resume(state["id"])
+        invalid=self.response()
+        invalid["files"][0]["content"]="def build("
+        def invalid_model(payload,directory,seconds):
+            save(directory/"response.json",{"choices":[]})
+            return invalid,{}
+        with patch.object(Advisor,"propose",side_effect=invalid_model):
+            second=generation.repair(state["id"])
+        self.assertEqual(second["status"],"failed")
+        self.assertNotIn("candidate",second)
+        seen=[]
+        def corrected(payload,directory,seconds):
+            seen.append(payload["previous_result"]["prior_files"])
+            return self.model(payload,directory,seconds)
+        with patch.object(Advisor,"propose",side_effect=corrected),patch.object(
+                generation,"evaluate",side_effect=self.evaluate):
+            final=generation.repair(state["id"])
+        self.assertEqual(seen,[{"kernel.py":"def build("}])
+        self.assertEqual(final["status"],"provisional_pass")
+        child=generation.CandidateStore().load(final["candidate"])
+        self.assertEqual(child.manifest["parent_id"],first["candidate"])

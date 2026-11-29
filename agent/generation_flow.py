@@ -45,7 +45,7 @@ def allocate(folder,state,prompt,work):
         "prompt_sha256":digest(work/"prompt.json"),"status":"running","started":time.time()})
     state.update(status="running",stage="generate",attempt_directory=str(work),
                  model_calls=state["model_calls"]+1)
-    for key in ("evaluation","evaluation_sha256","error","failure_kind"):
+    for key in ("evaluation","evaluation_sha256","evaluation_id","candidate","manifest_sha256","error","failure_kind"):
         state.pop(key,None)
     save(folder/"generation.json",state)
 
@@ -153,6 +153,7 @@ def execute(folder,state):
                 attempt["candidate"]=state["candidate"]
             if state.get("error"):
                 attempt["error"]=state["error"]
+                attempt["failure_kind"]=state.get("failure_kind")
         save(path,state)
     return state
 
@@ -168,11 +169,12 @@ def repair(folder,state,budget):
     if not (previous/"response.json").exists():
         raise RuntimeError("prior model result unknown; no automatic redispatch")
     _,_,prompt=setup(folder,state)
-    parent=CandidateStore().load(state["candidate"]) if state.get("candidate") else None
+    parent_id=state.get("candidate") or state.get("parent_candidate")
+    parent=CandidateStore().load(parent_id) if parent_id else None
     feedback={"stage":state["stage"],"status":state["status"],"error":state.get("error"),
               "prior_files":{k:v.decode() for k,v in parent.files.items()} if parent else {},
               "instruction":"Return a complete corrected module preserving the numerical contract and output interface."}
-    if not feedback["prior_files"] and (previous/"normalized.json").exists():
+    if (previous/"normalized.json").exists():
         response=read(previous/"normalized.json")
         feedback["prior_files"]={v["path"]:v["content"] for v in response.get("files",[]) if isinstance(v,dict) and "path" in v and "content" in v}
     if state.get("evaluation"):
