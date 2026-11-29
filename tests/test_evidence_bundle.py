@@ -33,3 +33,16 @@ class EvidenceBundleTests(unittest.TestCase):
             with self.assertRaises(ValueError):export(run,target,project_root=root,include_source=False)
             save(evidence,{"status":"changed"})
             with self.assertRaises(ValueError):export(run,root/"other",project_root=root,include_source=False)
+
+
+    def test_environment_symlink_is_recorded_as_external_dependency_without_copying_interpreter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp);root=base/"project";run=root/"run";run.mkdir(parents=True)
+            outside=base/"python";outside.write_bytes(b"installed runtime")
+            link=root/".venv/bin/python";link.parent.mkdir(parents=True);link.symlink_to(outside)
+            save(run/"result.json",{"interpreter":str(link)})
+            target=root/"bundle";result=export(run,target,project_root=root,include_source=False)
+            manifest=json.loads((target/"manifest.json").read_bytes())
+            self.assertEqual(result["files"],1)
+            self.assertEqual(manifest["external_runtime_dependencies"][str(link)]["resolved_path"],str(outside))
+            self.assertEqual(verify(target)["status"],"passed")

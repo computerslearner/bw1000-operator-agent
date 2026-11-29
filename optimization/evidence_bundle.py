@@ -29,7 +29,7 @@ def export(directory, target, *, project_root=ROOT, include_source=True):
     if (directory/"project.json").exists() and json.loads((directory/"project.json").read_bytes())["status"]!="completed":
         raise ValueError("project stages have not completed")
     if (target/"manifest.json").exists():verify(target)
-    files={};pending=[];parsed=set()
+    files={};pending=[];parsed=set();external={}
     def add(path,arc=None):
         path=Path(path).resolve()
         if not path.is_relative_to(project_root):raise ValueError("evidence reference escapes project root")
@@ -64,6 +64,10 @@ def export(directory, target, *, project_root=ROOT, include_source=True):
             elif value.startswith(str(project_root)+"/"):
                 path=Path(value)
                 if not path.is_file():return
+                resolved=path.resolve()
+                if not resolved.is_relative_to(project_root):
+                    external[value]={"resolved_path":str(resolved),"sha256":digest(resolved),"kind":"installed_runtime_dependency"}
+                    return
                 relative=path.relative_to(project_root)
                 if relative.parts[0]=="reports" and len(relative.parts)>2:tree(project_root/Path(*relative.parts[:3]))
                 else:add(path)
@@ -86,7 +90,7 @@ def export(directory, target, *, project_root=ROOT, include_source=True):
     commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=project_root).decode().strip() if include_source else None
     old=json.loads((target/"manifest.json").read_bytes()) if (target/"manifest.json").exists() else None
     archive=target.with_suffix(".tar.gz")
-    if old and old.get("source_commit")==commit and {k:v for k,v in old["files"].items() if k!="source.bundle"}==expected and archive.exists():
+    if old and old.get("source_commit")==commit and old.get("external_runtime_dependencies",{})==external and {k:v for k,v in old["files"].items() if k!="source.bundle"}==expected and archive.exists():
         expected_hashes={k:v["sha256"] for k,v in old["files"].items()}|{"manifest.json":digest(target/"manifest.json")}
         with tarfile.open(archive,"r:gz") as stream:
             members=stream.getmembers()
@@ -114,7 +118,7 @@ def export(directory, target, *, project_root=ROOT, include_source=True):
         subprocess.run(["git","bundle","create",str(bundle),"--all"],cwd=project_root,check=True,capture_output=True)
         manifest["source.bundle"]={"source":"git --all","sha256":digest(bundle),"bytes":bundle.stat().st_size}
     save(target/"manifest.json",{"schema_version":1,"source_root":str(project_root),"input":str(directory),
-                               "source_commit":commit,"files":manifest,"formal_performance_eligible":False})
+                               "source_commit":commit,"files":manifest,"external_runtime_dependencies":external,"formal_performance_eligible":False})
     verified=verify(target);archive=target.with_suffix(".tar.gz")
     with tarfile.open(archive,"w:gz",compresslevel=3) as stream:
         for name in sorted([*manifest,"manifest.json"]):stream.add(target/name,arcname=name,recursive=False)
