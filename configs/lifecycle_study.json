@@ -1,0 +1,58 @@
+{
+  "schema_version": "lifecycle-study-v1",
+  "tasks": {
+    "residual_rmsnorm_v1": {
+      "tiles": null
+    },
+    "matmul_bias_silu_v1": {
+      "tiles": [
+        [
+          16,
+          16,
+          8
+        ],
+        [
+          16,
+          16,
+          16
+        ]
+      ]
+    }
+  },
+  "modes": [
+    "none",
+    "logical",
+    "layered"
+  ],
+  "seeds": [
+    17,
+    29
+  ],
+  "replay_budgets": [
+    6,
+    12
+  ],
+  "independent_seed": 17,
+  "independent_budget": 6,
+  "order_seed": 313,
+  "cpu_affinity": [
+    16
+  ],
+  "novel": {
+    "task": "matmul_bias_silu_v1",
+    "source_results": "results/engineering/p2/generation-results.json",
+    "column_tiles": [
+      32,
+      64,
+      128,
+      256
+    ],
+    "profile_shape": "D08",
+    "logical_target_bytes": 4096
+  },
+  "counter_probe": {
+    "task": "residual_rmsnorm_v1",
+    "shape": "D07"
+  },
+  "formal_performance_eligible": false
+}

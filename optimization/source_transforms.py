@@ -106,7 +106,7 @@ def attribute(node,name):
 
 
 def map_columns(source,tile):
-    if type(tile) is not int or tile not in (32,64,128,256):
+    if type(tile) is not int or not 0<tile<=65536 or tile & (tile-1):
         raise ValueError("unsupported column tile")
     tree=ast.parse(source)
     kernels=[n for n in ast.walk(tree) if isinstance(n,ast.With) and len(n.items)==1 and attribute(n.items[0].context_expr,"Kernel")]
@@ -184,3 +184,31 @@ def apply(store,task,parent,plan,action,*,column_tile=None):
     child=store.apply(task,parent.id,patch)
     return child,{**proof,"parent":parent.id,"candidate":child.id,"manifest_sha256":child.manifest_sha256,
                   "files":child.manifest["files"],"patch_sha256":hashlib.sha256(patch).hexdigest()}
+
+
+def propose_columns(candidate,evidence,shape,tiles,logical_target_bytes):
+    if evidence["candidate"]!=candidate.id or evidence["manifest_sha256"]!=candidate.manifest_sha256:
+        raise ValueError("source proposal evidence belongs to another candidate")
+    compiled=evidence.get("compiled_graph")
+    if compiled is None or len(compiled["launches"])!=1 or compiled["launches"][0]["total_blocks"]!=shape[0]*shape[1]:
+        raise ValueError("column proposal requires the observed scalar-output grid")
+    declarations=evidence["source_lexical"]["lifetimes"]
+    fragments=[r for r in declarations if r["storage"]=="fragment"]
+    if not fragments or any(r["bytes"] is None or r["shape"]!=[1] for r in fragments):
+        raise ValueError("column proposal needs known singleton fragment payloads")
+    payload=sum(r["bytes"] for r in fragments)
+    proposals=[]
+    for tile in tiles:
+        _,preconditions=map_columns(candidate.files[candidate.manifest["entry"]].decode(),tile)
+        proposals.append({**preconditions,"expected_grid_blocks":shape[0]*((shape[1]+tile-1)//tile),
+            "expected_declared_fragment_bytes_per_block":payload*tile,
+            "logical_target_satisfied":payload*tile<=logical_target_bytes})
+    eligible=[r for r in proposals if r["logical_target_satisfied"]]
+    selected=min(eligible or proposals,key=lambda r:(r["expected_grid_blocks"],r["column_tile"]))
+    return {"parent":candidate.id,"source_manifest_sha256":candidate.manifest_sha256,
+        "evidence_scope":"compiled grid plus lexical singleton fragment declarations",
+        "parent_grid_blocks":compiled["launches"][0]["total_blocks"],
+        "parent_declared_fragment_bytes_per_block":payload,"logical_target_bytes":logical_target_bytes,
+        "proposals":proposals,"recommended_tile":selected["column_tile"],
+        "unknown":["physical_registers","occupancy","hardware_storage_limit"],
+        "decision":"reduce output grid while bounding logical declaration payload; all configured tiles remain eligible for validation"}

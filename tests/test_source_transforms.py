@@ -2,7 +2,7 @@ import ast
 import unittest
 from pathlib import Path
 
-from optimization.source_transforms import specialize, template_signature, map_columns
+from optimization.source_transforms import specialize, template_signature, map_columns,propose_columns
 from runner.contract import ROOT
 
 
@@ -50,3 +50,16 @@ def build(m,n,k,*,block=256,threads=128):
         self.assertEqual(proof["rounding_casts_before"],proof["rounding_casts_after"])
         with self.assertRaises(ValueError):
             map_columns(source.replace("acc[0]+=","acc[1]+="),64)
+
+    def test_column_proposal_is_bound_and_keeps_hardware_capacity_unknown(self):
+        from types import SimpleNamespace
+        source=b"def build(m,n,k,*,block=256,threads=128):\n    def main(A,B,C):\n        with T.Kernel(m,n,threads=threads) as (row,col):\n            acc=T.alloc_fragment((1,), \"float32\")\n            T.clear(acc)\n            C[row,col]=acc[0]\n    return tilelang.compile(main)\n"
+        candidate=SimpleNamespace(id="source",manifest_sha256="hash",manifest={"entry":"k.py"},files={"k.py":source})
+        evidence={"candidate":"source","manifest_sha256":"hash","compiled_graph":{"launches":[{"total_blocks":1024*1024}]},
+                  "source_lexical":{"lifetimes":[{"storage":"fragment","shape":[1],"bytes":4}]}}
+        proposal=propose_columns(candidate,evidence,[1024,1024,1024],[32,64,128,256],512)
+        self.assertEqual(proposal["recommended_tile"],128)
+        self.assertEqual(len(proposal["proposals"]),4)
+        self.assertIn("physical_registers",proposal["unknown"])
+        evidence["manifest_sha256"]="other"
+        with self.assertRaises(ValueError):propose_columns(candidate,evidence,[1024,1024,1024],[64],512)
