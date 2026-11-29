@@ -17,7 +17,7 @@ class NumericProbeTests(unittest.TestCase):
             root=Path(tmp)
             baseline=root/"baseline.json"
             package=root/"package.json"
-            save(baseline,{"task_key":"matmul_bias_silu_v1"})
+            save(baseline,{"task_key":"matmul_bias_silu_v1","plan":{"block":256,"threads":128}})
             save(package,{})
             state={"spec":{"baseline":source_scoring.receipt(baseline),"limits":{"wall":60}},"started":time.time()}
             with patch.object(source_scoring.CandidateStore,"load",return_value=object()),patch.object(

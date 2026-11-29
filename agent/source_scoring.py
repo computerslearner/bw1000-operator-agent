@@ -32,7 +32,19 @@ def stage(state, work, label, module, args, ids, slot):
             raise TimeoutError("campaign wall budget exhausted")
         return left
     def invoke(folder,*unused,run_id):
-        packages = [compile_package(folder/("compile-"+cid),CandidateStore().load(cid),baseline,seconds(),slot)
+        context=baseline
+        if module=="runner.evaluate":
+            from runner.contract import positive_integer
+            plan=dict(baseline["plan"])
+            for name,limit in (("block",65536),("threads",1024)):
+                flag="--"+name
+                if flag in args:
+                    value=int(args[args.index(flag)+1])
+                    positive_integer(value,name)
+                    if value>limit:raise ValueError("scoring plan exceeds execution limits")
+                    plan[name]=value
+            context={**baseline,"plan":plan}
+        packages = [compile_package(folder/("compile-"+cid),CandidateStore().load(cid),context,seconds(),slot)
                     for cid in dict.fromkeys(ids)]
         if module == "runner.evaluate":
             from runner.task_registry import read_catalog

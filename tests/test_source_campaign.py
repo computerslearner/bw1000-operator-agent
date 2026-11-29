@@ -181,3 +181,25 @@ class CampaignTests(unittest.TestCase):
                 checked_graph({**graph,"calls":[{**call,**changed}]},2)
         with self.assertRaises(ValueError):
             checked_graph({**graph,"binaries":["AAAA"]},2)
+
+
+class ScoringExecutionPlanTests(unittest.TestCase):
+    def test_requested_plan_drives_package_compilation_without_changing_bound_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            baseline={"plan":{"block":256,"threads":128}}
+            source=root/"baseline.json";save(source,baseline)
+            package=root/"package.json";save(package,{})
+            result=root/"report.json";save(result,{"status":"provisional_pass"})
+            state={"spec":{"baseline":scoring.receipt(source),"limits":{"wall":60}},"started":time.time()}
+            seen=[]
+            def compile(work,candidate,context,*unused):
+                seen.append(context["plan"])
+                return package
+            with patch.object(scoring.CandidateStore,"load",return_value=object()),patch.object(
+                    scoring,"compile_package",side_effect=compile),patch.object(
+                    scoring,"score",return_value=(result,{"status":"provisional_pass"})):
+                scoring.stage(state,root/"work","evaluation","runner.evaluate",
+                              ["--block","128","--threads","64"],["candidate"],0)
+            self.assertEqual(seen,[{"block":128,"threads":64}])
+            self.assertEqual(json.loads(source.read_bytes()),baseline)
