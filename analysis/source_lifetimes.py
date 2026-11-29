@@ -36,39 +36,51 @@ def constant(node,env):
 def extract(files,shape_env):
     lives=[];unresolved=[];mentions={}
     def visit(function,env,path):
-        def statements(body):
+        def assigned(body):
+            return {n.id for stmt in body for n in ast.walk(stmt) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Store)}
+        def scan(body,local):
             for node in body:
-                yield node
-                if isinstance(node,(ast.With,ast.For,ast.If,ast.While)):
-                    yield from statements(node.body)
-                    yield from statements(getattr(node,"orelse",[]))
-        local=dict(env)
-        for node in statements(function.body):
-            if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
-                visit(node,local,path)
-            if not isinstance(node,ast.Assign) or len(node.targets)!=1 or not isinstance(node.targets[0],ast.Name):
-                continue
-            name=node.targets[0].id
-            value=node.value
-            if isinstance(value,ast.Call) and isinstance(value.func,ast.Attribute) and isinstance(value.func.value,ast.Name) and value.func.value.id=="T" and value.func.attr in ("alloc_shared","alloc_fragment","alloc_local"):
-                storage,unit={"alloc_shared":("shared","block"),"alloc_fragment":("fragment","block"),
-                              "alloc_local":("private_logical","thread")}[value.func.attr]
-                shape=dtype=None
-                try:
-                    shape=tuple(constant(v,local) for v in value.args[0].elts)
-                    if any(v<=0 for v in shape):raise ValueError("nonpositive allocation")
-                except (ValueError,TypeError,AttributeError,IndexError,ZeroDivisionError):
-                    unresolved.append(f"{path}:{function.name}:{name}:shape")
-                if len(value.args)>1 and isinstance(value.args[1],ast.Constant) and value.args[1].value in DTYPES:
-                    dtype=value.args[1].value
-                uses=[n.lineno for n in ast.walk(function) if isinstance(n,ast.Name) and n.id==name and n.lineno>=node.lineno]
-                identity=f"{path}:{function.name}:{name}"
-                lives.append(Lifetime(identity,shape,dtype,storage,unit,node.lineno,max(uses,default=node.lineno),
-                             "source_line","source_lexical"))
-                mentions[identity]=len(uses)
-            else:
-                try:local[name]=constant(value,local)
-                except (ValueError,TypeError,AttributeError,ZeroDivisionError,IndexError):local.pop(name,None)
+                if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+                    visit(node,local,path)
+                    continue
+                if isinstance(node,ast.If):
+                    left=scan(node.body,dict(local))
+                    right=scan(node.orelse,dict(local))
+                    local={k:v for k,v in left.items() if k in right and right[k]==v}
+                    continue
+                if isinstance(node,(ast.With,ast.For,ast.While)):
+                    inner=dict(local)
+                    if isinstance(node,ast.For):
+                        for name in assigned([node.target]):inner.pop(name,None)
+                    scan(node.body,inner)
+                    scan(getattr(node,"orelse",[]),dict(local))
+                    for name in assigned(node.body+getattr(node,"orelse",[])):local.pop(name,None)
+                    continue
+                if not isinstance(node,ast.Assign) or len(node.targets)!=1 or not isinstance(node.targets[0],ast.Name):
+                    continue
+                name=node.targets[0].id
+                value=node.value
+                if isinstance(value,ast.Call) and isinstance(value.func,ast.Attribute) and isinstance(value.func.value,ast.Name) and value.func.value.id=="T" and value.func.attr in ("alloc_shared","alloc_fragment","alloc_local"):
+                    storage,unit={"alloc_shared":("shared","block"),"alloc_fragment":("fragment","block"),
+                                  "alloc_local":("private_logical","thread")}[value.func.attr]
+                    shape=dtype=None
+                    try:
+                        shape=tuple(constant(v,local) for v in value.args[0].elts)
+                        if any(v<=0 for v in shape):raise ValueError("nonpositive allocation")
+                    except (ValueError,TypeError,AttributeError,IndexError,ZeroDivisionError):
+                        unresolved.append(f"{path}:{function.name}:{name}:shape")
+                    if len(value.args)>1 and isinstance(value.args[1],ast.Constant) and value.args[1].value in DTYPES:
+                        dtype=value.args[1].value
+                    uses=[n.lineno for n in ast.walk(function) if isinstance(n,ast.Name) and n.id==name and n.lineno>=node.lineno]
+                    identity=f"{path}:{function.name}:{name}"
+                    lives.append(Lifetime(identity,shape,dtype,storage,unit,node.lineno,max(uses,default=node.lineno),
+                                 "source_line","source_lexical"))
+                    mentions[identity]=len(uses)
+                else:
+                    try:local[name]=constant(value,local)
+                    except (ValueError,TypeError,AttributeError,ZeroDivisionError,IndexError):local.pop(name,None)
+            return local
+        scan(function.body,dict(env))
     for path,content in sorted(files.items()):
         if not path.endswith(".py"):continue
         tree=ast.parse(content.decode(),filename=path)

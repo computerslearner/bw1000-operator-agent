@@ -65,3 +65,8 @@ def build(m,n,*,block=256,threads=128):
         self.assertEqual(logical[:3],none)
         self.assertEqual(layered[:3],none)
         self.assertNotEqual(len(logical),len(layered))
+
+    def test_branch_dependent_extent_is_not_treated_as_a_known_constant(self):
+        code=b"def build(m,n,*,block=256,threads=128):\n    def main():\n        with T.Kernel(m,threads=threads) as row:\n            if input_dependent:\n                width=32\n            else:\n                width=64\n            x=T.alloc_fragment((width,), \"float32\")\n            out[0]=x[0]\n"
+        row=extract({"k.py":code},{"m":1,"n":64,"block":256,"threads":128})["lifetimes"][0]
+        self.assertIsNone(row["bytes"])
