@@ -32,5 +32,12 @@ def build(m,n,k,*,block=256,threads=128):
     def call(a,b,bias,output):
         product=library_product(a,b)
         finish(product,bias,output)
+    def return_tensor(a,b,bias):
+        # Upper-layer engineering call: conversion temporaries have left scope before output allocation.
+        product=library_product(a,b)
+        output=torch.empty((m,n),dtype=torch.float16,device=a.device)
+        finish(product,bias,output)
+        return output
+    call.return_tensor=return_tensor
     call.get_kernel_source=finish.get_kernel_source
     return call
