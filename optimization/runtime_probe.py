@@ -4,6 +4,28 @@ import json
 from pathlib import Path
 
 
+def validate_request(request):
+    import math
+    from optimization.model_graph import ModelGraph
+    expected={"graph","catalogs","inputs","paths","reference_path","seed","atol","rtol"}
+    if not isinstance(request,dict) or set(request)!=expected:raise ValueError("invalid graph probe fields")
+    graph=ModelGraph(request["graph"],{key:None for key in request["catalogs"]})
+    if set(request["inputs"])!=set(request["graph"]["inputs"]):raise ValueError("probe graph input mismatch")
+    total=0
+    for spec in request["inputs"].values():
+        if set(spec)!={"shape","dtype"} or spec["dtype"] not in ("float16","float32") or not 1<=len(spec["shape"])<=4:
+            raise ValueError("invalid probe tensor")
+        if any(type(n) is not int or not 1<=n<=2048 for n in spec["shape"]):raise ValueError("probe tensor extent exceeds bounds")
+        total+=math.prod(spec["shape"])*(2 if spec["dtype"]=="float16" else 4)
+    if total>128*1024**2:raise ValueError("probe input storage exceeds bounds")
+    if type(request["seed"]) is not int or not 0<=request["seed"]<2**31:raise ValueError("invalid probe seed")
+    if not request["paths"] or request["reference_path"] not in request["paths"]:raise ValueError("missing reference path")
+    for mask in request["paths"].values():
+        if not isinstance(mask,list) or not set(mask)<=graph.node_ids:raise ValueError("unknown graph substitution node")
+    if any(type(request[k]) not in (float,int) or not math.isfinite(request[k]) or request[k]<0 for k in ("atol","rtol")):
+        raise ValueError("invalid graph correctness tolerance")
+
+
 def worker(request_path):
     import csv
     import time
@@ -14,7 +36,7 @@ def worker(request_path):
     from runner.process import save
     from runner.timing import benchmark_weekly_pair
     from runner.weekly import tensor_hash
-    request=json.loads(request_path.read_bytes());torch.set_num_threads(1)
+    request=json.loads(request_path.read_bytes());validate_request(request);torch.set_num_threads(1)
     torch.manual_seed(request["seed"])
     values={}
     for name,spec in request["inputs"].items():
@@ -62,6 +84,7 @@ def probe(request, work):
     from optimization.jobs import device_slot
     from runner.contract import ROOT
     from runner.process import save
+    validate_request(request)
     work=Path(work).resolve();work.mkdir(parents=True,exist_ok=True)
     request_path=work/"request.json";target=work/"result.json"
     if request_path.exists() and json.loads(request_path.read_bytes())!=request:raise ValueError("runtime probe identity changed")
@@ -75,11 +98,12 @@ def probe(request, work):
     bind(request_path,"/runtime-request.json");bind(output,"/runtime-output",readonly=False)
     refs={}
     for item in request["catalogs"].values():
-        path=bound(item);refs[str(path)]=path
+        path=bound(item).resolve();refs[str(path)]=path
         catalog=json.loads(path.read_bytes())
         for entry in catalog["entries"]:
-            for key in ("package","evaluation"):
-                path=bound(entry[key]);refs[str(path)]=path
+            for key in ("package","evaluation","specialization_validation"):
+                if key in entry:
+                    path=bound(entry[key]).resolve();refs[str(path)]=path
     for path in refs.values():bind(path,path)
     save(work/"intent.json",{"request":receipt(request_path)})
     with device_slot(wait_seconds=900) as slot:

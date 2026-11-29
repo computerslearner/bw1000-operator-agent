@@ -78,7 +78,14 @@ class BoundOperator:
             if package["manifest"]!=report["source_manifest_sha256"] or package["plan"]!=report["plan"]:
                 raise ValueError("runtime package binding changed")
             if report["device_packages"][entry["candidate"]]!=entry["package"]["sha256"]:
-                raise ValueError("runtime package differs from evaluated package")
+                validation=json.loads(bound(entry["specialization_validation"]).read_bytes()) if entry.get("specialization_validation") else None
+                if (validation is None or validation.get("status")!="provisional_pass" or validation.get("package")!=entry["package"]
+                        or validation.get("source_evaluation")!=entry["evaluation"] or validation.get("candidate")!=entry["candidate"]
+                        or validation.get("task_hash")!=self.catalog["task_hash"]
+                        or validation.get("device",{}).get("pci_bus_id")!=self.catalog["device_pci_bus_id"]
+                        or set(validation.get("validated_shapes",[]))!=set(package["cases"])
+                        or not validation.get("checks") or any(r["status"]!="provisional_pass" for r in validation["checks"])):
+                    raise ValueError("runtime package differs from its validated specialization")
             self.packages[entry["key"]]=package
 
     def choose(self, shape):
