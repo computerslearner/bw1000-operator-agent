@@ -444,7 +444,7 @@ python -m agent.source_campaign resume my-reduce
 
 新启动的生成和优化任务默认使用 Qwen 的思考配置（`enable_thinking=true`，最大输出 8192 tokens，模型请求超时 900 秒）。原配置用于复现之前关闭思考的实验。
 
-生成入口支持 OP01 Add+ReLU 与 OP02 ReduceSum。共享千问忙时可用 `python -m agent.generation prepare --task op02_f32_weekly_v2` 保存任务和请求；`show <run_id>` 查看状态，`resume <run_id>` 显式调用模型并上机。默认使用千问思考配置。已有运行绑定模型配置和请求摘要。
+生成入口支持任务目录中带 generation 绑定的任务，八项 v6 任务与独立 SiLU 扩展均已登记。共享千问忙时可用 `python -m agent.generation prepare --task op02_f32_weekly_v2` 保存任务和请求；`show <run_id>` 查看状态，`resume <run_id>` 显式调用模型并上机。默认使用千问思考配置。已有运行绑定模型配置和请求摘要。
 
 Astra high 为可选配置 `configs/source_astra_high.json`。具备外网和进程级 `OPENAI_API_KEY` 的工作站可用同版本 `agent/responses_api.py dcu-hlk agent.generation start --task op01_f32_weekly_v2 --config configs/source_astra_high.json` 转发该次请求；源码优化命令使用相同方式并传入 `agent.source_campaign`。
 
@@ -470,3 +470,16 @@ SiLU 扩展验证使用以下入口。
     python -m optimization.fusion_search --task silu_fp16_dev_v1 --method grid --budget 4 --directory results/fusion_search/p1-silu-grid
 
 同一搜索目录恢复会读取已有回执。独立复跑使用新的目录。结果位于 results/engineering/p1/，SiLU 的容差和性能均为开发状态。
+
+## P2 生成与修复运行入口
+
+新生成任务使用版本 2 回执：prepare → generate → register/preflight → evaluate → completed。每次修复保留父状态、原始响应、完整源码与父子补丁。三次总模型调用包含首次生成。请求已落盘而响应缺失时标记 model_result_unknown，恢复不自动重新派发；已有响应和已发布评测可直接恢复消费。
+
+独立生成默认配置为 configs/source_generation.json：千问思考模式、2048 思考预算、8192 总输出上限和纯源码输出。ModelBackend 在 agent/model_backends.py 中登记 request、dispatch、decode；模型凭据从进程环境读取。生成绑定位于 tasks/task_catalog.json，源码静态检查不执行候选，数值正确性由隔离设备评分检查。MatMul+Bias+SiLU 另执行两次中间 FP16 舍入见证。
+
+    python -m agent.generation prepare --task reduce_sum_v1
+    python -m agent.generation resume <run_id>
+    python -m agent.generation repair <run_id>
+    python -m optimization.generation_study run results/engineering/p2 --protocol protocol-v2.json
+
+P2 开发实验按协议选择思考预算，再对八项任务从零生成，结果位于 results/engineering/p2/。预算试验固定正确起点、同源 Profile、种子与请求文本。首次诊断的序列化顺序不一致，独立保留原始响应和成本，由 protocol-v2.json 明确接续；不用于预算选择。
