@@ -40,8 +40,9 @@ def register(folder, name="protocol.json", supersedes=None):
     bound({"path":baseline["evaluation"],"sha256":baseline["evaluation_sha256"]})
     config=read(generation.CONFIG)
     model=config["model"]
+    campaign_config=read(source_campaign.CONFIG)
     for budget in (2048,4096):
-        save(folder/f"budget-{budget}.json",{**config,"model":{**model,"thinking_token_budget":budget}})
+        save(folder/f"budget-{budget}.json",{**campaign_config,"model":{**model,"thinking_token_budget":budget}})
     tasks=read(ROOT/"results/research/optimization-v1/protocol.json")["tasks"]
     spec={"schema_version":2,"protocol_file":name,"canonical_context":True,
           "supersedes":receipt(folder/supersedes) if supersedes else None,"registered_unix":time.time(),"purpose":"P2 development generation and repair evaluation",

@@ -17,6 +17,30 @@ class GenerationStudyTests(unittest.TestCase):
         return {"budget":budget,"effective_patch":effective,"valid_patch":True,
                 "compile_passed":True,"correct":effective,"cost":{"response_seconds":seconds}}
 
+    def test_registration_keeps_scoring_policy_when_generation_config_is_minimal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            old=root/"results/research/optimization-v1/protocol.json"
+            old.parent.mkdir(parents=True)
+            save(old,{"tasks":["fixture"]})
+            baseline=root/"baseline.json"
+            profile=root/"profile.json"
+            model=root/"model.json"
+            policy=root/"policy.json"
+            for path in (baseline,profile):
+                save(path,{})
+            save(model,{"model":{"name":"fixture"}})
+            save(policy,{"protocol":{"confirmation_runs":2},"model":{}})
+            save(root/"budget-baseline.json",{"evaluation":str(baseline),"evaluation_sha256":study.digest(baseline)})
+            save(root/"budget-profile.json",study.receipt(profile))
+            with patch.object(study,"ROOT",root),patch.object(study.generation,"CONFIG",model),patch.object(
+                    study.source_campaign,"CONFIG",policy):
+                spec=study.register(root)
+            arm=study.read(root/"budget-2048.json")
+            self.assertEqual(arm["protocol"],{"confirmation_runs":2})
+            self.assertEqual(arm["model"]["thinking_token_budget"],2048)
+            self.assertEqual(spec["tasks"],["fixture"])
+
     def test_selection_uses_effective_rate_then_latency_and_small_budget(self):
         rows=[self.row(2048,True,10),self.row(2048,False,2),
               self.row(4096,True,4),self.row(4096,True,4)]
