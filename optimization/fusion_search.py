@@ -31,7 +31,7 @@ def profile_features(task, plan, shapes, liveness):
     analyzer = resolve_task_component(task, "analyzer")
     if analyzer is None:
         raise ValueError("task has no static feature analyzer")
-    rows = [analyzer(task, shape, plan["strategy"], tile=plan["tile"], threads=plan["threads"])
+    rows = [analyzer(task, shape, plan)
             for shape in shapes]
     def mean(items):
         return sum(items) / len(items)

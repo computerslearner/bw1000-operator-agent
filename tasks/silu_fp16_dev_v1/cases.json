@@ -1,0 +1,58 @@
+{
+  "spec_version": "extension-dev-v1",
+  "task_id": "SiLU-FP16-extension",
+  "numeric_profile": "SiLU-FP16-dev-v1",
+  "split": "dev",
+  "seeds": [
+    2026,
+    2027
+  ],
+  "shapes": [
+    {
+      "shape_id": "E01",
+      "N": 257
+    },
+    {
+      "shape_id": "E02",
+      "N": 1003
+    },
+    {
+      "shape_id": "E03",
+      "N": 4096
+    },
+    {
+      "shape_id": "E04",
+      "N": 65537
+    }
+  ],
+  "specials": [
+    {
+      "shape_id": "E01",
+      "N": 257,
+      "seed": null,
+      "pattern": "zeros",
+      "case_id": "E01-zeros"
+    },
+    {
+      "shape_id": "E02",
+      "N": 1003,
+      "seed": null,
+      "pattern": "tail_probe",
+      "case_id": "E02-tail"
+    },
+    {
+      "shape_id": "E03",
+      "N": 4096,
+      "seed": null,
+      "pattern": "extremes",
+      "case_id": "E03-extremes"
+    }
+  ],
+  "lifecycle": {
+    "shape_id": "E01",
+    "N": 257,
+    "seed": 2026,
+    "pattern": "uniform",
+    "case_id": "E01-uniform-s2026"
+  }
+}

@@ -52,3 +52,7 @@ def features(task, shape, strategy, *, tile, threads):
     return {"scope": "source_logical_estimate", "read_write_bytes": read_write,
             "kernel_launches": launches, "padded_elements": tail, "peak_bytes": peak_live(regions),
             "buffers": [vars(buffer) for buffer in regions]}
+
+
+def plan_features(task, shape, plan):
+    return features(task, shape, plan["strategy"], tile=plan["tile"], threads=plan["threads"])

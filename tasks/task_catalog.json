@@ -131,7 +131,7 @@
         "version": 1,
         "components": {
           "candidate_space": "optimization.candidate_spaces:residual",
-          "analyzer": "analysis.fusion_liveness:features",
+          "analyzer": "analysis.fusion_liveness:plan_features",
           "profile_parser": "runner.profile:analyze_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
@@ -152,7 +152,7 @@
         "version": 1,
         "components": {
           "candidate_space": "optimization.candidate_spaces:matmul",
-          "analyzer": "analysis.fusion_liveness:features",
+          "analyzer": "analysis.fusion_liveness:plan_features",
           "profile_parser": "runner.profile:analyze_profile",
           "selector": "optimization.shape_selection:select",
           "backend": "optimization.backends:hcu"
@@ -206,6 +206,27 @@
         "task_id": "OP02",
         "source": "kernels/hcu/reduce_sum_fp32.py",
         "module": "runner.weekly_op02"
+      }
+    },
+    {
+      "task_id": "silu_fp16_dev_v1",
+      "status": "development_ready",
+      "path": "tasks/silu_fp16_dev_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "SiLU-FP16-extension",
+        "source": "kernels/hcu/silu_fp16.py",
+        "module": "tasks.silu_fp16_dev_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "tasks.silu_fp16_dev_v1.extensions:space",
+          "analyzer": "tasks.silu_fp16_dev_v1.extensions:features",
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
       }
     }
   ]

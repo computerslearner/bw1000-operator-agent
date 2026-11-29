@@ -360,7 +360,13 @@ def main():
     if args.worker_request:
         return run_worker(args.worker_request)
     if args.analyze:
-        result=analyze_profile(args.analyze)
+        from optimization.registry import resolve_task_component, registered_extensions
+        metadata=json.loads((Path(args.analyze)/"metadata.json").read_text())
+        key=metadata.get("task_key")
+        handler=resolve_task_component(key,"profile_parser") if key in registered_extensions() else analyze_profile
+        if handler is None:
+            parser.error("task has no profile parser")
+        result=handler(args.analyze)
         print(json.dumps({"status":result["status"],"analysis":str(Path(args.analyze)/"analysis.json")}))
         return 0
     if not all((args.baseline_report,args.shape_id,args.implementation)):

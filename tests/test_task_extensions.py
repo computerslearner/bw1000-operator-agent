@@ -19,7 +19,7 @@ class TaskExtensionTests(unittest.TestCase):
             {
                 "add_relu_fp16_v1", "reduce_sum_v1", "softmax_v1", "rmsnorm_v1",
                 "matmul_v1", "residual_rmsnorm_v1", "matmul_bias_silu_v1",
-                "layernorm_compat_v1",
+                "layernorm_compat_v1", "silu_fp16_dev_v1",
             },
         )
         for task in registered_extensions():
