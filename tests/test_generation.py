@@ -84,6 +84,8 @@ class GenerationTests(unittest.TestCase):
             self.assertEqual(prompt["input_order"], ["x"])
             self.assertEqual(len(prompt["shape_axes"]), 2)
             self.assertTrue(request["chat_template_kwargs"]["enable_thinking"])
+            self.assertEqual(request["thinking_token_budget"],2048)
+            self.assertNotIn("response_format",request)
             generation.save(folder / "prepared_request.json", {})
             with self.assertRaisesRegex(ValueError, "prepared request"):
                 generation.resume(state["id"])

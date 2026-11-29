@@ -18,7 +18,7 @@ from runner.task_registry import get_task_adapter, read_catalog
 from runner.weekly import development_inputs
 
 RUNS = ROOT / "results/source_generation"
-CONFIG = ROOT / "configs/agent_reduce_sum_thinking.json"
+CONFIG = ROOT / "configs/source_generation.json"
 EXAMPLES = {"op01_f32_weekly_v2": "kernels/hcu/reduce_sum_fp32.py",
             "op02_f32_weekly_v2": "kernels/hcu/add_relu_fp32.py",
             "add_relu_fp16_v1": "kernels/hcu/reduce_sum_fp16.py",
