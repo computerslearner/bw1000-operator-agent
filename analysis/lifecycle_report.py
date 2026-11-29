@@ -41,6 +41,66 @@ def bind_profiles(folder):
     return rows
 
 
+def ranking_diagnostics(spec,pool,replayed):
+    import numpy as np
+    from optimization.lifecycle_search import choose
+    cases=[];ties=[];contexts=[];seen=set()
+    for trial in replayed["rows"]:
+        identity=(trial["task"],trial["mode"],trial["seed"])
+        if identity in seen:continue
+        seen.add(identity)
+        task,mode,seed=identity;items=spec["tasks"][task]["items"];lookup={r["key"]:r for r in items}
+        history=trial["history"][:3]
+        if len(history)!=3 or any(r.get("wall_us") is None for r in history):continue
+        full=np.array([r["vectors"][mode] for r in items],dtype=float)
+        center=full.mean(axis=0);scale=full.std(axis=0);scale[scale<1e-12]=1
+        x=np.array([(lookup[r["key"]]["vectors"][mode]-center)/scale for r in history])
+        y=np.log([r["wall_us"] for r in history])
+        weights=np.linalg.solve(x.T@x+np.eye(x.shape[1]),x.T@(y-y.mean()))
+        visited={r["key"] for r in history}
+        scores={r["key"]:float(((r["vectors"][mode]-center)/scale)@weights) for r in items if r["key"] not in visited}
+        next_key=min(scores,key=lambda k:(scores[k],k))
+        if choose(items,history,mode,seed)["key"]!=next_key:raise ValueError("shadow ranking differs from frozen selector")
+        contexts.append({"task":task,"mode":mode,"seed":seed,"observed_keys":sorted(visited),"next_key":next_key})
+        keys=sorted(scores)
+        for i,a in enumerate(keys):
+            for b in keys[i+1:]:
+                first,second=pool["tasks"][task][a],pool["tasks"][task][b]
+                if first["wall_us"] is None or second["wall_us"] is None:continue
+                ratio=max(first["wall_us"],second["wall_us"])/min(first["wall_us"],second["wall_us"])
+                if ratio<=1.10:continue
+                entry={"task":task,"mode":mode,"seed":seed,"a":a,"b":b,"observed_us":[first["wall_us"],second["wall_us"]],
+                       "predicted_log_scores":[scores[a],scores[b]],"observed_ratio":ratio}
+                if abs(scores[a]-scores[b])<1e-10:ties.append(entry)
+                elif (scores[a]-scores[b])*(first["wall_us"]-second["wall_us"])<0:cases.append(entry)
+    return {"scope":"post-hoc ordering audit after three observed candidates; future outcomes are used only to audit, never by the selector",
+            "descriptive_margin":1.10,"contexts":contexts,"wrong_order_count":len(cases),"wrong_order_examples":cases[:50],
+            "unresolved_tie_count":len(ties),"unresolved_tie_examples":ties[:50],"formal_significance":False}
+
+
+def process_costs(folder):
+    paths=sorted(folder.rglob("process.json"),key=lambda p:(len(p.parts),str(p)))
+    included=[];groups={};excluded=0;unknown=[]
+    for path in paths:
+        if any(parent.parent in path.parents for parent in included):
+            excluded+=1
+            continue
+        included.append(path)
+        row=read(path);seconds=row.get("seconds")
+        group=groups.setdefault(path.relative_to(folder).parts[0],
+                               {"process_seconds":0.0,"receipts":0,"failed_processes":0})
+        group["receipts"]+=1
+        group["failed_processes"]+=row.get("status")!="passed"
+        if not isinstance(seconds,(int,float)) or not math.isfinite(seconds) or seconds<0:
+            unknown.append(ref(path))
+        else:
+            group["process_seconds"]+=seconds
+    return {"scope":"sum of outer process durations, including failures; not GPU time or study elapsed time",
+            "total_process_seconds":sum(g["process_seconds"] for g in groups.values()),
+            "receipt_count":len(included),"nested_receipts_excluded":excluded,"groups":groups,
+            "unknown_duration_receipts":unknown,"receipts":[ref(p) for p in included]}
+
+
 def audit(folder):
     spec=read(folder/"protocol.json")
     summary=read(folder/"summary.json")
@@ -89,6 +149,8 @@ def audit(folder):
     errors={key:sum(r[key]["absolute_error"]!=0 for r in calibration)
             for key in ("launch_count","workspace_use_peak","reserved_workspace")}
     hypothetical=replay["rows"]
+    ranking=ranking_diagnostics(spec,pool,replay)
+    save(folder/"ranking-diagnostics.json",ranking)
     novel_rows=[]
     for row in novel["rows"]:
         item={"tile":int(row["key"]),"status":row["status"],"candidate":row["candidate"],"wall_us":row["wall_us"]}
@@ -104,14 +166,21 @@ def audit(folder):
         target=folder/name/"result.json"
         if target.exists():pmc.append({"result":ref(target),"status":"worker_failed" if read(target).get("worker") is None else read(target)["status"],
                                      "worker_verified":read(target).get("worker") is not None,"artifacts":len(read(target)["artifacts"])})
+    costs=process_costs(folder)
+    save(folder/"process-costs.json",costs)
     result={"phase":"P3","status":"development_validation_completed","protocol":ref(folder/"protocol.json"),
         "device_pci_bus_id":spec["device_pci_bus_id"],"source_commit":__import__("subprocess").check_output(["git","rev-parse","HEAD"]).decode().strip(),
         "model_calls":0,"pool_attempts":sum(map(len,pool["tasks"].values())),"independent_attempts":independent["physical_attempts"],
         "replay_rows":len(hypothetical),"novel_candidates":novel_rows,"validated_measurements":len(validated),
         "correctness_checks":checks,"timed_shapes":timed,"raw_timing_rows":raw_rows,"failed_measurements":failures,
-        "known_device_process_seconds":process_seconds,"unknown_process_costs":unknown_costs,
+        "known_matrix_process_seconds":process_seconds,"unknown_matrix_process_costs":unknown_costs,
+        "all_process_costs":ref(folder/"process-costs.json"),
+        "known_total_process_seconds":costs["total_process_seconds"],
+        "unknown_total_duration_receipts":len(costs["unknown_duration_receipts"]),
         "independent_best":group_rows,"initial_design_matched":initial,"calibrated_shape_candidate_pairs":len(calibration),
-        "calibration_mismatches":errors,"replay_missed_best_cases":sum(r["missed_pool_best"] for r in hypothetical),
+        "calibration_mismatches":errors,"ranking_diagnostics":ref(folder/"ranking-diagnostics.json"),
+        "wrong_order_count":ranking["wrong_order_count"],"unresolved_tie_count":ranking["unresolved_tie_count"],
+        "replay_missed_best_cases":sum(r["missed_pool_best"] for r in hypothetical),
         "profile_evidence":profiles,"pmc_probes":pmc,
         "pmc_resource_fields":ref(folder/"pmc-resource-fields.json") if (folder/"pmc-resource-fields.json").exists() else None,
         "novel_followup":ref(folder/"novel-followup.json") if (folder/"novel-followup.json").exists() else None,
