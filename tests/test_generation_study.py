@@ -37,6 +37,11 @@ class GenerationStudyTests(unittest.TestCase):
             with patch.object(study,"ROOT",root),patch.object(study.generation,"CONFIG",model),patch.object(
                     study.source_campaign,"CONFIG",policy):
                 spec=study.register(root)
+                original=(root/"budget-2048.json").read_bytes()
+                save(model,{"model":{"name":"changed"}})
+                with self.assertRaisesRegex(ValueError,"registered observation"):
+                    study.register(root,"other-protocol.json","protocol.json")
+                self.assertEqual((root/"budget-2048.json").read_bytes(),original)
             arm=study.read(root/"budget-2048.json")
             self.assertEqual(arm["protocol"],{"confirmation_runs":2})
             self.assertEqual(arm["model"]["thinking_token_budget"],2048)

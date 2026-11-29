@@ -42,7 +42,12 @@ def register(folder, name="protocol.json", supersedes=None):
     model=config["model"]
     campaign_config=read(source_campaign.CONFIG)
     for budget in (2048,4096):
-        save(folder/f"budget-{budget}.json",{**campaign_config,"model":{**model,"thinking_token_budget":budget}})
+        config_path=folder/f"budget-{budget}.json"
+        value={**campaign_config,"model":{**model,"thinking_token_budget":budget}}
+        if config_path.exists() and read(config_path)!=value:
+            raise ValueError("budget configuration already belongs to another registered observation")
+        if not config_path.exists():
+            save(config_path,value)
     tasks=read(ROOT/"results/research/optimization-v1/protocol.json")["tasks"]
     spec={"schema_version":2,"protocol_file":name,"canonical_context":True,
           "supersedes":receipt(folder/supersedes) if supersedes else None,"registered_unix":time.time(),"purpose":"P2 development generation and repair evaluation",
