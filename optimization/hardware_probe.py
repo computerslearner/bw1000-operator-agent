@@ -7,7 +7,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from analysis.device_resources import bound_package
 from optimization.device_worker import container,run_container
 from optimization.jobs import device_slot
 from runner.contract import ROOT
@@ -27,11 +26,22 @@ def worker(package_path,case_key,calls):
     graph=LaunchGraph(case["graph"],case["io"])
     for _ in range(calls):graph(*values)
     torch.cuda.synchronize()
-    print(json.dumps({"candidate_package_sha256":digest(package_path),"case":case_key,
+    print("PMC_WORKER_RESULT="+json.dumps({"candidate_package_sha256":digest(package_path),"case":case_key,
                       "calls":calls,"device":verify_assigned_device(),"normal_benchmark":False}))
 
 
+def worker_result(text,expected_package,expected_case):
+    rows=[line.split("=",1)[1] for line in text.splitlines() if line.startswith("PMC_WORKER_RESULT=")]
+    if len(rows)!=1:return None
+    try:data=json.loads(rows[0])
+    except ValueError:return None
+    if data.get("candidate_package_sha256")!=expected_package or data.get("case")!=expected_case or data.get("calls")!=20:
+        return None
+    return data
+
+
 def probe(baseline_path,folder):
+    from analysis.device_resources import bound_package
     folder=folder.resolve();folder.mkdir(parents=True,exist_ok=True)
     target=folder/"result.json"
     if target.exists():
@@ -68,7 +78,9 @@ def probe(baseline_path,folder):
         if path.suffix==".csv":
             with path.open(errors="replace") as stream:item["header"]=next(csv.reader(stream),[])
         files.append(item)
-    result={"baseline_report":str(baseline_path),"baseline_sha256":digest(baseline_path),
+    completed=worker_result((folder/"process.log").read_text(errors="replace"),digest(package_path),case_key)
+    if completed is None and status=="process_completed":status="worker_failed"
+    result={"worker":completed,"baseline_report":str(baseline_path),"baseline_sha256":digest(baseline_path),
             "candidate":candidate.id,"source_manifest_sha256":candidate.manifest_sha256,
             "package_sha256":digest(package_path),"case":case_key,"kernel":symbols[0],"calls":20,
             "status":status,"command":argv,"process":json.loads((folder/"process.json").read_bytes()),
