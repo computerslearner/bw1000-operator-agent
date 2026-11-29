@@ -4,47 +4,181 @@
     {
       "task_id": "add_relu_fp32_v1",
       "status": "development_ready",
-      "path": "tasks/add_relu_fp32_v1"
+      "path": "tasks/add_relu_fp32_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "add_relu_fp32_v1",
+        "source": "kernels/hcu/add_relu_fp32.py",
+        "module": null
+      }
     },
     {
       "task_id": "add_relu_fp16_v1",
       "status": "provisional_implemented",
-      "path": "tasks/add_relu_fp16_v1"
+      "path": "tasks/add_relu_fp16_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "AddReLU-FP16",
+        "source": "kernels/hcu/add_relu_fp16.py",
+        "module": "tasks.add_relu_fp16_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:empty_space",
+          "analyzer": null,
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      }
     },
     {
       "task_id": "reduce_sum_v1",
       "status": "provisional_implemented",
-      "path": "tasks/reduce_sum_v1"
+      "path": "tasks/reduce_sum_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "ReduceSum-FP16",
+        "source": "kernels/hcu/reduce_sum_fp16.py",
+        "module": "tasks.reduce_sum_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:empty_space",
+          "analyzer": null,
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      }
     },
     {
       "task_id": "softmax_v1",
       "status": "provisional_implemented",
-      "path": "tasks/softmax_v1"
+      "path": "tasks/softmax_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "Softmax-FP16",
+        "source": "kernels/hcu/softmax_fp16.py",
+        "module": "tasks.softmax_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:empty_space",
+          "analyzer": null,
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      }
     },
     {
       "task_id": "rmsnorm_v1",
       "status": "provisional_implemented",
-      "path": "tasks/rmsnorm_v1"
+      "path": "tasks/rmsnorm_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "RMSNorm-FP16",
+        "source": "kernels/hcu/rmsnorm_fp16.py",
+        "module": "tasks.rmsnorm_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:empty_space",
+          "analyzer": null,
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      }
     },
     {
       "task_id": "matmul_v1",
       "status": "provisional_implemented",
-      "path": "tasks/matmul_v1"
+      "path": "tasks/matmul_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "MatMul-FP16",
+        "source": "kernels/hcu/matmul_fp16.py",
+        "module": "tasks.matmul_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:empty_space",
+          "analyzer": null,
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      }
     },
     {
       "task_id": "residual_rmsnorm_v1",
       "status": "provisional_implemented",
-      "path": "tasks/residual_rmsnorm_v1"
+      "path": "tasks/residual_rmsnorm_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "ResidualRMSNorm-FP16",
+        "source": "kernels/hcu/residual_rmsnorm_fp16.py",
+        "module": "tasks.residual_rmsnorm_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:residual",
+          "analyzer": "analysis.fusion_liveness:features",
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      }
     },
     {
       "task_id": "matmul_bias_silu_v1",
       "status": "provisional_implemented",
-      "path": "tasks/matmul_bias_silu_v1"
+      "path": "tasks/matmul_bias_silu_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "MatMulBiasSiLU-FP16",
+        "source": "kernels/hcu/matmul_bias_silu_fp16.py",
+        "module": "tasks.matmul_bias_silu_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:matmul",
+          "analyzer": "analysis.fusion_liveness:features",
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      }
     },
     {
       "task_id": "layernorm_compat_v1",
       "status": "provisional_implemented",
-      "path": "tasks/layernorm_compat_v1"
+      "path": "tasks/layernorm_compat_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "LayerNorm-FP16-dev",
+        "source": "kernels/hcu/layernorm_fp16.py",
+        "module": "tasks.layernorm_compat_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:empty_space",
+          "analyzer": null,
+          "profile_parser": "runner.profile:analyze_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      }
     },
     {
       "task_id": "op01_f32_weekly_v2",
@@ -52,7 +186,13 @@
       "spec_version": "weekly-v2.0",
       "numeric_profile": "F32-v1",
       "status": "provisional_implemented",
-      "path": "tasks/op01_f32_weekly_v2"
+      "path": "tasks/op01_f32_weekly_v2",
+      "adapter": {
+        "version": 1,
+        "task_id": "OP01",
+        "source": "kernels/hcu/add_relu_fp32.py",
+        "module": "runner.weekly_op01"
+      }
     },
     {
       "task_id": "op02_f32_weekly_v2",
@@ -60,7 +200,13 @@
       "spec_version": "weekly-v2.0",
       "numeric_profile": "F32-v1",
       "status": "provisional_implemented",
-      "path": "tasks/op02_f32_weekly_v2"
+      "path": "tasks/op02_f32_weekly_v2",
+      "adapter": {
+        "version": 1,
+        "task_id": "OP02",
+        "source": "kernels/hcu/reduce_sum_fp32.py",
+        "module": "runner.weekly_op02"
+      }
     }
   ]
 }

@@ -1,6 +1,7 @@
 """Trusted executable tasks and their contract, source and worker bindings."""
 import importlib
 import json
+import re
 from dataclasses import dataclass
 
 from runner.contract import ROOT, TASK_ID, hash_files, load_task
@@ -12,6 +13,7 @@ class TaskAdapter:
     task_id: str
     default_source: str
     module: str = None
+    api_version: int = 1
 
     @property
     def directory(self):
@@ -59,6 +61,22 @@ class TaskAdapter:
         from runner.weekly import run_request
         return run_request(self.task, request_path)
 
+    def contract_descriptor(self, scope="all"):
+        rows, policy = self.load_contract(scope)
+        task = self.task
+        return {
+            "adapter_version": self.api_version, "task_key": self.key, **self.metadata,
+            "task_hash": hash_files([p for p in self.directory.iterdir() if p.is_file()]),
+            "inputs": list(task.input_names) if task else ["a", "b"],
+            "shape_axes": list(task.dimensions) if task else ["N"],
+            "input_dtype": task.input_dtype if task else policy["dtype"],
+            "output_dtype": task.output_dtype if task else policy["dtype"],
+            "scope": scope, "checks": len(rows),
+            "numeric_contract": task.precision_description if task else "float32 Add+ReLU",
+            "tolerance": policy.get("tolerance", {k: policy.get(k) for k in ("atol", "rtol")}),
+            "timing_protocol": policy.get("timing_protocol_id", policy.get("timing")),
+        }
+
     def describe(self):
         task = self.task
         return {'task_key': self.key, **self.metadata,
@@ -71,48 +89,55 @@ class TaskAdapter:
                 'execution': 'weekly-f32' if task else 'legacy-add-relu'}
 
 
-_ADAPTERS = {adapter.key: adapter for adapter in (
-    TaskAdapter(TASK_ID, TASK_ID, 'kernels/hcu/add_relu_fp32.py'),
-    TaskAdapter('op01_f32_weekly_v2', 'OP01', 'kernels/hcu/add_relu_fp32.py',
-                'runner.weekly_op01'),
-    TaskAdapter('op02_f32_weekly_v2', 'OP02', 'kernels/hcu/reduce_sum_fp32.py',
-                'runner.weekly_op02'),
-    TaskAdapter('add_relu_fp16_v1', 'AddReLU-FP16', 'kernels/hcu/add_relu_fp16.py',
-                'tasks.add_relu_fp16_v1.reference'),
-    TaskAdapter('reduce_sum_v1', 'ReduceSum-FP16', 'kernels/hcu/reduce_sum_fp16.py',
-                'tasks.reduce_sum_v1.reference'),
-    TaskAdapter('softmax_v1', 'Softmax-FP16', 'kernels/hcu/softmax_fp16.py',
-                'tasks.softmax_v1.reference'),
-    TaskAdapter('rmsnorm_v1', 'RMSNorm-FP16', 'kernels/hcu/rmsnorm_fp16.py',
-                'tasks.rmsnorm_v1.reference'),
-    TaskAdapter('layernorm_compat_v1', 'LayerNorm-FP16-dev', 'kernels/hcu/layernorm_fp16.py',
-                'tasks.layernorm_compat_v1.reference'),
-    TaskAdapter('matmul_v1', 'MatMul-FP16', 'kernels/hcu/matmul_fp16.py',
-                'tasks.matmul_v1.reference'),
-    TaskAdapter('residual_rmsnorm_v1', 'ResidualRMSNorm-FP16', 'kernels/hcu/residual_rmsnorm_fp16.py',
-                'tasks.residual_rmsnorm_v1.reference'),
-    TaskAdapter('matmul_bias_silu_v1', 'MatMulBiasSiLU-FP16', 'kernels/hcu/matmul_bias_silu_fp16.py',
-                'tasks.matmul_bias_silu_v1.reference'),
-)}
+def read_catalog():
+    data = json.loads((ROOT / "tasks/task_catalog.json").read_text())
+    if set(data) != {"schema_version", "tasks"} or data["schema_version"] != "1.0":
+        raise ValueError("unsupported task catalog version or fields")
+    if not isinstance(data["tasks"], list):
+        raise ValueError("task catalog must contain a task list")
+    keys = [row.get("task_id") for row in data["tasks"]]
+    if (any(not isinstance(k, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,79}", k) for k in keys)
+            or len(set(keys)) != len(keys)):
+        raise ValueError("invalid or duplicate task catalog keys")
+    return {row["task_id"]: row for row in data["tasks"]}
+
+
+def adapter_from_record(record):
+    key = record["task_id"]
+    if record.get("path") != "tasks/" + key:
+        raise ValueError("catalog path differs from the registered task")
+    binding = record.get("adapter")
+    if not isinstance(binding, dict) or set(binding) != {"version", "task_id", "source", "module"}:
+        raise ValueError("missing adapter fields or unknown adapter fields")
+    if type(binding["version"]) is not int or binding["version"] != 1:
+        raise ValueError("unsupported task adapter version")
+    source, module = binding["source"], binding["module"]
+    if not isinstance(binding["task_id"], str) or not binding["task_id"]:
+        raise ValueError("task adapter needs a task identity")
+    if (not isinstance(source, str) or not source.startswith("kernels/")
+            or not (ROOT / source).resolve().is_relative_to((ROOT / "kernels").resolve())
+            or not source.endswith(".py")):
+        raise ValueError("task source escapes the kernel root")
+    if module is not None and (not isinstance(module, str) or not re.fullmatch(
+            r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", module)):
+        raise ValueError("invalid task reference module")
+    adapter = TaskAdapter(key, binding["task_id"], source, module, binding["version"])
+    if not adapter.directory.resolve().is_relative_to((ROOT / "tasks").resolve()):
+        raise ValueError("task directory escapes the registered task root")
+    return adapter
 
 
 def registered_task_keys():
-    return tuple(_ADAPTERS)
+    return tuple(key for key, row in read_catalog().items()
+                 if row.get("status") in ("development_ready", "provisional_implemented"))
 
 
 def get_task_adapter(task_key):
-    if not isinstance(task_key, str) or task_key not in _ADAPTERS:
-        raise ValueError('unregistered evaluation task')
-    adapter = _ADAPTERS[task_key]
-    catalog = json.loads((ROOT / 'tasks/task_catalog.json').read_text())
-    records = [row for row in catalog['tasks'] if row.get('task_id') == task_key]
-    if len(records) != 1:
-        raise ValueError('task must have exactly one catalog entry')
-    record = records[0]
-    if record.get('status') not in ('development_ready', 'provisional_implemented'):
-        raise ValueError('task is not executable')
-    if record.get('path') != 'tasks/' + task_key:
-        raise ValueError('catalog path differs from the registered task')
-    if not adapter.directory.resolve().is_relative_to((ROOT / 'tasks').resolve()):
-        raise ValueError('task directory escapes the registered task root')
-    return adapter
+    if not isinstance(task_key, str):
+        raise ValueError("unregistered evaluation task")
+    record = read_catalog().get(task_key)
+    if record is None:
+        raise ValueError("unregistered evaluation task")
+    if record.get("status") not in ("development_ready", "provisional_implemented"):
+        raise ValueError("task is not executable")
+    return adapter_from_record(record)

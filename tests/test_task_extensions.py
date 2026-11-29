@@ -26,8 +26,9 @@ class TaskExtensionTests(unittest.TestCase):
             extension = get_task_extension(task)
             self.assertEqual(set(extension.components), expected)
             self.assertTrue(callable(resolve_task_component(task, "candidate_space")))
-            self.assertTrue(callable(resolve_task_component(task, "analyzer")))
-            self.assertEqual(extension.resolve("backend"), "hcu")
+            analyzer = resolve_task_component(task, "analyzer")
+            self.assertTrue(analyzer is None or callable(analyzer))
+            self.assertEqual(extension.resolve("backend").name, "hcu")
 
     def test_fusion_spaces_keep_the_existing_cardinality(self):
         self.assertEqual(len(tuple(configurations("residual_rmsnorm_v1"))), 18)

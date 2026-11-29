@@ -72,7 +72,9 @@ def validate_selection(path, shape, seed, policy_name="nearest"):
         raise ValueError("selection validation requires an unseen development shape")
     import time
     started = time.perf_counter()
-    score, candidate_id, plan, observation, neighbor = select(observed, shape, policy_name)
+    from optimization.registry import resolve_task_component
+    selector = resolve_task_component(task.key, "selector")
+    score, candidate_id, plan, observation, neighbor = selector(observed, shape, policy_name)
     selection_seconds = time.perf_counter() - started
     directory = ROOT / "reports/shape_selection" / uuid.uuid4().hex
     directory.mkdir(parents=True)

@@ -1,6 +1,5 @@
 """Generate, evaluate and rank audited fusion variants under a bounded attempt budget."""
 import argparse
-import difflib
 import json
 import math
 import random
@@ -10,10 +9,11 @@ from pathlib import Path
 
 import numpy as np
 
-from agent.source_workflow import command_report, execute_stage
-from analysis.fusion_liveness import features
+from agent.source_workflow import command_report
 from optimization.candidates import CandidateStore
 from optimization.candidate_spaces import FUSION_STRATEGIES, configurations
+from optimization.registry import resolve_task_component, registered_extensions
+from optimization.plans import source_ir
 from optimization.jobs import device_slot
 from runner.contract import ROOT
 from runner.observation import digest
@@ -23,21 +23,15 @@ from runner.worker import save
 TASKS = FUSION_STRATEGIES
 
 def materialize(store, task, parent, plan):
-    entry = parent.manifest["entry"]
-    source = parent.files[entry].decode()
-    revised = source.replace(f'STRATEGY = "{TASKS[task][0]}"', f'STRATEGY = "{plan["strategy"]}"', 1)
-    if plan["tile"]:
-        for axis, size in zip("mnk", plan["tile"]):
-            revised = revised.replace(f"    tile_{axis} = 16\n", f"    tile_{axis} = {size}\n", 1)
-    if revised == source:
-        return parent
-    patch = "".join(difflib.unified_diff(source.splitlines(keepends=True), revised.splitlines(keepends=True),
-                                        fromfile=f"a/{entry}", tofile=f"b/{entry}")).encode()
-    return store.apply(task, parent.id, patch)
+    space = resolve_task_component(task, "candidate_space")
+    return space.materialize(store, task, parent, plan)
 
 
 def profile_features(task, plan, shapes, liveness):
-    rows = [features(task, shape, plan["strategy"], tile=plan["tile"], threads=plan["threads"])
+    analyzer = resolve_task_component(task, "analyzer")
+    if analyzer is None:
+        raise ValueError("task has no static feature analyzer")
+    rows = [analyzer(task, shape, plan["strategy"], tile=plan["tile"], threads=plan["threads"])
             for shape in shapes]
     def mean(items):
         return sum(items) / len(items)
@@ -143,10 +137,9 @@ def search(task, method, budget, *, seed, liveness=True, directory=None, checkpo
                 candidate = materialize(store, task, parent, plan)
                 choice["source_evidence"] = {"manifest":candidate.manifest_sha256,"files":candidate.manifest["files"],
                                              "plan":plan,"model":"registered_template","estimates":"logical"}
-                args = ["runner.evaluate", "evaluate", "--task", task, "--candidate-id", candidate.id,
-                        "--scope", "all", "--block", str(plan["block"]), "--threads", str(plan["threads"])]
-                path, report = execute_stage(directory, *args, name=f"trial-{step+1}",
-                                             maximum_attempts=1, slot_fd=slot_fd)
+                choice["ir"] = source_ir(candidate, plan, resolve_task_component(task, "candidate_space"))
+                backend = resolve_task_component(task, "backend")
+                path, report = backend(directory, task, candidate, plan, name=f"trial-{step+1}", slot_fd=slot_fd)
                 choice.update(status=report["status"], candidate_id=candidate.id, report=str(path), report_sha256=digest(path))
                 if report["status"] == "provisional_pass":
                     measured = report["timing"]["shapes"]
@@ -174,7 +167,7 @@ def search(task, method, budget, *, seed, liveness=True, directory=None, checkpo
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", choices=TASKS, required=True)
+    parser.add_argument("--task", choices=registered_extensions(), required=True)
     parser.add_argument("--method", choices=("random", "grid", "static", "structural", "calibrated"), required=True)
     parser.add_argument("--budget", choices=(3, 16, 32, 64), type=int, default=3)
     parser.add_argument("--seed", type=int, default=17)
