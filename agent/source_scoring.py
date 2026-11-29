@@ -34,6 +34,13 @@ def stage(state, work, label, module, args, ids, slot):
     def invoke(folder,*unused,run_id):
         packages = [compile_package(folder/("compile-"+cid),CandidateStore().load(cid),baseline,seconds(),slot)
                     for cid in dict.fromkeys(ids)]
+        if module == "runner.evaluate":
+            from runner.task_registry import read_catalog
+            from agent.numeric_probes import verify
+            binding=read_catalog().get(baseline.get("task_key"),{}).get("generation",{}).get("numeric_probe")
+            if binding is not None:
+                for cid,package in zip(dict.fromkeys(ids),packages):
+                    verify(folder/("numeric-probe-"+cid),package,binding,CandidateStore().load(cid),slot)
         path, result = score(folder/"score",module,args,run_id,packages,baseline,seconds(),slot,cpu_affinity=state["spec"].get("cpu_affinity"))
         return published(path, result)
     def published(path, result):

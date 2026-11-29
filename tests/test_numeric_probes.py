@@ -1,5 +1,6 @@
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,6 +10,25 @@ from agent import numeric_probes
 
 
 class NumericProbeTests(unittest.TestCase):
+    def test_source_campaign_rejects_bad_numerics_before_scoring_or_timing(self):
+        from agent import source_scoring
+        from runner.process import save
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            baseline=root/"baseline.json"
+            package=root/"package.json"
+            save(baseline,{"task_key":"matmul_bias_silu_v1"})
+            save(package,{})
+            state={"spec":{"baseline":source_scoring.receipt(baseline),"limits":{"wall":60}},"started":time.time()}
+            with patch.object(source_scoring.CandidateStore,"load",return_value=object()),patch.object(
+                    source_scoring,"compile_package",return_value=package),patch.object(
+                    numeric_probes,"verify",side_effect=ValueError("numeric rejection")) as verify,patch.object(
+                    source_scoring,"score") as score:
+                with self.assertRaisesRegex(ValueError,"numeric rejection"):
+                    source_scoring.stage(state,root/"work","evaluation","runner.evaluate",[],["candidate"],0)
+            verify.assert_called_once()
+            score.assert_not_called()
+
     def test_both_registered_witnesses_are_required_and_failure_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
