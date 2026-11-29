@@ -1,0 +1,394 @@
+{
+  "schema_version": 1,
+  "name": "bw1000-complete-project",
+  "stages": [
+    {
+      "id": "generate-1",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "add_relu_fp16_v1",
+        "mode": "registered",
+        "repair_budget": 1
+      }
+    },
+    {
+      "id": "generate-2",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "reduce_sum_v1",
+        "mode": "registered",
+        "repair_budget": 1
+      }
+    },
+    {
+      "id": "generate-3",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "softmax_v1",
+        "mode": "registered",
+        "repair_budget": 1
+      }
+    },
+    {
+      "id": "generate-4",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "rmsnorm_v1",
+        "mode": "registered",
+        "repair_budget": 1
+      }
+    },
+    {
+      "id": "generate-5",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "matmul_v1",
+        "mode": "registered",
+        "repair_budget": 1
+      }
+    },
+    {
+      "id": "generate-6",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "residual_rmsnorm_v1",
+        "mode": "registered",
+        "repair_budget": 1
+      }
+    },
+    {
+      "id": "generate-7",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "matmul_bias_silu_v1",
+        "mode": "registered",
+        "repair_budget": 1
+      }
+    },
+    {
+      "id": "generate-8",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "layernorm_compat_v1",
+        "mode": "registered",
+        "repair_budget": 1
+      }
+    },
+    {
+      "id": "norm-search",
+      "kind": "search",
+      "needs": [
+        "generate-6"
+      ],
+      "inputs": {
+        "task": "residual_rmsnorm_v1",
+        "baseline": {
+          "stage": "generate-6",
+          "output": "evaluation"
+        },
+        "sources": [
+          {
+            "kind": "registered"
+          }
+        ],
+        "budget": 16,
+        "method": "calibrated",
+        "seed": 17
+      }
+    },
+    {
+      "id": "matmul-search",
+      "kind": "search",
+      "needs": [
+        "generate-7"
+      ],
+      "inputs": {
+        "task": "matmul_bias_silu_v1",
+        "baseline": {
+          "stage": "generate-7",
+          "output": "evaluation"
+        },
+        "sources": [
+          {
+            "kind": "registered"
+          }
+        ],
+        "budget": 16,
+        "method": "calibrated",
+        "seed": 17
+      }
+    },
+    {
+      "id": "norm-profile",
+      "kind": "profile",
+      "needs": [
+        "norm-search"
+      ],
+      "inputs": {
+        "baseline": {
+          "stage": "norm-search",
+          "output": "evaluation"
+        },
+        "shape_id": "D07"
+      }
+    },
+    {
+      "id": "norm-analysis",
+      "kind": "analyze",
+      "needs": [
+        "norm-search",
+        "norm-profile"
+      ],
+      "inputs": {
+        "evaluation": {
+          "stage": "norm-search",
+          "output": "evaluation"
+        },
+        "plan": {
+          "stage": "norm-search",
+          "output": "plan"
+        },
+        "profile": {
+          "stage": "norm-profile",
+          "output": "profile"
+        }
+      }
+    },
+    {
+      "id": "source-agent",
+      "kind": "campaign",
+      "needs": [
+        "norm-search",
+        "norm-profile"
+      ],
+      "inputs": {
+        "baseline": {
+          "stage": "norm-search",
+          "output": "evaluation"
+        },
+        "profile": {
+          "stage": "norm-profile",
+          "output": "profile"
+        },
+        "mode": "F3",
+        "limits": {
+          "model": 4,
+          "patch": 2,
+          "profile": 1,
+          "pair": 8,
+          "wall": 1800
+        }
+      }
+    },
+    {
+      "id": "norm-catalog",
+      "kind": "catalog",
+      "needs": [
+        "norm-search"
+      ],
+      "inputs": {
+        "search": {
+          "stage": "norm-search",
+          "output": "search"
+        },
+        "policy": "weighted3"
+      }
+    },
+    {
+      "id": "matmul-catalog",
+      "kind": "catalog",
+      "needs": [
+        "matmul-search"
+      ],
+      "inputs": {
+        "search": {
+          "stage": "matmul-search",
+          "output": "search"
+        },
+        "policy": "nearest"
+      }
+    },
+    {
+      "id": "norm-specialize",
+      "kind": "specialize",
+      "needs": [
+        "norm-catalog"
+      ],
+      "inputs": {
+        "catalog": {
+          "stage": "norm-catalog",
+          "output": "catalog"
+        },
+        "shapes": [
+          [
+            16,
+            16
+          ]
+        ]
+      }
+    },
+    {
+      "id": "model-graph",
+      "kind": "graph",
+      "needs": [
+        "matmul-catalog",
+        "norm-specialize"
+      ],
+      "inputs": {
+        "graph": {
+          "path": "/home/ubuntu/hlk/configs/ffn_graph.json",
+          "sha256": "0b98eab3cccbb3d7ebe7279826cb3c7fd2c58cffc45dc8a9c5aef7a3c92b0c46"
+        },
+        "catalogs": {
+          "matmul": {
+            "stage": "matmul-catalog",
+            "output": "catalog"
+          },
+          "norm": {
+            "stage": "norm-specialize",
+            "output": "catalog"
+          }
+        },
+        "inputs": {
+          "a": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "float16"
+          },
+          "b": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "float16"
+          },
+          "bias": {
+            "shape": [
+              16
+            ],
+            "dtype": "float16"
+          },
+          "residual": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "float16"
+          },
+          "gamma": {
+            "shape": [
+              16
+            ],
+            "dtype": "float16"
+          }
+        },
+        "paths": {
+          "original": [
+            "front",
+            "back"
+          ],
+          "front_only": [
+            "back"
+          ],
+          "back_only": [
+            "front"
+          ],
+          "both": []
+        },
+        "reference_path": "original",
+        "seed": 2026,
+        "atol": 0.003,
+        "rtol": 0.005
+      }
+    },
+    {
+      "id": "engineering-audit",
+      "kind": "audit",
+      "needs": [
+        "generate-1",
+        "generate-2",
+        "generate-3",
+        "generate-4",
+        "generate-5",
+        "generate-6",
+        "generate-7",
+        "generate-8",
+        "norm-search",
+        "matmul-search",
+        "norm-profile",
+        "norm-analysis",
+        "source-agent",
+        "norm-catalog",
+        "matmul-catalog",
+        "norm-specialize",
+        "model-graph"
+      ],
+      "inputs": {
+        "artifacts": [
+          {
+            "stage": "generate-1",
+            "output": "evaluation"
+          },
+          {
+            "stage": "generate-2",
+            "output": "evaluation"
+          },
+          {
+            "stage": "generate-3",
+            "output": "evaluation"
+          },
+          {
+            "stage": "generate-4",
+            "output": "evaluation"
+          },
+          {
+            "stage": "generate-5",
+            "output": "evaluation"
+          },
+          {
+            "stage": "generate-6",
+            "output": "evaluation"
+          },
+          {
+            "stage": "generate-7",
+            "output": "evaluation"
+          },
+          {
+            "stage": "generate-8",
+            "output": "evaluation"
+          },
+          {
+            "stage": "norm-search",
+            "output": "search"
+          },
+          {
+            "stage": "matmul-search",
+            "output": "search"
+          },
+          {
+            "stage": "norm-analysis",
+            "output": "analysis"
+          },
+          {
+            "stage": "source-agent",
+            "output": "campaign"
+          },
+          {
+            "stage": "model-graph",
+            "output": "report"
+          }
+        ]
+      }
+    }
+  ]
+}

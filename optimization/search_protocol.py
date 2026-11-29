@@ -77,6 +77,7 @@ class Ledger:
 
     def summary(self):
         return {"receipts":len(self.records),
+                "model_calls":sum(r.get("model_calls",0) for r in self.records.values()),
                 "process_seconds":sum(r.get("seconds") or 0 for r in self.records.values()),
                 "known_model_tokens":sum(r.get("model_tokens") or 0 for r in self.records.values()),
                 "unknown_process_durations":sum(r.get("seconds") is None for r in self.records.values()),

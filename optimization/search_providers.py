@@ -53,7 +53,10 @@ def prepare(task, baseline, sources):
             if set(spec)-{"kind","candidate","plan","evidence"}:raise ValueError("unknown snapshot field")
             if kind=="model_receipt" and not spec.get("evidence"):raise ValueError("model source needs its receipt")
             proof=spec.get("evidence",{})
-            if proof:bound(proof)
+            if proof:
+                origin_record=json.loads(bound(proof).read_bytes())
+                if kind=="model_receipt" and origin_record.get("candidate",origin_record.get("source_candidate_id"))!=spec["candidate"]:
+                    raise ValueError("model receipt belongs to another source")
             append(store.load(spec["candidate"],task_key=task,task_hash=report["task_hash"]),spec["plan"],kind,proof)
         elif kind=="transform":
             if set(spec)-{"kind","parent","action","plans","column_tiles"}:raise ValueError("unknown transform field")
