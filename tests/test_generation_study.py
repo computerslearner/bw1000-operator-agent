@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from contextlib import nullcontext
@@ -157,7 +158,7 @@ class GenerationStudyTests(unittest.TestCase):
                 self.assertTrue(work.is_dir())
                 return report,{}
             with patch.object(source_scoring,"run_stage",side_effect=stage):
-                source_scoring.stage(state,root/"new/nested","capture","runner.profile",[],[],None)
+                source_scoring.stage(state,Path(os.path.relpath(root/"new/nested")),"capture","runner.profile",[],[],None)
             self.assertEqual(len(seen),1)
 
 
