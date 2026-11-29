@@ -28,6 +28,11 @@ class GenerationStudyTests(unittest.TestCase):
             row["effective_patch"]=False
         self.assertEqual(study.select_budget(rows)[0],2048)
 
+    def test_partial_results_do_not_divide_by_an_unobserved_arm(self):
+        selected,arms=study.select_budget([self.row(2048,True)])
+        self.assertEqual(selected,2048)
+        self.assertEqual(arms["4096"]["trials"],0)
+
     def test_unknown_cost_is_never_treated_as_zero_latency(self):
         rows=[self.row(2048,True,None),self.row(4096,True,10)]
         selected,arms=study.select_budget(rows)

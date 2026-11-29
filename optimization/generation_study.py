@@ -86,7 +86,7 @@ def select_budget(rows):
     def rank(b):
         a=arms[str(b)]
         return (-a["effective_patches"]/max(1,a["trials"]),
-                a["response_seconds"]/a["trials"] if not a["unknown_response_calls"] else float("inf"),b)
+                a["response_seconds"]/a["trials"] if a["trials"] and not a["unknown_response_calls"] else float("inf"),b)
     return min((2048,4096),key=rank),arms
 
 
