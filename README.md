@@ -487,3 +487,25 @@ P2 开发实验按协议选择思考预算，再对八项任务从零生成，�
 P2 验收完成：198 项软件测试通过，11 项既有任务契约哈希保持不变。八题首轮通过 2/8，三次总调用预算内通过 6/8；ReduceSum、MatMul 连续截断失败。16 次生成与修复请求共 125,040 tokens。含四次严格预算对照和两次诊断，本轮共 22 次请求、190,441 tokens，用量全部已知。2048/4096 两组有效补丁均为 2/2，平均响应约 145/247 秒；按预登记规则选 2048，四个补丁均未晋升。
 
 results/engineering/p2/audit-results.json 汇总逐题编译、正确性、正常计时、修复与成本。原始协议和代价记录在同目录保存。六项正确候选各完成 19 项检查及八形状计时；MatMul+Bias+SiLU 额外通过两项舍入见证。恢复整批实验后，请求、报告及结果摘要均未变化。修复反馈在开发中补强了一次，repair-policy-upgrade.json 记录当时状态；本轮为开发能力评估，不代表统一冻结算法后的正式性能证据。
+
+
+## P3 分层生命周期与源码变换
+
+生命周期事实由 analysis/lifecycle_evidence.py 绑定到候选源码、任务契约、执行计划、设备包、形状和 PCI。逻辑阶段、源码行区间与启动索引分开记录；工作区、每 block 声明和每 thread 声明不混加。登记模板按 AST 指纹匹配静态模型，新源码只提取显式分配及编译图可证实字段。未知寄存器存活、HBM 流量和 occupancy 保留 null。reserved_workspace_bytes 表示声明张量 payload 总量，不是 allocator reserved memory。
+
+optimization/source_transforms.py 提供有前置条件的存储策略特化和独立列分块。策略特化保留契约舍入；列映射只接受单输出网格、singleton fragment 和可证明独立的计算结构，拒绝不适用源码。每次变换记录父子源码、补丁、前置条件和数值边界，并进入相同隔离正确性、舍入见证及完整调用计时流程。
+
+    python -m optimization.lifecycle_study register results/engineering/p3
+    python -m optimization.lifecycle_study run results/engineering/p3
+    python -m optimization.lifecycle_followup results/engineering/p3
+    python -m analysis.lifecycle_report results/engineering/p3
+
+同一目录恢复复用已发布回执；独立复跑使用独立目录。当前开发实验在 HCU5（PCI 0000:b8:00.0）完成：固定池 36 次、独立轨迹 36 次、新源码 4 次全部正确，合计 1,444 项检查、608 组形状计时和 200,640 行正常采样；软件测试 225 项通过。本轮没有新模型调用。
+
+三档输入 none/logical/layered 共享候选、初始化、种子及预算；回放为 24 个预算前缀，独立轨迹为每档每题 6 次。回放全部在预算 6 内访问池最优，独立轨迹未显示生命周期特征的稳定增量收益。288 组候选×形状的启动次数与显式工作区估计均匹配编译图；这不验证片上物理资源或真实 DRAM 流量。事后排序审计记录 138 对错误顺序、129 对无法区分的顺序，属于 12 个相关排序上下文中的描述性比较，不是独立样本或正式显著性结论。
+
+P2 的单输出 block 矩阵融合源码生成 32/64/128/256 列四个候选。静态逻辑声明规则推荐 256，实测 128 更快；D08 的实际网格由 1,048,576 降为 8,192 blocks。一次八形状配对相对低效 P2 父源码几何平均加速 32.076 倍，最差形状为 0.996 倍；没有自对照与独立晋升确认，不更新默认实现，也不作为强基线或正式验收收益。
+
+五份同源 activity Profile 与三次成功 standalone PMC 探针保留原始文件；另保留一次 worker 失败。VGPR/SGPR、shared memory size 和 scratch size 采用厂商字段原名，未证实单位的 size 不解释为字节，16×16×16 的资源事实不外推到 D08。后采集不输入消融。独立轨迹使用共享池预热后的设备包导出缓存，但正常计时由新进程执行。process-costs.json 单独核算物理进程成本，回放成本不重复计入；继承的 P2 生成成本另见 P2。
+
+results/engineering/p3/audit-results.json 为结果入口，analysis-diagnostics.json、ranking-diagnostics.json、novel-followup.json 和 resume-verification.json 分别记录偏差、误排、后采集和恢复核验。恢复后摘要、请求、进程回执和设备报告均不变。阶段通过表示研究模块开发验收完成，后续按 tasks/plan.md 推进 P4，正式性能验收仍在 P7。
