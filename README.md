@@ -483,3 +483,7 @@ SiLU 扩展验证使用以下入口。
     python -m optimization.generation_study run results/engineering/p2 --protocol protocol-v2.json
 
 P2 开发实验按协议选择思考预算，再对八项任务从零生成，结果位于 results/engineering/p2/。预算试验固定正确起点、同源 Profile、种子与请求文本。首次诊断的序列化顺序不一致，独立保留原始响应和成本，由 protocol-v2.json 明确接续；不用于预算选择。
+
+P2 验收完成：198 项软件测试通过，11 项既有任务契约哈希保持不变。八题首轮通过 2/8，三次总调用预算内通过 6/8；ReduceSum、MatMul 连续截断失败。16 次生成与修复请求共 125,040 tokens。含四次严格预算对照和两次诊断，本轮共 22 次请求、190,441 tokens，用量全部已知。2048/4096 两组有效补丁均为 2/2，平均响应约 145/247 秒；按预登记规则选 2048，四个补丁均未晋升。
+
+results/engineering/p2/audit-results.json 汇总逐题编译、正确性、正常计时、修复与成本。原始协议和代价记录在同目录保存。六项正确候选各完成 19 项检查及八形状计时；MatMul+Bias+SiLU 额外通过两项舍入见证。恢复整批实验后，请求、报告及结果摘要均未变化。修复反馈在开发中补强了一次，repair-policy-upgrade.json 记录当时状态；本轮为开发能力评估，不代表统一冻结算法后的正式性能证据。
