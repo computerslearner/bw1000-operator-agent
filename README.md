@@ -544,3 +544,16 @@ evidence_bundle 导出源码快照、Git bundle、原始报告、采样和引用
 测试可先执行 `python -m runner.device_pool --record results/engineering/<run>/device-selection.json -- python -m <测试入口>`。选择器在独立未屏蔽进程核对全部八张卡的 HIP/PCI 映射，采五次负载和显存，锁定本工程卡级作业槽后复查。选择通过进程环境和容器传递，报告记录物理 PCI。同组参考、候选与恢复始终绑定该卡。扫描不提供其他用户作业的排他保证，正常计时仍需自对照和独立确认。原始 mem_busy_percent 暂保留为未验证字段，新实验协议单独登记准入指标。
 
 硬件证据入口为 `python -m runner.hardware results/engineering/<run>/hardware`，输出原生 HIP 属性、工具链命令、字节/频率单位、探针源码及二进制哈希。
+
+
+### 工程负载首轮研究结果（2026-11-30）
+
+本轮完成有 Qwen2.5-7B 几何来源的八题 18 形状开发基线、归一化线程/生命周期机制、两轮独立确认和同卡硬件参照。新记录绑定 PCI 0000:9e:00.0，形状按 M/N/K 具名解释；配置来源不视为模型调用频率。
+
+Residual+RMSNorm 的原 retain 实现通过逐形状 U 舍入见证并确认优于成熟组合；线程/recompute 新变换未形成全形状确认收益。FP16 融合 GEMM 的 T128 随机失败，以及 TorchScript FP32 融合的两处精确舍入失败均被拒绝计时。
+
+固定同一 FP32 GEMM 后，单 epilogue 在 T128 两次独立确认约 1.077 倍；T1 约 2% 未过最小收益线。完整调用的输出提前分配使峰值增加一个输出；同设备 HIP/机器码的上层 return_tensor 对照收回 T128 的 4,849,664 B、T1 的 37,888 B，未确认分配顺序带来的时延收益。正式 caller-output ABI 和运行目录选择保持原接口，未自动晋升。
+
+完整口径、逐题绝对微秒、负结果、代码/启动、同卡容量、成本与原始数据见 [工作负载研究入口](results/engineering/bw1000_workloads/README.md)。三个冻结记录分别为 batch01（dc43058）、epilogue01（19b9b8d）、lifetime01/parent-pci（47a43bf）。最后一批自动选到另一 PCI 时，冻结器先拒绝计时；原扫描与同卡重扫均保留。
+
+252 项软件回归通过，0 次新模型调用；四份原有未跟踪文件原哈希保持。本批为开发研究，P4–P8、P7 最终集、模型 Agent 增量、真实模型频率与 L40 仍沿原计划。
