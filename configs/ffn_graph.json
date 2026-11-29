@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "inputs": ["a", "b", "bias", "residual", "gamma"],
+  "outputs": ["y"],
+  "nodes": [
+    {"id":"front","operator":"matmul","inputs":["a","b","bias"],"output":"u",
+     "shape":[{"tensor":"a","axis":0},{"tensor":"b","axis":1},{"tensor":"a","axis":1}]},
+    {"id":"back","operator":"norm","inputs":["u","residual","gamma"],"output":"y",
+     "shape":[{"tensor":"u","axis":0},{"tensor":"u","axis":1}]}
+  ]
+}
