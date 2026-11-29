@@ -509,3 +509,28 @@ P2 的单输出 block 矩阵融合源码生成 32/64/128/256 列四个候选。�
 五份同源 activity Profile 与三次成功 standalone PMC 探针保留原始文件；另保留一次 worker 失败。VGPR/SGPR、shared memory size 和 scratch size 采用厂商字段原名，未证实单位的 size 不解释为字节，16×16×16 的资源事实不外推到 D08。后采集不输入消融。独立轨迹使用共享池预热后的设备包导出缓存，但正常计时由新进程执行。process-costs.json 单独核算物理进程成本，回放成本不重复计入；继承的 P2 生成成本另见 P2。
 
 results/engineering/p3/audit-results.json 为结果入口，analysis-diagnostics.json、ranking-diagnostics.json、novel-followup.json 和 resume-verification.json 分别记录偏差、误排、后采集和恢复核验。恢复后摘要、请求、进程回执和设备报告均不变。阶段通过表示研究模块开发验收完成，后续按 tasks/plan.md 推进 P4，正式性能验收仍在 P7。
+
+
+## 完整项目统一入口
+
+统一项目入口为 agent.project，配置为 configs/project_pipeline.json。配置包含八题生成与评测、两项融合搜索、Profile、生命周期分析、源码 Agent、运行目录、显式形状特化、模型计算图和证据审计，共 18 个阶段。生成的 mode 支持 registered、replay 和 model；默认工程配置使用登记源码建立可运行基线，切换 model 后使用已有 ModelBackend 与三次以内的生成修复预算。源码 Agent 的模型、补丁、Profile、配对和墙钟预算单独配置。
+
+    source env/activate.sh
+    python -m agent.project capabilities
+    python -m agent.project plan configs/project_pipeline.json
+    python -m agent.project start configs/project_pipeline.json results/project_runs/my-project
+    python -m agent.project run results/project_runs/my-project
+    python -m agent.project show results/project_runs/my-project
+    python -m agent.project pause results/project_runs/my-project
+    python -m agent.project resume results/project_runs/my-project
+    python -m agent.project export results/project_runs/my-project results/releases/my-project
+
+协议冻结配置、代码、任务文件、模型配置与设备映射。每个阶段绑定输入摘要和输出 SHA-256；暂停在阶段边界生效，已完成阶段恢复时复用原回执。已派发而缺少结果的阶段标为 unknown，需要解决现有派发状态；不会自动重新请求模型或重新发起设备作业。修改已冻结代码或配置时使用新的运行目录；旧运行继续对应它冻结的代码版本。
+
+开放搜索位于 optimization/search_protocol.py、search_providers.py 和 open_search.py，分别实现六类接口、多来源候选与调度状态机。登记计划、源码快照、受约束源码变换及模型生成回执进入同一隔离评测。源码与执行计划共同去重，设备代码等价另行标记，候选失败、未知成本、导出缓存与预算前缀分别保留。项目账本对每个实际进程和模型请求去重计账；导入的历史模型成果不算作本轮新调用。
+
+runtime_dispatch 从正确评测绑定设备包，支持固定、近邻和加权近邻分发。未编译形状及 CPU 调用回退契约参考；新形状须通过 runtime_specialization 的随机、零输入、尾部与输出生命周期校验后才进入目录。运行时不导入候选 Python。model_graph 用通用张量依赖描述计算片段，FFN 示例在 configs/ffn_graph.json；分发、输出分配、工作区和中间张量均留在真实调用路径。源码 Agent 的最佳正确版本作为目录输入，新增实现可以进入后续执行。
+
+2026-11-30 框架开发验收：最终 18 阶段流程通过，八题登记源码均通过生成与评测入口，四条 FFN 替换路径正确且两段均执行设备代码。小预算搜索验证登记、模型回执、快照和变换来源；重复快照不重复评测。242 项软件测试通过。主流程与补充检查本轮使用零次新模型调用，模型能力评估和正式优化实验继续使用原阶段计划。results/engineering/framework/audit-results.json 区分最终观测、先前集成观测和修复前的失败诊断；旧流水线保留其冻结协议。
+
+evidence_bundle 导出源码快照、Git bundle、原始报告、采样和引用闭包，可用 python -m optimization.evidence_bundle verify <交付目录> 校验。重复导出相同输入复用已有归档，已有交付物被人工修改时拒绝覆盖。当前完成的是工程连接验收；16/32/64 搜索强化、F0–F3 正式消融、未见形状实验、BW1000 正式验收、L40 和外部复现仍保留为后续任务。
