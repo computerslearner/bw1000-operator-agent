@@ -605,3 +605,10 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 双方相同显式FP32快照、同GEMM和舍入的强基线对照已完整计首次准备约514µs、驻留271581184B（加源407371776B）、单次和R1/2/4/8/16/32端到端。T1/128均R2起稳定回本；R2约1.54/1.41倍，R32约3.15/2.28倍，仅为调用合同收益。原位失效、换权重重准备、旧输出、216项检查和精确舍入通过，267项最终回归通过。
 
 141035 tokens、模型231.61秒、设备子进程wall200.74秒分别记账，非纯GPU或全成本。原四份和现场另两份未跟踪文件保持，旧5857路径无差异。本地主包6136唯一路径已核验；最终metadata封存后见总入口verification.json。源码仅HCU维护，无push；L40后置。报告：results/engineering/bw1000_workloads/open_patch03/README.md。
+
+
+## matrix_path04：矩阵能力与真实源码补丁
+
+从84564aa接续，源f378d52，运行bw1000-matrix-path04，PCI0000:9e:00.0。源头定位codegen_hcu.cc:3011生成hcu名，而安装BuiltinsAMDGPU.def:271登记amdgcn_mmac名；原件保留，局部T.import_source映射，不改third_party。原名识别失败、AMD MFMA目标特性失败，正确MMAC通过编译/实际ISA/.text闭包/运行与2080对2048累加见证。小形状和T1通过，T128正式随机失败；mixed rocBLAS亦同。能力不等于全域契约正确，更不等于更快。
+
+协议results/engineering/bw1000_workloads/matrix_path04/protocol.json，固定late256、动态FP16 ABI/两次舍入、T1/T128、3真实模型请求上限/2已评估补丁、两次同卡确认。提供同卡父Profile明确T128/dtype/3次及能力范围/失败反例。270项回归通过。仅本批可行性，无同起点隐去能力对照，不做能力信息因果优势声明。L40后置，勿push。
