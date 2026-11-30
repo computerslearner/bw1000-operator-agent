@@ -32,12 +32,20 @@ def split_product(a,b,parts):
   out=chunk if out is None else out+chunk
  return out
 
+def half_neighbors(h):
+ """Adjacent finite binary16 encodings; this HIP build lacks half nextafter."""
+ import torch
+ bits=h.view(torch.int16).to(torch.int32)&65535
+ zero=(bits&32767)==0;negative=(bits&32768)!=0
+ lower=torch.where(zero,torch.full_like(bits,32769),torch.where(negative,bits+1,bits-1))
+ upper=torch.where(zero,torch.ones_like(bits),torch.where(negative,bits-1,bits+1))
+ return lower.to(torch.int16).view(torch.float16).float(),upper.to(torch.int16).view(torch.float16).float()
+
 def guarded_product(a,b,stats=None):
  import torch
  from runner.matrix_library import fp16_fp32
  p=fp16_fp32(a,b);h=p.half();q=h.float()
- lower=torch.nextafter(h,torch.full_like(h,-float('inf'))).float()
- upper=torch.nextafter(h,torch.full_like(h,float('inf'))).float()
+ lower,upper=half_neighbors(h)
  distance=torch.minimum((p-(q+lower)*.5).abs(),(p-(q+upper)*.5).abs())
  # Conservative predeclared 64 eps32*max(abs(P),1) band; no tuning from failures.
  uncertain=distance<=64*torch.finfo(torch.float32).eps*torch.maximum(p.abs(),torch.ones_like(p))
@@ -140,7 +148,8 @@ def calls_for(shape,work):
  from kernels.hcu.projection_dispatch_fp16 import half_output
  late,_=build_trusted(ROOT/'kernels/hcu/matmul_lifecycle_fp16.py',shape,{'block':256,'threads':256},work/'late256')
  dispatch,_=build_trusted(ROOT/'kernels/hcu/projection_dispatch_fp16.py',shape,{'block':256,'threads':256},work/'dispatch')
- calls={'late256':late.return_tensor,'half_output':half_output,'strong_dispatch':dispatch.return_tensor}
+ calls={'late256':late.return_tensor,'half_output':half_output,'strong_dispatch':dispatch.return_tensor,
+ 'fp32_eager':lambda a,b,bias:post(ref_product(a,b),bias)['Y']}
  for parts in [2,4]:calls['splitK'+str(parts)]=lambda a,b,bias,parts=parts:post(split_product(a,b,parts),bias)['Y']
  calls['guard64']=lambda a,b,bias:post(guarded_product(a,b),bias)['Y']
  return calls
@@ -159,7 +168,7 @@ def screen(root,work,confirmation=False):
    for shape in load(root/'protocol.json')['shapes_M_N_K']:
     key='x'.join(map(str,shape));m,n,k=shape;folder=work/key;folder.mkdir(parents=True,exist_ok=True)
     functions=calls_for(shape,folder)
-    if confirmation:functions={x:functions[x] for x in ['late256','half_output','strong_dispatch']}
+    if confirmation:functions={x:functions[x] for x in ['late256','half_output','strong_dispatch','fp32_eager']}
     row={'shape':shape,'checks':[],'inputs':[]};report['shapes'].append(row)
     timing_values=None
     for pattern,seed in [('uniform',17),('uniform',29),('uniform',2026),('zeros',0),('tail_probe',0)]:
@@ -231,7 +240,7 @@ def dispatch(root,phase):
  print(phase,result['status'],flush=True)
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('phase',choices=['diagnostic','screen','confirm1','confirm2']);p.add_argument('--worker',action='store_true');args=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('phase',choices=['diagnostic','screen','screen-recovery1','confirm1','confirm2']);p.add_argument('--worker',action='store_true');args=p.parse_args()
  if not args.worker:dispatch(args.root,args.phase)
  elif args.phase=='diagnostic':diagnose(args.root,args.root/args.phase)
  else:screen(args.root,args.root/args.phase,args.phase.startswith('confirm'))

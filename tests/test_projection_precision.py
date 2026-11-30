@@ -24,4 +24,13 @@ class PrecisionOracle(unittest.TestCase):
   self.assertEqual(route(128,18944,3584),'fp32_epilogue')
   self.assertEqual(route(32,18944,3584),'fp32_epilogue')
   self.assertEqual(route(1,17,3584),'fp32_epilogue')
+class HalfNeighbors(unittest.TestCase):
+ def test_adjacent_values_without_half_nextafter(self):
+  import torch
+  from optimization.projection_precision_study import half_neighbors
+  x=torch.tensor([0.,-0.,1.,-1.,2**-24,-2**-24],dtype=torch.float16)
+  lower,upper=half_neighbors(x)
+  self.assertEqual(lower.tolist(),[-2**-24,-2**-24,1-2**-11,-1-2**-10,0.,-2*2**-24])
+  self.assertEqual(upper.tolist(),[2**-24,2**-24,1+2**-10,-1+2**-11,2*2**-24,-0.])
 if __name__=='__main__':unittest.main()
+
