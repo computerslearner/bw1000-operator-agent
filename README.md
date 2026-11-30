@@ -657,3 +657,8 @@ unseen_dispatch06完成：两官方新宽度族×T1/7/128预测先于标签冻�
 - [x] unseen_dispatch06本地证据与实施记录同步（local-import-verification.json；最终计数见本地verification.json）
 
 unseen_dispatch06本地原始包7011唯一路径SHA-256零差异；原始导入回执及最终源码封存元数据保留，最终计数见本地总入口verification.json。六原文件、third_party原件保持；无push。
+
+
+## dispatch_direct07：P6直接部署对照与第三族
+
+从9d8678b接续，冻结nearest_domain/original两臂及原7B开发表。前六点标为已见直接确认，官方Qwen2.5-3B K2048/N11008×T1/7/128作为独立外推，预测先于标签；19164公开JSON无目标投影，P7不读。PCI0000:bf:00.0八卡五次择卡，两个新进程反转形状顺序、每点正反向直接配对。按每族3点独立覆盖/直接增益/最差/池oracle保持裁决，不合并九点掩盖失败。286单测，0模型调用，不默认晋升、不push，L40后置；既有暂存保留，不再尝试删除。
