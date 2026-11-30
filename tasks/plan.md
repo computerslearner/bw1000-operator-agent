@@ -288,3 +288,10 @@ trace_lifecycle01 实际运行真实Qwen2.5-7B的BF16受控轨迹；两融合在
 停止该有限族仅扩反馈表示/线程参数。下一项优先依据真实Profile中大FP32权重转换与固定库GEMM占比，另冻显式prepare_weight+复用调用的上层工程对照：首次转换、复用次数、输入可变性、内存预算与完整调用边界分别核算，正式ABI保持；或在公开配置核实后冻结未接触的宽度/投影维度族。开放模型补丁进入隔离评测，真实无bias门控BF16图另建合同。已有T32插值与FFN不能改标未见。后续同源反馈同时提供相同capture shape/calls/dtype元数据；F3字段裁剪和原始Profile成本单列。P7封存集及L40保持后置。
 
 协议、逐请求可见性、独立确认、成本与next-stage-plan.json见 results/engineering/bw1000_workloads/agent_evidence02/README.md。本地同步以既有证据总入口verification.json为准。
+
+
+## open_patch03结果与下一阶段
+
+本批真实开放源码试验完成：3请求、1模型补丁（unsupported hcu_mmac builtin编译失败，未计时）、2条advise，0正确补丁，按冻结停止线结束。4个独立同PCI确认保持父late256，无模型增量。公平显式权重准备P≈514µs，快照271581184B（含源407371776B）；完整R曲线T1/128都从R2稳定回本，属于合同变化。267项回归通过。
+
+模型将父A/A约1当接近最优、将相同设备码当调用侧不可改善，均不采作硬件结论。下一项先核实gfx936下矩阵指令lowering/编译器builtin与严格累加精度，再另冻补丁预算；或先核实公开来源并冻结真正未见宽度/投影族。显式权重复用如进入工程API须计首次准备/失效/驻留和不可变约定，不能偷换动态ABI；真实无bias门控BF16图、P7与L40独立。不得追改本批编译失败为成功。入口results/engineering/bw1000_workloads/open_patch03/README.md。

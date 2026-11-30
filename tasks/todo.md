@@ -140,3 +140,13 @@
 ## open_patch03：开放源码与显式权重复用
 
 从d261b3d接续，运行bw1000-open-patch03。八卡扫描选PCI 0000:bf:00.0，父实现按上批两次确认几何均值最低冻结late256（近邻差异不作显著性声明），新卡重测。协议results/engineering/bw1000_workloads/open_patch03/protocol.json，源18c0f13；容器挂载与准入接口修正见amendment1/2，原失败保留。dynamic每调用FP16可变B，prepared双方共用显式FP32快照与同GEMM/舍入；准备费用、R=1/2/4/8/16/32、版本失效与旧输出生命周期单列。真实模型每条件最多3请求/2已评估补丁，第三槽仅修复；开放before/after源码补丁经CandidateStore和既有无网络容器执行，禁止主机import。全模型决策后两次同PCI独立确认，不晋升、不push，L40后置。当前基线/Profile采集中。
+
+
+### open_patch03完成状态
+
+- [x] 公平最强父/八卡选择/协议及两份修订
+- [x] 两条件基线与带采集形状、dtype、calls的真实Profile
+- [x] 3实际千问请求、真实diff/隔离编译失败/advise原文与成本
+- [x] 4新进程同PCI确认、R曲线/回本/驻留/失效/输出检查
+- [x] 267项回归与阶段裁决：0正确模型补丁、不晋升
+- [x] 本地证据/实施记录/后续计划同步：local-import-verification.json；最终计数verification.json

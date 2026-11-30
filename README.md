@@ -596,3 +596,12 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 ## open_patch03：开放源码与显式权重复用
 
 从d261b3d接续，运行bw1000-open-patch03。八卡扫描选PCI 0000:bf:00.0，父实现按上批两次确认几何均值最低冻结late256（近邻差异不作显著性声明），新卡重测。协议results/engineering/bw1000_workloads/open_patch03/protocol.json，源18c0f13；容器挂载与准入接口修正见amendment1/2，原失败保留。dynamic每调用FP16可变B，prepared双方共用显式FP32快照与同GEMM/舍入；准备费用、R=1/2/4/8/16/32、版本失效与旧输出生命周期单列。真实模型每条件最多3请求/2已评估补丁，第三槽仅修复；开放before/after源码补丁经CandidateStore和既有无网络容器执行，禁止主机import。全模型决策后两次同PCI独立确认，不晋升、不push，L40后置。当前基线/Profile采集中。
+
+
+### open_patch03最终裁决与同步
+
+3次真实千问请求、1个开放源码补丁、0个正确模型补丁。dynamic首补丁用T.gemm代替转换+GEMM，但当前compiler拒绝生成的hcu_mmac builtin，未计时；模型收到诊断后advise停止，prepared首请求也advise。四个独立同PCI确认均保留最强有效late256父，不晋升，不把人工准备层当模型成功。
+
+双方相同显式FP32快照、同GEMM和舍入的强基线对照已完整计首次准备约514µs、驻留271581184B（加源407371776B）、单次和R1/2/4/8/16/32端到端。T1/128均R2起稳定回本；R2约1.54/1.41倍，R32约3.15/2.28倍，仅为调用合同收益。原位失效、换权重重准备、旧输出、216项检查和精确舍入通过，267项最终回归通过。
+
+141035 tokens、模型231.61秒、设备子进程wall200.74秒分别记账，非纯GPU或全成本。原四份和现场另两份未跟踪文件保持，旧5857路径无差异。本地主包6136唯一路径已核验；最终metadata封存后见总入口verification.json。源码仅HCU维护，无push；L40后置。报告：results/engineering/bw1000_workloads/open_patch03/README.md。
