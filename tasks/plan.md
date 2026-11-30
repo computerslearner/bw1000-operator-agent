@@ -349,3 +349,8 @@ dispatch_direct07完成：六点已见直接确认+3B独立外推；原7B表/nea
 - [x] dispatch_direct07本地证据与实施记录同步（原始包7184路径核验，最终计数见本地verification.json）
 
 dispatch_direct07封存核验发现后续计划引用归档补全前的preservation-verification哈希；保留原计划/metadata-amendment1，修正归档生成顺序及封存前依赖断言。原协议/预测/实测全不改，无设备或模型重跑。最终封存和计数以本地verification.json为准。
+
+
+## generation_reliability08：P2生成稳定性
+
+从abe75eb回到正常agent.generation/generation_flow入口。历史8截断/2编译错已核原始回执；默认thinking=true，4096思考/20480总输出与>=12288源码余量，关闭仅显式pilot。完整模块标记、类型化最小诊断和有来源API，严格校验/隔离保持。291回归，先Reduce/Matmul开关小样本再冻八题×3独立起点，每试次总调用≤3，额外811/991只评价。协议results/engineering/p2/generation_reliability08/protocol.json；无预置答案/人工改模型源码/参考库回退成功。P7/L40后置，暂存保留，不push。

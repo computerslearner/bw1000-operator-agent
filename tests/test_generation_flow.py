@@ -27,7 +27,7 @@ class GenerationFlowTests(unittest.TestCase):
 
     def response(self,version=1):
         return {"entry":"kernel.py","files":[{"path":"kernel.py","content":
-            f"def build(n, *, block=256, threads=128):\n    return {version}\n"}],
+            f"def build(n, *, block=256, threads=128):\n    return {version}\n# END_GENERATED_MODULE\n"}],
             "build_notes":"fixture","reason":"fixture"}
 
     def model(self,payload,directory,seconds):
@@ -39,7 +39,7 @@ class GenerationFlowTests(unittest.TestCase):
             {"finish_reason":"stop","message":{"content":json.dumps(response)}}]})
         return response,{"total_tokens":11}
 
-    def evaluate(self,work,adapter,candidate,plan,run_id,status="provisional_pass",interrupt=False):
+    def evaluate(self,work,adapter,candidate,plan,run_id,status="provisional_pass",interrupt=False,check_only=False):
         path=self.root/"reports/evaluations"/run_id/"report.json"
         path.parent.mkdir(parents=True)
         data={"status":status,"source_candidate_id":candidate.id,"source_manifest_sha256":candidate.manifest_sha256,
@@ -52,7 +52,7 @@ class GenerationFlowTests(unittest.TestCase):
     def test_report_publication_crash_recovers_without_model_or_device_redispatch(self):
         state=generation.prepare("add_relu_fp16_v1")
         with patch.object(Advisor,"propose",side_effect=self.model), patch.object(
-                generation,"evaluate",side_effect=lambda *a:self.evaluate(*a,interrupt=True)) as device:
+                generation,"evaluate",side_effect=lambda *a,**kw:self.evaluate(*a,interrupt=True,**kw)) as device:
             with self.assertRaises(KeyboardInterrupt):
                 generation.resume(state["id"])
             result=generation.resume(state["id"])
@@ -80,9 +80,9 @@ class GenerationFlowTests(unittest.TestCase):
     def test_correctness_failure_repairs_source_and_preserves_lineage(self):
         state=generation.prepare("add_relu_fp16_v1")
         calls=[]
-        def score(*args):
+        def score(*args,**kwargs):
             calls.append(args[2].id)
-            return self.evaluate(*args,status="numeric_fail" if len(calls)==1 else "provisional_pass")
+            return self.evaluate(*args,status="numeric_fail" if len(calls)==1 else "provisional_pass",**kwargs)
         with patch.object(Advisor,"propose",side_effect=self.model), patch.object(generation,"evaluate",side_effect=score):
             first=generation.resume(state["id"])
             result=generation.repair(state["id"])
@@ -116,7 +116,7 @@ class GenerationFlowTests(unittest.TestCase):
     def test_invalid_repair_feedback_keeps_latest_source_and_validated_parent(self):
         state=generation.prepare("add_relu_fp16_v1")
         with patch.object(Advisor,"propose",side_effect=self.model),patch.object(
-                generation,"evaluate",side_effect=lambda *a:self.evaluate(*a,status="numeric_fail")):
+                generation,"evaluate",side_effect=lambda *a,**kw:self.evaluate(*a,status="numeric_fail",**kw)):
             first=generation.resume(state["id"])
         invalid=self.response()
         invalid["files"][0]["content"]="def build("

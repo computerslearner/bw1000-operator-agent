@@ -31,4 +31,12 @@ def python_bundle(content):
 class PythonModuleAdvisor(Advisor):
     def parse_response(self, raw, request_bytes):
         text,usage=self.decode_response(raw,request_bytes)
+        if self.config.get("generation_policy")=="complete_module_v3":
+            # Check completeness without repairing or appending model code.
+            normalized=text.strip()
+            if normalized.startswith("```"):
+                fenced=re.fullmatch(r"```(?:python|py)?[ \t]*\r?\n(.*?)\r?\n```",normalized,flags=re.IGNORECASE|re.DOTALL)
+                if fenced:normalized=fenced.group(1).strip()
+            if not normalized.endswith("# END_GENERATED_MODULE"):
+                raise ValueError("complete source must end with # END_GENERATED_MODULE")
         return python_bundle(text),usage

@@ -29,7 +29,7 @@ def setup(folder,state):
     adapter=get_task_adapter(state["task"])
     config=read(bound(state["config"]))["model"]
     advisor=generation.generation_advisor(config)
-    prompt=generation.context(adapter,include_contract=True)
+    prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"))
     if (digest(folder/"prepared_request.json")!=state["prepared_sha256"]
             or read(folder/"prepared_request.json")!=advisor.request_data(prompt)):
         raise ValueError("prepared request differs from current context")
@@ -84,6 +84,9 @@ def evaluate_once(work,state,adapter,candidate):
             raise ValueError("generation evaluation binding changed")
         return path,report
     def invoke(stage,*args,run_id):
+        model=read(bound(state["config"]))["model"]
+        if model.get("generation_check_only",False):
+            return validated(*generation.evaluate(stage,adapter,candidate,state["plan"],run_id,check_only=True))
         return validated(*generation.evaluate(stage,adapter,candidate,state["plan"],run_id))
     def recover(run_id):
         path=ROOT/"reports/evaluations"/run_id/"report.json"
@@ -199,6 +202,10 @@ def repair(folder,state,budget):
     if last.get("finish_reason")=="length":
         feedback["instruction"]=("The last response exhausted its output budget. Return only a compact, complete Python module, "
             "without discussion or repeated analysis in final text. Preserve the numerical contract and finish every function.")
+    config=read(bound(state["config"]))["model"]
+    if config.get("generation_policy")=="complete_module_v3":
+        from agent.generation_feedback import add_feedback
+        feedback=add_feedback(feedback,state,previous)
     prompt["previous_result"]=feedback
     state["parent_candidate"]=parent.id if parent else None
     work=folder/("repair-"+str(state["model_calls"]))

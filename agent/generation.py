@@ -53,6 +53,8 @@ def generation_advisor(config):
 根据任务 reference、input_order、shape_axes 和给定 plan 实现顶层 build，接口遵循 example。
 返回可用 (*inputs, output) 调用的已编译内核，覆盖尾部；输出由调用方分配。
 沿用 example 中当前版本的 Tensor 签名与编译 API。给出所有实现代码。"""
+    if config.get("generation_policy")=="complete_module_v3":
+        instruction+="\nFinal channel is source code only. Do not repeat reasoning in final text. No task-name dispatch, imported project kernels, preset answers or PyTorch reference/library fallback. Finish with # END_GENERATED_MODULE."
     return PythonModuleAdvisor(config, system=instruction)
 
 
@@ -60,7 +62,8 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def context(adapter, *, include_contract=False):
+def context(adapter, *, include_contract=False, policy=None):
+    generation_policy=policy
     _, policy = adapter.load_contract("all")
     contract = read(adapter.directory / "cases.json")
     reference = adapter.directory / "reference.py"
@@ -84,6 +87,12 @@ def context(adapter, *, include_contract=False):
     if include_contract:
         payload["contract"]=adapter.contract_descriptor()
         payload["contract_text"]=(ROOT/policy["spec_path"]).read_text()
+    if generation_policy is not None:
+        if generation_policy!="complete_module_v3":raise ValueError("unsupported generation policy")
+        payload["generation_policy"]=generation_policy
+        api=ROOT/"docs/hcu_generation_api.md"
+        payload["platform_api"]={"text":api.read_text(),"sha256":digest(api)}
+        payload["output_protocol"]="One complete Python module, no prose; last line # END_GENERATED_MODULE; no placeholder or reference/library fallback."
     return payload
 
 
@@ -118,7 +127,7 @@ def register(task_key, response, directory):
         return CandidateStore().register(task_key, root, entry, [name for name in files if name != entry])
 
 
-def evaluate(work, adapter, candidate, plan, run_id):
+def evaluate(work, adapter, candidate, plan, run_id, *, check_only=False):
     import torch
     torch.set_num_threads(1)
     rows, policy = adapter.load_contract("all")
@@ -135,6 +144,7 @@ def evaluate(work, adapter, candidate, plan, run_id):
             from agent.numeric_probes import verify
             verify(work/"numeric-probe",package,binding,candidate,slot)
         args = ["--task", adapter.key, "--candidate-id", candidate.id, "--scope", "all"]
+        if check_only:args.append("--check-only")
         for key, value in plan.items():
             args.extend(["--" + key, str(value)])
         path, report = score(work / "score", "runner.evaluate", args, run_id, [package], ctx, timeout, slot)
@@ -144,16 +154,16 @@ def evaluate(work, adapter, candidate, plan, run_id):
     if report["status"] == "provisional_pass":
         _, timing_rows = observation_task(report, full=True)
         if (report["device"]["pci_bus_id"] != device or report["inputs"] != inputs
-                or len(report["timing"].get("shapes", [])) != len(timing_rows)):
+                or (not check_only and len(report["timing"].get("shapes", [])) != len(timing_rows))):
             raise ValueError("incomplete full evaluation")
     return path, report
 
 
 def prepare(task, *, run_id=None, config_path=CONFIG, replay=None):
     adapter = get_task_adapter(task)
-    prompt = context(adapter, include_contract=True)
     config_path = Path(config_path).resolve()
     config = read(config_path)["model"]
+    prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"))
     request = generation_advisor(config).request_data(prompt)
     folder = RUNS / report_run_id(run_id)
     folder.mkdir(parents=True, exist_ok=False)
