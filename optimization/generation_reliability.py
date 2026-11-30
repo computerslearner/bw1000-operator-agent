@@ -6,7 +6,7 @@ from runner.process import save,run_command
 from runner.observation import digest
 
 def load(p):return json.loads(Path(p).read_bytes())
-PROTOCOLS={'pilot':'protocol.json','validation':'protocol.json','v2-pilot':'revision2-protocol.json','v2-validation':'revision2-protocol.json','v3-pilot':'revision3-protocol.json','v3-validation':'revision3-protocol.json'}
+PROTOCOLS={'pilot':'protocol.json','validation':'protocol.json','v2-pilot':'revision2-protocol.json','v2-validation':'revision2-protocol.json','v3-pilot':'revision3-protocol.json','v3-validation':'revision3-protocol.json','fallback-validation':'fallback-protocol.json'}
 def sources():
  return ['agent/generation.py','agent/generation_flow.py','agent/generation_feedback.py','agent/python_module.py',
  'agent/model_backends.py','agent/generation_validation.py','docs/hcu_generation_api.md','configs/source_generation.json',

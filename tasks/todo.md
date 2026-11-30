@@ -218,15 +218,8 @@ dispatch_direct07完成：六点已见直接确认+3B独立外推；原7B表/nea
 dispatch_direct07封存核验发现后续计划引用归档补全前的preservation-verification哈希；保留原计划/metadata-amendment1，修正归档生成顺序及封存前依赖断言。原协议/预测/实测全不改，无设备或模型重跑。最终封存和计数以本地verification.json为准。
 
 
-## generation_reliability08：P2生成稳定性
+## generation_reliability08：生成稳定性开发
 
-从abe75eb回到正常agent.generation/generation_flow入口。历史8截断/2编译错已核原始回执；默认thinking=true，4096思考/20480总输出与>=12288源码余量，关闭仅显式pilot。完整模块标记、类型化最小诊断和有来源API，严格校验/隔离保持。291回归，先Reduce/Matmul开关小样本再冻八题×3独立起点，每试次总调用≤3，额外811/991只评价。协议results/engineering/p2/generation_reliability08/protocol.json；无预置答案/人工改模型源码/参考库回退成功。P7/L40后置，暂存保留，不push。
+v1思考开关与早停、v2 JSON字符串、v3逐行数组全部保留分统计；v3拓展6/24后共同引号/不完整片段失败，剩18未派发，不伪装完成24。按用户允许回到已实机成功、thinking=true的python_module/complete_module_v3，不新增格式。最终固定ReduceSum/MatMul各3独立起点，另六题各2，共18，seed401/409/419、4096思考/16384总输出、900秒、每条≤3、全批≤94；不再追加版本。协议results/engineering/p2/generation_reliability08/fallback-protocol.json。
 
-生成稳定性v1计划24完成8（5首发完整通过/3结果未知），16未发出、不计调用；全部在途结束后才修改源码。v2单source字段JSON约束最终通道，默认thinking=true/4096、16384总输出、12288源码余量及900秒请求，修正API宏换行，293回归通过。先系统seed201，再冻八题×117/129/143，旧新分统计，每试次总调用≤3，全批上限91；P7/L40后置，暂存保留。
-
-生成稳定性v2系统pilot三次失败：仅注释/两次源码行拼接语法错，未进入24重复。v3改为source_lines逐行数组，严格原行/缩进，仅按换行连接，不补实现；294回归。默认thinking=true，4096/16384与900秒保持，先seed301系统样例，再冻217/229/243八题×3，旧新分统计，全批上限94调用、每试次≤3；P7/L40后置，不push。
-
-
-### generation_reliability08 当前冻结
-
-思考默认开启，4096思考/16384总输出，source_lines_json逐行完整源码；不再叠新格式。v1中止8/24、v2系统样例3失败、v3系统样例2次修复通过分开保留。正常generation_check_only=false；24独立重复显式check-only，补测命令 `python -m agent.generation complete-evaluation RUN_ID` 无模型调用。project生成自动补齐完整评测后交接optimization，8形状实机兼容/幂等通过。298回归；主验证八题×217/229/243、每试次≤3，总批≤94，未知不重发。当前协议results/engineering/p2/generation_reliability08/revision3-protocol.json。
+正常generation_check_only=false；实验显式true，正常project生成自动补齐完整评测再交optimization。补测 `python -m agent.generation complete-evaluation RUN_ID` 无新模型调用、幂等，真实8形状+下游分析通过。298单测，额外811/991及生命周期不泄漏，源码不代改/无预置或参考回退成功。六原文件和历史证据/暂存保留；P7/L40后置，不push。

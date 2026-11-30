@@ -74,22 +74,32 @@ class GenerationTests(unittest.TestCase):
             self.assertEqual((Path(directory) / rid / "generation.json").read_bytes(), before)
 
     def test_prepare_reduction_is_offline_and_detects_request_drift(self):
-        with tempfile.TemporaryDirectory() as directory, patch.object(generation, "RUNS", Path(directory)), \
-                patch.object(generation.Advisor, "propose", side_effect=AssertionError("unexpected model call")):
-            state = generation.prepare("op02_f32_weekly_v2")
-            folder = Path(directory) / state["id"]
-            self.assertEqual((state["status"], state["model_calls"]), ("awaiting_model", 0))
-            request = generation.read(folder / "prepared_request.json")
-            prompt = generation.json.loads(request["messages"][-1]["content"])
-            self.assertEqual(prompt["input_order"], ["x"])
-            self.assertEqual(len(prompt["shape_axes"]), 2)
-            self.assertTrue(request["chat_template_kwargs"]["enable_thinking"])
-            self.assertEqual(request["thinking_token_budget"],4096)
-            self.assertEqual(request["response_format"]["type"],"json_schema")
-            generation.save(folder / "prepared_request.json", {})
-            with self.assertRaisesRegex(ValueError, "prepared request"):
-                generation.resume(state["id"])
-            self.assertFalse((folder / "request.json").exists())
+        # Both supported contracts must retain reasoning and request-drift protection.
+        for mode,policy in (("python_module","complete_module_v3"),
+                            ("source_lines_json","complete_module_v5_lines")):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(generation, "RUNS", Path(directory)), \
+                    patch.object(generation.Advisor, "propose", side_effect=AssertionError("unexpected model call")):
+                config=generation.read(generation.CONFIG)
+                config["model"].update(generation_output=mode,generation_policy=policy)
+                config_path=Path(directory)/"config.json";generation.save(config_path,config)
+                state = generation.prepare("op02_f32_weekly_v2",config_path=config_path)
+                folder = Path(directory) / state["id"]
+                self.assertEqual((state["status"], state["model_calls"]), ("awaiting_model", 0))
+                request = generation.read(folder / "prepared_request.json")
+                prompt = generation.json.loads(request["messages"][-1]["content"])
+                self.assertEqual(prompt["input_order"], ["x"])
+                self.assertEqual(len(prompt["shape_axes"]), 2)
+                self.assertTrue(request["chat_template_kwargs"]["enable_thinking"])
+                self.assertEqual(request["thinking_token_budget"],4096)
+                if mode=="source_lines_json":
+                    self.assertEqual(request["response_format"]["type"],"json_schema")
+                else:
+                    self.assertNotIn("response_format",request)
+                generation.save(folder / "prepared_request.json", {})
+                with self.assertRaisesRegex(ValueError, "prepared request"):
+                    generation.resume(state["id"])
+                self.assertFalse((folder / "request.json").exists())
 
     def test_resume_finished_generation_does_not_dispatch_again(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(generation, "RUNS", Path(directory)):
