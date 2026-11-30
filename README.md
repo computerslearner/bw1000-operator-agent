@@ -678,8 +678,15 @@ dispatch_direct07本地原始包7184路径SHA-256零差异；本次封存源码�
 dispatch_direct07封存核验发现后续计划引用归档补全前的preservation-verification哈希；保留原计划/metadata-amendment1，修正归档生成顺序及封存前依赖断言。原协议/预测/实测全不改，无设备或模型重跑。最终封存和计数以本地verification.json为准。
 
 
-## generation_reliability08：生成稳定性开发
+## generation_reliability08：生成体系稳定性开发结果
 
-v1思考开关与早停、v2 JSON字符串、v3逐行数组全部保留分统计；v3拓展6/24后共同引号/不完整片段失败，剩18未派发，不伪装完成24。按用户允许回到已实机成功、thinking=true的python_module/complete_module_v3，不新增格式。最终固定ReduceSum/MatMul各3独立起点，另六题各2，共18，seed401/409/419、4096思考/16384总输出、900秒、每条≤3、全批≤94；不再追加版本。协议results/engineering/p2/generation_reliability08/fallback-protocol.json。
+已完成原P2回执根因审计、正常agent.generation/generation_flow改进和真实BW1000重复验证。最终固定thinking=true、python_module/complete_module_v3、4096思考/16384总输出、900秒；ReduceSum/MatMul各3起点，另六题各2，共18，首发完整通过12/18、三次内15/18，27真实调用。ReduceSum2/3、MatMul2/3、融合矩阵1/2；其余五题各2/2。仍有布局/API、数值和最终通道继续推敲/截断，不能称稳定全过。所有原精度合同/舍入/生命周期/额外811、991及隔离保持，无人工改模型源码或参考库回退成功。
 
-正常generation_check_only=false；实验显式true，正常project生成自动补齐完整评测再交optimization。补测 `python -m agent.generation complete-evaluation RUN_ID` 无新模型调用、幂等，真实8形状+下游分析通过。298单测，额外811/991及生命周期不泄漏，源码不代改/无预置或参考回退成功。六原文件和历史证据/暂存保留；P7/L40后置，不push。
+v1/v2/v3失败与早停单列保留；最终回到既有思考开启纯源码，不再叠格式。所有版本61实际请求，tokens已知下界509100，4次用量未知；未发起点零调用。正常generation_check_only=false，实验显式true；project自动确保完整评测再交优化。complete-evaluation无新模型调用且幂等，8形状时延/下游分析/optimization.prepare实测通过。298回归；六原文件和third_party原件、12优化配置保持。
+
+当前报告results/engineering/p2/generation_reliability08/README.md，协议fallback-protocol.json，逐次trial-results/attempt-results、源码实现diff、数值失败、真实发射和总成本在同包；导出manifest与本地verification.json记录闭合/导入核验，旧P2 manifest/source.bundle保持历史身份。开发worker源e4ae9c1，源码仍仅HCU维护；未push，P7/L40后置，既有及本轮暂存全部保留。服务权重字节未独立认证，无旧新因果或跨硬件稳定性结论。
+
+- [x] 原始回执/配置与示例来源审计、通道及编译根因
+- [x] 通用完整性/类型化修复/源码余量及真实18独立起点
+- [x] 298回归、正常完整评测与优化准备交接、原文件哈希
+- 归档及后续依据：同包manifest/verification/next-stage-plan；优先输出遵约与剩余三题，不追加本批模型调用。
