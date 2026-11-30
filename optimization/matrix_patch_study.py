@@ -14,10 +14,10 @@ def validate_model_patch(parent,child):
  for node in ast.walk(ast.parse(text)):
   if isinstance(node,ast.ImportFrom) and node.module=='runner.matrix_library':
    if node.level or len(node.names)!=1 or node.names[0].name!='fp16_fp32' or node.names[0].asname:raise ValueError('only exact trusted mixed GEMM API import permitted')
- normalized={**child,'implementation.py':text.replace(allowed,'').encode()}
+ normalized={**child,'implementation.py':text.replace(allowed,'import torch\n').encode()}
  # Preserve unchanged-source detection before normalizing an import for the existing policy.
  if parent==child:raise ValueError('unchanged source')
- validate_patch({**parent,'implementation.py':parent['implementation.py'].replace(allowed.encode(),b'')+b'\n'},normalized)
+ validate_patch({**parent,'implementation.py':parent['implementation.py'].replace(allowed.encode(),b'import torch\n')+b'\n'},normalized)
 
 
 def register(root):
