@@ -579,3 +579,5 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 本阶段协议冻结于代码3c5ea39，位置为 results/engineering/bw1000_workloads/agent_evidence02/protocol.json，运行ID bw1000-agent-evidence02，PCI 0000:9e:00.0。两融合沿T1/128、同一起点和固定9/7可信源码动作；五法各两个种子，独立设备进程，16/32/64读取同一实际轨迹前缀，耗尽记实际9/7次而不虚构差异。F0—F3各两个种子和两次模型动作，先完成矩阵融合最小四组再到归一化；F0仅编译/正确性，F1加完整正常时延，F2原始Profile，F3由同一raw字节派生结构化反馈，绑定同一采集成本。
 
 固定Qwen3.8-Flash-Next、服务版本0.28.1+das.77acaf6.dtk2604、temperature0、思考1024和输出4096，服务活跃权重字节仍未独立认证。未选候选、T32、FFN、别组搜索及独立确认不进入模型。每窗口两次A/A、最多两窗，漂移/IQR≤10%，最小收益max(3%,3×漂移)，两次独立确认及最差退化≤10%后才裁决。现阶段仅登记源码动作，不伪称任意模型补丁生成。新协议不改变此前三批、trace_lifecycle01或P7/L40结论。
+
+首个最小四组配对已落盘：agent_evidence02/first-paired-sample.json，矩阵seed17。F0/F1/F2两动作均可复查，F3首次真实回复finish_reason=length、4096输出tokens，现有完整性门槛拒绝且不重试；该失败进入成功率及模型成本，不当作Profile表示本身的时延结论。其余种子与两题矩阵继续运行；确认入口3d0015a，262项回归通过。
