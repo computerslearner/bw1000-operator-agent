@@ -22,7 +22,8 @@ def run_trial(root,phase,job):
  # Admission is observed immediately before each trial; measurements use same PCI.
  env={k:v for k,v in os.environ.items() if k not in MASKS}
  devices=json.loads(subprocess.check_output([sys.executable,'-m','runner.device_pool','--enumerate'],env=env,text=True))
- rows=scan(devices,samples=5);choose([r if r['pci_bus_id']==selected['pci_bus_id'] else {**r,'samples':[]} for r in rows],min_free_bytes=8*2**30,max_busy=10)
+ with device_slot(wait_seconds=900):
+  rows=scan(devices,samples=5);choose([r if r['pci_bus_id']==selected['pci_bus_id'] else {**r,'samples':[]} for r in rows],min_free_bytes=8*2**30,max_busy=10)
  save(work/'device-admission.json',{'observations':rows,'required_pci':selected['pci_bus_id']})
  config=load(ROOT/'configs/source_generation.json');config['model']['seed']=job['seed']
  if not job.get('thinking',True):
@@ -66,17 +67,25 @@ def run(root,phase):
  selected=load(root/'device-selection.json')['selected'];env=binding_environment(selected)
  env.update(PYTHONPATH=str(ROOT),OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
  jobs=spec['pilot_jobs'] if phase=='pilot' else spec['validation_jobs']
- for job in jobs:
+ def dispatch(job):
   work=root/phase/job['key'];work.mkdir(parents=True,exist_ok=True)
-  if (work/'process.json').exists():continue
+  if (work/'process.json').exists():return
   if (work/'intent.json').exists():raise ValueError('unknown outstanding trial process; inspect before retry')
   save(work/'intent.json',{'job':job,'source_freeze_sha256':digest(root/(phase+'-freeze.json')),'unix':time.time()})
   command=[sys.executable,'-m','optimization.generation_reliability',str(root),phase,'--worker',job['key']]
   process=run_command(command,work/'process.log',timeout_seconds=2400,output_limit_bytes=8*2**20,env=env)
   save(work/'process.json',{**process,'command':command})
   print(job['key'],process['status'],flush=True)
-  # Interface errors are not model failures. Stop controller for diagnosis, preserve identity.
   if process['status']!='passed':raise RuntimeError('trial process failed: '+job['key'])
+ if phase=='pilot':
+  for job in jobs:dispatch(job)
+ else:
+  # Only two independent requests in flight. Every device phase and admission scan is locked.
+  from concurrent.futures import ThreadPoolExecutor
+  with ThreadPoolExecutor(max_workers=2) as pool:
+   for begin in range(0,len(jobs),2):
+    futures=[pool.submit(dispatch,job) for job in jobs[begin:begin+2]]
+    for future in futures:future.result()
 
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('phase',choices=['pilot','validation']);p.add_argument('--worker');a=p.parse_args();root=a.root.resolve()
