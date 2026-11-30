@@ -621,3 +621,5 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 3实际千问请求：第1导入别名不符准入，第2超时结果/用量未知，第3原样源码在评价端try导入规范化修复后通过。模型按M1选择已验证mixed库，T128保留late256，epilogue设备码不变。两次确认等权几何1.14949/1.14846，相对固定父过开发线；同mixed库成熟后处理T1约579→554µs、1.045—1.047倍。更强合法FP16输出T1参照本轮复核约136.39µs，远快模型555µs，因此不晋升，不称最佳实现。
 
 271项最终回归通过。已知模型tokens下界60751，另1请求用量未知；不填零或称完整总成本。无隐去能力的同起点对照，仅本批可行性。六份既有未跟踪文件保持，第三方仓库不改，旧6138路径哈希无差异。证据results/engineering/bw1000_workloads/matrix_path04/README.md；L40后置，勿push。
+
+本批matrix_path04原始数据已通过本地6570唯一路径SHA-256校验，回执保存local-import-verification.json；本次仅封存同步状态、源码历史和最终元数据，最终计数见本地总入口verification.json。六份现场文件与third_party原件保持，无push。
