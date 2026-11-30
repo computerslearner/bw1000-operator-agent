@@ -32,7 +32,7 @@ class GenerationFlowTests(unittest.TestCase):
 
     def model(self,payload,directory,seconds):
         self.count+=1
-        body=Advisor(generation.read(generation.CONFIG)["model"]).request_data(payload)
+        body=generation.generation_advisor(generation.read(generation.CONFIG)["model"]).request_data(payload)
         save(directory/"request.json",body)
         response=self.response(self.count)
         save(directory/"response.json",{"model":"fixture","usage":{"total_tokens":11},"choices":[
@@ -64,7 +64,7 @@ class GenerationFlowTests(unittest.TestCase):
         state=generation.prepare("add_relu_fp16_v1")
         model=Advisor(generation.read(generation.CONFIG)["model"])
         raw=json.dumps({"model":model.config["name"],"choices":[{"finish_reason":"stop","message":{
-            "content":self.response()["files"][0]["content"] if model.config.get("generation_output")=="python_module" else json.dumps(self.response())}}],"usage":{"total_tokens":11}}).encode()
+            "content":self.response()["files"][0]["content"] if model.config.get("generation_output")=="python_module" else json.dumps({"source":self.response()["files"][0]["content"]}) if model.config.get("generation_output")=="module_json" else json.dumps(self.response())}}],"usage":{"total_tokens":11}}).encode()
         def dispatch(config,body,timeout):
             return raw
         with patch("agent.model_backends.ChatCompletionsBackend.dispatch",side_effect=dispatch) as send, patch.object(

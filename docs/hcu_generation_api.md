@@ -12,7 +12,7 @@ PrimFunc scalar assignments are lexical immutable bindings: keep row/col and int
 Do not invent scalar variable names or use a loop-local binding outside that loop.
 Tail masks and initialized padding are required when dimensions are not multiples of a tile.
 T.gemm may select matrix intrinsics. Installed HCU codegen emits old __builtin_hcu_mmac_f32_16x16x16_f16 while clang registers __builtin_amdgcn_mmac_f32_16x16x16f16.
-A scoped T.import_source("#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16\\n") was independently compiled/run on gfx936 (matrix_path04); vendor source is unchanged. This is API compatibility only, not numerical conformance.
+A scoped T.import_source("#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16\n") was independently compiled/run on gfx936 (matrix_path04); vendor source is unchanged. This is API compatibility only, not numerical conformance.
 Do not use unavailable CUDA-only target/features. Passing a small matrix or accumulation witness does not prove a full task.
 Do not infer saturation, occupancy, or a good tile from names; this task values correctness and executable code, not speed.
 End every complete generated module with the exact comment # END_GENERATED_MODULE. The parser rejects missing marker, truncation, syntax errors and placeholders.

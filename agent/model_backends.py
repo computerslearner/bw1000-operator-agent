@@ -52,7 +52,7 @@ class ChatCompletionsBackend:
         if "source_output_tokens" in config:
             quota=config["source_output_tokens"]
             reasoning=config.get("thinking_token_budget",0) if config.get("enable_thinking") else 0
-            if (type(quota) is not int or quota<1024 or config.get("generation_output")!="python_module"
+            if (type(quota) is not int or quota<1024 or config.get("generation_output") not in ("python_module","module_json")
                     or config["max_tokens"]-reasoning<quota):
                 raise ValueError("source output quota requires sufficient completion room outside reasoning")
         if "seed" in config:

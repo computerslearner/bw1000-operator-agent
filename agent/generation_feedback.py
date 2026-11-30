@@ -14,6 +14,13 @@ def add_feedback(feedback,state,previous):
  raw=json.loads((previous/'response.json').read_bytes());kind=classify(state['stage'],raw,state.get('error'))
  if state.get('evaluation'):kind='numerical_or_lifecycle'
  feedback['failure_category']=kind
+ # Preserve a malformed raw module as data for syntax repair; do not manufacture code.
+ choices=raw.get('choices') or [{}];message=choices[0].get('message') or {};text=message.get('content')
+ if not feedback.get('prior_files') and isinstance(text,str) and len(text.encode())<=131072:
+  try:data=json.loads(text)
+  except (ValueError,TypeError):data={}
+  if isinstance(data,dict) and isinstance(data.get('source'),str):feedback['prior_files']={'generated.py':data['source']}
+
  messages={
  'truncation':'The response was truncated. Restart a complete compact module; do not continue a partial fragment. Final channel contains only Python, without discussion.',
  'syntax':'Correct the precise Python syntax/indentation error. Return the entire module, do not return a patch.',

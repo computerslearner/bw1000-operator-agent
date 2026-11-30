@@ -221,3 +221,5 @@ dispatch_direct07封存核验发现后续计划引用归档补全前的preservat
 ## generation_reliability08：P2生成稳定性
 
 从abe75eb回到正常agent.generation/generation_flow入口。历史8截断/2编译错已核原始回执；默认thinking=true，4096思考/20480总输出与>=12288源码余量，关闭仅显式pilot。完整模块标记、类型化最小诊断和有来源API，严格校验/隔离保持。291回归，先Reduce/Matmul开关小样本再冻八题×3独立起点，每试次总调用≤3，额外811/991只评价。协议results/engineering/p2/generation_reliability08/protocol.json；无预置答案/人工改模型源码/参考库回退成功。P7/L40后置，暂存保留，不push。
+
+生成稳定性v1计划24完成8（5首发完整通过/3结果未知），16未发出、不计调用；全部在途结束后才修改源码。v2单source字段JSON约束最终通道，默认thinking=true/4096、16384总输出、12288源码余量及900秒请求，修正API宏换行，293回归通过。先系统seed201，再冻八题×117/129/143，旧新分统计，每试次总调用≤3，全批上限91；P7/L40后置，暂存保留。

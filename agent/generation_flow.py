@@ -203,9 +203,12 @@ def repair(folder,state,budget):
         feedback["instruction"]=("The last response exhausted its output budget. Return only a compact, complete Python module, "
             "without discussion or repeated analysis in final text. Preserve the numerical contract and finish every function.")
     config=read(bound(state["config"]))["model"]
-    if config.get("generation_policy")=="complete_module_v3":
+    if config.get("generation_policy") in ("complete_module_v3","complete_module_v4_json"):
         from agent.generation_feedback import add_feedback
         feedback=add_feedback(feedback,state,previous)
+        if config.get("generation_policy")=="complete_module_v4_json":
+            feedback["response_format"]="Return exactly {source: full Python module}, JSON only; source ends # END_GENERATED_MODULE."
+            feedback["instruction"]=feedback["instruction"].replace("Final channel contains only Python", "The source field contains only Python").replace("Return only one complete Python module", "The source field must contain one complete Python module")
     prompt["previous_result"]=feedback
     state["parent_candidate"]=parent.id if parent else None
     work=folder/("repair-"+str(state["model_calls"]))

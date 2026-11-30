@@ -1,16 +1,16 @@
 {
-  "schema_version": "source-generation-v3",
+  "schema_version": "source-generation-v4",
   "purpose": "development",
   "model": {
     "base_url": "http://62.234.219.72:8003/v1",
     "name": "Qwen3.8-Flash-Next",
     "enable_thinking": true,
-    "max_tokens": 20480,
+    "max_tokens": 16384,
     "temperature": 0.2,
-    "timeout_seconds": 600,
-    "generation_output": "python_module",
+    "timeout_seconds": 900,
+    "generation_output": "module_json",
     "source_output_tokens": 12288,
-    "generation_policy": "complete_module_v3",
+    "generation_policy": "complete_module_v4_json",
     "generation_check_only": true,
     "thinking_token_budget": 4096
   }

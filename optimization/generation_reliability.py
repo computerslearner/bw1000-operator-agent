@@ -61,23 +61,23 @@ def run_trial(root,phase,job):
 
 def run(root,phase):
  from runner.device_pool import binding_environment
- spec=load(root/'protocol.json');frozen=load(root/(phase+'-freeze.json'))
+ spec=load(root/('revision2-protocol.json' if phase.startswith('v2-') else 'protocol.json'));frozen=load(root/(phase+'-freeze.json'))
  for n,sha in frozen['source_hashes'].items():assert digest(ROOT/n)==sha,n
- if phase=='validation':assert load(root/'validation-freeze.json')['protocol_sha256']==digest(root/'protocol.json')
+ assert frozen['protocol_sha256']==digest(root/('revision2-protocol.json' if phase.startswith('v2-') else 'protocol.json'))
  selected=load(root/'device-selection.json')['selected'];env=binding_environment(selected)
  env.update(PYTHONPATH=str(ROOT),OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
- jobs=spec['pilot_jobs'] if phase=='pilot' else spec['validation_jobs']
+ jobs=spec['pilot_jobs'] if phase.endswith('pilot') else spec['validation_jobs']
  def dispatch(job):
   work=root/phase/job['key'];work.mkdir(parents=True,exist_ok=True)
   if (work/'process.json').exists():return
   if (work/'intent.json').exists():raise ValueError('unknown outstanding trial process; inspect before retry')
   save(work/'intent.json',{'job':job,'source_freeze_sha256':digest(root/(phase+'-freeze.json')),'unix':time.time()})
   command=[sys.executable,'-m','optimization.generation_reliability',str(root),phase,'--worker',job['key']]
-  process=run_command(command,work/'process.log',timeout_seconds=2400,output_limit_bytes=8*2**20,env=env)
+  process=run_command(command,work/'process.log',timeout_seconds=spec.get('budgets',{}).get('trial_worker_seconds',2400),output_limit_bytes=8*2**20,env=env)
   save(work/'process.json',{**process,'command':command})
   print(job['key'],process['status'],flush=True)
   if process['status']!='passed':raise RuntimeError('trial process failed: '+job['key'])
- if phase=='pilot':
+ if phase.endswith('pilot'):
   for job in jobs:dispatch(job)
  else:
   # Only two independent requests in flight. Every device phase and admission scan is locked.
@@ -88,7 +88,7 @@ def run(root,phase):
     for future in futures:future.result()
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('phase',choices=['pilot','validation']);p.add_argument('--worker');a=p.parse_args();root=a.root.resolve()
+ p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('phase',choices=['pilot','validation','v2-pilot','v2-validation']);p.add_argument('--worker');a=p.parse_args();root=a.root.resolve()
  if a.worker:
-  jobs=load(root/'protocol.json')['pilot_jobs' if a.phase=='pilot' else 'validation_jobs'];run_trial(root,a.phase,next(j for j in jobs if j['key']==a.worker))
+  jobs=load(root/('revision2-protocol.json' if a.phase.startswith('v2-') else 'protocol.json'))['pilot_jobs' if a.phase.endswith('pilot') else 'validation_jobs'];run_trial(root,a.phase,next(j for j in jobs if j['key']==a.worker))
  else:run(root,a.phase)
