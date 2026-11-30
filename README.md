@@ -671,4 +671,6 @@ dispatch_direct07完成：六点已见直接确认+3B独立外推；原7B表/nea
 - [x] 3B配置/未见性与预测先冻结，六旧点单列
 - [x] 两新进程正反直接配对、逐族覆盖与门槛
 - [x] 全池失败/成本/286回归/原文件与历史哈希
-- [ ] dispatch_direct07本地证据与实施记录同步
+- [x] dispatch_direct07本地证据与实施记录同步（原始包7184路径核验，最终计数见本地verification.json）
+
+dispatch_direct07本地原始包7184路径SHA-256零差异；本次封存源码历史与同步元数据，最终计数见本地总入口verification.json。原selector/default代码不改；六原文件保持，暂存保留，无push。
