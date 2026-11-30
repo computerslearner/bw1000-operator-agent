@@ -570,3 +570,12 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 评价端封存的 T32 插值及完整 FFN 四路径各两次实测均正确；双替换约757.2/757.6微秒、1.0400/1.0384倍。FFN 是毕设FP16契约图，不是Qwen门控BF16整层。五法16/32/64因果前缀在有限池16前耗尽，不能虚构独立预算优势。255项软件回归通过，24次模型请求报告736192 tokens；成本分为一次物理池、独立确认、实际模型与虚拟回放。
 
 完整协议、可见性审计、成本、时延、源码和原始数据见 [本批研究入口](results/engineering/bw1000_workloads/trace_lifecycle01/README.md)。当前无自动晋升，后续P4–P8、正式F0–F3、未见维度族和L40保持各自验收。四个既有未跟踪文件摘要保持。
+
+
+### agent_evidence02 协议冻结与导入修复（2026-11-30）
+
+导入问题在设备试验前处理：新test_evidence_feedback先于实现运行，analysis.evidence_feedback不存在；实现及4项边界测试在7fe4a9b一同提交，没有stub或删除测试，既有agent.feedback/runner.profile API保持。259项全量回归通过，四份原有未跟踪文件及trace_lifecycle01的941份原始证据摘要核验一致。
+
+本阶段协议冻结于代码3c5ea39，位置为 results/engineering/bw1000_workloads/agent_evidence02/protocol.json，运行ID bw1000-agent-evidence02，PCI 0000:9e:00.0。两融合沿T1/128、同一起点和固定9/7可信源码动作；五法各两个种子，独立设备进程，16/32/64读取同一实际轨迹前缀，耗尽记实际9/7次而不虚构差异。F0—F3各两个种子和两次模型动作，先完成矩阵融合最小四组再到归一化；F0仅编译/正确性，F1加完整正常时延，F2原始Profile，F3由同一raw字节派生结构化反馈，绑定同一采集成本。
+
+固定Qwen3.8-Flash-Next、服务版本0.28.1+das.77acaf6.dtk2604、temperature0、思考1024和输出4096，服务活跃权重字节仍未独立认证。未选候选、T32、FFN、别组搜索及独立确认不进入模型。每窗口两次A/A、最多两窗，漂移/IQR≤10%，最小收益max(3%,3×漂移)，两次独立确认及最差退化≤10%后才裁决。现阶段仅登记源码动作，不伪称任意模型补丁生成。新协议不改变此前三批、trace_lifecycle01或P7/L40结论。
