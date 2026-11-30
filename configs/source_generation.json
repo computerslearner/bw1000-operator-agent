@@ -1,5 +1,5 @@
 {
-  "schema_version": "source-generation-v4",
+  "schema_version": "source-generation-v5-lines",
   "purpose": "development",
   "model": {
     "base_url": "http://62.234.219.72:8003/v1",
@@ -8,9 +8,9 @@
     "max_tokens": 16384,
     "temperature": 0.2,
     "timeout_seconds": 900,
-    "generation_output": "module_json",
+    "generation_output": "source_lines_json",
     "source_output_tokens": 12288,
-    "generation_policy": "complete_module_v4_json",
+    "generation_policy": "complete_module_v5_lines",
     "generation_check_only": true,
     "thinking_token_budget": 4096
   }

@@ -64,7 +64,7 @@ class GenerationFlowTests(unittest.TestCase):
         state=generation.prepare("add_relu_fp16_v1")
         model=Advisor(generation.read(generation.CONFIG)["model"])
         raw=json.dumps({"model":model.config["name"],"choices":[{"finish_reason":"stop","message":{
-            "content":self.response()["files"][0]["content"] if model.config.get("generation_output")=="python_module" else json.dumps({"source":self.response()["files"][0]["content"]}) if model.config.get("generation_output")=="module_json" else json.dumps(self.response())}}],"usage":{"total_tokens":11}}).encode()
+            "content":self.response()["files"][0]["content"] if model.config.get("generation_output")=="python_module" else json.dumps({"source":self.response()["files"][0]["content"]}) if model.config.get("generation_output")=="module_json" else json.dumps({"source_lines":self.response()["files"][0]["content"].splitlines()}) if model.config.get("generation_output")=="source_lines_json" else json.dumps(self.response())}}],"usage":{"total_tokens":11}}).encode()
         def dispatch(config,body,timeout):
             return raw
         with patch("agent.model_backends.ChatCompletionsBackend.dispatch",side_effect=dispatch) as send, patch.object(

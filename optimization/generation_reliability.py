@@ -6,6 +6,7 @@ from runner.process import save,run_command
 from runner.observation import digest
 
 def load(p):return json.loads(Path(p).read_bytes())
+PROTOCOLS={'pilot':'protocol.json','validation':'protocol.json','v2-pilot':'revision2-protocol.json','v2-validation':'revision2-protocol.json','v3-pilot':'revision3-protocol.json','v3-validation':'revision3-protocol.json'}
 def sources():
  return ['agent/generation.py','agent/generation_flow.py','agent/generation_feedback.py','agent/python_module.py',
  'agent/model_backends.py','agent/generation_validation.py','docs/hcu_generation_api.md','configs/source_generation.json',
@@ -61,9 +62,9 @@ def run_trial(root,phase,job):
 
 def run(root,phase):
  from runner.device_pool import binding_environment
- spec=load(root/('revision2-protocol.json' if phase.startswith('v2-') else 'protocol.json'));frozen=load(root/(phase+'-freeze.json'))
+ spec=load(root/PROTOCOLS[phase]);frozen=load(root/(phase+'-freeze.json'))
  for n,sha in frozen['source_hashes'].items():assert digest(ROOT/n)==sha,n
- assert frozen['protocol_sha256']==digest(root/('revision2-protocol.json' if phase.startswith('v2-') else 'protocol.json'))
+ assert frozen['protocol_sha256']==digest(root/PROTOCOLS[phase])
  selected=load(root/'device-selection.json')['selected'];env=binding_environment(selected)
  env.update(PYTHONPATH=str(ROOT),OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
  jobs=spec['pilot_jobs'] if phase.endswith('pilot') else spec['validation_jobs']
@@ -88,7 +89,7 @@ def run(root,phase):
     for future in futures:future.result()
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('phase',choices=['pilot','validation','v2-pilot','v2-validation']);p.add_argument('--worker');a=p.parse_args();root=a.root.resolve()
+ p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('phase',choices=list(PROTOCOLS));p.add_argument('--worker');a=p.parse_args();root=a.root.resolve()
  if a.worker:
-  jobs=load(root/('revision2-protocol.json' if a.phase.startswith('v2-') else 'protocol.json'))['pilot_jobs' if a.phase.endswith('pilot') else 'validation_jobs'];run_trial(root,a.phase,next(j for j in jobs if j['key']==a.worker))
+  jobs=load(root/PROTOCOLS[a.phase])['pilot_jobs' if a.phase.endswith('pilot') else 'validation_jobs'];run_trial(root,a.phase,next(j for j in jobs if j['key']==a.worker))
  else:run(root,a.phase)

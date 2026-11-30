@@ -46,6 +46,9 @@ SCHEMA = {"type": "object", "additionalProperties": False,
 def generation_advisor(config):
     if config.get("generation_output", "bundle") == "bundle":
         return Advisor(config, system=SYSTEM, response_schema=SCHEMA)
+    if config["generation_output"]=="source_lines_json":
+        from agent.json_module import SourceLinesAdvisor,LINES_SCHEMA,LINES_SYSTEM
+        return SourceLinesAdvisor(config,system=LINES_SYSTEM,response_schema=LINES_SCHEMA)
     if config["generation_output"]=="module_json":
         from agent.json_module import JsonModuleAdvisor,MODULE_SCHEMA,MODULE_SYSTEM
         return JsonModuleAdvisor(config,system=MODULE_SYSTEM,response_schema=MODULE_SCHEMA)
@@ -91,11 +94,13 @@ def context(adapter, *, include_contract=False, policy=None):
         payload["contract"]=adapter.contract_descriptor()
         payload["contract_text"]=(ROOT/policy["spec_path"]).read_text()
     if generation_policy is not None:
-        if generation_policy not in ("complete_module_v3","complete_module_v4_json"):raise ValueError("unsupported generation policy")
+        if generation_policy not in ("complete_module_v3","complete_module_v4_json","complete_module_v5_lines"):raise ValueError("unsupported generation policy")
         payload["generation_policy"]=generation_policy
         api=ROOT/"docs/hcu_generation_api.md"
         payload["platform_api"]={"text":api.read_text(),"sha256":digest(api)}
         payload["output_protocol"]=("One JSON object with exactly source:string. The source value is a complete Python module ending # END_GENERATED_MODULE, no prose or fallback." if generation_policy=="complete_module_v4_json" else "One complete Python module, no prose; last line # END_GENERATED_MODULE; no placeholder or reference/library fallback.")
+        if generation_policy=="complete_module_v5_lines":
+            payload["output_protocol"]="Only JSON source_lines:string[]; each element is exactly one complete Python source line preserving indentation; receiver joins with newline only, last element # END_GENERATED_MODULE. No source text omitted."
     return payload
 
 

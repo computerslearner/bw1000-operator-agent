@@ -20,6 +20,7 @@ def add_feedback(feedback,state,previous):
   try:data=json.loads(text)
   except (ValueError,TypeError):data={}
   if isinstance(data,dict) and isinstance(data.get('source'),str):feedback['prior_files']={'generated.py':data['source']}
+  elif isinstance(data,dict) and isinstance(data.get('source_lines'),list) and all(isinstance(x,str) for x in data['source_lines']):feedback['prior_files']={'generated.py':'\n'.join(data['source_lines'])+'\n'}
 
  messages={
  'truncation':'The response was truncated. Restart a complete compact module; do not continue a partial fragment. Final channel contains only Python, without discussion.',
