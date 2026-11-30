@@ -188,7 +188,7 @@ precision_dispatch05已完成：T128三种子全尺寸复现P/C舍入边界差�
 
 ## unseen_dispatch06：P6独立未见投影族
 
-从e09ab6c接续；协议bw1000-unseen-dispatch06-P6，预测先于标签冻结。官方Qwen2.5-0.5B K896/N4864与1.5B K1536/N8960，T1/7/128；配置仅支持尺寸，不冒称真实模型合同。公开19079份JSON未找到目标投影，大HIP轨迹绑定原7B上下文，P7/sealed/holdout不读。只用7B T1/128开发表，三候选、七规则（近邻/加权按全开发正确资格、另列局部近邻风险）。PCI0000:9e:00.0，八卡五次扫描；两次同卡独立确认，0模型请求。运行入口optimization.unseen_dispatch_study；全部转换、分配、分发与末端同步计完整调用。待全池数值/计时、首次误选或最差退化诊断、独立确认及归档。
+从e09ab6c接续；协议bw1000-unseen-dispatch06-P6，预测先于标签冻结。官方Qwen2.5-0.5B K896/N4864与1.5B K1536/N8960，T1/7/128；配置仅支持尺寸，不冒称真实模型合同。公开19079份JSON未找到目标投影，大HIP轨迹绑定原7B上下文，P7/sealed/holdout不读。只用7B T1/128开发表，三候选、七规则（近邻/加权按全开发正确资格、另列局部近邻风险）。PCI0000:9e:00.0，八卡五次扫描；两次同卡独立确认，0模型请求。运行入口optimization.unseen_dispatch_study；全部转换、分配、分发与末端同步计完整调用。已完成全池检查/计时、单次返看、两次独立确认及本地原始包核验。
 
 
 ### unseen_dispatch06收束
@@ -198,4 +198,4 @@ unseen_dispatch06完成：两官方新宽度族×T1/7/128预测先于标签冻�
 - [x] 官方配置/历史与开发来源、协议/预测先冻结
 - [x] 全池完整正确性、真实回退边界、2独立确认
 - [x] 单次首个性能误选采集、数值返看、成本与282回归
-- [ ] unseen_dispatch06本地证据与实施记录同步
+- [x] unseen_dispatch06本地证据与实施记录同步（local-import-verification.json；最终计数见本地verification.json）
