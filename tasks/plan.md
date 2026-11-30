@@ -358,3 +358,8 @@ dispatch_direct07封存核验发现后续计划引用归档补全前的preservat
 生成稳定性v1计划24完成8（5首发完整通过/3结果未知），16未发出、不计调用；全部在途结束后才修改源码。v2单source字段JSON约束最终通道，默认thinking=true/4096、16384总输出、12288源码余量及900秒请求，修正API宏换行，293回归通过。先系统seed201，再冻八题×117/129/143，旧新分统计，每试次总调用≤3，全批上限91；P7/L40后置，暂存保留。
 
 生成稳定性v2系统pilot三次失败：仅注释/两次源码行拼接语法错，未进入24重复。v3改为source_lines逐行数组，严格原行/缩进，仅按换行连接，不补实现；294回归。默认thinking=true，4096/16384与900秒保持，先seed301系统样例，再冻217/229/243八题×3，旧新分统计，全批上限94调用、每试次≤3；P7/L40后置，不push。
+
+
+### generation_reliability08 当前冻结
+
+思考默认开启，4096思考/16384总输出，source_lines_json逐行完整源码；不再叠新格式。v1中止8/24、v2系统样例3失败、v3系统样例2次修复通过分开保留。正常generation_check_only=false；24独立重复显式check-only，补测命令 `python -m agent.generation complete-evaluation RUN_ID` 无模型调用。project生成自动补齐完整评测后交接optimization，8形状实机兼容/幂等通过。298回归；主验证八题×217/229/243、每试次≤3，总批≤94，未知不重发。当前协议results/engineering/p2/generation_reliability08/revision3-protocol.json。

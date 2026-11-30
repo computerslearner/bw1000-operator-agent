@@ -325,6 +325,46 @@ def repair(run_id, *, budget=3):
         return state
 
 
+def complete_evaluation(run_id):
+    """Supplement a correct source with full timing, without another model request.
+
+    Preserve the original evaluation and its correctness-only experimental scope.
+    The separate stage is durable and is never automatically redispatched on ambiguity.
+    """
+    from agent.generation_flow import bound, require_full_report
+    from optimization.jobs import run_stage
+    folder=RUNS/report_run_id(run_id)
+    with device_slot(folder/".generation.lock"):
+        path=folder/"generation.json";state=read(path)
+        if state["status"]!="provisional_pass":
+            raise ValueError("full evaluation requires a correct generated candidate")
+        adapter=get_task_adapter(state["task"])
+        _,rows=observation_task(read(bound({"path":state["evaluation"],"sha256":state["evaluation_sha256"]})),full=True)
+        count=len(rows)
+        def validated(target,report):
+            require_full_report(report,state,count)
+            return target,report
+        original={"path":state["evaluation"],"sha256":state["evaluation_sha256"]}
+        if state.get("full_evaluation"):
+            ref=state["full_evaluation"];validated(bound(ref),read(bound(ref)));return ref
+        report=read(bound(original))
+        if report.get("timing",{}).get("shapes"):
+            validated(bound(original),report);ref=original
+        else:
+            candidate=CandidateStore().load(state["candidate"])
+            work=folder/"full-evaluation";work.mkdir(exist_ok=True)
+            def invoke(stage,*args,run_id):
+                return validated(*evaluate(stage,adapter,candidate,state["plan"],run_id,check_only=False))
+            def recover(run_id):
+                target=ROOT/"reports/evaluations"/run_id/"report.json"
+                return validated(target,read(target)) if target.is_file() else None
+            target,_=run_stage(work,"evaluation",[state["task"],candidate.id,state["plan"]],
+                               invoke,maximum_attempts=1,recover=recover)
+            ref={"path":str(target),"sha256":digest(target)}
+        state["full_evaluation"]=ref;state["full_timing_available"]=True;save(path,state)
+        return ref
+
+
 def start(task, *, replay=None, run_id=None, config_path=CONFIG):
     prepared = prepare(task, run_id=run_id, config_path=config_path, replay=replay)
     return resume(prepared["id"])
@@ -345,7 +385,10 @@ def main():
     commands.add_parser("resume").add_argument("run_id")
     commands.add_parser("show").add_argument("run_id")
     commands.add_parser("repair").add_argument("run_id")
+    commands.add_parser("complete-evaluation").add_argument("run_id")
     args = parser.parse_args()
+    if args.command == "complete-evaluation":
+        print(json.dumps(complete_evaluation(args.run_id),indent=2));return 0
     if args.command == "show":
         result = read(RUNS / report_run_id(args.run_id) / "generation.json")
     elif args.command == "repair":

@@ -24,6 +24,17 @@ def bound(ref):
     return path
 
 
+def require_full_report(report,state,shape_count):
+    """A project baseline must bind the same source and contain every timing row."""
+    if (report.get("status")!="provisional_pass"
+            or report.get("source_candidate_id")!=state["candidate"]
+            or report.get("source_manifest_sha256")!=state["manifest_sha256"]
+            or report.get("plan")!=state["plan"]
+            or report.get("timing",{}).get("status") not in ("diagnostic_measured","passed")
+            or len(report.get("timing",{}).get("shapes",[]))!=shape_count):
+        raise ValueError("generation requires a bound full evaluation with complete timing")
+
+
 def setup(folder,state):
     from agent import generation
     adapter=get_task_adapter(state["task"])
@@ -132,7 +143,9 @@ def execute(folder,state):
             candidate=CandidateStore().load(state["candidate"])
             report_path,report=evaluate_once(work,state,adapter,candidate)
             state.update(status=report["status"],stage="completed",evaluation=str(report_path),
-                         evaluation_sha256=digest(report_path),evaluation_id=report_path.parent.name)
+                         evaluation_sha256=digest(report_path),evaluation_id=report_path.parent.name,
+                         evaluation_mode="correctness_only" if read(bound(state["config"]))["model"].get("generation_check_only",False) else "full",
+                         timing_available=bool(report.get("timing",{}).get("shapes")))
     except Exception as error:
         unknown=state["stage"]=="generate" and (work/"request.json").exists() and not (work/"response.json").exists()
         state.update(status="model_result_unknown" if unknown else "failed",

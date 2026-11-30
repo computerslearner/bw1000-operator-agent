@@ -40,14 +40,22 @@ def generate(inputs, work):
     else:
         state=generation.prepare(inputs["task"],config_path=config,replay=replay);save(binding,state)
     save(work/"effects.json",{"_cost_roots":[str(generation.RUNS/state["id"])]})
-    state=generation.resume(state["id"])
-    while mode=="model" and state["status"] in ("model_invalid","compile_fail","failed","preflight_failed") and state.get("model_calls",0)<budget:
+    try:
+        state=generation.resume(state["id"])
+    except Exception:
+        # Only a recorded known failure may be repaired. Unknown requests stay terminal.
+        state=json.loads((generation.RUNS/state["id"]/"generation.json").read_bytes())
+        if state["status"] not in ("model_invalid","compile_fail","numeric_fail","failed","preflight_failed"):
+            raise
+    while mode=="model" and state["status"] in ("model_invalid","compile_fail","numeric_fail","failed","preflight_failed") and state.get("model_calls",0)<budget:
         state=generation.repair(state["id"],budget=budget)
     save(binding,state)
     if "unknown" in state["status"]:raise RuntimeError("generation result is unresolved")
     if state["status"]!="provisional_pass":raise StageFailed("generation terminal status: "+state["status"])
+    evaluation=generation.complete_evaluation(state["id"])
     return {"state":receipt(binding),"_cost_roots":[str(generation.RUNS/state["id"])],"candidate":state["candidate"],
-            "evaluation":{"path":state["evaluation"],"sha256":state["evaluation_sha256"]}}
+            "evaluation":evaluation,"timing_available":True}
+
 
 
 @register("search",("task","baseline","sources","budget"),("method","seed","patience"))

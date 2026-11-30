@@ -26,7 +26,7 @@ def run_trial(root,phase,job):
  with device_slot(wait_seconds=900):
   rows=scan(devices,samples=5);choose([r if r['pci_bus_id']==selected['pci_bus_id'] else {**r,'samples':[]} for r in rows],min_free_bytes=8*2**30,max_busy=10)
  save(work/'device-admission.json',{'observations':rows,'required_pci':selected['pci_bus_id']})
- config=load(ROOT/'configs/source_generation.json');config['model']['seed']=job['seed']
+ config=load(ROOT/'configs/source_generation.json');config['model']['seed']=job['seed'];config['model']['generation_check_only']=True
  if not job.get('thinking',True):
   config['model'].update(enable_thinking=False,max_tokens=12288);config['model'].pop('thinking_token_budget',None)
  save(work/'model-config.json',config)
