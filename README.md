@@ -581,3 +581,11 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 固定Qwen3.8-Flash-Next、服务版本0.28.1+das.77acaf6.dtk2604、temperature0、思考1024和输出4096，服务活跃权重字节仍未独立认证。未选候选、T32、FFN、别组搜索及独立确认不进入模型。每窗口两次A/A、最多两窗，漂移/IQR≤10%，最小收益max(3%,3×漂移)，两次独立确认及最差退化≤10%后才裁决。现阶段仅登记源码动作，不伪称任意模型补丁生成。新协议不改变此前三批、trace_lifecycle01或P7/L40结论。
 
 首个最小四组配对已落盘：agent_evidence02/first-paired-sample.json，矩阵seed17。F0/F1/F2两动作均可复查，F3首次真实回复finish_reason=length、4096输出tokens，现有完整性门槛拒绝且不重试；该失败进入成功率及模型成本，不当作Profile表示本身的时延结论。其余种子与两题矩阵继续运行；确认入口3d0015a，262项回归通过。
+
+### agent_evidence02阶段收束
+
+20条独立设备轨迹/160尝试，31次真实模型请求（1次4096输出截断，30正确试跑），全部决策后4个新进程/32候选确认。224份观测、8064常规检查及精确舍入均通过，262项最终回归通过。F0不见时延，F2/F3同raw及采集账本已逐请求核验。矩阵单epilogue约1.048—1.053倍属于既有受控源码机制；归一化没有过线新动作，F2/F3直接配对没有稳定增量，不晋升。报告及后续机制：results/engineering/bw1000_workloads/agent_evidence02/README.md。
+
+模型报告575683 tokens；模型请求时长和1778.02秒、设备子进程wall和1500.17秒分别记账，不能相加当GPU或完整批次总时间。活跃服务权重未认证、有限动作不等于任意模型源码生成、T32/FFN不等于未见维度。下一项转显式权重复用/库转换或未见宽度机制，L40后置。
+
+临时汇总/归档脚本使用既有显式项目入口 PYTHONPATH=/home/ubuntu/hlk python temp/2026-11-30-bw1000-workloads/<script>.py；遗漏该入口导致的一次runner导入失败和修正保留，未产生设备/模型重跑。正式试验CLI为python -m optimization.*。
