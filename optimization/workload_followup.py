@@ -127,6 +127,13 @@ def run(root):
  env=binding_environment(load(root/"device-selection.json")["selected"]);env.update(PYTHONPATH=str(ROOT),TILELANG_DISABLE_CACHE="1",OMP_NUM_THREADS="1",MKL_NUM_THREADS="1")
  lock=ROOT/"results/source_optimization"/(".card-"+spec["pci"].replace(":","_")+".lock")
  with device_slot(lock,wait_seconds=900):
+  from runner.device_pool import MASKS,scan,choose
+  import subprocess
+  inventory_env={k:v for k,v in os.environ.items() if k not in MASKS}
+  devices=json.loads(subprocess.check_output([sys.executable,"-m","runner.device_pool","--enumerate"],env=inventory_env,text=True,cwd=ROOT))
+  samples=scan(devices,samples=5)
+  choose([x if x["pci_bus_id"]==spec["pci"] else {**x,"samples":[]} for x in samples],min_free_bytes=8*2**30,max_busy=10)
+  save(out/"device-admission.json",{"observations":samples,"same_pci":spec["pci"],"min_free_bytes":8*2**30,"max_busy":10})
   for kind in ["unseen","fragment"]:
    for index in [1,2]:
     work=out/kind/str(index);work.mkdir(parents=True,exist_ok=True);save(work/"intent.json",{"kind":kind,"index":index,"unix":time.time()})
