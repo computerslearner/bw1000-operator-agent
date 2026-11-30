@@ -589,3 +589,5 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 模型报告575683 tokens；模型请求时长和1778.02秒、设备子进程wall和1500.17秒分别记账，不能相加当GPU或完整批次总时间。活跃服务权重未认证、有限动作不等于任意模型源码生成、T32/FFN不等于未见维度。下一项转显式权重复用/库转换或未见宽度机制，L40后置。
 
 临时汇总/归档脚本使用既有显式项目入口 PYTHONPATH=/home/ubuntu/hlk python temp/2026-11-30-bw1000-workloads/<script>.py；遗漏该入口导致的一次runner导入失败和修正保留，未产生设备/模型重跑。正式试验CLI为python -m optimization.*。
+
+本地主包已通过5855个唯一文件路径的SHA-256核验，回执保存于agent_evidence02/local-import-verification.json；本次仅封存同步状态与源码历史，最终metadata同步后由本地总入口verification.json复核。
