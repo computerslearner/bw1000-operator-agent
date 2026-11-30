@@ -674,3 +674,5 @@ dispatch_direct07完成：六点已见直接确认+3B独立外推；原7B表/nea
 - [x] dispatch_direct07本地证据与实施记录同步（原始包7184路径核验，最终计数见本地verification.json）
 
 dispatch_direct07本地原始包7184路径SHA-256零差异；本次封存源码历史与同步元数据，最终计数见本地总入口verification.json。原selector/default代码不改；六原文件保持，暂存保留，无push。
+
+dispatch_direct07封存核验发现后续计划引用归档补全前的preservation-verification哈希；保留原计划/metadata-amendment1，修正归档生成顺序及封存前依赖断言。原协议/预测/实测全不改，无设备或模型重跑。最终封存和计数以本地verification.json为准。
