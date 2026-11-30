@@ -612,3 +612,12 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 从84564aa接续，源f378d52，运行bw1000-matrix-path04，PCI0000:9e:00.0。源头定位codegen_hcu.cc:3011生成hcu名，而安装BuiltinsAMDGPU.def:271登记amdgcn_mmac名；原件保留，局部T.import_source映射，不改third_party。原名识别失败、AMD MFMA目标特性失败，正确MMAC通过编译/实际ISA/.text闭包/运行与2080对2048累加见证。小形状和T1通过，T128正式随机失败；mixed rocBLAS亦同。能力不等于全域契约正确，更不等于更快。
 
 协议results/engineering/bw1000_workloads/matrix_path04/protocol.json，固定late256、动态FP16 ABI/两次舍入、T1/T128、3真实模型请求上限/2已评估补丁、两次同卡确认。提供同卡父Profile明确T128/dtype/3次及能力范围/失败反例。270项回归通过。仅本批可行性，无同起点隐去能力对照，不做能力信息因果优势声明。L40后置，勿push。
+
+
+### matrix_path04阶段裁决
+
+原生MMAC通过可观察FP16输入/FP32输出、2080对2048累加见证和运行对象.text/汇编重组闭包。局部名称映射修正T.gemm编译，vendor原件未改；T128随机契约仍失败，mixed库也一样，不以FP32 API或舍入见证放行数值。
+
+3实际千问请求：第1导入别名不符准入，第2超时结果/用量未知，第3原样源码在评价端try导入规范化修复后通过。模型按M1选择已验证mixed库，T128保留late256，epilogue设备码不变。两次确认等权几何1.14949/1.14846，相对固定父过开发线；同mixed库成熟后处理T1约579→554µs、1.045—1.047倍。更强合法FP16输出T1参照本轮复核约136.39µs，远快模型555µs，因此不晋升，不称最佳实现。
+
+271项最终回归通过。已知模型tokens下界60751，另1请求用量未知；不填零或称完整总成本。无隐去能力的同起点对照，仅本批可行性。六份既有未跟踪文件保持，第三方仓库不改，旧6138路径哈希无差异。证据results/engineering/bw1000_workloads/matrix_path04/README.md；L40后置，勿push。
