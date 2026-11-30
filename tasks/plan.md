@@ -306,7 +306,7 @@ trace_lifecycle01 实际运行真实Qwen2.5-7B的BF16受控轨迹；两融合在
 
 ## precision_dispatch05：T128精度定位与动态权重强父
 
-协议：results/engineering/bw1000_workloads/precision_dispatch05/protocol.json；父6d2fed1。K3584/N18944，T1/128，种子17/29/2026，不改正式参考或0.001/0.002容差。六份未跟踪文件保留。PCI0000:bf:00.0，八卡五次采样；0模型调用。原生MMAC仅暴露FP32产品的同布局诊断，精确dyadic点积作独立见证；splitK2/4和guard64有界检验，不通过则回退。已完成分段诊断、正确性筛选和两次独立确认，待本地归档；不push，L40后置。
+协议：results/engineering/bw1000_workloads/precision_dispatch05/protocol.json；父6d2fed1。K3584/N18944，T1/128，种子17/29/2026，不改正式参考或0.001/0.002容差。六份未跟踪文件保留。PCI0000:bf:00.0，八卡五次采样；0模型调用。原生MMAC仅暴露FP32产品的同布局诊断，精确dyadic点积作独立见证；splitK2/4和guard64有界检验，不通过则回退。已完成分段诊断、正确性筛选和两次独立确认、本地原始包6812路径核验；不push，L40后置。
 
 
 ### precision_dispatch05收束
@@ -316,4 +316,4 @@ precision_dispatch05已完成：T128三种子全尺寸复现P/C舍入边界差�
 - [x] 冻结协议、分段数值见证与首个全尺寸复现
 - [x] 纠偏失败/成本与合法强父，2独立进程确认
 - [x] 276单测及六原文件/原始证据哈希
-- [ ] precision_dispatch05本地归档和实施记录同步
+- [x] precision_dispatch05本地归档和实施记录同步（local-import-verification.json；最终计数见本地verification.json）
