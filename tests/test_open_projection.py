@@ -22,3 +22,9 @@ class OpenProjectionTests(unittest.TestCase):
   with self.assertRaises(ValueError):prepared.get()
   fresh=PreparedWeight(source.clone())
   self.assertTrue(torch.equal(fresh.get(),source.float()))
+
+ def test_container_roots_cover_every_frozen_source(self):
+  from optimization.open_projection import container_roots
+  roots=container_roots({'source_hashes':{'agent/source_workflow.py':'hash','runner/compiler.py':'hash'}})
+  self.assertIn('agent',roots)
+  self.assertIn('runner',roots)

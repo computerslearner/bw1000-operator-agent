@@ -23,9 +23,23 @@ def validate_patch(parent,child):
   if isinstance(node,(ast.Assign,ast.AnnAssign)) and not isinstance(node.value,ast.Constant):raise ValueError('mutable global cache forbidden')
  if parent==child:raise ValueError('unchanged source')
 
+def container_roots(spec):
+ return sorted(set(['env','runtime','.venv','third_party','analysis']+[Path(p).parts[0] for p in spec['source_hashes']]))
+
+def baseline_work(root,condition):
+ original=root/'baseline'/condition
+ return original/'recovery1' if (root/'amendment1.json').exists() else original
+
 def verify(root):
  spec=load(root/'protocol.json')
- for name,h in spec['source_hashes'].items():
+ effective=dict(spec['source_hashes'])
+ if (root/'amendment1.json').exists():
+  amendment=load(root/'amendment1.json')
+  if amendment['protocol_sha256']!=digest(root/'protocol.json'):raise ValueError('amendment protocol changed')
+  for name,item in amendment['changed_sources'].items():
+   if item['previous']!=effective[name]:raise ValueError('amendment preimage differs')
+   effective[name]=item['current']
+ for name,h in effective.items():
   if digest(ROOT/name)!=h:raise ValueError('frozen source changed: '+name)
  return spec
 
@@ -61,7 +75,7 @@ def dispatch(root,condition,candidate,work,phase='measure'):
  from optimization.isolation import container_base,IMAGE
  from optimization.candidates import CandidateStore
  command,bind=container_base(work,memory='16g')
- for name in ['runner','tasks','optimization','analysis','env','runtime','.venv','third_party']:bind(ROOT/name,ROOT/name)
+ for name in container_roots(spec):bind(ROOT/name,ROOT/name)
  bind(root,root);bind(work,work,readonly=False)
  parent=CandidateStore().load(spec['parent']['candidate_id'])
  for p in {parent.directory,candidate.directory}:bind(p,p)
@@ -93,7 +107,7 @@ def baseline(root):
  from optimization.candidates import CandidateStore
  spec=verify(root);parent=CandidateStore().load(spec['parent']['candidate_id'])
  for condition in spec['conditions']:
-  work=root/'baseline'/condition;process=dispatch(root,condition,parent,work)
+  work=baseline_work(root,condition);process=dispatch(root,condition,parent,work)
   if process['status']!='passed' or not load(work/'report.json')['correctness']:raise RuntimeError('parent failed '+condition)
   profile(root,condition,parent,root/'profiles'/condition/'parent');print('baseline',condition,flush=True)
 
@@ -108,7 +122,7 @@ def agents(root):
  for condition in spec['conditions']:
   work=root/'agents'/condition;work.mkdir(parents=True,exist_ok=True)
   if (work/'trajectory.json').exists():rows.append(load(work/'trajectory.json'));continue
-  base=load(root/'baseline'/condition/'report.json');capture=load(root/'profiles'/condition/'parent'/'analysis.json');current=parent;history=[];evaluated=0;failed=0
+  base=load(baseline_work(root,condition)/'report.json');capture=load(root/'profiles'/condition/'parent'/'analysis.json');current=parent;history=[];evaluated=0;failed=0
   for turn in range(1,4):
    if evaluated>=2 or (turn==3 and failed==0) or (failed>=2 and not evaluated):break
    directory=work/str(turn);directory.mkdir(exist_ok=True)
