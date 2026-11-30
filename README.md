@@ -591,3 +591,8 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 临时汇总/归档脚本使用既有显式项目入口 PYTHONPATH=/home/ubuntu/hlk python temp/2026-11-30-bw1000-workloads/<script>.py；遗漏该入口导致的一次runner导入失败和修正保留，未产生设备/模型重跑。正式试验CLI为python -m optimization.*。
 
 本地主包已通过5855个唯一文件路径的SHA-256核验，回执保存于agent_evidence02/local-import-verification.json；本次仅封存同步状态与源码历史，最终metadata同步后由本地总入口verification.json复核。
+
+
+## open_patch03：开放源码与显式权重复用
+
+从d261b3d接续，运行bw1000-open-patch03。八卡扫描选PCI 0000:bf:00.0，父实现按上批两次确认几何均值最低冻结late256（近邻差异不作显著性声明），新卡重测。协议results/engineering/bw1000_workloads/open_patch03/protocol.json，源18c0f13；容器挂载与准入接口修正见amendment1/2，原失败保留。dynamic每调用FP16可变B，prepared双方共用显式FP32快照与同GEMM/舍入；准备费用、R=1/2/4/8/16/32、版本失效与旧输出生命周期单列。真实模型每条件最多3请求/2已评估补丁，第三槽仅修复；开放before/after源码补丁经CandidateStore和既有无网络容器执行，禁止主机import。全模型决策后两次同PCI独立确认，不晋升、不push，L40后置。当前基线/Profile采集中。

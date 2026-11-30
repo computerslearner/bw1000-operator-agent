@@ -135,3 +135,8 @@
 冻结入口：results/engineering/bw1000_workloads/agent_evidence02/protocol.json。F2/F3使用同一raw Profile键和采集账本；F0不读取隐藏时延，统一评价端仅在轨迹结束后从已试正确候选选确认者。候选试跑是本轮新设备工作，不读旧共享表作为试跑。
 
 阶段收束：224候选观测、8064常规检查及逐形状精确舍入见证均通过，262项最终回归通过。矩阵epilogue相对同FP32 GEMM split父路径两次跨形状约1.048—1.053倍；归一化无过线动作，F2/F3所有直接配对均未过两次增量门槛，不晋升。停止该有限族的反馈表示/线程扩搜；下一项另冻显式权重复用/库转换或未见宽度机制，保持开放补丁、真实门控BF16图、P7及L40独立。
+
+
+## open_patch03：开放源码与显式权重复用
+
+从d261b3d接续，运行bw1000-open-patch03。八卡扫描选PCI 0000:bf:00.0，父实现按上批两次确认几何均值最低冻结late256（近邻差异不作显著性声明），新卡重测。协议results/engineering/bw1000_workloads/open_patch03/protocol.json，源18c0f13；容器挂载与准入接口修正见amendment1/2，原失败保留。dynamic每调用FP16可变B，prepared双方共用显式FP32快照与同GEMM/舍入；准备费用、R=1/2/4/8/16/32、版本失效与旧输出生命周期单列。真实模型每条件最多3请求/2已评估补丁，第三槽仅修复；开放before/after源码补丁经CandidateStore和既有无网络容器执行，禁止主机import。全模型决策后两次同PCI独立确认，不晋升、不push，L40后置。当前基线/Profile采集中。
