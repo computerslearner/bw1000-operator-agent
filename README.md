@@ -623,3 +623,8 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 271项最终回归通过。已知模型tokens下界60751，另1请求用量未知；不填零或称完整总成本。无隐去能力的同起点对照，仅本批可行性。六份既有未跟踪文件保持，第三方仓库不改，旧6138路径哈希无差异。证据results/engineering/bw1000_workloads/matrix_path04/README.md；L40后置，勿push。
 
 本批matrix_path04原始数据已通过本地6570唯一路径SHA-256校验，回执保存local-import-verification.json；本次仅封存同步状态、源码历史和最终元数据，最终计数见本地总入口verification.json。六份现场文件与third_party原件保持，无push。
+
+
+## precision_dispatch05：T128精度定位与动态权重强父
+
+协议：results/engineering/bw1000_workloads/precision_dispatch05/protocol.json；父6d2fed1。K3584/N18944，T1/128，种子17/29/2026，不改正式参考或0.001/0.002容差。六份未跟踪文件保留。PCI0000:bf:00.0，八卡五次采样；0模型调用。原生MMAC仅暴露FP32产品的同布局诊断，精确dyadic点积作独立见证；splitK2/4和guard64有界检验，不通过则回退。待分段诊断、正确性筛选、两次同卡独立完整调用确认及本地归档；不push，L40后置。

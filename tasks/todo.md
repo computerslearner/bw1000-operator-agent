@@ -169,3 +169,8 @@
 - [x] 同库成熟后处理与更快合法FP16输出T1强参照，两次独立完整调用
 - [x] 271回归；固定父开发线通过但更快库领先，不晋升；无信息因果声明
 - [x] matrix_path04本地归档/实施记录/下一阶段同步（local-import-verification.json；最终计数verification.json）
+
+
+## precision_dispatch05：T128精度定位与动态权重强父
+
+协议：results/engineering/bw1000_workloads/precision_dispatch05/protocol.json；父6d2fed1。K3584/N18944，T1/128，种子17/29/2026，不改正式参考或0.001/0.002容差。六份未跟踪文件保留。PCI0000:bf:00.0，八卡五次采样；0模型调用。原生MMAC仅暴露FP32产品的同布局诊断，精确dyadic点积作独立见证；splitK2/4和guard64有界检验，不通过则回退。待分段诊断、正确性筛选、两次同卡独立完整调用确认及本地归档；不push，L40后置。
