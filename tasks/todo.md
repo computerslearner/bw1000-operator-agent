@@ -184,3 +184,8 @@ precision_dispatch05已完成：T128三种子全尺寸复现P/C舍入边界差�
 - [x] 纠偏失败/成本与合法强父，2独立进程确认
 - [x] 276单测及六原文件/原始证据哈希
 - [x] precision_dispatch05本地归档和实施记录同步（local-import-verification.json；最终计数见本地verification.json）
+
+
+## unseen_dispatch06：P6独立未见投影族
+
+从e09ab6c接续；协议bw1000-unseen-dispatch06-P6，预测先于标签冻结。官方Qwen2.5-0.5B K896/N4864与1.5B K1536/N8960，T1/7/128；配置仅支持尺寸，不冒称真实模型合同。公开19079份JSON未找到目标投影，大HIP轨迹绑定原7B上下文，P7/sealed/holdout不读。只用7B T1/128开发表，三候选、七规则（近邻/加权按全开发正确资格、另列局部近邻风险）。PCI0000:9e:00.0，八卡五次扫描；两次同卡独立确认，0模型请求。运行入口optimization.unseen_dispatch_study；全部转换、分配、分发与末端同步计完整调用。待全池数值/计时、首次误选或最差退化诊断、独立确认及归档。
