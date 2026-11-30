@@ -557,3 +557,16 @@ Residual+RMSNorm 的原 retain 实现通过逐形状 U 舍入见证并确认优�
 完整口径、逐题绝对微秒、负结果、代码/启动、同卡容量、成本与原始数据见 [工作负载研究入口](results/engineering/bw1000_workloads/README.md)。三个冻结记录分别为 batch01（dc43058）、epilogue01（19b9b8d）、lifetime01/parent-pci（47a43bf）。最后一批自动选到另一 PCI 时，冻结器先拒绝计时；原扫描与同卡重扫均保留。
 
 252 项软件回归通过，0 次新模型调用；四份原有未跟踪文件原哈希保持。本批为开发研究，P4–P8、P7 最终集、模型 Agent 增量、真实模型频率与 L40 仍沿原计划。
+
+
+### 真实轨迹与生命周期增量研究（2026-11-30）
+
+从 bfcc2b2 接续，trace_lifecycle01 完成真实 Qwen2.5-7B 权重的受控 BF16 预填充/解码轨迹、两融合生命周期三组实际 Agent、独立确认及 T32/FFN 后续。ModelScope 每文件修订与发布方 SHA-256 校验通过，模型与隔离 Transformers 运行依赖位于 /srv/shaowenjie-storage/hlk-runtime；核心环境和源码位置保持原约定。
+
+四个请求包含 4 次 prefill 和 12 次 decode forward、5408 条模块记录；另有 2720 条 ATen 白名单调用及一段 gated hipprof 的 5756 个 kernel 活动。形状、BF16 精度、权重转置布局、Softmax 长度桶和占比分母均保留，模型调用频率只对该受控样本成立。
+
+Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32形状观测。项目 Advisor 实际执行24次模型请求，固定种子17/29和思考设置，三组只改变生命周期信息；未选候选时延及独立确认不进入请求。归一化全部保留 retain128；矩阵从 none 的 early128 转向 late128/256，但直接同窗两次确认速度比仅约1.0003–1.0017，未过3%线。源码可见的生命周期仍可被 none 自行推断，有限动作测试不代表任意源码 Agent 或F0–F3。
+
+评价端封存的 T32 插值及完整 FFN 四路径各两次实测均正确；双替换约757.2/757.6微秒、1.0400/1.0384倍。FFN 是毕设FP16契约图，不是Qwen门控BF16整层。五法16/32/64因果前缀在有限池16前耗尽，不能虚构独立预算优势。255项软件回归通过，24次模型请求报告736192 tokens；成本分为一次物理池、独立确认、实际模型与虚拟回放。
+
+完整协议、可见性审计、成本、时延、源码和原始数据见 [本批研究入口](results/engineering/bw1000_workloads/trace_lifecycle01/README.md)。当前无自动晋升，后续P4–P8、正式F0–F3、未见维度族和L40保持各自验收。四个既有未跟踪文件摘要保持。
