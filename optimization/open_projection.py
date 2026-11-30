@@ -28,13 +28,14 @@ def container_roots(spec):
 
 def baseline_work(root,condition):
  original=root/'baseline'/condition
- return original/'recovery1' if (root/'amendment1.json').exists() else original
+ amendments=sorted(root.glob('amendment[0-9].json'))
+ return original/('recovery'+str(len(amendments))) if amendments else original
 
 def verify(root):
  spec=load(root/'protocol.json')
  effective=dict(spec['source_hashes'])
- if (root/'amendment1.json').exists():
-  amendment=load(root/'amendment1.json')
+ for amendment_path in sorted(root.glob('amendment[0-9].json')):
+  amendment=load(amendment_path)
   if amendment['protocol_sha256']!=digest(root/'protocol.json'):raise ValueError('amendment protocol changed')
   for name,item in amendment['changed_sources'].items():
    if item['previous']!=effective[name]:raise ValueError('amendment preimage differs')
@@ -62,10 +63,17 @@ def register(root):
   target=root/'source'/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/name,target)
  save(root/'protocol.json',spec);return spec
 
+def admit(root,work):
+ from runner.device_pool import MASKS,scan,choose
+ spec=verify(root);env={k:v for k,v in os.environ.items() if k not in MASKS}
+ devices=json.loads(subprocess.check_output([sys.executable,'-m','runner.device_pool','--enumerate'],env=env,cwd=ROOT,text=True))
+ rows=scan(devices,samples=5);choose([r if r['pci_bus_id']==spec['pci'] else {**r,'samples':[]} for r in rows],min_free_bytes=8*2**30,max_busy=10)
+ save(work/'device-admission.json',{'observations':rows,'required_pci':spec['pci'],'min_free_bytes':8*2**30,'max_busy':10,'exclusive_access':False})
+
 def dispatch(root,condition,candidate,work,phase='measure'):
  from optimization.jobs import device_slot
  from runner.device_pool import binding_environment
- from optimization.evidence_evaluator import admit
+
  spec=verify(root);work.mkdir(parents=True,exist_ok=True);receipt=work/'process.json'
  if receipt.exists():return load(receipt)
  if (work/'intent.json').exists():raise ValueError('unresolved dispatch no blind replay')
