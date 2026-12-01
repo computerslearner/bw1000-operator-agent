@@ -43,4 +43,20 @@ class Planning(unittest.TestCase):
     result=generation.resume(initial['id']);again=generation.resume(initial['id'])
    self.assertEqual(result['model_calls'],2);self.assertEqual(again['model_calls'],2);self.assertEqual(len(seen),1)
    self.assertEqual(seen[0]['implementation_plan'],'Preserve precision and verify tails.');self.assertIn('shared_api_diagnostics',seen[0])
+ def test_bound_document_snapshot_recovers_but_contract_drift_rejected(self):
+  from agent.generation_flow import setup
+  from copy import deepcopy
+  import hashlib
+  with tempfile.TemporaryDirectory() as t,patch.object(generation,'RUNS',Path(t)):
+   state=generation.prepare('reduce_sum_v1');folder=Path(t)/state['id']
+   original=generation.context
+   def changed_doc(*a,**kw):
+    payload=original(*a,**kw);payload['platform_api']={'text':'new doc','sha256':hashlib.sha256(b'new doc').hexdigest()};return payload
+   with patch.object(generation,'context',side_effect=changed_doc):
+    _,_,prompt=setup(folder,state)
+   self.assertNotEqual(prompt['platform_api']['text'],'new doc')
+   def changed_contract(*a,**kw):
+    payload=original(*a,**kw);payload['reference']='changed';return payload
+   with patch.object(generation,'context',side_effect=changed_contract),self.assertRaisesRegex(ValueError,'prepared request'):
+    setup(folder,state)
 if __name__=='__main__':unittest.main()

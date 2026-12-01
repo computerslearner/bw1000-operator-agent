@@ -41,8 +41,20 @@ def setup(folder,state):
     config=read(bound(state["config"]))["model"]
     advisor=generation.generation_advisor(config)
     prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
-    if (digest(folder/"prepared_request.json")!=state["prepared_sha256"]
-            or read(folder/"prepared_request.json")!=advisor.request_data(prompt)):
+    prepared=read(folder/"prepared_request.json")
+    if digest(folder/"prepared_request.json")!=state["prepared_sha256"]:
+        raise ValueError("prepared request digest changed")
+    # Documentation is a versioned request input. Retain its bound snapshot on resume,
+    # while regenerating every task/reference/ABI/config field and comparing the request.
+    from hashlib import sha256
+    payload=json.loads(prepared['messages'][-1]['content'])
+    for key in ('platform_api','shared_api_diagnostics'):
+        if key in payload:
+            item=payload[key]
+            if sha256(item['text'].encode()).hexdigest()!=item['sha256']:
+                raise ValueError('prepared request document snapshot changed')
+            prompt[key]=item
+    if prepared!=advisor.request_data(prompt):
         raise ValueError("prepared request differs from current context")
     if state.get('planning'):
         prompt['implementation_plan']=read(bound(state['planning']))['text']
