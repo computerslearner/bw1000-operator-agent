@@ -125,9 +125,14 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
         payload['output_protocol']='Entire reply must be a complete original Python module, stop + AST + unique build + interface + isolation/numerics/evaluation validation. End comment optional; no trimming, extraction, byte completion or library fallback.'
         payload['independent_generation']='No complete kernel examples, target implementations, source retrieval, or registered answers. Public API and mathematical reference only. Speed is not an acceptance gate.'
     if feedback is not None:
-        if feedback!='targeted_v1':raise ValueError('unknown generation feedback')
+        if feedback not in ('targeted_v1','source_v2'):raise ValueError('unknown generation feedback')
         hints=ROOT/'docs/hcu_generation_diagnostics.md'
         payload['shared_api_diagnostics']={'text':hints.read_text(),'sha256':digest(hints)}
+        if feedback=='source_v2':
+            from agent.generation_source_diagnostics import API_FACTS
+            from hashlib import sha256
+            text=hints.read_text()+'\n'+API_FACTS+'\n'
+            payload['shared_api_diagnostics']={'text':text,'sha256':sha256(text.encode()).hexdigest()}
     return payload
 
 

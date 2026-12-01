@@ -39,12 +39,23 @@ def add_feedback(feedback,state,previous):
   diagnostics.append('\n'.join(excerpts)[-3000:] or '\n'.join(lines[-15:])[-1800:])
  feedback['compiler_diagnostics']=diagnostics
  config_path=state.get('config',{}).get('path')
- targeted=False
+ targeted=None
  if config_path:
-  targeted=json.loads(Path(config_path).read_bytes())['model'].get('generation_feedback')=='targeted_v1'
- if targeted:
+  targeted=json.loads(Path(config_path).read_bytes())['model'].get('generation_feedback')
+ if targeted in ('targeted_v1','source_v2'):
   feedback['targeted_api_hints']=api_hints(feedback.get('prior_files',{}),'\n'.join(diagnostics)+'\n'+str(state.get('error','')))
   feedback['numeric_diagnostic_note']='first_violation is first actual tolerance failure; worst_position is maximum absolute error and may pass tolerance. Candidate intermediate values are unknown unless explicitly observed.'
+ if targeted=='source_v2' and (previous/'normalized.json').is_file():
+  from agent.generation_source_diagnostics import compiler_feedback
+  sources={v['path']:v['content'] for v in json.loads((previous/'normalized.json').read_bytes())['files']}
+  if sources==feedback.get('prior_files'):
+   for log in sorted(previous.glob('evaluation-*/compile/process.log')):
+    report=compiler_feedback(sources,log.read_text(errors='replace'))
+    if report['compiler_error']:
+     feedback['source_compiler_feedback']=report
+     if report['matches'] and report['matches'][0]['kind']=='indexed_scalar_write':
+      feedback['targeted_api_hints']=[h for h in feedback['targeted_api_hints'] if h['kind']!='reduction_buffer']
+     break
  return feedback
 
 def api_hints(files,error):
