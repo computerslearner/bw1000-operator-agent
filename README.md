@@ -692,6 +692,12 @@ v1/v2/v3失败与早停单列保留；最终回到既有思考开启纯源码，
 - 归档及后续依据：同包manifest/verification/next-stage-plan；优先输出遵约与剩余三题，不追加本批模型调用。
 
 
-## generation_planning09：有界规划因素对照
+## generation_planning09：规划因素配对开发结果
 
-接续7d2492b，正常默认thinking=true/纯源码/完整评测不变。三题ReduceSum/MatMul/MatMulBiasSiLU×新seed521/547，A直接生码vsB一次短计划+一次生码+余一次修复，12独立试次，每条总请求≤3、全批≤36，3AB/3BA顺序平衡，最多2客户端请求/设备串行。两臂同targeted_v1最小API/实际超差点诊断，不把反馈变化归因规划。协议results/engineering/p2/generation_planning09/protocol.json；通用API探针、原D04/D08隔离回放已保存，308回归；P7/L40后置，不push，原始/暂存全保留。
+接续7d2492b，冻结源83bc203，三题ReduceSum/MatMul/MatMulBiasSiLU×seed521/547，两臂从零、3AB/3BA。A直接源码+至多2修复，B短计划+源码+至多1修复，每条≤3、总上限36；实发24请求。两臂同thinking=true/4096、16384总输出、temperature0.2、900秒、纯源码与targeted_v1共同API/数值反馈，最多2客户端请求/设备串行，PCI0000:9e:00.0。
+
+A首份源码3/6、累计请求1/2/3通过3/5/5，8调用；B首份源码2/6、累计0/2/4，16调用（含6规划）。A最终5/6、B4/6，不晋升规划、不改日常direct/思考开启/完整评测默认。A已报tokens下界69861且1次用量未知，B162526（规划26420），不能据下界当完整费用。融合521局部B首份源码过而A先截断，但两者请求2均过，不改整体裁决。
+
+通用API小探针验证Buffer与标量dst/33元素布局、sblock_attr/import_source作用域；旧D04/D08失败隔离回放首实际超差点，区分max_abs点，参考P/C/D/Y与位及独立FP64点积保存，候选中间量unknown。实际B融合547的3条数值违规点进入真实修复请求，修复仍截断；特定API分支本批0触发，不声称模型修复增益。所有原8形状/舍入/动态输入输出及额外877/997通过才算成功，无人工改源码/预置或参考回退。
+
+309回归，38旧上下文可恢复，恢复保留绑定文档快照但继续校验任务/参考/ABI/配置；原拒绝与修复测试保留。B正确产物8形状完整时延、下游分析/优化准备和幂等实测通过，0新增模型调用。报告results/engineering/p2/generation_planning09/README.md，协议protocol.json，首配对first-pair.json、实际诊断first-live-numeric-feedback.json、逐试次/成本/decision/manifest均在同包。六现场文件/third_party/12优化配置、08的2173数据文件保持；本地核验见verification.json。源码仅HCU，所有暂存/原始证据保留，不push，P7/L40后置；权重字节未认证，小样本不作全域/跨硬件结论。
