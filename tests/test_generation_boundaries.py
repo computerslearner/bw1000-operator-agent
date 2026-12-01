@@ -9,6 +9,12 @@ class BoundaryValidationTests(unittest.TestCase):
   self.assertFalse(complete([],'layernorm_compat_v1','contract_boundaries_v2'))
   rows[1]=rows[0];self.assertFalse(complete(rows,'layernorm_compat_v1','contract_boundaries_v2'))
   self.assertTrue(complete([],'layernorm_compat_v1','uniform_v1'))
+ def test_unresolved_validation_never_starts_a_model_repair(self):
+  from agent.generation_flow import repair
+  for status in ('validation_unknown','rechecking'):
+   state={'status':status,'model_calls':1}
+   self.assertIs(repair(Path('/unused'),state,3),state)
+   self.assertEqual(state['model_calls'],1)
  def test_feedback_is_actual_boundary_not_onehot_or_hidden_uniform(self):
   from agent.generation_diagnostics import augment
   from agent.generation_evidence import ref

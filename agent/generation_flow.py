@@ -224,7 +224,7 @@ def execute(folder,state):
 
 
 def repair(folder,state,budget):
-    if state["status"] in ("provisional_pass","model_result_unknown","planning_failed","heldout_fail") or state["model_calls"]>=budget:
+    if state["status"] in ("provisional_pass","model_result_unknown","planning_failed","heldout_fail","validation_unknown","rechecking") or state["model_calls"]>=budget:
         return state
     if state["status"]=="running":
         return execute(folder,state)
