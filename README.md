@@ -701,3 +701,8 @@ A首份源码3/6、累计请求1/2/3通过3/5/5，8调用；B首份源码2/6、�
 通用API小探针验证Buffer与标量dst/33元素布局、sblock_attr/import_source作用域；旧D04/D08失败隔离回放首实际超差点，区分max_abs点，参考P/C/D/Y与位及独立FP64点积保存，候选中间量unknown。实际B融合547的3条数值违规点进入真实修复请求，修复仍截断；特定API分支本批0触发，不声称模型修复增益。所有原8形状/舍入/动态输入输出及额外877/997通过才算成功，无人工改源码/预置或参考回退。
 
 309回归，38旧上下文可恢复，恢复保留绑定文档快照但继续校验任务/参考/ABI/配置；原拒绝与修复测试保留。B正确产物8形状完整时延、下游分析/优化准备和幂等实测通过，0新增模型调用。报告results/engineering/p2/generation_planning09/README.md，协议protocol.json，首配对first-pair.json、实际诊断first-live-numeric-feedback.json、逐试次/成本/decision/manifest均在同包。六现场文件/third_party/12优化配置、08的2173数据文件保持；本地核验见verification.json。源码仅HCU，所有暂存/原始证据保留，不push，P7/L40后置；权重字节未认证，小样本不作全域/跨硬件结论。
+
+
+## generation_channel10：思考开启的源码正文约束
+
+接续cb55fad，现役qwen3 parser/模板与2个单列模型探针已核：guided regex只约束最终正文import torch换行，思考646tokens保留、严格stop/AST/末端标记有效。13字节为协议强制但模型实际发出，客户端补写0字节。85旧回执结构审计不复述推理正文，成功/失败63回放检查和321回归通过。三题×新seed617/643×A直接/Bguided，12起点、每条≤3/总36，含探针≤38，3AB/3BA；同提示/思考/修复/纯源码/八形状与额外1117/1151，日常默认和旧恢复不变。协议results/engineering/p2/generation_channel10/protocol.json；保留默认门槛先登记，P7/L40后置，不push，原始和暂存全保留。

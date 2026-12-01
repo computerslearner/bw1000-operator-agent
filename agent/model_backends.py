@@ -57,6 +57,14 @@ class ChatCompletionsBackend:
                 raise ValueError("source output quota requires sufficient completion room outside reasoning")
         if "seed" in config:
             body["seed"]=config["seed"]
+        control=config.get("generation_channel_control")
+        if control is not None:
+            if (control!="guided_regex_v1" or config.get("generation_output")!="python_module"
+                    or config.get("generation_policy")!="complete_module_v3" or not config.get("enable_thinking")
+                    or schema is not None):
+                raise ValueError("guided source control requires thinking-on complete pure Python with no competing schema")
+            # Model-emitted tokens are constrained by the server; never prefill or prepend source.
+            body["structured_outputs"]={"regex":"import torch"+chr(10)+r"[\s\S]*"}
         if schema is not None:
             body["response_format"]={"type":"json_schema","json_schema":{"name":"source_decision","schema":schema}}
         return body
@@ -119,6 +127,8 @@ def get_backend(config):
     name=config.get("api","chat_completions")
     if name not in _BACKENDS:
         raise ValueError("unregistered model backend: "+str(name))
+    if config.get("generation_channel_control") is not None and name!="chat_completions":
+        raise ValueError("guided source control was verified only for chat_completions")
     return _BACKENDS[name]
 
 
