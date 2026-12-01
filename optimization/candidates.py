@@ -190,6 +190,16 @@ def task_contract_hash(task_key):
     return hash_files([p for p in adapter.directory.iterdir() if p.is_file()])
 
 
+def encode_unified_diff(lines):
+    """Preserve model bytes when a hunk's last source line has no trailing LF."""
+    encoded = bytearray()
+    for line in lines:
+        encoded.extend(line.encode("utf-8"))
+        if not line.endswith("\n"):
+            encoded.extend(b"\n\\ No newline at end of file\n")
+    return bytes(encoded)
+
+
 def apply_diff(root, diff):
     if not isinstance(diff, bytes) or not diff or len(diff) > PATCH_LIMIT or b"\0" in diff:
         raise ValueError("expected a nonempty text patch within the size limit")

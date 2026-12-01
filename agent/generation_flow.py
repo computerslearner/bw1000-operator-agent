@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from agent.source_rounds import reported_usage
-from optimization.candidates import CandidateStore
+from optimization.candidates import CandidateStore, encode_unified_diff
 from optimization.jobs import run_stage
 from runner.contract import ROOT
 from runner.observation import digest
@@ -106,7 +106,7 @@ def repair_bundle(state,response,work):
                     tofile="b/"+name if name in candidate.files else "/dev/null"))
     if not diff:
         raise ValueError("duplicate repair source")
-    patch="".join(diff).encode()
+    patch=encode_unified_diff(diff)
     (work/"proposal.diff").write_bytes(patch)
     return CandidateStore().apply(state["task"],parent_id,patch)
 

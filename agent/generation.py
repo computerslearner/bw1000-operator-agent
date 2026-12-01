@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent.advisor import Advisor
-from optimization.candidates import (CandidateStore, FILE_LIMIT, SOURCE_LIMIT, source_name,
+from optimization.candidates import (CandidateStore, FILE_LIMIT, SOURCE_LIMIT, encode_unified_diff, source_name,
                                      validate_entry, write_sources)
 from optimization.device_worker import compile_package, input_geometry, score
 from optimization.jobs import device_slot
@@ -338,7 +338,7 @@ def repair(run_id, *, budget=3):
                                 tofile="b/"+name if name in new.files else "/dev/null"))
                 if not diff:
                     raise ValueError("duplicate repair source")
-                new = CandidateStore().apply(state["task"],parent.id,"".join(diff).encode())
+                new = CandidateStore().apply(state["task"],parent.id,encode_unified_diff(diff))
             for key in ("evaluation","evaluation_sha256","error"):
                 state.pop(key,None)
             state.update(candidate=new.id,manifest_sha256=new.manifest_sha256,stage="evaluate",evaluation_id=report_run_id())
