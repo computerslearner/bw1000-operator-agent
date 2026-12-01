@@ -28,7 +28,7 @@ def generate(inputs, work):
     if mode not in ("model","registered","replay"):raise ValueError("unknown generation mode")
     budget=inputs.get("repair_budget",1)
     if type(budget) is not int or not 1<=budget<=3:raise ValueError("generation budget must be 1..3")
-    config=Path(inputs.get("config",ROOT/"configs/source_generation.json"))
+    config=generation.config_for(inputs["task"],mode=mode,config_path=inputs.get("config"))
     replay=None
     if mode=="registered":
         source=ROOT/get_task_adapter(inputs["task"]).default_source

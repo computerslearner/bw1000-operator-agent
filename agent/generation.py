@@ -18,7 +18,16 @@ from runner.task_registry import get_task_adapter, read_catalog
 from runner.weekly import development_inputs
 
 RUNS = ROOT / "results/source_generation"
-CONFIG = ROOT / "configs/source_generation.json"
+CONFIG = ROOT / "configs/source_generation.json"  # Explicit historical/replay default; bytes retained.
+CONTRACT_CONFIG = ROOT / "configs/source_generation_contract.json"
+INDEPENDENT_TASKS=frozenset(('add_relu_fp16_v1','reduce_sum_v1','softmax_v1','rmsnorm_v1','matmul_v1','residual_rmsnorm_v1','matmul_bias_silu_v1','layernorm_compat_v1'))
+
+
+def config_for(task, *, mode='model', config_path=None):
+    """Route only new implicit eight-task model runs; bound runs never consult this."""
+    if mode not in ('model','registered','replay'):raise ValueError('unknown generation mode')
+    return Path(config_path).resolve() if config_path is not None else (CONTRACT_CONFIG if mode=='model' and task in INDEPENDENT_TASKS else CONFIG)
+
 EXAMPLES = {"op01_f32_weekly_v2": "kernels/hcu/reduce_sum_fp32.py",
             "op02_f32_weekly_v2": "kernels/hcu/add_relu_fp32.py",
             "add_relu_fp16_v1": "kernels/hcu/reduce_sum_fp16.py",
@@ -185,9 +194,9 @@ def evaluate(work, adapter, candidate, plan, run_id, *, check_only=False):
     return path, report
 
 
-def prepare(task, *, run_id=None, config_path=CONFIG, replay=None):
+def prepare(task, *, run_id=None, config_path=None, replay=None):
     adapter = get_task_adapter(task)
-    config_path = Path(config_path).resolve()
+    config_path = config_for(task,mode='replay' if replay is not None else 'model',config_path=config_path)
     config = read(config_path)["model"]
     prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
     request = generation_advisor(config).request_data(prompt)
@@ -428,9 +437,28 @@ def deliver(run_id):
         return state['delivery_receipt']
 
 
-def start(task, *, replay=None, run_id=None, config_path=CONFIG):
+def start(task, *, replay=None, run_id=None, config_path=None):
     prepared = prepare(task, run_id=run_id, config_path=config_path, replay=replay)
     return resume(prepared["id"])
+
+
+def run_bounded(task, *, budget=3, config_path=None, run_id=None, replay=None):
+    """One fresh start and <=budget total requests; known failures only, never unknown replay."""
+    if type(budget) is not int or not 1<=budget<=3:raise ValueError('total generation budget must be 1..3')
+    prepared=prepare(task,run_id=run_id,config_path=config_path,replay=replay)
+    repairable={'model_invalid','compile_fail','numeric_fail','failed','preflight_failed','counterexample_fail'}
+    terminal={'provisional_pass','model_result_unknown','planning_failed','heldout_fail','validation_unknown','rechecking'}
+    def invoke(action):
+        try:return action()
+        except Exception:
+            state=read(RUNS/prepared['id']/'generation.json')
+            if state['status'] not in repairable|terminal:raise
+            return state
+    state=invoke(lambda:resume(prepared['id']))
+    while state.get('origin')=='model' and state['status'] in repairable and state['model_calls']<budget:
+        before=state['model_calls'];state=invoke(lambda:repair(prepared['id'],budget=budget))
+        if state['model_calls']==before and state['status'] in repairable:raise RuntimeError('repair made no progress; inspect recorded failure, no blind redispatch')
+    return state
 
 
 def main():
@@ -438,13 +466,18 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("start")
     run.add_argument("--task", required=True, choices=sorted(k for k,r in read_catalog().items() if "generation" in r))
-    run.add_argument("--config", type=Path, default=CONFIG)
+    run.add_argument("--config", type=Path, default=None)
     run.add_argument("--run-id")
     run.add_argument("--replay", type=Path, help="reviewed structured response for pipeline validation")
     pending = commands.add_parser("prepare")
     pending.add_argument("--task", required=True, choices=sorted(k for k,r in read_catalog().items() if "generation" in r))
     pending.add_argument("--run-id")
-    pending.add_argument("--config", type=Path, default=CONFIG)
+    pending.add_argument("--config", type=Path, default=None)
+    bounded=commands.add_parser("run",help="generate until correct or bounded terminal outcome")
+    bounded.add_argument("--task",required=True,choices=sorted(k for k,r in read_catalog().items() if "generation" in r))
+    bounded.add_argument("--budget",type=int,choices=(1,2,3),default=3,help="total requests including first; 1 is explicit single-call mode")
+    bounded.add_argument("--config",type=Path,default=None)
+    bounded.add_argument("--run-id")
     commands.add_parser("resume").add_argument("run_id")
     commands.add_parser("show").add_argument("run_id")
     commands.add_parser("repair").add_argument("run_id")
@@ -462,6 +495,8 @@ def main():
         result = read(RUNS / report_run_id(args.run_id) / "generation.json")
     elif args.command == "repair":
         result = repair(args.run_id)
+    elif args.command == "run":
+        result=run_bounded(args.task,budget=args.budget,config_path=args.config,run_id=args.run_id)
     elif args.command == "prepare":
         result = prepare(args.task, run_id=args.run_id, config_path=args.config)
     elif args.command == "resume":

@@ -50,7 +50,7 @@ class GenerationFlowTests(unittest.TestCase):
         return path,data
 
     def test_report_publication_crash_recovers_without_model_or_device_redispatch(self):
-        state=generation.prepare("add_relu_fp16_v1")
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
         with patch.object(Advisor,"propose",side_effect=self.model), patch.object(
                 generation,"evaluate",side_effect=lambda *a,**kw:self.evaluate(*a,interrupt=True,**kw)) as device:
             with self.assertRaises(KeyboardInterrupt):
@@ -61,7 +61,7 @@ class GenerationFlowTests(unittest.TestCase):
             self.assertEqual(result["model_calls"],1)
 
     def test_response_crash_is_replayed_without_a_second_model_call(self):
-        state=generation.prepare("add_relu_fp16_v1")
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
         model=Advisor(generation.read(generation.CONFIG)["model"])
         raw=json.dumps({"model":model.config["name"],"choices":[{"finish_reason":"stop","message":{
             "content":self.response()["files"][0]["content"] if model.config.get("generation_output")=="python_module" else json.dumps({"source":self.response()["files"][0]["content"]}) if model.config.get("generation_output")=="module_json" else json.dumps({"source_lines":self.response()["files"][0]["content"].splitlines()}) if model.config.get("generation_output")=="source_lines_json" else json.dumps(self.response())}}],"usage":{"total_tokens":11}}).encode()
@@ -78,7 +78,7 @@ class GenerationFlowTests(unittest.TestCase):
         self.assertEqual(send.call_count,1)
 
     def test_correctness_failure_repairs_source_and_preserves_lineage(self):
-        state=generation.prepare("add_relu_fp16_v1")
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
         calls=[]
         def score(*args,**kwargs):
             calls.append(args[2].id)
@@ -96,7 +96,7 @@ class GenerationFlowTests(unittest.TestCase):
         self.assertEqual([a["status"] for a in result["attempts"]],["numeric_fail","provisional_pass"])
 
     def test_unknown_response_is_terminal_and_cannot_trigger_repair(self):
-        state=generation.prepare("add_relu_fp16_v1")
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
         with patch("agent.model_backends.ChatCompletionsBackend.dispatch",side_effect=TimeoutError("lost")) as send:
             with self.assertRaises(TimeoutError):
                 generation.resume(state["id"])
@@ -114,7 +114,7 @@ class GenerationFlowTests(unittest.TestCase):
         device.assert_not_called()
 
     def test_invalid_repair_feedback_keeps_latest_source_and_validated_parent(self):
-        state=generation.prepare("add_relu_fp16_v1")
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
         with patch.object(Advisor,"propose",side_effect=self.model),patch.object(
                 generation,"evaluate",side_effect=lambda *a,**kw:self.evaluate(*a,status="numeric_fail",**kw)):
             first=generation.resume(state["id"])
@@ -140,7 +140,7 @@ class GenerationFlowTests(unittest.TestCase):
         self.assertEqual(child.manifest["parent_id"],first["candidate"])
 
     def test_truncation_repair_receives_actual_final_tail_and_compact_source_instruction(self):
-        state=generation.prepare("add_relu_fp16_v1")
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
         raw=json.dumps({"model":generation.read(generation.CONFIG)["model"]["name"],"choices":[{
             "finish_reason":"length","message":{"content":"unfinished discussion"}}],
             "usage":{"total_tokens":8192}}).encode()
