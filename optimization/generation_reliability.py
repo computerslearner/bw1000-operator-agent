@@ -26,7 +26,7 @@ def run_trial(root,phase,job):
  with device_slot(wait_seconds=900):
   rows=scan(devices,samples=5);choose([r if r['pci_bus_id']==selected['pci_bus_id'] else {**r,'samples':[]} for r in rows],min_free_bytes=8*2**30,max_busy=10)
  save(work/'device-admission.json',{'observations':rows,'required_pci':selected['pci_bus_id']})
- config=load(ROOT/'configs/source_generation.json');config['model']['seed']=job['seed'];config['model']['generation_check_only']=True
+ config=load(ROOT/'configs/source_generation.json');config['model']['seed']=job['seed'];config['model']['generation_check_only']=True;config['model'].update(job.get('model_overrides',{}))
  if not job.get('thinking',True):
   config['model'].update(enable_thinking=False,max_tokens=12288);config['model'].pop('thinking_token_budget',None)
  save(work/'model-config.json',config)
@@ -42,7 +42,7 @@ def run_trial(root,phase,job):
    except Exception:
     state=load(generation.RUNS/state['id']/'generation.json')
    result['generation_status']=state['status'];result['model_calls']=state['model_calls'];save(state_path,result)
-   if state['status'] in ('provisional_pass','model_result_unknown') or state['model_calls']>=3:break
+   if state['status'] in ('provisional_pass','model_result_unknown','planning_failed') or state['model_calls']>=3:break
   result['generation_state']=state
   if state['status']=='provisional_pass':
    report=load(Path(state['evaluation']));candidate=state['candidate'];package=ROOT/'results/source_optimization/device_packages'
@@ -51,7 +51,7 @@ def run_trial(root,phase,job):
    found=[p for p in package.rglob(candidate+'.json') if digest(p)==expected]
    if not found:raise ValueError('evaluated device package missing')
    with device_slot(wait_seconds=900) as slot:
-    result['extra']=extra_run(work/'additional-inputs',found[0],job['task'],[811,991],slot)
+    result['extra']=extra_run(work/'additional-inputs',found[0],job['task'],job.get('extra_seeds',[811,991]),slot)
    result['package']={'file':str(found[0]),'sha256':expected};result['evaluation']={'file':state['evaluation'],'sha256':state['evaluation_sha256']}
   result['passed']=state['status']=='provisional_pass' and result['extra'] is not None and result['extra']['passed']
   result['status']='completed'

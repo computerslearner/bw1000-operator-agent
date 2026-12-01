@@ -68,7 +68,7 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def context(adapter, *, include_contract=False, policy=None):
+def context(adapter, *, include_contract=False, policy=None, feedback=None):
     generation_policy=policy
     _, policy = adapter.load_contract("all")
     contract = read(adapter.directory / "cases.json")
@@ -101,6 +101,10 @@ def context(adapter, *, include_contract=False, policy=None):
         payload["output_protocol"]=("One JSON object with exactly source:string. The source value is a complete Python module ending # END_GENERATED_MODULE, no prose or fallback." if generation_policy=="complete_module_v4_json" else "One complete Python module, no prose; last line # END_GENERATED_MODULE; no placeholder or reference/library fallback.")
         if generation_policy=="complete_module_v5_lines":
             payload["output_protocol"]="Only JSON source_lines:string[]; each element is exactly one complete Python source line preserving indentation; receiver joins with newline only, last element # END_GENERATED_MODULE. No source text omitted."
+    if feedback is not None:
+        if feedback!='targeted_v1':raise ValueError('unknown generation feedback')
+        hints=ROOT/'docs/hcu_generation_diagnostics.md'
+        payload['shared_api_diagnostics']={'text':hints.read_text(),'sha256':digest(hints)}
     return payload
 
 
@@ -171,7 +175,7 @@ def prepare(task, *, run_id=None, config_path=CONFIG, replay=None):
     adapter = get_task_adapter(task)
     config_path = Path(config_path).resolve()
     config = read(config_path)["model"]
-    prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"))
+    prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
     request = generation_advisor(config).request_data(prompt)
     folder = RUNS / report_run_id(run_id)
     folder.mkdir(parents=True, exist_ok=False)

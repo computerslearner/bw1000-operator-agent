@@ -38,4 +38,26 @@ def add_feedback(feedback,state,previous):
   for i in indices[-4:]:excerpts.extend(lines[max(0,i-3):min(len(lines),i+3)])
   diagnostics.append('\n'.join(excerpts)[-3000:] or '\n'.join(lines[-15:])[-1800:])
  feedback['compiler_diagnostics']=diagnostics
+ config_path=state.get('config',{}).get('path')
+ targeted=False
+ if config_path:
+  targeted=json.loads(Path(config_path).read_bytes())['model'].get('generation_feedback')=='targeted_v1'
+ if targeted:
+  feedback['targeted_api_hints']=api_hints(feedback.get('prior_files',{}),'\n'.join(diagnostics)+'\n'+str(state.get('error','')))
+  feedback['numeric_diagnostic_note']='first_violation is first actual tolerance failure; worst_position is maximum absolute error and may pass tolerance. Candidate intermediate values are unknown unless explicitly observed.'
  return feedback
+
+def api_hints(files,error):
+    """Locate applicable failing API calls without supplying an operator implementation."""
+    hints=[]
+    for name,source in files.items():
+        for number,line in enumerate(source.splitlines(),1):
+            common={'file':name,'line':number,'source':line[:300]}
+            if 'T.reduce_sum' in line or 'T.reduce_max' in line:
+                if 'BufferLoad' in error or "has no attribute 'shape'" in error:
+                    hints.append({**common,'kind':'reduction_buffer','argument':'dst','hint':'src and dst must be Buffer/region objects. An indexed scalar is a BufferLoad, not a reduction destination. Inspect the second argument and its shape.'})
+                if 'no available layout found' in error or 'Inconsistent layouts' in error:
+                    hints.append({**common,'kind':'reduction_layout','argument':'src/dst layout','hint':'Reduction inference depends on source extent, parallel mapping and threads. Buffer-valid alone is insufficient. Use a proven bounded fragment extent with initialized padding; test the failing shape. No universal layout guarantee.'})
+            if ('T.sblock_attr' in line or 'T.import_source' in line) and 'T.sblock' in error:
+                hints.append({**common,'kind':'sblock_scope','argument':'enclosing frame','hint':'T.sblock_attr requires an active block frame. T.Kernel supplies one in this installed version; a bare PrimFunc body does not. T.import_source internally uses block attributes too: inspect its enclosing scope. Do not infer the API is unavailable from an out-of-frame error.'})
+    return hints[:8]

@@ -40,10 +40,12 @@ def setup(folder,state):
     adapter=get_task_adapter(state["task"])
     config=read(bound(state["config"]))["model"]
     advisor=generation.generation_advisor(config)
-    prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"))
+    prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
     if (digest(folder/"prepared_request.json")!=state["prepared_sha256"]
             or read(folder/"prepared_request.json")!=advisor.request_data(prompt)):
         raise ValueError("prepared request differs from current context")
+    if state.get('planning'):
+        prompt['implementation_plan']=read(bound(state['planning']))['text']
     return adapter,advisor,prompt
 
 
@@ -53,7 +55,7 @@ def allocate(folder,state,prompt,work):
         raise ValueError("unreserved generation request already exists")
     save(work/"prompt.json",prompt)
     state.setdefault("attempts",[]).append({"index":state["model_calls"]+1,"directory":str(work),
-        "prompt_sha256":digest(work/"prompt.json"),"status":"running","started":time.time()})
+        "kind":"source","prompt_sha256":digest(work/"prompt.json"),"status":"running","started":time.time()})
     state.update(status="running",stage="generate",attempt_directory=str(work),
                  model_calls=state["model_calls"]+1)
     for key in ("evaluation","evaluation_sha256","evaluation_id","candidate","manifest_sha256","error","failure_kind"):
@@ -113,6 +115,12 @@ def execute(folder,state):
     if state["status"] not in ("running","awaiting_model","replay_ready"):
         return state
     adapter,advisor,prompt=setup(folder,state)
+    config=read(bound(state['config']))['model']
+    if config.get('generation_strategy')=='plan_then_source' and not state.get('planning'):
+        from agent.generation_planning import ensure_plan
+        state=ensure_plan(folder,state,prompt)
+        if state['status']!='awaiting_model':return state
+        adapter,advisor,prompt=setup(folder,state)
     path=folder/"generation.json"
     if state["status"]=="awaiting_model":
         allocate(folder,state,prompt,folder)
@@ -175,7 +183,7 @@ def execute(folder,state):
 
 
 def repair(folder,state,budget):
-    if state["status"] in ("provisional_pass","model_result_unknown") or state["model_calls"]>=budget:
+    if state["status"] in ("provisional_pass","model_result_unknown","planning_failed") or state["model_calls"]>=budget:
         return state
     if state["status"]=="running":
         return execute(folder,state)

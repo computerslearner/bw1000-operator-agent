@@ -690,3 +690,8 @@ v1/v2/v3失败与早停单列保留；最终回到既有思考开启纯源码，
 - [x] 通用完整性/类型化修复/源码余量及真实18独立起点
 - [x] 298回归、正常完整评测与优化准备交接、原文件哈希
 - 归档及后续依据：同包manifest/verification/next-stage-plan；优先输出遵约与剩余三题，不追加本批模型调用。
+
+
+## generation_planning09：有界规划因素对照
+
+接续7d2492b，正常默认thinking=true/纯源码/完整评测不变。三题ReduceSum/MatMul/MatMulBiasSiLU×新seed521/547，A直接生码vsB一次短计划+一次生码+余一次修复，12独立试次，每条总请求≤3、全批≤36，3AB/3BA顺序平衡，最多2客户端请求/设备串行。两臂同targeted_v1最小API/实际超差点诊断，不把反馈变化归因规划。协议results/engineering/p2/generation_planning09/protocol.json；通用API探针、原D04/D08隔离回放已保存，308回归；P7/L40后置，不push，原始/暂存全保留。

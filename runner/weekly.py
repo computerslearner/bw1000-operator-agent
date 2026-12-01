@@ -166,6 +166,17 @@ def inspect_output(inputs, old_inputs, output, expected, *, atol, rtol):
               "worst_index": worst, "worst_position": list(reversed(position)),
               "reference_at_worst": float(expected.flatten()[worst].item()),
               "candidate_at_worst": float(output.flatten()[worst].item())}
+    if bad:
+        from runner.numeric_diagnostics import point
+        mask=(delta > atol + rtol * expected.abs()).flatten()
+        first=int(mask.nonzero()[0].item());rem=first;pos=[]
+        for size in reversed(expected.shape):pos.append(rem%size);rem//=size
+        result['first_violation']={'index':first,'position':list(reversed(pos)),
+            'reference':float(expected.flatten()[first].item()),'candidate':float(output.flatten()[first].item()),
+            'absolute_error':float(delta.flatten()[first].item()),
+            'threshold':float((atol+rtol*expected.abs()).flatten()[first].item()),
+            'atol':atol,'rtol':rtol,'arithmetic':'same tensor dtype and criterion as original check',
+            'reference_bits':point(expected,first),'candidate_bits':point(output,first)}
     if bad == 0:
         torch.testing.assert_close(output, expected, atol=atol, rtol=rtol,
                                    equal_nan=False, check_dtype=True, check_device=True)
@@ -185,7 +196,9 @@ def native_check(task, function, inputs, atol, rtol, *, lifecycle=False):
         if not output.is_contiguous() or any(output.untyped_storage().data_ptr() == x.untyped_storage().data_ptr() for x in actual):
             return {"status":"interface_fail","reason":"alias_or_layout"}, None
         after = tuple(x.detach().cpu() for x in actual)
-        return inspect_output(after,before,output.detach().cpu(),expected,atol=atol,rtol=rtol),output
+        from runner.numeric_diagnostics import enrich
+        result=inspect_output(after,before,output.detach().cpu(),expected,atol=atol,rtol=rtol)
+        return enrich(task,actual,result),output
     try:
         check,first = once()
         if not lifecycle or check["status"] != "provisional_pass":
@@ -242,7 +255,8 @@ def check_regular_call(task, function, inputs, *, atol, rtol):
         output = function(*actual_inputs)
         if inputs[0].device.type != "cpu":
             torch.cuda.synchronize()
-        return inspect_output(actual_inputs, inputs, output, expected, atol=atol, rtol=rtol)
+        from runner.numeric_diagnostics import enrich
+        return enrich(task,actual_inputs,inspect_output(actual_inputs, inputs, output, expected, atol=atol, rtol=rtol))
     except Exception as exc:
         return {"status": "runtime_fail", "reason": type(exc).__name__, "error": str(exc)}
 
