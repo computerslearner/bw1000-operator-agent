@@ -24,6 +24,18 @@ def bound(ref):
     return path
 
 
+def bound_config(state):
+    ref=state['config']
+    try:return bound(ref)
+    except ValueError:
+        # Only the historical global default may resolve to its exact archived bytes.
+        # Custom configurations and every other evidence binding remain fail-closed.
+        if Path(ref['path']).resolve()!=(ROOT/'configs/source_generation.json').resolve():raise
+        snapshot=ROOT/'configs/generation_history'/(ref['sha256']+'.json')
+        if not snapshot.is_file() or digest(snapshot)!=ref['sha256']:raise ValueError('frozen generation configuration unavailable')
+        return snapshot
+
+
 def require_full_report(report,state,shape_count):
     """A project baseline must bind the same source and contain every timing row."""
     if (report.get("status")!="provisional_pass"
@@ -38,7 +50,7 @@ def require_full_report(report,state,shape_count):
 def setup(folder,state):
     from agent import generation
     adapter=get_task_adapter(state["task"])
-    config=read(bound(state["config"]))["model"]
+    config=read(bound_config(state))["model"]
     advisor=generation.generation_advisor(config)
     prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
     prepared=read(folder/"prepared_request.json")
@@ -61,16 +73,16 @@ def setup(folder,state):
     return adapter,advisor,prompt
 
 
-def allocate(folder,state,prompt,work):
+def allocate(folder,state,prompt,work,*,kind="source"):
     work.mkdir(exist_ok=True)
     if (work/"request.json").exists():
         raise ValueError("unreserved generation request already exists")
     save(work/"prompt.json",prompt)
     state.setdefault("attempts",[]).append({"index":state["model_calls"]+1,"directory":str(work),
-        "kind":"source","prompt_sha256":digest(work/"prompt.json"),"status":"running","started":time.time()})
+        "kind":kind,"prompt_sha256":digest(work/"prompt.json"),"status":"running","started":time.time()})
     state.update(status="running",stage="generate",attempt_directory=str(work),
                  model_calls=state["model_calls"]+1)
-    for key in ("evaluation","evaluation_sha256","evaluation_id","candidate","manifest_sha256","error","failure_kind"):
+    for key in ("evaluation","evaluation_sha256","evaluation_id","candidate","manifest_sha256","error","failure_kind","independent_validation","validation_pci","deliverable","correctness_deliverable","independent_generated_deliverable","delivery_receipt"):
         state.pop(key,None)
     save(folder/"generation.json",state)
 
@@ -109,7 +121,7 @@ def evaluate_once(work,state,adapter,candidate):
             raise ValueError("generation evaluation binding changed")
         return path,report
     def invoke(stage,*args,run_id):
-        model=read(bound(state["config"]))["model"]
+        model=read(bound_config(state))["model"]
         if model.get("generation_check_only",False):
             return validated(*generation.evaluate(stage,adapter,candidate,state["plan"],run_id,check_only=True))
         return validated(*generation.evaluate(stage,adapter,candidate,state["plan"],run_id))
@@ -127,7 +139,7 @@ def execute(folder,state):
     if state["status"] not in ("running","awaiting_model","replay_ready"):
         return state
     adapter,advisor,prompt=setup(folder,state)
-    config=read(bound(state['config']))['model']
+    config=read(bound_config(state))['model']
     if config.get('generation_strategy')=='plan_then_source' and not state.get('planning'):
         from agent.generation_planning import ensure_plan
         state=ensure_plan(folder,state,prompt)
@@ -149,7 +161,13 @@ def execute(folder,state):
             current=state["attempts"][-1]
             if digest(work/"prompt.json")!=current["prompt_sha256"]:
                 raise ValueError("generation prompt snapshot changed")
+            if current.get('kind')=='point_patch':
+                from agent.generation_contract import LocalEditAdvisor
+                parent=CandidateStore().load(state['parent_candidate'])
+                source=parent.files[parent.manifest['entry']].decode()
+                advisor=LocalEditAdvisor(config,source)
             response,usage=advisor.propose(prompt,work,advisor.config["timeout_seconds"])
+            if hasattr(advisor,'patch_receipt'):save(work/'point-patch-receipt.json',advisor.patch_receipt)
             state["usage"]=usage
             save(work/"normalized.json",response)
             state["stage"]="register"
@@ -164,8 +182,15 @@ def execute(folder,state):
             report_path,report=evaluate_once(work,state,adapter,candidate)
             state.update(status=report["status"],stage="completed",evaluation=str(report_path),
                          evaluation_sha256=digest(report_path),evaluation_id=report_path.parent.name,
-                         evaluation_mode="correctness_only" if read(bound(state["config"]))["model"].get("generation_check_only",False) else "full",
+                         evaluation_mode="correctness_only" if read(bound_config(state))["model"].get("generation_check_only",False) else "full",
                          timing_available=bool(report.get("timing",{}).get("shapes")))
+            if config.get('generation_policy')=='contract_source_v6':
+                from agent.generation_evidence import ensure
+                evidence,data=ensure(work,state,adapter,candidate,report_path,report)
+                state.update(independent_validation=evidence,validation_pci=data['pci'],deliverable=False)
+                if data['visible_passed'] is False:state['status']='counterexample_fail'
+                elif report['status']=='provisional_pass' and not data['passed']:state['status']='heldout_fail'
+
     except Exception as error:
         unknown=state["stage"]=="generate" and (work/"request.json").exists() and not (work/"response.json").exists()
         state.update(status="model_result_unknown" if unknown else "failed",
@@ -187,15 +212,19 @@ def execute(folder,state):
                 attempt["evaluation"]={"path":state["evaluation"],"sha256":state["evaluation_sha256"]}
             if state.get("candidate"):
                 attempt["candidate"]=state["candidate"]
+            if state.get("independent_validation"):attempt["independent_validation"]=state["independent_validation"]
             if state.get("error"):
                 attempt["error"]=state["error"]
                 attempt["failure_kind"]=state.get("failure_kind")
+        if state.get('status')=='provisional_pass' and config.get('generation_policy')=='contract_source_v6':
+            from agent.generation_evidence import qualify
+            qualify(state,folder)
         save(path,state)
     return state
 
 
 def repair(folder,state,budget):
-    if state["status"] in ("provisional_pass","model_result_unknown","planning_failed") or state["model_calls"]>=budget:
+    if state["status"] in ("provisional_pass","model_result_unknown","planning_failed","heldout_fail") or state["model_calls"]>=budget:
         return state
     if state["status"]=="running":
         return execute(folder,state)
@@ -235,8 +264,8 @@ def repair(folder,state,budget):
     if last.get("finish_reason")=="length":
         feedback["instruction"]=("The last response exhausted its output budget. Return only a compact, complete Python module, "
             "without discussion or repeated analysis in final text. Preserve the numerical contract and finish every function.")
-    config=read(bound(state["config"]))["model"]
-    if config.get("generation_policy") in ("complete_module_v3","complete_module_v4_json","complete_module_v5_lines"):
+    config=read(bound_config(state))["model"]
+    if config.get("generation_policy") in ("complete_module_v3","complete_module_v4_json","complete_module_v5_lines","contract_source_v6"):
         from agent.generation_feedback import add_feedback
         feedback=add_feedback(feedback,state,previous)
         if config.get("generation_policy")=="complete_module_v4_json":
@@ -245,12 +274,25 @@ def repair(folder,state,budget):
         if config.get("generation_policy")=="complete_module_v5_lines":
             feedback["response_format"]="Return exactly {source_lines: [each full Python line preserving leading indentation]}, no omitted code; last line # END_GENERATED_MODULE."
             feedback["instruction"]=feedback["instruction"].replace("Final channel contains only Python", "The source_lines array contains only Python source lines").replace("Return only one complete Python module", "The source_lines array must encode one complete Python module")
+    mode='source'
+    if config.get('generation_policy')=='contract_source_v6':
+        from agent.generation_diagnostics import augment
+        feedback=augment(feedback,state,previous)
+        if config.get('generation_repair')=='localized_v1' and state['model_calls']==1 and parent is not None and len(parent.files)==1:
+            from hashlib import sha256
+            entry=parent.manifest['entry'];source=parent.files[entry].decode()
+            feedback['prior_files']={entry:source}
+            feedback['repair_contract']={'mode':'point_patch','parent_source_sha256':sha256(source.encode()).hexdigest(),'max_edits':4,'application':'unique nonoverlapping original spans, rebuild entire module and rerun all checks'}
+            feedback['instruction']='Return only the hash-bound local edit JSON described in the system instruction.'
+            mode='point_patch'
+        else:
+            feedback['instruction']='Return only a compact complete original Python module fixing the same feedback. No prose/Markdown or reference/library fallback. End comment optional; all code and numerical boundaries required.'
     prompt["previous_result"]=feedback
     state["parent_candidate"]=parent.id if parent else None
     work=folder/("repair-"+str(state["model_calls"]))
     work.mkdir(exist_ok=True)
     save(work/"parent_state.json",state)
-    allocate(folder,state,prompt,work)
+    allocate(folder,state,prompt,work,kind=mode)
     try:
         return execute(folder,state)
     except Exception:

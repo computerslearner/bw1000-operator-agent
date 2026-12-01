@@ -44,6 +44,9 @@ SCHEMA = {"type": "object", "additionalProperties": False,
 
 
 def generation_advisor(config):
+    if config.get("generation_policy")=="contract_source_v6":
+        from agent.generation_contract import ContractSourceAdvisor
+        return ContractSourceAdvisor(config)
     if config.get("generation_output", "bundle") == "bundle":
         return Advisor(config, system=SYSTEM, response_schema=SCHEMA)
     if config["generation_output"]=="source_lines_json":
@@ -86,21 +89,32 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
     payload={"task": adapter.metadata, "input_order": task.input_names, "shape_axes": task.dimensions,
             "input_dtype": task.input_dtype, "output_dtype": task.output_dtype, "plan": plan,
             "shapes": contract["shapes"], "tolerance": policy["tolerance"], "reference": reference.read_text(),
-            "reference_sha256": digest(reference), "example": example.read_text(),
-            "example_path": binding["example"], "example_sha256": digest(example),
+            "reference_sha256": digest(reference),
             "target": {"backend": "hcu", "tilelang": env["tilelang"]["version"],
                        "hip": env["torch"]["hip_version"]}}
+    if generation_policy!="contract_source_v6":
+        target=payload.pop("target")
+        payload.update(example=example.read_text(),example_path=binding["example"],example_sha256=digest(example))
+        payload["target"]=target
     if include_contract:
         payload["contract"]=adapter.contract_descriptor()
         payload["contract_text"]=(ROOT/policy["spec_path"]).read_text()
     if generation_policy is not None:
-        if generation_policy not in ("complete_module_v3","complete_module_v4_json","complete_module_v5_lines"):raise ValueError("unsupported generation policy")
+        if generation_policy not in ("complete_module_v3","complete_module_v4_json","complete_module_v5_lines","contract_source_v6"):raise ValueError("unsupported generation policy")
         payload["generation_policy"]=generation_policy
         api=ROOT/"docs/hcu_generation_api.md"
         payload["platform_api"]={"text":api.read_text(),"sha256":digest(api)}
         payload["output_protocol"]=("One JSON object with exactly source:string. The source value is a complete Python module ending # END_GENERATED_MODULE, no prose or fallback." if generation_policy=="complete_module_v4_json" else "One complete Python module, no prose; last line # END_GENERATED_MODULE; no placeholder or reference/library fallback.")
         if generation_policy=="complete_module_v5_lines":
             payload["output_protocol"]="Only JSON source_lines:string[]; each element is exactly one complete Python source line preserving indentation; receiver joins with newline only, last element # END_GENERATED_MODULE. No source text omitted."
+    if generation_policy=="contract_source_v6":
+        text=payload['platform_api']['text']
+        text=text[:text.find('End every complete generated module')] if 'End every complete generated module' in text else text
+        text+=chr(10)+'Generic compile interface: tilelang.compile(prim_func, target={"kind":"hcu","mcpu":arch}); arch is torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]. No operator body is supplied.'+chr(10)
+        from hashlib import sha256
+        payload['platform_api']={'text':text,'sha256':sha256(text.encode()).hexdigest()}
+        payload['output_protocol']='Entire reply must be a complete original Python module, stop + AST + unique build + interface + isolation/numerics/evaluation validation. End comment optional; no trimming, extraction, byte completion or library fallback.'
+        payload['independent_generation']='No complete kernel examples, target implementations, source retrieval, or registered answers. Public API and mathematical reference only. Speed is not an acceptance gate.'
     if feedback is not None:
         if feedback!='targeted_v1':raise ValueError('unknown generation feedback')
         hints=ROOT/'docs/hcu_generation_diagnostics.md'
@@ -335,13 +349,18 @@ def complete_evaluation(run_id):
     Preserve the original evaluation and its correctness-only experimental scope.
     The separate stage is durable and is never automatically redispatched on ambiguity.
     """
-    from agent.generation_flow import bound, require_full_report
+    from agent.generation_flow import bound, bound_config, require_full_report
     from optimization.jobs import run_stage
     folder=RUNS/report_run_id(run_id)
     with device_slot(folder/".generation.lock"):
         path=folder/"generation.json";state=read(path)
         if state["status"]!="provisional_pass":
             raise ValueError("full evaluation requires a correct generated candidate")
+        config=read(bound_config(state))['model']
+        if config.get('generation_policy')=='contract_source_v6':
+            from agent.generation_evidence import qualify
+            qualify(state,folder)
+            save(path,state)
         adapter=get_task_adapter(state["task"])
         _,rows=observation_task(read(bound({"path":state["evaluation"],"sha256":state["evaluation_sha256"]})),full=True)
         count=len(rows)
@@ -365,8 +384,20 @@ def complete_evaluation(run_id):
             target,_=run_stage(work,"evaluation",[state["task"],candidate.id,state["plan"]],
                                invoke,maximum_attempts=1,recover=recover)
             ref={"path":str(target),"sha256":digest(target)}
-        state["full_evaluation"]=ref;state["full_timing_available"]=True;save(path,state)
+        state["full_evaluation"]=ref;state["full_timing_available"]=True;state["deliverable"]=bool(state.get("independent_generated_deliverable",False));save(path,state)
         return ref
+
+
+def deliver(run_id):
+    """Export a verified independent model source without requiring a timing run."""
+    from agent.generation_evidence import require_delivery,qualify
+    folder=RUNS/report_run_id(run_id)
+    with device_slot(folder/".generation.lock"):
+        state=read(folder/"generation.json")
+        if state['status']!='provisional_pass':raise ValueError('delivery requires all correctness checks passed')
+        require_delivery(state,independent=True)
+        qualify(state,folder);save(folder/"generation.json",state)
+        return state['delivery_receipt']
 
 
 def start(task, *, replay=None, run_id=None, config_path=CONFIG):
@@ -390,7 +421,10 @@ def main():
     commands.add_parser("show").add_argument("run_id")
     commands.add_parser("repair").add_argument("run_id")
     commands.add_parser("complete-evaluation").add_argument("run_id")
+    commands.add_parser("deliver").add_argument("run_id")
     args = parser.parse_args()
+    if args.command == "deliver":
+        print(json.dumps(deliver(args.run_id),indent=2));return 0
     if args.command == "complete-evaluation":
         print(json.dumps(complete_evaluation(args.run_id),indent=2));return 0
     if args.command == "show":

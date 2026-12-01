@@ -45,9 +45,9 @@ def generate(inputs, work):
     except Exception:
         # Only a recorded known failure may be repaired. Unknown requests stay terminal.
         state=json.loads((generation.RUNS/state["id"]/"generation.json").read_bytes())
-        if state["status"] not in ("model_invalid","compile_fail","numeric_fail","failed","preflight_failed"):
+        if state["status"] not in ("model_invalid","compile_fail","numeric_fail","failed","preflight_failed","counterexample_fail"):
             raise
-    while mode=="model" and state["status"] in ("model_invalid","compile_fail","numeric_fail","failed","preflight_failed") and state.get("model_calls",0)<budget:
+    while mode=="model" and state["status"] in ("model_invalid","compile_fail","numeric_fail","failed","preflight_failed","counterexample_fail") and state.get("model_calls",0)<budget:
         state=generation.repair(state["id"],budget=budget)
     save(binding,state)
     if "unknown" in state["status"]:raise RuntimeError("generation result is unresolved")
