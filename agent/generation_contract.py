@@ -69,6 +69,9 @@ def apply_edits(source,proposal):
  return rebuilt,{'parent_source_sha256':expected,'rebuilt_source_sha256':hashlib.sha256(rebuilt.encode()).hexdigest(),'applications':1,'edits':len(spans),'complete_source_static_validation':True,'manual_source_bytes':0}
 
 class ContractSourceAdvisor(Advisor):
+ def request_data(self,payload):
+  from agent.first_draft import first_request_payload
+  return super().request_data(first_request_payload(payload,self.config.get('generation_first_draft')))
  def __init__(self,config):super().__init__(config,system=SYSTEM)
  def parse_response(self,raw,request_bytes):
   text,usage=self.decode_response(raw,request_bytes);body,receipt=source_text(text,self.config.get('generation_transport'));usage['source_transport']=receipt;return source_bundle(body),usage

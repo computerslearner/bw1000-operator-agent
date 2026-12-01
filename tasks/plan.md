@@ -407,3 +407,6 @@ A首份源码3/6、累计请求1/2/3通过3/5/5，8调用；B首份源码2/6、�
 
 
 公开入口补正：八题新增model的裸start/prepare及项目generate(mode=model)无config时，现路由既有source_generation_contract.json；旧文件不改字节，旧prepared/显式旧config/replay/registered保持。日常有界命令为python -m agent.generation run --task reduce_sum_v1 --budget 3，--budget 1显式单次，未知结果不重发；prepare不请求模型。该调整仅用离线准备/分派、124旧上下文与8已有回执验证，不新增模型/设备试验；当前统计note按source/point_patch实际轨迹记录。
+
+
+Appendix K: paired independent first responses, 11 primary pairs and 2 reserved fusion pairs. Same model, repair, validation, device. Compare first-response correctness before bounded delivery. Budget 78 total requests.
