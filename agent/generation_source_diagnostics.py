@@ -7,6 +7,8 @@ API_FACTS = (
     "Assign the scalar by name. An indexed writable fragment requires a buffer allocation. "
     "T.Parallel bodies admit elementwise operations. T.clear and T.fill are tile fills; "
     "T.copy is a tile copy. Keep whole-tile operations outside the parallel body."
+    " Use eagerly evaluated T.Tensor parameter annotations on @T.prim_func. On this build, "
+    "postponing them with from __future__ import annotations can fail when TileLang resolves a buffer type."
 )
 TILE_OPS = {"clear": "fill", "fill": "fill", "copy": "copy"}
 FRAME = re.compile(r'File "/candidate/([^"\n]+)", line (\d+)')
@@ -88,8 +90,13 @@ def inspect_source(name, source):
                     and not stmt.value.keywords):
                 scalars[targets[0].id] = stmt
 
+    postponed = next((n for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == "__future__"
+                      and any(a.name == "annotations" for a in n.names)), None)
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and any(api_name(d) == "prim_func" for d in node.decorator_list):
+            if postponed and any(isinstance(a.annotation, ast.Call) and api_name(a.annotation.func) == "Tensor"
+                                 for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs):
+                record(node, "postponed_tensor_annotation", postponed)
             suite(node.body)
     return sorted(found, key=lambda row: row["line"])
 
@@ -113,6 +120,11 @@ def compiler_feedback(files, log):
                 if ("'BufferLoad' object does not support item assignment" in last and frames
                         and (name, row["line"]) == (frames[0]["file"], frames[0]["line"])):
                     matches.append({**row, "basis": "compiler_frame", "hint": "Inspect the scalar declaration and its indexed write."})
+            elif row["kind"] == "postponed_tensor_annotation":
+                if ("Forward references must evaluate to types. Got buffer." in last and
+                        any(f["file"] == name and f["line"] == row["line"] for f in frames)):
+                    matches.append({**row, "basis": "compiler_frame_and_future_import",
+                                    "hint": "The deferred annotation resolved to a buffer. Inspect the module's future import and evaluate Tensor parameter annotations eagerly."})
             elif ("Only elementwise operations are allowed inside a parallel loop" in last
                   and "tl.tileop." + row["lowered"] + '"' in last):
                 matches.append({**row, "basis": "lowered_op_and_lexical_scope",

@@ -80,3 +80,10 @@ class SourceDiagnostics(unittest.TestCase):
                      src.replace("import functools as ft","from another_project import kernel")):
             with self.subTest(source=text), self.assertRaises(ValueError):
                 source_bundle(text)
+
+    def test_postponed_tensor_annotation_requires_compiler_frame_and_error(self):
+        src = "from __future__ import annotations\nimport tilelang.language as T\n@T.prim_func\ndef f(x: T.Tensor((1,), 'float32')):\n    x[0] = 0\n"
+        frame = 'File "/candidate/generated.py", line 4, in f\n'
+        report = compiler_feedback({"generated.py": src}, frame+"TypeError: Forward references must evaluate to types. Got buffer.")
+        self.assertEqual([(m["line"], m["origin_line"]) for m in report["matches"]], [(4, 1)])
+        self.assertFalse(compiler_feedback({"generated.py": src}, frame+"ValueError: different error")["matches"])
