@@ -110,7 +110,12 @@ def export_sources(root):
  save(root/'deliverables.json',{'operators':out,'count':len(out),'only_this_batch_independent_models':True,'performance_gate':False});return out
 
 def run(root):
- check_freeze(root);spec=read(root/'protocol.json')
+ check_freeze(root)
+ from runner.device_pool import MASKS,binding_environment
+ bound=binding_environment(read(root/'device-selection.json')['selected'])
+ for name in MASKS:os.environ.pop(name,None)
+ os.environ.update(bound)
+ spec=read(root/'protocol.json')
  for start in range(0,len(spec['pilot_jobs']),2):
   with ThreadPoolExecutor(max_workers=2) as pool_exec:
    futures=[pool_exec.submit(run_process,root,'pilot',job['key']) for job in spec['pilot_jobs'][start:start+2]]

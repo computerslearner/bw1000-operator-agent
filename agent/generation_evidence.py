@@ -19,6 +19,12 @@ def checked(r):
  if not p.is_file() or digest(p)!=r['sha256']:raise ValueError('validation reference missing or hash changed')
  return p
 
+def validation_profile(state):
+ from agent.generation_boundaries import PROFILES
+ profile=state.get('validation_profile') or read(checked(state['config']))['model'].get('generation_validation_profile','uniform_v1')
+ if profile not in PROFILES:raise ValueError('unknown validation profile')
+ return profile
+
 def package_for(report,candidate):
  from optimization.device_worker import CACHE
  expected=report['device_packages'][candidate.id]
@@ -43,22 +49,24 @@ def ensure(work,state,adapter,candidate,report_path,report):
  from agent.generation_validation import run
  from optimization.device_worker import compile_package
  from runner.device import assigned_pci_bus_id
- package=package_for(report,candidate);directory=work/'independent-validation';directory.mkdir(exist_ok=True)
+ profile=validation_profile(state);package=package_for(report,candidate);directory=work/'independent-validation';directory.mkdir(exist_ok=True)
  def invoke(stage,*args,run_id):
   with device_slot(wait_seconds=900) as slot:
-   extra=run(stage/'additional-inputs',package,adapter.key,EXTRA_SEEDS,slot)
+   extra=run(stage/'additional-inputs',package,adapter.key,EXTRA_SEEDS,slot,**({'profile':profile} if profile!='uniform_v1' else {}))
    refs={'evaluation':ref(report_path),'package':ref(package),'extra':ref(stage/'additional-inputs/report.json')}
    visible=hidden=None
    if adapter.key=='reduce_sum_v1':
     sparse=compile_package(stage/'sparse-compile',candidate,{'task_key':adapter.key,'plan':state['plan']},180,slot,cases=sparse_geometry())
     vp,visible=sparse_run(stage/'visible',sparse,candidate,slot);hp,hidden=sparse_run(stage/'hidden',sparse,candidate,slot,True)
     refs.update(sparse_package=ref(sparse),visible=ref(vp),hidden=ref(hp))
+  from agent.generation_boundaries import first_failure
+  boundary_failure=first_failure(extra.get('boundary_rows',[]));boundary_passed=extra.get('boundary_passed',True)
   passed=(report['status']=='provisional_pass' and extra['passed'] and (visible is None or visible['result']['passed']) and (hidden is None or hidden['result']['passed']))
-  result={'producer':PRODUCER,'candidate':candidate.id,'manifest_sha256':candidate.manifest_sha256,'task':adapter.key,'task_hash':candidate.manifest['task_hash'],'plan':state['plan'],'pci':assigned_pci_bus_id(),'source_hashes':candidate.manifest['files'],'shapes':sorted(read(package)['cases']),'references':refs,'extra_passed':extra['passed'],'visible_passed':visible is None or visible['result']['passed'],'hidden_passed':hidden is None or hidden['result']['passed'],'visible_failure':visible['result']['first_failure'] if visible else None,'passed':passed,'status':'provisional_pass' if passed else 'validation_fail','hidden_feedback':'never send hidden examples or outcomes to repair selector'}
+  result={'producer':PRODUCER,'validation_profile':profile,'candidate':candidate.id,'manifest_sha256':candidate.manifest_sha256,'task':adapter.key,'task_hash':candidate.manifest['task_hash'],'plan':state['plan'],'pci':assigned_pci_bus_id(),'source_hashes':candidate.manifest['files'],'shapes':sorted(read(package)['cases']),'references':refs,'extra_passed':extra.get('uniform_passed',extra['passed']),'visible_passed':(visible is None or visible['result']['passed']) and boundary_passed,'hidden_passed':hidden is None or hidden['result']['passed'],'visible_failure':visible['result']['first_failure'] if visible and visible['result']['first_failure'] else boundary_failure,'passed':passed,'status':'provisional_pass' if passed else 'validation_fail','hidden_feedback':'never send hidden examples or outcomes to repair selector'}
   save(stage/'report.json',result);return stage/'report.json',result
  def recover(run_id):
   p=directory/'validation-1/report.json';return (p,read(p)) if p.exists() else None
- p,data=run_stage(directory,'validation',[candidate.id,candidate.manifest_sha256,state['plan'],digest(package)],invoke,maximum_attempts=1,recover=recover)
+ p,data=run_stage(directory,'validation',[candidate.id,candidate.manifest_sha256,state['plan'],digest(package),profile],invoke,maximum_attempts=1,recover=recover)
  return ref(p),data
 
 def complete_extra_pairs(rows,cases,seeds):
@@ -74,10 +82,14 @@ def require_delivery(state,*,independent=True):
  candidate=CandidateStore().load(state['candidate'])
  from runner.device import assigned_pci_bus_id
  if (data.get('producer')!=PRODUCER or data.get('status')!='provisional_pass' or data.get('passed') is not True or data.get('candidate')!=state['candidate'] or data.get('manifest_sha256')!=state['manifest_sha256'] or data.get('manifest_sha256')!=candidate.manifest_sha256 or data.get('task')!=state['task'] or data.get('task_hash')!=candidate.manifest['task_hash'] or data.get('plan')!=state['plan'] or data.get('source_hashes')!=candidate.manifest['files'] or data.get('pci')!=state.get('validation_pci') or data['pci']!=assigned_pci_bus_id()):raise ValueError('independent validation provenance/source/device binding mismatch')
+ profile=validation_profile(state)
+ if data.get('validation_profile','uniform_v1')!=profile:raise ValueError('validation profile mismatch')
  refs=data['references'];package=read(checked(refs['package']));evaluation=read(checked(refs['evaluation']));extra=read(checked(refs['extra']))
  expected=sorted({'x'.join(str(r[a]) for a in get_task_adapter(state['task']).task.dimensions) for r in evaluation['inputs']['cases'].values()})
  if (sorted(package['cases'])!=expected or data['shapes']!=expected or package['manifest']!=candidate.manifest_sha256 or package['plan']!=state['plan'] or evaluation['source_candidate_id']!=candidate.id or evaluation['status']!='provisional_pass' or evaluation['device_packages'][candidate.id]!=refs['package']['sha256']):raise ValueError('independent validation missing full bound shape coverage')
  if (extra.get('candidate')!=candidate.id or extra.get('manifest')!=candidate.manifest_sha256 or extra.get('package_sha256')!=refs['package']['sha256'] or extra.get('seeds')!=EXTRA_SEEDS or extra.get('device',{}).get('pci_bus_id')!=data['pci'] or extra.get('passed') is not True):raise ValueError('additional input receipt source/package/device mismatch')
+ from agent.generation_boundaries import complete as complete_boundaries
+ if extra.get('profile','uniform_v1')!=profile or not complete_boundaries(extra.get('boundary_rows',[]),state['task'],profile):raise ValueError('boundary coverage incomplete, failed or wrong profile')
  if not complete_extra_pairs(extra['rows'],package['cases'],EXTRA_SEEDS):raise ValueError('additional input receipt incomplete, duplicated or failed')
  if state['task']=='reduce_sum_v1':
   sparse=read(checked(refs['sparse_package']))
@@ -94,7 +106,7 @@ def model_lineage(state):
  if state.get('origin')!='model' or state.get('model_calls',0)<1:raise ValueError('independent delivery requires actual model origin')
  config=read(checked(state['config']))['model']
  if config.get('generation_policy')!='contract_source_v6' or config.get('enable_thinking') is not True:raise ValueError('independent delivery requires frozen contract-only thinking source policy')
- from agent.generation_contract import source_bundle,apply_edits
+ from agent.generation_contract import source_bundle,apply_edits,source_text
  attempts=state.get('attempts',[]);chain=[];current=state['candidate'];seen=set()
  while current:
   if current in seen:raise ValueError('candidate lineage cycle')
@@ -115,7 +127,10 @@ def model_lineage(state):
     parent=CandidateStore().load(parent_id);rebuilt,edit_receipt=apply_edits(parent.files[parent.manifest['entry']].decode(),json.loads(choice['message']['content']))
     if read(folder/'point-patch-receipt.json')!=edit_receipt:raise ValueError('point edit application receipt mismatch')
     bundle=source_bundle(rebuilt)
-   else:bundle=source_bundle(choice['message']['content'])
+   else:
+    body,transport_receipt=source_text(choice['message']['content'],config.get('generation_transport'))
+    if config.get('generation_transport') and receipt.get('usage',{}).get('source_transport')!=transport_receipt:raise ValueError('source transport normalization receipt mismatch')
+    bundle=source_bundle(body)
    files={x['path']:x['content'].encode() for x in bundle['files']}
    if files!=candidate.files or files!={x['path']:x['content'].encode() for x in normalized['files']}:continue
    proof={'candidate':current,'parent':candidate.manifest.get('parent_id'),'kind':attempt.get('kind','source'),'request':ref(folder/'request.json'),'response':ref(folder/'response.json'),'receipt':ref(folder/'request-state.json'),'response_id':raw['id'],'source_hashes':candidate.manifest['files'],'no_complete_kernel_example':True};break
@@ -129,7 +144,8 @@ def qualify(state,folder):
  independent=state.get('origin')=='model'
  lineage=model_lineage(state) if independent else None
  result={'producer':PRODUCER,'task':state['task'],'candidate':state['candidate'],'manifest_sha256':state['manifest_sha256'],'independent_validation':state['independent_validation'],'correctness_deliverable':True,'independent_generated_deliverable':independent,'model_lineage':lineage,'timing_required_for_correctness':False}
- path=Path(folder)/'delivery.json'
+ profile=validation_profile(state)
+ path=Path(folder)/('delivery.json' if profile=='uniform_v1' else 'delivery-'+profile+'.json')
  if path.exists() and read(path)!=result:raise ValueError('existing delivery binding changed')
  if not path.exists():save(path,result)
  state.update(correctness_deliverable=True,independent_generated_deliverable=independent,deliverable=independent,delivery_receipt=ref(path))

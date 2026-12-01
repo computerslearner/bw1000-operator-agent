@@ -22,6 +22,6 @@ def augment(feedback,state,previous):
   if receipt['candidate']!=state.get('candidate'):raise ValueError('counterexample feedback candidate mismatch')
   if receipt.get('visible_failure'):
    feedback['visible_counterexample']=receipt['visible_failure']
-   feedback['counterexample_interpretation']='For a legal one-hot input, the contract output is one. Observed values reveal a missed/repeated coefficient. Inspect your loop bounds and subscript expressions at source_locations; no corrected algorithm is supplied.'
+   feedback['counterexample_interpretation']=('Observed legal input violates the original numerical contract; inspect your own source locations and arithmetic against the unchanged reference. Candidate intermediate values remain unknown. No corrected kernel is supplied.' if receipt['visible_failure'].get('kind')=='visible_precision_boundary' else 'For a legal one-hot input, the contract output is one. Observed values reveal a missed/repeated coefficient. Inspect your loop bounds and subscript expressions at source_locations; no corrected algorithm is supplied.')
  feedback['instruction']='Return a complete corrected original source or the explicitly requested parent-bound local edits. Preserve dtype boundaries, all shapes, output ownership and original tolerance; speed is irrelevant.'
  return feedback

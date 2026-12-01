@@ -1,5 +1,5 @@
 """Contract-only source delivery and hash-bound local edits. No candidate execution."""
-import ast,hashlib,json
+import ast,hashlib,json,re
 from agent.advisor import Advisor
 from agent.source_preflight import validate_sources
 from optimization.candidates import SOURCE_LIMIT
@@ -8,9 +8,21 @@ POLICY='contract_source_v6'
 SYSTEM="""从数学契约独立编写一个完整可编辑的 TileLang BW1000 模块。只输出 Python 源码，不要正文推敲、Markdown或JSON。不得检索/导入工程内核、现成目标实现或整题库；无同题示例。build(*shape_axes, block=..., threads=...) 返回接受(*inputs, output)的已编译可调用内核，输出由调用者分配。自行实现索引、搬移、循环、掩码、累加、合同舍入与写回。速度不是门槛。import torch仅用于设备架构和空工作区元数据，不得计算参考输出。使用通用平台API。建议结束注释# END_GENERATED_MODULE，但交付依赖stop、完整AST/唯一build/接口及实机校验，不能用注释替代正确性。"""
 EDIT_SYSTEM="""修复你本次生成的完整父源码。只返回JSON对象：{\"parent_source_sha256\":\"提供的完整父源码SHA256\",\"edits\":[{\"old\":\"精确匹配且在父源码只出现一次的原片段\",\"new\":\"模型写的替换片段\"}]}。1至4个不重叠替换，保留缩进和换行，禁止省略号。依据同一份反例/编译反馈定位语句或函数，自行提出修正。系统只核验父哈希和唯一应用，重建完整源码后重新编译并检验全部合同。不得改变数值、签名或使用目标库回退。无Markdown或额外解释。"""
 
-def source_bundle(content):
+def source_text(content,transport=None):
+ if transport not in (None,'whole_file_fence_v1'):raise ValueError('unsupported source transport')
  if not isinstance(content,str) or not content or len(content.encode())>SOURCE_LIMIT:raise ValueError('missing or oversized complete source')
- # The new rule does not strip, extract, prepend, append markers or repair bytes.
+ body=content;prefix=suffix=''
+ if transport=='whole_file_fence_v1' and content.lstrip(' \t\r\n').startswith('```'):
+  match=re.fullmatch(r'(?P<prefix>[ \t\r\n]*```(?:python|py)?[ \t]*\r?\n)(?P<body>[\s\S]*\r?\n)(?P<suffix>```[ \t\r\n]*)',content,flags=re.I)
+  if match is None or re.search(r'^[ \t]*```',match['body'],flags=re.M):raise ValueError('expected one complete whole-file Python fence, no prose or suffix salvage')
+  prefix,body,suffix=match['prefix'],match['body'],match['suffix']
+ receipt={'transport':transport or 'raw_v6','envelope':'one_whole_python_fence' if prefix else 'raw','raw_sha256':hashlib.sha256(content.encode()).hexdigest(),'source_sha256':hashlib.sha256(body.encode()).hexdigest(),'excluded_prefix':prefix,'excluded_suffix':suffix,'excluded_protocol_bytes':len(prefix.encode())+len(suffix.encode()),'source_bytes_added':0}
+ return body,receipt
+
+def source_bundle(content,*,transport=None):
+ if not isinstance(content,str) or not content or len(content.encode())>SOURCE_LIMIT:raise ValueError('missing or oversized complete source')
+ content,_=source_text(content,transport)
+ # No source completion, marker insertion, prose extraction or length salvage.
  tree=ast.parse(content);builds=[n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=='build']
  if len(builds)!=1 or not isinstance(builds[0],ast.FunctionDef):raise ValueError('source needs exactly one synchronous build')
  validate_sources({'generated.py':content.encode()},'generated.py')
@@ -59,7 +71,7 @@ def apply_edits(source,proposal):
 class ContractSourceAdvisor(Advisor):
  def __init__(self,config):super().__init__(config,system=SYSTEM)
  def parse_response(self,raw,request_bytes):
-  text,usage=self.decode_response(raw,request_bytes);return source_bundle(text),usage
+  text,usage=self.decode_response(raw,request_bytes);body,receipt=source_text(text,self.config.get('generation_transport'));usage['source_transport']=receipt;return source_bundle(body),usage
 
 class LocalEditAdvisor(Advisor):
  def __init__(self,config,source):super().__init__(config,system=EDIT_SYSTEM);self.source=source

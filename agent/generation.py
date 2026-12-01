@@ -388,6 +388,34 @@ def complete_evaluation(run_id):
         return ref
 
 
+def recheck(run_id, *, profile='contract_boundaries_v2'):
+    """Revalidate the same source under an explicit stronger input profile, no model call."""
+    from agent.generation_evidence import ensure,qualify,validation_profile
+    from agent.generation_boundaries import PROFILES
+    if profile not in PROFILES:raise ValueError('unknown validation profile')
+    from agent.generation_flow import bound
+    folder=RUNS/report_run_id(run_id)
+    with device_slot(folder/'.generation.lock'):
+        path=folder/'generation.json';state=read(path)
+        if state.get('schema_version')!=2 or not state.get('candidate') or not state.get('evaluation'):raise ValueError('recheck needs a complete evaluated source')
+        report_path=bound({'path':state['evaluation'],'sha256':state['evaluation_sha256']});report=read(report_path)
+        if report['status']!='provisional_pass' or report['source_candidate_id']!=state['candidate']:raise ValueError('recheck requires original formal correctness for this source')
+        work=folder/'additional-recheck'/profile;work.mkdir(parents=True,exist_ok=True)
+        if not (work/'prior-state.json').exists():save(work/'prior-state.json',state)
+        state['validation_profile']=profile;validation_profile(state)
+        state.update(status='rechecking',deliverable=False,correctness_deliverable=False,independent_generated_deliverable=False);save(path,state)
+        candidate=CandidateStore().load(state['candidate'])
+        try:evidence,data=ensure(work,state,get_task_adapter(state['task']),candidate,report_path,report)
+        except Exception as error:
+            state.update(status='validation_unknown',error=type(error).__name__+': '+str(error));save(path,state);raise
+        state.update(independent_validation=evidence,validation_pci=data['pci'],stage='completed',status='provisional_pass' if data['passed'] else ('counterexample_fail' if not data['visible_passed'] else 'heldout_fail'))
+        state.setdefault('rechecks',{})[profile]={'validation':evidence,'previous_state':{'path':str(work/'prior-state.json'),'sha256':digest(work/'prior-state.json')},'new_model_calls':0}
+        for key in ('delivery_receipt','error','failure_kind'):state.pop(key,None)
+        state.update(deliverable=False,correctness_deliverable=False,independent_generated_deliverable=False)
+        if data['passed']:qualify(state,folder)
+        save(path,state);return state
+
+
 def deliver(run_id):
     """Export a verified independent model source without requiring a timing run."""
     from agent.generation_evidence import require_delivery,qualify
@@ -422,7 +450,10 @@ def main():
     commands.add_parser("repair").add_argument("run_id")
     commands.add_parser("complete-evaluation").add_argument("run_id")
     commands.add_parser("deliver").add_argument("run_id")
+    recheck_command=commands.add_parser("recheck");recheck_command.add_argument("run_id");recheck_command.add_argument("--profile",default="contract_boundaries_v2",choices=("contract_boundaries_v2",))
     args = parser.parse_args()
+    if args.command == "recheck":
+        result=recheck(args.run_id,profile=args.profile);print(json.dumps(result,ensure_ascii=False,indent=2));return 0 if result["status"]=="provisional_pass" else 2
     if args.command == "deliver":
         print(json.dumps(deliver(args.run_id),indent=2));return 0
     if args.command == "complete-evaluation":
