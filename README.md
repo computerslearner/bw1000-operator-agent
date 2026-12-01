@@ -730,7 +730,7 @@ A首份源码3/6、累计请求1/2/3通过3/5/5，8调用；B首份源码2/6、�
 
 已交付八契约各一份本批真实千问源码及独立绑定回执，实际GPU对象和原始Python/JIT callable均通过，速度不作门槛。冻结先导三难题各4新seed、共享首回复，A9/12、B11/12；4有效失败配对可见修复A1/B3、修复调用8/6，显式新配置保留localized_v1。41个冻结请求和原评分封存不变。封存前合法近常量D06揭露LayerNorm初稿的矩消去误差，正常recheck撤销交付资格；仅用该试次第二个真实请求的唯一模型补丁改为中心化方差，全部原合同、额外输入、边界及生命周期重验通过，未用第三次额度。最终42/108请求、443992已报tokens、0未知、4length；17独立首发原门槛9正确，边界复核后8正确，不能把八份覆盖说成每次生成稳定。
 
-正常独立入口：python -m agent.generation start --task reduce_sum_v1 --config configs/source_generation_contract.json。新配置思考开启、无完整核示例、正确性先交付；require_delivery核验真实模型谱系、候选/包/PCI及唯一完整(shape,seed)和显式边界集合。registered/replay不计独立生成。普通时延可用complete-evaluation补，原project优化消费者仍须完整评测；旧配置文件、显式历史复现及旧prepared保持。recheck不确定时不自动发模型修复。341回归、旧上下文/原证据与六现场文件保持；源码只HCU维护，所有暂存保留、不push，P7/L40后置。协议、全部失败/成本、当前可编辑源码和后续见results/engineering/p2/generation_counterexample11/README.md及next-stage-plan.json。
+正常独立入口：python -m agent.generation start --task reduce_sum_v1 --config configs/source_generation_contract.json。新配置思考开启、无完整核示例、正确性先交付；require_delivery核验真实模型谱系、候选/包/PCI及唯一完整(shape,seed)和显式边界集合。registered/replay不计独立生成。普通时延可用complete-evaluation补，原project优化消费者仍须完整评测；旧配置文件、显式历史复现及旧prepared保持。recheck不确定时不自动发模型修复。349回归、旧上下文/原证据与六现场文件保持；源码只HCU维护，所有暂存保留、不push，P7/L40后置。协议、全部失败/成本、当前可编辑源码和后续见results/engineering/p2/generation_counterexample11/README.md及next-stage-plan.json。
 
 
 公开入口补正：八题新增model的裸start/prepare及项目generate(mode=model)无config时，现路由既有source_generation_contract.json；旧文件不改字节，旧prepared/显式旧config/replay/registered保持。日常有界命令为python -m agent.generation run --task reduce_sum_v1 --budget 3，--budget 1显式单次，未知结果不重发；prepare不请求模型。该调整仅用离线准备/分派、124旧上下文与8已有回执验证，不新增模型/设备试验；当前统计note按source/point_patch实际轨迹记录。
