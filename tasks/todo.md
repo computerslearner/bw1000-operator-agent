@@ -276,4 +276,4 @@ A首份源码3/6、累计请求1/2/3通过3/5/5，8调用；B首份源码2/6、�
 公开入口补正：八题新增model的裸start/prepare及项目generate(mode=model)无config时，现路由既有source_generation_contract.json；旧文件不改字节，旧prepared/显式旧config/replay/registered保持。日常有界命令为python -m agent.generation run --task reduce_sum_v1 --budget 3，--budget 1显式单次，未知结果不重发；prepare不请求模型。该调整仅用离线准备/分派、124旧上下文与8已有回执验证，不新增模型/设备试验；当前统计note按source/point_patch实际轨迹记录。
 
 
-- [ ] Freeze Appendix K prompts, 13 pairs, device and selection criterion; run all independent starts, inspect source/receipts, and archive the decision.
+- [x] Appendix K completed. 13 independent pairs, 43 physical requests and 19 verified source trajectories. Keep current default; explicit simple_v1 and EOF repair evidence in results/engineering/p2/generation_firstdraft12/README.md.
