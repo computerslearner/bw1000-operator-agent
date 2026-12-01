@@ -41,7 +41,11 @@ def add_feedback(feedback,state,previous):
  config_path=state.get('config',{}).get('path')
  targeted=None
  if config_path:
-  targeted=json.loads(Path(config_path).read_bytes())['model'].get('generation_feedback')
+  model=json.loads(Path(config_path).read_bytes())['model']
+  targeted=model.get('generation_feedback')
+  if targeted=='source_v2':
+   from agent.generation_source_diagnostics import rejected_module_feedback
+   rejected_module_feedback(feedback,state,raw,model)
  if targeted in ('targeted_v1','source_v2'):
   feedback['targeted_api_hints']=api_hints(feedback.get('prior_files',{}),'\n'.join(diagnostics)+'\n'+str(state.get('error','')))
   feedback['numeric_diagnostic_note']='first_violation is first actual tolerance failure; worst_position is maximum absolute error and may pass tolerance. Candidate intermediate values are unknown unless explicitly observed.'

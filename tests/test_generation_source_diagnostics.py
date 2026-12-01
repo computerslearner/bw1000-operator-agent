@@ -37,3 +37,46 @@ class SourceDiagnostics(unittest.TestCase):
         src = candidate("x=T.alloc_var('float32')\nx[0]=0")
         log = 'File "/candidate/generated.py", line 5\nTypeError: \'BufferLoad\' object does not support item assignment\nRuntimeError: unrelated'
         self.assertFalse(compiler_feedback({"generated.py": src}, log)["matches"])
+
+    def test_parallel_context_manager_and_outside_tile(self):
+        src = candidate("with T.Parallel(8) as i:\n    T.clear(a)\nT.fill(b, 0)")
+        self.assertEqual([(r["origin_line"], r["line"]) for r in inspect_source("f.py", src)], [(4, 5)])
+
+    def test_ellipsis_in_annotation_and_executable_body(self):
+        from agent.source_preflight import validate_sources
+        def validate(src):
+            return validate_sources({"kernel.py":src.encode()}, "kernel.py")
+        src = "def build(*dims: tuple[int, ...], block=8, threads=8) -> Callable[..., Any]:\n    return kernel\n"
+        self.assertEqual(validate(src)["status"], "passed")
+        for replacement in ("...", "return ...", "return f(...)", "return kernel[...]"):
+            with self.subTest(body=replacement), self.assertRaisesRegex(ValueError, "omitted"):
+                validate(src.replace("return kernel", replacement))
+
+    def test_rejected_source_retained_only_for_complete_whole_module(self):
+        import hashlib
+        from agent.generation_source_diagnostics import rejected_module_feedback
+        src="def build(*axes, block=1, threads=1):\n    return f\n"
+        raw={"choices":[{"finish_reason":"stop","message":{"content":src}}]}
+        opts={"generation_policy":"contract_source_v6"}
+        state={"stage":"generate","attempts":[{"kind":"source"}],"error":"registration error"}
+        feedback={}
+        rejected_module_feedback(feedback,state,raw,opts)
+        self.assertEqual(feedback["rejected_module"]["sha256"],hashlib.sha256(src.encode()).hexdigest())
+        self.assertEqual(feedback["rejected_module"]["source"],src)
+        for kind,finish in (("point_patch","stop"),("source","length")):
+            state["attempts"]=[{"kind":kind}]
+            raw["choices"][0]["finish_reason"]=finish
+            feedback={}
+            rejected_module_feedback(feedback,state,raw,opts)
+            self.assertEqual(feedback,{})
+
+    def test_source_admission_standard_host_annotations_and_compile_cache(self):
+        from agent.generation_contract import source_bundle
+        src = ("from __future__ import annotations\nfrom typing import Any, Callable, Tuple\n"
+               "import functools as ft\n@ft.lru_cache(maxsize=None)\n"
+               "def build(*axes: int, block=1, threads=1) -> Callable[..., Any]:\n    return kernel\n")
+        self.assertEqual(source_bundle(src)["files"][0]["content"],src)
+        for text in (src.replace("lru_cache","partial"), src.replace("Tuple","get_type_hints"),
+                     src.replace("import functools as ft","from another_project import kernel")):
+            with self.subTest(source=text), self.assertRaises(ValueError):
+                source_bundle(text)

@@ -5,6 +5,22 @@ from pathlib import PurePosixPath
 from optimization.candidates import source_name, validate_entry
 
 
+def has_implementation_ellipsis(tree):
+    annotations = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.arg, ast.AnnAssign)) and node.annotation is not None:
+            annotations.append(node.annotation)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.returns is not None:
+            annotations.append(node.returns)
+    type_arguments = set()
+    for annotation in annotations:
+        for item in ast.walk(annotation):
+            if isinstance(item, ast.Subscript) and isinstance(item.slice, ast.Tuple):
+                type_arguments.update(item.slice.elts)
+    return any(isinstance(n, ast.Constant) and n.value is Ellipsis and n not in type_arguments
+               for n in ast.walk(tree))
+
+
 def validate_sources(files, entry, shape_arity=None):
     validate_entry(entry, files)
     trees={}
@@ -35,7 +51,7 @@ def validate_sources(files, entry, shape_arity=None):
                 return find_build(str(module))
         raise ValueError("entry must define or relatively import build")
     build=find_build(entry)
-    if any(isinstance(n,ast.Constant) and n.value is Ellipsis for t in trees.values() for n in ast.walk(t)):
+    if any(has_implementation_ellipsis(tree) for tree in trees.values()):
         raise ValueError("source contains an omitted implementation")
     body=[n for n in build.body if not (isinstance(n,ast.Expr) and isinstance(n.value,ast.Constant)
                                         and isinstance(n.value.value,str))]

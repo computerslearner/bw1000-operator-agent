@@ -19,6 +19,33 @@ def source_text(content,transport=None):
  receipt={'transport':transport or 'raw_v6','envelope':'one_whole_python_fence' if prefix else 'raw','raw_sha256':hashlib.sha256(content.encode()).hexdigest(),'source_sha256':hashlib.sha256(body.encode()).hexdigest(),'excluded_prefix':prefix,'excluded_suffix':suffix,'excluded_protocol_bytes':len(prefix.encode())+len(suffix.encode()),'source_bytes_added':0}
  return body,receipt
 
+MODULES = {"torch", "tilelang", "tilelang.language", "tvm", "tvm.target", "tvm.tir", "math"}
+HOST_IMPORTS = {"typing": {"Any", "Callable", "Tuple"}, "__future__": {"annotations"}, "functools": {"lru_cache"}}
+
+
+def check_source_imports(tree):
+    cache_aliases = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            allowed = all(a.name in MODULES or a.name == "functools" for a in node.names)
+            cache_aliases.update(a.asname or a.name for a in node.names if a.name == "functools")
+        elif isinstance(node, ast.ImportFrom):
+            symbols = {a.name for a in node.names}
+            allowed = (not node.level and "*" not in symbols and
+                       (node.module in MODULES or symbols <= HOST_IMPORTS.get(node.module, set())))
+        else:
+            continue
+        if not allowed:
+            raise ValueError(f"unapproved import on line {node.lineno}: {ast.unparse(node)}. "
+                             f"Allowed modules: {sorted(MODULES)}; supported host symbols: {HOST_IMPORTS}.")
+    if cache_aliases:
+        allowed_uses = {n.value for n in ast.walk(tree)
+                        if isinstance(n, ast.Attribute) and n.attr == "lru_cache"}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Name) and n.id in cache_aliases and n not in allowed_uses:
+                raise ValueError(f"only functools.lru_cache is supported on line {n.lineno}")
+
+
 def source_bundle(content,*,transport=None):
  if not isinstance(content,str) or not content or len(content.encode())>SOURCE_LIMIT:raise ValueError('missing or oversized complete source')
  content,_=source_text(content,transport)
@@ -26,10 +53,8 @@ def source_bundle(content,*,transport=None):
  tree=ast.parse(content);builds=[n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=='build']
  if len(builds)!=1 or not isinstance(builds[0],ast.FunctionDef):raise ValueError('source needs exactly one synchronous build')
  validate_sources({'generated.py':content.encode()},'generated.py')
+ check_source_imports(tree)
  for node in ast.walk(tree):
-  if isinstance(node,(ast.Import,ast.ImportFrom)):
-   modules=[x.name for x in node.names] if isinstance(node,ast.Import) else [node.module or '']
-   if any(x.name=='*' for x in node.names) or getattr(node,'level',0) or any(x not in {'torch','tilelang','tilelang.language','tvm','tvm.target','tvm.tir','math'} for x in modules):raise ValueError('unapproved import; no project/target implementation')
   if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in {'eval','exec','__import__','open'}:raise ValueError('dynamic source/answer lookup is forbidden')
  aliases={}
  for node in ast.walk(tree):

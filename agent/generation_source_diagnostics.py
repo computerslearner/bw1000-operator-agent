@@ -73,6 +73,10 @@ def inspect_source(name, source):
                     if (field == "body" and isinstance(stmt, ast.For) and isinstance(stmt.iter, ast.Call)
                             and api_name(stmt.iter.func) == "Parallel"):
                         scope = stmt
+                    if (field == "body" and isinstance(stmt, ast.With)
+                            and any(isinstance(item.context_expr, ast.Call)
+                                    and api_name(item.context_expr.func) == "Parallel" for item in stmt.items)):
+                        scope = stmt
                     suite(body, scope)
             # Track only unambiguous allocations and writes in the same statement list.
             for node in ast.walk(stmt):
@@ -114,3 +118,27 @@ def compiler_feedback(files, log):
                 matches.append({**row, "basis": "lowered_op_and_lexical_scope",
                                 "hint": "Inspect the tile call and its enclosing parallel loop. The lowering did not identify a unique source line."})
     return {"compiler_error": last[:650], "candidate_frames": frames[:6], "matches": matches[:8]}
+
+
+def rejected_module_feedback(feedback, state, raw, model):
+    """Return the model's own rejected bytes as feedback only. They cannot become a patch parent."""
+    if (state.get("stage") != "generate" or not state.get("attempts")
+            or state["attempts"][-1].get("kind") != "source"
+            or model.get("generation_policy") != "contract_source_v6"):
+        return
+    choices = raw.get("choices") or []
+    if not choices or choices[0].get("finish_reason") != "stop":
+        return
+    from agent.generation_contract import source_text
+    text = (choices[0].get("message") or {}).get("content")
+    try:
+        source, transport = source_text(text, model.get("generation_transport"))
+        tree = ast.parse(source)
+    except (ValueError, SyntaxError):
+        return
+    if not any(isinstance(n, ast.FunctionDef) and n.name == "build" for n in tree.body):
+        return
+    feedback["rejected_module"] = {
+        "source": source, "sha256": transport["source_sha256"],
+        "reason": state.get("error"), "registered": False,
+    }
