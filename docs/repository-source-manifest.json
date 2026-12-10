@@ -2293,6 +2293,33 @@
     "original_linux_errors": 5,
     "fixed_linux_tests": 518,
     "fixed_linux_errors": 0,
-    "verification": "Fixed test content loaded in memory over unchanged Linux server production source; clean Git archive verification follows."
+    "verification": "Fixed test content loaded in memory over unchanged Linux server source; 518/518 passed. Arbitrary-directory Git archive test has separately recorded frozen-path limitations."
+  },
+  "repository_validation": {
+    "tracked_files": 1992,
+    "maintained_links_checked": 23,
+    "learning_original_files_checked": 221,
+    "learning_content_changes": [
+      ".gitattributes (configuration only)"
+    ],
+    "deployed_source_files_verified_unchanged": 450,
+    "original_history_credential_findings": 0,
+    "candidate_credential_findings": 0,
+    "fixed_deployment_tests": {
+      "tests": 518,
+      "errors": 0,
+      "gpu_experiments": false,
+      "model_experiments": false
+    },
+    "independent_archive_tests": {
+      "commit": "a701a0b61b59a5bd6e654c6d764ca9abc2696676",
+      "tests": 518,
+      "errors": 17,
+      "limitations": [
+        "Frozen projection config absolute paths and derived receipt hashes bind the original deployment.",
+        "Create the ignored temp directory before tests that use ROOT/temp."
+      ]
+    },
+    "checkpoint_tag": "bootstrap/github-2026-12-10"
   }
 }
