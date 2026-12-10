@@ -2254,7 +2254,10 @@
   "intentional_bootstrap_changes": [
     "README.md",
     ".gitignore",
-    ".gitattributes"
+    ".gitattributes",
+    "tasks/plan.md",
+    "tasks/todo.md",
+    "tests/test_engineering_context.py"
   ],
   "excluded_runtime_dependencies": [
     "third_party/",
@@ -2278,5 +2281,18 @@
       "size": 10954,
       "reason": "Required by tests/test_v6_evaluation.py; retained in original location without changing production imports."
     }
-  ]
+  ],
+  "learning_configuration_adjustment": {
+    "path": "学习/算子优化与Agent实训/.gitattributes",
+    "reason": "Preserve imported CRLF/LF bytes; original setting retained in archive/learning-before-github. Exercise and record content unchanged."
+  },
+  "test_setup_fix": {
+    "path": "tests/test_engineering_context.py",
+    "reason": "Patch runner.contract.ROOT together with runner.engineering.ROOT for isolated temporary task fixtures. Production code and all test assertions unchanged.",
+    "original_linux_tests": 518,
+    "original_linux_errors": 5,
+    "fixed_linux_tests": 518,
+    "fixed_linux_errors": 0,
+    "verification": "Fixed test content loaded in memory over unchanged Linux server production source; clean Git archive verification follows."
+  }
 }

@@ -21,6 +21,7 @@ class EngineeringContextTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.addCleanup(patch.stopall)
         patch.object(engineering, "ROOT", self.root).start()
+        patch("runner.contract.ROOT", self.root).start()
         directory = self.root / "tasks/example"
         directory.mkdir(parents=True)
         self.task = SimpleNamespace(key="example", dimensions=("M", "N"), directory=directory)
