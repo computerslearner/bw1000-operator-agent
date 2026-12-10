@@ -6,12 +6,13 @@ import re
 import subprocess
 from pathlib import Path
 
+from optimization.jobs import publish_report
 from optimization.candidates import CandidateStore
 from optimization.isolation import IMAGE, ENTRYPOINT, container_base
 from runner.contract import ROOT, evaluation_task
 from runner.environment import pci_load_window
-from runner.device_package import PACKAGES, checked_graph
-from runner.observation import digest, evaluation_report, observation_task
+from runner.device_package import PACKAGES, checked_graph, prepared_launch_binding
+from runner.observation import digest, evidence_path, evaluation_report, observation_task
 from runner.process import run_command, save
 
 BOOT = ENTRYPOINT.split("exec python")[0] + 'export TILELANG_DISABLE_CACHE=1\nexec python "$@"'
@@ -29,6 +30,9 @@ def run_container(work, command, arguments, seconds, slot):
         if cid.is_file():
             ident = cid.read_text().strip()
             if re.fullmatch("[0-9a-f]{64}",ident):
+                state = subprocess.run(["docker","inspect","--format","{{json .State}}",ident],capture_output=True,text=True,timeout=20)
+                if state.returncode == 0:
+                    save(work/"container-state.json",json.loads(state.stdout))
                 subprocess.run(["docker","rm","-f",ident],capture_output=True,timeout=20)
     if process["status"] != "passed" or process["returncode"] != 0:
         raise RuntimeError(f"container {process['status']}, exit {process['returncode']}: {log}")
@@ -37,6 +41,7 @@ def run_container(work, command, arguments, seconds, slot):
 def container(work, *, memory="2g"):
     work.mkdir(parents=True,exist_ok=True)
     command,bind = container_base(work, memory=memory)
+    command[:] = [argument for argument in command if argument != "--rm"]
     for name in RUNTIME:
         bind(ROOT/name,ROOT/name)
     return command,bind
@@ -55,7 +60,7 @@ def input_geometry(task, inputs_record):
         key = "x".join(map(str,dims))
         if key in cases:
             continue
-        source = Path(row["file"]).resolve()
+        source = evidence_path(row["file"]).resolve()
         if not source.is_relative_to(ROOT/"results/inputs") or digest(source) != row["file_sha256"]:
             raise ValueError("input geometry must come from the bound development dataset")
         data = torch.load(source,map_location="cpu",weights_only=True)
@@ -80,7 +85,7 @@ def package_key(candidate, plan, cases, runtime):
     return hashlib.sha256(json.dumps(binding, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def compile_package(work, candidate, baseline, seconds, slot, *, cases=None, cache_root=None):
+def compile_package(work, candidate, baseline, seconds, slot, *, cases=None, cache_root=None, trace_shapes=False):
     from runner.weekly import current_toolchain
     import torch
     signature = digest(Path(__file__).with_name("device_export.py"))
@@ -106,7 +111,8 @@ def compile_package(work, candidate, baseline, seconds, slot, *, cases=None, cac
     save(request,{"entry":candidate.manifest["entry"],"plan":baseline["plan"],"cases":list(cases.values())})
     bind(request,"/request.json")
     bind(candidate.directory/"source","/candidate")
-    log = run_container(work,command,["-m","optimization.device_export","/request.json"],seconds,slot)
+    module = "optimization.compile_progress" if trace_shapes else "optimization.device_export"
+    log = run_container(work,command,["-m",module,"/request.json"],seconds,slot)
     lines = [line.partition(b"=")[2] for line in log.read_bytes().splitlines() if line.startswith(b"HCU_DEVICE_PACKAGE=")]
     if len(lines) != 1:
         raise ValueError("compiler did not return exactly one device package")
@@ -124,10 +130,44 @@ def compile_package(work, candidate, baseline, seconds, slot, *, cases=None, cac
     receipt.write_text(digest(dest))
     return dest
 
-def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=None):
+def verify_prepared_execution(kind, report, packages):
+    if kind == "evaluations":
+        rows = report["compile"]["shapes"]
+    elif kind == "comparisons":
+        rows = [r for group in report["compile"]["configurations"] for r in group["shapes"]]
+    else:
+        rows = report["worker"]["compile"]
+    if not rows:
+        raise ValueError("missing executed launch records")
+    expected = {}
+    for path in packages:
+        cases = json.loads(path.read_bytes())["cases"]
+        package_sha = digest(path)
+        for key, case in cases.items():
+            graph = case["graph"]
+            fast = len(graph["calls"]) == 1 and not graph["workspace"]
+            expected[package_sha, key] = "prepared" if fast else "ctypes"
+    for row in rows:
+        shape = row["shape"]
+        key = "x".join(map(str, shape)) if isinstance(shape, list) else str(shape)
+        if row.get("launch_backend") != expected[row["device_package_sha256"], key]:
+            raise ValueError("observed launch backend differs from the bound scoring mode")
+
+
+def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=None,launch_binding=None):
     kind = {"runner.evaluate":"evaluations","runner.compare":"comparisons","runner.profile":"profiles"}[module]
-    scorer_memory = "4g"
+    scorer_memory = baseline.get("scorer_memory", "4g")
     command,bind = container(work, memory=scorer_memory)
+    inherited = baseline.get("launch_binding")
+    if launch_binding is None:
+        launch_binding = inherited
+    elif module != "runner.evaluate" or (inherited is not None and inherited != launch_binding):
+        raise ValueError("select a new launcher on a fresh baseline evaluation")
+    if launch_binding is not None:
+        if launch_binding != prepared_launch_binding():
+            raise ValueError("installed launcher differs from the bound scoring backend")
+        command.extend(["--env","HLK_PREPARED_LAUNCH_BINDING="+json.dumps(launch_binding)])
+
     if cpu_affinity is not None:
         import os
         if (not isinstance(cpu_affinity,list) or not cpu_affinity
@@ -136,6 +176,11 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
         command.extend(["--cpuset-cpus",",".join(map(str,sorted(set(cpu_affinity))))])
     for name in ("agent","schemas","tasks/task_catalog.json","tasks/"+baseline["task_key"]):
         bind(ROOT/name,ROOT/name)
+    if baseline.get("engineering_context") is not None:
+        from runner.engineering import dependencies
+        from runner.task_registry import get_task_adapter
+        for path in dependencies(get_task_adapter(baseline["task_key"]).task, baseline["engineering_context"]):
+            bind(path, path)
     for pkg in set(packages):
         bind(pkg,PACKAGES/pkg.name)
         candidate = CandidateStore().load(pkg.stem)
@@ -144,7 +189,7 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
     spec = ROOT/policy["spec_path"]
     if not spec.is_relative_to(ROOT/"tasks"):
         bind(spec,spec)
-    dataset = Path(baseline["inputs"]["manifest"]).resolve().parent
+    dataset = evidence_path(baseline["inputs"]["manifest"]).resolve().parent
     if dataset.parent != ROOT/"results/inputs":
         raise ValueError("unexpected development dataset")
     bind(dataset,dataset)
@@ -153,6 +198,8 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
             path,_,_ = evaluation_report(args[args.index(flag)+1])
             if flag == "--candidate-report" and "--baseline-report" in args and str(path) == args[args.index("--baseline-report")+1]:
                 continue
+            if json.loads(path.read_bytes()).get("launch_binding") != launch_binding:
+                raise ValueError("evaluation and scoring launcher differ")
             bind(path.parent,path.parent)
     out = work/"published"
     out.mkdir(exist_ok=True)
@@ -173,6 +220,10 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
     data["host_load"] = {"before":before,"after":pci_load_window(baseline["device"]["pci_bus_id"])}
     data.update(execution_backend="isolated-device",device_packages={p.stem:digest(p) for p in packages},
                 timing_backend="HIP module launch via ctypes",scoring_image=IMAGE,scorer_memory=scorer_memory)
+    if launch_binding is not None:
+        if data["status"] in ("provisional_pass", "diagnostic_measured", "captured"):
+            verify_prepared_execution(kind, data, packages)
+        data.update(launch_binding=launch_binding, timing_backend=launch_binding["backend"])
     save(source/file,data)
-    source.rename(target)
+    publish_report(source,target)
     return target/file,data

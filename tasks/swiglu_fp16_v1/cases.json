@@ -1,0 +1,66 @@
+{
+  "spec_version": "extension-dev-v1",
+  "task_id": "SwiGLU-FP16",
+  "numeric_profile": "SwiGLU-FP16-v1",
+  "split": "dev",
+  "seeds": [
+    2026,
+    2027
+  ],
+  "shapes": [
+    {
+      "shape_id": "G01",
+      "T": 1,
+      "I": 128
+    },
+    {
+      "shape_id": "G02",
+      "T": 7,
+      "I": 257
+    },
+    {
+      "shape_id": "G03",
+      "T": 32,
+      "I": 1024
+    },
+    {
+      "shape_id": "G04",
+      "T": 129,
+      "I": 4097
+    }
+  ],
+  "specials": [
+    {
+      "shape_id": "G01",
+      "T": 1,
+      "I": 128,
+      "seed": null,
+      "pattern": "zeros",
+      "case_id": "G01-zeros"
+    },
+    {
+      "shape_id": "G02",
+      "T": 7,
+      "I": 257,
+      "seed": null,
+      "pattern": "tail_probe",
+      "case_id": "G02-tail_probe"
+    },
+    {
+      "shape_id": "G03",
+      "T": 32,
+      "I": 1024,
+      "seed": null,
+      "pattern": "extremes",
+      "case_id": "G03-extremes"
+    }
+  ],
+  "lifecycle": {
+    "shape_id": "G01",
+    "T": 1,
+    "I": 128,
+    "seed": 2026,
+    "pattern": "uniform",
+    "case_id": "G01-uniform-s2026"
+  }
+}

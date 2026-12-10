@@ -1,0 +1,63 @@
+{
+  "run_started_utc": "2026-11-18T04:32:08.110934+00:00",
+  "collection_scope": "Post-run read-only metadata from same personal environment; GPU workload not rerun",
+  "gpu": {
+    "command": [
+      "nvidia-smi",
+      "--id=GPU-d2a5ea32-fbb5-3410-2b90-3784e818150a",
+      "--query-gpu=name,uuid,driver_version,memory.total",
+      "--format=csv,noheader"
+    ],
+    "stdout": "NVIDIA GeForce RTX 5090, GPU-d2a5ea32-fbb5-3410-2b90-3784e818150a, 575.57.08, 32607 MiB"
+  },
+  "nvcc": {
+    "command": [
+      "/usr/local/cuda-12.9/bin/nvcc",
+      "--version"
+    ],
+    "stdout": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Apr__9_19:24:57_PDT_2025\nCuda compilation tools, release 12.9, V12.9.41\nBuild cuda_12.9.r12.9/compiler.35813241_0"
+  },
+  "host_compiler": {
+    "command": [
+      "c++",
+      "--version"
+    ],
+    "stdout": "c++ (Ubuntu 9.4.0-1ubuntu1~20.04.2) 9.4.0\nCopyright (C) 2019 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE."
+  },
+  "python": {
+    "executable": "/disk2/hanlingkang/environment/.venv/bin/python",
+    "version": "3.11.14 (main, Oct 14 2025, 21:26:53) [Clang 20.1.4 ]"
+  },
+  "torch": "2.9.1+cu128",
+  "torch_cuda_runtime": "12.8",
+  "cuda_home": "/usr/local/cuda-12.9",
+  "cuda_visible_devices": "GPU-d2a5ea32-fbb5-3410-2b90-3784e818150a",
+  "torch_cuda_arch_list": "12.0",
+  "max_jobs": "2",
+  "compile_load_arguments": {
+    "extra_cuda_cflags": [
+      "-O2",
+      "-lineinfo"
+    ],
+    "verbose": false
+  },
+  "actual_build_file": "build.ninja",
+  "build_sha256": "bd00b125432828a2fcfc5e269a0ea08a98d14d0cfef921a1a1d9a64e92421470",
+  "source_sha256": "c4df01443c26f5ac67abb4024f23726d6b05f425dd5dff31e11e61d6eab5e712",
+  "benchmark_sha256": "1cfa85abec22c14416c2e637c02d9dc269877983e937822483856442b9d7a79f",
+  "measurement_settings": {
+    "block": 256,
+    "sizes": [
+      1024,
+      65536,
+      1048576
+    ],
+    "warmup": 10,
+    "repeats": 50,
+    "groups": 5,
+    "seed": 17,
+    "timing_source": "torch.cuda.Event only",
+    "timing_scope": "single-call Event interval on current stream; normal output allocation; no CUDA Graph"
+  },
+  "shared_server": true
+}

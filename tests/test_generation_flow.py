@@ -157,3 +157,35 @@ class GenerationFlowTests(unittest.TestCase):
         self.assertEqual(seen[0]["response_diagnostic"]["finish_reason"],"length")
         self.assertEqual(seen[0]["response_diagnostic"]["final_text_tail"],"unfinished discussion")
         self.assertIn("without discussion",seen[0]["instruction"])
+
+    def test_contract_truncation_keeps_budget_feedback_without_replaying_discussion(self):
+        state = generation.prepare("residual_rmsnorm_v1", config_path=generation.CONTRACT_CONFIG)
+        cfg = generation.read(generation.CONTRACT_CONFIG)["model"]
+        text = "Potential issue: repeated discussion. " * 60
+        response = json.dumps({"model": cfg["name"], "choices": [
+            {"finish_reason": "length", "message": {"content": text}}],
+            "usage": {"total_tokens": 18000, "completion_tokens": 16384}}).encode()
+        with patch("agent.model_backends.ChatCompletionsBackend.dispatch", return_value=response):
+            with self.assertRaises(ValueError):
+                generation.resume(state["id"])
+        with patch.object(generation_flow, "execute"):
+            generation.repair(state["id"])
+        run = generation.RUNS / state["id"]
+        feedback = generation.read(run / "repair-1/prompt.json")["previous_result"]
+        diagnostic = feedback["response_diagnostic"]
+        self.assertEqual(diagnostic["finish_reason"], "length")
+        self.assertEqual(diagnostic["final_text_chars"], len(text))
+        self.assertNotIn("final_text_tail", diagnostic)
+        self.assertEqual(diagnostic["usage"]["completion_tokens"], 16384)
+        self.assertIn("exhausted its output budget", feedback["instruction"])
+        self.assertEqual((run / "response.json").read_bytes(), response)
+
+    def test_evaluator_binding_error_does_not_spend_a_model_repair(self):
+        with patch.object(Advisor, "propose", side_effect=self.model) as model, patch.object(
+                generation, "evaluate",
+                side_effect=generation.EvaluationBindingError("evaluation inputs differ")):
+            result = generation.run_bounded("add_relu_fp16_v1", config_path=generation.CONFIG)
+        self.assertEqual(result["status"], "validation_unknown")
+        self.assertEqual(result["model_calls"], 1)
+        self.assertEqual(model.call_count, 1)
+        self.assertTrue(result["candidate"])

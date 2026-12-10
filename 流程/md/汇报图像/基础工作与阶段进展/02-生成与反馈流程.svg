@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="840" viewBox="0 0 1600 840">
+    <defs>
+      <linearGradient id="orb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F9698"/><stop offset="1" stop-color="#425A9C"/></linearGradient>
+      <linearGradient id="wash"><stop stop-color="#E3F3F2"/><stop offset="1" stop-color="#F0EDF8"/></linearGradient>
+      <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="8" stdDeviation="13" flood-color="#244B62" flood-opacity=".09"/></filter>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 1 1 L 8 5 L 1 9" fill="none" stroke="#879CAF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+      <marker id="return" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 1 1 L 8 5 L 1 9" fill="none" stroke="#7364AD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    </defs>
+    <rect width="1600" height="840" rx="25" fill="#F9FBFD"/>
+    <g font-family="Microsoft YaHei, SimHei, sans-serif">
+<text x="65" y="70" font-size="37" fill="#173047" font-weight="700" text-anchor="start">从任务契约，到 BW1000 上可运行的源码</text>
+<text x="65" y="112" font-size="22" fill="#62758A" font-weight="400" text-anchor="start">大模型负责提出实现；我搭建的工具链负责编译、验证、记录与反馈</text>
+<path d="M 175 309 C 335 236 399 236 565 309 S 800 382 965 309 S 1200 236 1375 309" fill="none" stroke="url(#wash)" stroke-width="112" stroke-linecap="round"/>
+<path d="M 278 295 C 328 275 402 275 452 295" fill="none" stroke="#879CAF" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M 677 321 C 727 301 805 301 855 321" fill="none" stroke="#879CAF" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M 1074 295 C 1124 275 1209 275 1259 295" fill="none" stroke="#879CAF" stroke-width="2.5" marker-end="url(#arrow)"/>
+<g transform="translate(107,226)">
+<path d="M 17 0 H 97 L 136 39 V 154 Q 136 166 123 166 H 16 Q 0 166 0 150 V 17 Q 0 0 17 0 Z" fill="#FFFFFF" stroke="#68859B" stroke-width="3" filter="url(#shadow)"/>
+<path d="M 96 1 V 27 Q 96 40 110 40 H 135" fill="#E8F0F6" stroke="#68859B" stroke-width="3"/>
+<circle cx="30" cy="62" r="5" fill="#0C8B8D"/><path d="M 47 62 H 107 M 28 87 H 107 M 28 112 H 88 M 28 137 H 103" stroke="#92ACBE" stroke-width="5" stroke-linecap="round"/>
+</g>
+<g transform="translate(565,309)">
+<circle r="97" fill="#E1EEEE"/><circle r="75" fill="url(#orb)" filter="url(#shadow)"/>
+<ellipse rx="46" ry="72" transform="rotate(35)" fill="none" stroke="#C9EBEC" stroke-width="1.5" opacity=".6"/>
+<ellipse rx="46" ry="72" transform="rotate(-35)" fill="none" stroke="#C9EBEC" stroke-width="1.5" opacity=".6"/>
+<path d="M 0 -46 Q 10 -10 44 0 Q 10 10 0 46 Q -10 10 -44 0 Q -10 -10 0 -46 Z" fill="#F3FFFF"/>
+<circle cx="46" cy="-51" r="8" fill="#D2E7B8"/></g>
+<g transform="translate(897,226)">
+<path d="M 17 0 H 97 L 136 39 V 154 Q 136 166 123 166 H 16 Q 0 166 0 150 V 17 Q 0 0 17 0 Z" fill="#FFFFFF" stroke="#68859B" stroke-width="3" filter="url(#shadow)"/>
+<path d="M 96 1 V 27 Q 96 40 110 40 H 135" fill="#E8F0F6" stroke="#68859B" stroke-width="3"/>
+<path d="M 48 68 L 29 85 L 48 102 M 88 68 L 107 85 L 88 102 M 77 61 L 62 111" fill="none" stroke="#087F83" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 28 134 H 107" stroke="#D6E8E9" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g transform="translate(1375,309)">
+<circle r="108" fill="#E5EFF8"/>
+<rect x="-68" y="-68" width="136" height="136" rx="22" fill="#FFFFFF" stroke="#466684" stroke-width="3" filter="url(#shadow)"/>
+<rect x="-44" y="-44" width="88" height="88" rx="12" fill="#E4F3F2"/>
+<path d="M -46 -68 V -84 M -46 68 V 84 M -68 -46 H -84 M 68 -46 H 84" stroke="#466684" stroke-width="4" stroke-linecap="round"/>
+<path d="M -23 -68 V -84 M -23 68 V 84 M -68 -23 H -84 M 68 -23 H 84" stroke="#466684" stroke-width="4" stroke-linecap="round"/>
+<path d="M 0 -68 V -84 M 0 68 V 84 M -68 0 H -84 M 68 0 H 84" stroke="#466684" stroke-width="4" stroke-linecap="round"/>
+<path d="M 23 -68 V -84 M 23 68 V 84 M -68 23 H -84 M 68 23 H 84" stroke="#466684" stroke-width="4" stroke-linecap="round"/>
+<path d="M 46 -68 V -84 M 46 68 V 84 M -68 46 H -84 M 68 46 H 84" stroke="#466684" stroke-width="4" stroke-linecap="round"/>
+<rect x="-26" y="-26" width="10" height="10" rx="2" fill="#168689"/>
+<rect x="-26" y="-5" width="10" height="10" rx="2" fill="#168689"/>
+<rect x="-26" y="16" width="10" height="10" rx="2" fill="#168689"/>
+<rect x="-5" y="-26" width="10" height="10" rx="2" fill="#168689"/>
+<rect x="-5" y="-5" width="10" height="10" rx="2" fill="#168689"/>
+<rect x="-5" y="16" width="10" height="10" rx="2" fill="#168689"/>
+<rect x="16" y="-26" width="10" height="10" rx="2" fill="#168689"/>
+<rect x="16" y="-5" width="10" height="10" rx="2" fill="#168689"/>
+<rect x="16" y="16" width="10" height="10" rx="2" fill="#168689"/>
+</g>
+<text x="175" y="472" font-size="28" fill="#173047" font-weight="700" text-anchor="middle">01  任务契约</text>
+<text x="175" y="516" font-size="21" fill="#62758A" font-weight="400" text-anchor="middle">公式 · 形状 · 精度 · 容差</text>
+<text x="565" y="472" font-size="28" fill="#173047" font-weight="700" text-anchor="middle">02  千问 Qwen3.8</text>
+<text x="565" y="516" font-size="21" fill="#62758A" font-weight="400" text-anchor="middle">生成 Agent / 优化 Agent</text>
+<text x="965" y="472" font-size="28" fill="#173047" font-weight="700" text-anchor="middle">03  可编辑源码</text>
+<text x="965" y="516" font-size="21" fill="#62758A" font-weight="400" text-anchor="middle">保存模型原文与候选版本</text>
+<text x="1375" y="472" font-size="28" fill="#173047" font-weight="700" text-anchor="middle">04  实机验证</text>
+<text x="1375" y="516" font-size="21" fill="#62758A" font-weight="400" text-anchor="middle">编译 · 数值检查 · 运行</text>
+<path d="M 1375 555 C 1375 655 1200 670 1030 670 H 760 Q 565 670 565 561" fill="none" stroke="#EAE6F5" stroke-width="32" stroke-linecap="round"/>
+<path d="M 1375 555 C 1375 655 1200 670 1030 670 H 760 Q 565 670 565 561" fill="none" stroke="#8174B5" stroke-width="2.6" marker-end="url(#return)"/>
+<rect x="765" y="626" width="450" height="86" rx="43" fill="#F9FBFD"/>
+<text x="990" y="658" font-size="27" fill="#7364AD" font-weight="700" text-anchor="middle">将真实反馈交回模型</text>
+<text x="990" y="698" font-size="22" fill="#62758A" font-weight="400" text-anchor="middle">错误定位 · 数值偏差 · 运行耗时</text>
+<circle cx="176" cy="650" r="30" fill="#DFF1EC"/>
+<path d="M 161 650 L 172 661 L 193 639" fill="none" stroke="#087F83" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="225" y="645" font-size="27" fill="#173047" font-weight="700" text-anchor="start">通过后保留</text>
+<text x="225" y="683" font-size="21" fill="#62758A" font-weight="400" text-anchor="start">源码、验证回执和运行记录</text>
+<path d="M 65 757 H 1535" stroke="#E2E9F0"/>
+<text x="65" y="799" font-size="23" fill="#62758A" font-weight="400" text-anchor="start">修复后重新验对；优化候选还需比较正常调用。失败或退化时保留原版本。</text>
+</g></svg>

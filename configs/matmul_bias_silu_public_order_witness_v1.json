@@ -1,0 +1,43 @@
+{
+  "task": "matmul_bias_silu_v1",
+  "pci": "0000:9e:00.0",
+  "probes": {
+    "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/public-projection/geometry/checked-repair/independent-widths/calibration/fresh-abi/order-witness/order-probes.json",
+    "sha256": "7ec8b8dbfd3ceae4b8ed395dad48314a1bfc54027e0a0ab37e12f8ec29c36fa9"
+  },
+  "rows": [
+    {
+      "shape": [
+        6,
+        3072,
+        18432
+      ],
+      "groups": 4,
+      "depth": 16,
+      "serial_matches_reference": false,
+      "cyclic_matches_reference": true
+    },
+    {
+      "shape": [
+        9,
+        4096,
+        16384
+      ],
+      "groups": 4,
+      "depth": 16,
+      "serial_matches_reference": false,
+      "cyclic_matches_reference": true
+    },
+    {
+      "shape": [
+        3,
+        3584,
+        17664
+      ],
+      "groups": 8,
+      "depth": 32,
+      "serial_matches_reference": false,
+      "cyclic_matches_reference": true
+    }
+  ]
+}

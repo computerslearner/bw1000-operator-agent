@@ -1,5 +1,15 @@
 # 完整工程任务清单
 
+## GitHub 仓库接入（2026-12-10）
+
+- [x] 明确毕设主线、配套学习及成果引用规则。
+- [x] 只读采集 BW1000 当前源码，逐文件核对本地重叠文件。
+- [x] 保留毕设与学习原始 Git 历史、未提交源码和学习工作文件。
+- [x] 建立根入口、工具交接、证据索引、导入清单和忽略规则。
+- [ ] 完成入库范围、凭据、链接、原始字节和 Linux 软件测试核验。
+- [ ] 创建私有 GitHub 仓库、推送并核验默认分支及历史标签。
+- [ ] 后续服务器接入：先比较现有工作树、部署依赖与 GitHub 版本，再独立验证切换；本次不在现有部署目录直接拉取。
+
 ## P0 当前冻结实验收口
 
 - [ ] 核对暂停断点和 740 份证据清单
@@ -277,3 +287,46 @@ A首份源码3/6、累计请求1/2/3通过3/5/5，8调用；B首份源码2/6、�
 
 
 - [x] Appendix K completed. 13 independent pairs, 43 physical requests and 19 verified source trajectories. Keep current default; explicit simple_v1 and EOF repair evidence in results/engineering/p2/generation_firstdraft12/README.md.
+
+
+## 八项算子优化技能（实施手册附录 L）
+
+- [x] L01 核实八题父版、技能正文及请求身份，冻结可重建起点。
+- [x] L02 按文献与本卡证据补技能条件和反证，检查 F0/F3 可见范围与恢复。
+- [x] L03 核实 Softmax 原八形状的父版与成熟基线、Profile 和同卡 A/A。
+- [x] L04 完成同模型、同预算的 Softmax 技能开关先导，保存两臂直接确认与成本。
+- [x] L05 先检验 OP08 强父，再逐题完成 OP02/04/05/01/06/07 的开发对照或登记未决原因。
+- [x] L06 在已验证案例上独立检验反馈等级与前置冻结的留出形状。
+- [x] L07 完成两融合 FFN 四路径同卡确认及可复查证据归档。
+
+阶段回执 softmax01：L02 的 Softmax 指引及实采 F3 双臂请求已验，另七题的情境补全仍待实施。两次父版自对照合格，开发收益门槛 3%。L04 四条轨迹已封存。11 次模型请求、5 份设备候选，关/开得到独立收益分别为 1/2 与 0/2。种子 29 关闭组取得 22.386× 和 22.535× 的同卡独立确认，开启组保留父版。修订后的 Softmax 指引已有离线验证；下一项先补共同修复反馈，在新种子下验证技能，再转 OP08 强父版。逐轮账本、资格与配对见 results/engineering/operator_skills/softmax01/L04/result.json，技能版本与回放见同目录 skill-revision.json。
+
+2026-12-02 开发验收完成。operators02 冻结八题公开技能、逐题反证和七次真实机制选择，4/7 在适用形状通过。softmax02 新种子共 18 条源码轨迹、54 请求、948499 tokens、2 份新源码通过独立复核。强父版保存指数的补丁在三个已测形状超过原生，弱父版补丁的八个形状均由原生领先。generalization02 留出九个形状并完成 FFN 四路径，双替换完整调用三轮约 1.037×。证据分别见 results/engineering/operator_skills/{operators02/summary.json,softmax02/result.json,generalization02/holdout-summary.json,generalization02/fragment-summary.json}。技能与共同修复反馈保留独立实验开关，两个种子未支持统一默认。357 项工程软件测试通过。
+
+2026-12-02 修复反馈第二版已接入源码 CLI、DAG、MCP。54 份旧请求复现，恢复 9 份归属字段受阻的补丁后，同卡 5 份通过全部 19 项且改变设备码，3 份编译失败、1 份数值失败。新种子单轮正确补丁 v1 0/2、v2 1/2，四次均选择从合格父版重写。详见 results/engineering/operator_skills/repair03/result.json。后续独立验证对失败子版直接编辑的能力及正确候选的配对性能。
+
+2026-12-02 正式根目录 /srv/shaowenjie-storage/hlk。隔离评分器的旧输入地址已修复，11 份清单 192 项文件校验、383 项软件回归和 Softmax 新基线 19/19 完成。repair05 七文件版本已核实。repair06 在 HCU7 实测两组配对种子，最终技能 1/2、旧版 0/2 得到正确并行候选。新候选 D05 相对已有并行约 1.35×，D06 约 0.90×，八形状汇总未过 3%。D05 的 hipprof 已解析。后续复核长行私有累加与共享内存写入代价。见 results/engineering/operator_skills/repair06/result.json 与 performance/shapes.csv。
+
+2026-12-02 Softmax 长行实验完成。D06 下指数和私有累加三轮为直接父版的 1.086–1.088×，D05 未过门。正式技能与模型入口已验证。单次新技能模型补丁 19/19，D06 为 1.079–1.082×，在该组 A/A 门槛内。原始与独立模型计时见 results/engineering/operator_skills/softmax03/result.json。
+
+2026-12-02 已建立 softmax04-confirmed-one-row。工程候选 80489db0 以 wave 归约和私有指数缓存替代串行合并，八形状相对上一轮并行父版 1.433–1.439×；相对原生 0.973–0.987×。小行数的完整调用仍约 12 µs。三次模型请求的来源、正确性、修复及独立计时见 results/engineering/operator_skills/softmax04/result.json。
+
+
+## K.7 生成模块独立部署验收
+- [x] 定位 OP07 非整除宽度编译错误，保存原源码与单因素回放
+- [x] 将公开长 K 分组遗漏接入日常首稿及预算内修复的可执行诊断
+- [x] 冻结四个新种子，逐项记录首稿和三次预算内交付、额外形状、生命周期与重建
+- [x] 核对其余七题既有四种子证据与当前版本受影响检查
+- [x] 完成部署摘要、复现入口、源码证据归档与模块验收
+
+
+## 算子优化模块独立部署验收
+
+- [x] 八题 16 个工程形状的父版、可编辑源码、数值契约与同卡参照逐项绑定
+- [x] 补充形状接入现有全契约评测、定向 Profile、源码修改与配对入口
+- [x] 真实多轮模型、失败及未知回复的停止、恢复与费用记录
+- [x] 同卡独立重放、发布候选选择及已知舍入反例的工程回归
+- [x] CLI 部署与逐题验收，证据入口 results/engineering/operator_skills/depth15/result.json
+- [ ] P7 正式冻结及封存验收
+- [ ] P8 L40、第三方交叉复现与论文交付
+- [ ] 指导对话协调两模块正式交接

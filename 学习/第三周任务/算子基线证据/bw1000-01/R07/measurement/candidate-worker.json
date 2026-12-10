@@ -1,0 +1,40 @@
+{
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:9e:00.0",
+    "assigned_pci_bus_id": "0000:9e:00.0",
+    "name": "BW1000_H"
+  },
+  "input_hash": "8a1913b018d1f217a5dd81ae87b05dbb7e73bb4a7bafc8d03719938d182a11eb",
+  "input_case": "R07-uniform-s2026",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "source_hash": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7",
+  "generated_hash": "9e5fc6373fb0e6490ce1a79c025bb4244d5d750ebb4b558667ec5c993797d099",
+  "correctness": {
+    "status": "provisional_pass",
+    "max_abs_error": 3.0517578125e-05,
+    "bad_element_count": 0,
+    "worst_index": 2,
+    "worst_position": [
+      2,
+      0
+    ],
+    "reference_at_worst": -114.61480712890625,
+    "candidate_at_worst": -114.61477661132812
+  },
+  "pid": 1016249,
+  "git": "4fb0a45989ec09ea0acb29bcc05562b3a645f78e",
+  "time_unix": 1796051479.40769,
+  "worker_sha256": "c9c361e8e2e60b1607bf1e585e79f01388f2e902ca8362bdac60260a3cb14a5c",
+  "range_label": "week3_OP02_R07_candidate",
+  "trace_control": "roctracer_start/stop with named range",
+  "diagnostic_window": {
+    "calls": 20,
+    "instrumented_wall_us": 346.233,
+    "normal_benchmark": false,
+    "meaning": "diagnostic window under profiler instrumentation, not a performance sample"
+  }
+}

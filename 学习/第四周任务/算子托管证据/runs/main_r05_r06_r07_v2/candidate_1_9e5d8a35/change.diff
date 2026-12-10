@@ -1,0 +1,23 @@
+--- a/reduce_sum_fp32.py
++++ b/reduce_sum_fp32.py
+@@ -13,15 +13,16 @@
+     @T.prim_func
+     def main(X: T.Tensor((m,n), "float32"), Y: T.Tensor((m,1), "float32")):
+         with T.Kernel(m, threads=threads) as row:
+-            partial = T.alloc_fragment((block,), "float32")
++            partial = T.alloc_fragment((4,), "float32")
+             total = T.alloc_fragment((1,), "float32")
+-            T.clear(partial)
++            T.clear(total)
+             for tile in T.serial(T.ceildiv(n,block)):
++                T.clear(partial)
+                 for lane in T.Parallel(block):
+                     column = tile*block+lane
+                     if column < n:
+-                        partial[lane] += X[row,column]
+-            T.reduce_sum(partial,total,dim=0)
++                        partial[lane//threads] += X[row,column]
++                T.reduce_sum(partial,total,dim=0,clear=False)
+             Y[row,0] = total[0]
+ 
+     arch=torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]

@@ -1,0 +1,39 @@
+{
+  "schema_version": "source-generation-v6-contract",
+  "purpose": "development",
+  "model": {
+    "base_url": "http://62.234.219.72:8003/v1",
+    "name": "Qwen3.8-Flash-Next",
+    "enable_thinking": true,
+    "max_tokens": 16384,
+    "temperature": 0.2,
+    "timeout_seconds": 900,
+    "generation_output": "python_module",
+    "source_output_tokens": 12288,
+    "generation_policy": "contract_source_v6",
+    "generation_check_only": true,
+    "thinking_token_budget": 4096,
+    "generation_feedback": "targeted_v1",
+    "generation_repair": "projection_checked_v3",
+    "generation_strategy": "direct",
+    "generation_transport": "whole_file_fence_v1",
+    "generation_validation_profile": "contract_boundaries_v2",
+    "generation_public_projection": {
+      "mode": "basic",
+      "sha256": "7ed1fb0e028ea10fd3246b911dd9a6a7e596ecbcf52d813f96e582b27cc9b567"
+    },
+    "generation_first_draft": {
+      "mode": "projection_checked_v1",
+      "geometry_sha256": "8bd27a63a4569e6a96f9aaff8e87369c91a2f212557811fa08b30f589f5bab40",
+      "eight_sha256": "1e9e0a3351579ba2a76c421969af3e76ae896e4e180e4a42b41528c64e0a8758"
+    }
+  },
+  "engineering_freeze": {
+    "path": "/srv/shaowenjie-storage/hlk/results/research/generation-engineering-v1/freeze.json",
+    "sha256": "b2a5af6fc566c945fc8df2f57c4513a9e44b9a380983b13a4164095233021816"
+  },
+  "joint_projection": {
+    "eight_sha256": "1e9e0a3351579ba2a76c421969af3e76ae896e4e180e4a42b41528c64e0a8758"
+  },
+  "geometry_sha256": "8bd27a63a4569e6a96f9aaff8e87369c91a2f212557811fa08b30f589f5bab40"
+}

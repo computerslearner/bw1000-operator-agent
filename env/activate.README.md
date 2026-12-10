@@ -7,7 +7,7 @@
 在服务器新终端执行：
 
 ```bash
-cd /home/ubuntu/hlk
+cd /srv/shaowenjie-storage/hlk
 source env/activate.sh
 ```
 
@@ -27,7 +27,7 @@ python -m pip check
 
 | 组件 | 实测版本／位置 |
 |---|---|
-| Python | 3.10.12；/home/ubuntu/hlk/.venv/bin/python |
+| Python | 3.10.12；/srv/shaowenjie-storage/hlk/.venv/bin/python |
 | 共享DTK | /opt/dtk → /opt/dtk-25.04.2；复用原安装 |
 | 编译器 | DCC 25.08.0-0、Clang 17.0.0 |
 | PyTorch发行包元数据 | 2.5.1+das.opt1.dtk25042 |
@@ -86,7 +86,7 @@ DLPack预编译扩展依赖NVIDIA库，改用源码按当前HIP PyTorch构建。
 
 ## 6. 文件位置与复现材料
 
-| 路径（均相对/home/ubuntu/hlk） | 用途 |
+| 路径（均相对/srv/shaowenjie-storage/hlk） | 用途 |
 |---|---|
 | env/activate.sh | 每次进入实验环境 |
 | env/environment.json | 机器、组件、设备映射与构建信息 |
@@ -108,7 +108,7 @@ DLPack预编译扩展依赖NVIDIA库，改用源码按当前HIP PyTorch构建。
 后续安装普通依赖时，先激活环境，并带上约束文件，例如：
 
 ```bash
-python -m pip install -c /home/ubuntu/hlk/env/constraints.txt <需要的包>
+python -m pip install -c /srv/shaowenjie-storage/hlk/env/constraints.txt <需要的包>
 ```
 
 不要直接升级torch或安装另一个tilelang发行包。当前TileLang为editable安装，依赖third_party/tilelang-hygon源码及build产物；不要删除或移动该目录。packages中的适配包和补丁wheel保留用于重建。

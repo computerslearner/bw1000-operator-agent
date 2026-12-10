@@ -1,0 +1,11 @@
+--- a/reduce_sum_fp32.py
++++ b/reduce_sum_fp32.py
+@@ -4,7 +4,7 @@
+ import tilelang.language as T
+ 
+ 
+-def build(m, n, *, block=256, threads=128):
++def build(m, n, *, block=256, threads=64):
+     if any(type(value) is not int or value <= 0 for value in (m,n,block,threads)):
+         raise ValueError("shape, block and threads must be positive integers")
+     if threads > 1024:

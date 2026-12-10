@@ -13,6 +13,86 @@ from runner.process import save
 
 
 class CampaignTests(unittest.TestCase):
+    def test_target_compares_all_registered_graphs(self):
+        target = {"shape_id": "D05", "key": "128x2048x512"}
+        base = {"128x2048x512": "a", "tail": "b"}
+        for trial, hit, unexpected, match in [
+                (base, False, [], False),
+                ({**base, "128x2048x512": "c"}, True, [], True),
+                ({**base, "tail": "c"}, False, ["tail"], False),
+                (dict.fromkeys(base, "c"), True, ["tail"], False)]:
+            with self.subTest(trial=trial):
+                result = scoring.target_scope(target, base, trial)
+                self.assertEqual((result["target_changed"], result["unexpected"], result["matches"]),
+                                 (hit, unexpected, match))
+        for trial in ({"tail": "b"}, {**base, "extra": "c"}):
+            with self.assertRaises(ValueError):
+                scoring.target_scope(target, base, trial)
+
+    def test_target_failure_skips_pairs_and_target_success_pairs_only_d05(self):
+        from types import SimpleNamespace
+        target = {"shape_id": "D05", "key": "128x2048x512"}
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            report = work/"report.json"
+            config = work/"config.json"
+            save(report, {"plan": {}})
+            save(config, {"protocol": {"max_relative_iqr": 0.1, "min_gain_floor": 0.03,
+                                       "max_shape_regression": 0.05, "confirmation_runs": 2}})
+            base = {"128x2048x512": "a", "tail": "b"}
+            for trial in ({"128x2048x512": "c", "tail": "d"}, {**base, "128x2048x512": "c"}):
+                state = {"task": "test", "baseline": "a", "best": "a", "used": {"pair": 0},
+                         "spec": {"baseline": campaign.ref(report), "config": campaign.ref(config),
+                                  "target_shape": target, "mode": "F2", "limits": {"pair": 4}},
+                         "candidates": {"a": {"valid": True}}}
+                item = {"child": "b", "candidate_id": "a", "manifest": "m"}
+                bundle = SimpleNamespace(manifest_sha256="m", manifest={"parent_id":"a", "files":{}})
+                change = {"equivalent_to": None, "parent_id":"a", "comparison_id":"a", "shapes":2,
+                          "changed_shapes": list(trial), "target_scope":scoring.target_scope(target, base, trial)}
+                passed = {"status":"provisional_pass", "compile":{"status":"passed"}, "correctness":{"status":"provisional_pass"}}
+                def fake_pair(s, w, label, parent, child, slot, shape=None):
+                    self.assertEqual(shape, "D05")
+                    gain = 1.0 if parent == child else 2.0
+                    return {}, {"shapes":{"D05":{"speedup":gain}}, "geomean_speedup":gain,
+                                "worst_time_regression":0, "max_relative_iqr":0}
+                with patch.object(scoring.CandidateStore,"load",return_value=bundle), \
+                     patch.object(scoring,"device_change",return_value=change), \
+                     patch.object(scoring,"stage",return_value=(report,passed)) as stage, \
+                     patch.object(scoring,"pair",side_effect=fake_pair) as paired:
+                    scoring.assess(state,work,item,0,lambda:None)
+                self.assertIn("--check-only",stage.call_args.args[4])
+                ok = change["target_scope"]["matches"]
+                self.assertEqual(paired.call_count, 4 if ok else 0)
+                self.assertEqual(state["best"], "b" if ok else "a")
+                self.assertEqual(state["candidates"]["b"]["outcome"], "confirmed" if ok else "target_scope_mismatch")
+
+    def test_restart_uses_the_bound_skill_and_checks_other_inputs(self):
+        from contextlib import ExitStack
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as mocks:
+            root = Path(tmp)
+            baseline = root / "report.json"
+            save(baseline, {"source_candidate_id": "parent", "source_manifest_sha256": "m", "task_hash": "t"})
+            base = json.loads(baseline.read_bytes())
+            bundle = SimpleNamespace(id="parent", manifest_sha256="m", manifest={"files": {}})
+            mocks.enter_context(patch.object(campaign, "CAMPAIGNS", root / "campaigns"))
+            mocks.enter_context(patch.object(campaign, "evaluation_report", return_value=(baseline, base, "")))
+            mocks.enter_context(patch.object(campaign, "observation_task", return_value=(SimpleNamespace(key="softmax_v1"), [])))
+            mocks.enter_context(patch.object(campaign.CandidateStore, "load", return_value=bundle))
+            with patch.object(campaign, "operator_prior", return_value={"guidance": "original"}):
+                original = campaign.start("trial", baseline=baseline, operator_skill=True)
+            with patch.object(campaign, "operator_prior", return_value={"guidance": "revised"}):
+                self.assertEqual(campaign.start("trial", baseline=baseline, operator_skill=True), original)
+                fresh = campaign.start("new", baseline=baseline, operator_skill=True)
+                self.assertEqual(fresh["spec"]["operator_skill"]["guidance"], "revised")
+                for changed in ({"operator_skill": False}, {"operator_skill": True, "model_seed": 9}):
+                    with self.assertRaisesRegex(ValueError, "different inputs"):
+                        campaign.start("trial", baseline=baseline, **changed)
+                campaign.start("off", baseline=baseline)
+                with self.assertRaisesRegex(ValueError, "different inputs"):
+                    campaign.start("off", baseline=baseline, operator_skill=True)
+
     def test_qualification_rejects_unstable_controls_and_checks_each_confirmation(self):
         from optimization.qualification import decision
         policy = {"confirmation_runs":2,"max_relative_iqr":0.1,"max_shape_regression":0.1}
@@ -203,3 +283,45 @@ class ScoringExecutionPlanTests(unittest.TestCase):
                               ["--block","128","--threads","64"],["candidate"],0)
             self.assertEqual(seen,[{"block":128,"threads":64}])
             self.assertEqual(json.loads(source.read_bytes()),baseline)
+
+
+class LaunchComparisonTests(unittest.TestCase):
+    def test_multi_kernel_order_and_absent_shape(self):
+        def graph(*blocks):
+            calls = [{"grid": [8, 1, 1], "block": [b, 1, 1], "shared": s, "binary": 0}
+                     for b, s in blocks]
+            return {"graph": {"calls": calls}}
+
+        before = {"8x512": graph((64, 4), (128, 8))}
+        after = {"8x512": graph((256, 0)), "1x128": graph((64, 0))}
+        actual = scoring.launch_comparison({"changed_shapes": ["8x512", "1x128"]},
+                                           before, after, {"8x512": {"D02", "D01"}})
+        self.assertEqual(actual["8x512"]["shape_ids"], ["D01", "D02"])
+        self.assertEqual([c["block"][0] for c in actual["8x512"]["comparison"]], [64, 128])
+        self.assertEqual(actual["8x512"]["candidate"], [{"grid": [8, 1, 1], "block": [256, 1, 1], "shared": 0}])
+        self.assertIsNone(actual["1x128"]["comparison"])
+        self.assertEqual(actual["1x128"]["shape_ids"], [])
+
+    def test_no_changed_shape_yields_empty_comparison(self):
+        self.assertEqual(scoring.launch_comparison({"changed_shapes": []}, {}, {}, {}), {})
+
+    def test_region_error_exposes_only_the_named_variable(self):
+        from agent.source_repair_feedback import compiler_failure
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "process.log"
+            log.write_text("RuntimeError: Immutable variable `acc` is used outside its defining region!")
+            result = compiler_failure(log, {}, version="v2")
+            self.assertEqual((result["category"], result["variable"]), ("value_outside_region", "acc"))
+            self.assertNotIn("variable", compiler_failure(log, {}, version="v1"))
+            log.write_text("RuntimeError: Immutable variable `acc, extra text` is used outside its defining region!")
+            self.assertNotIn("variable", compiler_failure(log, {}, version="v2"))
+
+    def test_nested_parallel_semantic_diagnostic(self):
+        from agent.source_repair_feedback import compiler_failure
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "process.log"
+            log.write_text("ValueError: [Tilelang Semantic Check] Nested parallel loops are not allowed. Please check your loop structure.")
+            diag = compiler_failure(log, {}, version="v2")
+            self.assertEqual(diag["category"], "nested_parallel_loops")
+            self.assertIn("one T.Parallel", diag["cause"])
+            self.assertEqual(compiler_failure(log, {}, version="v1")["category"], "ValueError")

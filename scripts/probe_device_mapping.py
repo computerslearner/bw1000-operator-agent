@@ -20,4 +20,4 @@ matching=[r['runtime_index'] for r in rows if r['pci_bus_id'].lower()=='0000:b8:
 assert len(matching)==1,matching
 result['assigned_runtime_index']=matching[0]
 print(json.dumps(result,indent=2))
-Path('/home/ubuntu/hlk/env/device_mapping.json').write_text(json.dumps(result,indent=2)+'\n')
+(Path(__file__).resolve().parents[1] / 'env/device_mapping.json').write_text(json.dumps(result,indent=2)+'\n')

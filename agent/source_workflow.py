@@ -11,7 +11,7 @@ from pathlib import Path
 from agent.advisor import Advisor
 from agent.backend import comparison_summary
 from agent.feedback import normal_summary, profile_facts
-from optimization.candidates import CandidateStore, PATCH_LIMIT, sha256, source_name, valid_digest
+from optimization.candidates import CandidateStore, PATCH_LIMIT, encode_unified_diff, sha256, source_name, valid_digest
 from optimization.jobs import device_slot, run_stage
 from runner.contract import ROOT, report_run_id
 from runner.environment import child_environment
@@ -60,7 +60,7 @@ def load_profile_context(directory):
     return task, evaluation_path, report, checksum, parent, facts
 
 
-def proposal_patch(proposal, files, fact_ids, *, allow_patch):
+def proposal_patch(proposal, files, fact_ids, *, allow_patch, explain_matches=False, infer_line_endings=False):
     fields = {"action", "reason", "evidence_ids", "hypothesis", "expected_observation", "falsification", "edits"}
     if not isinstance(proposal, dict) or set(proposal) != fields:
         raise ValueError("invalid source proposal fields")
@@ -85,20 +85,31 @@ def proposal_patch(proposal, files, fact_ids, *, allow_patch):
             raise ValueError("invalid source edit")
         path = source_name(edit["path"])
         before, after = edit["before"], edit["after"]
-        if (not all(isinstance(value, str) for value in (before, after))
-                or not before.endswith("\n") or (after and not after.endswith("\n"))):
+        if not isinstance(before, str) or not before or not isinstance(after, str):
             raise ValueError("edits must use complete source lines")
-        text = modified.get(path, files.get(path))
-        matches = list(re.finditer(r"^" + re.escape(before), text or "", re.MULTILINE))
+        if not infer_line_endings and (not before.endswith("\n") or (after and not after.endswith("\n"))):
+            raise ValueError("edits must use complete source lines")
+        text = modified.get(path, files.get(path, ""))
+        pattern = re.escape(before)
+        if not before.endswith("\n"):
+            # A model can omit the delimiter of an interior line or quote an unterminated EOF verbatim.
+            pattern += r"(?:\n|\Z)"
+        matches = list(re.finditer(r"^(?=(" + pattern + r"))", text, re.MULTILINE))
         if len(matches) != 1:
+            if explain_matches:
+                lines = [text.count("\n", 0, match.start()) + 1 for match in matches[:4]]
+                raise ValueError(f"{path}: before matched {len(matches)} complete-line regions; "
+                                 f"first matching line numbers: {lines}. Use the selected parent's "
+                                 "source after any preceding edits and include adjacent unchanged lines.")
             raise ValueError(f"source match must be unique in {path}")
-        start, end = matches[0].span()
+        start, end = matches[0].span(1)
+        if infer_line_endings and text[start:end].endswith("\n") and after and not after.endswith("\n"):
+            after += "\n"
         modified[path] = text[:start] + after + text[end:]
-    patch = "".join(line for name, revised in sorted(modified.items())
+    data = encode_unified_diff(line for name, revised in sorted(modified.items())
                     for line in difflib.unified_diff(files[name].splitlines(keepends=True),
                                                      revised.splitlines(keepends=True),
                                                      fromfile=f"a/{name}", tofile=f"b/{name}"))
-    data = patch.encode()
     if not data or len(data) > PATCH_LIMIT:
         raise ValueError("patch is empty or too large")
     return data

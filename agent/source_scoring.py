@@ -9,14 +9,14 @@ from optimization.candidates import CandidateStore
 from optimization.device_worker import compile_package, score
 from optimization.jobs import run_stage
 from runner.contract import ROOT, report_run_id
-from runner.observation import digest
+from runner.observation import digest, evidence_path
 from runner.process import save
 
 def receipt(path):
     return {"path":str(path),"sha256":digest(path)}
 
 def bound(item):
-    path = Path(item["path"])
+    path = evidence_path(item["path"])
     if digest(path) != item["sha256"]:
         raise ValueError("bound report changed")
     return path
@@ -53,9 +53,14 @@ def stage(state, work, label, module, args, ids, slot):
             if binding is not None:
                 for cid,package in zip(dict.fromkeys(ids),packages):
                     verify(folder/("numeric-probe-"+cid),package,binding,CandidateStore().load(cid),slot)
-        path, result = score(folder/"score",module,args,run_id,packages,baseline,seconds(),slot,cpu_affinity=state["spec"].get("cpu_affinity"))
+        scoring_args = args
+        if module == "runner.evaluate" and baseline.get("engineering_context") is not None:
+            scoring_args = [*args, "--engineering-context", baseline["engineering_context"]["path"]]
+        path, result = score(folder/"score",module,scoring_args,run_id,packages,baseline,seconds(),slot,cpu_affinity=state["spec"].get("cpu_affinity"))
         return published(path, result)
     def published(path, result):
+        if result.get("launch_binding") != baseline.get("launch_binding"):
+            raise ValueError("observed scoring launcher differs from the campaign baseline")
         expected = state["spec"].get("cpu_affinity")
         if module == "runner.compare" and expected is not None and result.get("cpu_affinity") != expected:
             raise ValueError("observed scoring CPU set differs from protocol")
@@ -99,6 +104,30 @@ def qualifies(row, calibration, protocol):
             and row["worst_time_regression"] <= protocol["max_shape_regression"]
             and row["max_relative_iqr"] <= protocol["max_relative_iqr"])
 
+def launch_comparison(change, comparison_cases, candidate_cases, shape_ids):
+    """Summarize actual launches for changed geometries, preserving multi-kernel order."""
+    def launches(case):
+        if case is None:
+            return None
+        return [{key: call[key] for key in ("grid", "block", "shared")}
+                for call in case["graph"]["calls"]]
+
+    return {shape: {"shape_ids": sorted(shape_ids.get(shape, ())),
+                    "comparison": launches(comparison_cases.get(shape)),
+                    "candidate": launches(candidate_cases.get(shape))}
+            for shape in change["changed_shapes"]}
+
+
+def target_scope(target, baseline_cases, candidate_cases):
+    """Compare cumulative changes against the initial campaign baseline."""
+    if baseline_cases.keys() != candidate_cases.keys() or target["key"] not in baseline_cases:
+        raise ValueError("target scope requires identical registered shapes including the target")
+    changed = sorted(key for key in baseline_cases if baseline_cases[key] != candidate_cases[key])
+    return {"target": target, "changed": changed, "target_changed": target["key"] in changed,
+            "unexpected": [key for key in changed if key != target["key"]],
+            "matches": changed == [target["key"]]}
+
+
 def device_change(s, work, item, baseline, slot):
     def compiled(cid):
         remaining = s["started"] + s["spec"]["limits"]["wall"] - time.time()
@@ -123,6 +152,22 @@ def device_change(s, work, item, baseline, slot):
     change = {"parent_id":parent,"comparison_id":comparison_id,"comparison_package":parent_pkg,"child_package":child_pkg,
               "shapes":len(keys),"changed_shapes":[k for k in keys if parent_cases.get(k)!=child_cases.get(k)],
               "equivalent_to":equivalent}
+    target = s["spec"].get("target_shape")
+    if target:
+        if comparison_id == s["baseline"]:
+            base_cases, base_package = parent_cases, parent_pkg
+        else:
+            _, base_cases, base_package = compiled(s["baseline"])
+        change["target_scope"] = {**target_scope(target, base_cases, child_cases),
+                                  "baseline_id": s["baseline"], "baseline_package": base_package}
+    if s["spec"].get("operator_skill") and s["spec"]["mode"] in ("F2", "F3"):
+        from runner.task_registry import get_task_adapter
+        dimensions = get_task_adapter(s["task"]).task.dimensions
+        shape_ids = {}
+        for row in baseline["inputs"]["cases"].values():
+            key = "x".join(str(row[axis]) for axis in dimensions)
+            shape_ids.setdefault(key, set()).add(row["shape_id"])
+        change["launch_comparison"] = launch_comparison(change, parent_cases, child_cases, shape_ids)
     save(work/"device-change.json",change)
     return change
 
@@ -148,9 +193,9 @@ def assess(s,work,item,slot,checkpoint):
         args += ["--"+k,str(v)]
     # A pre-upgrade in-flight evaluation retains its reserved CLI arguments.
     change = None
-    if not (work/"evaluation.stage.json").exists() or (work/"device-change.json").exists():
+    if "target_shape" in s["spec"] or not (work/"evaluation.stage.json").exists() or (work/"device-change.json").exists():
         change = device_change(s,work,item,baseline,slot)
-        if change["equivalent_to"]:
+        if change["equivalent_to"] or "target_shape" in s["spec"]:
             args.append("--check-only")
     path, report = stage(s,work,"evaluation","runner.evaluate",args,[cid],slot)
     data.update(evaluation=receipt(path),valid=report["status"]=="provisional_pass")
@@ -158,10 +203,26 @@ def assess(s,work,item,slot,checkpoint):
     event = {"kind":"patch_result","candidate_id":cid,"visible":visible,"evidence":receipt(path)}
     if change is not None:
         visible["device_change"] = {k:change[k] for k in ("parent_id","comparison_id","shapes","changed_shapes","equivalent_to")}
+        if "launch_comparison" in change:
+            visible["device_change"]["launch_comparison"] = change["launch_comparison"]
+    scope = (change or {}).get("target_scope")
+    if scope:
+        visible["device_change"]["target_scope"] = scope
     if not data["valid"]:
         visible["evaluation_failure"] = {"status":report["status"],"stage":report.get("stage"),
                                         "worker_exit":report.get("process",{}).get("returncode"),
                                         "detail":str(report.get("error") or "")[:500]}
+        if s["spec"].get("repair_feedback") in ("v1", "v2"):
+            from agent.source_repair_feedback import failure_counts
+            failure = visible["evaluation_failure"]
+            del failure["detail"]
+            failure["failure_counts"] = failure_counts(report, s["shape_ids"])
+        return event
+    if scope and not scope["matches"]:
+        if change["equivalent_to"]:
+            data["equivalent_to"] = change["equivalent_to"]
+        data["outcome"] = "target_scope_mismatch"
+        visible["outcome"] = data["outcome"]
         return event
     if change and change["equivalent_to"]:
         data.update(outcome="equivalent_device_code",equivalent_to=change["equivalent_to"])
@@ -176,7 +237,10 @@ def assess(s,work,item,slot,checkpoint):
             records[label] = {}
             s["used"]["pair"] += 1
             checkpoint()
-        proof, result = pair(s,work,label,other,trial,slot)
+        if scope:
+            proof, result = pair(s,work,label,other,trial,slot,shape=scope["target"]["shape_id"])
+        else:
+            proof, result = pair(s,work,label,other,trial,slot)
         records[label] = proof
         return result
     base = s["baseline"]
@@ -187,11 +251,29 @@ def assess(s,work,item,slot,checkpoint):
             return event
         s["calibration"] = noise_gate(control,protocol) | {"evidence":item["pair_operations"]["self-control"]}
         checkpoint()
+    history = s["spec"].get("frozen_regression")
+    if (history and scope and change["comparison_id"] == base
+            and "screen" not in item.get("pair_operations", {})
+            and s["used"]["pair"] < s["spec"]["limits"]["pair"]):
+        from agent.source_history import reusable
+        control = json.loads(bound(s["calibration"]["evidence"]).read_bytes())
+        parent_pkg = json.loads(bound(scope["baseline_package"]).read_bytes())
+        child_pkg = json.loads(bound(change["child_package"]).read_bytes())
+        if (report.get("device_packages", {}).get(cid) == change["child_package"]["sha256"]
+                and control.get("device_packages", {}).get(base) == scope["baseline_package"]["sha256"]):
+            prior = reusable(history, control, report, parent_pkg, child_pkg,
+                             scope["target"], s["calibration"], protocol)
+            if prior:
+                data["outcome"] = "historical_regression"
+                visible["historical_screen_reused"] = prior
+                return event
     comparison = measure("screen",base,cid)
     if comparison is None:
         data["outcome"] = "unmeasured"
         return event
     if s["spec"]["mode"] != "F0":
+        if change and "launch_comparison" in change:
+            visible["paired_reference_id"] = base
         visible["paired_timing"] = comparison
         visible["screen_gate"] = gate_feedback(comparison,s["calibration"],protocol)
     data["outcome"] = "keep_baseline"

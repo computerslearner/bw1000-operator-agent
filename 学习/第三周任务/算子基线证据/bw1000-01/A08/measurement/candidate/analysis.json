@@ -1,0 +1,136 @@
+{
+  "feedback_schema": "hipprof-trace-v1",
+  "status": "analyzed",
+  "normal_benchmark": false,
+  "profiled_calls": 20,
+  "kernel_calls": 20,
+  "kernel_names": {
+    "main_kernel": 20
+  },
+  "scope_selection": "gated trace with repeating kernel name order",
+  "observed_launch_sequence": [
+    {
+      "position": 0,
+      "kernel": "main_kernel",
+      "launches": 20,
+      "timing": {
+        "samples_us": [
+          14.08,
+          15.84,
+          14.56,
+          14.56,
+          14.56,
+          14.4,
+          14.56,
+          14.56,
+          14.56,
+          14.4,
+          14.56,
+          14.56,
+          14.56,
+          14.56,
+          14.4,
+          14.4,
+          14.56,
+          14.56,
+          14.4,
+          13.92
+        ],
+        "median_us": 14.56,
+        "p90_us": 14.56
+      }
+    }
+  ],
+  "named_range_observed": false,
+  "kernel_timing": {
+    "samples_us": [
+      14.08,
+      15.84,
+      14.56,
+      14.56,
+      14.56,
+      14.4,
+      14.56,
+      14.56,
+      14.56,
+      14.4,
+      14.56,
+      14.56,
+      14.56,
+      14.56,
+      14.4,
+      14.4,
+      14.56,
+      14.56,
+      14.4,
+      13.92
+    ],
+    "median_us": 14.56,
+    "p90_us": 14.56
+  },
+  "kernel_sum_us": 290.56,
+  "kernel_active_union_us": 290.56,
+  "kernel_span_us": 295.04,
+  "inter_kernel_gap_us": 4.48,
+  "observed_trace_span_us": 384.902,
+  "hip_api_calls": 164,
+  "hip_api_summed_us": 125.526,
+  "hip_api_by_name": {
+    "hipDeviceSynchronize": {
+      "calls": 1,
+      "total_us": 68.849
+    },
+    "hipModuleLaunchKernel": {
+      "calls": 20,
+      "total_us": 42.407999999999994
+    },
+    "hipGetDevice": {
+      "calls": 83,
+      "total_us": 7.559999999999995
+    },
+    "hipSetDevice": {
+      "calls": 60,
+      "total_us": 6.708999999999999
+    }
+  },
+  "launch_configurations": [
+    {
+      "kernel": "main_kernel",
+      "grid_blocks": [
+        4096,
+        1,
+        1
+      ],
+      "block_threads": [
+        128,
+        1,
+        1
+      ],
+      "total_blocks": 4096,
+      "threads_per_block": 128,
+      "dynamic_shared_bytes": 0,
+      "calls": 20
+    }
+  ],
+  "hardware_counters": {
+    "status": "not_collected",
+    "memory_bandwidth": null,
+    "occupancy": null,
+    "vgpr_per_thread": null,
+    "static_lds_bytes": null,
+    "compute_memory_time_split": null
+  },
+  "limits": [
+    "Launch positions follow observed kernel start order across the gated window.",
+    "Trace durations include profiler perturbation and are not normal benchmark samples.",
+    "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+    "Dynamic shared memory in launch arguments is not total LDS allocation.",
+    "Grid size alone does not prove the performance bottleneck."
+  ],
+  "verified_db_named_range": {
+    "name": "week3_OP01_A08_candidate",
+    "begin_ns": 5035765225933245,
+    "end_ns": 5035765226333117,
+    "kernel_count": 20
+  }
+}

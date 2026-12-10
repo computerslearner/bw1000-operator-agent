@@ -332,6 +332,35 @@
           "threads": 128
         }
       }
+    },
+    {
+      "task_id": "swiglu_fp16_v1",
+      "status": "development_ready",
+      "path": "tasks/swiglu_fp16_v1",
+      "adapter": {
+        "version": 1,
+        "task_id": "SwiGLU-FP16",
+        "source": "kernels/hcu/swiglu_fp16.py",
+        "module": "tasks.swiglu_fp16_v1.reference"
+      },
+      "optimization": {
+        "version": 1,
+        "components": {
+          "candidate_space": "optimization.candidate_spaces:empty_space",
+          "analyzer": null,
+          "profile_parser": "runner.profile:analyze_hcu_profile",
+          "selector": "optimization.shape_selection:select",
+          "backend": "optimization.backends:hcu"
+        }
+      },
+      "generation": {
+        "version": 1,
+        "example": "kernels/hcu/reduce_sum_fp16.py",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        }
+      }
     }
   ]
 }

@@ -1,0 +1,53 @@
+_Z11empty_probev:
+	s_endpgm                                                   
+
+_Z11copy_scalarPKfPfm:
+	s_load_dword s2, s[4:5], 0x4                               
+	s_load_dwordx2 s[0:1], s[6:7], 0x10                        
+	v_mov_b32_e32 v1, 0                                        
+	v_mov_b32_e32 v2, s8                                       
+	s_waitcnt lgkmcnt(0)                                       
+	s_and_b32 s2, s2, 0xffff                                   
+	v_mad_u64_u32 v[0:1], s[2:3], s2, v2, v[0:1]               
+	v_cmp_gt_u64_e32 vcc, s[0:1], v[0:1]                       
+	s_and_saveexec_b64 s[0:1], vcc                             
+	s_cbranch_execz 16                                         
+	s_load_dwordx4 s[0:3], s[6:7], 0x0                         
+	v_lshlrev_b64 v[0:1], 2, v[0:1]                            
+	s_waitcnt lgkmcnt(0)                                       
+	v_mov_b32_e32 v3, s1                                       
+	v_add_co_u32_e32 v2, vcc, s0, v0                           
+	v_addc_co_u32_e32 v3, vcc, v3, v1, vcc                     
+	global_load_dword v2, v[2:3], off                          
+	v_mov_b32_e32 v3, s3                                       
+	v_add_co_u32_e32 v0, vcc, s2, v0                           
+	v_addc_co_u32_e32 v1, vcc, v3, v1, vcc                     
+	s_waitcnt vmcnt(0)                                         
+	global_store_dword v[0:1], v2, off                         
+	s_endpgm                                                   
+
+_Z11copy_vectorPK15HIP_vector_typeIfLj4EEPS0_m:
+	s_load_dword s2, s[4:5], 0x4                               
+	s_load_dwordx2 s[0:1], s[6:7], 0x10                        
+	v_mov_b32_e32 v1, 0                                        
+	v_mov_b32_e32 v2, s8                                       
+	s_waitcnt lgkmcnt(0)                                       
+	s_and_b32 s2, s2, 0xffff                                   
+	v_mad_u64_u32 v[0:1], s[2:3], s2, v2, v[0:1]               
+	v_cmp_gt_u64_e32 vcc, s[0:1], v[0:1]                       
+	s_and_saveexec_b64 s[0:1], vcc                             
+	s_cbranch_execz 16                                         
+	s_load_dwordx4 s[0:3], s[6:7], 0x0                         
+	v_lshlrev_b64 v[4:5], 4, v[0:1]                            
+	s_waitcnt lgkmcnt(0)                                       
+	v_mov_b32_e32 v1, s1                                       
+	v_add_co_u32_e32 v0, vcc, s0, v4                           
+	v_addc_co_u32_e32 v1, vcc, v1, v5, vcc                     
+	global_load_dwordx4 v[0:3], v[0:1], off                    
+	v_mov_b32_e32 v6, s3                                       
+	v_add_co_u32_e32 v4, vcc, s2, v4                           
+	v_addc_co_u32_e32 v5, vcc, v6, v5, vcc                     
+	s_waitcnt vmcnt(0)                                         
+	global_store_dwordx4 v[4:5], v[0:3], off                   
+	s_endpgm                                                   
+

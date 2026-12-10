@@ -12,6 +12,18 @@ from runner.process import save
 LOCK = ROOT / "results/source_optimization/.hcu-device.lock"
 
 
+class ReportPublicationError(RuntimeError):
+    """The scored report is staged and its directory could not be published."""
+
+
+def publish_report(source, target):
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source.rename(target)
+    except OSError as error:
+        raise ReportPublicationError(f"report publication pending: {source} -> {target}: {error}") from error
+
+
 @contextmanager
 def device_slot(path=LOCK, *, wait_seconds=0):
     path = Path(path)

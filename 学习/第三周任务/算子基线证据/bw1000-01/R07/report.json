@@ -1,0 +1,75 @@
+{
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:9e:00.0",
+    "assigned_pci_bus_id": "0000:9e:00.0",
+    "name": "BW1000_H"
+  },
+  "git_head": "4fb0a45989ec09ea0acb29bcc05562b3a645f78e",
+  "timestamp": 1796051459.4980168,
+  "historical_report": "reports/evaluations/20261126_132531_779000_89347d/report.json",
+  "historical_sha256": "7807507f066ef78417f7da4169d279d94f1e3346395a78bee7893f47fc902ff8",
+  "historical_pci": "0000:2b:00.0",
+  "source": "kernels/hcu/reduce_sum_fp32.py",
+  "source_hash": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7",
+  "hip_sha256": "9e5fc6373fb0e6490ce1a79c025bb4244d5d750ebb4b558667ec5c993797d099",
+  "reference_sha256": "461c6aa2a934148e4e662b276348e2b85df6c56012768c6c499677d62d6be02c",
+  "scope": "B04 R07 correctness",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "tolerance": {
+    "version": "OP02-F32-v1-starting-v1",
+    "state": "provisional",
+    "atol": 0.001,
+    "rtol": 1e-05,
+    "basis": "weekly-v2.0 section 6.2 starting diagnostic thresholds",
+    "calibration_status": "pending_joint_registration",
+    "joint_confirmation": null,
+    "formal_performance_eligible": false
+  },
+  "cases": [
+    {
+      "shape_id": "R07",
+      "M": 4,
+      "N": 16384,
+      "seed": 2026,
+      "pattern": "uniform",
+      "case_id": "R07-uniform-s2026",
+      "status": "provisional_pass",
+      "max_abs_error": 3.0517578125e-05,
+      "bad_element_count": 0,
+      "worst_index": 2,
+      "worst_position": [
+        2,
+        0
+      ],
+      "reference_at_worst": -114.61480712890625,
+      "candidate_at_worst": -114.61477661132812,
+      "input_sha256": "8a1913b018d1f217a5dd81ae87b05dbb7e73bb4a7bafc8d03719938d182a11eb",
+      "file_sha256": "0b5a28c3857253c80043a82c7984753f231149c476875f7cc7995887d4cc7775"
+    },
+    {
+      "shape_id": "R07",
+      "M": 4,
+      "N": 16384,
+      "seed": 2027,
+      "pattern": "uniform",
+      "case_id": "R07-uniform-s2027",
+      "status": "provisional_pass",
+      "max_abs_error": 1.52587890625e-05,
+      "bad_element_count": 0,
+      "worst_index": 0,
+      "worst_position": [
+        0,
+        0
+      ],
+      "reference_at_worst": 76.49916076660156,
+      "candidate_at_worst": 76.4991455078125,
+      "input_sha256": "ce5c0b7aad4206d6f967821dea9111ba9f83894410e828d2f952226de89626a7",
+      "file_sha256": "510eb3d8fc63d1aecf005512b1747418130a884dab9dfb9325cf145648d12095"
+    }
+  ],
+  "passed": true
+}

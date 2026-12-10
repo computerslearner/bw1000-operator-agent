@@ -8,6 +8,7 @@ from pathlib import Path
 
 from agent import source_scoring
 from agent.advisor import Advisor
+from agent.operator_skills import operator_prior
 from agent.source_rounds import build_round, reported_usage
 from agent.source_workflow import (SESSIONS, approved_candidate, load_profile_context,
                                    open_session, proposal_context, proposal_patch)
@@ -52,7 +53,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -75,11 +76,46 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         raise ValueError("baseline manifest mismatch")
     spec = {"baseline": ref(base_path), "mode": mode, "session": session, "focus": focus,
             "limits": budgets, "config": ref(config_path), "profile": None}
+    if target_shape is not None:
+        matches = [row for row in rows if row["shape_id"] == target_shape]
+        if not isinstance(target_shape, str) or len(matches) != 1:
+            raise ValueError("target_shape must name one registered timing shape")
+        axes = list(task.dimensions)
+        values = [matches[0][axis] for axis in axes]
+        spec["target_shape"] = {"shape_id": target_shape, "axes": axes, "values": values,
+                                "key": "x".join(map(str, values))}
+    if type(library_feedback) is not bool:
+        raise ValueError("library_feedback must be boolean")
+    if library_feedback:
+        if mode == "F0" or not operator_skill or target_shape is None:
+            raise ValueError("library feedback requires a timing-enabled target and operator skill")
+        spec["library_feedback"] = True
+    if type(history_feedback) is not bool or (history_feedback and history_record is None):
+        raise ValueError("history_feedback requires a registered history_record")
+    if history_record is not None:
+        if not isinstance(history_record, str):
+            raise ValueError("history_record must be a registered identifier")
+        spec["history_record"] = history_record
+        spec["history_feedback"] = history_feedback
     if profile and mode in ("F2","F3"):
         _, path, _, _, owner, _ = load_profile_context(profile)
         if path != base_path or owner.id != parent.id:
             raise ValueError("initial profile does not belong to baseline")
         spec["profile"] = ref(Path(profile) / "metadata.json")
+    if comparison_profile is not None:
+        if spec["profile"] is None or target_shape is None:
+            raise ValueError("comparison Profile requires F2/F3, an initial Profile and a target shape")
+        spec["comparison_profile"] = ref(Path(comparison_profile) / "metadata.json")
+    if type(operator_skill) is not bool:
+        raise ValueError("operator_skill must be boolean")
+    if type(repair_feedback) is not bool and repair_feedback != "v2":
+        raise ValueError("repair_feedback must be boolean or v2")
+    if type(repair_first) is not bool:
+        raise ValueError("repair_first must be boolean")
+    if repair_first:
+        spec["repair_first"] = True
+    if repair_feedback:
+        spec["repair_feedback"] = "v1" if repair_feedback is True else "v2"
     if canonical_context:
         spec["canonical_context"] = True
     if deterministic_stop:
@@ -111,9 +147,32 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         path = folder / "campaign.json"
         if path.exists():
             state = record(path)
-            if state["spec"] != spec:
+            bound_spec = state["spec"].copy()
+            bound_spec.pop("target_scope_guidance", None)
+            bound_spec.pop("frozen_library", None)
+            bound_spec.pop("frozen_regression", None)
+            bound_spec.pop("frozen_profile_comparison", None)
+            bound_prior = bound_spec.pop("operator_skill", None)
+            if bound_spec != spec or operator_skill != (bound_prior is not None):
                 raise ValueError("campaign ID already bound to different inputs")
             return state
+        if history_record is not None:
+            from agent.source_history import freeze
+            spec["frozen_regression"] = freeze(history_record, base, spec.get("target_shape"), mode)
+        if library_feedback:
+            from agent.library_feedback import lookup
+            target = spec["target_shape"]
+            spec["frozen_library"] = lookup(task.key, target["axes"], target["values"], base["device"]["pci_bus_id"])
+        if operator_skill:
+            spec["operator_skill"] = operator_prior(task.key)
+        if comparison_profile is not None:
+            from agent.profile_comparison import compare
+            comparison = compare(profile, comparison_profile)
+            if comparison["identity"]["shape_id"] != target_shape:
+                raise ValueError("comparison Profile differs from the campaign target shape")
+            spec["frozen_profile_comparison"] = comparison
+        if target_shape is not None:
+            spec["target_scope_guidance"] = True
         state = {"feedback_version":3,"id": task_id, "spec": spec, "task": task.key, "baseline": parent.id, "best": parent.id,
                  "shape_ids": [r["shape_id"] for r in rows], "started": time.time(), "status": "ready",
                  "used": {k:0 for k in LIMITS if k != "wall"}, "candidates": candidates,
@@ -121,8 +180,30 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         save(path, state)
         return state
 
+def repair_target(s):
+    """Use the most recent attempted source when its compiler or numerical evaluation failed."""
+    if not s["spec"].get("repair_first"):
+        return None
+    for event in reversed(s["history"]):
+        kind = event["kind"]
+        if kind not in ("operation_failed", "patch_result", "reviewed_round"):
+            continue
+        cid = event.get("candidate_id")
+        row = s["candidates"].get(cid, {})
+        if not cid or row.get("valid") is not False:
+            return None
+        result = event.get("visible")
+        if kind == "operation_failed":
+            if not isinstance(result, dict) or result.get("stage") != "compile":
+                return None
+        return cid
+    return None
+
+
 def allowed(s):
     mode, limits, used = s["spec"]["mode"], s["spec"]["limits"], s["used"]
+    if repair_target(s):
+        return ["stop","repair"] if used["patch"] < limits["patch"] else ["stop"]
     actions = ["stop"]
     if used["patch"] < limits["patch"]:
         actions.append("patch")
@@ -150,12 +231,52 @@ def context(s):
     payload, ids = proposal_context(task, base, parent, facts, mode=view, profile=profile,
                                    allow_patch=True, instruction=spec["focus"])
     payload.pop("requested_action")
+    if "target_shape" in spec:
+        payload["target_shape"] = {**spec["target_shape"],
+                                   "requirement": "Change only this registered device graph relative to the campaign baseline."}
+    if spec.get("target_scope_guidance") or spec.get("frozen_library") is not None:
+        axes = spec["target_shape"]["axes"]
+        values = spec["target_shape"]["values"]
+        payload["target_shape"]["implementation_check"] = (
+            f"Dispatch on exact compile-time {axes} == {values} in the build entry. "
+            "Use a separate specialization for the modified kernel and leave the original "
+            "builder and non-target graph intact. An edit to a loop shared by all shapes "
+            "changes every graph that compiles it and will fail the scope gate."
+        )
+    if "operator_skill" in spec:
+        payload["operator_skill_prior"] = spec["operator_skill"]
+    if spec.get("frozen_library") is not None:
+        payload["external_library_comparison"] = spec["frozen_library"]
     payload.update(feedback_mode=mode, allowed_actions=allowed(s), shape_ids=s["shape_ids"],
                    baseline_id=parent.id, files_parent_id=parent.id, candidates={}, history=[],
                    remaining={k:spec["limits"][k]-v for k,v in s["used"].items()})
     if mode == "F0":
         payload["remaining"].pop("pair",None)
     owners = {identifier:[parent.id] for identifier in ids}
+    if "frozen_profile_comparison" in spec:
+        from agent.profile_comparison import compare
+        comparison = compare(profile, checked(spec["comparison_profile"]).parent)
+        if comparison != spec["frozen_profile_comparison"]:
+            raise ValueError("frozen Profile comparison changed")
+        identifier = "historical-profile:" + comparison["candidate"]["analysis_sha256"][:16]
+        payload["historical_profile_comparison"] = {"id": identifier, **comparison}
+        ids.add(identifier)
+        owners[identifier] = [parent.id, comparison["candidate"]["candidate"]]
+    if spec.get("history_feedback"):
+        from agent.source_history import records
+        frozen = spec["frozen_regression"]
+        observations = []
+        for entry in records(frozen):
+            packet = entry["packet"]
+            observation = packet["observation"]
+            identifier = "historical-screen:" + packet["sha256"][:16]
+            observations.append({"id": identifier, **observation})
+            ids.add(identifier)
+            owners[identifier] = [observation["parent"], observation["measured_candidate"]]
+        if "records" in frozen:
+            payload["historical_screens"] = observations
+        else:
+            payload["historical_screen"] = observations[0]
     for cid, row in s["candidates"].items():
         c = CandidateStore().load(cid, task_key=task.key, task_hash=base["task_hash"])
         if c.manifest_sha256 != row["manifest"]:
@@ -193,15 +314,33 @@ def context(s):
             "根据观测评估已有策略和新的内核实现，说明改变的设备计算、访存或启动。"
             "device_change 记录各形状的编译结果；等价版本请转向新的源码假设。"
             "若有退化形状，优先分析受影响形状并保留其他形状的有效路径。")
+        target = repair_target(s)
+        if target:
+            payload["repair_target"] = target
+            payload["execution_guidance"] += " 本轮修复指定失败候选。编辑使用 candidates[repair_target].files 并引用该候选证据，也可说明原因并停止。"
         for cid, row in s["candidates"].items():
             eligible = list(payload["allowed_actions"])
-            if not row["valid"] or row.get("equivalent_to"):
+            if not row["valid"] or row.get("equivalent_to") or row.get("outcome") == "target_scope_mismatch":
                 eligible = [a for a in eligible if a not in ("profile","remeasure")]
             if row["valid"] and "repair" in eligible:
                 eligible.remove("repair")
+            if target and cid != target:
+                eligible = [action for action in eligible if action != "repair"]
             payload["candidates"][cid]["allowed_actions"] = eligible
             if row.get("equivalent_to"):
                 payload["candidates"][cid]["equivalent_to"] = row["equivalent_to"]
+    if spec.get("repair_feedback") == "v1" and s["history"]:
+        payload["repair_feedback"] = {
+            "version": 1,
+            "citations": "选择 parent_id 后先引用该候选的 source_evidence 或其他属于它的证据。"
+                         "把来自其他候选的引用同时列在 evidence_ids 和 comparison_evidence_ids；"
+                         "只有本候选引用时后者填空数组。归属为空的校验消息可指导填写，无需引用。",
+        }
+    if spec.get("repair_feedback") == "v2":
+        payload["repair_feedback"] = {
+            "version": 2,
+            "citations": "一次列出用到的 evidence_ids，至少一项须属于所选 parent_id。控制器按本轮归属区分父版、对照和过程记录。",
+        }
     payload["evidence_owners"] = owners
     payload["evidence_ids"] = sorted(ids)
     if spec.get("canonical_context"):
@@ -221,10 +360,20 @@ def validate(decision, payload):
     if (not isinstance(citations,list) or not citations or
             any(not isinstance(v,str) or v not in payload["evidence_ids"] for v in citations)):
         raise ValueError("unknown or missing evidence ID")
-    if kind in ("patch","repair"):
+    if kind in ("patch","repair") and payload.get("repair_feedback", {}).get("version") == 2:
+        if "comparison_evidence_ids" in decision:
+            raise ValueError("supply citations once in evidence_ids")
+        if not any(cid in payload["evidence_owners"][v] for v in citations):
+            raise ValueError("include evidence belonging to the selected parent")
+    elif kind in ("patch","repair"):
         foreign = {v for v in citations if cid not in payload["evidence_owners"][v]}
         declared = decision.get("comparison_evidence_ids",[])
         if not isinstance(declared,list) or set(declared) != foreign or foreign == set(citations):
+            if payload.get("repair_feedback"):
+                source = payload["candidates"][cid]["source_evidence"]
+                raise ValueError(f"Include parent evidence such as {source} in evidence_ids. "
+                                 f"For your submitted evidence_ids, comparison_evidence_ids must equal {sorted(foreign)}. "
+                                 "You may omit procedural history from both lists.")
             raise ValueError("patch must cite its parent and identify evidence from other versions as comparison")
     if not isinstance(decision.get("reason"),str) or not decision["reason"].strip():
         raise ValueError("missing reason")
@@ -249,12 +398,22 @@ def decision_schema(payload):
             fields.update(hypothesis=text,expected_observation=text,falsification=text,
                           edits={"type":"array","items":edit,"minItems":1,"maxItems":8})
             required.extend(("hypothesis","expected_observation","falsification","edits"))
-            fields["comparison_evidence_ids"] = {"type":"array","items":citations["items"]}
+            if payload.get("repair_feedback", {}).get("version") != 2:
+                fields["comparison_evidence_ids"] = {"type":"array","items":citations["items"]}
+                if payload.get("repair_feedback"):
+                    required.append("comparison_evidence_ids")
         if kind in ("profile","remeasure"):
             fields["shape_id"] = {"enum":payload["shape_ids"]}
             required.append("shape_id")
         branches.append({"type":"object","properties":fields,"required":required,"additionalProperties":False})
     return {"anyOf":branches}
+
+
+def decision_system(payload):
+    if payload.get("repair_feedback", {}).get("version") == 2:
+        return SYSTEM.replace("若使用另一父版本的观测作对照，请逐条列入 comparison_evidence_ids，且引用当前父版本至少一项证据。",
+                              "用 evidence_ids 引用选定父版本至少一项证据。其余引用按证据归属自动登记。")
+    return SYSTEM
 
 
 def ask(s, folder):
@@ -263,7 +422,7 @@ def ask(s, folder):
     model = record(checked(s["spec"]["config"]))["model"]
     if "model_seed" in s["spec"]:
         model = {**model, "seed":s["spec"]["model_seed"]}
-    advisor = Advisor(model, system=SYSTEM, response_schema=schema)
+    advisor = Advisor(model, system=decision_system(payload), response_schema=schema)
     sent, response = folder / "request.json", folder / "response.json"
     if sent.exists() and record(sent) != advisor.request_data(payload):
         raise ValueError("outbound request changed")
@@ -276,22 +435,23 @@ def ask(s, folder):
     kind, cid = validate(decision, payload)
     item = {"kind":kind,"candidate_id":cid,"reason":decision["reason"],"decision":ref(response)}
     if kind in ("patch","repair"):
+        enhanced = s["spec"].get("repair_feedback") == "v2"
+        if enhanced:
+            from agent.source_repair_feedback import citation_binding
+            item["citations"] = citation_binding(cid, decision["evidence_ids"], payload["evidence_owners"])
+            save(folder/"citations.json", item["citations"])
         parent = CandidateStore().load(cid)
         proposal = {k:decision.get(k) for k in ("reason","hypothesis","evidence_ids","expected_observation","falsification","edits")}
-        if s.get("feedback_version",1) >= 3 and isinstance(proposal["edits"],list):
-            # Complete-line matching still occurs against the exact parent source.
-            proposal["edits"] = [dict(edit) if isinstance(edit,dict) else edit for edit in proposal["edits"]]
-            for edit in proposal["edits"]:
-                if isinstance(edit,dict):
-                    for key in ("before","after"):
-                        value = edit.get(key)
-                        if isinstance(value,str) and value and not value.endswith("\n"):
-                            edit[key] = value+"\n"
-        patch = proposal_patch({**proposal,"action":"patch"},parent.files,set(payload["evidence_ids"]),allow_patch=True)
+        patch = proposal_patch({**proposal, "action": "patch"}, parent.files, set(payload["evidence_ids"]),
+                               allow_patch=True, explain_matches=enhanced,
+                               infer_line_endings=s.get("feedback_version", 1) >= 3)
         (folder/"proposal.diff").write_bytes(patch)
         child = CandidateStore().apply(s["task"],cid,patch)
         from agent.source_preflight import validate_sources
         checked_source=validate_sources(child.files,child.manifest["entry"])
+        if enhanced:
+            from agent.source_repair_feedback import grid_binding_hints
+            checked_source["source_hints"] = grid_binding_hints(child.files)
         save(folder/"preflight.json",checked_source)
         item.update(child=child.id, manifest=child.manifest_sha256, patch=ref(folder/"proposal.diff"))
         duplicate = next((k for k,r in s["candidates"].items() if r["files"]==child.manifest["files"]),None)
@@ -348,7 +508,7 @@ def perform(s, folder, item):
     summary["execution_backend"] = "isolated-device"
     s["history"].append({"kind":kind,"candidate_id":cid,"visible":summary,"evidence":ref(path)})
 
-def resume(task_id, *, model_turn=nullcontext, checkpoint=None):
+def resume(task_id, *, model_turn=nullcontext, checkpoint=None, device_turn=nullcontext):
     from optimization.study_runtime import AdmissionExpired
     folder = location(task_id)
     path = folder / "campaign.json"
@@ -414,7 +574,8 @@ def resume(task_id, *, model_turn=nullcontext, checkpoint=None):
             if checkpoint:
                 checkpoint()
             try:
-                perform(s,work,turn["action"])
+                with (nullcontext() if turn["action"]["kind"] == "stop" else device_turn()):
+                    perform(s,work,turn["action"])
             except (RuntimeError,ValueError,OSError) as exc:
                 if "slot is busy" in str(exc):
                     time.sleep(min(1,remaining(s)))
@@ -422,8 +583,21 @@ def resume(task_id, *, model_turn=nullcontext, checkpoint=None):
                 failed_id = turn["action"].get("child",turn["action"]["candidate_id"])
                 if failed_id in s["candidates"]:
                     s["candidates"][failed_id]["last_error"] = str(exc)[:500]
-                s["history"].append({"kind":"operation_failed","candidate_id":failed_id,
-                                     "visible":str(exc)[:500]})
+                event = {"kind":"operation_failed","candidate_id":failed_id,"visible":str(exc)[:500]}
+                if s["spec"].get("repair_feedback") in ("v1", "v2"):
+                    event["visible"] = {"stage":turn["action"]["kind"],"category":"operation_failed"}
+                    for owner, candidate in s["candidates"].items():
+                        log = work / ("inspect-" + owner) / "process.log"
+                        if str(exc).endswith(": " + str(log)) and log.is_file():
+                            from agent.source_repair_feedback import compiler_failure
+                            event.update(candidate_id=owner, evidence=ref(log),
+                                         visible=compiler_failure(log, candidate["files"], version=s["spec"]["repair_feedback"]))
+                            preflight = work/"preflight.json"
+                            if (s["spec"]["repair_feedback"] == "v2" and owner == turn["action"].get("child")
+                                    and preflight.is_file() and record(preflight).get("source_hints")):
+                                event["visible"]["source_hints"] = record(preflight)["source_hints"]
+                            break
+                s["history"].append(event)
                 turn["error"] = str(exc)[:500]
             if s["status"] != "awaiting_review":
                 s["pending"] = None
@@ -459,10 +633,21 @@ def main():
     new.add_argument("--config", type=Path, default=CONFIG)
     new.add_argument("--baseline")
     new.add_argument("--profile")
+    new.add_argument("--comparison-profile", help="freeze a same-input historical Profile against the initial Profile")
     new.add_argument("--session")
     new.add_argument("--mode",choices=["F0","F1","F2","F3"],default="F3")
     new.add_argument("--focus",default="")
+    new.add_argument("--history-record", help="reuse a registered measured regression on matching calls")
+    new.add_argument("--history-feedback", action="store_true", help="include the frozen negative observation in the model request")
+    new.add_argument("--target-shape", help="require a device graph change only at this registered shape and pair it")
+    new.add_argument("--library-feedback", action="store_true", help="include same-card, same-shape library comparisons")
+    new.add_argument("--operator-skill", action="store_true", help="include the task-specific BW1000 optimization guidance")
+    repair = new.add_mutually_exclusive_group()
+    repair.add_argument("--repair-feedback", action="store_true", help="use version 1 repair diagnostics")
+    repair.add_argument("--repair-feedback-v2", dest="repair_feedback", action="store_const", const="v2",
+                        help="bind cited evidence automatically and explain compiler and edit failures")
     new.add_argument("--lifecycle-feedback",action="store_true")
+    new.add_argument("--repair-first",action="store_true",help="after a diagnosed failure, repair that source or stop")
     new.add_argument("--review",action="store_true")
     for key in LIMITS:
         new.add_argument("--profile-budget" if key == "profile" else "--"+key, dest="limit_"+key, type=int,default=LIMITS[key])
@@ -473,8 +658,8 @@ def main():
         commands.add_parser(command).add_argument("id")
     args = cli.parse_args()
     if args.cmd == "start":
-        start(args.id,baseline=args.baseline,profile=args.profile,session=args.session,mode=args.mode,
-              focus=args.focus,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
+        start(args.id,baseline=args.baseline,profile=args.profile,comparison_profile=args.comparison_profile,session=args.session,mode=args.mode,
+              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
     s = record(location(args.id)/"campaign.json") if args.cmd == "show" else (approve(args.id,args.sha256) if args.cmd=="approve" else resume(args.id))
     print(json.dumps(summary(s),ensure_ascii=False))
 

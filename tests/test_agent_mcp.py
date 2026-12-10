@@ -9,6 +9,17 @@ from agent.mcp_server import ToolServer, serve
 class MCPTests(unittest.TestCase):
     def server(self): return ToolServer('configs/agent_reduce_sum.json')
 
+    def test_campaign_supports_versioned_repair_feedback(self):
+        server = self.server()
+        spec = next(t for t in server.handle({"method":"tools/list"})["tools"] if t["name"]=="source_campaign")
+        self.assertIn("v2", spec["inputSchema"]["properties"]["repair_feedback"]["enum"])
+        options = {"baseline":"report", "operator_skill":True, "repair_feedback":"v2"}
+        with patch("agent.source_campaign.start") as start, patch("agent.source_campaign.resume"), patch("agent.source_campaign.summary",return_value={}):
+            result = server.handle({"method":"tools/call","params":{"name":"source_campaign","arguments":{
+                "operation":"start","id":"repair-mcp",**options}}})
+            self.assertFalse(result["isError"])
+            start.assert_called_once_with("repair-mcp",**options)
+
     def test_initialize_list_and_read_only_spec_do_not_launch_work(self):
         server=self.server()
         with patch('agent.mcp_server.launch_search') as launch:

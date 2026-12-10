@@ -1,0 +1,417 @@
+{
+  "acceptance_policy_sha256": "3a6857f910d668bc4a120ed26448812a72516902b63626ee86f37c12e36f417a",
+  "basic_1_2_with_all_registered_windows_stable": 3,
+  "basic_correct": 5,
+  "basic_speedup_qualified": 3,
+  "external_pending": [
+    "mentor numeric/material signoff",
+    "independent human reproduction and author contribution confirmation",
+    "E7 L40"
+  ],
+  "limits": [
+    "8 synthetic engineered equal-weight shapes per task, not production-frequency weighted",
+    "private datasets remain evaluator-owned and are excluded from the public transfer package",
+    "strict cross-window stability is reported separately from eligibility in the one admissible registered window"
+  ],
+  "mentor_signed": false,
+  "model_calls": 0,
+  "project_M2_passed": true,
+  "scope": "project-built independent blind evaluation, no independent human or mentor attestation",
+  "source_fallback_to_torch_counted_as_authored": false,
+  "submission_sha256": "e3f5a20a23c5b1bdb8ff36c63c9aa244b75c4081f2b8f06a590341517a96f05f",
+  "tasks": [
+    {
+      "accepted_window": "primary",
+      "correct": true,
+      "geomeans": [
+        2.3765501288541815,
+        2.3979192395873423,
+        2.4000597831083197
+      ],
+      "over_1_2": true,
+      "primary": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 2.3765501288541815,
+          "minimum_speedup": 2.1661753513867614,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 2.3979192395873423,
+          "minimum_speedup": 2.191591507043484,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 2.4000597831083197,
+          "minimum_speedup": 2.187829128540095,
+          "over_1_2": true,
+          "stable": true
+        }
+      ],
+      "qualified": true,
+      "recheck": [],
+      "strict_all_registered_windows": true,
+      "task": "add_relu_fp16_v1"
+    },
+    {
+      "accepted_window": null,
+      "correct": true,
+      "geomeans": [],
+      "over_1_2": false,
+      "primary": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 4.148185520413124,
+          "minimum_speedup": 3.2308273011777633,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 4.119547712064363,
+          "minimum_speedup": 3.1879396984924626,
+          "over_1_2": false,
+          "stable": false
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 4.139813543896755,
+          "minimum_speedup": 3.128460712235412,
+          "over_1_2": true,
+          "stable": true
+        }
+      ],
+      "qualified": false,
+      "recheck": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 4.1181403441187845,
+          "minimum_speedup": 3.145850991496139,
+          "over_1_2": false,
+          "stable": false
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 4.115963377366373,
+          "minimum_speedup": 3.1689421793400623,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 4.118695656346914,
+          "minimum_speedup": 3.151009124615916,
+          "over_1_2": true,
+          "stable": true
+        }
+      ],
+      "strict_all_registered_windows": false,
+      "task": "layernorm_compat_v1"
+    },
+    {
+      "accepted_window": "primary",
+      "correct": true,
+      "geomeans": [
+        1.209624601036225,
+        1.218613749454197,
+        1.212049903770296
+      ],
+      "over_1_2": true,
+      "primary": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 1.209624601036225,
+          "minimum_speedup": 0.6278567620169234,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 1.218613749454197,
+          "minimum_speedup": 0.635221195407592,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 1.212049903770296,
+          "minimum_speedup": 0.6295989738847084,
+          "over_1_2": true,
+          "stable": true
+        }
+      ],
+      "qualified": true,
+      "recheck": [],
+      "strict_all_registered_windows": true,
+      "task": "matmul_bias_silu_v1"
+    },
+    {
+      "accepted_window": "primary",
+      "correct": true,
+      "geomeans": [
+        0.33416612467854445,
+        0.33214869421815546,
+        0.3339295550614134
+      ],
+      "over_1_2": false,
+      "primary": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 0.33416612467854445,
+          "minimum_speedup": 0.16624064174146047,
+          "over_1_2": false,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 0.33214869421815546,
+          "minimum_speedup": 0.16279900675175016,
+          "over_1_2": false,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 0.3339295550614134,
+          "minimum_speedup": 0.16527327323942606,
+          "over_1_2": false,
+          "stable": true
+        }
+      ],
+      "qualified": true,
+      "recheck": [],
+      "strict_all_registered_windows": true,
+      "task": "matmul_v1"
+    },
+    {
+      "accepted_window": "primary",
+      "correct": true,
+      "geomeans": [
+        2.313047865864076,
+        2.321414276761328,
+        2.3261188954116454
+      ],
+      "over_1_2": true,
+      "primary": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 2.313047865864076,
+          "minimum_speedup": 2.0716997473836165,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 2.321414276761328,
+          "minimum_speedup": 2.0913415462023797,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 2.3261188954116454,
+          "minimum_speedup": 2.096674160405451,
+          "over_1_2": true,
+          "stable": true
+        }
+      ],
+      "qualified": true,
+      "recheck": [],
+      "strict_all_registered_windows": true,
+      "task": "reduce_sum_v1"
+    },
+    {
+      "accepted_window": "primary",
+      "correct": true,
+      "geomeans": [
+        10.135980602026944,
+        10.13916858355707,
+        10.19864684214039
+      ],
+      "over_1_2": true,
+      "primary": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 10.135980602026944,
+          "minimum_speedup": 7.949367547498135,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 10.13916858355707,
+          "minimum_speedup": 7.987995513810751,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 10.19864684214039,
+          "minimum_speedup": 7.972276551300926,
+          "over_1_2": true,
+          "stable": true
+        }
+      ],
+      "qualified": true,
+      "recheck": [],
+      "strict_all_registered_windows": true,
+      "task": "residual_rmsnorm_v1"
+    },
+    {
+      "accepted_window": null,
+      "correct": true,
+      "geomeans": [],
+      "over_1_2": false,
+      "primary": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 5.1924642913234536,
+          "minimum_speedup": 2.9435217524348163,
+          "over_1_2": false,
+          "stable": false
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 5.168413650260892,
+          "minimum_speedup": 2.94856199105596,
+          "over_1_2": false,
+          "stable": false
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 5.209811785533059,
+          "minimum_speedup": 2.9070253835790463,
+          "over_1_2": false,
+          "stable": false
+        }
+      ],
+      "qualified": false,
+      "recheck": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 5.145323843840883,
+          "minimum_speedup": 2.9145577565180263,
+          "over_1_2": false,
+          "stable": false
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 5.217340837744465,
+          "minimum_speedup": 3.0155839020366355,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 5.223275948286169,
+          "minimum_speedup": 2.9168948268127726,
+          "over_1_2": true,
+          "stable": true
+        }
+      ],
+      "strict_all_registered_windows": false,
+      "task": "rmsnorm_v1"
+    },
+    {
+      "accepted_window": "primary",
+      "correct": true,
+      "geomeans": [
+        1.7813088112460957,
+        1.7756477534394182,
+        1.7957166171915606
+      ],
+      "over_1_2": true,
+      "primary": [
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 1.7813088112460957,
+          "minimum_speedup": 1.1007924350438936,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 1.7756477534394182,
+          "minimum_speedup": 1.0659425580535355,
+          "over_1_2": true,
+          "stable": true
+        },
+        {
+          "complete": true,
+          "correct": true,
+          "count": 8,
+          "geomean": 1.7957166171915606,
+          "minimum_speedup": 1.1012647654238488,
+          "over_1_2": true,
+          "stable": true
+        }
+      ],
+      "qualified": true,
+      "recheck": [],
+      "strict_all_registered_windows": true,
+      "task": "softmax_v1"
+    }
+  ],
+  "version": "bw1000-project-blind01"
+}

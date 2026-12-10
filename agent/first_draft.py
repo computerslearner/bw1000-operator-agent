@@ -6,6 +6,7 @@ COMMON = (
     "A slow implementation is acceptable. Use the registered build ABI and public API."
 )
 GUIDES = {
+    "swiglu_fp16_v1": "Follow the input order, activate the gate in FP32 and round once after multiplication.",
     "add_relu_fp16_v1": "Map independent outputs directly, respect the required addition precision, then apply the activation and store.",
     "reduce_sum_v1": "Assign independent output rows and explicitly accumulate their valid columns in the required dtype. Prefer a simple serial row traversal.",
     "softmax_v1": "Prefer independent rows and straightforward passes for the row maximum, stable exponential sum, and normalized output.",
@@ -28,6 +29,17 @@ GUIDES["matmul_bias_silu_v1"] = MATRIX + (
 def first_request_payload(payload, strategy):
     if strategy is None:
         return payload
+    if isinstance(strategy, dict) and strategy.get("mode") == "projection_checked_v1":
+        from agent.generation_joint_projection import first_draft_context
+        return first_draft_context(payload, strategy)
+    if strategy == "compact_module_v1":
+        if "previous_result" in payload:
+            return payload
+        return {**payload, "first_draft_guidance": (
+            "Write the imports, the required build function, and one complete implementation in final. "
+            "Finish at the end of the module. Keep planning in the thinking channel. "
+            "Omit examples, benchmarks, alternative implementations and a prose walkthrough."
+        )}
     if strategy != "simple_v1":
         raise ValueError(f"unsupported first-draft strategy: {strategy}")
     if "previous_result" in payload:

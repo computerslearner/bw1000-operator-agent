@@ -1,0 +1,49 @@
+{
+  "finished": true,
+  "decision": {
+    "action": "retain_parent",
+    "retained_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+    "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+    "selected_candidate_id": null,
+    "stop_reason": "R08 [256,256]: candidate threads=64 (block=256, 1 serial round, wave64-local AllReduce, float4 loads) passed all correctness gates (20 cases, max_abs_error 3.81e-05) and did halve the isolated kernel time (hipprof median 2.56us -> 2.24us, p90 2.56 -> 2.40; ISA confirms the smem `workspace[]`+cross-wave barrier was replaced by `tl::AllReduce<SumOp,64,1,0>::run(total)` shuffle-only, no extern __shared__). But the decision metric is the full call, and the kernel is only ~24% of it: all 3 same-card windows showed the candidate SLOWER, speedup=0.9791 (screen, 10.5536->10.7792us), 0.9866 (confirm-1, 10.4964->10.6390us), 0.9803 (confirm-2, 10.6830->10.8974us) — mean -1.8%, zero windows >= 1+g (g=0.031129 from A/A d=0.010376), no shape achieved 3-window confirmed gain, and confirm-2 relative_iqr 0.0407 exceeded the calibrated 0.0323. The ~0.32us kernel saving is lost in the ~8us launch/dispatch overhead floor of the ~10.6us full call (and 64-thread blocks double the block count per CU to 256x1-wave, adding dispatch cost). Verdict = tie/regression, so the parent (block=256, threads=128, id e558df68...) is retained; max_new_candidates=1 is exhausted.",
+    "candidates_tested": 1,
+    "candidate_summaries": {
+      "4384513626c2813877477c03275056186bb6ec5d626cd7887939723a1d12499f": {
+        "candidate_index": 1,
+        "plan": {
+          "block": 256,
+          "threads": 64
+        },
+        "gate_passed": true,
+        "shape_verdicts": {
+          "R08": "tie"
+        }
+      }
+    }
+  },
+  "counts": {
+    "model_requests_total": 11,
+    "tool_calls_total": 15,
+    "candidates_registered": 1,
+    "format_errors": 0,
+    "length_truncations": 0,
+    "transport_errors": 0,
+    "admission_waits": 0,
+    "compile_or_numeric_fails": 0,
+    "state_guard_rejections": 0,
+    "human_interventions": 0
+  },
+  "token_totals": {
+    "prompt_tokens": 94300,
+    "completion_tokens": 9990,
+    "reasoning_tokens": 8181,
+    "total_tokens": 104290
+  },
+  "wall_costs_sec": {
+    "model_wall_sec": 412.81367921829224,
+    "evaluate_wall_sec": 29.34238314628601,
+    "compare_wall_sec": 24.182898998260498,
+    "profile_wall_sec": 19.754598379135132
+  },
+  "core_clean": true
+}

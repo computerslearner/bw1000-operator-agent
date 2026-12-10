@@ -1,0 +1,87 @@
+{
+  "axes": [
+    "M",
+    "N",
+    "K"
+  ],
+  "reference": {
+    "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_bias_silu_v1/reference.py",
+    "sha256": "9668f0e13f5f32b3ee24d98ee163c5e46fa012189a59b44e34734f18c7871691"
+  },
+  "tolerance": {
+    "atol": 0.001,
+    "rtol": 0.002
+  },
+  "cases": [
+    {
+      "shape": [
+        6,
+        3840,
+        17664
+      ],
+      "seed": 40343,
+      "position": [
+        0,
+        220
+      ],
+      "bias": -0.748046875,
+      "input_sha256": "5ed71a3edf79b3cfc00fedd43b2fc6e4cf2522a33b9281a21c53070d4eb28af0"
+    },
+    {
+      "shape": [
+        6,
+        3841,
+        17664
+      ],
+      "seed": 40444,
+      "position": [
+        0,
+        1645
+      ],
+      "bias": -0.904296875,
+      "input_sha256": "f92d0a16e5ad055f38cc2aeb2b6c49f428d106fb0fb61a95a33b7c20e43615d6"
+    },
+    {
+      "shape": [
+        6,
+        3904,
+        17664
+      ],
+      "seed": 40545,
+      "position": [
+        1,
+        378
+      ],
+      "bias": -0.927734375,
+      "input_sha256": "9403f596e109b594fc9aa1bc69553022e7b9e6bbb2d73368f159858213288e4e"
+    },
+    {
+      "shape": [
+        6,
+        4032,
+        17664
+      ],
+      "seed": 40646,
+      "position": [
+        0,
+        309
+      ],
+      "bias": -0.0224609375,
+      "input_sha256": "569ec12755696e5b3356b3d419961ac67378c4c0cbeab56f504855f28e46b6db"
+    },
+    {
+      "shape": [
+        6,
+        4096,
+        17664
+      ],
+      "seed": 40747,
+      "position": [
+        0,
+        2605
+      ],
+      "bias": -0.8115234375,
+      "input_sha256": "bc1df07ba08f09d175b9e31ed68598d5dc3c8162d28f3f5d6c6b74d6c7c54060"
+    }
+  ]
+}

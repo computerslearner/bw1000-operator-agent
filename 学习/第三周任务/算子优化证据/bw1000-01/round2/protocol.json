@@ -1,0 +1,125 @@
+{
+  "created_at": "2026-12-04T05:02:55.822436+00:00",
+  "task": "op02_f32_weekly_v2",
+  "numeric_profile": "F32-v1",
+  "scope": "weekly development",
+  "parent": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "shapes": [
+    "R05",
+    "R06",
+    "R07"
+  ],
+  "pci": "0000:9e:00.0",
+  "selected": {
+    "runtime_index": 7,
+    "pci_bus_id": "0000:9e:00.0",
+    "samples": [
+      {
+        "unix_time": 1796360573.8135695,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 9957376,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1796360574.315556,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 9957376,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1796360574.817573,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 9957376,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1796360575.319567,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 9957376,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1796360575.8215752,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 9957376,
+        "vram_total_bytes": 68702699520
+      }
+    ]
+  },
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "candidate_target": "effective column tile 512, 128 threads, one block per row",
+  "candidate_budget": {
+    "total": 2,
+    "already_tested": 1,
+    "remaining": 1
+  },
+  "hypothesis": "Increasing the effective tile 256 to 512 halves serial tile rounds but increases per-thread live work; full-call gain is unproven.",
+  "rounds_per_row": {
+    "R05": [
+      17,
+      9
+    ],
+    "R06": [
+      17,
+      9
+    ],
+    "R07": [
+      64,
+      32
+    ]
+  },
+  "falsification": "Any correctness failure, confirmed full-call regression, unstable windows, or no confirmed gain prevents retaining the common candidate.",
+  "policy": {
+    "min_gain_floor": 0.03,
+    "max_relative_iqr": 0.1,
+    "margin": "max(0.03,3*max_shape(max(S,1/S)-1))",
+    "confirmations": 2,
+    "maximum_aa_recheck": 1,
+    "maximum_ab_recheck": 1
+  },
+  "timing": "weekly existing protocol; 3 rounds, 20 warmups per phase, 15 wall group means x50, 150 Event singles per arm; scheduler seed17",
+  "inputs": "existing saved weekly-v2.0 inputs and provisional tolerance, all20 correctness cases",
+  "device_limits": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/week3_device_limits/bw1000-01/limits.json",
+    "sha256": "3cf897727483bf5e4e978b2dba897a4a06d56059b0eae9be130a06224606b52f"
+  },
+  "round1": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/week3_reducesum_agent/bw1000-01/final-summary.json",
+    "sha256": "f4b417776a5b6826e85f66a1440d94a042bc3af163dd11de80888a9337c73b7f"
+  },
+  "historical_tile512": {
+    "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261127_155243_873500_29dacb/report.json",
+    "sha256": "3eb8e9a78f448bcdf4b7ea88b7e0db0de4267228e86ab6fdc52f2d128e622de7"
+  },
+  "historical_pci": "0000:2b:00.0",
+  "origin": "user-directed follow-up, existing tile512 research precedent",
+  "git": "1deb7f63c0d1a948bea990a620f4de89386114f8",
+  "files": {
+    "runner/compare.py": "f3406f613b3432f4e0ed4a1c7bf81ffd5601644d7a4d446671d13b8054568be9",
+    "runner/evaluate.py": "9de5dd96c7194cc63d8ace2aedf455747284cbba39a562e8685c84a1e9bb7d51",
+    "runner/weekly.py": "7b8bbbc0eda4e2ed5a0c5018afbb5f7b0dbb4919bc4e2ffa3fe0deee6ac684a7",
+    "runner/timing.py": "d5ecfcbd7339bdda9f2b33a633dd09e05d4b85cae75f611f83580ce2bb3ec720",
+    "runner/profile.py": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+    "runner/observation.py": "eb99b4e03b4ccb58c6f2187509a3fa9f8005a7d40d6da0ab304b6ac1c5273d8f",
+    "env/activate.sh": "bfc37b8db9adea042ea3dc34a9d99bf2400af053e39ba23fd1d93144ff8bc138",
+    "env/environment.json": "6edbf4b7e21da9d38ad6ab41cada0f1a5afe7f81e6aad37055ded95e717c9ed2",
+    "env/packages.txt": "2dff96033080709290e69663815e2d3be0c16ac9cd1778f0c77057d6b8166fca",
+    "agent/source_workflow.py": "26b8770dfb77db56c19f8038c3db293f9e79d7d9b7db69ab5d00b95b7f225370",
+    "agent/advisor.py": "499da6554636a51b934edb086d0e471e732859ae2a357354d9210d7ceb7596ed"
+  },
+  "cpu": [
+    100,
+    101,
+    102,
+    103
+  ],
+  "personal_understanding": "pending discussion"
+}

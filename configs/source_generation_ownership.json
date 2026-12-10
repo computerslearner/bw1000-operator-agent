@@ -1,0 +1,22 @@
+{
+  "schema_version": "source-generation-v6-contract",
+  "purpose": "development",
+  "model": {
+    "base_url": "http://62.234.219.72:8003/v1",
+    "name": "Qwen3.8-Flash-Next",
+    "enable_thinking": true,
+    "max_tokens": 16384,
+    "temperature": 0.2,
+    "timeout_seconds": 900,
+    "generation_output": "python_module",
+    "source_output_tokens": 12288,
+    "generation_policy": "contract_source_v6",
+    "generation_check_only": true,
+    "thinking_token_budget": 4096,
+    "generation_feedback": "ownership_v1",
+    "generation_repair": "localized_v1",
+    "generation_strategy": "direct",
+    "generation_transport": "whole_file_fence_v1",
+    "generation_validation_profile": "contract_boundaries_v2"
+  }
+}

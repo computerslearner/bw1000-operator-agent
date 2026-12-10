@@ -1,0 +1,92 @@
+{
+  "E0": {
+    "evidence": [
+      "E0-controls/numeric-reference-audit.json",
+      "E0-controls/timeout-control.json",
+      "E0-controls/compile-control.json",
+      "entry-proof-summary.json"
+    ],
+    "scope": "48 public CPU FP64 reference checks, real GPU negative controls and isolated timeout/build-failure rejection; not a formal GPU memory-safety proof",
+    "status": "confirmed"
+  },
+  "E1": {
+    "evidence": [
+      "result.json",
+      "E1-final-summary.json",
+      "submission.json",
+      "final-acceptance-policy.json"
+    ],
+    "scope": "project-built independent blind collection; mentor and independent-human signatures unavailable",
+    "status": "project_passed"
+  },
+  "E2": {
+    "evidence": [
+      "E2-canonical.json",
+      "profile-analysis.json",
+      "compiled-resources.json"
+    ],
+    "scope": "six matched structures, two public shapes each, three uninstrumented processes, six real hipprof captures; native/vendor and complete-grid baselines",
+    "status": "confirmed_with_recorded_rejections"
+  },
+  "E3": {
+    "evidence": [
+      "E3-E4-results.json",
+      "search-confirmation-plan.json",
+      "search-confirmation-summary.json"
+    ],
+    "scope": "five methods, three independent seeds, legal 16/32/64 prefixes; Residual exhausts at 18; grid matrix baseline measures all 108",
+    "status": "completed_with_mixed_outcomes"
+  },
+  "E4": {
+    "evidence": [
+      "E3-E4-results.json",
+      "E1-validation-summary.json"
+    ],
+    "scope": "remove lifetime, remove calibration and fixed-fusion space ablation; remove selector is the matched single-versus-rule E5 comparison",
+    "status": "completed_with_mixed_outcomes"
+  },
+  "E5": {
+    "evidence": [
+      "selectors.json",
+      "E1-validation-summary.json"
+    ],
+    "scope": "frozen single/nearest/rule routes on evaluator-held validation cases; no rule training on these cases; inference routing overhead included",
+    "status": "confirmed_validation_only"
+  },
+  "E6": {
+    "evidence": [
+      "runs/E6-48x80x112-0/published/result.json",
+      "runs/E6-48x80x112-1/published/result.json",
+      "runs/E6-48x80x112-2/published/result.json",
+      "runs/E6-91x157x193-0/published/result.json",
+      "runs/E6-91x157x193-1/published/result.json",
+      "runs/E6-91x157x193-2/published/result.json"
+    ],
+    "scope": "two fixed public FFN geometries, reference/front/back/both replacements, three processes, actual composed-call timings and allocations",
+    "status": "confirmed"
+  },
+  "M2": {
+    "evidence": [
+      "result.json"
+    ],
+    "scope": "5/5 correctness plus at least 3/5 complete final-collection GM>=1.2; instructor acceptance separate",
+    "status": "project_passed"
+  },
+  "M3": {
+    "evidence": [
+      "E3-E4-results.json",
+      "E1-validation-summary.json"
+    ],
+    "scope": "method and matched ablation evidence exists; data do not support universal superiority or establish originality",
+    "status": "matched_experiments_completed"
+  },
+  "M4": {
+    "evidence": [
+      "costs.json",
+      "pool-packages.json",
+      "E3-E4-results.json"
+    ],
+    "scope": "real shared compilation, failed/repeated attempts, validation/timing/profile/consumer processes and wall costs; model requests zero",
+    "status": "accounted_with_declared_cache_scope"
+  }
+}

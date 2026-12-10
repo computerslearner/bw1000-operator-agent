@@ -1,10 +1,43 @@
 # HLK BW1000 算子与 Agent 工程
 
+本仓库以 **v6 毕业设计工程的持续建设** 为主线，研究算子优化、可信评测、Profile 反馈及优化 Agent。个人学习是围绕这个工程开展的配套过程，也是后续研究本方向的起点；工程可以先行，学习按任务逐步追赶。
+
+## 从这里开始
+
+| 目的 | 入口 |
+|---|---|
+| 项目约定与两个工具的协作规则 | [AGENTS.md](AGENTS.md) |
+| 长期目标、阶段检查与验收依据 | [v6 完整工程](流程/md/pro/韩灵康_BW1000毕业设计完整工程_v6/韩灵康_BW1000毕业设计完整工程_v6/README_完整工程说明_v6.md) |
+| 当前工程计划与待办 | [工程计划](tasks/plan.md)、[工程待办](tasks/todo.md) |
+| 代码、服务器及 GitHub 如何同步 | [仓库协作说明](docs/仓库协作说明.md) |
+| 接手时读取的当前上下文 | [项目交接档案](.agents/memory/codex-handoff.md) |
+| 实验记录、历史报告与原始材料 | [实施记录](流程/md/韩灵康_BW1000毕业设计_实施记录.md)、[证据索引](流程/实施证据/README.md) |
+| 配套学习 | [学习工程](学习/算子优化与Agent实训/README.md)、[学习与毕设衔接计划](学习/第二周任务/韩灵康_第二周学习与毕设衔接计划.md)、[第四周任务](学习/第四周任务/韩灵康_第四周任务单.md) |
+
+## 源码与成果归属
+
+根目录 `agent/`、`optimization/`、`runner/`、`kernels/`、`tasks/`、`configs/`、`tests/` 等是正式工程源码；保持服务器既有模块布局。`流程/` 保存设计依据、实施材料和证据入口；其中的历史源码快照不作为新的维护入口。`学习/` 保存练习和学习记录，不以助手运行通过代替本人掌握。
+
+交叉成果通过源码提交、任务编号、数值契约、设备身份和原始证据关联。同一次实验保留一个原始归档位置；教学简化版明确标注来源版本。每项学习只提供一条当前动作，不要求工程等待学习进度。
+
+## GitHub 导入基线（2026-12-10）
+
+- 私有仓库：<https://github.com/computerslearner/bw1000-operator-agent>。
+- 核心源码从 `/srv/shaowenjie-storage/hlk` 只读采集，包含原提交 `1deb7f6` 之后尚未提交的当前源码；448 项文件的原始身份见 [导入清单](docs/repository-source-manifest.json)。与本地重叠的 14 项源码字节一致。
+- 毕设与学习的原 Git 历史均保留在合并祖先中；`archive/bw1000-before-github` 和 `archive/learning-before-github` 可定位导入前版本。学习工程不再作为嵌套 Git 仓库独立提交，练习与记录正文保留原始字节；换行属性统一为不自动转换。
+- 服务器原工作树、Git 历史、运行任务及环境依赖均未改写。首次推送不代表服务器已经切换到 GitHub 主分支；后续接入先按协作说明核对未提交改动。
+- 大型原始证据、模型权重、安装包、editable 依赖源码及本机凭据由原位置保管。克隆仓库不等于恢复 BW1000 环境或已部署候选；需要先恢复对应依赖和证据。
+- 本次完成版本管理与交接结构建设，不产生新的 GPU 性能证据，也不改变既有实验的验收状态。
+
+以下保留从服务器导入的运行说明及历史实施增量。带日期的状态按其记录时点理解；当前任务以工程待办、交接档案和对应证据为准。
+
+---
+
 当前已通过G1环境验收，并完成首题FP32 Add+ReLU的独立开发评测。代码由Codex协助实现，使用者应亲自理解、修改和复现；公共评测工具不作为个人研究创新。
 
 ## 工程结构
 
-本项目在 `/home/ubuntu/hlk` 持续建设，按工程模块维护。新增文件须服务于实现、验证或复现；目录按需创建。
+本项目在 `/srv/shaowenjie-storage/hlk` 持续建设，按工程模块维护。新增文件须服务于实现、验证或复现；目录按需创建。
 
 | 目录 | 职责与当前实现 |
 |---|---|
@@ -32,7 +65,7 @@ HCU 和 CUDA 按编译目标区分；海光 PyTorch 中的 `torch.cuda` / `devic
 ## 运行
 
 ```bash
-cd /home/ubuntu/hlk
+cd /srv/shaowenjie-storage/hlk
 source env/activate.sh
 python examples/add_relu_fp32/check.py
 python -m runner.evaluate --candidate kernels/hcu/add_relu_fp32.py --block 256 --threads 128
@@ -420,12 +453,14 @@ python -m agent.source_workflow validate "$SESSION_ID" --reviewed-sha256 "$REVIE
 在 `source env/activate.sh` 后运行。起点可以是已通过全形状正确性验证的 source-bundle 评测，也可以是已完成审阅和配对的旧会话。任务 ID 绑定起点、反馈级别和预算，重复启动同一配置会复用原轨迹。
 
 ```bash
-python -m agent.source_campaign start my-reduce --session a4b767746f3c499f88b62fcd5e5efc8e --mode F3 --model 5 --patch 2 --profile 1 --pair 8
+python -m agent.source_campaign start my-reduce --session a4b767746f3c499f88b62fcd5e5efc8e --mode F3 --model 5 --patch 2 --profile-budget 1 --pair 8
 python -m agent.source_campaign show my-reduce
 python -m agent.source_campaign resume my-reduce
 ```
 
 以评测为起点时使用 `--baseline <report.json>`，可用 `--profile <directory>` 绑定同一源码的已有采集。MCP 的 `source_campaign` 工具接受同名启动、查询及恢复操作。需要逐补丁审阅的任务在启动时使用 `--review`，核对轨迹内的 diff 后执行 `approve <任务ID> <补丁SHA256>`。自动模式直接使用设备代码评分路径。
+
+在源码任务加 `--operator-skill` 可载入本题的 BW1000 优化指引，加 `--repair-feedback` 可将本轮公开的编译原因、数值失败类别及证据归属交给模型修复。DAG 的 `campaign` 步骤接受对应布尔字段 `operator_skill` 和 `repair_feedback`。运行保存指引正文和哈希，重开同一任务沿用启动版本。需要自动登记证据归属及更具体的修复提示时，使用 `--repair-feedback-v2`，或在 DAG、MCP 的 `source_campaign` 启动参数中传 `repair_feedback: "v2"`。八题的准入条件与反证见 [优化技能](.agents/skills/bw1000-operator-optimization/SKILL.md)。
 
 每轮保存原始模型请求与响应、源码和观测引用。F0 提供源码和正确性，F1 增加正常时延，F2 提供原始 Profile，F3 提供结构化事实。模型可修改、修复、指定形状补采或复测、停止。配对和确认消耗同一预算。全形状筛选及至少两次独立进程确认均通过才更新任务最佳版本。接受未确认候选进入下一轮修复由模型显式选择父版本。
 
@@ -561,7 +596,7 @@ Residual+RMSNorm 的原 retain 实现通过逐形状 U 舍入见证并确认优�
 
 ### 真实轨迹与生命周期增量研究（2026-11-30）
 
-从 bfcc2b2 接续，trace_lifecycle01 完成真实 Qwen2.5-7B 权重的受控 BF16 预填充/解码轨迹、两融合生命周期三组实际 Agent、独立确认及 T32/FFN 后续。ModelScope 每文件修订与发布方 SHA-256 校验通过，模型与隔离 Transformers 运行依赖位于 /srv/shaowenjie-storage/hlk-runtime；核心环境和源码位置保持原约定。
+从 bfcc2b2 接续，trace_lifecycle01 完成真实 Qwen2.5-7B 权重的受控 BF16 预填充/解码轨迹、两融合生命周期三组实际 Agent、独立确认及 T32/FFN 后续。ModelScope 每文件修订与发布方 SHA-256 校验通过，模型与隔离 Transformers 运行依赖位于 /srv/shaowenjie-storage/hlk/runtime/workload-cache；核心环境和源码位置保持原约定。
 
 四个请求包含 4 次 prefill 和 12 次 decode forward、5408 条模块记录；另有 2720 条 ATen 白名单调用及一段 gated hipprof 的 5756 个 kernel 活动。形状、BF16 精度、权重转置布局、Softmax 长度桶和占比分母均保留，模型调用频率只对该受控样本成立。
 
@@ -588,7 +623,7 @@ Residual+RMSNorm 和 MatMul+Bias+SiLU 的 T1/128 固定动作池共16候选、32
 
 模型报告575683 tokens；模型请求时长和1778.02秒、设备子进程wall和1500.17秒分别记账，不能相加当GPU或完整批次总时间。活跃服务权重未认证、有限动作不等于任意模型源码生成、T32/FFN不等于未见维度。下一项转显式权重复用/库转换或未见宽度机制，L40后置。
 
-临时汇总/归档脚本使用既有显式项目入口 PYTHONPATH=/home/ubuntu/hlk python temp/2026-11-30-bw1000-workloads/<script>.py；遗漏该入口导致的一次runner导入失败和修正保留，未产生设备/模型重跑。正式试验CLI为python -m optimization.*。
+临时汇总/归档脚本使用既有显式项目入口 PYTHONPATH=/srv/shaowenjie-storage/hlk python temp/2026-11-30-bw1000-workloads/<script>.py；遗漏该入口导致的一次runner导入失败和修正保留，未产生设备/模型重跑。正式试验CLI为python -m optimization.*。
 
 本地主包已通过5855个唯一文件路径的SHA-256核验，回执保存于agent_evidence02/local-import-verification.json；本次仅封存同步状态与源码历史，最终metadata同步后由本地总入口verification.json复核。
 
@@ -734,3 +769,57 @@ A首份源码3/6、累计请求1/2/3通过3/5/5，8调用；B首份源码2/6、�
 
 
 公开入口补正：八题新增model的裸start/prepare及项目generate(mode=model)无config时，现路由既有source_generation_contract.json；旧文件不改字节，旧prepared/显式旧config/replay/registered保持。日常有界命令为python -m agent.generation run --task reduce_sum_v1 --budget 3，--budget 1显式单次，未知结果不重发；prepare不请求模型。该调整仅用离线准备/分派、124旧上下文与8已有回执验证，不新增模型/设备试验；当前统计note按source/point_patch实际轨迹记录。
+
+对已通过契约检查的生成运行，绑定其评测物理卡后执行 `python -m agent.generation verify-source <run_id>`。该入口逐形状调用原始源码，按设备包评测使用的输入摘要核对数值与输出生命周期，报告写入 `reports/source-verifications/<run_id>/`。
+
+新的契约源码生成任务会在签发正确性回执前逐形状直接执行原始 callable。回执中的 direct_source 字段可定位源码、设备包和实机日志；旧版独立模型运行通过 deliver 重新导出时自动补验证。
+
+共享 vLLM 服务可先执行 `python -m agent.generation prepare --task <task>`，再在选定的 BW1000 上执行 `python -m agent.generation verified-run <run_id> --budget 3`。退出码 75 表示此次派发暂缓，可用同一 run_id 继续。成功回执 `verified-shapes.json` 绑定模型源码、开发检查与独立工程形状。通过这个入口运行后，deliver 和完整评测均复核工程形状回执。
+
+在工程环境运行 `python -m optimization.operator_release show` 查看八题的数值契约、候选与分派依据，运行 `python -m optimization.operator_release verify` 逐文件校验源码、设备包、技能、测试协议和实测回执。BF16 的四条片段路径及真实权重整模型请求见 `results/engineering/operator_skills/release01/result.json`。
+
+宽投影后续开发起点可用 `python -m agent.source_campaign show matmul04-confirmed-wide-lds` 查看。父版、库对照及独立回退复核在 `results/engineering/operator_skills/matmul04/result.json`。首稿重复退化的检索入口为 `python -m agent.source_recurrence --help`。传入冻结清单、已封存的 campaign 汇总、同一父版评估、目标形状编号与 PCI，使用 `--format focus` 可生成供 source_campaign 的 `--focus` 使用的观测；默认 JSON 保留逐次来源及未计时试次。实测接入见 `results/engineering/operator_skills/layernorm05/trial.py`。
+
+
+## 算子优化模块部署入口
+
+在 /srv/shaowenjie-storage/hlk 中激活 env/activate.sh 后运行以下入口。形状按清单轴序填写，矩阵乘任务采用 M×N×K。
+
+```bash
+PYTHONPATH=. python -m agent.release_targets
+PYTHONPATH=. python -m agent.engineering_campaign start my-rmsnorm --task rmsnorm_v1 --shape 2053x256
+PYTHONPATH=. python -m agent.engineering_campaign resume my-rmsnorm
+PYTHONPATH=. python -m optimization.operator_release verify
+```
+
+八题 16 个工程形状均已绑定可编辑父版、数值契约、补充形状记录、同卡工程评测及发布后端。默认每条任务最多两次模型请求、两份补丁、一次 Profile、八次配对和 1800 秒墙钟。入口独立枚举物理设备，按绑定 PCI 保存八卡准入，使用共享模型服务锁。任务恢复沿用原始请求和预算，未知回复保留计费并停止。
+
+当前部署版本 depth15 的逐题验收、成本及工程增量在 results/engineering/operator_skills/depth15/result.json，逐形状入口在同目录 targets.json。FP32 Add+ReLU 两形状相对上一发布调用为 1.560–1.566× 和 1.486–1.499×，FP32 ReduceSum 两形状为 1.513–1.529× 和 1.110–1.117×，均经三个独立进程和同卡自对照确认。它们来自已登记源码的工程选择。本轮 Softmax、LayerNorm 和 RMSNorm 模型提案的可确认新增收益为零。
+
+MatMul+Bias+SiLU 的 128×2048×512 恢复已有正确源码。FP16 库组合在合法输入更新后出现 C/D 舍入传播反例，源码在新输入中通过完整张量检查。该反例已加入工程补充检查。RMSNorm 新几何跑通首稿评分及独立重放，第二次请求耗尽剩余墙钟预算而结果未知，保留父版。
+
+本模块工程验收覆盖 178 项完整契约检查、16 个正常入口、16 个跨流及输出生命周期检查。P7 的正式数值版本、封存集合及五基础至少三项完整集合几何平均 1.2 倍验收仍待执行。P8 的 L40、第三方交叉复现和论文证据映射沿用长期计划。正式生成与优化交接由指导对话在两模块验收后协调。
+
+## K.7 生成模块部署与验收（2026-12-04）
+
+当前入口为 [generation_release/summary.json](results/engineering/p2/generation_release/summary.json)。其中逐题八项清单包含输入契约、轴序/精度/连续布局、开发与模型尺寸形状、配置、样本分母、原始候选/导出 SHA-256、编译数值、直接调用/生命周期和独立形状/源码重建证据。原始源码导出位于 results/engineering/p2/generation_release/sources/<task>/generated.py，模型原字节不改写；只有通过全部门槛的候选才可导出。
+
+| 题目 | 首稿完整独立通过 | 三次请求内独立交付 | 证据范围 |
+|---|---:|---:|---|
+| Add+ReLU | 3/4 | 4/4 | 历史 K.7，当前版本复核 |
+| ReduceSum | 2/4 | 3/4 | 历史 K.7，当前版本复核 |
+| Softmax | 1/4 | 3/4 | 历史 K.7，当前版本复核 |
+| RMSNorm | 2/4 | 3/4 | 历史 K.7，当前版本复核 |
+| LayerNorm | 1/4 | 4/4 | 历史 K.7，当前版本复核 |
+| MatMul | 4/4 | 4/4 | 历史 K.7，当前版本复核 |
+| MatMul+Bias+SiLU | 4/4 | 4/4 | 本轮固定配置 |
+| Residual+RMSNorm | 1/4 | 4/4 | 历史 K.7，当前版本复核 |
+
+七题沿用其冻结结果，首稿合计 14/28，预算内 25/28；不与新 OP07 混成统一版本成功率。SwiGLU 扩展样例 1/1，单列。OP07 最终四种子 46403/46427/46451/46477 使用同一 source_generation_projection_flexible.json，每起点最多三次请求，共 4 次、40460 已报 tokens。19 项开发、额外输入/边界、原始 callable 与生命周期、四个公开长 K/尾列案例、21 项工程和 14 个宽度检查均按候选绑定核验。宽度集合在前几组开发前冻结，后续版本复用验证，不能宣称每版都有全新未见宽度。
+
+本阶段各版本共 32 次模型调用、409081 已报 tokens。更早两组完整四种子及格式 v1/v2 中断版本分别保存在同一索引，另有 9 个未派发起点为零调用。v1/v2 的逐行约束过严，曾损坏合法表达式；此工程缺陷及修正前成本保留。最终 v3 只限制整份源码 ASCII 字节数，不限制行长和语句前缀，AST/接口/隔离编译/数值门槛继续执行。条件上界重绑定的前置检查只覆盖已证实的相邻结构。
+
+日常先执行 python -m agent.generation prepare --task <task>，再用 python -m runner.device_pool --record results/source_generation/<run_id>/card.json -- python -m agent.generation verified-run <run_id> --budget 3 扫描八卡、记录多次负载并绑定物理 PCI。退出 75 时保留同一运行与预算，恢复仍须核对原 PCI，不重复未知请求。成功后在该运行的 PCI 绑定环境中执行 python -m agent.generation deliver <run_id>。已有冻结运行始终使用原配置；不要编辑 CandidateStore 内的冻结源码。导出的复制件可供后续优化。每题日常配置与当前验证证据均见索引。
+
+这是受控形状与有限种子的生成工程验收，不能保证任意输入或每次生成都正确。生产调用频率、跨服务权重认证和更广的形状可靠性仍有边界；性能提升不属于本模块本轮门槛。正式跨模块交接由指导对话协调，本轮未调用优化消费者。
+<!-- generation-release-end -->

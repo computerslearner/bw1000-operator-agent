@@ -1,0 +1,31 @@
+{
+  "axes": [
+    "M",
+    "N",
+    "K"
+  ],
+  "reference": {
+    "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_bias_silu_v1/reference.py",
+    "sha256": "9668f0e13f5f32b3ee24d98ee163c5e46fa012189a59b44e34734f18c7871691"
+  },
+  "tolerance": {
+    "atol": 0.001,
+    "rtol": 0.002
+  },
+  "cases": [
+    {
+      "shape": [
+        6,
+        3841,
+        17664
+      ],
+      "seed": 40444,
+      "position": [
+        0,
+        1645
+      ],
+      "bias": -0.904296875,
+      "input_sha256": "f92d0a16e5ad055f38cc2aeb2b6c49f428d106fb0fb61a95a33b7c20e43615d6"
+    }
+  ]
+}

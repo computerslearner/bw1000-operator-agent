@@ -1,0 +1,342 @@
+{
+  "shape": [
+    128,
+    1024
+  ],
+  "pci": "0000:9e:00.0",
+  "unit": "microseconds",
+  "timing": [
+    {
+      "phase": "screen",
+      "pid": 438516,
+      "reference": {
+        "wall_group_mean_us": {
+          "median_us": 11.21776,
+          "p90_us": 11.50594,
+          "riqr": 0.022704176234827636
+        },
+        "event_single_us": {
+          "median_us": 24.240000173449516,
+          "p90_us": 25.439999997615814,
+          "riqr": 0.026402610592441794
+        }
+      },
+      "candidate": {
+        "wall_group_mean_us": {
+          "median_us": 11.16516,
+          "p90_us": 11.44056,
+          "riqr": 0.019730124781015258
+        },
+        "event_single_us": {
+          "median_us": 23.440000601112843,
+          "p90_us": 24.800000712275505,
+          "riqr": 0.027303802541501367
+        }
+      },
+      "ratio": 1.0047110834058803,
+      "status": "tie"
+    },
+    {
+      "phase": "confirm1",
+      "pid": 438656,
+      "reference": {
+        "wall_group_mean_us": {
+          "median_us": 11.113959999999999,
+          "p90_us": 11.23756,
+          "riqr": 0.02198136397827605
+        },
+        "event_single_us": {
+          "median_us": 24.159999564290047,
+          "p90_us": 25.439999997615814,
+          "riqr": 0.02649003712261101
+        }
+      },
+      "candidate": {
+        "wall_group_mean_us": {
+          "median_us": 11.03076,
+          "p90_us": 11.21796,
+          "riqr": 0.023369196682731026
+        },
+        "event_single_us": {
+          "median_us": 23.360000923275948,
+          "p90_us": 24.639999493956566,
+          "riqr": 0.032534253811704605
+        }
+      },
+      "ratio": 1.0075425446660065,
+      "status": "tie"
+    },
+    {
+      "phase": "confirm2",
+      "pid": 438946,
+      "reference": {
+        "wall_group_mean_us": {
+          "median_us": 11.282760000000001,
+          "p90_us": 11.63654,
+          "riqr": 0.024124416366208438
+        },
+        "event_single_us": {
+          "median_us": 24.320000782608986,
+          "p90_us": 25.280000641942024,
+          "riqr": 0.02467102907541499
+        }
+      },
+      "candidate": {
+        "wall_group_mean_us": {
+          "median_us": 11.26136,
+          "p90_us": 11.605340000000002,
+          "riqr": 0.02567984683910304
+        },
+        "event_single_us": {
+          "median_us": 23.520000278949738,
+          "p90_us": 24.480000138282776,
+          "riqr": 0.02721093283992244
+        }
+      },
+      "ratio": 1.0019003033381404,
+      "status": "tie"
+    }
+  ],
+  "threshold": 0.03,
+  "decision": "tie",
+  "hipprof": {
+    "mixed-17": {
+      "B": {
+        "median_us": 10.24,
+        "p90_us": 12.32,
+        "riqr": 0.1250000000000001
+      },
+      "W": {
+        "median_us": 9.28,
+        "p90_us": 9.6,
+        "riqr": 0.10344827586206887
+      }
+    },
+    "mixed-29": {
+      "W": {
+        "median_us": 9.44,
+        "p90_us": 11.52,
+        "riqr": 0.0169491525423729
+      },
+      "B": {
+        "median_us": 10.4,
+        "p90_us": 12.48,
+        "riqr": 0.030769230769230795
+      }
+    }
+  },
+  "isa": {
+    "B": {
+      "barriers": 18,
+      "bpermutes": 0,
+      "resources": {
+        "vgpr_count": 24,
+        "private_segment_fixed_size": 0,
+        "group_segment_fixed_size": 512
+      }
+    },
+    "W": {
+      "barriers": 4,
+      "bpermutes": 12,
+      "resources": {
+        "vgpr_count": 29,
+        "private_segment_fixed_size": 0,
+        "group_segment_fixed_size": 8
+      }
+    }
+  },
+  "gate": {
+    "inherited": [
+      {
+        "case": "R04-random-2026",
+        "sha256": "9f850dbd58effe1a450e7dbe6d391eee5233152d5d912f25fd86a540c330747f",
+        "arms": {
+          "B": {
+            "first": {
+              "bad": 0,
+              "max_abs": 4.656612873077393e-10,
+              "worst_index": 2051
+            },
+            "second": {
+              "bad": 0,
+              "max_abs": 3.4924596548080444e-10,
+              "worst_index": 87049
+            },
+            "intact": true,
+            "retained": true,
+            "max_row_sum_error": 8.489587344229221e-08
+          },
+          "W": {
+            "first": {
+              "bad": 0,
+              "max_abs": 4.656612873077393e-10,
+              "worst_index": 26782
+            },
+            "second": {
+              "bad": 0,
+              "max_abs": 2.3283064365386963e-10,
+              "worst_index": 4168
+            },
+            "intact": true,
+            "retained": true,
+            "max_row_sum_error": 8.838833309710026e-08
+          }
+        },
+        "shape": [
+          128,
+          1024
+        ],
+        "max_between": 4.656612873077393e-10,
+        "different_elements": 33992
+      },
+      {
+        "case": "R04-random-2027",
+        "sha256": "eb3159462f0d1f4969e96e5828b52495a173290afa7507c92cf6aeb537f54ce5",
+        "arms": {
+          "B": {
+            "first": {
+              "bad": 0,
+              "max_abs": 4.656612873077393e-10,
+              "worst_index": 121871
+            },
+            "second": {
+              "bad": 0,
+              "max_abs": 3.4924596548080444e-10,
+              "worst_index": 99328
+            },
+            "intact": true,
+            "retained": true,
+            "max_row_sum_error": 7.974449545145035e-08
+          },
+          "W": {
+            "first": {
+              "bad": 0,
+              "max_abs": 4.656612873077393e-10,
+              "worst_index": 2074
+            },
+            "second": {
+              "bad": 0,
+              "max_abs": 3.4924596548080444e-10,
+              "worst_index": 48153
+            },
+            "intact": true,
+            "retained": true,
+            "max_row_sum_error": 7.895869202911854e-08
+          }
+        },
+        "shape": [
+          128,
+          1024
+        ],
+        "max_between": 4.656612873077393e-10,
+        "different_elements": 36731
+      }
+    ],
+    "timing_input": {
+      "arms": {
+        "B": {
+          "first": {
+            "bad": 0,
+            "max_abs": 4.656612873077393e-10,
+            "worst_index": 2051
+          },
+          "second": {
+            "bad": 0,
+            "max_abs": 3.4924596548080444e-10,
+            "worst_index": 87049
+          },
+          "intact": true,
+          "retained": true,
+          "max_row_sum_error": 8.489587344229221e-08
+        },
+        "W": {
+          "first": {
+            "bad": 0,
+            "max_abs": 4.656612873077393e-10,
+            "worst_index": 26782
+          },
+          "second": {
+            "bad": 0,
+            "max_abs": 2.3283064365386963e-10,
+            "worst_index": 4168
+          },
+          "intact": true,
+          "retained": true,
+          "max_row_sum_error": 8.838833309710026e-08
+        }
+      },
+      "shape": [
+        128,
+        1024
+      ],
+      "max_between": 4.656612873077393e-10,
+      "different_elements": 33992
+    },
+    "lane_spike": {
+      "arms": {
+        "B": {
+          "first": {
+            "bad": 0,
+            "max_abs": 0.0,
+            "worst_index": 0
+          },
+          "second": {
+            "bad": 0,
+            "max_abs": 0.0,
+            "worst_index": 0
+          },
+          "intact": true,
+          "retained": true,
+          "max_row_sum_error": 4.218847493575595e-15
+        },
+        "W": {
+          "first": {
+            "bad": 0,
+            "max_abs": 0.0,
+            "worst_index": 0
+          },
+          "second": {
+            "bad": 0,
+            "max_abs": 0.0,
+            "worst_index": 0
+          },
+          "intact": true,
+          "retained": true,
+          "max_row_sum_error": 4.218847493575595e-15
+        }
+      },
+      "shape": [
+        128,
+        1024
+      ],
+      "max_between": 0.0,
+      "different_elements": 0
+    }
+  },
+  "provenance": {
+    "shape": [
+      128,
+      1024
+    ],
+    "input": "R04-random-2026.pt, packed FP32; two existing seed gates and new wave-boundary spike",
+    "pci": "0000:9e:00.0",
+    "cpu": [
+      100,
+      101,
+      102,
+      103
+    ],
+    "binaries": {
+      "operators.hip": "a904ec408bc3b0905dbf8287dfcb566ac3a846dccfc56b39722d6bf2a00841de",
+      "operators.so": "386d2f4863641e26592fa197366991050f6bb57eb232af72267fcf6c0dbbd992",
+      "wave.hip": "400c0f5f54a03542d3d047c3b8d1689c23ddf76f25932b8de3eb6b147af26fb2",
+      "wave.so": "eaf03dc9f87cdc8014448524a73ea1fe72d638b825ecb28561000832eb1338fa"
+    },
+    "reference": "B: cached exponent, LDS tree",
+    "candidate": "W: cached exponent, two wave64 reductions",
+    "expectation": "A smaller element workload with the same two row reductions may give a larger relative kernel benefit. Confirm separately whether this crosses the frozen normal-call threshold.",
+    "design": "Original build and Python wrapper; 128 blocks x128 threads; normal time by A/A then screen and 2 independent confirmations; g=max(.03,3*max symmetric A/A deviation), sides IQR/median <=.10; two separately shuffled hipprof runs with six groups of ten per arm. Compare longer shapes descriptively.",
+    "evidence_parent": "/home/ubuntu/hlk/results/engineering/week3_eight_ops/20261201-01/softmax-ablation/wave64-reduce/results.json",
+    "timing_seed": 2026
+  }
+}

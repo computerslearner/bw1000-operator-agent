@@ -1,0 +1,56 @@
+{
+  "finished": true,
+  "decision": {
+    "action": "retain_parent",
+    "retained_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+    "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+    "selected_candidate_id": null,
+    "stop_reason": "Budget exhausted with zero validated candidates; no 3-window confirmed gain exists, so the parent (block=256, threads=128) is retained.\n\nQUANTITATIVE JUSTIFICATION\n\n1) Gate calibration (run_aa_calibration, same card HCU7): A/A speedups R05 0.9957, R06 0.9961, R07 1.0030; noise d = 0.004327, max relative IQR 0.0135 -> g = max(3%, 3d) = 3.0%. So a candidate needs >1.03 wall-clock speedup in all 3 windows on at least one shape and no window below 0.97 anywhere.\n\n2) Parent baseline (registered same-card hipprof): kernel median R05 4.64 us, R06 4.96 us, R07 4.16 us against ~10.5-10.7 us per-call wall. Launch/HIP path (hipModuleLaunchKernel ~1.7 us/call + hipGetDevice/hipSetDevice + sync, 184 API calls per 20-call window) covers ~60% of the measured wall, so even an ideal zero-time kernel caps the achievable ratio near 1.6x. Grid is m blocks x 128 threads (R05: 1 block, R07: 4 blocks of 80 CUs) with 512 B dynamic LDS.\n\n3) Historical evidence already excludes the two cheap levers: block=128/threads=128 tied on R05/R06 and regressed R07 2.44x (10.52 -> 25.64 us wall; kernel 4.16 -> 26.88 us, i.e. exactly 0.21 us per serial tile round x 128 rounds); block=512/threads=128 tied everywhere (best 1.0134 on R05, 0.9982 on R07, both inside g=3%). Both left threads=128 untouched, so in-flight loads per thread stayed at n/(block*rounds) <= 4 and in-block width at 2 wave64 waves.\n\n4) My testable hypothesis (distinct from both prior configs) was to raise in-block parallelism to the full wave64 machine width, block=1024/threads=1024 (16 waves, 1 fp32 per lane per round), cutting rounds 64->16 on R07 and 16->4 on R05/R06 and quadrupling outstanding loads per row. Implementation attempts failed to compile: adding `threads = T.get_thread_binding()` plus a lane-0 scalar tail loop after T.reduce_sum produced compile_fail in both attempted forms (candidate ids f91b9e46ae8c8bfe... and cf804f1e3969fe86..., logs cand_1_eval_log / cand_2_eval_log). Those two compile failures consumed max_new_candidates = 2, and the pure launch-geometry-only resubmission (no source change, block/threads only) was then rejected with budget_exhausted.\n\n5) Decision rule: archive_candidate requires every target shape stable, zero regressions, and at least one shape with a 3-window confirmed >3% gain. No candidate ever reached the correctness gate, let alone run_paired_confirmation, so there is no confirmed gain on R05/R06/R07. Retaining the parent is therefore the only evidence-consistent outcome; the measured A/A band (+/-0.4%) and the two prior tied configurations show the current plan is at a local plateau, and the next hypothesis should be the pure geometry probe (block=1024, threads=1024 with the parent source byte-identical, avoiding T.get_thread_binding and any second T.Parallel/scalar tail loop, since the parent's predicated `if column < n` already covers the 4097/16384 tails).",
+    "candidates_tested": 2,
+    "candidate_summaries": {
+      "f91b9e46ae8c8bfe99aedbedc28d90c5876a928394a82f1a4986bbb1c576d020": {
+        "candidate_index": 1,
+        "plan": {
+          "block": 1024,
+          "threads": 1024
+        },
+        "gate_passed": false,
+        "shape_verdicts": null
+      },
+      "cf804f1e3969fe869d7d3e02658e6764e1eafae76796fa04c657f7baa832e6c0": {
+        "candidate_index": 2,
+        "plan": {
+          "block": 1024,
+          "threads": 1024
+        },
+        "gate_passed": false,
+        "shape_verdicts": null
+      }
+    }
+  },
+  "counts": {
+    "model_requests_total": 17,
+    "tool_calls_total": 23,
+    "candidates_registered": 2,
+    "format_errors": 1,
+    "length_truncations": 0,
+    "transport_errors": 0,
+    "admission_waits": 0,
+    "compile_or_numeric_fails": 2,
+    "state_guard_rejections": 1,
+    "human_interventions": 0
+  },
+  "token_totals": {
+    "prompt_tokens": 224820,
+    "completion_tokens": 23665,
+    "reasoning_tokens": 18810,
+    "total_tokens": 248485
+  },
+  "wall_costs_sec": {
+    "model_wall_sec": 1108.2424538135529,
+    "evaluate_wall_sec": 26.175334215164185,
+    "compare_wall_sec": 21.36310315132141,
+    "profile_wall_sec": 0.0
+  },
+  "core_clean": true
+}

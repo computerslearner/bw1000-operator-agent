@@ -85,6 +85,26 @@ class LaunchGraph:
             extra = (C.c_void_p * 5)(1,C.addressof(packed),2,C.addressof(size),3)
             self.check(self.lib.hipModuleLaunchKernel(func,*launch,stream,None,extra))
 
+def prepared_launch_binding():
+    """Identify the installed optional host extension before selecting a scoring backend."""
+    from importlib.util import find_spec
+    from runner.observation import digest
+    spec = find_spec("runner._hip_launch")
+    if spec is None:
+        raise RuntimeError("build the HIP launcher with python scripts/build_hip_launch.py")
+    return {"backend": "hip-prepared-single-v1", "binary_sha256": digest(Path(spec.origin)),
+            "loader_sha256": digest(Path(__file__))}
+
+
+def prepare_launch(graph):
+    """Keep the generic executor for workspace and multi-launch graphs."""
+    if graph.workspace or len(graph.steps) != 1:
+        return graph
+    from runner import _hip_launch
+    func, dims, indices = graph.steps[0]
+    return _hip_launch.prepare(graph, func.value, dims, indices, len(graph.io))
+
+
 def load_graphs(source_root, shapes, plan, *, progress=None):
     import time
     from runner.observation import digest
@@ -97,6 +117,11 @@ def load_graphs(source_root, shapes, plan, *, progress=None):
     package = json.loads((PACKAGES / (cid+".json")).read_bytes())
     if package["manifest"] != digest(manifest) or package["plan"] != plan:
         raise ValueError("device package/source or plan mismatch")
+    import os
+    expected = os.environ.get("HLK_PREPARED_LAUNCH_BINDING")
+    use_prepared = expected is not None
+    if use_prepared and json.loads(expected) != prepared_launch_binding():
+        raise ValueError("prepared host launcher differs from the selected scoring backend")
     kernels, records = {}, []
     for shape in sorted(set(shapes)):
         if progress:
@@ -104,8 +129,10 @@ def load_graphs(source_root, shapes, plan, *, progress=None):
         key = "x".join(map(str,shape if isinstance(shape,tuple) else (shape,)))
         start = time.perf_counter()
         row = package["cases"][key]
-        kernels[shape] = LaunchGraph(row["graph"],row["io"])
+        graph = LaunchGraph(row["graph"],row["io"])
+        kernels[shape] = prepare_launch(graph) if use_prepared else graph
         records.append({"shape":shape,"status":"passed","seconds":time.perf_counter()-start,
+                        "launch_backend":"prepared" if kernels[shape] is not graph else "ctypes",
                         "device_package_sha256":digest(PACKAGES/(cid+".json"))})
         if progress:
             progress("device_package_load_end", shape, seconds=records[-1]["seconds"])

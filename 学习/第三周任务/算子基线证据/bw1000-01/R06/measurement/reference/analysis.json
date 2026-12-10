@@ -1,0 +1,148 @@
+{
+  "feedback_schema": "hipprof-trace-v1",
+  "status": "analyzed",
+  "normal_benchmark": false,
+  "profiled_calls": 20,
+  "kernel_calls": 20,
+  "kernel_names": {
+    "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4> >(at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4>)": 20
+  },
+  "scope_selection": "gated trace with repeating kernel name order",
+  "observed_launch_sequence": [
+    {
+      "position": 0,
+      "kernel": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4> >(at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4>)",
+      "launches": 20,
+      "timing": {
+        "samples_us": [
+          14.56,
+          12.0,
+          12.0,
+          11.84,
+          11.84,
+          11.84,
+          12.0,
+          11.84,
+          12.0,
+          11.52,
+          11.68,
+          12.0,
+          12.0,
+          11.68,
+          11.68,
+          11.84,
+          11.84,
+          11.84,
+          11.68,
+          11.36
+        ],
+        "median_us": 11.84,
+        "p90_us": 12.0
+      }
+    }
+  ],
+  "named_range_observed": false,
+  "kernel_timing": {
+    "samples_us": [
+      14.56,
+      12.0,
+      12.0,
+      11.84,
+      11.84,
+      11.84,
+      12.0,
+      11.84,
+      12.0,
+      11.52,
+      11.68,
+      12.0,
+      12.0,
+      11.68,
+      11.68,
+      11.84,
+      11.84,
+      11.84,
+      11.68,
+      11.36
+    ],
+    "median_us": 11.84,
+    "p90_us": 12.0
+  },
+  "kernel_sum_us": 239.04000000000002,
+  "kernel_active_union_us": 239.04,
+  "kernel_span_us": 239.04,
+  "inter_kernel_gap_us": 0.0,
+  "observed_trace_span_us": 326.723,
+  "hip_api_calls": 284,
+  "hip_api_summed_us": 140.726,
+  "hip_api_by_name": {
+    "hipDeviceSynchronize": {
+      "calls": 1,
+      "total_us": 71.518
+    },
+    "hipLaunchKernel": {
+      "calls": 20,
+      "total_us": 38.67
+    },
+    "hipGetDevice": {
+      "calls": 163,
+      "total_us": 14.398999999999997
+    },
+    "__hipPopCallConfiguration": {
+      "calls": 20,
+      "total_us": 8.569999999999999
+    },
+    "hipSetDevice": {
+      "calls": 40,
+      "total_us": 4.108999999999999
+    },
+    "__hipPushCallConfiguration": {
+      "calls": 20,
+      "total_us": 2.0900000000000007
+    },
+    "hipGetLastError": {
+      "calls": 20,
+      "total_us": 1.3700000000000008
+    }
+  },
+  "launch_configurations": [
+    {
+      "kernel": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4> >(at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4>)",
+      "grid_blocks": [
+        16,
+        1,
+        1
+      ],
+      "block_threads": [
+        64,
+        8,
+        1
+      ],
+      "total_blocks": 16,
+      "threads_per_block": 512,
+      "dynamic_shared_bytes": 0,
+      "calls": 20
+    }
+  ],
+  "hardware_counters": {
+    "status": "not_collected",
+    "memory_bandwidth": null,
+    "occupancy": null,
+    "vgpr_per_thread": null,
+    "static_lds_bytes": null,
+    "compute_memory_time_split": null
+  },
+  "limits": [
+    "Launch positions follow observed kernel start order across the gated window.",
+    "Trace durations include profiler perturbation and are not normal benchmark samples.",
+    "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+    "Dynamic shared memory in launch arguments is not total LDS allocation.",
+    "Grid size alone does not prove the performance bottleneck."
+  ],
+  "verified_db_named_range": {
+    "name": "week3_OP02_R06_reference",
+    "begin_ns": 5042074917163414,
+    "end_ns": 5042074917504936,
+    "kernel_count": 20
+  }
+}

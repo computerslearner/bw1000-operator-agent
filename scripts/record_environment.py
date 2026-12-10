@@ -3,7 +3,7 @@ from importlib.metadata import version
 from pathlib import Path
 import torch
 import tilelang
-root=Path('/home/ubuntu/hlk')
+root=Path(__file__).resolve().parents[1]
 repo=root/'third_party/tilelang-hygon'
 def run(args):
  return subprocess.check_output(args,text=True).strip()

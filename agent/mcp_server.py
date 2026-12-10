@@ -28,9 +28,11 @@ class ToolServer:
                                 'required':['session_id'],'additionalProperties':False}},
                 {'name':'source_campaign','description':'Start, inspect or resume a bounded source optimization campaign.',
                  'inputSchema':{'type':'object','properties':{'operation':{'enum':['start','show','resume']},
-                    'id':{'type':'string'},'baseline':{'type':'string'},'profile':{'type':'string'},
+                    'id':{'type':'string'},'baseline':{'type':'string'},'profile':{'type':'string'},'comparison_profile':{'type':'string'},
                     'session':{'type':'string'},'mode':{'enum':['F0','F1','F2','F3']},'limits':{'type':'object'},
-                    'focus':{'type':'string'},'review':{'type':'boolean'}},
+                    'history_record':{'type':'string'},'history_feedback':{'type':'boolean'},'library_feedback':{'type':'boolean'},
+                    'focus':{'type':'string'},'target_shape':{'type':'string'},'review':{'type':'boolean'},'operator_skill':{'type':'boolean'},
+                    'repair_feedback':{'enum':[False,True,'v2']},'repair_first':{'type':'boolean'}},
                     'required':['operation','id'],'additionalProperties':False}},
                 {'name':'run_search','description':'Run one bounded reviewed-candidate search using the same CLI evaluator. One execution per server session.',
                  'inputSchema':{'type':'object','properties':{'policy':{'enum':['fixed','live']},
@@ -58,7 +60,7 @@ class ToolServer:
             operation = options.pop("operation",None)
             task_id = options.pop("id",None)
             folder = location(task_id)
-            if operation == "start" and not set(options)-{"baseline","profile","session","mode","limits","focus","review"}:
+            if operation == "start" and not set(options)-{"baseline","profile","comparison_profile","session","mode","limits","focus","review","operator_skill","repair_feedback","repair_first","target_shape","history_record","history_feedback","library_feedback"}:
                 start(task_id,**options)
                 value = summary(resume(task_id))
             elif operation == "show" and not options:

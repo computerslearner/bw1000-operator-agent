@@ -1,0 +1,341 @@
+{
+  "source": "independent standard-library recomputation of complete shape-set medians",
+  "submission_sha256": "e3f5a20a23c5b1bdb8ff36c63c9aa244b75c4081f2b8f06a590341517a96f05f",
+  "tasks": {
+    "add_relu_fp16_v1": {
+      "correct": true,
+      "qualified": true,
+      "accepted_window": "primary",
+      "over_1_2": true,
+      "windows": {
+        "primary": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 2.3765501288541815,
+            "minimum_speedup": 2.1661753513867614
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 2.3979192395873423,
+            "minimum_speedup": 2.191591507043484
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 2.4000597831083197,
+            "minimum_speedup": 2.187829128540095
+          }
+        ],
+        "stability_recheck": []
+      }
+    },
+    "layernorm_compat_v1": {
+      "correct": true,
+      "qualified": false,
+      "accepted_window": null,
+      "over_1_2": false,
+      "windows": {
+        "primary": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 4.148185520413124,
+            "minimum_speedup": 3.2308273011777633
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": false,
+            "geomean": 4.119547712064363,
+            "minimum_speedup": 3.1879396984924626
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 4.139813543896755,
+            "minimum_speedup": 3.128460712235412
+          }
+        ],
+        "stability_recheck": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": false,
+            "geomean": 4.1181403441187845,
+            "minimum_speedup": 3.145850991496139
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 4.115963377366373,
+            "minimum_speedup": 3.1689421793400623
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 4.118695656346914,
+            "minimum_speedup": 3.151009124615916
+          }
+        ]
+      }
+    },
+    "matmul_bias_silu_v1": {
+      "correct": true,
+      "qualified": true,
+      "accepted_window": "primary",
+      "over_1_2": true,
+      "windows": {
+        "primary": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 1.209624601036225,
+            "minimum_speedup": 0.6278567620169234
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 1.218613749454197,
+            "minimum_speedup": 0.635221195407592
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 1.212049903770296,
+            "minimum_speedup": 0.6295989738847084
+          }
+        ],
+        "stability_recheck": []
+      }
+    },
+    "matmul_v1": {
+      "correct": true,
+      "qualified": true,
+      "accepted_window": "primary",
+      "over_1_2": false,
+      "windows": {
+        "primary": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 0.33416612467854445,
+            "minimum_speedup": 0.16624064174146047
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 0.33214869421815546,
+            "minimum_speedup": 0.16279900675175016
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 0.3339295550614134,
+            "minimum_speedup": 0.16527327323942606
+          }
+        ],
+        "stability_recheck": []
+      }
+    },
+    "reduce_sum_v1": {
+      "correct": true,
+      "qualified": true,
+      "accepted_window": "primary",
+      "over_1_2": true,
+      "windows": {
+        "primary": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 2.313047865864076,
+            "minimum_speedup": 2.0716997473836165
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 2.321414276761328,
+            "minimum_speedup": 2.0913415462023797
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 2.3261188954116454,
+            "minimum_speedup": 2.096674160405451
+          }
+        ],
+        "stability_recheck": []
+      }
+    },
+    "residual_rmsnorm_v1": {
+      "correct": true,
+      "qualified": true,
+      "accepted_window": "primary",
+      "over_1_2": true,
+      "windows": {
+        "primary": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 10.135980602026944,
+            "minimum_speedup": 7.949367547498135
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 10.13916858355707,
+            "minimum_speedup": 7.987995513810751
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 10.19864684214039,
+            "minimum_speedup": 7.972276551300926
+          }
+        ],
+        "stability_recheck": []
+      }
+    },
+    "rmsnorm_v1": {
+      "correct": true,
+      "qualified": false,
+      "accepted_window": null,
+      "over_1_2": false,
+      "windows": {
+        "primary": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": false,
+            "geomean": 5.1924642913234536,
+            "minimum_speedup": 2.9435217524348163
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": false,
+            "geomean": 5.168413650260892,
+            "minimum_speedup": 2.94856199105596
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": false,
+            "geomean": 5.209811785533059,
+            "minimum_speedup": 2.9070253835790463
+          }
+        ],
+        "stability_recheck": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": false,
+            "geomean": 5.145323843840883,
+            "minimum_speedup": 2.9145577565180263
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 5.217340837744465,
+            "minimum_speedup": 3.0155839020366355
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 5.223275948286169,
+            "minimum_speedup": 2.9168948268127726
+          }
+        ]
+      }
+    },
+    "softmax_v1": {
+      "correct": true,
+      "qualified": true,
+      "accepted_window": "primary",
+      "over_1_2": true,
+      "windows": {
+        "primary": [
+          {
+            "repeat": 0,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 1.7813088112460957,
+            "minimum_speedup": 1.1007924350438936
+          },
+          {
+            "repeat": 1,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 1.7756477534394182,
+            "minimum_speedup": 1.0659425580535355
+          },
+          {
+            "repeat": 2,
+            "correct": true,
+            "complete": true,
+            "stable": true,
+            "geomean": 1.7957166171915606,
+            "minimum_speedup": 1.1012647654238488
+          }
+        ],
+        "stability_recheck": []
+      }
+    }
+  },
+  "basic_correct": 5,
+  "basic_speedup_qualified": 3,
+  "M2_project_passed": true,
+  "mentor_signed": false,
+  "candidate_or_model_calls": 0
+}

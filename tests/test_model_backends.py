@@ -56,6 +56,21 @@ class ModelBackendTests(unittest.TestCase):
             self.assertEqual(send.call_count,1)
             self.assertEqual((Path(folder)/"response.json").read_bytes(),b"bad-json")
 
+    def test_preflight_binds_the_actual_call_without_evaluating_defaults(self):
+        valid = ("M,N,K,block,threads", "M,N,K,/,*,block,threads",
+                 "*axes,block,threads", "M,N,K,**launch",
+                 "M,N,K,block=unavailable_default(),threads=128")
+        invalid = ("M,N,block,threads=128", "M,N,K,*,block,threads,extra",
+                   "M,N,K,/,block,*,threads,required", "M,N,*,block,threads")
+        for signature in (*valid, *invalid):
+            with self.subTest(signature=signature):
+                body = f"def build({signature}):\n    return 1\n".encode()
+                if signature in valid:
+                    self.assertEqual(validate_sources({"main.py":body}, "main.py", 3)["status"], "passed")
+                else:
+                    with self.assertRaisesRegex(ValueError, "shape arguments plus block and threads"):
+                        validate_sources({"main.py":body}, "main.py", 3)
+
     def test_preflight_resolves_relative_build_without_execution(self):
         files={"main.py":b"from .impl import build\n",
                "impl.py":b"raise RuntimeError('must not execute')\ndef build(n, *, block=256, threads=128):\n    return 1\n"}

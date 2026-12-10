@@ -1,0 +1,13 @@
+{
+  "candidate_index": 2,
+  "candidate_id": "cf804f1e3969fe869d7d3e02658e6764e1eafae76796fa04c657f7baa832e6c0",
+  "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "plan": {
+    "block": 1024,
+    "threads": 1024
+  },
+  "hypothesis": "Kernel time is proportional to the number of serial column-tile rounds ceildiv(n,block) (each round costs one dependent load-issue/latency step), not to bytes moved: R07 tile128 (128 rounds) cost 26.88 us vs tile256 (64 rounds) 4.16 us, while tile512 (32 rounds, 4 loads/thread/round) did NOT improve because per-thread in-flight loads were still only 4. Therefore I keep the parent's single predicated T.Parallel loop verbatim (no extra T.Parallel loop, which broke compilation) and only raise the round width to block=1024 with threads=1024 (wave64 x16), giving 16 independent loads per thread per round and rounds 64->16 on R07 and 16->4 on R05/R06, plus a scalar lane-0 tail so no lane is predicated out. This should cut kernel time ~4x and produce a >3% wall-clock gain.",
+  "expected_observation": "hipprof kernel median drops far below parent on the round-heavy shapes (R07 4.16 -> <=1.5 us, R06 4.96 -> <=2 us) and paired wall-clock speedup exceeds 1.03 on at least one target shape with zero regressions; results stay within tolerance on the odd 4097 tail column.",
+  "falsification": "If the 1024-thread/1024-col candidate ties or regresses on all three shapes, then kernel time is not set by the number of serial tile rounds / in-flight loads per thread (it is launch+reduction-overhead bound), and no further in-block reblocking can help.",
+  "patch_sha256": "81e8c56f3d96185438a967fd002e30915e5f559d5c9716f0fa082cd12b73fec5"
+}

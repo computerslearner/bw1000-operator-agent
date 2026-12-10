@@ -1,0 +1,17 @@
+{
+  "decision": {
+    "conclusion": "R05、R06、R07 的 screen、confirm-1、confirm-2 三个窗口全部判为 tie：R05 候选在 screen/confirm-2 略慢、confirm-1 略快；R06 候选在 screen/confirm-1 略慢、confirm-2 略快；R07 候选三次均略快，但最大相对 IQR 约 0.9%-1.5%，配对噪声足以覆盖这些差异。kernel 采样显示候选 main_kernel 中位耗时在三个 shape 均高于 parent，约慢 3%-8%，但 kernel profile 与正常 wall timing 独立采集，且缺少经校验的 DRAM bytes、stall、实际 occupancy，不能据此推断已证实资源压力；正确性 margin 0.04024 保持可接受，执行端状态为 retain parent、candidate_budget 2/2 tested、停止源码修改。",
+    "next_measurement": "无需继续候选性能测量或源码改动；保留 parent，后续仅做独立正确性/稳定性复核或必要 profiling 确认，不将 wall tie 或 kernel slowdown 作为资源压力结论。"
+  },
+  "usage": {
+    "model": "Qwen3.8-Flash-Next",
+    "response_id": "chatcmpl-aac4c75551323c85",
+    "request_bytes": 5661,
+    "response_bytes": 7485,
+    "usage_reported": true,
+    "total_tokens": 4732,
+    "prompt_tokens": 2904,
+    "completion_tokens": 1828,
+    "reasoning_tokens": 1562
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "schema": 1,
+  "base_commit": "d261b3d2ec1ce535364ce57f97ab740aa4f20f7e",
+  "frozen_unix": 1796020050.7546077,
+  "pci": "0000:9e:00.0",
+  "dtype": "float32",
+  "block": 256,
+  "compile": "hipcc --offload-arch=gfx936 -O3 -shared -fPIC -save-temps",
+  "warmup": 20,
+  "groups": 7,
+  "calls": 20,
+  "fma": [
+    [
+      80,
+      256,
+      8
+    ],
+    [
+      160,
+      256,
+      8
+    ],
+    [
+      320,
+      256,
+      8
+    ],
+    [
+      640,
+      256,
+      8
+    ],
+    [
+      1280,
+      256,
+      8
+    ],
+    [
+      2560,
+      256,
+      8
+    ],
+    [
+      1280,
+      128,
+      1
+    ],
+    [
+      1280,
+      256,
+      1
+    ],
+    [
+      1280,
+      512,
+      1
+    ],
+    [
+      1280,
+      1024,
+      1
+    ],
+    [
+      1280,
+      128,
+      4
+    ],
+    [
+      1280,
+      256,
+      4
+    ],
+    [
+      1280,
+      512,
+      4
+    ],
+    [
+      1280,
+      1024,
+      4
+    ],
+    [
+      1280,
+      128,
+      8
+    ],
+    [
+      1280,
+      512,
+      8
+    ],
+    [
+      1280,
+      1024,
+      8
+    ],
+    [
+      1280,
+      128,
+      16
+    ],
+    [
+      1280,
+      256,
+      16
+    ],
+    [
+      1280,
+      512,
+      16
+    ],
+    [
+      1280,
+      1024,
+      16
+    ]
+  ],
+  "copy": [
+    [
+      4096
+    ],
+    [
+      262144
+    ],
+    [
+      1048576
+    ],
+    [
+      4194304
+    ],
+    [
+      8388608
+    ],
+    [
+      16777216
+    ],
+    [
+      33554432
+    ],
+    [
+      67108864
+    ],
+    [
+      134217728
+    ],
+    [
+      268435456
+    ],
+    [
+      536870912
+    ],
+    [
+      1073741824
+    ]
+  ],
+  "cache_bytes": 8388608,
+  "free_memory_floor_bytes": 8589934592,
+  "copy_max_input_plus_output_bytes": 2147483648,
+  "metrics": "140 single current-stream Event intervals median and nearest-rank p90, inclusive quartiles. Seven separate synchronized amortized full-launch wall group means. Exclude compile, allocation, initialization and checking. Count scalar FMA as 2 FLOP, copy as 2*payload bytes. Diagnostic hardware DRAM traffic not collected; no validated DRAM byte counter in this pipeline.",
+  "eligibility": "first process only: adjacent grid points at iterations=256 and chains=8, or adjacent iteration counts at fixed grid=1280 and chains; for copy use adjacent sizes each >=8x L2. In both processes both points relative IQR <=5%, ratio max/min <=1.05 within a pair and for each same point across processes. Nominate first-process qualifying pair with highest lower throughput, confirm exactly that pair using complete repeat scan. Reference is minimum of four point medians. If confirmation fails report unconfirmed.",
+  "telemetry": "run-level PCI binding, project card lock, eight-card admission, before and between configs: 3 samples 250ms apart after 1s idle, all GPU busy <=10%, free >=8GiB. Mem-busy raw only. Nonexclusive.",
+  "hashes": {
+    "source/device_limits.py": "99e6a059f09e531521097eded2780ee24865f26ffaa924f98e33ee0651fb3d2b",
+    "source/probe_fp32_fma.cpp": "f3c598faf987758933dfb8c9d39bc3739f9be395c4c5893a9a4dda63dc3c4e2a",
+    "source/probe_workload.cpp": "59a59d3d901f065abb830897f955a20af77e97db5e290e1c6acdb0e747ebaef6",
+    "build/fma.so": "5a0686e33cdfa283716cf26f9271263d04bf57eaf601e4809b5d9787a624b999",
+    "build/copy.so": "c3c267061627742081a1859e6f37f4fe95a298e58f32742fc1ba312054efbb30",
+    "device-selection.json": "9a0d5145898d2fbbe65875645a7adaf9debb64cad17a631737ddffb0d0d6baaf",
+    "topology.json": "5e760f5ae9a2b0b05d3b83911a2b39d370bbfec0a862344f1d0326c847e91fec",
+    "hardware/hardware.json": "62160788a4c39eaaf3ad0d537d461d1247c7ba2f2cdaac502a8698149bcd767f",
+    "isa-check.json": "e9a61dcbc03e499b3f485aa5b529cccdfbb043232c34a8ecf23de34f37dcfff3"
+  }
+}

@@ -5,7 +5,7 @@ Installed TileLang 0.1.12+28bb2c7e, target kind hcu, mcpu from torch.cuda.get_de
 Use import torch, import tilelang, import tilelang.language as T; torch is for target discovery and empty workspace metadata only.
 Use @T.prim_func, explicit T.Tensor((dims...), "float16"/"float32"), with T.Kernel(grid..., threads=threads), T.Parallel and T.serial.
 build returns a compiled callable accepting (*inputs, output). Output belongs to caller. No torch arithmetic/library reference fallback.
-T.alloc_fragment(shape, dtype), T.alloc_shared(shape,dtype), T.clear(buffer), T.copy(source_region,destination).
+T.alloc_fragment(shape, dtype), T.alloc_shared(shape,dtype), T.clear(buffer), T.copy(source_region,destination). A Python numeric literal cannot serve as the source of a region copy. Use the constant in a scalar expression or initialize a buffer with T.fill(buffer,value).
 T.reduce_sum(src,dst,dim=axis,clear=True), T.reduce_max(src,dst,dim=axis,clear=True) are reduction forms. T.max(a,b) is scalar max.
 FP32 intermediates require explicit T.Cast("float32", input), with explicit FP16 cast at each contract rounding boundary.
 PrimFunc scalar assignments are lexical immutable bindings: keep row/col and intermediate values in their defining region. Mutable accumulators require T.alloc_var/fragment and supported updates.

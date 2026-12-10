@@ -45,7 +45,7 @@ class WeeklyTask:
         return (inputs[0].shape[0], 1) if self.row_output else inputs[0].shape
 
 
-def load_contract(task, scope="dcu"):
+def load_contract(task, scope="dcu", *, engineering=None):
     if scope not in ("dcu", "all"):
         raise ValueError("scope must be dcu or all")
     manifest = json.loads((task.directory / "cases.json").read_text())
@@ -58,6 +58,11 @@ def load_contract(task, scope="dcu"):
             "provisional", task.atol, task.rtol):
         raise ValueError("only the registered provisional tolerance is supported")
     policy["tolerance"] = tolerance
+    if engineering is not None:
+        if scope != "all":
+            raise ValueError("engineering shapes require full development coverage")
+        from runner.engineering import shapes
+        manifest["shapes"] = shapes(task, engineering)
     allowed = set(task.dcu_shapes) if scope == "dcu" else {s["shape_id"] for s in manifest["shapes"]}
     rows = []
     for shape in manifest["shapes"]:
@@ -66,6 +71,9 @@ def load_contract(task, scope="dcu"):
                 rows.append({**shape, "seed": seed, "pattern": "uniform",
                              "case_id": f'{shape["shape_id"]}-uniform-s{seed}'})
     rows.extend(manifest["specials"])
+    if engineering is not None:
+        from runner.engineering import regression_rows
+        rows.extend(regression_rows(task, engineering))
     return rows, policy
 
 
@@ -92,7 +100,11 @@ def prepare_inputs(task, rows, directory):
         if record is None:
             if file.exists():
                 raise ValueError("unregistered input file already exists")
-            inputs = task.reference.make_inputs(row)
+            if row.get("input_transform") == "negate_first":
+                inputs = task.reference.make_inputs({**row, "pattern": "uniform"})
+                inputs[0].neg_()
+            else:
+                inputs = task.reference.make_inputs(row)
             with file.open("xb") as stream:
                 torch.save(dict(zip(task.input_names, inputs)), stream)
             manifest["cases"][row["case_id"]] = {**row, "file": str(file),
@@ -116,15 +128,19 @@ def prepare_inputs(task, rows, directory):
     return manifest
 
 
-def development_inputs(task, rows):
+def development_inputs(task, rows, *, engineering=None):
     lifecycle = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
     input_rows = rows if any(r["case_id"] == lifecycle["case_id"] for r in rows) else rows + [lifecycle]
     dataset = ROOT / "results/inputs" / f"{task.spec_version}-{task.task_id.lower()}-{task.numeric_profile.lower()}"
+    if engineering is not None:
+        dataset = ROOT / "results/inputs" / ("engineering-" + task.key + "-" + engineering["sha256"][:16])
     manifest = prepare_inputs(task, input_rows, dataset)
     inputs = {"manifest": str(dataset / "manifest.json"),
                         "manifest_sha256": hashlib.sha256((dataset / "manifest.json").read_bytes()).hexdigest(),
                         "generator_torch": manifest["torch"], "generator_sha256": manifest["generator_sha256"],
-                        "cases": {r["case_id"]: manifest["cases"][r["case_id"]] for r in input_rows}}
+                        "cases": {r["case_id"]: {**manifest["cases"][r["case_id"]],
+                                                 "file": str(dataset / (r["case_id"] + ".pt"))}
+                                  for r in input_rows}}
     return lifecycle, input_rows, inputs
 
 
@@ -379,7 +395,9 @@ def run_request(task, request_path):
         result["device"] = verify_assigned_device()
         torch.set_num_threads(1)
         torch.set_num_interop_threads(1)
-        rows, policy = load_contract(task, request["scope"])
+        rows, policy = load_contract(task, request["scope"], engineering=request.get("engineering_context"))
+        if request.get("engineering_context") is not None:
+            result["engineering_context"] = request["engineering_context"]
         result["tolerance_record"] = policy["tolerance"]
         result["tolerance_state"] = policy["tolerance"]["state"]
         result["timing_protocol_id"] = policy["timing_protocol_id"]
@@ -406,7 +424,7 @@ def run_request(task, request_path):
             "additional_compile_flags": None, "additional_compile_flags_reason": "no explicit flags supplied by this candidate",
             "spec_sha256": policy["spec_sha256"]}
         result["stage"] = "inputs"
-        lifecycle, input_rows, result["inputs"] = development_inputs(task, rows)
+        lifecycle, input_rows, result["inputs"] = development_inputs(task, rows, engineering=request.get("engineering_context"))
         result["stage"] = "compile"
         started = time.perf_counter()
         save(result_path, result)
@@ -445,7 +463,8 @@ def run_request(task, request_path):
         passed = all(c["status"] == "provisional_pass" for c in checks)
         result["correctness"] = {"status": "provisional_pass" if passed else "failed",
                                  "cases": checks, "seconds": time.perf_counter() - started}
-        all_shapes = json.loads((task.directory / "cases.json").read_text())["shapes"]
+        from runner.engineering import shapes
+        all_shapes = shapes(task, request.get("engineering_context"))
         result["coverage"] = []
         for shape in all_shapes:
             related = [c for c in checks if c["shape_id"] == shape["shape_id"]]

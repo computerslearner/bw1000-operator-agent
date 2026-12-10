@@ -5,6 +5,7 @@ import json
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from runner.contract import ROOT, TASK_ID, evaluation_task, hash_files, positive_integer, report_run_id
@@ -27,7 +28,7 @@ def validate_candidate(source, *, fixture=False):
 
 
 def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False,
-                       task_key=TASK_ID, scope="dcu", source_candidate_id=None, run_id=None, slot_fd=None):
+                       task_key=TASK_ID, scope="dcu", source_candidate_id=None, run_id=None, slot_fd=None, engineering_context=None):
     adapter = get_task_adapter(task_key)
     if source_candidate_id is None:
         source = validate_candidate(adapter.default_source if source is None else source, fixture=fixture)
@@ -38,6 +39,13 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
     if block > 65536 or threads > 1024:
         raise ValueError("plan exceeds this development runner's limits")
     _, policy, task_directory, task_metadata = evaluation_task(task_key, scope)
+    engineering = None
+    if engineering_context is not None:
+        from runner.engineering import load
+        path = Path(engineering_context).resolve()
+        engineering = {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        load(adapter.task, engineering)
+        adapter.load_contract(scope, engineering=engineering)
     task_hash = hash_files([p for p in task_directory.iterdir() if p.is_file()])
     candidate = None
     if source_candidate_id is not None:
@@ -71,6 +79,8 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
     request = {"task_key": task_key, "scope": scope, "run_id": run_id, **provenance,
                "candidate_id": hashlib.sha256(identity).hexdigest()[:16], "source": str(snapshot), "source_hash": source_hash, "task_hash": task_hash,
                "plan": plan, "check_only": bool(check_only), "environment_id": environment_id}
+    if engineering is not None:
+        request["engineering_context"] = engineering
     (directory / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     before = device_snapshot()
     process = run_command([sys.executable, "-m", "runner.worker", str(directory / "request.json")],
@@ -118,6 +128,7 @@ def main():
     parser.add_argument("--threads", type=int, default=128)
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--fixture", action="store_true")
+    parser.add_argument("--engineering-context", help="frozen supplemental engineering shapes")
     parser.add_argument("--run-id", help=argparse.SUPPRESS)
     parser.add_argument("--slot-fd", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -130,7 +141,7 @@ def main():
                                           check_only=args.check_only, fixture=args.fixture,
                                           task_key=args.task_key, scope=args.scope,
                                           source_candidate_id=args.source_candidate_id, run_id=args.run_id,
-                                          slot_fd=args.slot_fd)
+                                          slot_fd=args.slot_fd, engineering_context=args.engineering_context)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps({"status": report["status"], "report": str(path)}, ensure_ascii=False))

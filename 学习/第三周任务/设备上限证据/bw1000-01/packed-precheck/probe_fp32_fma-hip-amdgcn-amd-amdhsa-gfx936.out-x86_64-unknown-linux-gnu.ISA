@@ -1,0 +1,439 @@
+probe_fp32_fma-hip-amdgcn-amd-amdhsa-gfx936.out: x86_64-unknown-linux-gnu
+
+Disassembly of section .text:
+
+0000000000001f00 <_Z11fp32_chainsILi1EEvPfiff>:
+	s_load_dword s9, s[4:5], 0x4                               
+	s_load_dwordx4 s[0:3], s[6:7], 0x8                         
+	s_waitcnt lgkmcnt(0)                                       
+	s_and_b32 s3, s9, 0xffff                                   
+	s_mul_i32 s8, s8, s3                                       
+	v_add_u32_e32 v0, s8, v0                                   
+	v_and_b32_e32 v1, 15, v0                                   
+	s_cmp_lt_i32 s0, 1                                         
+	v_cvt_f32_ubyte0_e32 v2, v1                                
+	s_cbranch_scc1 163                                          <_Z11fp32_chainsILi1EEvPfiff+0x2c0>
+	s_add_i32 s3, s0, -1                                       
+	s_lshr_b32 s3, s3, 3                                       
+	s_add_i32 s3, s3, 1                                        
+	s_cmp_lt_u32 s0, 57                                        
+	s_cbranch_scc1 134                                          <_Z11fp32_chainsILi1EEvPfiff+0x260>
+	s_and_b32 s0, s3, 0x3ffffff8                               
+	v_mov_b32_e32 v1, s2                                       
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	s_add_i32 s0, s0, -8                                       
+	s_cmp_lg_u32 s0, 0                                         
+	v_fma_f32 v2, s1, v2, v1                                   
+	s_cbranch_scc1 65404                                        <_Z11fp32_chainsILi1EEvPfiff+0x50>
+	s_and_b32 s0, s3, 7                                        
+	s_cmp_eq_u32 s0, 0                                         
+	s_cbranch_scc1 20                                           <_Z11fp32_chainsILi1EEvPfiff+0x2bc>
+	v_mov_b32_e32 v1, s2                                       
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	v_fma_f32 v2, s1, v2, v1                                   
+	s_add_i32 s0, s0, -1                                       
+	s_cmp_lg_u32 s0, 0                                         
+	v_fma_f32 v2, s1, v2, v1                                   
+	s_cbranch_scc1 65516                                        <_Z11fp32_chainsILi1EEvPfiff+0x26c>
+	v_add_f32_e32 v2, 0, v2                                    
+	s_load_dwordx2 s[0:1], s[6:7], 0x0                         
+	v_mov_b32_e32 v1, 0                                        
+	v_lshlrev_b64 v[0:1], 2, v[0:1]                            
+	s_waitcnt lgkmcnt(0)                                       
+	v_mov_b32_e32 v3, s1                                       
+	v_add_co_u32_e32 v0, vcc, s0, v0                           
+	v_addc_co_u32_e32 v1, vcc, v3, v1, vcc                     
+	global_store_dword v[0:1], v2, off                         
+	s_endpgm                                                   
+		...
+
+0000000000002200 <_Z11fp32_chainsILi4EEvPfiff>:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <_Z11fp32_chainsILi4EEvPfiff+0x21c>
+
+
+
+
+ <_Z11fp32_chainsILi4EEvPfiff+0x184>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <_Z11fp32_chainsILi4EEvPfiff+0x70>
+
+ <_Z11fp32_chainsILi4EEvPfiff+0x21c>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+		...
+
+0000000000002500 <_Z11fp32_chainsILi8EEvPfiff>:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <_Z11fp32_chainsILi8EEvPfiff+0x190>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <_Z11fp32_chainsILi8EEvPfiff+0x7c>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+		...
+
+0000000000002700 <_Z11fp32_chainsILi16EEvPfiff>:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <_Z11fp32_chainsILi16EEvPfiff+0x2d0>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <_Z11fp32_chainsILi16EEvPfiff+0xbc>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

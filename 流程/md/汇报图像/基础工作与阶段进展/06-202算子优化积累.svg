@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="840" viewBox="0 0 1600 840">
+    <defs>
+      <linearGradient id="orb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F9698"/><stop offset="1" stop-color="#425A9C"/></linearGradient>
+      <linearGradient id="wash"><stop stop-color="#E3F3F2"/><stop offset="1" stop-color="#F0EDF8"/></linearGradient>
+      <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="8" stdDeviation="13" flood-color="#244B62" flood-opacity=".09"/></filter>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 1 1 L 8 5 L 1 9" fill="none" stroke="#879CAF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+      <marker id="return" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 1 1 L 8 5 L 1 9" fill="none" stroke="#7364AD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    </defs>
+    <rect width="1600" height="840" rx="25" fill="#F9FBFD"/>
+    <g font-family="Microsoft YaHei, SimHei, sans-serif">
+<text x="65" y="70" font-size="37" fill="#173047" font-weight="700" text-anchor="start">Add+ReLU · 少一份中间结果，少一次内核启动</text>
+<text x="65" y="112" font-size="22" fill="#62758A" font-weight="400" text-anchor="start">202 / RTX 5090 · FP32 · N=1,048,576｜上方比较逻辑访问，下方比较正常完整调用</text>
+<text x="65" y="174" font-size="27" fill="#173047" font-weight="600" text-anchor="start">数据需要搬运多少？</text>
+<text x="1235" y="174" font-size="24" fill="#62758A" font-weight="400" text-anchor="start">逻辑字节减少</text>
+<text x="65" y="254" font-size="29" fill="#173047" font-weight="600" text-anchor="start">分离计算</text>
+<text x="65" y="288" font-size="21" fill="#62758A" font-weight="400" text-anchor="start">PyTorch · 2 个 kernel</text>
+<rect x="305" y="224" width="140" height="79" rx="15" fill="#DCEAF5"/>
+<text x="375" y="258" font-size="25" fill="#356887" font-weight="600" text-anchor="middle">读 A</text>
+<text x="375" y="286" font-size="20" fill="#356887" font-weight="400" text-anchor="middle">4N 字节</text>
+<rect x="455" y="224" width="140" height="79" rx="15" fill="#E8E2F4"/>
+<text x="525" y="258" font-size="25" fill="#75609B" font-weight="600" text-anchor="middle">读 B</text>
+<text x="525" y="286" font-size="20" fill="#75609B" font-weight="400" text-anchor="middle">4N 字节</text>
+<rect x="605" y="224" width="140" height="79" rx="15" fill="#F6E1D5"/>
+<text x="675" y="258" font-size="25" fill="#BD683F" font-weight="600" text-anchor="middle">写 T</text>
+<text x="675" y="286" font-size="20" fill="#BD683F" font-weight="400" text-anchor="middle">4N 字节</text>
+<rect x="755" y="224" width="140" height="79" rx="15" fill="#F6E1D5"/>
+<text x="825" y="258" font-size="25" fill="#BD683F" font-weight="600" text-anchor="middle">读 T</text>
+<text x="825" y="286" font-size="20" fill="#BD683F" font-weight="400" text-anchor="middle">4N 字节</text>
+<rect x="905" y="224" width="140" height="79" rx="15" fill="#D9EEEA"/>
+<text x="975" y="258" font-size="25" fill="#087F83" font-weight="600" text-anchor="middle">写 Y</text>
+<text x="975" y="286" font-size="20" fill="#087F83" font-weight="400" text-anchor="middle">4N 字节</text>
+<text x="1068" y="272" font-size="29" fill="#173047" font-weight="600" text-anchor="start">20N B</text>
+<text x="65" y="388" font-size="29" fill="#173047" font-weight="600" text-anchor="start">融合计算</text>
+<text x="65" y="422" font-size="21" fill="#62758A" font-weight="400" text-anchor="start">CUDA · 1 个 kernel</text>
+<rect x="305" y="358" width="140" height="79" rx="15" fill="#DCEAF5"/>
+<text x="375" y="392" font-size="25" fill="#356887" font-weight="600" text-anchor="middle">读 A</text>
+<text x="375" y="420" font-size="20" fill="#356887" font-weight="400" text-anchor="middle">4N 字节</text>
+<rect x="455" y="358" width="140" height="79" rx="15" fill="#E8E2F4"/>
+<text x="525" y="392" font-size="25" fill="#75609B" font-weight="600" text-anchor="middle">读 B</text>
+<text x="525" y="420" font-size="20" fill="#75609B" font-weight="400" text-anchor="middle">4N 字节</text>
+<rect x="605" y="358" width="140" height="79" rx="15" fill="#D9EEEA"/>
+<text x="675" y="392" font-size="25" fill="#087F83" font-weight="600" text-anchor="middle">写 Y</text>
+<text x="675" y="420" font-size="20" fill="#087F83" font-weight="400" text-anchor="middle">4N 字节</text>
+<text x="768" y="406" font-size="29" fill="#173047" font-weight="600" text-anchor="start">12N B</text>
+<text x="1235" y="255" font-size="61" fill="#087F83" font-weight="700" text-anchor="start">40%</text>
+<text x="1235" y="294" font-size="23" fill="#62758A" font-weight="400" text-anchor="start">省去 T 的写回与重读</text>
+<text x="1235" y="332" font-size="20" fill="#62758A" font-weight="400" text-anchor="start">不等同于 DRAM 实测降幅</text>
+<text x="305" y="466" font-size="22" fill="#62758A" font-weight="400" text-anchor="start">T 为中间数组；A、B 的必要读取与 Y 的输出写入仍然保留。</text>
+<path d="M 65 498 H 1535" stroke="#DFE7EE"/>
+<text x="65" y="544" font-size="27" fill="#173047" font-weight="600" text-anchor="start">完整调用是否受益？</text>
+<text x="65" y="599" font-size="25" fill="#173047" font-weight="600" text-anchor="start">分离路径</text>
+<path d="M 305 591 H 1020.000" stroke="#BD683F" stroke-width="19" stroke-linecap="round" opacity=".18"/>
+<circle cx="1020.000" cy="591" r="11" fill="#BD683F"/>
+<text x="1045.0" y="600" font-size="27" fill="#BD683F" font-weight="600" text-anchor="start">8.281 µs</text>
+<text x="65" y="670" font-size="25" fill="#173047" font-weight="600" text-anchor="start">融合路径</text>
+<path d="M 305 662 H 663.104" stroke="#087F83" stroke-width="19" stroke-linecap="round" opacity=".18"/>
+<circle cx="663.104" cy="662" r="11" fill="#087F83"/>
+<text x="688.1038905683464" y="671" font-size="27" fill="#087F83" font-weight="600" text-anchor="start">4.148 µs</text>
+<text x="1235" y="576" font-size="24" fill="#62758A" font-weight="400" text-anchor="start">观测速度比</text>
+<text x="1235" y="635" font-size="50" fill="#087F83" font-weight="700" text-anchor="start">1.997×</text>
+<text x="65" y="757" font-size="22" fill="#62758A" font-weight="400" text-anchor="start">时间含正常调用与输出分配；Profile 与计时独立采集，未分摊读取、写入和启动的耗时占比。</text>
+<text x="65" y="796" font-size="22" fill="#62758A" font-weight="400" text-anchor="start">这是 202 / RTX 5090 的受控源码实验；BW1000 上的机制与收益需要重新验证。</text>
+</g></svg>

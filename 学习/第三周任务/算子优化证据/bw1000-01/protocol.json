@@ -1,0 +1,32 @@
+{
+  "parent": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "task": "op02_f32_weekly_v2",
+  "shapes": [
+    "R05",
+    "R06",
+    "R07"
+  ],
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "pci": "0000:9e:00.0",
+  "automatic_selection": "0000:bf:00.0",
+  "reason": "HCU7 passed all five admission snapshots; physical card retained for comparability with the weekly baselines.",
+  "git": "973fd22ec1a622be189f0ad8f07d7f7114ae560a",
+  "stage_sha256": "2b2241ce13060da7b38b4f9d0ca6d78cab826f8c54f5be5ab2423e3087a15b66",
+  "max_new_candidates": 2,
+  "min_gain_floor": 0.03,
+  "relative_iqr_max": 0.1,
+  "calibration": "max(0.03, 3*max_s(max(S,1/S)-1))",
+  "confirmations": 2,
+  "scope": "weekly diagnostic",
+  "timing": "weekly contract; seed 17, 15 wall groups of 50, 150 single event samples per side",
+  "gate": "same per-shape class in screening and two fresh processes; gain if S>=1+g, regression if S<=1/(1+g), neutral between; disagreement or relative IQR>0.10 unstable",
+  "cpu": [
+    100,
+    101,
+    102,
+    103
+  ]
+}

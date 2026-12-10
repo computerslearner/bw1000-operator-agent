@@ -1,6 +1,7 @@
 """Evaluate additional unexposed inputs using only an already exported device graph."""
 import argparse,json
 from pathlib import Path
+from agent.generation_boundaries import PROFILES
 
 def validate(package,task_key,seeds,profile="uniform_v1"):
  import torch
@@ -43,5 +44,5 @@ def run(work,package,task_key,seeds,slot,*,profile="uniform_v1"):
  report=json.loads(lines[0]);save(work/'report.json',report);return report
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--package',type=Path,required=True);p.add_argument('--task',required=True);p.add_argument('--seeds',type=int,nargs='+',required=True);p.add_argument('--profile',default='uniform_v1',choices=('uniform_v1','contract_boundaries_v2'));a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--package',type=Path,required=True);p.add_argument('--task',required=True);p.add_argument('--seeds',type=int,nargs='+',required=True);p.add_argument('--profile',default='uniform_v1',choices=PROFILES);a=p.parse_args()
  print('GENERATION_INPUT_VALIDATION='+json.dumps(validate(a.package,a.task,a.seeds,a.profile)),flush=True)

@@ -1,0 +1,157 @@
+{
+  "axes": [
+    "M",
+    "N",
+    "K"
+  ],
+  "reference": {
+    "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_bias_silu_v1/reference.py",
+    "sha256": "9668f0e13f5f32b3ee24d98ee163c5e46fa012189a59b44e34734f18c7871691"
+  },
+  "tolerance": {
+    "atol": 0.001,
+    "rtol": 0.002
+  },
+  "cases": [
+    {
+      "shape": [
+        6,
+        3840,
+        17664
+      ],
+      "seed": 40343,
+      "position": [
+        0,
+        220
+      ],
+      "bias": -0.748046875,
+      "input_sha256": "5ed71a3edf79b3cfc00fedd43b2fc6e4cf2522a33b9281a21c53070d4eb28af0"
+    },
+    {
+      "shape": [
+        6,
+        3841,
+        17664
+      ],
+      "seed": 40444,
+      "position": [
+        0,
+        1645
+      ],
+      "bias": -0.904296875,
+      "input_sha256": "f92d0a16e5ad055f38cc2aeb2b6c49f428d106fb0fb61a95a33b7c20e43615d6"
+    },
+    {
+      "shape": [
+        6,
+        3904,
+        17664
+      ],
+      "seed": 40545,
+      "position": [
+        1,
+        378
+      ],
+      "bias": -0.927734375,
+      "input_sha256": "9403f596e109b594fc9aa1bc69553022e7b9e6bbb2d73368f159858213288e4e"
+    },
+    {
+      "shape": [
+        6,
+        4032,
+        17664
+      ],
+      "seed": 40646,
+      "position": [
+        0,
+        309
+      ],
+      "bias": -0.0224609375,
+      "input_sha256": "569ec12755696e5b3356b3d419961ac67378c4c0cbeab56f504855f28e46b6db"
+    },
+    {
+      "shape": [
+        6,
+        4096,
+        17664
+      ],
+      "seed": 40747,
+      "position": [
+        0,
+        2605
+      ],
+      "bias": -0.8115234375,
+      "input_sha256": "bc1df07ba08f09d175b9e31ed68598d5dc3c8162d28f3f5d6c6b74d6c7c54060"
+    },
+    {
+      "shape": [
+        10,
+        3552,
+        18176
+      ],
+      "seed": 41903,
+      "position": [
+        0,
+        2656
+      ],
+      "bias": -0.927734375,
+      "input_sha256": "d0952085839823880b1006a7eccfdd224b330726b4b34a9aba4dac51c1e8ca84"
+    },
+    {
+      "shape": [
+        10,
+        3872,
+        18176
+      ],
+      "seed": 42004,
+      "position": [
+        0,
+        766
+      ],
+      "bias": -0.755859375,
+      "input_sha256": "7028bf59316bc5245f6c2b90fc6c5f50c6cf6307306a54ca866f55fcbd16454c"
+    },
+    {
+      "shape": [
+        10,
+        3936,
+        18176
+      ],
+      "seed": 42105,
+      "position": [
+        0,
+        2738
+      ],
+      "bias": -0.923828125,
+      "input_sha256": "1de5a0c3f658a63f4bda36f782636cb692fe0f00d30df9bd8d24bb6cadcabb9c"
+    },
+    {
+      "shape": [
+        10,
+        4000,
+        18176
+      ],
+      "seed": 42206,
+      "position": [
+        0,
+        485
+      ],
+      "bias": -0.1435546875,
+      "input_sha256": "f85b8ccb7cafddc72fa92e39ebf89c441ee6d0dacc1e19e49c765f8b99130311"
+    },
+    {
+      "shape": [
+        10,
+        4064,
+        18176
+      ],
+      "seed": 42307,
+      "position": [
+        0,
+        129
+      ],
+      "bias": -0.927734375,
+      "input_sha256": "7d68d73091dae5ff0ef8e39d79bccaf84c2fe44bbee1b16c9b89ae43c145124f"
+    }
+  ]
+}

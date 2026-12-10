@@ -1,0 +1,875 @@
+{
+  "shape": [
+    128,
+    1024
+  ],
+  "pci": "0000:9e:00.0",
+  "units": "us per invocation, including batch-end stream synchronization; fixed input and stream over 64 launches; host_us is elapsed time to return from submissions",
+  "development_only": true,
+  "profile_launches": 256,
+  "submit": {
+    "pairs": {
+      "PB-CB": {
+        "g": 0.03,
+        "status": "tie",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 573262,
+            "reference": {
+              "wall_us": 10.36415625,
+              "p90_us": 10.404,
+              "riqr": 0.0026722206643691395,
+              "host_us": 2.0312890625
+            },
+            "candidate": {
+              "wall_us": 10.3607890625,
+              "p90_us": 10.42025,
+              "riqr": 0.0017720054803981576,
+              "host_us": 1.32075
+            },
+            "status": "tie",
+            "reduction_percent": 0.032488775919425894
+          },
+          {
+            "phase": "confirm1",
+            "pid": 573396,
+            "reference": {
+              "wall_us": 10.368375,
+              "p90_us": 10.3955625,
+              "riqr": 0.0017518716770948753,
+              "host_us": 2.0423046874999997
+            },
+            "candidate": {
+              "wall_us": 10.360703125,
+              "p90_us": 10.399609375,
+              "riqr": 0.0020363151028902175,
+              "host_us": 1.3160625000000001
+            },
+            "status": "tie",
+            "reduction_percent": 0.07399303169494109
+          },
+          {
+            "phase": "confirm2",
+            "pid": 573622,
+            "reference": {
+              "wall_us": 10.3515,
+              "p90_us": 10.4049375,
+              "riqr": 0.0023875615852774097,
+              "host_us": 2.05628125
+            },
+            "candidate": {
+              "wall_us": 10.356578125,
+              "p90_us": 10.386796875,
+              "riqr": 0.004480093418886736,
+              "host_us": 1.311546875
+            },
+            "status": "tie",
+            "reduction_percent": -0.049056899966193335
+          }
+        ]
+      },
+      "PW-CW": {
+        "g": 0.03,
+        "status": "tie",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 573262,
+            "reference": {
+              "wall_us": 9.5425234375,
+              "p90_us": 9.594953125,
+              "riqr": 0.003183120292965081,
+              "host_us": 2.0316796875
+            },
+            "candidate": {
+              "wall_us": 9.5358046875,
+              "p90_us": 9.580578125,
+              "riqr": 0.003524135597497288,
+              "host_us": 1.3123203125
+            },
+            "status": "tie",
+            "reduction_percent": 0.07040852499869965
+          },
+          {
+            "phase": "confirm1",
+            "pid": 573396,
+            "reference": {
+              "wall_us": 9.5705,
+              "p90_us": 9.631828125,
+              "riqr": 0.004517870670288892,
+              "host_us": 2.143546875
+            },
+            "candidate": {
+              "wall_us": 9.5558125,
+              "p90_us": 9.583375,
+              "riqr": 0.0021040041074478514,
+              "host_us": 1.4210625000000001
+            },
+            "status": "tie",
+            "reduction_percent": 0.15346638106681354
+          },
+          {
+            "phase": "confirm2",
+            "pid": 573622,
+            "reference": {
+              "wall_us": 9.559007812499999,
+              "p90_us": 9.6211875,
+              "riqr": 0.002811075613397992,
+              "host_us": 2.086515625
+            },
+            "candidate": {
+              "wall_us": 9.544875000000001,
+              "p90_us": 9.608234375,
+              "riqr": 0.00269655508846368,
+              "host_us": 1.326375
+            },
+            "status": "tie",
+            "reduction_percent": 0.14784811119745722
+          }
+        ]
+      },
+      "PB-PW": {
+        "g": 0.03,
+        "status": "gain",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 573262,
+            "reference": {
+              "wall_us": 10.353765625,
+              "p90_us": 10.392890625,
+              "riqr": 0.0031529138704066103,
+              "host_us": 2.0032421875
+            },
+            "candidate": {
+              "wall_us": 9.5364375,
+              "p90_us": 9.583859375,
+              "riqr": 0.002239764587142859,
+              "host_us": 2.00878125
+            },
+            "status": "gain",
+            "reduction_percent": 7.894018027861238
+          },
+          {
+            "phase": "confirm1",
+            "pid": 573396,
+            "reference": {
+              "wall_us": 10.366265625,
+              "p90_us": 10.3930625,
+              "riqr": 0.0027734191887447894,
+              "host_us": 2.0609765625
+            },
+            "candidate": {
+              "wall_us": 9.55409375,
+              "p90_us": 9.594328125,
+              "riqr": 0.0024122512928030017,
+              "host_us": 2.1274531249999997
+            },
+            "status": "gain",
+            "reduction_percent": 7.834758478900172
+          },
+          {
+            "phase": "confirm2",
+            "pid": 573622,
+            "reference": {
+              "wall_us": 10.354078125000001,
+              "p90_us": 10.410859375,
+              "riqr": 0.003474627298120772,
+              "host_us": 2.068
+            },
+            "candidate": {
+              "wall_us": 9.572453125,
+              "p90_us": 9.616984375,
+              "riqr": 0.0035951142356729785,
+              "host_us": 2.08534375
+            },
+            "status": "gain",
+            "reduction_percent": 7.548957913624033
+          }
+        ]
+      },
+      "CB-CW": {
+        "g": 0.03,
+        "status": "gain",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 573262,
+            "reference": {
+              "wall_us": 10.371500000000001,
+              "p90_us": 10.408375,
+              "riqr": 0.00423297919780168,
+              "host_us": 1.2846562499999998
+            },
+            "candidate": {
+              "wall_us": 9.568625,
+              "p90_us": 9.628546875,
+              "riqr": 0.0053315523390246545,
+              "host_us": 1.2941875
+            },
+            "status": "gain",
+            "reduction_percent": 7.741165694451135
+          },
+          {
+            "phase": "confirm1",
+            "pid": 573396,
+            "reference": {
+              "wall_us": 10.382976562500001,
+              "p90_us": 10.436015625,
+              "riqr": 0.004160957577043532,
+              "host_us": 1.3159921875
+            },
+            "candidate": {
+              "wall_us": 9.566117187500002,
+              "p90_us": 9.598078125,
+              "riqr": 0.002414527837917338,
+              "host_us": 1.390046875
+            },
+            "status": "gain",
+            "reduction_percent": 7.867294798201074
+          },
+          {
+            "phase": "confirm2",
+            "pid": 573622,
+            "reference": {
+              "wall_us": 10.347984375,
+              "p90_us": 10.38946875,
+              "riqr": 0.003672590223639669,
+              "host_us": 1.3124765625
+            },
+            "candidate": {
+              "wall_us": 9.562679687500001,
+              "p90_us": 9.58946875,
+              "riqr": 0.002848802677727526,
+              "host_us": 1.3341171875
+            },
+            "status": "gain",
+            "reduction_percent": 7.588962826395818
+          }
+        ]
+      },
+      "NB-NW": {
+        "g": 0.03,
+        "status": "tie",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 573262,
+            "reference": {
+              "wall_us": 10.922734375000001,
+              "p90_us": 11.29959375,
+              "riqr": 0.01819241690567977,
+              "host_us": 10.5547734375
+            },
+            "candidate": {
+              "wall_us": 10.920546875,
+              "p90_us": 11.279125,
+              "riqr": 0.02708805791834496,
+              "host_us": 10.5689140625
+            },
+            "status": "tie",
+            "reduction_percent": 0.020027036499281614
+          },
+          {
+            "phase": "confirm1",
+            "pid": 573396,
+            "reference": {
+              "wall_us": 10.797890625,
+              "p90_us": 11.113359375,
+              "riqr": 0.02856460680254391,
+              "host_us": 10.43525
+            },
+            "candidate": {
+              "wall_us": 10.799304687500001,
+              "p90_us": 11.175375,
+              "riqr": 0.030512670448256493,
+              "host_us": 10.4436875
+            },
+            "status": "tie",
+            "reduction_percent": -0.013095729055878635
+          },
+          {
+            "phase": "confirm2",
+            "pid": 573622,
+            "reference": {
+              "wall_us": 10.960390624999999,
+              "p90_us": 11.37646875,
+              "riqr": 0.028786183202298043,
+              "host_us": 10.596406250000001
+            },
+            "candidate": {
+              "wall_us": 10.955312500000002,
+              "p90_us": 11.241,
+              "riqr": 0.021970291239980504,
+              "host_us": 10.600484375
+            },
+            "status": "tie",
+            "reduction_percent": 0.04633160599599728
+          }
+        ]
+      },
+      "NB-PB": {
+        "g": 0.03,
+        "status": "gain",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 573262,
+            "reference": {
+              "wall_us": 10.839921875,
+              "p90_us": 11.08475,
+              "riqr": 0.008342282217785687,
+              "host_us": 10.4794609375
+            },
+            "candidate": {
+              "wall_us": 10.34228125,
+              "p90_us": 10.37134375,
+              "riqr": 0.0035820796306423887,
+              "host_us": 2.0219140624999996
+            },
+            "status": "gain",
+            "reduction_percent": 4.590813759900847
+          },
+          {
+            "phase": "confirm1",
+            "pid": 573396,
+            "reference": {
+              "wall_us": 10.853124999999999,
+              "p90_us": 10.992578125,
+              "riqr": 0.008575799021019374,
+              "host_us": 10.4932109375
+            },
+            "candidate": {
+              "wall_us": 10.35228125,
+              "p90_us": 10.38978125,
+              "riqr": 0.0039167091794381475,
+              "host_us": 2.054875
+            },
+            "status": "gain",
+            "reduction_percent": 4.614742297725282
+          },
+          {
+            "phase": "confirm2",
+            "pid": 573622,
+            "reference": {
+              "wall_us": 10.9539765625,
+              "p90_us": 11.139921875,
+              "riqr": 0.010900008487214386,
+              "host_us": 10.588828125
+            },
+            "candidate": {
+              "wall_us": 10.3302421875,
+              "p90_us": 10.3711875,
+              "riqr": 0.006638578627225448,
+              "host_us": 2.038859375
+            },
+            "status": "gain",
+            "reduction_percent": 5.694136475837475
+          }
+        ]
+      },
+      "NW-PW": {
+        "g": 0.03,
+        "status": "gain",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 573262,
+            "reference": {
+              "wall_us": 10.84859375,
+              "p90_us": 11.046484375,
+              "riqr": 0.010996168858291043,
+              "host_us": 10.495093749999999
+            },
+            "candidate": {
+              "wall_us": 9.5191640625,
+              "p90_us": 9.579015625,
+              "riqr": 0.005617779266003717,
+              "host_us": 2.020578125
+            },
+            "status": "gain",
+            "reduction_percent": 12.25439645115295
+          },
+          {
+            "phase": "confirm1",
+            "pid": 573396,
+            "reference": {
+              "wall_us": 10.907265625,
+              "p90_us": 10.978671875,
+              "riqr": 0.009121643399970007,
+              "host_us": 10.5466484375
+            },
+            "candidate": {
+              "wall_us": 9.538859375000001,
+              "p90_us": 9.588703125,
+              "riqr": 0.006830612281670326,
+              "host_us": 2.1239375000000003
+            },
+            "status": "gain",
+            "reduction_percent": 12.545823096703025
+          },
+          {
+            "phase": "confirm2",
+            "pid": 573622,
+            "reference": {
+              "wall_us": 11.0356953125,
+              "p90_us": 11.114921875,
+              "riqr": 0.008671080846316124,
+              "host_us": 10.679609375
+            },
+            "candidate": {
+              "wall_us": 9.513546875,
+              "p90_us": 9.601046875,
+              "riqr": 0.0055061285962288604,
+              "host_us": 2.0963671875000003
+            },
+            "status": "gain",
+            "reduction_percent": 13.792954538857927
+          }
+        ]
+      }
+    },
+    "numerical_checks": 24,
+    "processes": {
+      "confirm1": 573396,
+      "screen": 573262,
+      "aa1": 572715,
+      "gate": 572560,
+      "verify-launches": 574009,
+      "confirm2": 573622
+    }
+  },
+  "wrapper": {
+    "pairs": {
+      "WDF-WDR": {
+        "g": 0.03,
+        "status": "gain",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 585296,
+            "reference": {
+              "wall_us": 10.8314140625,
+              "p90_us": 11.1600625,
+              "riqr": 0.027840389030460485,
+              "host_us": 10.487046875
+            },
+            "candidate": {
+              "wall_us": 9.5263515625,
+              "p90_us": 9.551828125,
+              "riqr": 0.0027678159185089385,
+              "host_us": 7.765140625
+            },
+            "status": "gain",
+            "reduction_percent": 12.048865387930508
+          },
+          {
+            "phase": "confirm1",
+            "pid": 585818,
+            "reference": {
+              "wall_us": 11.039609375000001,
+              "p90_us": 11.14959375,
+              "riqr": 0.005980949280644358,
+              "host_us": 10.681648437500002
+            },
+            "candidate": {
+              "wall_us": 9.505656250000001,
+              "p90_us": 9.5486875,
+              "riqr": 0.002568372120546461,
+              "host_us": 7.851312500000001
+            },
+            "status": "gain",
+            "reduction_percent": 13.89499458625546
+          },
+          {
+            "phase": "confirm2",
+            "pid": 586265,
+            "reference": {
+              "wall_us": 10.837031249999999,
+              "p90_us": 10.894140625,
+              "riqr": 0.00796963536485163,
+              "host_us": 10.492195312500002
+            },
+            "candidate": {
+              "wall_us": 9.514875,
+              "p90_us": 9.538859375,
+              "riqr": 0.0025905161654777163,
+              "host_us": 7.7554609375000005
+            },
+            "status": "gain",
+            "reduction_percent": 12.200354686621395
+          }
+        ]
+      },
+      "WDF-WKF": {
+        "g": 0.03,
+        "status": "gain",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 585296,
+            "reference": {
+              "wall_us": 10.91625,
+              "p90_us": 14.5590625,
+              "riqr": 0.017874012366884167,
+              "host_us": 10.5721875
+            },
+            "candidate": {
+              "wall_us": 9.668546875,
+              "p90_us": 9.72665625,
+              "riqr": 0.002639438126528335,
+              "host_us": 5.2035625
+            },
+            "status": "gain",
+            "reduction_percent": 11.429777854116562
+          },
+          {
+            "phase": "confirm1",
+            "pid": 585818,
+            "reference": {
+              "wall_us": 11.3127265625,
+              "p90_us": 11.5881875,
+              "riqr": 0.03073764406652062,
+              "host_us": 10.9578125
+            },
+            "candidate": {
+              "wall_us": 9.7249453125,
+              "p90_us": 9.78103125,
+              "riqr": 0.003968531314041817,
+              "host_us": 5.283398437500001
+            },
+            "status": "gain",
+            "reduction_percent": 14.035354264313781
+          },
+          {
+            "phase": "confirm2",
+            "pid": 586265,
+            "reference": {
+              "wall_us": 10.827734375,
+              "p90_us": 10.928046875,
+              "riqr": 0.009461741044049322,
+              "host_us": 10.481804687499999
+            },
+            "candidate": {
+              "wall_us": 9.6826875,
+              "p90_us": 9.732921875,
+              "riqr": 0.003779296811964812,
+              "host_us": 5.23153125
+            },
+            "status": "gain",
+            "reduction_percent": 10.575128972906677
+          }
+        ]
+      },
+      "WDR-WKR": {
+        "g": 0.03,
+        "status": "tie",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 585296,
+            "reference": {
+              "wall_us": 9.543078125000001,
+              "p90_us": 9.573859375,
+              "riqr": 0.003779326311446172,
+              "host_us": 7.7706875
+            },
+            "candidate": {
+              "wall_us": 9.6287734375,
+              "p90_us": 9.648375,
+              "riqr": 0.0038134400231080454,
+              "host_us": 2.7223671874999997
+            },
+            "status": "tie",
+            "reduction_percent": -0.8979839772609965
+          },
+          {
+            "phase": "confirm1",
+            "pid": 585818,
+            "reference": {
+              "wall_us": 9.548,
+              "p90_us": 9.631984375,
+              "riqr": 0.004933952136573082,
+              "host_us": 7.8443671875
+            },
+            "candidate": {
+              "wall_us": 9.625578125,
+              "p90_us": 9.716359375,
+              "riqr": 0.00672930359702434,
+              "host_us": 2.711578125
+            },
+            "status": "tie",
+            "reduction_percent": -0.8125065458734815
+          },
+          {
+            "phase": "confirm2",
+            "pid": 586265,
+            "reference": {
+              "wall_us": 9.549875,
+              "p90_us": 9.624640625,
+              "riqr": 0.0037181442165473964,
+              "host_us": 7.94959375
+            },
+            "candidate": {
+              "wall_us": 9.649484375,
+              "p90_us": 9.6924375,
+              "riqr": 0.004533516201481001,
+              "host_us": 2.7243125
+            },
+            "status": "tie",
+            "reduction_percent": -1.0430437571172346
+          }
+        ]
+      },
+      "WKF-WKR": {
+        "g": 0.03,
+        "status": "tie",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 585296,
+            "reference": {
+              "wall_us": 9.713843749999999,
+              "p90_us": 9.82165625,
+              "riqr": 0.006262807912676202,
+              "host_us": 5.2498125
+            },
+            "candidate": {
+              "wall_us": 9.678148437499999,
+              "p90_us": 9.715734375,
+              "riqr": 0.0028051272074737766,
+              "host_us": 2.7613515625
+            },
+            "status": "tie",
+            "reduction_percent": 0.36746846478767914
+          },
+          {
+            "phase": "confirm1",
+            "pid": 585818,
+            "reference": {
+              "wall_us": 9.7354921875,
+              "p90_us": 9.821828125,
+              "riqr": 0.0055683817988785,
+              "host_us": 5.3476953125
+            },
+            "candidate": {
+              "wall_us": 9.661515625,
+              "p90_us": 9.682296875,
+              "riqr": 0.0020393410066031426,
+              "host_us": 2.75509375
+            },
+            "status": "tie",
+            "reduction_percent": 0.7598646383280339
+          },
+          {
+            "phase": "confirm2",
+            "pid": 586265,
+            "reference": {
+              "wall_us": 9.7203359375,
+              "p90_us": 9.809015625,
+              "riqr": 0.004559947211186683,
+              "host_us": 5.2748828125
+            },
+            "candidate": {
+              "wall_us": 9.650109375,
+              "p90_us": 9.672296875,
+              "riqr": 0.002023940790826345,
+              "host_us": 2.7385390625
+            },
+            "status": "tie",
+            "reduction_percent": 0.722470529326813
+          }
+        ]
+      },
+      "BDF-WDF": {
+        "g": 0.03,
+        "status": "tie",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 585296,
+            "reference": {
+              "wall_us": 10.80546875,
+              "p90_us": 10.881484375,
+              "riqr": 0.010331863205842088,
+              "host_us": 10.447515625
+            },
+            "candidate": {
+              "wall_us": 10.741257812499999,
+              "p90_us": 10.891171875,
+              "riqr": 0.011891938284113416,
+              "host_us": 10.394695312500001
+            },
+            "status": "tie",
+            "reduction_percent": 0.5942448123779975
+          },
+          {
+            "phase": "confirm1",
+            "pid": 585818,
+            "reference": {
+              "wall_us": 11.03021875,
+              "p90_us": 11.176328125,
+              "riqr": 0.010192879221003556,
+              "host_us": 10.665
+            },
+            "candidate": {
+              "wall_us": 10.96125,
+              "p90_us": 11.09475,
+              "riqr": 0.006385063861329493,
+              "host_us": 10.606804687499999
+            },
+            "status": "tie",
+            "reduction_percent": 0.6252709176778559
+          },
+          {
+            "phase": "confirm2",
+            "pid": 586265,
+            "reference": {
+              "wall_us": 10.730859375000001,
+              "p90_us": 10.8130625,
+              "riqr": 0.004521131374904636,
+              "host_us": 10.373296875
+            },
+            "candidate": {
+              "wall_us": 10.711804687499999,
+              "p90_us": 10.818046875,
+              "riqr": 0.008421272967688192,
+              "host_us": 10.363687500000001
+            },
+            "status": "tie",
+            "reduction_percent": 0.17756907284047774
+          }
+        ]
+      },
+      "BKF-WKF": {
+        "g": 0.03,
+        "status": "gain",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 585296,
+            "reference": {
+              "wall_us": 10.54728125,
+              "p90_us": 10.61603125,
+              "riqr": 0.006145318846978027,
+              "host_us": 5.22340625
+            },
+            "candidate": {
+              "wall_us": 9.732289062500001,
+              "p90_us": 9.782765625,
+              "riqr": 0.004839720871165808,
+              "host_us": 5.2676953125
+            },
+            "status": "gain",
+            "reduction_percent": 7.727035699365636
+          },
+          {
+            "phase": "confirm1",
+            "pid": 585818,
+            "reference": {
+              "wall_us": 10.5037578125,
+              "p90_us": 10.566328125,
+              "riqr": 0.005377167843948813,
+              "host_us": 5.3176171875
+            },
+            "candidate": {
+              "wall_us": 9.7255,
+              "p90_us": 9.78134375,
+              "riqr": 0.003534522646650448,
+              "host_us": 5.3351171875
+            },
+            "status": "gain",
+            "reduction_percent": 7.409327465393711
+          },
+          {
+            "phase": "confirm2",
+            "pid": 586265,
+            "reference": {
+              "wall_us": 10.520875,
+              "p90_us": 10.540859375,
+              "riqr": 0.0021163282521652702,
+              "host_us": 5.286757812499999
+            },
+            "candidate": {
+              "wall_us": 9.720328125,
+              "p90_us": 9.758546875,
+              "riqr": 0.0037401483038926914,
+              "host_us": 5.301125000000001
+            },
+            "status": "gain",
+            "reduction_percent": 7.6091282806800775
+          }
+        ]
+      },
+      "BDF-WKF": {
+        "g": 0.03,
+        "status": "gain",
+        "observations": [
+          {
+            "phase": "screen",
+            "pid": 585296,
+            "reference": {
+              "wall_us": 10.877265625,
+              "p90_us": 11.003828125,
+              "riqr": 0.004313397352563195,
+              "host_us": 10.5171171875
+            },
+            "candidate": {
+              "wall_us": 9.674171875,
+              "p90_us": 9.690109375,
+              "riqr": 0.0024424732737138486,
+              "host_us": 5.1710625
+            },
+            "status": "gain",
+            "reduction_percent": 11.060626737245826
+          },
+          {
+            "phase": "confirm1",
+            "pid": 585818,
+            "reference": {
+              "wall_us": 11.137648437500001,
+              "p90_us": 11.201640625,
+              "riqr": 0.007993019172724096,
+              "host_us": 10.7696171875
+            },
+            "candidate": {
+              "wall_us": 9.6924453125,
+              "p90_us": 9.742140625,
+              "riqr": 0.004953116675116822,
+              "host_us": 5.332382812500001
+            },
+            "status": "gain",
+            "reduction_percent": 12.975837162664073
+          },
+          {
+            "phase": "confirm2",
+            "pid": 586265,
+            "reference": {
+              "wall_us": 10.882890625,
+              "p90_us": 10.978984375,
+              "riqr": 0.012242912829053768,
+              "host_us": 10.512046875
+            },
+            "candidate": {
+              "wall_us": 9.6977578125,
+              "p90_us": 9.739171875,
+              "riqr": 0.0036570147899845475,
+              "host_us": 5.28403125
+            },
+            "status": "gain",
+            "reduction_percent": 10.889871573068376
+          }
+        ]
+      }
+    },
+    "numerical_checks": 16,
+    "processes": {
+      "confirm1": 585818,
+      "screen": 585296,
+      "aa1": 584484,
+      "gate": 584056,
+      "confirm2": 586265
+    }
+  }
+}

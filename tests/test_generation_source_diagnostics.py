@@ -9,6 +9,68 @@ def candidate(body):
 
 
 class SourceDiagnostics(unittest.TestCase):
+    def test_copy_literal_requires_matching_compiler_frame_and_type(self):
+        for arg, typename in [('1e-5','float'), ('src=-2, dst=buf','int')]:
+            args = arg if '=' in arg else arg + ', buf'
+            src = candidate('T.copy(' + args + ')')
+            log = f'''File "/candidate/g.py", line 4
+ValueError: Unsupported argument type for to_buffer_region: <class '{typename}'>'''
+            match, = compiler_feedback({'g.py':src}, log)['matches']
+            self.assertEqual((match['kind'],match['line']),('literal_copy_source',4))
+            for code, trace in [(src, log.replace('line 4','line 3')), (src, log.replace(typename,'str')),
+                                (candidate('T.copy(A[0], buf)'), log), (candidate('other.copy(1e-5, buf)'), log)]:
+                self.assertFalse(compiler_feedback({'g.py':code},trace)['matches'])
+
+    def test_half_max_hint_requires_matching_instantiation_and_header_error(self):
+        from agent.generation_feedback import half_max_overload
+        header = "/sdk/__clang_hip_cmath.h:395:20: error: call to '__test' is ambiguous\n"
+        note = "/jit/k.cc:34:48: note: while substituting deduced template arguments into function template 'max' [with __T1 = __half, __T2 = __half]\n"
+        self.assertTrue(half_max_overload(compiler_feedback({}, header + note)))
+        for log in [header, header + note.replace('max', 'min'), header + note.replace('__T2 = __half','__T2 = float'),
+                    header.replace('__test', 'foo') + note, header + '/jit/k.cc:2:1: error: other\n' + note]:
+            with self.subTest(log=log):
+                self.assertFalse(half_max_overload(compiler_feedback({}, log)))
+
+    def test_compact_guidance_is_only_applied_to_an_initial_request(self):
+        from agent.first_draft import first_request_payload
+        prompt = {'task':{'task_key':'add_relu_fp16_v1'}}
+        self.assertEqual(set(first_request_payload(prompt,'compact_module_v1')) - set(prompt), {'first_draft_guidance'})
+        follow = {**prompt, 'previous_result':{'instruction':'repair'}}
+        self.assertIs(first_request_payload(follow,'compact_module_v1'),follow)
+        self.assertIs(first_request_payload(prompt,None),prompt)
+
+    def test_device_header_error_keeps_generated_instantiation_location(self):
+        header = "/sdk/hip.h:395:20: error: call to '__test' is ambiguous\n"
+        site = "/jit/my_kernel.cc:34:48: note: while substituting deduced template arguments into function template 'max' [with __T1 = __half, __T2 = __half]\n"
+        report = compiler_feedback({}, header + site)
+        self.assertEqual(report["device_compiler_error"]["file"], "hip.h")
+        self.assertEqual(report["device_instantiation_site"]["line"], 34)
+        self.assertIn("__half", report["device_instantiation_site"]["message"])
+        self.assertNotIn("device_instantiation_site", compiler_feedback({}, header + "/jit/t.cc:7:2: error: unrelated\n" + site))
+
+    def test_device_location_is_kept_separate_from_python_source_frames(self):
+        log = ('RuntimeError: Compilation failed for HCU source build.\n'
+               "/jit/tmp/example.cc:54:38: error: use of undeclared identifier 'matrix_op'\n")
+        report = compiler_feedback({}, log)
+        self.assertEqual(report["device_compiler_error"], {
+            "file": "example.cc", "line": 54, "column": 38,
+            "message": "use of undeclared identifier 'matrix_op'",
+        })
+        self.assertFalse(report["candidate_frames"])
+
+    def test_branch_bindings_match_compiler_variable_and_consumer(self):
+        code = candidate("if x:\n    y=a\nelse:\n    y=b\nout[0] = T.Cast('float16', y)")
+        log = 'File "/candidate/g.py", line 8\nRuntimeError: Immutable variable `y` is used outside its defining region!'
+        report = compiler_feedback({"g.py": code}, log)
+        match, = report["matches"]
+        self.assertEqual((match["variable"], match["origin_line"], match["definition_lines"], match["line"]),
+                         ("y", 4, [5, 7], 8))
+        for other, trace in ((code, log.replace("`y`", "`x`")), (code, log.replace("line 8", "line 7")),
+                             (code.replace("y=b", "other=b"), log),
+                             (code.replace("out[0] =", "y = before\n    out[0] ="), log.replace("line 8", "line 9"))):
+            with self.subTest(source=other, trace=trace):
+                self.assertFalse(compiler_feedback({"g.py":other}, trace)["matches"])
+
     def test_frame_beyond_initial_excerpt(self):
         src = candidate("s = T.alloc_var('float32')\n" + "\n" * 32 + "s[0] += 1")
         n = len(src.splitlines())
@@ -87,3 +149,21 @@ class SourceDiagnostics(unittest.TestCase):
         report = compiler_feedback({"generated.py": src}, frame+"TypeError: Forward references must evaluate to types. Got buffer.")
         self.assertEqual([(m["line"], m["origin_line"]) for m in report["matches"]], [(4, 1)])
         self.assertFalse(compiler_feedback({"generated.py": src}, frame+"ValueError: different error")["matches"])
+
+    def test_broken_python_repair_binds_complete_source_and_parser_position(self):
+        from agent.generation_source_diagnostics import rejected_module_feedback
+        src = ("def build(*axes, block=1, threads=1):\n"
+               "    T.Parallel(32) as i:\n        out[i] = 1\n")
+        for reason, body, retained in (("stop", src, True), ("length", src, False),
+                                        ("stop", "not a kernel!", False)):
+            fb = {}
+            state = {"stage":"generate", "attempts":[{"kind":"source"}], "error":"SyntaxError"}
+            raw = {"choices":[{"finish_reason":reason, "message":{"content":body}}]}
+            rejected_module_feedback(fb,state,raw,{"generation_policy":"contract_source_v6"})
+            self.assertEqual("rejected_module" in fb, retained)
+            if retained:
+                record=fb["rejected_module"]
+                self.assertEqual(record["source"],src)
+                self.assertFalse(record["registered"])
+                self.assertEqual(record["syntax_error"]["line"],2)
+                self.assertEqual(record["syntax_error"]["statement"],"    T.Parallel(32) as i:")

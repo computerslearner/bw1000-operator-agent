@@ -25,6 +25,36 @@ class SourceWorkflowTests(unittest.TestCase):
             proposal_patch(self.proposal, {"kernel.py": self.code["kernel.py"] * 2},
                            {"case"}, allow_patch=True)
 
+    def test_campaign_line_endings_round_trip_through_git(self):
+        from optimization.candidates import apply_diff
+        for src, before, after, expected in (
+            ("a\nb", "b", "c", "a\nc"),
+            ("a\nb", "b", "c\n", "a\nc\n"),
+            ("a\nb", "a\nb", "c", "c"),
+            ("a\nb", "b", "", "a\n"),
+            ("a\nb", "a", "c", "c\nb"),
+            ("a\nb\n", "b", "c", "a\nc\n"),
+        ):
+            with self.subTest(src=src, before=before, after=after), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                path = root / "kernel.py"
+                path.write_bytes(src.encode())
+                edit = {"path": path.name, "before": before, "after": after}
+                patch_data = proposal_patch({**self.proposal, "edits": [edit]}, {path.name: src.encode()},
+                                            {"case"}, allow_patch=True, infer_line_endings=True)
+                apply_diff(root, patch_data)
+                self.assertEqual(expected.encode(), path.read_bytes())
+
+    def test_campaign_rejects_partial_and_ambiguous_final_line(self):
+        for src, before in ((b"abc", "ab"), (b"abc", "bc"), (b"x\nx", "x"), (b"a\na\na", "a\na")):
+            with self.subTest(src=src, before=before), self.assertRaisesRegex(ValueError, "unique"):
+                edit = {"path": "kernel.py", "before": before, "after": "z"}
+                proposal_patch({**self.proposal, "edits": [edit]}, {"kernel.py": src},
+                               {"case"}, allow_patch=True, infer_line_endings=True)
+        with self.assertRaisesRegex(ValueError, "complete"):
+            edit = {"path": "kernel.py", "before": "b", "after": "c"}
+            proposal_patch({**self.proposal, "edits": [edit]}, {"kernel.py": b"a\nb"}, {"case"}, allow_patch=True)
+
     def test_job_resumes_once_and_reuses_completed_operation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

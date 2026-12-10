@@ -7,12 +7,29 @@ from runner.contract import ROOT, hash_files
 from runner.task_registry import get_task_adapter
 
 
+HISTORICAL_ROOTS = {
+    Path("/home/ubuntu/hlk"): ROOT,
+    Path("/srv/shaowenjie-storage/hlk-runtime"): ROOT / "runtime/workload-cache",
+    Path("/dev/shm/hlk-generation-parallel-writes14"): ROOT / "temp/hlk-generation-parallel-writes14",
+    Path("/run/user/1000/hlk-operator-repair04"): ROOT / "temp/hlk-operator-repair04",
+    Path("/run/user/1000/hlk-operator-repair05"): ROOT / "temp/hlk-operator-repair05",
+}
+
+
+def evidence_path(value):
+    path = Path(value)
+    for previous, current in HISTORICAL_ROOTS.items():
+        if path.is_relative_to(previous):
+            return current / path.relative_to(previous)
+    return path
+
+
 def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def evaluation_report(path):
-    path = Path(path).resolve()
+    path = evidence_path(path).resolve()
     if not path.is_relative_to(ROOT / "reports/evaluations") or path.name != "report.json":
         raise ValueError("evaluation report must be inside reports/evaluations")
     raw = path.read_bytes()
@@ -27,7 +44,8 @@ def observation_task(report, *, full=False):
     scope = report.get("scope_selection")
     if full and scope != "all":
         raise ValueError("comparison requires full development coverage")
-    rows, policy = adapter.load_contract(scope)
+    rows, policy = (adapter.load_contract(scope, engineering=report["engineering_context"])
+                    if report.get("engineering_context") is not None else adapter.load_contract(scope))
     if (report.get("is_fixture") or report.get("status") != "provisional_pass"
             or report.get("correctness", {}).get("status") != "provisional_pass"
             or report.get("compile", {}).get("status") != "passed"):
@@ -112,7 +130,7 @@ def saved_inputs(task, row):
     import torch
     from runner.weekly import tensor_hash
 
-    path = Path(row["file"]).resolve()
+    path = evidence_path(row["file"]).resolve()
     if not path.is_relative_to(ROOT / "results/inputs") or digest(path) != row["file_sha256"]:
         raise ValueError("saved input file changed")
     payload = torch.load(path, map_location="cpu", weights_only=True)

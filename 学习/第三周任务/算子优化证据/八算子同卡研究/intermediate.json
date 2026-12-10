@@ -1,0 +1,83 @@
+{
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:9e:00.0",
+    "assigned_pci_bus_id": "0000:9e:00.0",
+    "name": "BW1000_H"
+  },
+  "description": "Same-device reference stage vs saved reference stage (not an instrumented fused kernel)",
+  "rows": [
+    {
+      "case": "G01-reference_C_D-2026",
+      "stage": "C",
+      "max_abs": 0.0,
+      "unequal": 0,
+      "numel": 384,
+      "input_sha256": "ebc63c61d80bb62a3951e8b9155b94d24fa3fc41dc04a7bcd71c0b38133c8aa7"
+    },
+    {
+      "case": "G01-reference_C_D-2026",
+      "stage": "D",
+      "max_abs": 0.0,
+      "unequal": 0,
+      "numel": 384,
+      "input_sha256": "ebc63c61d80bb62a3951e8b9155b94d24fa3fc41dc04a7bcd71c0b38133c8aa7"
+    },
+    {
+      "case": "G02-reference_C_D-2026",
+      "stage": "C",
+      "max_abs": 0.0,
+      "unequal": 0,
+      "numel": 323,
+      "input_sha256": "8e82c9759b17cd068a2c4124a41f723f0b89fe541711aaf4d9dd32d922d5b3fe"
+    },
+    {
+      "case": "G02-reference_C_D-2026",
+      "stage": "D",
+      "max_abs": 0.0,
+      "unequal": 0,
+      "numel": 323,
+      "input_sha256": "8e82c9759b17cd068a2c4124a41f723f0b89fe541711aaf4d9dd32d922d5b3fe"
+    },
+    {
+      "case": "G06-reference_C_D-2026",
+      "stage": "C",
+      "max_abs": 0.015625,
+      "unequal": 34,
+      "numel": 16384,
+      "input_sha256": "b0a4e35979b814ec845a442f5eb0a1503f26c1d19fc4262bd28f91f115f4b686"
+    },
+    {
+      "case": "G06-reference_C_D-2026",
+      "stage": "D",
+      "max_abs": 0.015625,
+      "unequal": 15,
+      "numel": 16384,
+      "input_sha256": "b0a4e35979b814ec845a442f5eb0a1503f26c1d19fc4262bd28f91f115f4b686"
+    },
+    {
+      "case": "R01-reference_U-2026",
+      "stage": "U",
+      "max_abs": 0.0,
+      "unequal": 0,
+      "numel": 256,
+      "input_sha256": "8930004afae4120e9365dddf98937ab2e6978a28fe9f5c4ebf49d676fcf99101"
+    },
+    {
+      "case": "R02-reference_U-2026",
+      "stage": "U",
+      "max_abs": 0.0,
+      "unequal": 0,
+      "numel": 99,
+      "input_sha256": "8f26d006f1fa0d646eb222f5098e88761b6bd45739cbcdd482dd5d8caaae399e"
+    },
+    {
+      "case": "R06-reference_U-2026",
+      "stage": "U",
+      "max_abs": 0.0,
+      "unequal": 0,
+      "numel": 524416,
+      "input_sha256": "a161948ff0da8824d1ecda628bae19fbf51de6b25e8bf9df33d7f9bc6feee152"
+    }
+  ]
+}

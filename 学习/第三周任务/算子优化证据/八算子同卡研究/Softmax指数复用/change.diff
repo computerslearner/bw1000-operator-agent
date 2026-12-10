@@ -1,0 +1,36 @@
+--- operators.hip
++++ shifted.hip
+@@ -17,7 +17,7 @@
+ }
+ 
+ template<int Op, bool Cache, int Tiles>
+-__global__ void rowwise(const float *x,const float *weight,const half *hx,const half *hr,const half *hg,
++__global__ void rowwise_shifted(const float *x,const float *weight,const half *hx,const half *hr,const half *hg,
+                          float *y,half *hy,int n) {
+     int start=blockIdx.x*n, lane=threadIdx.x;
+     __shared__ float workspace[T];
+@@ -37,11 +37,12 @@
+     if constexpr(Op==3) {
+         float s=0;
+         for(int j=lane;j<n;j+=T) {
+-            float e=expf(rx[start+j]-statistic);s+=e;
+-            if constexpr(Cache) local[j/T]=e;
++            float shifted=rx[start+j]-statistic;
++            float e=expf(shifted);s+=e;
++            if constexpr(Cache) local[j/T]=shifted;
+         }
+         float denom=reduce<false>(s,workspace);
+-        for(int j=lane;j<n;j+=T) y[start+j]=(Cache?local[j/T]:expf(rx[start+j]-statistic))/denom;
++        for(int j=lane;j<n;j+=T) y[start+j]=expf(Cache?local[j/T]:rx[start+j]-statistic)/denom;
+     } else {
+         float scale=rsqrtf(statistic/n+1e-5f);
+         for(int j=lane;j<n;j+=T) {
+@@ -120,7 +121,7 @@
+     }
+ }
+ template<int Op,bool Cache> void rows(const void*a,const void*b,const void*c,void*y,int m,int n,hipStream_t stream) {
+-#define SUB(N) rowwise<Op,Cache,N><<<m,T,0,stream>>>((const float*)a,(const float*)b,(const half*)a,(const half*)b,(const half*)c,(float*)y,(half*)y,n)
++#define SUB(N) rowwise_shifted<Op,Cache,N><<<m,T,0,stream>>>((const float*)a,(const float*)b,(const half*)a,(const half*)b,(const half*)c,(float*)y,(half*)y,n)
+     if(n<=128){SUB(1);}else if(n<=1024){SUB(8);}else if(n<=4096){SUB(32);}else if(n<=8192){SUB(64);}else{SUB(128);}
+ #undef SUB
+ }

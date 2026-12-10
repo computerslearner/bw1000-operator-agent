@@ -1,0 +1,13 @@
+{
+  "candidate_index": 2,
+  "candidate_id": "6e1a6469dde9eef684ee0b34a99657985f691af43018eeff453b91a8def89bbc",
+  "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "plan": {
+    "block": 1024,
+    "threads": 1024
+  },
+  "hypothesis": "The parent leaves 7/8 of the machine idle: with threads=128 and block=256, R05 runs 1 block x 128 threads, R07 only 4 blocks x 128 = 512 threads on an 80-CU gfx936 device, and each thread issues 32 (R05/R06) or 128 (R07) dependent-round scalar FP32 loads. Keeping the parent's exact reduction structure (one lane = one accumulator, serial column-tile loop, single block-wide T.reduce_sum) but widening to block=1024 columns/round with threads=1024 quadruples in-flight loads per row and cuts rounds/thread to 4 (R05/R06) and 16 (R07), so the memory-latency-bound kernel time should drop roughly proportionally on the low-row-count shapes.",
+  "expected_observation": "Correctness gates pass on all three shapes (4097 odd tail and 16384 divisible). Full-call median improves by more than g=3% on at least R07 (and ideally R05) across all three 3-window pairs with zero regressions on any target shape.",
+  "falsification": "If R07 does not speed up (or regresses) at 1024 threads/block, then the 4-block row kernel is not in-flight-load-limited and the extra block-level sync/occupancy cost cancels the MLP gain; that would falsify the parallelism hypothesis and show the kernel duration is a fixed launch floor that no same-kernel reconfiguration can reduce.",
+  "patch_sha256": "03ed8e572c0647099fe73fcd0ee91570e4a66282ace62cc863c8e2f54d48b31f"
+}

@@ -1,0 +1,102 @@
+{
+  "status": "ok",
+  "correct": true,
+  "target": "frozen_student_relu_baseline",
+  "block": 256,
+  "sizes": [
+    1024,
+    65536,
+    1048576
+  ],
+  "warmup": 10,
+  "repeats": 50,
+  "groups": 5,
+  "timing_source": "torch.cuda.Event only",
+  "cpu_wall_clock_used": false,
+  "timing_scope": "single-call Event interval on current stream; normal output allocation; no CUDA Graph",
+  "event_resources": "created and primed once outside samples; reused across groups",
+  "p90_definition": "sorted samples, linear interpolation at index (count - 1) * 0.90",
+  "seed": 17,
+  "correctness": [
+    {
+      "n": 1024,
+      "status": "ok",
+      "input_preserved": true
+    },
+    {
+      "n": 65536,
+      "status": "ok",
+      "input_preserved": true
+    },
+    {
+      "n": 1048576,
+      "status": "ok",
+      "input_preserved": true
+    }
+  ],
+  "started_utc": "2026-11-18T04:20:40.347951+00:00",
+  "finished_utc": "2026-11-18T04:20:40.717553+00:00",
+  "device": "NVIDIA GeForce RTX 5090",
+  "gpu_uuid": "d2a5ea32-fbb5-3410-2b90-3784e818150a",
+  "torch": "2.9.1+cu128",
+  "cuda": "12.8",
+  "source_sha256": "c4df01443c26f5ac67abb4024f23726d6b05f425dd5dff31e11e61d6eab5e712",
+  "benchmark_sha256": "bdbe7dfaeb73a06a3c38b8415a99ab1d241101882227b6285ce557a51a105dc6",
+  "csv_sha256": "6e87a556a683028106cc68cfe474f128c3163ae6fe887d45b7e1665a6ebf95e6",
+  "summaries": [
+    {
+      "phase": "candidate",
+      "n": 1024,
+      "samples": 250,
+      "median_event_ms": 0.014271999709308147,
+      "p90_event_ms": 0.015043199993669987,
+      "min_event_ms": 0.013663999736309052,
+      "max_event_ms": 0.03292800113558769
+    },
+    {
+      "phase": "reference",
+      "n": 1024,
+      "samples": 250,
+      "median_event_ms": 0.015647999942302704,
+      "p90_event_ms": 0.01625920068472624,
+      "min_event_ms": 0.015168000012636185,
+      "max_event_ms": 0.029152000322937965
+    },
+    {
+      "phase": "candidate",
+      "n": 65536,
+      "samples": 250,
+      "median_event_ms": 0.014655999839305878,
+      "p90_event_ms": 0.015104000456631184,
+      "min_event_ms": 0.014208000153303146,
+      "max_event_ms": 0.02489599958062172
+    },
+    {
+      "phase": "reference",
+      "n": 65536,
+      "samples": 250,
+      "median_event_ms": 0.016127999871969223,
+      "p90_event_ms": 0.016675200313329697,
+      "min_event_ms": 0.015519999898970127,
+      "max_event_ms": 0.027488000690937042
+    },
+    {
+      "phase": "candidate",
+      "n": 1048576,
+      "samples": 250,
+      "median_event_ms": 0.014751999638974667,
+      "p90_event_ms": 0.015363199636340141,
+      "min_event_ms": 0.013728000223636627,
+      "max_event_ms": 0.023455999791622162
+    },
+    {
+      "phase": "reference",
+      "n": 1048576,
+      "samples": 250,
+      "median_event_ms": 0.01600000075995922,
+      "p90_event_ms": 0.016547199338674545,
+      "min_event_ms": 0.014816000126302242,
+      "max_event_ms": 0.033344000577926636
+    }
+  ]
+}

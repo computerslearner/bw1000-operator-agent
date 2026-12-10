@@ -1,0 +1,20 @@
+{
+  "start": 1796706288.1570807,
+  "end": 1796706292.1762938,
+  "rc": 0,
+  "cmd": [
+    "hipprof",
+    "--hip-trace",
+    "--trace-off",
+    "--trace-args",
+    "-o",
+    "/srv/shaowenjie-storage/hlk/results/engineering/week4_mmac_matmul/runs/prof_M_PEAK_mmac_128x128x32_swz/trace",
+    "/srv/shaowenjie-storage/hlk/.venv/bin/python",
+    "/srv/shaowenjie-storage/hlk/results/engineering/week4_mmac_matmul/worker_mmac.py",
+    "profile",
+    "/srv/shaowenjie-storage/hlk/results/engineering/week4_mmac_matmul/runs/prof_M_PEAK_mmac_128x128x32_swz",
+    "M_PEAK",
+    "mmac_128x128x32_swz"
+  ],
+  "pci": "0000:9e:00.0"
+}

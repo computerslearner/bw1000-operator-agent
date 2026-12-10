@@ -88,6 +88,9 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
     sys.dont_write_bytecode = True
     paths, reports, report_hashes = zip(*(evaluation_report(path) for path in (baseline_path, candidate_path)))
     if experiment == "source-bundle":
+        active_binding = json.loads(os.environ.get("HLK_PREPARED_LAUNCH_BINDING", "null"))
+        if any(report.get("launch_binding") != active_binding for report in reports):
+            raise ValueError("source comparison requires the same bound host launcher")
         if not all(report.get("source_candidate_id") for report in reports):
             raise ValueError("source-bundle comparison requires two registered source candidates")
     else:

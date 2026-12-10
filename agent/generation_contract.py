@@ -9,6 +9,9 @@ SYSTEM="""从数学契约独立编写一个完整可编辑的 TileLang BW1000 �
 EDIT_SYSTEM="""修复你本次生成的完整父源码。只返回JSON对象：{\"parent_source_sha256\":\"提供的完整父源码SHA256\",\"edits\":[{\"old\":\"精确匹配且在父源码只出现一次的原片段\",\"new\":\"模型写的替换片段\"}]}。1至4个不重叠替换，保留缩进和换行，禁止省略号。依据同一份反例/编译反馈定位语句或函数，自行提出修正。系统只核验父哈希和唯一应用，重建完整源码后重新编译并检验全部合同。不得改变数值、签名或使用目标库回退。无Markdown或额外解释。"""
 
 def source_text(content,transport=None):
+ if transport=="projection_source_sections_v1":
+  from agent.projection_source_sections import decode
+  return decode(content)
  if transport not in (None,'whole_file_fence_v1'):raise ValueError('unsupported source transport')
  if not isinstance(content,str) or not content or len(content.encode())>SOURCE_LIMIT:raise ValueError('missing or oversized complete source')
  body=content;prefix=suffix=''
@@ -96,12 +99,70 @@ def apply_edits(source,proposal):
 class ContractSourceAdvisor(Advisor):
  def request_data(self,payload):
   from agent.first_draft import first_request_payload
-  return super().request_data(first_request_payload(payload,self.config.get('generation_first_draft')))
- def __init__(self,config):super().__init__(config,system=SYSTEM)
+  prepared=first_request_payload(payload,self.config.get("generation_first_draft"))
+  if self.config.get("generation_transport")=="projection_source_sections_v1":
+   if prepared["task"]["task_key"]!="matmul_bias_silu_v1":raise ValueError("source sections require matrix fusion task")
+   protocol = "Return all ordered verbatim source sections specified by the system instruction."
+   prepared = {**prepared, "output_protocol": protocol}
+   if "previous_result" in prepared:
+    prepared["previous_result"] = {**prepared["previous_result"], "instruction": protocol + " Fix the reported failure and preserve the caller ABI."}
+  if self.config.get("generation_channel_control") in ("bounded_python_v1","bounded_python_v2","bounded_python_v3"):
+   from agent.generation_source_channel import specification
+   limits=specification(self.config)
+   prepared={**prepared,"source_channel":{"name":self.config["generation_channel_control"],**{k:v for k,v in limits.items() if k!="regex"}}}
+  return super().request_data(prepared)
+ def __init__(self,config):
+  if config.get("generation_transport")=="projection_source_sections_v1":
+   if config.get("generation_channel_control") in ("bounded_python_v1","bounded_python_v2","bounded_python_v3"):
+    raise ValueError("bounded source requires the whole-module transport")
+   from agent.projection_source_sections import INSTRUCTION,SCHEMA
+   super().__init__(config,system=INSTRUCTION,response_schema=SCHEMA)
+  else:
+   system=SYSTEM
+   if config.get("generation_channel_control") in ("bounded_python_v1","bounded_python_v2","bounded_python_v3"):
+    from agent.generation_source_channel import specification
+    limits=specification(config)
+    if config.get("generation_channel_control")=="bounded_python_v3":
+     system+=f" 本配置正文使用ASCII，只受整份源码{limits['max_source_bytes']}字节上限约束，不限制行长或行数。import torch独占首行。完整编写Python语法，保留括号、逗号、缩进和算术表达式，允许正常换行。只写一个完整模块，末行# END_GENERATED_MODULE，其余不写注释或讲解。"
+    else:
+     limit=limits["max_body_lines"]
+     system+=f" 本配置最终正文使用ASCII，import torch独占首行，随后至多{limit}个短Python正文行。只编写一个完整模块。使用独立的短语句，必要时对参数换行。仅末行写# END_GENERATED_MODULE，其余位置不写注释或讲解。"
+   super().__init__(config,system=system)
  def parse_response(self,raw,request_bytes):
-  text,usage=self.decode_response(raw,request_bytes);body,receipt=source_text(text,self.config.get('generation_transport'));usage['source_transport']=receipt;return source_bundle(body),usage
+  text,usage=self.decode_response(raw,request_bytes)
+  if self.config.get("generation_channel_control") in ("bounded_python_v1","bounded_python_v2","bounded_python_v3"):
+   from agent.generation_source_channel import validate
+   usage["source_channel"]=validate(text,self.config)
+  body,receipt=source_text(text,self.config.get('generation_transport'))
+  usage['source_transport']=receipt
+  return source_bundle(body),usage
 
 class LocalEditAdvisor(Advisor):
- def __init__(self,config,source):super().__init__(config,system=EDIT_SYSTEM);self.source=source
- def parse_response(self,raw,request_bytes):
-  text,usage=self.decode_response(raw,request_bytes);rebuilt,self.patch_receipt=apply_edits(self.source,json.loads(text));return source_bundle(rebuilt),usage
+    def __init__(self, config, source):
+        schema = None
+        if config.get("generation_repair") == "projection_adaptive_edits_v1":
+            item = {"type":"object","additionalProperties":False,"required":["old","new"],
+                    "properties":{"old":{"type":"string"},"new":{"type":"string"}}}
+            schema = {"type":"object","additionalProperties":False,"required":["parent_source_sha256","edits"],
+                      "properties":{"parent_source_sha256":{"type":"string","enum":[hashlib.sha256(source.encode()).hexdigest()]},
+                                    "edits":{"type":"array","minItems":1,"maxItems":4,"items":item}}}
+        super().__init__(config, system=EDIT_SYSTEM,response_schema=schema)
+        self.source = source
+
+    def parse_response(self, raw, request_bytes):
+        text, usage = self.decode_response(raw, request_bytes)
+        prefix_chars = 0
+        try:
+            proposal = json.loads(text)
+        except json.JSONDecodeError:
+            starts = list(re.finditer(r'(?m)^\{', text))
+            if len(starts) != 1:
+                raise
+            prefix_chars = starts[0].start()
+            if not text[:prefix_chars].strip() or '"parent_source_sha256"' in text[:prefix_chars]:
+                raise
+            proposal = json.loads(text[prefix_chars:])
+        rebuilt, self.patch_receipt = apply_edits(self.source, proposal)
+        if prefix_chars:
+            self.patch_receipt['response_prefix_chars'] = prefix_chars
+        return source_bundle(rebuilt), usage

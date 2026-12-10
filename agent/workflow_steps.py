@@ -101,13 +101,18 @@ def analyze_step(inputs, work):
     return {"analysis":receipt(target)}
 
 
-@register("campaign",("baseline","mode","limits"),("profile","config","focus"))
+@register("campaign",("baseline","mode","limits"),("profile","comparison_profile","config","focus","operator_skill","repair_feedback","repair_first","target_shape","history_record","history_feedback","library_feedback"))
 def campaign(inputs, work):
     from agent import source_campaign
     identifier="project-"+hashlib.sha256(str(work).encode()).hexdigest()[:24]
     profile=bound(inputs["profile"]).parent if inputs.get("profile") else None
     kwargs={"baseline":bound(inputs["baseline"]),"profile":profile,"mode":inputs["mode"],"limits":inputs["limits"],
             "focus":inputs.get("focus",""),"canonical_context":True,"deterministic_stop":True}
+    if inputs.get("comparison_profile"):
+        kwargs["comparison_profile"] = bound(inputs["comparison_profile"]).parent
+    for flag in ("operator_skill", "repair_feedback", "repair_first", "target_shape", "history_record", "history_feedback", "library_feedback"):
+        if flag in inputs:
+            kwargs[flag] = inputs[flag]
     if inputs.get("config"):kwargs["config_path"]=Path(inputs["config"])
     if inputs["mode"]=="F3":kwargs["lifecycle_feedback"]=True
     source_campaign.start(identifier,**kwargs)

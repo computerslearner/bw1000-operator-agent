@@ -1,6 +1,6 @@
 import ctypes, json, platform, sys, time
 from pathlib import Path
-root=Path('/home/ubuntu/hlk')
+root=Path(__file__).resolve().parents[1]
 lib=ctypes.CDLL('/opt/dtk/hip/lib/libamdhip64.so')
 lib.hipGetDeviceCount.argtypes=[ctypes.POINTER(ctypes.c_int)]
 lib.hipDeviceGetPCIBusId.argtypes=[ctypes.c_char_p,ctypes.c_int,ctypes.c_int]

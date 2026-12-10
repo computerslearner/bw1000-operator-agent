@@ -1,0 +1,478 @@
+{
+  "threshold": 0.03,
+  "rows": {
+    "R05": {
+      "shape": [
+        1,
+        4097
+      ],
+      "windows": [
+        {
+          "label": "screen",
+          "ratio": 0.9997118537600203,
+          "iqr": 0.012431329371141407,
+          "category": "tie",
+          "parent_us": 10.40838,
+          "candidate_us": 10.41138,
+          "parent_p90_us": 10.49856,
+          "candidate_p90_us": 10.451179999999999,
+          "run_id": "20261201_000010_157409_93a696"
+        },
+        {
+          "label": "confirm-1",
+          "ratio": 1.0014409249585492,
+          "iqr": 0.010311770382293122,
+          "category": "tie",
+          "parent_us": 10.42498,
+          "candidate_us": 10.409980000000001,
+          "parent_p90_us": 10.507760000000001,
+          "candidate_p90_us": 10.52496,
+          "run_id": "20261201_000031_465638_dad37f"
+        },
+        {
+          "label": "confirm-2",
+          "ratio": 1.00860455705245,
+          "iqr": 0.009410825085989708,
+          "category": "tie",
+          "parent_us": 10.617560000000001,
+          "candidate_us": 10.526980000000002,
+          "parent_p90_us": 10.736759999999999,
+          "candidate_p90_us": 10.70998,
+          "run_id": "20261201_000052_663822_48c195"
+        }
+      ],
+      "classification": "tie",
+      "kernel_activity": [
+        {
+          "position": 0,
+          "kernel": "main_kernel",
+          "launches": 20,
+          "timing": {
+            "samples_us": [
+              7.68,
+              5.28,
+              4.96,
+              5.44,
+              5.28,
+              4.96,
+              5.44,
+              5.28,
+              5.28,
+              4.96,
+              5.44,
+              5.28,
+              4.8,
+              5.12,
+              4.96,
+              5.12,
+              5.28,
+              5.44,
+              5.12,
+              5.28
+            ],
+            "median_us": 5.28,
+            "p90_us": 5.44
+          }
+        }
+      ],
+      "grid": [
+        {
+          "kernel": "main_kernel",
+          "grid_blocks": [
+            1,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 1,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 512,
+          "calls": 20
+        }
+      ],
+      "hip_hashes": {
+        "parent": "dad14814225a42bdbd7e4053fb29ba08907f22ef960767f8065a5059eea57b3c",
+        "candidate": "a2915a2a186c7a6672e70a011faf64fb0c9fffc815c9086f53ae1d060336af13"
+      },
+      "parent_kernel_activity": [
+        {
+          "position": 0,
+          "kernel": "main_kernel",
+          "launches": 20,
+          "timing": {
+            "samples_us": [
+              6.56,
+              4.64,
+              4.32,
+              4.64,
+              4.48,
+              4.48,
+              4.8,
+              4.96,
+              4.48,
+              4.64,
+              4.96,
+              5.12,
+              4.8,
+              4.8,
+              4.64,
+              4.48,
+              4.96,
+              4.48,
+              4.48,
+              4.8
+            ],
+            "median_us": 4.64,
+            "p90_us": 4.96
+          }
+        }
+      ]
+    },
+    "R06": {
+      "shape": [
+        128,
+        4097
+      ],
+      "windows": [
+        {
+          "label": "screen",
+          "ratio": 0.9986213096425225,
+          "iqr": 0.014257940305395003,
+          "category": "tie",
+          "parent_us": 10.57516,
+          "candidate_us": 10.589760000000002,
+          "parent_p90_us": 10.66616,
+          "candidate_p90_us": 10.79398,
+          "run_id": "20261201_000010_157409_93a696"
+        },
+        {
+          "label": "confirm-1",
+          "ratio": 0.9993469814216213,
+          "iqr": 0.010621155113039418,
+          "category": "tie",
+          "parent_us": 10.406379999999999,
+          "candidate_us": 10.41318,
+          "parent_p90_us": 10.51496,
+          "candidate_p90_us": 10.568959999999999,
+          "run_id": "20261201_000031_465638_dad37f"
+        },
+        {
+          "label": "confirm-2",
+          "ratio": 0.9984392578304745,
+          "iqr": 0.007620276594784345,
+          "category": "tie",
+          "parent_us": 10.632159999999999,
+          "candidate_us": 10.648779999999999,
+          "parent_p90_us": 10.814960000000001,
+          "candidate_p90_us": 10.68656,
+          "run_id": "20261201_000052_663822_48c195"
+        }
+      ],
+      "classification": "tie",
+      "kernel_activity": [
+        {
+          "position": 0,
+          "kernel": "main_kernel",
+          "launches": 20,
+          "timing": {
+            "samples_us": [
+              14.24,
+              9.12,
+              8.96,
+              9.28,
+              9.12,
+              9.12,
+              9.12,
+              9.12,
+              8.96,
+              9.12,
+              9.12,
+              8.96,
+              9.12,
+              9.12,
+              8.96,
+              8.96,
+              9.28,
+              8.96,
+              9.12,
+              9.28
+            ],
+            "median_us": 9.12,
+            "p90_us": 9.28
+          }
+        }
+      ],
+      "grid": [
+        {
+          "kernel": "main_kernel",
+          "grid_blocks": [
+            128,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 128,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 512,
+          "calls": 20
+        }
+      ],
+      "hip_hashes": {
+        "parent": "c32a92f100c13bd75b2ab6c493038d69b31cb830bbf1de81fc5dfc4b9be2a473",
+        "candidate": "99e944003d6240379872e812c114667321f6fc2f4d3c1f093e0cbb07ea2a2ac2"
+      },
+      "parent_kernel_activity": [
+        {
+          "position": 0,
+          "kernel": "main_kernel",
+          "launches": 20,
+          "timing": {
+            "samples_us": [
+              6.72,
+              4.8,
+              4.96,
+              4.96,
+              4.8,
+              4.96,
+              4.8,
+              4.8,
+              4.96,
+              4.96,
+              4.96,
+              4.96,
+              4.96,
+              4.96,
+              4.96,
+              4.8,
+              4.8,
+              4.8,
+              4.96,
+              4.96
+            ],
+            "median_us": 4.96,
+            "p90_us": 4.96
+          }
+        }
+      ]
+    },
+    "R07": {
+      "shape": [
+        4,
+        16384
+      ],
+      "windows": [
+        {
+          "label": "screen",
+          "ratio": 0.410330875384079,
+          "iqr": 0.007823713141290656,
+          "category": "regression",
+          "parent_us": 10.52058,
+          "candidate_us": 25.63926,
+          "parent_p90_us": 10.59456,
+          "candidate_p90_us": 25.71584,
+          "run_id": "20261201_000010_157409_93a696"
+        },
+        {
+          "label": "confirm-1",
+          "ratio": 0.40883311860855215,
+          "iqr": 0.00517028201017045,
+          "category": "regression",
+          "parent_us": 10.46558,
+          "candidate_us": 25.59866,
+          "parent_p90_us": 10.56696,
+          "candidate_p90_us": 25.71364,
+          "run_id": "20261201_000031_465638_dad37f"
+        },
+        {
+          "label": "confirm-2",
+          "ratio": 0.4126912733294321,
+          "iqr": 0.013728037591121095,
+          "category": "regression",
+          "parent_us": 10.60676,
+          "candidate_us": 25.701439999999998,
+          "parent_p90_us": 10.705779999999999,
+          "candidate_p90_us": 25.72184,
+          "run_id": "20261201_000052_663822_48c195"
+        }
+      ],
+      "classification": "regression",
+      "kernel_activity": [
+        {
+          "position": 0,
+          "kernel": "main_kernel",
+          "launches": 20,
+          "timing": {
+            "samples_us": [
+              46.56,
+              26.72,
+              27.2,
+              26.72,
+              27.2,
+              27.04,
+              26.4,
+              27.2,
+              26.56,
+              27.04,
+              26.72,
+              26.88,
+              26.88,
+              26.88,
+              27.04,
+              26.08,
+              27.36,
+              26.4,
+              26.88,
+              25.92
+            ],
+            "median_us": 26.88,
+            "p90_us": 27.2
+          }
+        }
+      ],
+      "grid": [
+        {
+          "kernel": "main_kernel",
+          "grid_blocks": [
+            4,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 4,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 512,
+          "calls": 20
+        }
+      ],
+      "hip_hashes": {
+        "parent": "9e5fc6373fb0e6490ce1a79c025bb4244d5d750ebb4b558667ec5c993797d099",
+        "candidate": "09732fe2bb2c70d0808b0b3ca14bf778bb43a6b55d54aca58da5c89db4f66fee"
+      },
+      "parent_kernel_activity": [
+        {
+          "position": 0,
+          "kernel": "main_kernel",
+          "launches": 20,
+          "timing": {
+            "samples_us": [
+              5.6,
+              4.0,
+              4.16,
+              4.0,
+              4.0,
+              4.16,
+              4.16,
+              4.16,
+              4.0,
+              4.16,
+              4.16,
+              4.16,
+              4.16,
+              4.16,
+              4.16,
+              4.0,
+              4.32,
+              4.16,
+              4.16,
+              4.0
+            ],
+            "median_us": 4.16,
+            "p90_us": 4.16
+          }
+        }
+      ]
+    }
+  },
+  "parent": "/home/ubuntu/hlk/reports/evaluations/20261130_235310_699143_9d5ccc/report.json",
+  "candidate": "/home/ubuntu/hlk/reports/evaluations/20261130_235955_564309_908c6c/report.json",
+  "correctness": {
+    "parent": {
+      "count": 20,
+      "status": "provisional_pass"
+    },
+    "candidate": {
+      "count": 20,
+      "status": "provisional_pass",
+      "max_abs_error": 1.9073486328125e-05,
+      "bad_elements": 0
+    }
+  },
+  "selection_R05_R06": [
+    0.9991664329164512,
+    1.000393405330824,
+    1.0035090360270218
+  ],
+  "retain": "baseline",
+  "cost": {
+    "model_calls": 3,
+    "usage": [
+      {
+        "stage": "proposal-1",
+        "status": "parsed",
+        "request_sha256": "3bb27f53482908717cbe82b4ce9d97b5608af12abd2119b8ea4adf00679338ea",
+        "tokens": 8687,
+        "elapsed_s": 202.94687747955322
+      },
+      {
+        "stage": "proposal-2",
+        "status": "invalid_response",
+        "request_sha256": "5ed11cdd9e6ed802d5e54590ca6ee61e879387e5d8e92bf7210c0cdcc9114275",
+        "tokens": 13586,
+        "elapsed_s": 559.2923367023468
+      },
+      {
+        "stage": "model-feedback",
+        "status": "parsed",
+        "request_sha256": "5f53324dcb1d6fea8534022e1131bbe34099e48466103e002c233709d18663cc",
+        "tokens": 1759,
+        "elapsed_s": 20.592611074447632
+      }
+    ],
+    "tokens": 24032,
+    "tested_candidates": 1,
+    "submitted_child": "204fc01470ebad36d405009c95994fd3bd66b861987035491b22af2fe1f4e303",
+    "retry_registered_candidate": null,
+    "device_stages": {
+      "child-R05": 6.723,
+      "confirm-2": 20.042,
+      "screen": 20.052,
+      "parent-R07": 6.722,
+      "aa-1": 20.042,
+      "confirm-1": 19.942,
+      "child-R06": 6.723,
+      "parent": 13.383,
+      "child-R07": 6.673,
+      "parent-R05": 6.723,
+      "parent-R06": 6.673,
+      "child": 13.331
+    },
+    "model_feedback_preflight": "First local feedback preparation rejected inconsistent reasoning settings before dispatch. Corrected and sent once.",
+    "device_stage_elapsed_sum_s": 147.02899999999997,
+    "evaluation_costs": {
+      "parent": {
+        "compile_s": 7.873358342796564,
+        "correctness_s": 1.0629043718799949,
+        "normal_timing_s": 0.25281490571796894,
+        "report_total_s": 11.417620753869414
+      },
+      "child": {
+        "compile_s": 7.805361109785736,
+        "correctness_s": 1.0652287174016237,
+        "normal_timing_s": 0.2734278943389654,
+        "report_total_s": 11.357444369234145
+      }
+    }
+  }
+}

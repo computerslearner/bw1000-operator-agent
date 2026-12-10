@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "registry_id": "weekly-v2.0-cuda-tolerance-confirmations",
+  "spec_version": "weekly-v2.0",
+  "scope": "202 / RTX5090 CUDA; OP01--OP08",
+  "status": "frozen",
+  "tolerance_status": "frozen",
+  "enforcement_status": "enforced_by_frozen_evaluate_numeric_only",
+  "owner_confirmation": {
+    "name": "韩灵康",
+    "status": "confirmed",
+    "date": "2026-11-26",
+    "source": "current user message",
+    "statement": "确认了",
+    "confirmed_items": [
+      "task definitions and numeric profiles",
+      "reference and archived input cases",
+      "original atol/rtol and elementwise comparison",
+      "calibration evidence and interface/rounding-path checks"
+    ]
+  },
+  "peer_confirmation": {
+    "status": "confirmed",
+    "name": null,
+    "date": "2026-11-26",
+    "evidence": "current user message: 都已经确认了",
+    "source": "user_attestation",
+    "reported_by": "韩灵康"
+  },
+  "spec_snapshot": {
+    "path": "results/learning/11_v2_f32/tolerance-calibration/sources-weekly/weekly_spec_v2.md",
+    "sha256": "c711098688d4219af2b0f978e9a1baf1387d09b85ccf7a017ea8462685c15337"
+  },
+  "calibration_summary": {
+    "path": "results/learning/11_v2_f32/tolerance-calibration/summary.json",
+    "sha256": "908b0eb490cec36457a16f431b4fe18cfd81a3cddc194adf181e887b4d82cee1"
+  },
+  "tasks": [
+    {
+      "task_id": "OP01",
+      "numeric_profile": "F32-v1",
+      "atol": 1e-06,
+      "rtol": 1e-06,
+      "owner_confirmation": "confirmed",
+      "tolerance_status": "frozen",
+      "calibration_record": "results/learning/11_v2_f32/tolerance-calibration/op01-cuda/tolerance_record.json",
+      "calibration_record_sha256": "08cd70fcde1ab5bf3706303a08643b71bc2cfd96064aa79fa3a7b0bde8ab85be",
+      "peer_confirmation": "confirmed_as_reported_by_owner",
+      "joint_confirmation": "confirmed",
+      "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126"
+    },
+    {
+      "task_id": "OP02",
+      "numeric_profile": "F32-v1",
+      "atol": 0.001,
+      "rtol": 1e-05,
+      "owner_confirmation": "confirmed",
+      "tolerance_status": "frozen",
+      "calibration_record": "results/learning/11_v2_f32/tolerance-calibration/op02-cuda/tolerance_record.json",
+      "calibration_record_sha256": "74e925fcd1badd410df30a381941c204098991deac2d7574698b1b48e62e3eb8",
+      "peer_confirmation": "confirmed_as_reported_by_owner",
+      "joint_confirmation": "confirmed",
+      "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126"
+    },
+    {
+      "task_id": "OP03",
+      "numeric_profile": "F32-v1",
+      "atol": 1e-05,
+      "rtol": 1e-05,
+      "owner_confirmation": "confirmed",
+      "tolerance_status": "frozen",
+      "calibration_record": "results/learning/11_v2_f32/tolerance-calibration/op03-cuda/tolerance_record.json",
+      "calibration_record_sha256": "8c72bc126ab28f06d48a7d586801f428443b427e44b34fc8be6aba73f91c5391",
+      "peer_confirmation": "confirmed_as_reported_by_owner",
+      "joint_confirmation": "confirmed",
+      "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126"
+    },
+    {
+      "task_id": "OP04",
+      "numeric_profile": "F32-v1",
+      "atol": 1e-05,
+      "rtol": 1e-05,
+      "owner_confirmation": "confirmed",
+      "tolerance_status": "frozen",
+      "calibration_record": "results/learning/11_v2_f32/tolerance-calibration/op04-cuda/tolerance_record.json",
+      "calibration_record_sha256": "9db8dbf2d48eaaa4e08f1803755048b2fe2e9f24ee43e0e267d0651102e3496d",
+      "peer_confirmation": "confirmed_as_reported_by_owner",
+      "joint_confirmation": "confirmed",
+      "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126"
+    },
+    {
+      "task_id": "OP05",
+      "numeric_profile": "F32-v1",
+      "atol": 1e-05,
+      "rtol": 1e-05,
+      "owner_confirmation": "confirmed",
+      "tolerance_status": "frozen",
+      "calibration_record": "results/learning/11_v2_f32/tolerance-calibration/op05-cuda/tolerance_record.json",
+      "calibration_record_sha256": "c1a741ef62d110ca578a3217a3105281454434b50ce527804d952b8c4e50e749",
+      "peer_confirmation": "confirmed_as_reported_by_owner",
+      "joint_confirmation": "confirmed",
+      "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126"
+    },
+    {
+      "task_id": "OP06",
+      "numeric_profile": "F32-v1",
+      "atol": 0.0001,
+      "rtol": 0.0001,
+      "owner_confirmation": "confirmed",
+      "tolerance_status": "frozen",
+      "calibration_record": "results/learning/11_v2_f32/tolerance-calibration/op06-cuda/tolerance_record.json",
+      "calibration_record_sha256": "a6cb4b7b13874e610929507aaf8158573b3688f1851a9ac5f7ee263d8ccf0e8a",
+      "peer_confirmation": "confirmed_as_reported_by_owner",
+      "joint_confirmation": "confirmed",
+      "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126"
+    },
+    {
+      "task_id": "OP07",
+      "numeric_profile": "F16-RND-v1",
+      "atol": 0.001,
+      "rtol": 0.001,
+      "owner_confirmation": "confirmed",
+      "tolerance_status": "frozen",
+      "calibration_record": "results/learning/11_v2_f32/tolerance-calibration/op07-cuda/tolerance_record.json",
+      "calibration_record_sha256": "f407692c58fb95c8922093cffbef4ff17a222c45169e41c066225d9dc2b83ca4",
+      "peer_confirmation": "confirmed_as_reported_by_owner",
+      "joint_confirmation": "confirmed",
+      "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126"
+    },
+    {
+      "task_id": "OP08",
+      "numeric_profile": "F16-RND-v1",
+      "atol": 0.001,
+      "rtol": 0.001,
+      "owner_confirmation": "confirmed",
+      "tolerance_status": "frozen",
+      "calibration_record": "results/learning/11_v2_f32/tolerance-calibration/op08-cuda/tolerance_record.json",
+      "calibration_record_sha256": "45762b7ba8c2c7e1369b63fec8b32d7e064a7ffbb5258d662ed4eb7c35f8d1da",
+      "peer_confirmation": "confirmed_as_reported_by_owner",
+      "joint_confirmation": "confirmed",
+      "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126"
+    }
+  ],
+  "historical_measurement_policy": "Original calibration and timing reports retain their execution-time status. Formal performance requires the frozen shared protocol and a new run.",
+  "joint_confirmation": "confirmed",
+  "frozen_version": "weekly-v2.0-cuda-numeric-rules-20261126",
+  "effective_date": "2026-11-26",
+  "joint_confirmation_basis": {
+    "source": "current user message",
+    "statement": "都已经确认了",
+    "reported_by": "韩灵康",
+    "date": "2026-11-26"
+  },
+  "consumers": {
+    "numeric_evaluator": "operator_bench.frozen_evaluate",
+    "legacy_check_and_benchmark": "diagnostic",
+    "fixed_live_agent": "diagnostic",
+    "frozen_benchmark": "operator_bench.frozen_benchmark",
+    "frozen_agent": "operator_bench.frozen_agent"
+  }
+}

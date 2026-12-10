@@ -59,12 +59,19 @@ class ChatCompletionsBackend:
             body["seed"]=config["seed"]
         control=config.get("generation_channel_control")
         if control is not None:
-            if (control!="guided_regex_v1" or config.get("generation_output")!="python_module"
-                    or config.get("generation_policy")!="complete_module_v3" or not config.get("enable_thinking")
-                    or schema is not None):
-                raise ValueError("guided source control requires thinking-on complete pure Python with no competing schema")
-            # Model-emitted tokens are constrained by the server; never prefill or prepend source.
-            body["structured_outputs"]={"regex":"import torch"+chr(10)+r"[\s\S]*"}
+            policy=config.get("generation_policy")
+            if (control not in ("guided_regex_v1","bounded_python_v1","bounded_python_v2","bounded_python_v3") or config.get("generation_output")!="python_module"
+                    or policy not in ("complete_module_v3","contract_source_v6") or not config.get("enable_thinking")
+                    or (schema is not None and policy!="contract_source_v6")
+                    or (control in ("bounded_python_v1","bounded_python_v2","bounded_python_v3") and policy!="contract_source_v6")):
+                raise ValueError("guided source control requires a thinking-on complete source policy")
+            # Structured local edits retain their JSON schema. Only whole-source replies use this prefix.
+            if schema is None:
+                if control in ("bounded_python_v1","bounded_python_v2","bounded_python_v3"):
+                    from agent.generation_source_channel import specification
+                    body["structured_outputs"]={"regex":specification(config)["regex"]}
+                else:
+                    body["structured_outputs"]={"regex":"import torch"+chr(10)+r"[\s\S]*"}
         if schema is not None:
             body["response_format"]={"type":"json_schema","json_schema":{"name":"source_decision","schema":schema}}
         return body

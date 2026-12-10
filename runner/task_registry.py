@@ -36,18 +36,18 @@ class TaskAdapter:
         return {'task_id': self.task_id, 'task_key': self.key,
                 'spec_version': task.spec_version, 'numeric_profile': task.numeric_profile}
 
-    def load_contract(self, scope='dcu'):
+    def load_contract(self, scope='dcu', *, engineering=None):
         if scope not in ('dcu', 'all'):
             raise ValueError('scope must be dcu or all')
         if self.module is None:
             return load_task()
         from runner.weekly import load_contract
-        return load_contract(self.task, scope)
+        return load_contract(self.task, scope, engineering=engineering)
 
     def validate_request(self, request):
         if request.get('task_key', TASK_ID) != self.key:
             raise ValueError('worker request differs from the registered task')
-        self.load_contract(request.get('scope', 'dcu'))
+        self.load_contract(request.get("scope", "dcu"), engineering=request.get("engineering_context"))
         contract_hash = hash_files([p for p in self.directory.iterdir() if p.is_file()])
         if request.get('task_hash') != contract_hash:
             raise ValueError('task contract changed or request is bound to another task')

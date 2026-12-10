@@ -1,0 +1,86 @@
+{
+  "shape": "R06 [128, 4097]",
+  "pci": "0000:9e:00.0",
+  "threads_per_block": 128,
+  "hipprof_kernel_all_25_us": [
+    20.0,
+    14.0,
+    15.0,
+    14.0,
+    14.0,
+    20.0,
+    15.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    15.0,
+    14.0,
+    15.0,
+    14.0,
+    15.0,
+    14.0,
+    14.0,
+    14.0,
+    15.0,
+    14.0,
+    15.0,
+    14.0,
+    15.0,
+    14.0
+  ],
+  "hipprof_kernel_last_20": {
+    "count": 20,
+    "median_us": 14.0,
+    "p90_us": 15.0,
+    "mean_us": 14.65
+  },
+  "hipprof_launch_api_last_20": {
+    "count": 20,
+    "median_us": 2.0,
+    "p90_us": 2.0,
+    "first_call_us": 421.0
+  },
+  "normal_benchmark_r06": {
+    "hip_block_full": {
+      "shape_id": "R06_128x4097",
+      "M": "128",
+      "N": "4097",
+      "impl": "hip_block_full",
+      "warmup": "20",
+      "repeats": "150",
+      "event_median_us": "25.28",
+      "event_p90_us": "25.76",
+      "wall_batch50_median_us": "14.9709",
+      "wall_batch50_p90_us": "15.1094",
+      "wall_single_sync_median_us": "38.784"
+    },
+    "hip_block_prealloc_only": {
+      "shape_id": "R06_128x4097",
+      "M": "128",
+      "N": "4097",
+      "impl": "hip_block_prealloc_only",
+      "warmup": "20",
+      "repeats": "150",
+      "event_median_us": "25.28",
+      "event_p90_us": "25.6",
+      "wall_batch50_median_us": "14.8877",
+      "wall_batch50_p90_us": "14.9262",
+      "wall_single_sync_median_us": "38.734"
+    },
+    "pytorch_sum_full": {
+      "shape_id": "R06_128x4097",
+      "M": "128",
+      "N": "4097",
+      "impl": "pytorch_sum_full",
+      "warmup": "20",
+      "repeats": "150",
+      "event_median_us": "20.16",
+      "event_p90_us": "20.32",
+      "wall_batch50_median_us": "11.9652",
+      "wall_batch50_p90_us": "12.0154",
+      "wall_single_sync_median_us": "33.7195"
+    }
+  },
+  "boundary_note": "hipprof 核时间仅含设备侧 kernel 执行且受插桩影响；完整批调用 batch50_wall 包含主机参数打包、PyTorch 缓存输出分配、hipLaunchKernel 与异步流水重叠，因此两者绝不可直接相减算 CPU 开销。要剥离输出分配代价，应在同协议下对比 hip_block_full 与 hip_block_prealloc_only。"
+}

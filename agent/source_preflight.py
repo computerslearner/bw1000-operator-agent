@@ -1,5 +1,6 @@
 """Validate source structure without importing or executing candidate Python."""
 import ast
+from inspect import Parameter, Signature
 from pathlib import PurePosixPath
 
 from optimization.candidates import source_name, validate_entry
@@ -19,6 +20,24 @@ def has_implementation_ellipsis(tree):
                 type_arguments.update(item.slice.elts)
     return any(isinstance(n, ast.Constant) and n.value is Ellipsis and n not in type_arguments
                for n in ast.walk(tree))
+
+
+def build_signature(args):
+    positional = args.posonlyargs + args.args
+    required = len(positional) - len(args.defaults)
+    parameters = []
+    for index, arg in enumerate(positional):
+        kind = Parameter.POSITIONAL_ONLY if index < len(args.posonlyargs) else Parameter.POSITIONAL_OR_KEYWORD
+        default = Parameter.empty if index < required else None
+        parameters.append(Parameter(arg.arg, kind, default=default))
+    if args.vararg:
+        parameters.append(Parameter(args.vararg.arg, Parameter.VAR_POSITIONAL))
+    for arg, default_node in zip(args.kwonlyargs, args.kw_defaults):
+        default = Parameter.empty if default_node is None else None
+        parameters.append(Parameter(arg.arg, Parameter.KEYWORD_ONLY, default=default))
+    if args.kwarg:
+        parameters.append(Parameter(args.kwarg.arg, Parameter.VAR_KEYWORD))
+    return Signature(parameters)
 
 
 def validate_sources(files, entry, shape_arity=None):
@@ -65,10 +84,11 @@ def validate_sources(files, entry, shape_arity=None):
     names={arg.arg for arg in args.args+args.kwonlyargs}
     if args.kwarg is None and not {"block","threads"}<=names:
         raise ValueError("build must accept block and threads keyword arguments")
-    positional=args.posonlyargs+args.args
     if shape_arity is not None:
-        if len(positional)-len(args.defaults)>shape_arity or (args.vararg is None and len(positional)<shape_arity):
-            raise ValueError("build positional parameters differ from task shape axes")
+        try:
+            build_signature(args).bind(*([None] * shape_arity), block=None, threads=None)
+        except TypeError as exc:
+            raise ValueError(f"build cannot accept {shape_arity} shape arguments plus block and threads: {exc}") from exc
     return {"status":"passed","python_files":sorted(trees),"entry":entry,"shape_arity":shape_arity,
             "checks":["syntax","entry_resolution","build_signature","placeholder_detection"],
             "numeric_validation":"bound task contract and device correctness checks"}

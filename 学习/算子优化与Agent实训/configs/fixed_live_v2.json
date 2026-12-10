@@ -1,0 +1,499 @@
+{
+  "condition_id": "weekly-v2.0-f32-fixed-live-202",
+  "status": "prepared_provisional",
+  "common": {
+    "spec_version": "weekly-v2.0",
+    "numeric_profile": "F32-v1",
+    "decision_budget": 2,
+    "tolerance_status": "provisional",
+    "rounds": 3,
+    "warmup": 20,
+    "event_samples": 50,
+    "wall_groups": 5,
+    "wall_repeats": 50,
+    "scheduling_seed": 17,
+    "timing_seed": 2026,
+    "primary_metric": "wall_group_mean_us",
+    "aggregation": "pooled samples median, Event/wall separate",
+    "group_repeats": 1,
+    "group_order": {
+      "OP02": [
+        "fixed",
+        "live"
+      ],
+      "OP06": [
+        "live",
+        "fixed"
+      ]
+    },
+    "fixed_policy": "ascending untested parameter",
+    "baseline_policy": "same implementation and inputs; remeasure separately in each group",
+    "cache_policy": "compile/load all legal modules before each group; normal warm execution; no cache purge",
+    "extra_remeasurements": 0,
+    "profile_feedback": false,
+    "graph_capture": false,
+    "feedback": "contract, shared structural facts, own baseline and own new tool results only",
+    "attempt_policy": "invalid, duplicate, compile, correctness and network failures consume a decision slot; no automatic retry",
+    "selection": "highest observed valid score; retain incumbent on ties; no reliable-gain claim",
+    "cost_policy": "baseline and preparation excluded from new-candidate count but included in cost",
+    "formal_performance_claims": false
+  },
+  "model": {
+    "provider": "openai_compatible",
+    "url": "http://62.234.219.72:8003/v1/chat/completions",
+    "model": "Qwen3.8-Flash-Next",
+    "auth_required": false,
+    "max_tokens": 1024,
+    "temperature": 0.7,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "runtime": {
+    "device_uuid": "GPU-188a38ef-bee9-47da-42f9-d93e29245879",
+    "device": "NVIDIA GeForce RTX 5090",
+    "torch": "2.9.1+cu128",
+    "cuda": "12.8",
+    "driver": "580.82.09",
+    "nvcc": "/usr/local/cuda-12.9/bin/nvcc",
+    "nvcc_version": "V12.9.41"
+  },
+  "tasks": {
+    "OP02": {
+      "contract": {
+        "task_id": "OP02",
+        "spec_version": "weekly-v2.0",
+        "numeric_profile": "F32-v1",
+        "input_dtype": "float32",
+        "accumulation_dtype": "float32",
+        "output_dtype": "float32",
+        "block": 256,
+        "allowed_splits": [
+          1,
+          2,
+          4
+        ],
+        "baseline_splits": 1,
+        "output_shape": "[M,1]",
+        "reference": "torch.sum(X, -1, keepdim=True, dtype=torch.float32)",
+        "shapes": {
+          "R01": [
+            4,
+            64
+          ],
+          "R02": [
+            3,
+            33
+          ],
+          "R03": [
+            2,
+            1003
+          ],
+          "R04": [
+            128,
+            1024
+          ],
+          "R05": [
+            1,
+            4097
+          ],
+          "R06": [
+            128,
+            4097
+          ],
+          "R07": [
+            4,
+            16384
+          ],
+          "R08": [
+            256,
+            256
+          ]
+        },
+        "score_shapes": [
+          "R05",
+          "R06"
+        ],
+        "score_metric": "wall baseline/candidate geometric mean",
+        "seeds": [
+          2026,
+          2027
+        ],
+        "timing_seed": 2026,
+        "rounds": 3,
+        "correctness_cases": 19,
+        "atol": 0.001,
+        "rtol": 1e-05,
+        "tolerance_status": "provisional",
+        "implementation": "splits1 is the unchanged one-block-per-row baseline; splits2/4 use partial and merge kernels",
+        "timing_scope": "full call including output allocation, FP32 workspace allocation and both kernels when split",
+        "shared_prior": "Templates already had development measurements; this integration run is not a blinded experiment.",
+        "evidence_class": "development integration; formal protocol and reliable-gain rule pending"
+      },
+      "candidate_order": [
+        2,
+        4
+      ],
+      "inputs": [
+        {
+          "case_id": "R01-random-2026",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R01-random-2026.pt",
+          "file_sha256": "da41d13882de7ee0be47e1cafc60306a57fb08eb27870394f5dae439bfb892c4",
+          "input_sha256": "ca6aa0c3987d14d1d3296e1e8d46a05720125f51790fc4cc6c9aebe08108b474"
+        },
+        {
+          "case_id": "R01-random-2027",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R01-random-2027.pt",
+          "file_sha256": "2650e303db19a25b40beb61d864fabdd75aedf3b5d386d4d98f90e2c7bc86d1d",
+          "input_sha256": "e19cda3f8bd8a489d434cab7b94a2320de96de898646898db953012dc9e36faa"
+        },
+        {
+          "case_id": "R02-random-2026",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R02-random-2026.pt",
+          "file_sha256": "02ff92d7eaf060cf58fcc1b641576667b3929e5636a4bdcbf67fa3f3fe0474a8",
+          "input_sha256": "ea8d5bb96ce47c639f2fe92de979a56fbcd4b594e4aff4e0c7571d213b733333"
+        },
+        {
+          "case_id": "R02-random-2027",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R02-random-2027.pt",
+          "file_sha256": "dc445860dbc2f63d1d20339069583e2516aa2ca29e71c075491189a5a88631a6",
+          "input_sha256": "7dc7d61f9db174e4ee2d013a8abefd74b69b4fb329e235154e8fa93cdd1f5c3f"
+        },
+        {
+          "case_id": "R03-random-2026",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R03-random-2026.pt",
+          "file_sha256": "170d869b58cfc9249d7262615daa9f73cc270dda2f1081971268e4d6cdea880a",
+          "input_sha256": "be59c44aa8aac013bb285357e779b63a6b2fab0531efb055df49e482b4458224"
+        },
+        {
+          "case_id": "R03-random-2027",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R03-random-2027.pt",
+          "file_sha256": "311f06e2959c09f3b9ead1e091243ed78d487bae4a8e75c8b5bbee0b8c17f9bd",
+          "input_sha256": "a307a2993350318cb5bcad5d424d21eabb35a93711143bab0deef2f39a04118a"
+        },
+        {
+          "case_id": "R04-random-2026",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R04-random-2026.pt",
+          "file_sha256": "9f850dbd58effe1a450e7dbe6d391eee5233152d5d912f25fd86a540c330747f",
+          "input_sha256": "6b2f1c771aa96028183eebc23ed551371299803ae3762546c9ad57995fbe76c9"
+        },
+        {
+          "case_id": "R04-random-2027",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R04-random-2027.pt",
+          "file_sha256": "eb3159462f0d1f4969e96e5828b52495a173290afa7507c92cf6aeb537f54ce5",
+          "input_sha256": "02a5da0cb4685c7479f7e6b0e3afe0afa0fe81d197755db4222767b78211064b"
+        },
+        {
+          "case_id": "R05-random-2026",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R05-random-2026.pt",
+          "file_sha256": "4a61ad5a44fc9e123712d8d79621cf6d73570c1d4ed796b035e356ab3e67f458",
+          "input_sha256": "311bb63750d28ace9f4bd54540c7816b22b0eb572b23cadd9b2d76a5d6bb49d6"
+        },
+        {
+          "case_id": "R05-random-2027",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R05-random-2027.pt",
+          "file_sha256": "53e5b8510fcc80cf2dc179b244b403cc453289bd06c382aab9aaec323c7e214c",
+          "input_sha256": "2b6c3ce7e5bbc94ac4e6cf7dd123871a3710ac216763e83a07795bdbd598f631"
+        },
+        {
+          "case_id": "R06-random-2026",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R06-random-2026.pt",
+          "file_sha256": "5f68035f8b6c15cffc57c01c24b5de9c34d1c0be3036367952c57645b4f0ae4c",
+          "input_sha256": "c26cc0f2d6bd74ffb4d19679742fd9de50d04e9b9a578c27791d0e23688dd05f"
+        },
+        {
+          "case_id": "R06-random-2027",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R06-random-2027.pt",
+          "file_sha256": "ded881232dbfcd375dc9c1db284b86c65463c957052ec11f35d540c32a0f6522",
+          "input_sha256": "bae8b7d09081e69d91b7a542d2c375058e81b74fc79e78b8b9f45703a35acdb3"
+        },
+        {
+          "case_id": "R07-random-2026",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R07-random-2026.pt",
+          "file_sha256": "0336d4e52c5fe63ed3b883e928a98c0262007c29b376ced6efdde4fc237c6719",
+          "input_sha256": "8a1913b018d1f217a5dd81ae87b05dbb7e73bb4a7bafc8d03719938d182a11eb"
+        },
+        {
+          "case_id": "R07-random-2027",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R07-random-2027.pt",
+          "file_sha256": "c6339f86a1663524b718c5d2b086bab6bae157e4755f422dfdc716dadd5556bc",
+          "input_sha256": "ce5c0b7aad4206d6f967821dea9111ba9f83894410e828d2f952226de89626a7"
+        },
+        {
+          "case_id": "R08-random-2026",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R08-random-2026.pt",
+          "file_sha256": "122fe3093ab07c2d95d75ec30e288051175140d0dd10453359d4dc69c7a89ec3",
+          "input_sha256": "8a1913b018d1f217a5dd81ae87b05dbb7e73bb4a7bafc8d03719938d182a11eb"
+        },
+        {
+          "case_id": "R08-random-2027",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R08-random-2027.pt",
+          "file_sha256": "c3ca17400fec6f15f12e8daba8a610b47219412364eb67a0001482e84fb4b1ca",
+          "input_sha256": "ce5c0b7aad4206d6f967821dea9111ba9f83894410e828d2f952226de89626a7"
+        },
+        {
+          "case_id": "R06-tail",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R06-tail.pt",
+          "file_sha256": "78ab5d17738140a47e4f4bd43e1b88c0c5b78d58768abc3b79e62324e9cd222d",
+          "input_sha256": "9238db36deae0cffb375ffb941f611c5ecc354d4f1921dc57e258fa34c89351d"
+        },
+        {
+          "case_id": "R03-cancellation",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R03-cancellation.pt",
+          "file_sha256": "dae9242789f14f9406b9196276eaa6ca62782e99e6875f95855dcc82572d5851",
+          "input_sha256": "66051cc90baa55009f683bb7d76cf505462cae38ca4234f733a45cc222549cd7"
+        },
+        {
+          "case_id": "R01-ones",
+          "file": "results/learning/11_v2_f32/reduce-split-inputs/R01-ones.pt",
+          "file_sha256": "219fe15eab29daac6ba5ce74a38700adcbb5cbc6f95b32af9babc3ba332042de",
+          "input_sha256": "893a106828fbdb9521e1d868c985aab7ad2ae2f606edc55329265a5e7676006c"
+        }
+      ],
+      "shared_priors": {
+        "known_structure": "FP32 contiguous row segments, partial then merge on current stream",
+        "block": 256,
+        "partial_blocks": "M*splits",
+        "merge_blocks": "M for splits>1",
+        "workspace_bytes": "4*M*splits",
+        "kernel_count": {
+          "1": 1,
+          "2": 2,
+          "4": 2
+        },
+        "historical_disclosure": "T23/T24 development runs exist; old candidate latencies are not input to this comparison"
+      }
+    },
+    "OP06": {
+      "contract": {
+        "task_id": "OP06",
+        "spec_version": "weekly-v2.0",
+        "numeric_profile": "F32-v1",
+        "input_dtype": "float32",
+        "accumulation_dtype": "float32",
+        "output_dtype": "float32",
+        "tf32": false,
+        "autocast": false,
+        "reference": "torch.matmul with IEEE FP32",
+        "bm": 16,
+        "bn": 16,
+        "block": 256,
+        "load_layout": "row_col",
+        "baseline_bk": 16,
+        "allowed_bks": [
+          16,
+          32
+        ],
+        "variants": {
+          "16": "matmul_f32_row_bk16",
+          "32": "matmul_f32_row_bk32"
+        },
+        "shapes": {
+          "G01": [
+            16,
+            32,
+            24
+          ],
+          "G02": [
+            17,
+            33,
+            19
+          ],
+          "G03": [
+            64,
+            64,
+            64
+          ],
+          "G04": [
+            128,
+            256,
+            64
+          ],
+          "G05": [
+            64,
+            256,
+            128
+          ],
+          "G06": [
+            128,
+            1024,
+            128
+          ],
+          "G07": [
+            127,
+            257,
+            129
+          ],
+          "G08": [
+            256,
+            512,
+            256
+          ]
+        },
+        "seeds": [
+          2026,
+          2027
+        ],
+        "timing_seed": 2026,
+        "correctness_cases": 18,
+        "score_shapes": [
+          "G06",
+          "G07"
+        ],
+        "score_metric": "wall baseline/candidate geometric mean",
+        "rounds": 3,
+        "tolerance_status": "provisional",
+        "atol": 0.0001,
+        "rtol": 0.0001,
+        "shared_prior": "Row-load templates developed using H1/H2; this is not a blinded study.",
+        "evidence_class": "development integration; formal protocol and reliable-gain rule pending"
+      },
+      "candidate_order": [
+        32
+      ],
+      "inputs": [
+        {
+          "case_id": "G01-random-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G01-random-2026.pt",
+          "file_sha256": "42bf04a103f6d0177e95a75c9d317db821b94a292e15a9842634d51180b0f53b",
+          "input_sha256": "b66c60b6cd57560b5bcb820bc8f72cb8c04b7c5dab8883cefc3939f42a048b9b"
+        },
+        {
+          "case_id": "G01-random-2027",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G01-random-2027.pt",
+          "file_sha256": "747df499dda6abb6789225c88d2f341a9c35e147d651128788aa9eb279df2586",
+          "input_sha256": "39fe530f25cab9df1d8c3a19176f2c38936279052899f370871ecfb0cc300f82"
+        },
+        {
+          "case_id": "G02-random-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G02-random-2026.pt",
+          "file_sha256": "1e4252e1057e0832b96ad6be16b9c95d3b9c4a641ad391125870ef37e65e36f8",
+          "input_sha256": "7de22a315411645f7662d3d16c1f9a26789b45bd43a9946066a1a204863ce9a0"
+        },
+        {
+          "case_id": "G02-random-2027",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G02-random-2027.pt",
+          "file_sha256": "a247525f673898b1858702138da955090a01085a78c31eba415d072ed8298fc5",
+          "input_sha256": "4ca6bc6aa180e8463bb3e8a784638ad78276ce3ef2f3787b1afffa58560391b2"
+        },
+        {
+          "case_id": "G03-random-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G03-random-2026.pt",
+          "file_sha256": "825c34a8e3834ac4b1c044a30bca4bc84c3b3c5ade25dbe9b8cdcbb6ecae2a1c",
+          "input_sha256": "f6fb695da349b05fc72371a2f76166b9afa97566dd03d181bbe0f29ff4602250"
+        },
+        {
+          "case_id": "G03-random-2027",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G03-random-2027.pt",
+          "file_sha256": "d20ea087af686521b41276ddbb7dfe5a8ecb864875e183b1ba1644116870ef5b",
+          "input_sha256": "648622c5fad491561d3c2bd31281fa4ebe88bcf69107464cb259145c2c23e79d"
+        },
+        {
+          "case_id": "G04-random-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G04-random-2026.pt",
+          "file_sha256": "f066ca787ee05cf392f29f63ae7edca13645ef730ce4641d31e331fd9217e8e6",
+          "input_sha256": "6e0b6a6787e635a9c8644eb5592473f54270744ebcdc8659d79681ccc744444f"
+        },
+        {
+          "case_id": "G04-random-2027",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G04-random-2027.pt",
+          "file_sha256": "4ec2632dedcc9267dc3a1add496fa1aaae702f1ed708deb3dca5f49ec331be14",
+          "input_sha256": "41f6bf4fc779297096b3d5c1cdf57bc4bb1538462f7b1af2ffc192237a4b3067"
+        },
+        {
+          "case_id": "G05-random-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G05-random-2026.pt",
+          "file_sha256": "43026aaa70d247da88e3e8f528a403d97c93eba569a1483eec40c9ea636ea9c9",
+          "input_sha256": "6e0b6a6787e635a9c8644eb5592473f54270744ebcdc8659d79681ccc744444f"
+        },
+        {
+          "case_id": "G05-random-2027",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G05-random-2027.pt",
+          "file_sha256": "7cd52fa3e1278358f7a1285989d892f668e75dbd075b3512cdca549c8d5bfd51",
+          "input_sha256": "41f6bf4fc779297096b3d5c1cdf57bc4bb1538462f7b1af2ffc192237a4b3067"
+        },
+        {
+          "case_id": "G06-random-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G06-random-2026.pt",
+          "file_sha256": "b58432f0ac26e044bd18cb5a9208dcb969861f8a9ac7fbe2615716aff7d51931",
+          "input_sha256": "44a39c78ec21825d469a3299a055e7865f707d6a80f05f458a8dc028375429b9"
+        },
+        {
+          "case_id": "G06-random-2027",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G06-random-2027.pt",
+          "file_sha256": "5a504956e0b0613825832f8c36d05515b7b330631a99fbbd31ab15184e3076d1",
+          "input_sha256": "05beecc0a2f8789993eeed31e4dc20987c7f6f82b74a39f7bbdfe41954e9727b"
+        },
+        {
+          "case_id": "G07-random-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G07-random-2026.pt",
+          "file_sha256": "08eb78b8e2b012b8096e71d27029ef24c5c69cfd8b71171b000ad5f198a6e935",
+          "input_sha256": "96a6438515d4f953c21ef29ff58dda3b1b79f4550dba8c16e1cf414ee0778ab8"
+        },
+        {
+          "case_id": "G07-random-2027",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G07-random-2027.pt",
+          "file_sha256": "3c4094b1adcafc13ae82b869ea024e77ee2afaae684c7c3d824fb24a4bf8b594",
+          "input_sha256": "8bd4c50ae222ac4ce32e5cff01287fb431c96da3537db23bdb7bf10b6ee252bb"
+        },
+        {
+          "case_id": "G08-random-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G08-random-2026.pt",
+          "file_sha256": "3866c3890240f390f70d4c8243656f9d984524394af3bbf29253be95b46e1764",
+          "input_sha256": "44a39c78ec21825d469a3299a055e7865f707d6a80f05f458a8dc028375429b9"
+        },
+        {
+          "case_id": "G08-random-2027",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G08-random-2027.pt",
+          "file_sha256": "9a6d472df7347c594bd85de1fb27d49d9bb96aebcd4971c0d50d0c6327fa9d6c",
+          "input_sha256": "05beecc0a2f8789993eeed31e4dc20987c7f6f82b74a39f7bbdfe41954e9727b"
+        },
+        {
+          "case_id": "H01-hand",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/H01-hand.pt",
+          "file_sha256": "c70c2d3cebc0c9fa551e4deaec191719ace47d33a00d9a5566e52de7d45211aa",
+          "input_sha256": "b0b51085642e29bb63820cac4671c45f779611648027cd2da976087ed1278229"
+        },
+        {
+          "case_id": "G02-mixed_magnitude-2026",
+          "file": "results/learning/11_v2_f32/matmul-f32-inputs/G02-mixed_magnitude-2026.pt",
+          "file_sha256": "26e1c332d20333c266093b99e0f58f26cbd65bb834606ed13bdbdfaa7baf406a",
+          "input_sha256": "8409e25014adff01d71b6b4cae62435cde60cc546a32df73ebb74673322a6565"
+        }
+      ],
+      "shared_priors": {
+        "known_structure": "row/column cooperative loads, scalar FP32 FMA, two barriers per K tile",
+        "bm": 16,
+        "bn": 16,
+        "block": 256,
+        "shared_bytes": {
+          "16": 2048,
+          "32": 4096
+        },
+        "k_tiles": "ceil(K/BK)",
+        "historical_disclosure": "H1/H2/T22 development runs exist; old candidate latencies are not input to this comparison"
+      }
+    }
+  },
+  "source_sha256": {
+    "exercises/advanced_f32_cuda.cu": "c41a8fcec67d60242095862a44985be48dd80293743ed2dc1f2675509d78418b",
+    "exercises/cuda_ops.cu": "4a7e4d9353b566add4b1b8cd73dcd4e7dabfadab894a9229ece2c278d2f2e222",
+    "exercises/reduce_sum_split.cu": "c0f48e9e73b57e920e4ec6fc2246e7d4189a47849e05ea173c97942702caa036",
+    "operator_bench/advanced_f32_check.py": "62320bfc80d87af31dc1f8e05ee684e6f35bf8c5d4123e8add4119331ce57791",
+    "operator_bench/advanced_f32_cuda.py": "9c147679326d1de0c896d997885cd747ed4b321cdbc9ad7ca943605dd0d147bf",
+    "operator_bench/advanced_f32_reference.py": "acf3c1ea14dc8892993ac4ba9a551de6eb92ae466176e46d05be3bb4b03917ae",
+    "operator_bench/agent.py": "282ee4a83512184feeacaaf141e9421ceaef0f1a8debf868a632680020f7a9e3",
+    "operator_bench/basic_reduce_f32_check.py": "d011a892e5c3c522ee29f2d3bf410310a1c769bf5c45b848ee64f05f13f204d2",
+    "operator_bench/benchmark_f32.py": "9102d2366d5577710f11b60189a14146de10bbb5ab0d589a93b91212498693f9",
+    "operator_bench/budget_agent.py": "656ed8006aebd40ea9af245dc04fa35603c375adf7ea038e0c3eca9c98432a65",
+    "operator_bench/cuda.py": "1bafbcbdf9e33822d50336bd97b1121f4e9e9079dade854d3491198a7c971cb2",
+    "operator_bench/fixed_live_conditions.py": "4e35df81c72a324bbccb852fe9771a8b305200797957bb4e16cfdeb4f0614355",
+    "operator_bench/matmul_f32_agent.py": "f679b1c5f8a267096b113aae1a9ef132759986a91c54ff5187252a8aa310821b",
+    "operator_bench/reduce_f32_agent.py": "14ed55e43fc15c956ea0a8518fea182329efd3fd9b03e3129793af8df37eba59",
+    "operator_bench/reduce_split_f32.py": "46c78103c93dcf09656f75e727c62919953591ad2e0c486732d4b850c1a92787",
+    "tests/test_fixed_live_conditions.py": "9c4c923a61ba3010519e5b7195174e9fca43f8de4d75d39fa31dbd4cfff7efc7",
+    "tests/test_matmul_f32_agent.py": "83b487f3ea4e59c09856c8c4695aa5cca192ad23e20491ea3f9c3b056b2e6dd9",
+    "tests/test_reduce_f32_agent.py": "3a218c89d464fcdb5139e4af246ac0a6bee91faabe6cb9a056d2068dafff8c88",
+    "tests/test_reduce_split_f32.py": "9752a80538f61dae23568a1ce337a31824c39667e57fc5f4a9f15eafbe4b22a7"
+  }
+}

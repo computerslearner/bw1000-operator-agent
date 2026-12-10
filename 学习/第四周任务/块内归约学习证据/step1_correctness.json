@@ -1,0 +1,77 @@
+{
+  "pci": "0000:9e:00.0",
+  "block_threads": 128,
+  "cases": [
+    {
+      "case_id": "divisible_256x256",
+      "category": "整除 (cols=256, 256%128==0)",
+      "shape": [
+        256,
+        256
+      ],
+      "passed": true,
+      "max_abs_err": 2.86102294921875e-06,
+      "max_rel_err": 1.0432097042212263e-05
+    },
+    {
+      "case_id": "non_divisible_128x4097",
+      "category": "非整除尾部 (cols=4097, 4097%128==1)",
+      "shape": [
+        128,
+        4097
+      ],
+      "passed": true,
+      "max_abs_err": 1.6689300537109375e-05,
+      "max_rel_err": 4.832318518310785e-05
+    },
+    {
+      "case_id": "non_divisible_small_3x33",
+      "category": "短行非整除 (cols=33 < block=128, 95个线程局部和为0)",
+      "shape": [
+        3,
+        33
+      ],
+      "passed": true,
+      "max_abs_err": 0.0,
+      "max_rel_err": 0.0
+    },
+    {
+      "case_id": "all_zeros_16x1003",
+      "category": "全零输入 (16x1003)",
+      "shape": [
+        16,
+        1003
+      ],
+      "passed": true,
+      "max_abs_err": 0.0,
+      "max_rel_err": 0.0
+    },
+    {
+      "case_id": "pos_neg_cancel_4x1003",
+      "category": "正负数与大数抵消 (含 +1e6 / +1 / -1e6)",
+      "shape": [
+        4,
+        1003
+      ],
+      "passed": true,
+      "max_abs_err": 0.000244140625,
+      "max_rel_err": 1.536542555413689e-07
+    }
+  ],
+  "fp32_associativity": {
+    "input": [
+      100000000.0,
+      1.0,
+      -100000000.0
+    ],
+    "((1e8+1)+(-1e8))": 0.0,
+    "((1e8+(-1e8))+1)": 1.0
+  },
+  "nosync_demo": {
+    "trials": 10,
+    "rows_per_trial": 256,
+    "total_row_checks": 2560,
+    "mismatches_observed": 63,
+    "note": "Removing __syncthreads() creates a cross-wave64 data race in LDS even when hardware scheduling occasionally hides it."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "candidate_index": 1,
+  "candidate_id": "9e5d8a35061404034b5777daa65145e4593dfa36ace9392f2d40da146bfcc019",
+  "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "plan": {
+    "block": 1024,
+    "threads": 256
+  },
+  "hypothesis": "All three target shapes are launch/latency-floor bound (hipprof kernel 4.16-4.96 us with only 1/128/4 blocks at 128 threads, i.e. <=128 of 80 CUs' worth of waves in flight), and the per-call wall time (~10.4 us) is dominated by fixed overhead. The only kernel-side lever is to raise in-flight parallelism per row and per-thread memory-level parallelism: keep one block per row but give each thread 4 independent contiguous scalar loads per column-round (block=4*threads) and shrink the cross-warp tree to a 4-lane intra-thread pre-add plus a 256-lane T.reduce_sum. This must keep the identical addition set (one scalar FP32 load per column, one tree reduction per row) while cutting rounds/thread from 32 to 5 (R05/R06) and 64 to 16 (R07).",
+  "expected_observation": "Correctness gates pass on all shapes (including 4097 odd tail and 16384 divisible). Kernel median drops below the parent 4.64/4.96/4.16 us and full-call median improves by more than g=3% on at least one of R05/R06/R07 with zero regressions across all three 3-window pairs.",
+  "falsification": "If the 4-scalar-load + pre-add form ties or regresses versus parent on all three shapes, the kernel duration is a fixed launch floor rather than load-latency/per-thread-work bound, and no same-kernel restructuring can win (only then would a cross-block split+second-launch design be worth considering).",
+  "patch_sha256": "5d714805fecd3b6b207bbc3a1bf4e4f52cabcf404cb6f9f5ed8a71aa543aa9f8"
+}

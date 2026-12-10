@@ -1,0 +1,48 @@
+{
+  "task": "matmul_bias_silu_v1",
+  "pci": "0000:9e:00.0",
+  "sampled_MK": [
+    [
+      5,
+      17408
+    ],
+    [
+      9,
+      18432
+    ]
+  ],
+  "ordered_observed_ranges": [
+    {
+      "first_N": 3472,
+      "last_N": 3536,
+      "sampled_width_count": 3,
+      "groups": 4,
+      "depth": 16
+    },
+    {
+      "first_N": 3537,
+      "last_N": 3920,
+      "sampled_width_count": 42,
+      "groups": 8,
+      "depth": 32
+    },
+    {
+      "first_N": 3921,
+      "last_N": 4080,
+      "sampled_width_count": 35,
+      "groups": 4,
+      "depth": 16
+    }
+  ],
+  "scope": "The ranges bracket consecutive measured widths with the same device-library label in both sampled skinny long-K regimes. Some interior widths were not sampled. Treat the transitions as a local shape hypothesis.",
+  "sources": [
+    {
+      "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/public-projection/geometry/checked-repair/independent-widths/calibration/traces.json",
+      "sha256": "bd23c57ff7ea92ef39ccd612e51c973b1efbcf573298e264931ef46ce2a810f6"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/public-projection/geometry/checked-repair/independent-widths/calibration/refine/traces.json",
+      "sha256": "f35145a171310d0478783115cecd061698f36e035c8928859d65b1d417218e8d"
+    }
+  ]
+}

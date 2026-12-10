@@ -1,0 +1,13 @@
+{
+  "candidate_index": 1,
+  "candidate_id": "f91b9e46ae8c8bfe99aedbedc28d90c5876a928394a82f1a4986bbb1c576d020",
+  "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "plan": {
+    "block": 1024,
+    "threads": 1024
+  },
+  "hypothesis": "The parent kernel is exposed-load-latency bound, not bandwidth bound: it launches grid=m blocks of only 128 threads (2 waves) with block=256 cols/round, so each thread performs n/128 dependent loads (16 for R05/R06, 32 for R07) and only 1/128/4 of the 80 CUs are even occupied on R05/R07/R06. Increasing in-block parallelism to 1024 threads (16 wave64 waves) with block=1024 (exactly 1 fp32 per lane per round) cuts the dependent load chain 4x (rounds: 16->5, 64->16) and quadruples in-flight loads per row, which should cut the 4.2-5.0 us kernel toward the ~0.2-1.5 us bandwidth floor and give a >3% wall-clock gain on all three target shapes.",
+  "expected_observation": "hipprof kernel median drops well below parent (R05 4.64 -> <=2.5 us, R06 4.96 -> <=3 us, R07 4.16 -> <=2.5 us) and paired wall-clock speedup > 1.03 on at least one shape with no shape regressing beyond the 3% gate; correctness bit-comparable on all shapes including the odd 4097 tail column.",
+  "falsification": "If the 1024-thread candidate ties or regresses (any window ratio <= 0.97 on any shape), then kernel time is not limited by in-block parallelism/load-chain length (i.e. it is launch-overhead or per-block tail bound), and the row-splitting two-phase path is the only remaining lever.",
+  "patch_sha256": "b2a513cca7edd5287732ecda7e354ef664818d45dfb759848495d635e06583d6"
+}

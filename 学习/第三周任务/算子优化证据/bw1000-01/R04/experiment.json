@@ -1,0 +1,43 @@
+{
+  "version": "1.0.0",
+  "pci": "0000:9e:00.0",
+  "cpu": [
+    100,
+    101,
+    102,
+    103
+  ],
+  "task_key": "op02_f32_weekly_v2",
+  "shape_id": "R04",
+  "policy": {
+    "max_relative_iqr": 0.1,
+    "min_gain_floor": 0.03
+  },
+  "prediction": "R04 [128,1024] has 128 rows and four baseline tiles per row. Changing tile 256 to 128 doubles that to eight. Test whether complete calls remain inside the shape's A/A band or regress in all three windows.",
+  "evidence": {
+    "limits": {
+      "path": "results/engineering/week3_device_limits/bw1000-01/limits.json",
+      "sha256": "3cf897727483bf5e4e978b2dba897a4a06d56059b0eae9be130a06224606b52f"
+    },
+    "parent": {
+      "path": "reports/evaluations/20261130_235310_699143_9d5ccc/report.json",
+      "sha256": "955893ebca4e9b3e62bd0ee86783c312847a5ab386df6be8bcd368ff9801dcc4"
+    },
+    "candidate": {
+      "path": "reports/evaluations/20261130_235955_564309_908c6c/report.json",
+      "sha256": "88751c15583cbb852e1731c4d5706a296866f33075d0974da896a35814f8ad2c"
+    },
+    "review": {
+      "path": "results/engineering/week3_reducesum_agent/bw1000-01/review.json",
+      "sha256": "b3cb5b37c5a42b1f53bea28f2ac74ffbbd6cb3d736845597b8d72d27b5a1ed65"
+    },
+    "patch": {
+      "path": "results/engineering/week3_reducesum_agent/bw1000-01/submitted.diff",
+      "sha256": "157b9bad1380a7119dc8580cfed3181599e237ee4797c0093244e7b648eb9b11"
+    },
+    "hypothesis": {
+      "path": "results/source_optimization/9a3c0de9782d4f52a412c9f750d41af8/proposal-1/decision.json",
+      "sha256": "b00895ce8ede52e2b84cc6ab971eec3c4d2073b281203fbe6874f7deda89b447"
+    }
+  }
+}

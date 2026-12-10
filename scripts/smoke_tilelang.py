@@ -6,7 +6,7 @@ import torch
 import tilelang
 import tilelang.language as T
 
-ROOT=Path('/home/ubuntu/hlk')
+ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'reports/env'
 OUT.mkdir(parents=True,exist_ok=True)
 

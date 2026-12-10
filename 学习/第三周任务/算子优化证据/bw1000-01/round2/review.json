@@ -1,0 +1,25 @@
+{
+  "parent": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "child": "df71eb17a4be7a59ad48d71eaa926cff4eea23c020ba49ace921f4cb9c0c2637",
+  "patch_sha256": "0a0141fa7d9be10775e4b0b5c92f75c4ec100321b1154ba925dff8d73f1b6d18",
+  "source_checks": {
+    "status": "passed",
+    "python_files": [
+      "reduce_sum_fp32.py"
+    ],
+    "entry": "reduce_sum_fp32.py",
+    "shape_arity": null,
+    "checks": [
+      "syntax",
+      "entry_resolution",
+      "build_signature",
+      "placeholder_detection"
+    ],
+    "numeric_validation": "bound task contract and device correctness checks"
+  },
+  "edits": "Four expressions supplied by the real model, applied without source normalization.",
+  "scope": "effective tile256->512; threads128; one block per row; FP32 and tail preserved",
+  "reasoning_correction": "A regression cannot by itself prove resource pressure. Wall ties cannot uniquely prove host overhead. These remain competing explanations.",
+  "origin": "User selected direction with historical tile512 precedent, model authored the four edits",
+  "parent_source_sha256": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7"
+}

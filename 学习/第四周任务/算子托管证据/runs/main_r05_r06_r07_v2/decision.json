@@ -1,0 +1,32 @@
+{
+  "action": "retain_parent",
+  "retained_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "selected_candidate_id": null,
+  "stop_reason": "No 3-window confirmed gain; retain parent. Evidence: (1) A/A calibration on the bound card gave noise d=0.006266 -> g=max(3%, 3d)=3.0%, max relative IQR 0.0132, stable. (2) Candidate 1 (block=1024/threads=256 with a 4-slot per-thread pre-add fragment) was rejected by tilelang verify_parallel_loop (data race: `partial(lane//256)` written by multiple threads in the T.Parallel(block) loop) -> numeric_fail at the correctness gate, so thread-local fragments cannot hold cross-lane pre-adds on this codegen. (3) Candidate 2 (block=1024 columns/round, threads=1024, parent reduction structure preserved) passed all gates (20 cases, max_abs_error 3.05e-05) and was paired over screen/confirm-1/confirm-2: speedups R05 1.0032/0.9961/1.0038, R06 0.9961/0.9945/1.0037, R07 1.0101/0.9958/0.9983 -> verdict tie on all three shapes, zero confirmed gains, so eligibility for archive is false. (4) Causal diagnosis from same-card 20-call hipprof: the kernel does respond to more in-flight loads (R05 kernel median 4.64-4.80 us -> 3.68 us, -21%) but R07 kernel is 4.32 us vs parent 4.16 us, and the measured full-call metric is pinned at a ~10.6-10.7 us CPU launch floor (hipModuleLaunchKernel 1.71 us/call, 163 hipGet/SetDevice calls per 20 launches, inter-kernel gap ~10.8 us/call vs 4.16 us kernel duration). Kernel-side work is therefore hidden behind launch overhead: a 1 us kernel win cannot exceed g=3% (0.32 us) of the wall metric, and any extra kernel/launch (split-row + second launch with workspace) strictly adds overhead. (5) This is consistent with Week 3 history (block=128 regressed R07 2.44x; block=512/threads=128 tied) - across 128/256/512/1024 columns-per-round the full-call time is invariant at the launch floor. With max_new_candidates exhausted and every tested configuration tying or regressing, the parent plan {block:256, threads:128} is the correct retained decision.",
+  "candidates_tested": 2,
+  "candidate_summaries": {
+    "9e5d8a35061404034b5777daa65145e4593dfa36ace9392f2d40da146bfcc019": {
+      "candidate_index": 1,
+      "plan": {
+        "block": 1024,
+        "threads": 256
+      },
+      "gate_passed": false,
+      "shape_verdicts": null
+    },
+    "6e1a6469dde9eef684ee0b34a99657985f691af43018eeff453b91a8def89bbc": {
+      "candidate_index": 2,
+      "plan": {
+        "block": 1024,
+        "threads": 1024
+      },
+      "gate_passed": true,
+      "shape_verdicts": {
+        "R05": "tie",
+        "R06": "tie",
+        "R07": "tie"
+      }
+    }
+  }
+}

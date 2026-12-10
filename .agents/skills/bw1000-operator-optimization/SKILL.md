@@ -1,0 +1,43 @@
+---
+name: bw1000-operator-optimization
+description: 为 BW1000 上已有正确源码选择算子优化方向。覆盖逐元素、归约、归一化、矩阵乘和两类融合的源码假设、适用形状、反证与精度边界。适用于优化 Agent 的提案及审阅。
+---
+
+# BW1000 算子优化方向
+
+按任务选取下表的一份指引。先读父源码和当前反馈级别允许看到的证据，核对有效 plan 与实际启动。每轮说明哪个开销可能随形状放大、打算改变哪段源码、什么现象会推翻假设。指引提供公共先验；具体测量需要引用当前候选的证据 ID。沿用当前运行的任务契约、完整调用和配对确认协议。
+
+| 任务 | 可供检验的方向 |
+|---|---|
+| Add+ReLU、逐元素激活 | [融合、向量化与尾块](references/elementwise.md) |
+| ReduceSum | [行内归约与跨块拆分](references/reduce-sum.md) |
+| Softmax | [并行稳定归约与指数复用](references/softmax.md) |
+| RMSNorm | [平方和归约与输入复用](references/rmsnorm.md) |
+| LayerNorm | [中心化统计与 Welford 合并](references/layernorm.md) |
+| MatMul | [权重复用、分块与库参照](references/matmul.md) |
+| Residual+RMSNorm | [中间结果 U 的舍入与生命周期](references/residual-rmsnorm.md) |
+| MatMul+Bias+SiLU | [主乘法与后处理的分离诊断](references/matmul-bias-silu.md) |
+
+HCU 的多轮源码优化入口 `python -m agent.source_campaign start` 用 `--operator-skill` 开启按题选择。项目 DAG 的 `campaign` 阶段接受布尔字段 `operator_skill`。启动时将选定指引的正文及 SHA-256 记入任务，恢复时沿用原文。无技能对照省略开关。做 F0–F3 对照时各臂使用相同的技能设置、初始源码和预算。
+
+另可用 CLI 的 `--repair-feedback` 或 DAG 的 `repair_feedback: true` 开启修复反馈。编译失败时引用候选源码位置，数值失败时按公开开发形状提供错误类别；再次提案时核对父版证据与对照证据的归属。每次比较固定其余开关并保存失败成本。
+
+修复反馈第二版可用 `--repair-feedback-v2` 开启，DAG 与 MCP 传 `repair_feedback: "v2"`。提交补丁时在 `evidence_ids` 一次列全引用，至少引用一项所选父版证据。以归属账本核对跨版本比较。编辑失败时根据匹配次数和行号缩小或补足上下文；编译失败时结合候选源码行检查网格绑定、局部变量作用域或片段布局。
+
+针对单一登记形状可以给 campaign start 传 --target-shape D05，项目流程和 MCP 的参数名为 target_shape。控制器从已绑定的任务契约取得维度顺序和值。所有登记形状仍做正确性检查。若相对初始基线的设备图变化集合恰好是目标几何，则在该形状上执行自动自对照、筛选和确认。目标未命中或其他登记形状也变化时，查看 target_scope_mismatch 回执。扩展工作负载另行编译并验证分派。
+
+在 OP07 旧标量父版的 D05 配对中，可传 `--history-record op07-d05-scalar`。控制器冻结已核验的退化回执，当前完整正确性、作用范围与同卡自对照通过后，比较设备二进制、发射与工作区、计时器、环境和门槛。若复用筛选，`historical_regression` 记录原回执及节省的一次配对。新源码与本轮实际用量沿用当前试次归属。另加 `--history-feedback` 可在模型请求内看到这条退化观测；DAG 与 MCP 对应 `history_record`、`history_feedback`。做前瞻对照时两臂共用同一历史判定，实验臂开启可见性，并逐项核对首稿真实请求和引用归属。
+
+OP05 的 D07 可用 `--history-record op05-d07-original` 绑定 7×1003 的慢路径。用 `python -m optimization.operator_release show` 查看各题的数值版和回放形状；`verify` 核对冻结源码与证据哈希。
+
+
+有目标形状的 F1–F3 任务可在 campaign start 同时使用 --target-shape D07 --history-record auto --history-feedback。auto 按当前父版、任务、数值契约、形状与物理 PCI 检索已登记的慢图，启动时冻结回执。先核对实际设备图和当前父版 A/A；只有完整条件吻合才能复用一次历史筛选。显式给出历史登记名可复现旧实验。
+
+Qwen2.5-7B 注意力后的 BF16 RMSNorm 使用[两次舍入与整请求评价](references/qwen2-rmsnorm-bf16.md)。HCU 工程可通过 `python -m agent.qwen_norm_advisor --help` 用实际父版 Profile 选择行分组或单发射融合。
+
+
+八题可用 `optimization.release_dispatch.prepare(task, *inputs)` 为固定输入缓冲区准备完整调用，调用返回的函数即可取得新输出。准备阶段验证布局、数值契约与物理卡，复用阶段允许原地更新输入值。矩阵开发计时关闭 TF32 与 FP16 低精度归约。F1–F3 源码 campaign 在 `--operator-skill --target-shape D05` 基础上可加 `--library-feedback`；DAG 与 MCP 使用 `library_feedback: true`。控制器按物理 PCI、登记轴序、数值参考与形状查询并冻结配对记录。引用时注明被测实现，候选更换后重新做正确性和计时。
+
+F2/F3 的已有 `--profile` 可配合 `--comparison-profile 历史Profile目录` 冻结同输入的历史设备活动。比较前核对任务、目标形状、输入哈希、PCI、环境和启动器，提示中包含可引用的 `historical_profile_comparison`，恢复时重新校验原始证据。DAG 的 `comparison_profile` 使用 metadata.json 的路径与 SHA-256，MCP 使用 Profile 目录。多核调用按逐次核时间求和后取中位数，完整调用收益继续用独立配对检验。
+
+部署清单中的工程形状可用 `python -m agent.engineering_campaign start ID --task 任务键 --shape 轴序几何` 启动。先用 `python -m agent.release_targets` 查看轴序、可编辑父版、工程评测与发布后端。工程补充形状的记录绑定发布清单和原数值契约，默认预算为两次模型请求、两份补丁、一次 Profile 和八次配对。入口按绑定 PCI 扫描八卡并保留准入记录，共享模型使用无排队时单次派发的现行准入及同一服务锁。按同一 ID 的 `resume` 恢复任务。报告相对可编辑父版及已发布后端各自的完整调用变化，保存失败版本和停止理由。

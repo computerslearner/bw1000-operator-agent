@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "task": "matmul_bias_silu_v1",
+  "pci": "0000:9e:00.0",
+  "axes": [
+    "M",
+    "N",
+    "K"
+  ],
+  "cases": [
+    {
+      "seed": 36583,
+      "position": [
+        0,
+        391
+      ],
+      "bias": -0.974609375,
+      "input_sha256": "c1de7231f8a895f9bae75a866257c8d2a2076f1f6b71d2b45eaf78fea83cb1ec",
+      "shape": [
+        6,
+        3072,
+        18432
+      ],
+      "formal": {
+        "P": 5.712802886962891,
+        "C": 5.7109375,
+        "D": 4.734375,
+        "Y": 4.69140625
+      },
+      "forward": {
+        "P": 5.712926864624023,
+        "C": 5.71484375,
+        "D": 4.7421875,
+        "Y": 4.703125
+      },
+      "measured_kernel": "Cijk_Ailk_Bljk_SB_MT128x16x16_SE_AMAS3_BW_DTL0_BL1_DRB16_ALT_KME0_ETN_EPS0_FL0_GRVW2_GSU4_ISA936_IU1_KME_GRCMn1_K1_KLA_LDL1_LRVW2_MAC_MMAC_BW1_MMAC_KM0_MMAC_KME1_NLCA1_NLCB1_OLDSR0_PGR2_PLR1_RK0_SU0_SUM0_SUS256_SVW4_TT4_2_TLM0_ULDSWM0_USFGRO0_USSB0_VAW1_VSn1_VW2_WSS0_WG32_8_1_WGM1",
+      "counts": {
+        "columns": 193,
+        "repeats": 8,
+        "min_any_order_fp32": 193,
+        "max_aa_violations": 0
+      }
+    },
+    {
+      "seed": 36607,
+      "position": [
+        0,
+        82
+      ],
+      "bias": -0.951171875,
+      "input_sha256": "f6b2336b522488115aebbc0df9a15d2f217407831be76223ef72a2eab70a622d",
+      "shape": [
+        9,
+        4096,
+        16384
+      ],
+      "formal": {
+        "P": 5.1816229820251465,
+        "C": 5.1796875,
+        "D": 4.2265625,
+        "Y": 4.1640625
+      },
+      "forward": {
+        "P": 5.181646823883057,
+        "C": 5.18359375,
+        "D": 4.234375,
+        "Y": 4.17578125
+      },
+      "measured_kernel": "Cijk_Ailk_Bljk_SB_MT256x32x16_SE_AMAS3_BW_DTL0_BL1_DRB16_ALT_KME0_ETN_EPS0_FL0_GRVW4_GSU4_ISA936_IU1_KME_GRCMn1_K1_KLA_LDL1_LRVW4_MAC_MMAC_BW1_MMAC_KM0_MMAC_KME1_NLCA1_NLCB1_OLDSR0_PGR2_PLR1_RK0_SU0_SUM0_SUS256_SVW4_TT8_4_TLM0_ULDSWM0_USFGRO0_USSB0_VAW1_VSn1_VW4_WSS0_WG32_8_1_WGM1",
+      "counts": {
+        "columns": 193,
+        "repeats": 8,
+        "min_any_order_fp32": 193,
+        "max_aa_violations": 0
+      }
+    }
+  ]
+}

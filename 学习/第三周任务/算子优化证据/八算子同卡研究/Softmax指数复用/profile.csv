@@ -1,0 +1,7 @@
+﻿shape,arm,kernel,launch,calls,median_us,p90_us
+R04,R,"void rowwise<3, false, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)","(1,1,128),(1,1,128)",20,11.04,12.64
+R04,S,"void rowwise_shifted<3, true, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)","(1,1,128),(1,1,128)",20,11.2,12.96
+R04,E,"void rowwise<3, true, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)","(1,1,128),(1,1,128)",20,10.4,10.56
+R06,R,"void rowwise<3, false, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)","(1,1,128),(1,1,128)",20,35.120000000000005,35.52
+R06,S,"void rowwise_shifted<3, true, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)","(1,1,128),(1,1,128)",20,37.68,38.24
+R06,E,"void rowwise<3, true, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)","(1,1,128),(1,1,128)",20,31.52,32.0

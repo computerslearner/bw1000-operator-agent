@@ -1,0 +1,64 @@
+{
+  "shape_id": "R07",
+  "pci": "0000:9e:00.0",
+  "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "candidate_id": "6e1a6469dde9eef684ee0b34a99657985f691af43018eeff453b91a8def89bbc",
+  "parent_report_sha256": "6639f7f90160a90c97ea0a57543a201e80d5806092c242db67e78e5d01718a68",
+  "candidate_report_sha256": "6362625dd840d4f08ef53f67acd31027d13c3ea6994db0ae214277fc30da6068",
+  "patch_sha256": "03ed8e572c0647099fe73fcd0ee91570e4a66282ace62cc863c8e2f54d48b31f",
+  "min_gain_threshold": 0.03,
+  "original_shape_verdict": "tie",
+  "original_windows": [
+    {
+      "shape_id": "R07",
+      "window": "screen",
+      "run_id": "20261207_155019_992090_9ef65b",
+      "parent_us": 10.773,
+      "candidate_us": 10.6652,
+      "parent_p90_us": 10.9102,
+      "candidate_p90_us": 10.7794,
+      "speedup": 1.010106,
+      "max_relative_iqr": 0.011856,
+      "class": "tie",
+      "shape_verdict": "tie"
+    },
+    {
+      "shape_id": "R07",
+      "window": "confirm-1",
+      "run_id": "20261207_155041_206236_d77054",
+      "parent_us": 10.5996,
+      "candidate_us": 10.644,
+      "parent_p90_us": 10.7586,
+      "candidate_p90_us": 10.7192,
+      "speedup": 0.995827,
+      "max_relative_iqr": 0.016181,
+      "class": "tie",
+      "shape_verdict": "tie"
+    },
+    {
+      "shape_id": "R07",
+      "window": "confirm-2",
+      "run_id": "20261207_155102_421456_999df9",
+      "parent_us": 10.6296,
+      "candidate_us": 10.648,
+      "parent_p90_us": 10.8142,
+      "candidate_p90_us": 10.7752,
+      "speedup": 0.998272,
+      "max_relative_iqr": 0.013942,
+      "class": "tie",
+      "shape_verdict": "tie"
+    }
+  ],
+  "spot_check_window": {
+    "run_id": "20261207_155445_497197_0fc9c5",
+    "parent_us": 11.0094,
+    "candidate_us": 11.0356,
+    "parent_p90_us": 11.2628,
+    "candidate_p90_us": 11.3644,
+    "speedup": 0.997626,
+    "max_relative_iqr": 0.026959,
+    "class": "tie"
+  },
+  "source_and_input_verified": true,
+  "verdict_consistent": true
+}

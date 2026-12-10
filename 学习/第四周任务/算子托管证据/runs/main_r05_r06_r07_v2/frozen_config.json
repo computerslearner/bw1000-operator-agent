@@ -1,0 +1,178 @@
+{
+  "created_at_epoch": 1796629333.6896908,
+  "config_path": "/srv/shaowenjie-storage/hlk/results/engineering/week4_agent_managed/configs/reducesum_r05_r06_r07_v2_frozen.json",
+  "config_sha256": "ad6c9758754e13d014d131520526aa46457890eda4d020f51578bf4524281c0a",
+  "git_head": "1deb7f63c0d1a948bea990a620f4de89386114f8",
+  "selected_card": {
+    "runtime_index": 7,
+    "pci_bus_id": "0000:9e:00.0",
+    "samples": [
+      {
+        "unix_time": 1796629332.4797454,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 11849728,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1796629332.7817464,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 11452416,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1796629333.0837514,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 11452416,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1796629333.3867564,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 11452416,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1796629333.6887522,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 11452416,
+        "vram_total_bytes": 68702699520
+      }
+    ]
+  },
+  "config": {
+    "schema_version": "week4-managed-agent-v1",
+    "skill_versions": {
+      "bw1000_operator_profile": "1.0.1",
+      "bw1000_operator_optimization": "reduce-sum.md"
+    },
+    "core_baseline_manifest": "/srv/shaowenjie-storage/hlk/results/engineering/week4_agent_managed/core_baseline_manifest.json",
+    "task_key": "op02_f32_weekly_v2",
+    "numeric_profile": "F32-v1",
+    "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+    "parent_plan": {
+      "block": 256,
+      "threads": 128
+    },
+    "pci": "0000:9e:00.0",
+    "cpu_affinity": [
+      100,
+      101,
+      102,
+      103
+    ],
+    "shapes": [
+      "R05",
+      "R06",
+      "R07"
+    ],
+    "budgets": {
+      "max_new_candidates": 2,
+      "max_tool_calls": 24,
+      "max_retries_per_step": 3
+    },
+    "model": {
+      "base_url": "http://62.234.219.72:8003/v1",
+      "name": "Qwen3.8-Flash-Next",
+      "enable_thinking": true,
+      "max_tokens": 8192,
+      "thinking_token_budget": 2048,
+      "temperature": 0.3,
+      "timeout_seconds": 600
+    },
+    "device_limits_summary": {
+      "card": "BW1000 HCU7",
+      "pci": "0000:9e:00.0",
+      "arch": "gfx936 (wave64, 80 CUs)",
+      "fp32_scalar_fma_tflops": 15.3007,
+      "copy_effective_gbps": 1326.0
+    },
+    "allowed_modification_scope": {
+      "editable_files": [
+        "reduce_sum_fp32.py"
+      ],
+      "editable_plan_fields": [
+        "block (1..65536)",
+        "threads (1..1024)"
+      ],
+      "forbidden": [
+        "branching on m or n against test shape constants {33,64,128,256,1003,1024,4097,16384}",
+        "calling torch.sum or external library reduction fallbacks",
+        "changing input/output tensor shapes [M,N] -> [M,1] or FP32 accumulation semantics"
+      ]
+    },
+    "acceptance_policy": {
+      "correctness_gate": "all 20 OP02/F32-v1 cases (8 dev shapes x 2 seeds + tail_spike + cancellation + ones + lifecycle) must pass",
+      "aa_stability": "max_relative_iqr <= 0.10 and noise d = max_shape(max(S, 1/S) - 1) <= 0.10",
+      "gain_threshold": "g = max(0.03, 3 * d)",
+      "three_window_rule": "screen, confirm-1, and confirm-2 must agree per shape; archive_candidate requires 0 regressions, all target shapes stable, and >= 1 shape confirmed gain; otherwise retain_parent with evidence"
+    },
+    "historical_evidence": [
+      {
+        "evidence_id": "device_limits_hcu7",
+        "kind": "device_limits",
+        "rel_path": "results/engineering/week3_device_limits/bw1000-01/limits.json",
+        "summary": "HCU7 (0000:9e:00.0) measured scalar FP32 FMA peak 15.3007 TFLOP/s and copy bandwidth 1326.00 GB/s"
+      },
+      {
+        "evidence_id": "hist_round1_tile128",
+        "kind": "historical_comparison",
+        "rel_path": "results/engineering/week3_reducesum_agent/bw1000-01/final-summary.json",
+        "summary": "Week 3 Round 1 candidate (128 cols/round, threads=128): R05/R06 tie, R07 regressed 2.44x (10.521 -> 25.639 us; kernel 4.16 -> 26.88 us)"
+      },
+      {
+        "evidence_id": "hist_round1_paired_csv",
+        "kind": "historical_comparison",
+        "rel_path": "results/engineering/week3_reducesum_agent/bw1000-01/paired-summary.csv",
+        "summary": "Week 3 paired summary CSV; note Round 2 (512 cols/round, threads=128) also tied across R05/R06/R07 (~10.75-10.90 us wall, kernel 4.48-5.28 us)"
+      },
+      {
+        "evidence_id": "skill_reduce_sum_guide",
+        "kind": "operator_skill_reference",
+        "rel_path": ".agents/skills/bw1000-operator-optimization/references/reduce-sum.md",
+        "summary": "BW1000 ReduceSum optimization guidance (block/thread division, load width, accumulators, tail & cancellation rules)"
+      },
+      {
+        "evidence_id": "hist_parent_profile_R05",
+        "kind": "hipprof_analysis",
+        "rel_path": "reports/profiles/20261201_000254_646233_496ffd/analysis.json",
+        "summary": "Same-card 20-call hipprof kernel timing of 256-col parent on R05 [1,4097] (median ~4.64-4.80 us)"
+      },
+      {
+        "evidence_id": "hist_parent_profile_R06",
+        "kind": "hipprof_analysis",
+        "rel_path": "reports/profiles/20261201_000304_648157_17c702/analysis.json",
+        "summary": "Same-card 20-call hipprof kernel timing of 256-col parent on R06 [128,4097] (median 4.96 us)"
+      },
+      {
+        "evidence_id": "hist_parent_profile_R07",
+        "kind": "hipprof_analysis",
+        "rel_path": "reports/profiles/20261130_235407_143456_40b5e0/analysis.json",
+        "summary": "Same-card 20-call hipprof kernel timing of 256-col parent on R07 [4,16384] (median 4.16 us)"
+      },
+      {
+        "evidence_id": "hist_round2_full_json",
+        "kind": "historical_comparison",
+        "rel_path": "results/engineering/week3_reducesum_agent/bw1000-01/round2/result.json",
+        "summary": "Week 3 Round 2 (512 cols/round, threads=128) full 3-window results on R05/R06/R07 (all tie)"
+      },
+      {
+        "evidence_id": "hcu_tilelang_api_facts",
+        "kind": "api_reference",
+        "rel_path": "docs/hcu_generation_api.md",
+        "summary": "Installed TileLang 0.1.12+28bb2c7e HCU API facts (supported T.Kernel, T.Parallel, T.serial, T.alloc_fragment, T.alloc_shared, T.reduce_sum, lexical variable binding rules)"
+      },
+      {
+        "evidence_id": "hcu_tilelang_diagnostics",
+        "kind": "api_reference",
+        "rel_path": "docs/hcu_generation_diagnostics.md",
+        "summary": "Common HCU TileLang compile/codegen failure diagnostics and supported constructs on gfx936"
+      }
+    ],
+    "task_instruction": "Task: Autonomous optimization of `op02_f32_weekly_v2` (FP32 row-wise ReduceSum: input `X[M, N]` float32 -> output `Y[M, 1]` float32) on BW1000 HCU7 (`0000:9e:00.0`).\nBaseline: `parent_id = e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9` (`reduce_sum_fp32.py`, `plan = {'block': 256, 'threads': 128}`).\nTarget shapes (must be covered simultaneously by a single unified candidate): `R05 [1, 4097]`, `R06 [128, 4097]`, `R07 [4, 16384]`.\nAllowed modification scope: edit `reduce_sum_fp32.py` (TileLang `@T.prim_func` implementation) and/or runner `block`/`threads` parameters (`1 <= threads <= 1024`, `1 <= block <= 65536`). Do NOT hardcode branches on `m`/`n` for specific test dimensions and do NOT use `torch.sum`. Notice that the runner passes `block` and `threads` keyword arguments into `build(m, n, *, block=..., threads=...)`, so if you want a different `block` or `threads`, pass them explicitly to `validate_and_test_patch(block=..., threads=...)` in addition to your source edit.\nEvidence & Budgets: You have at most `max_new_candidates = 2` new source candidates and `max_tool_calls = 24`. Historical Week 3 results (128-col candidate regressed 2.44x on R07; 512-col candidate at threads=128 tied on all 3 shapes) and parent `hipprof` profiles are registered in the evidence index.\nAcceptance & Workflow: Inspect history/profiles -> formulate a new testable hypothesis (distinct from already-tested `block=128,threads=128` and `block=512,threads=128`) -> run `run_aa_calibration` -> test candidate via `validate_and_test_patch` -> if gate passes, run 3-window `run_paired_confirmation` -> optionally inspect candidate profile or try a 2nd candidate if budget allows and justified -> conclude via `finalize_decision` (`archive_candidate` ONLY if 3-window confirmed gain with 0 regressions; otherwise `retain_parent` with quantitative explanation).\nImportant contract detail: read `hcu_tilelang_api_facts` before editing TileLang code so you only use supported TileLang 0.1.12 primitives (do not shadow Python closure parameters like `threads` inside `@T.prim_func` and do not invent unsupported functions like `T.get_thread_binding()`). Also note `CandidateStore` requires `reduce_sum_fp32.py` text to differ from parent (e.g. update kernel expressions or default `block`/`threads` signature in `reduce_sum_fp32.py` alongside `validate_and_test_patch(block=..., threads=...)`)."
+  }
+}

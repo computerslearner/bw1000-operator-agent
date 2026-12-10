@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from runner.contract import ROOT
-from runner.observation import digest
+from runner.observation import digest, evidence_path
 from runner.process import save
 from optimization.jobs import device_slot,run_stage
 from optimization.candidates import CandidateStore
@@ -15,7 +15,7 @@ def read(p):return json.loads(Path(p).read_bytes())
 def ref(p):return {'path':str(p),'sha256':digest(p)}
 def checked(r):
  if not isinstance(r,dict) or set(r)!={'path','sha256'}:raise ValueError('missing bound validation reference')
- p=Path(r['path'])
+ p=evidence_path(r['path'])
  if not p.is_file() or digest(p)!=r['sha256']:raise ValueError('validation reference missing or hash changed')
  return p
 
@@ -45,6 +45,24 @@ def sparse_run(work,package,candidate,slot,hidden=False):
  if len(rows)!=1:raise ValueError('missing unique device counterexample receipt')
  data={'candidate':candidate.id,'package_sha256':digest(package),'result':json.loads(rows[0])};save(work/'report.json',data);return work/'report.json',data
 
+def direct_bindings(state, candidate, package_ref):
+    return {"run_id": state["id"], "candidate": candidate.id,
+            "manifest_sha256": candidate.manifest_sha256, "source_hashes": candidate.manifest["files"],
+            "task": state["task"], "plan": state["plan"], "package_sha256": package_ref["sha256"]}
+
+
+def verify_direct_receipt(state, candidate, refs, package, extra):
+    from agent.generation_abi_validation import source_observations, verify_observations
+
+    receipt = read(checked(refs.get("direct_source")))
+    expected = direct_bindings(state, candidate, refs["package"])
+    if any(receipt.get(key) != value for key, value in expected.items()):
+        raise ValueError("direct source receipt differs from the generation run")
+    observations = source_observations(checked(receipt["log"]), state["task"])
+    if receipt.get("passed") is not True or not verify_observations(observations, extra, package):
+        raise ValueError("direct source failed its correctness contract")
+
+
 def ensure(work,state,adapter,candidate,report_path,report):
  from agent.generation_validation import run
  from optimization.device_worker import compile_package
@@ -62,11 +80,41 @@ def ensure(work,state,adapter,candidate,report_path,report):
   from agent.generation_boundaries import first_failure
   boundary_failure=first_failure(extra.get('boundary_rows',[]));boundary_passed=extra.get('boundary_passed',True)
   passed=(report['status']=='provisional_pass' and extra['passed'] and (visible is None or visible['result']['passed']) and (hidden is None or hidden['result']['passed']))
+  projection_option=read(checked(state["config"]))["model"].get("generation_public_projection") if state.get("config") else None
+  suite=read(checked(state["config"])).get("joint_projection") if state.get("config") else None
+  if suite is not None and projection_option is None:
+   raise ValueError("joint projection requires a bound public projection")
+  if passed and projection_option is not None:
+   from agent import generation_projection
+   if suite is None:
+    projection_ref,observation=generation_projection.check(stage/"public-projection",state,candidate,projection_option)
+   else:
+    from agent import generation_joint_projection
+    projection_ref,observation=generation_joint_projection.check(stage/"public-projection",state,candidate,suite,projection_option)
+   refs["public_projection"]=projection_ref
+   if not observation["passed"]:
+    boundary_passed=False
+    boundary_failure=generation_projection.feedback(observation,projection_option["mode"])
+    passed=False
+  if passed and state.get('requires_direct_source'):
+   from agent.generation_abi_validation import original_call, verify_observations
+   with device_slot(wait_seconds=900) as slot:
+    log, observed = original_call(stage/'direct-source', state, candidate, package, slot)
+   passed = verify_observations(observed, extra, read(package))
+   direct = direct_bindings(state, candidate, refs['package'])
+   direct.update(passed=passed, log=ref(log))
+   target = stage/'direct-source/report.json'
+   save(target, direct)
+   refs['direct_source'] = ref(target)
   result={'producer':PRODUCER,'validation_profile':profile,'candidate':candidate.id,'manifest_sha256':candidate.manifest_sha256,'task':adapter.key,'task_hash':candidate.manifest['task_hash'],'plan':state['plan'],'pci':assigned_pci_bus_id(),'source_hashes':candidate.manifest['files'],'shapes':sorted(read(package)['cases']),'references':refs,'extra_passed':extra.get('uniform_passed',extra['passed']),'visible_passed':(visible is None or visible['result']['passed']) and boundary_passed,'hidden_passed':hidden is None or hidden['result']['passed'],'visible_failure':visible['result']['first_failure'] if visible and visible['result']['first_failure'] else boundary_failure,'passed':passed,'status':'provisional_pass' if passed else 'validation_fail','hidden_feedback':'never send hidden examples or outcomes to repair selector'}
   save(stage/'report.json',result);return stage/'report.json',result
  def recover(run_id):
   p=directory/'validation-1/report.json';return (p,read(p)) if p.exists() else None
- p,data=run_stage(directory,'validation',[candidate.id,candidate.manifest_sha256,state['plan'],digest(package),profile],invoke,maximum_attempts=1,recover=recover)
+ arguments=[candidate.id,candidate.manifest_sha256,state['plan'],digest(package),profile]
+ if state.get('requires_direct_source'):arguments.append('direct_source_v1')
+ if state.get("config") and (suite := read(checked(state["config"])).get("joint_projection")) is not None:
+  arguments.append({"joint_projection":suite,"config":state["config"]["sha256"]})
+ p,data=run_stage(directory,'validation',arguments,invoke,maximum_attempts=1,recover=recover)
  return ref(p),data
 
 def complete_extra_pairs(rows,cases,seeds):
@@ -97,6 +145,18 @@ def require_delivery(state,*,independent=True):
   for key in ('visible','hidden'):
    item=read(checked(refs[key]))
    if item['candidate']!=candidate.id or item['package_sha256']!=refs['sparse_package']['sha256'] or item['result']['passed'] is not True or not item['result']['rows'] or not all(r['passed'] for r in item['result']['rows']):raise ValueError('counterexample validation failed or misbound')
+ if state.get('requires_direct_source') or 'direct_source' in refs:
+  verify_direct_receipt(state,candidate,refs,package,extra)
+ if state.get("config"):
+  option=read(checked(state["config"]))["model"].get("generation_public_projection")
+  if option is not None:
+   suite=read(checked(state["config"])).get("joint_projection")
+   if suite is None:
+    from agent.generation_projection import verify
+    verify(refs.get("public_projection"),state,candidate,option)
+   else:
+    from agent.generation_joint_projection import verify
+    verify(refs.get("public_projection"),state,candidate,suite,option)
  if independent:model_lineage(state)
  return data
 
@@ -106,7 +166,7 @@ def model_lineage(state):
  if state.get('origin')!='model' or state.get('model_calls',0)<1:raise ValueError('independent delivery requires actual model origin')
  config=read(checked(state['config']))['model']
  if config.get('generation_policy')!='contract_source_v6' or config.get('enable_thinking') is not True:raise ValueError('independent delivery requires frozen contract-only thinking source policy')
- from agent.generation_contract import source_bundle,apply_edits,source_text
+ from agent.generation_contract import source_bundle,source_text
  attempts=state.get('attempts',[]);chain=[];current=state['candidate'];seen=set()
  while current:
   if current in seen:raise ValueError('candidate lineage cycle')
@@ -115,19 +175,40 @@ def model_lineage(state):
   if not proofs:raise ValueError('candidate has no model attempt in this lineage')
   proof=None
   for attempt in reversed(proofs):
-   folder=Path(attempt['directory']);q=read(folder/'request.json');raw=read(folder/'response.json');receipt=read(folder/'request-state.json');normalized=read(folder/'normalized.json')
+   folder=evidence_path(attempt['directory']);q=read(folder/'request.json');raw=read(folder/'response.json');receipt=read(folder/'request-state.json');normalized=read(folder/'normalized.json')
    if receipt.get('status')!='parsed' or receipt.get('request_sha256')!=digest(folder/'request.json') or receipt.get('response_sha256')!=digest(folder/'response.json'):raise ValueError('model dispatch receipt mismatch or not parsed')
    choice=raw['choices'][0]
    if choice.get('finish_reason')!='stop' or not raw.get('id') or raw.get('model')!=q.get('model') or q.get('model')!=config['name'] or q.get('chat_template_kwargs',{}).get('enable_thinking') is not True:raise ValueError('source has no complete thinking-on model response')
    payload=json.loads(q['messages'][-1]['content'])
    if payload.get('generation_policy')!='contract_source_v6' or any(k in payload for k in ('example','example_path','example_sha256')):raise ValueError('independent request contains kernel example or wrong source policy')
-   if attempt.get('kind')=='point_patch':
+   if attempt.get('kind')=='projection_fragment':
+    from agent.projection_fragment import FragmentAdvisor, MODE, sha
+    from agent.projection_fragment_probe import verify
+    parent=CandidateStore().load(candidate.manifest['parent_id'])
+    source=parent.files[parent.manifest['entry']].decode()
+    advisor=FragmentAdvisor(config,source)
+    if (payload.get('parent_source_sha256')!=sha(source) or payload.get('parent_source')!=source
+        or payload.get('output_protocol')!=MODE or q!=advisor.request_data(payload)
+        or attempt.get('request_sha256')!=receipt['request_sha256'] or attempt.get('response_sha256')!=receipt['response_sha256']):
+     raise ValueError('fragment request differs from model parent')
+    bundle,_=advisor.parse_response((folder/'response.json').read_bytes(),(folder/'request.json').stat().st_size)
+    if read(folder/'fragment-assembly.json')!=advisor.patch_receipt:raise ValueError('fragment composition differs')
+    verify(folder,state,candidate)
+   elif attempt.get('kind')=='point_patch':
     parent_id=candidate.manifest.get('parent_id')
     if not parent_id:raise ValueError('point edit missing source parent')
-    parent=CandidateStore().load(parent_id);rebuilt,edit_receipt=apply_edits(parent.files[parent.manifest['entry']].decode(),json.loads(choice['message']['content']))
-    if read(folder/'point-patch-receipt.json')!=edit_receipt:raise ValueError('point edit application receipt mismatch')
-    bundle=source_bundle(rebuilt)
+    from agent.generation_contract import LocalEditAdvisor
+    parent=CandidateStore().load(parent_id)
+    advisor=LocalEditAdvisor(config,parent.files[parent.manifest['entry']].decode())
+    if config.get("generation_repair")=="projection_adaptive_edits_v1" and q!=advisor.request_data(payload):
+     raise ValueError("structured source edit request does not match its parent")
+    bundle,_=advisor.parse_response((folder/'response.json').read_bytes(),(folder/'request.json').stat().st_size)
+    if read(folder/'point-patch-receipt.json')!=advisor.patch_receipt:raise ValueError('point edit application receipt mismatch')
    else:
+    if config.get("generation_channel_control") in ("bounded_python_v1","bounded_python_v2","bounded_python_v3"):
+     from agent.generation_source_channel import specification,validate
+     if q.get("structured_outputs")!={"regex":specification(config)["regex"]}:raise ValueError("bounded source request format changed")
+     if receipt.get("usage",{}).get("source_channel")!=validate(choice["message"]["content"],config):raise ValueError("bounded source channel receipt changed")
     body,transport_receipt=source_text(choice['message']['content'],config.get('generation_transport'))
     if config.get('generation_transport') and receipt.get('usage',{}).get('source_transport')!=transport_receipt:raise ValueError('source transport normalization receipt mismatch')
     bundle=source_bundle(body)
@@ -136,7 +217,12 @@ def model_lineage(state):
    proof={'candidate':current,'parent':candidate.manifest.get('parent_id'),'kind':attempt.get('kind','source'),'request':ref(folder/'request.json'),'response':ref(folder/'response.json'),'receipt':ref(folder/'request-state.json'),'response_id':raw['id'],'source_hashes':candidate.manifest['files'],'no_complete_kernel_example':True};break
   if proof is None:raise ValueError('delivered bytes differ from model response/rebuilt local edit')
   chain.append(proof);current=candidate.manifest.get('parent_id')
- return {'origin':'physical_model_receipts','policy':'contract_source_v6','chain':chain,'shared_first':state.get('shared_first'),'source_bytes_match':True,'manual_target_source':False}
+ result={'origin':'physical_model_receipts','policy':'contract_source_v6','chain':chain,'shared_first':state.get('shared_first'),'source_bytes_match':True,'manual_target_source':False}
+ if any(p["kind"]=="projection_fragment" for p in chain):
+  result["engineering_composition"]="specialization assignment, protocol depth, branch and indentation; model supplies selection and complete grouped reduction"
+ if state.get('shared_checkpoint'):
+  result['shared_checkpoint']=state['shared_checkpoint']
+ return result
 
 def qualify(state,folder):
  """Correctness delivery is independent of timing. Replay cannot gain model credit."""
@@ -146,6 +232,9 @@ def qualify(state,folder):
  result={'producer':PRODUCER,'task':state['task'],'candidate':state['candidate'],'manifest_sha256':state['manifest_sha256'],'independent_validation':state['independent_validation'],'correctness_deliverable':True,'independent_generated_deliverable':independent,'model_lineage':lineage,'timing_required_for_correctness':False}
  profile=validation_profile(state)
  path=Path(folder)/('delivery.json' if profile=='uniform_v1' else 'delivery-'+profile+'.json')
+ if state.get('requires_direct_source'):
+  result['direct_source'] = data['references']['direct_source']
+  path = checked(state['independent_validation']).parent / 'delivery.json'
  if path.exists() and read(path)!=result:raise ValueError('existing delivery binding changed')
  if not path.exists():save(path,result)
  state.update(correctness_deliverable=True,independent_generated_deliverable=independent,deliverable=independent,delivery_receipt=ref(path))

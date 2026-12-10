@@ -1,0 +1,71 @@
+{
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:9e:00.0",
+    "assigned_pci_bus_id": "0000:9e:00.0",
+    "name": "BW1000_H"
+  },
+  "git_head": "9d8678b5b229c0e99623447a2da427e3a33f4130",
+  "timestamp": 1796044792.713005,
+  "historical_report": "reports/evaluations/20261126_125557_797793_935980/report.json",
+  "historical_sha256": "5c203501c9dd49d1c1c5fba77f3b4bc3da236c26778da48cf41c913bf03cfcff",
+  "historical_pci": "0000:2b:00.0",
+  "source": "kernels/hcu/add_relu_fp32.py",
+  "source_hash": "3b0e461b2819c927d98351764b297e5fde30e0ac89f336af7d5bab2d91595f2c",
+  "hip_sha256": "60ca11f7f159c45203668df7270ddfe3914fe8539778b97e3747d9fc9b531ce5",
+  "reference_sha256": "710782dcb213ac6f8fbbfce59a13ca70cc04c2e62755081fbeefb39bac1d33a4",
+  "scope": "B04 A08 correctness",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "tolerance": {
+    "version": "OP01-F32-v1-starting-v1",
+    "state": "provisional",
+    "atol": 1e-06,
+    "rtol": 1e-06,
+    "basis": "weekly-v2.0 section 6.2 starting diagnostic thresholds",
+    "calibration_status": "pending_joint_registration",
+    "joint_confirmation": null,
+    "formal_performance_eligible": false
+  },
+  "cases": [
+    {
+      "shape_id": "A08",
+      "N": 1048576,
+      "seed": 2026,
+      "pattern": "uniform",
+      "case_id": "A08-uniform-s2026",
+      "status": "provisional_pass",
+      "max_abs_error": 0.0,
+      "bad_element_count": 0,
+      "worst_index": 0,
+      "worst_position": [
+        0
+      ],
+      "reference_at_worst": 0.0,
+      "candidate_at_worst": 0.0,
+      "input_sha256": "0eed379506f79961fde05e7a5fd9bb9e194a8eecb9da4637fb849c314f6722ce",
+      "file_sha256": "2417b7f2e046ebf1d2aeb7eff75c97ac1b1f86846085a2c89d9bfc590f1e3e83"
+    },
+    {
+      "shape_id": "A08",
+      "N": 1048576,
+      "seed": 2027,
+      "pattern": "uniform",
+      "case_id": "A08-uniform-s2027",
+      "status": "provisional_pass",
+      "max_abs_error": 0.0,
+      "bad_element_count": 0,
+      "worst_index": 0,
+      "worst_position": [
+        0
+      ],
+      "reference_at_worst": 0.0,
+      "candidate_at_worst": 0.0,
+      "input_sha256": "ff6b73c15bb9ddb3e5fa9580f44be605519c8a04e6a92a9a5efef5dcbb683303",
+      "file_sha256": "56b388d7f6a4f320234c999da1dca8c79c5919341d0d8b348d34a725f88e73c2"
+    }
+  ],
+  "passed": true
+}

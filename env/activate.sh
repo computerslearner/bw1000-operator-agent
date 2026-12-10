@@ -1,5 +1,6 @@
 # Source this file; changes apply only to this shell and children.
-export HLK_ROOT=/home/ubuntu/hlk
+HLK_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+export HLK_ROOT
 export TMPDIR="$HLK_ROOT/temp/install"
 export XDG_CACHE_HOME="$HLK_ROOT/.cache/xdg"
 export PIP_CACHE_DIR="$HLK_ROOT/.cache/pip"

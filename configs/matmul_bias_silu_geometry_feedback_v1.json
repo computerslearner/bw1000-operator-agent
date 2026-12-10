@@ -1,0 +1,57 @@
+{
+  "task": "matmul_bias_silu_v1",
+  "device": "0000:9e:00.0",
+  "evidence_sha256": {
+    "design.json": "25da06285bc11834665ecd69097f30ffbb5a0ffb0f30affb7d1afc55d20a6b7e",
+    "observations.json": "4141970bde22d21bef41d7c38f56a9d83ffde365df18b0957226c45c1112fc95",
+    "cross-plan.json": "e5bd60642bdcf40f64d628ad8ce56d7e61c88119ab851dbd91ee4af2382de287",
+    "cross.json": "09b3cd3e5b63c07269c7306bfce7e73fd396296d46a9b65de61683c6a84dd990",
+    "fragment.json": "f0cfbe48497bbd318f073ad1356a6b42f31446e51f383bc9cd6fb28432cb8b03"
+  },
+  "width_anchors": {
+    "3584": [
+      8,
+      32
+    ],
+    "3456": [
+      4,
+      16
+    ],
+    "3712": [
+      8,
+      32
+    ],
+    "4096": [
+      4,
+      16
+    ],
+    "3072": [
+      4,
+      16
+    ],
+    "3840": [
+      8,
+      32
+    ]
+  },
+  "scope_MNK": [
+    [
+      3,
+      24
+    ],
+    [
+      3072,
+      4096
+    ],
+    [
+      16128,
+      19200
+    ]
+  ],
+  "width_check": [
+    11,
+    12
+  ],
+  "reduction": "A pair [G,D] indicates G independent FP32 partial sums, with consecutive D-product tiles assigned cyclically across G; combine in FP32 before casting C, then add bias and cast D, then SiLU. Preserve shorter-K behavior. Cover partial tiles. The forward merge is approximate.",
+  "layout": "In a generic compiled HCU probe, one explicit hardware lane owned each output row, with a thread-private T.alloc_local FP32 vector indexed by serial loops. All 3 tail cases passed. Reading multiple fixed slots of one fragment inside the same T.Parallel reproduced a compiler index conflict."
+}

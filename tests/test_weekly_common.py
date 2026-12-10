@@ -9,6 +9,29 @@ from runner.weekly import inspect_output, make_timed_calls
 
 
 class WeeklyCommonTests(unittest.TestCase):
+    def test_relocated_manifest_uses_validated_file_in_runtime_report(self):
+        import json
+        import shutil
+        from unittest.mock import patch
+        from runner.weekly import development_inputs
+        from runner.task_registry import get_task_adapter
+        task = get_task_adapter("softmax_v1").task
+        row = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
+        task_directory = task.directory
+        with tempfile.TemporaryDirectory() as tmp, patch("runner.weekly.ROOT", Path(tmp)):
+            shutil.copytree(task_directory, task.directory)
+            _, _, first = development_inputs(task, [row])
+            manifest_path = Path(first["manifest"])
+            manifest = json.loads(manifest_path.read_bytes())
+            case = manifest["cases"][row["case_id"]]
+            case["file"] = "/unmounted/previous/location/input.pt"
+            manifest_path.write_text(json.dumps(manifest))
+            frozen = manifest_path.read_bytes()
+            _, _, current = development_inputs(task, [row])
+            self.assertEqual(first["cases"], current["cases"])
+            self.assertTrue(Path(current["cases"][row["case_id"]]["file"]).is_file())
+            self.assertEqual(frozen, manifest_path.read_bytes())
+
     def test_rounding_witness_distinguishes_semantics_within_provisional_tolerance(self):
         from runner.weekly import check_residual_rounding
         from tasks.residual_rmsnorm_v1.reference import reference

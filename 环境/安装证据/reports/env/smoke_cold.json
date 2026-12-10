@@ -1,0 +1,83 @@
+{
+  "timestamp": "2026-11-12T16:41:01+0800",
+  "python": "/home/ubuntu/hlk/.venv/bin/python",
+  "torch": "2.5.1",
+  "torch_file": "/home/ubuntu/hlk/.venv/lib/python3.10/site-packages/torch/__init__.py",
+  "hip": "6.3.25405",
+  "physical_card": 1,
+  "logical_device": 0,
+  "pci_bus_id": "0000:2b:00.0",
+  "device_name": "BW1000_H",
+  "total_memory_bytes": 68702699520,
+  "architecture": "gfx936:sramecc+:xnack-",
+  "tensor_add": {
+    "status": "passed",
+    "elements": 16,
+    "dtype": "float32"
+  },
+  "hcu_kernel": {
+    "status": "passed",
+    "task": "relu(a+b), fp32",
+    "target": "hcu",
+    "pci_bus_id": "0000:2b:00.0",
+    "cases": [
+      {
+        "N": 1024,
+        "seed": 0,
+        "status": "passed",
+        "max_abs_error": 0.0
+      },
+      {
+        "N": 1024,
+        "seed": 1,
+        "status": "passed",
+        "max_abs_error": 0.0
+      },
+      {
+        "N": 1024,
+        "seed": 2,
+        "status": "passed",
+        "max_abs_error": 0.0
+      },
+      {
+        "N": 1003,
+        "seed": 0,
+        "status": "passed",
+        "max_abs_error": 0.0
+      },
+      {
+        "N": 1003,
+        "seed": 1,
+        "status": "passed",
+        "max_abs_error": 0.0
+      },
+      {
+        "N": 1003,
+        "seed": 2,
+        "status": "passed",
+        "max_abs_error": 0.0
+      }
+    ],
+    "compilation": [
+      {
+        "N": 1024,
+        "compile_seconds": 0.8550408659502864,
+        "source": "/home/ubuntu/hlk/reports/env/add_relu_1024.hip"
+      },
+      {
+        "N": 1003,
+        "compile_seconds": 0.8544302699156106,
+        "source": "/home/ubuntu/hlk/reports/env/add_relu_1003.hip"
+      }
+    ],
+    "cold_compile_requested": true,
+    "timing": "not_benchmarked"
+  },
+  "tilelang": {
+    "version": "0.1.12+cuda.git28bb2c7e",
+    "file": "/home/ubuntu/hlk/third_party/tilelang-hygon/tilelang/__init__.py",
+    "commit": "28bb2c7e214323efdebefea7d4772970db48c6c0"
+  },
+  "torch_distribution": "2.5.1+das.opt1.dtk25042",
+  "script_sha256": "f8e3a24c3b38e7a4e8e7f54dddeeec814edd9d5d819213dfdfbc1ded731f440c"
+}

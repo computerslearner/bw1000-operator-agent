@@ -1,0 +1,8 @@
+vid,variant,description,vgpr,sgpr,lds_bytes,buf_ld_x2,buf_ld_x1,glob_ld_x2,glob_ld_x1,flat_ld_x1,s_waitcnt,v_add_f32,hipprof_kernel_median_us,hipprof_kernel_p90_us,event_single_median_us,wall_full_call_median_us,speedup_vs_v0,slowdown_vs_v0,three_window_speedups
+0,v0_parent_buf_x2_acc2_r64,"Parent R07: 64 rounds, hcu_buffer_load<float,2>, 2 accumulators",23,16,0,64,0,0,0,0,68,8,4.0,4.0,14.88,8.0912,1.0000,1.0000,baseline (A/A)
+1,v1_buf_x2_acc1_r64,"Isolate Acc: 64 rounds, hcu_buffer_load<float,2>, 1 accumulator",22,16,0,64,0,0,0,0,68,135,4.0,4.0,14.72,8.1618,0.9966,1.0034,0.993|1.003|0.997
+2,v2_buf_x1_acc2_r64,"Isolate Width: 64 rounds, 2x hcu_buffer_load<float,1>, 2 accumulators",28,16,0,0,128,0,0,0,67,8,5.0,5.0,14.88,8.1512,0.9935,1.0065,0.982|0.995|0.994
+3,v3_ptr_x1_acc2_r64,"Isolate Intrinsic(64r): 64 rounds, 2x plain ptr X[...], 2 accumulators",60,16,0,0,0,0,128,0,75,8,15.0,15.1,31.36,14.7077,0.5600,1.7858,0.562|0.548|0.560
+4,v4_buf_x1_acc1_r128,"Isolate Rounds+Intrinsic: 128 rounds, 1x hcu_buffer_load<float,1>, 1 accumulator",22,16,0,0,128,0,0,0,117,135,4.0,4.0,14.72,8.2178,0.9883,1.0119,0.983|0.988|0.999
+5,v5_child_ptr_x1_acc1_r128,"Child R07: 128 rounds, 1x plain ptr X[...], 1 accumulator",9,16,0,0,0,0,128,0,139,135,27.0,27.0,53.12,25.6633,0.3227,3.0990,0.323|0.328|0.323
+6,v6_ptr_x2_acc2_r64,"Plain Vector: 64 rounds, plain const float2* X, 2 accumulators",54,16,,0,0,64,0,0,58,8,4.0,4.0,14.24,8.2218,0.9932,1.0068,1.003|0.993|0.990

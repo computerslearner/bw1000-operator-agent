@@ -12,13 +12,8 @@ WITNESSES = {
 }
 
 
-def check_device(package_path):
+def check_outputs(invoke):
     import torch
-    from runner.device_package import LaunchGraph
-    torch.set_num_threads(1)
-    package = json.loads(package_path.read_bytes())
-    case = package["cases"][SHAPE]
-    graph = LaunchGraph(case["graph"], case["io"])
     result = {}
     for name, (left, right, bias_value, expected, counterexample) in WITNESSES.items():
         a = torch.zeros((16, 16), device="cuda", dtype=torch.float16)
@@ -35,13 +30,23 @@ def check_device(package_path):
         if after_rounding[0,0].item() != expected or altered[0,0].item() != counterexample:
             raise ValueError("device reference failed to distinguish the rounding witness")
         out = torch.full_like(a, float("nan"))
-        graph(a,b,bias,out)
+        invoke(a, b, bias, out)
         actual = out[0,0].item()
         result[name] = {"expected":expected, "omit_named_rounding":counterexample,
                         "observed":actual if torch.isfinite(out[0,0]).item() else None,
                         "passed":bool(torch.equal(out,after_rounding)),
                         "different_elements":int(torch.count_nonzero(out != after_rounding).item())}
-    print("ROUNDING_RESULT="+json.dumps(result,allow_nan=False))
+    return result
+
+
+def check_device(package_path):
+    import torch
+    from runner.device_package import LaunchGraph
+    torch.set_num_threads(1)
+    package = json.loads(package_path.read_bytes())
+    case = package["cases"][SHAPE]
+    graph = LaunchGraph(case["graph"], case["io"])
+    print("ROUNDING_RESULT="+json.dumps(check_outputs(graph),allow_nan=False))
 
 
 def audit(study):

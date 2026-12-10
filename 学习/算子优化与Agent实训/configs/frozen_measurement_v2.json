@@ -1,0 +1,116 @@
+{
+  "protocol_id": "weekly-v2.0-frozen-cuda-timing-v1",
+  "status": "frozen",
+  "spec_version": "weekly-v2.0",
+  "registry_sha256": "dc6fa29ef6df0b5332ffe493952badd767eb7834b6d98e2ecfb3ceadbf52f6d4",
+  "rules": {
+    "rounds": 3,
+    "warmup": 20,
+    "event_samples": 50,
+    "wall_groups": 5,
+    "wall_repeats": 50,
+    "scheduling_seed": 17,
+    "input_seed": 2026,
+    "primary_metric": "wall_group_mean_us",
+    "aggregation": "pooled samples median; Event/wall separate; nearest-rank p90",
+    "graph_capture": false,
+    "profile_feedback": false,
+    "shape_order": "ascending shape ID",
+    "timing_scope": "normal full call including output and required workspace allocations"
+  },
+  "runtime": {
+    "device_uuid": "GPU-188a38ef-bee9-47da-42f9-d93e29245879",
+    "device": "NVIDIA GeForce RTX 5090",
+    "torch": "2.9.1+cu128",
+    "cuda": "12.8",
+    "driver": "580.82.09",
+    "nvcc": "/usr/local/cuda-12.9/bin/nvcc",
+    "nvcc_version": "V12.9.41"
+  },
+  "model": {
+    "provider": "openai_compatible",
+    "url": "http://62.234.219.72:8003/v1/chat/completions",
+    "model": "Qwen3.8-Flash-Next",
+    "auth_required": false,
+    "max_tokens": 1024,
+    "temperature": 0.7,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "shared_priors": {
+    "OP02": {
+      "known_structure": "FP32 contiguous row segments, partial then merge on current stream",
+      "block": 256,
+      "partial_blocks": "M*splits",
+      "merge_blocks": "M for splits>1",
+      "workspace_bytes": "4*M*splits",
+      "kernel_count": {
+        "1": 1,
+        "2": 2,
+        "4": 2
+      },
+      "historical_disclosure": "T23/T24 development runs exist; old candidate latencies are not input to this comparison"
+    },
+    "OP06": {
+      "known_structure": "row/column cooperative loads, scalar FP32 FMA, two barriers per K tile",
+      "bm": 16,
+      "bn": 16,
+      "block": 256,
+      "shared_bytes": {
+        "16": 2048,
+        "32": 4096
+      },
+      "k_tiles": "ceil(K/BK)",
+      "historical_disclosure": "H1/H2/T22 development runs exist; old candidate latencies are not input to this comparison"
+    }
+  },
+  "cache_policy": "compile/load all legal modules before each group; normal warm execution; no cache purge",
+  "source_sha256": {
+    "exercises/advanced_f32_cuda.cu": "c41a8fcec67d60242095862a44985be48dd80293743ed2dc1f2675509d78418b",
+    "exercises/cuda_ops.cu": "4a7e4d9353b566add4b1b8cd73dcd4e7dabfadab894a9229ece2c278d2f2e222",
+    "exercises/reduce_sum_split.cu": "c0f48e9e73b57e920e4ec6fc2246e7d4189a47849e05ea173c97942702caa036",
+    "operator_bench/advanced_f32_check.py": "62320bfc80d87af31dc1f8e05ee684e6f35bf8c5d4123e8add4119331ce57791",
+    "operator_bench/advanced_f32_cuda.py": "9c147679326d1de0c896d997885cd747ed4b321cdbc9ad7ca943605dd0d147bf",
+    "operator_bench/advanced_f32_reference.py": "acf3c1ea14dc8892993ac4ba9a551de6eb92ae466176e46d05be3bb4b03917ae",
+    "operator_bench/agent.py": "282ee4a83512184feeacaaf141e9421ceaef0f1a8debf868a632680020f7a9e3",
+    "operator_bench/basic_reduce_f32_check.py": "d011a892e5c3c522ee29f2d3bf410310a1c769bf5c45b848ee64f05f13f204d2",
+    "operator_bench/benchmark_f32.py": "9102d2366d5577710f11b60189a14146de10bbb5ab0d589a93b91212498693f9",
+    "operator_bench/budget_agent.py": "656ed8006aebd40ea9af245dc04fa35603c375adf7ea038e0c3eca9c98432a65",
+    "operator_bench/cuda.py": "1bafbcbdf9e33822d50336bd97b1121f4e9e9079dade854d3491198a7c971cb2",
+    "operator_bench/fixed_live_conditions.py": "4e35df81c72a324bbccb852fe9771a8b305200797957bb4e16cfdeb4f0614355",
+    "operator_bench/matmul_f32_agent.py": "f679b1c5f8a267096b113aae1a9ef132759986a91c54ff5187252a8aa310821b",
+    "operator_bench/reduce_f32_agent.py": "14ed55e43fc15c956ea0a8518fea182329efd3fd9b03e3129793af8df37eba59",
+    "operator_bench/reduce_split_f32.py": "46c78103c93dcf09656f75e727c62919953591ad2e0c486732d4b850c1a92787",
+    "tests/test_fixed_live_conditions.py": "9c4c923a61ba3010519e5b7195174e9fca43f8de4d75d39fa31dbd4cfff7efc7",
+    "tests/test_matmul_f32_agent.py": "83b487f3ea4e59c09856c8c4695aa5cca192ad23e20491ea3f9c3b056b2e6dd9",
+    "tests/test_reduce_f32_agent.py": "3a218c89d464fcdb5139e4af246ac0a6bee91faabe6cb9a056d2068dafff8c88",
+    "tests/test_reduce_split_f32.py": "9752a80538f61dae23568a1ce337a31824c39667e57fc5f4a9f15eafbe4b22a7",
+    "operator_bench/calibrate_weekly.py": "e9837ea97bd2575b91d4d2b8c010dd63a745b2528a57a5fd4550d79f4af443d2",
+    "tests/test_weekly_calibration.py": "b0ecded4df9e4f425b5c041a0602419f1ca193a41036430d2885dbf50f5afdf2",
+    "operator_bench/softmax_warp_f32.py": "4c874903723b2a2aa87a78afe097e78ff3fc29d33ae28e23e889fcc41b357485",
+    "exercises/softmax_f32_warp.cu": "e7736d76cbd0a2b7b7ef2bd6e61305c896e7d50481f01bf2495dd8a2c9bb1083",
+    "operator_bench/frozen_evaluate.py": "89c2207e000ab5993fac9394c37a2356bcf4b4dd82379ca541c9ea5b89cdb723",
+    "tests/test_frozen_evaluate.py": "42b5f73e8068bbcc186fbf8de378e4f9ca6b155a5bd46411fdc6f31f3ef0dffb",
+    "operator_bench/frozen_benchmark.py": "86fdacae66487c06f575fe1f29a74f29085b8c35814cac5056b2dbda900e0a94",
+    "operator_bench/frozen_agent.py": "5955d3c07fec7562b3be1149318eca8f0af3db267034f99b383ba31794624bdc",
+    "tests/test_frozen_closure.py": "b1672f8f099af10a5c9f13e693789c85c8097b89c77f7a76e4ff6d1330e3d730",
+    "configs/fixed_live_v2.json": "9a550e1cb21a1a1b5150fb5574b927fb8165c9cc615dfb36fd599cd252b6d1b0"
+  },
+  "basis": "User adopted weekly-v2.0 and attested joint confirmation; use existing registered sampler and aggregation, with the specification-required independent final confirmation.",
+  "agent_budget": 2,
+  "group_order": {
+    "OP02": [
+      "fixed",
+      "live"
+    ],
+    "OP06": [
+      "live",
+      "fixed"
+    ]
+  },
+  "extra_exploratory_remeasurements": 0,
+  "promotion_confirmation": "One new direct baseline/candidate pair across all eight shapes if observed best differs from incumbent; same three-round protocol, separate cost, no further retry. Incumbent retention is not applicable.",
+  "gain_policy": "Report observed rank only; retain incumbent if independent rank reverses or confirmation fails; no statistical superiority claim.",
+  "graduation_formal_evidence": false
+}

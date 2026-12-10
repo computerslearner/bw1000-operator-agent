@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="780" viewBox="0 0 1600 780">
+    <defs>
+      <linearGradient id="orb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F9698"/><stop offset="1" stop-color="#425A9C"/></linearGradient>
+      <linearGradient id="wash"><stop stop-color="#E3F3F2"/><stop offset="1" stop-color="#F0EDF8"/></linearGradient>
+      <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="8" stdDeviation="13" flood-color="#244B62" flood-opacity=".09"/></filter>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 1 1 L 8 5 L 1 9" fill="none" stroke="#879CAF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+      <marker id="return" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 1 1 L 8 5 L 1 9" fill="none" stroke="#7364AD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    </defs>
+    <rect width="1600" height="780" rx="25" fill="#F9FBFD"/>
+    <g font-family="Microsoft YaHei, SimHei, sans-serif">
+<text x="65" y="70" font-size="37" fill="#173047" font-weight="700" text-anchor="start">Add + ReLU · BW1000 实际运行结果</text>
+<text x="65" y="112" font-size="22" fill="#62758A" font-weight="400" text-anchor="start">FP32 登记基线｜完整调用中位数，单位 µs｜数值越小越好</text>
+<circle cx="70" cy="173" r="7" fill="#7364AD"/>
+<text x="88" y="181" font-size="23" fill="#7364AD" font-weight="400" text-anchor="start">同卡 PyTorch</text>
+<circle cx="304" cy="173" r="7" fill="#087F83"/>
+<text x="322" y="181" font-size="23" fill="#087F83" font-weight="400" text-anchor="start">已登记 TileLang 实现</text>
+<path d="M 300 212 V 637" stroke="#E5EBF2" stroke-width="1"/>
+<text x="300" y="675" font-size="22" fill="#62758A" font-weight="400" text-anchor="middle">0</text>
+<path d="M 510 212 V 637" stroke="#E5EBF2" stroke-width="1"/>
+<text x="510" y="675" font-size="22" fill="#62758A" font-weight="400" text-anchor="middle">5</text>
+<path d="M 720 212 V 637" stroke="#E5EBF2" stroke-width="1"/>
+<text x="720" y="675" font-size="22" fill="#62758A" font-weight="400" text-anchor="middle">10</text>
+<path d="M 930 212 V 637" stroke="#E5EBF2" stroke-width="1"/>
+<text x="930" y="675" font-size="22" fill="#62758A" font-weight="400" text-anchor="middle">15</text>
+<path d="M 1140 212 V 637" stroke="#E5EBF2" stroke-width="1"/>
+<text x="1140" y="675" font-size="22" fill="#62758A" font-weight="400" text-anchor="middle">20</text>
+<text x="66" y="272" font-size="27" fill="#173047" font-weight="600" text-anchor="start">N = 1,003</text>
+<rect x="300" y="249" width="430.734" height="28" rx="14" fill="#7364AD"/>
+<text x="747.7343599999999" y="272" font-size="25" fill="#7364AD" font-weight="600" text-anchor="start">10.26</text>
+<rect x="300" y="294" width="406.366" height="28" rx="14" fill="#087F83"/>
+<text x="723.3659600000001" y="317" font-size="25" fill="#087F83" font-weight="600" text-anchor="start">9.68</text>
+<text x="1425" y="288" font-size="23" fill="#62758A" font-weight="400" text-anchor="middle">非整除</text>
+<text x="66" y="409" font-size="27" fill="#173047" font-weight="600" text-anchor="start">N = 1,024</text>
+<rect x="300" y="386" width="290.154" height="28" rx="14" fill="#7364AD"/>
+<text x="607.15448" y="409" font-size="25" fill="#7364AD" font-weight="600" text-anchor="start">6.91</text>
+<rect x="300" y="431" width="404.065" height="28" rx="14" fill="#087F83"/>
+<text x="721.0652" y="454" font-size="25" fill="#087F83" font-weight="600" text-anchor="start">9.62</text>
+<text x="1425" y="425" font-size="23" fill="#62758A" font-weight="400" text-anchor="middle">小规模</text>
+<text x="66" y="546" font-size="27" fill="#173047" font-weight="600" text-anchor="start">N = 1,048,576</text>
+<rect x="300" y="523" width="812.943" height="28" rx="14" fill="#7364AD"/>
+<text x="1129.94276" y="546" font-size="25" fill="#7364AD" font-weight="600" text-anchor="start">19.36</text>
+<rect x="300" y="568" width="643.561" height="28" rx="14" fill="#087F83"/>
+<text x="960.56096" y="591" font-size="25" fill="#087F83" font-weight="600" text-anchor="start">15.32</text>
+<text x="1425" y="562" font-size="23" fill="#62758A" font-weight="400" text-anchor="middle">百万元素</text>
+<path d="M 65 706 H 1535" stroke="#E2E9F0"/>
+<text x="65" y="750" font-size="21" fill="#62758A" font-weight="400" text-anchor="start">同一物理卡 PCI 0000:9e:00.0；登记实现的时延，不代表模型生成源码的性能。</text>
+</g></svg>

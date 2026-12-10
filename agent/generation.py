@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent.advisor import Advisor
+from agent.generation_boundaries import DEFAULT_PROFILE, PROFILES, RESIDUAL_PROFILE
 from optimization.candidates import (CandidateStore, FILE_LIMIT, SOURCE_LIMIT, encode_unified_diff, source_name,
                                      validate_entry, write_sources)
 from optimization.device_worker import compile_package, input_geometry, score
@@ -20,13 +21,21 @@ from runner.weekly import development_inputs
 RUNS = ROOT / "results/source_generation"
 CONFIG = ROOT / "configs/source_generation.json"  # Explicit historical/replay default; bytes retained.
 CONTRACT_CONFIG = ROOT / "configs/source_generation_contract.json"
-INDEPENDENT_TASKS=frozenset(('add_relu_fp16_v1','reduce_sum_v1','softmax_v1','rmsnorm_v1','matmul_v1','residual_rmsnorm_v1','matmul_bias_silu_v1','layernorm_compat_v1'))
+INDEPENDENT_TASKS=frozenset(('add_relu_fp16_v1','reduce_sum_v1','softmax_v1','rmsnorm_v1','matmul_v1','residual_rmsnorm_v1','matmul_bias_silu_v1','layernorm_compat_v1','swiglu_fp16_v1'))
 
 
 def config_for(task, *, mode='model', config_path=None):
     """Route only new implicit eight-task model runs; bound runs never consult this."""
     if mode not in ('model','registered','replay'):raise ValueError('unknown generation mode')
-    return Path(config_path).resolve() if config_path is not None else (CONTRACT_CONFIG if mode=='model' and task in INDEPENDENT_TASKS else CONFIG)
+    if config_path is not None:
+        return Path(config_path).resolve()
+    if mode == 'model' and task == 'matmul_bias_silu_v1':
+        return ROOT / 'configs/source_generation_projection_flexible.json'
+    if mode == 'model' and task == 'residual_rmsnorm_v1':
+        return ROOT / 'configs/source_generation_residual_rounding.json'
+    if mode == 'model' and task == 'layernorm_compat_v1':
+        return ROOT / 'configs/source_generation_layernorm_v3.json'
+    return CONTRACT_CONFIG if mode == 'model' and task in INDEPENDENT_TASKS else CONFIG
 
 EXAMPLES = {"op01_f32_weekly_v2": "kernels/hcu/reduce_sum_fp32.py",
             "op02_f32_weekly_v2": "kernels/hcu/add_relu_fp32.py",
@@ -120,18 +129,31 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
         text=payload['platform_api']['text']
         text=text[:text.find('End every complete generated module')] if 'End every complete generated module' in text else text
         text+=chr(10)+'Generic compile interface: tilelang.compile(prim_func, target={"kind":"hcu","mcpu":arch}); arch is torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]. No operator body is supplied.'+chr(10)
+        if adapter.key == "matmul_bias_silu_v1":
+            text += ("TileLang loop variables from T.serial and T.Parallel are IR values. "
+                     "Index a Python list or tuple only with a host integer. For a dynamic group, "
+                     "express the tile count with integer IR arithmetic. Within a parallel output lane "
+                     "initialize the owned scalar directly. T.fill/T.clear act on a whole tile.\n")
+        axes = ", ".join(task.dimensions)
+        inputs = ", ".join([*task.input_names, "output"])
+        text += (f"Caller ABI: build({axes}, block={plan['block']}, threads={plan['threads']})"
+                 f" returns a callable invoked as kernel({inputs}). "
+                 "Shape arguments are positional. Both launch parameters are passed by keyword.\n")
         from hashlib import sha256
         payload['platform_api']={'text':text,'sha256':sha256(text.encode()).hexdigest()}
         payload['output_protocol']='Entire reply must be a complete original Python module, stop + AST + unique build + interface + isolation/numerics/evaluation validation. End comment optional; no trimming, extraction, byte completion or library fallback.'
         payload['independent_generation']='No complete kernel examples, target implementations, source retrieval, or registered answers. Public API and mathematical reference only. Speed is not an acceptance gate.'
     if feedback is not None:
-        if feedback not in ('targeted_v1','source_v2'):raise ValueError('unknown generation feedback')
+        if feedback not in ('targeted_v1','source_v2','ownership_v1','device_overload_v1'):raise ValueError('unknown generation feedback')
         hints=ROOT/'docs/hcu_generation_diagnostics.md'
         payload['shared_api_diagnostics']={'text':hints.read_text(),'sha256':digest(hints)}
-        if feedback=='source_v2':
+        if feedback in ('source_v2','ownership_v1'):
             from agent.generation_source_diagnostics import API_FACTS
             from hashlib import sha256
             text=hints.read_text()+'\n'+API_FACTS+'\n'
+            if feedback=='ownership_v1':
+                from agent.generation_parallel_writes import GUIDANCE
+                text+=GUIDANCE+'\n'
             payload['shared_api_diagnostics']={'text':text,'sha256':sha256(text.encode()).hexdigest()}
     return payload
 
@@ -167,6 +189,10 @@ def register(task_key, response, directory):
         return CandidateStore().register(task_key, root, entry, [name for name in files if name != entry])
 
 
+class EvaluationBindingError(ValueError):
+    """Scored evidence does not match the evaluation requested by the controller."""
+
+
 def evaluate(work, adapter, candidate, plan, run_id, *, check_only=False):
     import torch
     torch.set_num_threads(1)
@@ -178,7 +204,7 @@ def evaluate(work, adapter, candidate, plan, run_id, *, check_only=False):
         ctx = {"task_key": adapter.key, "inputs": inputs, "plan": plan, "device": {"pci_bus_id": device}}
         geometry = input_geometry(adapter.task, inputs)
         timeout = policy["worker_timeout_seconds"]
-        package = compile_package(work / "compile", candidate, ctx, timeout, slot, cases=geometry)
+        package = compile_package(work / "compile", candidate, ctx, timeout, slot, cases=geometry, trace_shapes=True)
         binding=read_catalog()[adapter.key]["generation"].get("numeric_probe")
         if binding is not None:
             from agent.numeric_probes import verify
@@ -190,12 +216,15 @@ def evaluate(work, adapter, candidate, plan, run_id, *, check_only=False):
         path, report = score(work / "score", "runner.evaluate", args, run_id, [package], ctx, timeout, slot)
     if (report.get("source_candidate_id") != candidate.id or report.get("source_manifest_sha256") != candidate.manifest_sha256
             or report.get("plan") != plan):
-        raise ValueError("evaluation candidate binding mismatch")
+        raise EvaluationBindingError("evaluation candidate binding mismatch")
     if report["status"] == "provisional_pass":
         _, timing_rows = observation_task(report, full=True)
-        if (report["device"]["pci_bus_id"] != device or report["inputs"] != inputs
-                or (not check_only and len(report["timing"].get("shapes", [])) != len(timing_rows))):
-            raise ValueError("incomplete full evaluation")
+        if report["device"]["pci_bus_id"] != device:
+            raise EvaluationBindingError("evaluation PCI device differs from the requested device")
+        if report["inputs"] != inputs:
+            raise EvaluationBindingError("evaluation input manifest or cases differ from the prepared inputs")
+        if not check_only and len(report["timing"].get("shapes", [])) != len(timing_rows):
+            raise EvaluationBindingError("evaluation is missing requested timing shapes")
     return path, report
 
 
@@ -204,6 +233,9 @@ def prepare(task, *, run_id=None, config_path=None, replay=None):
     config_path = config_for(task,mode='replay' if replay is not None else 'model',config_path=config_path)
     config = read(config_path)["model"]
     prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
+    if config.get("generation_public_projection") is not None:
+        from agent.generation_projection import context as projection_context
+        prompt = projection_context(prompt, config["generation_public_projection"])
     request = generation_advisor(config).request_data(prompt)
     folder = RUNS / report_run_id(run_id)
     folder.mkdir(parents=True, exist_ok=False)
@@ -213,6 +245,8 @@ def prepare(task, *, run_id=None, config_path=None, replay=None):
              "status": "awaiting_model", "model_calls": 0, "origin": "model",
              "config": {"path": str(config_path), "sha256": digest(config_path)},
              "prepared_sha256": digest(folder / "prepared_request.json")}
+    if config.get("generation_policy") == "contract_source_v6":
+        state["requires_direct_source"] = True
     if replay is not None:
         save(folder / "replay.json", replay)
         state.update(status="replay_ready", origin="replay", replay_sha256=digest(folder / "replay.json"))
@@ -318,7 +352,8 @@ def repair(run_id, *, budget=3):
                                     if r["status"] != "provisional_pass"][:3]
         compiler = previous_folder / "compile/process.log"
         if compiler.exists():
-            feedback["compiler_tail"] = compiler.read_bytes()[-3200:].decode(errors="replace")
+            from agent.generation_feedback import compiler_excerpt, compiler_messages
+            feedback["compiler_tail"] = compiler_excerpt(compiler_messages(compiler))
         prompt["previous_result"] = feedback
         attempt = folder / f"repair-{state['model_calls']}"
         attempt.mkdir()
@@ -370,6 +405,8 @@ def complete_evaluation(run_id):
         path=folder/"generation.json";state=read(path)
         if state["status"]!="provisional_pass":
             raise ValueError("full evaluation requires a correct generated candidate")
+        from agent.generation_verified import require_on_handoff
+        require_on_handoff(folder, state)
         config=read(bound_config(state))['model']
         if config.get('generation_policy')=='contract_source_v6':
             from agent.generation_evidence import qualify
@@ -402,41 +439,69 @@ def complete_evaluation(run_id):
         return ref
 
 
-def recheck(run_id, *, profile='contract_boundaries_v2'):
+def recheck(run_id, *, profile=None):
     """Revalidate the same source under an explicit stronger input profile, no model call."""
     from agent.generation_evidence import ensure,qualify,validation_profile
-    from agent.generation_boundaries import PROFILES
-    if profile not in PROFILES:raise ValueError('unknown validation profile')
     from agent.generation_flow import bound
     folder=RUNS/report_run_id(run_id)
     with device_slot(folder/'.generation.lock'):
         path=folder/'generation.json';state=read(path)
         if state.get('schema_version')!=2 or not state.get('candidate') or not state.get('evaluation'):raise ValueError('recheck needs a complete evaluated source')
+        if profile is None:
+            profile = RESIDUAL_PROFILE if state['task'] == 'residual_rmsnorm_v1' else DEFAULT_PROFILE
+        if profile not in PROFILES or (profile == RESIDUAL_PROFILE and state['task'] != 'residual_rmsnorm_v1'):
+            raise ValueError('invalid validation profile for this task')
         report_path=bound({'path':state['evaluation'],'sha256':state['evaluation_sha256']});report=read(report_path)
-        if report['status']!='provisional_pass' or report['source_candidate_id']!=state['candidate']:raise ValueError('recheck requires original formal correctness for this source')
-        work=folder/'additional-recheck'/profile;work.mkdir(parents=True,exist_ok=True)
+        from runner.device import assigned_pci_bus_id
+        if (report['status'] not in ('provisional_pass', 'numeric_fail')
+                or report['source_candidate_id'] != state['candidate']
+                or report['source_manifest_sha256'] != state['manifest_sha256']
+                or report['plan'] != state['plan']
+                or report.get('device', {}).get('pci_bus_id') != assigned_pci_bus_id()):
+            raise ValueError('recheck requires the original numerical evaluation, source, plan and physical card')
+        work=folder/'additional-recheck'/profile/'direct-source';work.mkdir(parents=True,exist_ok=True)
+        if state.get('status') in ('rechecking','validation_unknown') and (work/'prior-state.json').is_file():
+            work=work/report_run_id()
+            work.mkdir()
         if not (work/'prior-state.json').exists():save(work/'prior-state.json',state)
         state['validation_profile']=profile;validation_profile(state)
+        state['requires_direct_source']=True
+        state.pop('delivery_receipt',None)
         state.update(status='rechecking',deliverable=False,correctness_deliverable=False,independent_generated_deliverable=False);save(path,state)
         candidate=CandidateStore().load(state['candidate'])
         try:evidence,data=ensure(work,state,get_task_adapter(state['task']),candidate,report_path,report)
         except Exception as error:
             state.update(status='validation_unknown',error=type(error).__name__+': '+str(error));save(path,state);raise
-        state.update(independent_validation=evidence,validation_pci=data['pci'],stage='completed',status='provisional_pass' if data['passed'] else ('counterexample_fail' if not data['visible_passed'] else 'heldout_fail'))
+        if not data['visible_passed']:
+            status = 'counterexample_fail'
+        elif report['status'] == 'numeric_fail':
+            status = 'numeric_fail'
+        else:
+            status = 'provisional_pass' if data['passed'] else 'heldout_fail'
+        state.update(independent_validation=evidence, validation_pci=data['pci'], stage='completed', status=status)
         state.setdefault('rechecks',{})[profile]={'validation':evidence,'previous_state':{'path':str(work/'prior-state.json'),'sha256':digest(work/'prior-state.json')},'new_model_calls':0}
         for key in ('delivery_receipt','error','failure_kind'):state.pop(key,None)
         state.update(deliverable=False,correctness_deliverable=False,independent_generated_deliverable=False)
-        if data['passed']:qualify(state,folder)
+        if status == 'provisional_pass':qualify(state,folder)
         save(path,state);return state
 
 
 def deliver(run_id):
     """Export a verified independent model source without requiring a timing run."""
-    from agent.generation_evidence import require_delivery,qualify
+    from agent.generation_evidence import require_delivery,qualify,validation_profile
     folder=RUNS/report_run_id(run_id)
+    with device_slot(folder/".generation.lock"):
+        prior=read(folder/"generation.json")
+        if prior.get("origin")!="model" or prior["status"]!="provisional_pass":
+            raise ValueError("delivery requires a correct independent model run")
+        upgrade = not prior.get("requires_direct_source")
+    if upgrade:
+        recheck(run_id,profile=validation_profile(prior))
     with device_slot(folder/".generation.lock"):
         state=read(folder/"generation.json")
         if state['status']!='provisional_pass':raise ValueError('delivery requires all correctness checks passed')
+        from agent.generation_verified import require_on_handoff
+        require_on_handoff(folder, state)
         require_delivery(state,independent=True)
         qualify(state,folder);save(folder/"generation.json",state)
         return state['delivery_receipt']
@@ -452,7 +517,7 @@ def run_bounded(task, *, budget=3, config_path=None, run_id=None, replay=None):
     if type(budget) is not int or not 1<=budget<=3:raise ValueError('total generation budget must be 1..3')
     prepared=prepare(task,run_id=run_id,config_path=config_path,replay=replay)
     repairable={'model_invalid','compile_fail','numeric_fail','failed','preflight_failed','counterexample_fail'}
-    terminal={'provisional_pass','model_result_unknown','planning_failed','heldout_fail','validation_unknown','rechecking'}
+    terminal={'report_pending','provisional_pass','model_result_unknown','planning_failed','heldout_fail','validation_unknown','rechecking'}
     def invoke(action):
         try:return action()
         except Exception:
@@ -488,8 +553,28 @@ def main():
     commands.add_parser("repair").add_argument("run_id")
     commands.add_parser("complete-evaluation").add_argument("run_id")
     commands.add_parser("deliver").add_argument("run_id")
-    recheck_command=commands.add_parser("recheck");recheck_command.add_argument("run_id");recheck_command.add_argument("--profile",default="contract_boundaries_v2",choices=("contract_boundaries_v2",))
+    recheck_command=commands.add_parser("recheck");recheck_command.add_argument("run_id");recheck_command.add_argument("--profile",choices=PROFILES[1:])
+    commands.add_parser("verify-source", help="run the delivered callable on its validated device").add_argument("run_id")
+    commands.add_parser("verify-shapes", help="check original source on frozen engineering shapes").add_argument("run_id")
+    verified = commands.add_parser("verified-run", help="admit a prepared vLLM trial and verify engineering shapes")
+    verified.add_argument("run_id")
+    verified.add_argument("--budget", type=int, choices=(1, 2, 3), default=3)
     args = parser.parse_args()
+    if args.command == "verified-run":
+        from agent.generation_verified import run as verified_run
+        result = verified_run(args.run_id, args.budget)
+        print(json.dumps(result))
+        return 0 if result["status"] == "verified" else (75 if result["status"] == "deferred" else 2)
+    if args.command == "verify-shapes":
+        from agent.source_shape_check import verify
+        path, result = verify(args.run_id)
+        print(json.dumps({"report":str(path), "status":result["status"], "error":result.get("error")}))
+        return 0 if result["passed"] else 2
+    if args.command == "verify-source":
+        from agent.generation_abi_validation import verify_source
+        result = verify_source(args.run_id)
+        print(json.dumps(result, indent=2))
+        return 0 if result["passed"] else 2
     if args.command == "recheck":
         result=recheck(args.run_id,profile=args.profile);print(json.dumps(result,ensure_ascii=False,indent=2));return 0 if result["status"]=="provisional_pass" else 2
     if args.command == "deliver":
@@ -497,7 +582,9 @@ def main():
     if args.command == "complete-evaluation":
         print(json.dumps(complete_evaluation(args.run_id),indent=2));return 0
     if args.command == "show":
-        result = read(RUNS / report_run_id(args.run_id) / "generation.json")
+        from agent.generation_verified import status_view
+        folder = RUNS / report_run_id(args.run_id)
+        result = status_view(folder, read(folder / "generation.json"))
     elif args.command == "repair":
         result = repair(args.run_id)
     elif args.command == "run":

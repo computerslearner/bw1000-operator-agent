@@ -1,0 +1,19 @@
+--- a/reduce_sum_fp32.py
++++ b/reduce_sum_fp32.py
+@@ -13,12 +13,12 @@
+     @T.prim_func
+     def main(X: T.Tensor((m,n), "float32"), Y: T.Tensor((m,1), "float32")):
+         with T.Kernel(m, threads=threads) as row:
+-            partial = T.alloc_fragment((block,), "float32")
++            partial = T.alloc_fragment((2*block,), "float32")
+             total = T.alloc_fragment((1,), "float32")
+             T.clear(partial)
+-            for tile in T.serial(T.ceildiv(n,block)):
+-                for lane in T.Parallel(block):
+-                    column = tile*block+lane
++            for tile in T.serial(T.ceildiv(n,2*block)):
++                for lane in T.Parallel(2*block):
++                    column = tile*(2*block)+lane
+                     if column < n:
+                         partial[lane] += X[row,column]
+             T.reduce_sum(partial,total,dim=0)

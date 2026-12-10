@@ -41,7 +41,7 @@ def run_command(argv, log_path, *, timeout_seconds, output_limit_bytes, env=None
         try:
             with open(log_path, "wb") as log:
                 while True:
-                    chunk = process.stdout.read(4096)
+                    chunk = process.stdout.read1(4096)
                     if not chunk:
                         break
                     kept = chunk[:max(0, output_limit_bytes - written)]

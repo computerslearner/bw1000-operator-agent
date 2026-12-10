@@ -1,0 +1,113 @@
+{
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:9e:00.0",
+    "assigned_pci_bus_id": "0000:9e:00.0",
+    "name": "BW1000_H"
+  },
+  "git_head": "84564aa468c4e62392db61eb165379024c16f000",
+  "timestamp": 1796033474.4723535,
+  "historical_report": "reports/evaluations/20261126_132739_531727_b123cb/report.json",
+  "historical_sha256": "458a89d2cad0b4e059fdb252a45c274e6bec964318cbe8793d2cb26563bc0876",
+  "historical_pci": "0000:2b:00.0",
+  "source": "kernels/hcu/add_relu_fp32.py",
+  "source_hash": "3b0e461b2819c927d98351764b297e5fde30e0ac89f336af7d5bab2d91595f2c",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "scope": "B04 A04 correctness only",
+  "tolerance": {
+    "version": "OP01-F32-v1-starting-v1",
+    "state": "provisional",
+    "atol": 1e-06,
+    "rtol": 1e-06,
+    "basis": "weekly-v2.0 section 6.2 starting diagnostic thresholds",
+    "calibration_status": "pending_joint_registration",
+    "joint_confirmation": null,
+    "formal_performance_eligible": false
+  },
+  "cases": [
+    {
+      "shape_id": "A04",
+      "N": 1003,
+      "seed": 2026,
+      "pattern": "uniform",
+      "case_id": "A04-uniform-s2026",
+      "status": "provisional_pass",
+      "max_abs_error": 0.0,
+      "bad_element_count": 0,
+      "worst_index": 0,
+      "worst_position": [
+        0
+      ],
+      "reference_at_worst": 0.0,
+      "candidate_at_worst": 0.0,
+      "tail": {
+        "index": 1002,
+        "a": 0.15390288829803467,
+        "b": 0.4377788305282593,
+        "torch": 0.591681718826294,
+        "candidate": 0.591681718826294
+      },
+      "input_sha256": "be59c44aa8aac013bb285357e779b63a6b2fab0531efb055df49e482b4458224",
+      "file_sha256": "519876dd8e7906af3f376e7b6001078d9b05666709205ec9426ea4c3c978e3cc"
+    },
+    {
+      "shape_id": "A04",
+      "N": 1003,
+      "seed": 2027,
+      "pattern": "uniform",
+      "case_id": "A04-uniform-s2027",
+      "status": "provisional_pass",
+      "max_abs_error": 0.0,
+      "bad_element_count": 0,
+      "worst_index": 0,
+      "worst_position": [
+        0
+      ],
+      "reference_at_worst": 0.0,
+      "candidate_at_worst": 0.0,
+      "tail": {
+        "index": 1002,
+        "a": -0.19794762134552002,
+        "b": 0.6445618867874146,
+        "torch": 0.44661426544189453,
+        "candidate": 0.44661426544189453
+      },
+      "input_sha256": "a307a2993350318cb5bcad5d424d21eabb35a93711143bab0deef2f39a04118a",
+      "file_sha256": "efd6de2b4b4abb1cc04e832bb09bed0ad94fa1516ae67cc1c55f6b14088edaa3"
+    },
+    {
+      "shape_id": "A04",
+      "N": 1003,
+      "seed": null,
+      "pattern": "sign_combo",
+      "case_id": "A04-sign-combo",
+      "status": "provisional_pass",
+      "max_abs_error": 0.0,
+      "bad_element_count": 0,
+      "worst_index": 0,
+      "worst_position": [
+        0
+      ],
+      "reference_at_worst": 0.0,
+      "candidate_at_worst": 0.0,
+      "tail": {
+        "index": 1002,
+        "a": 2.0,
+        "b": -1.0,
+        "torch": 1.0,
+        "candidate": 1.0
+      },
+      "input_sha256": "bd7931790f6b099525a9f9b1b1eb6c477e0ef3e6b8c023b8eb4ed72a00d0d0bd",
+      "file_sha256": "0a34e009ca84c2943d9cd684f72e29bafd0f24c353856f25aaa690646ac766e1"
+    }
+  ],
+  "preflight": "First attempt stopped at single-device verification after unmasked HIP enumeration in the same process. No kernel executed. Retry enumerated in a separate process.",
+  "hip_sha256": "093969afe051cd7b475cdcada357bd92067222fc751ab17e1220f285aae20c93",
+  "historical_hip_sha256": "093969afe051cd7b475cdcada357bd92067222fc751ab17e1220f285aae20c93",
+  "reference_sha256": "710782dcb213ac6f8fbbfce59a13ca70cc04c2e62755081fbeefb39bac1d33a4",
+  "passed": true,
+  "timing": "not_run"
+}

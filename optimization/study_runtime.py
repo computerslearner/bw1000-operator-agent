@@ -1,9 +1,11 @@
 """Cooperative admission and progress for a single study directory."""
 import json
+import hashlib
 import math
 import time
 import urllib.error
 import urllib.request
+import urllib.parse
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -64,20 +66,28 @@ def status(folder):
     return view
 
 
-def idle_metrics(text):
+def request_counts(text):
     totals = {}
     for line in text.splitlines():
-        key = line.partition("{")[0]
+        fields = line.split()
+        if len(fields) < 2:
+            continue
+        key = fields[0].partition("{")[0]
         if key in ("vllm:num_requests_running", "vllm:num_requests_waiting"):
-            value = float(line.rsplit(None, 1)[1])
-            if not math.isfinite(value) or value < 0:
-                return False
-            totals[key] = totals.get(key, 0) + value
-    return len(totals) == 2 and sum(totals.values()) == 0
+            value = float(fields[-1])
+            if not math.isfinite(value) or value < 0 or not value.is_integer():
+                return None
+            totals[key] = totals.get(key, 0) + int(value)
+    return totals if len(totals) == 2 else None
+
+
+def idle_metrics(text):
+    totals = request_counts(text)
+    return totals is not None and sum(totals.values()) == 0
 
 
 @contextmanager
-def model_slot(folder, spec, deadline, operation, **fields):
+def model_slot(folder, spec, deadline, operation, *, admission_policy="idle_only", **fields):
     def left():
         checkpoint(folder)
         seconds = deadline - time.monotonic()
@@ -86,7 +96,15 @@ def model_slot(folder, spec, deadline, operation, **fields):
         return seconds
 
     progress(folder, operation, "waiting_for_model", **fields)
+    if admission_policy not in ("idle_only", "one_request_when_no_waiters"):
+        raise ValueError("unknown shared model admission policy")
     lock = folder / ".model-admission.lock"
+    if admission_policy == "one_request_when_no_waiters":
+        from runner.contract import ROOT
+        url = urllib.parse.urlsplit(spec["model"]["base_url"])
+        endpoint = urllib.parse.urlunsplit((url.scheme, url.netloc, "", "", ""))
+        key = hashlib.sha256(endpoint.encode()).hexdigest()
+        lock = ROOT / "results/source_generation/.admission" / (key + ".lock")
     while True:
         guard = device_slot(lock, wait_seconds=min(2, left()))
         try:
@@ -101,13 +119,19 @@ def model_slot(folder, spec, deadline, operation, **fields):
             timeout = min(5, left())
             try:
                 with urllib.request.urlopen(url, timeout=timeout) as response:
-                    if idle_metrics(response.read().decode()):
-                        break
+                    counts = request_counts(response.read().decode())
+                    if counts is not None and counts["vllm:num_requests_waiting"] == 0:
+                        if admission_policy == "one_request_when_no_waiters" or sum(counts.values()) == 0:
+                            break
             except (OSError, ValueError):
                 pass
             time.sleep(min(2, left()))
         left()
-        progress(folder, operation, "model_admitted", **fields)
+        progress(folder, operation, "model_admitted", **{**fields, "admission_policy": admission_policy, "request_counts": counts})
+        if fields.get("campaign"):
+            directory = Path(fields["campaign"]).parent / "model-admission"
+            directory.mkdir(exist_ok=True)
+            save(directory / (str(time.time_ns()) + ".json"), {"policy": admission_policy, "counts": counts, "time": time.time()})
         yield
     finally:
         guard.__exit__(None, None, None)

@@ -1,0 +1,208 @@
+{
+  "decision": "tie",
+  "calibration": {
+    "stable": true,
+    "max_relative_iqr": 0.02671015743336575,
+    "noise": 0.002520193023453965,
+    "min_gain": 0.03
+  },
+  "windows": [
+    {
+      "stage": "screen",
+      "ratio": 1.0173572103057154,
+      "class": "tie",
+      "stats": {
+        "reference": {
+          "median_us": 10.903179999999999,
+          "relative_iqr": 0.029256602202293227
+        },
+        "candidate": {
+          "median_us": 10.71716,
+          "relative_iqr": 0.03225667994132781
+        },
+        "speedup": 1.0173572103057154
+      }
+    },
+    {
+      "stage": "confirm-1",
+      "ratio": 0.9915817312729652,
+      "class": "tie",
+      "stats": {
+        "reference": {
+          "median_us": 10.977960000000001,
+          "relative_iqr": 0.035524815175132805
+        },
+        "candidate": {
+          "median_us": 11.071159999999999,
+          "relative_iqr": 0.02590514453769971
+        },
+        "speedup": 0.9915817312729652
+      }
+    },
+    {
+      "stage": "confirm-2",
+      "ratio": 0.9753813881837946,
+      "class": "tie",
+      "stats": {
+        "reference": {
+          "median_us": 10.71316,
+          "relative_iqr": 0.0436920572454813
+        },
+        "candidate": {
+          "median_us": 10.98356,
+          "relative_iqr": 0.046376584641045354
+        },
+        "speedup": 0.9753813881837946
+      }
+    }
+  ],
+  "profiles": {
+    "parent": {
+      "shape": [
+        128,
+        1024
+      ],
+      "source_hash": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7",
+      "input_sha256": "6b2f1c771aa96028183eebc23ed551371299803ae3762546c9ad57995fbe76c9",
+      "profiled_calls": 20,
+      "observed_launch_sequence": [
+        {
+          "position": 0,
+          "kernel": "main_kernel",
+          "launches": 20,
+          "timing": {
+            "samples_us": [
+              3.04,
+              2.56,
+              2.56,
+              2.72,
+              2.72,
+              2.56,
+              2.56,
+              2.56,
+              2.56,
+              2.56,
+              2.56,
+              2.72,
+              2.56,
+              2.56,
+              2.56,
+              2.56,
+              2.72,
+              2.56,
+              2.56,
+              2.56
+            ],
+            "median_us": 2.56,
+            "p90_us": 2.72
+          }
+        }
+      ],
+      "launch_configurations": [
+        {
+          "kernel": "main_kernel",
+          "grid_blocks": [
+            128,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 128,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 512,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "trace_sha256": "551dff1c9eeee608e3bcb3b8f26593f3ceae903324d022d7482ea046adac500a"
+    },
+    "candidate": {
+      "shape": [
+        128,
+        1024
+      ],
+      "source_hash": "236220a54386557d70b6cf66500d0c8aa1f8ffd73aa7872b8c2152639f3b071a",
+      "input_sha256": "6b2f1c771aa96028183eebc23ed551371299803ae3762546c9ad57995fbe76c9",
+      "profiled_calls": 20,
+      "observed_launch_sequence": [
+        {
+          "position": 0,
+          "kernel": "main_kernel",
+          "launches": 20,
+          "timing": {
+            "samples_us": [
+              3.04,
+              2.4,
+              2.4,
+              2.56,
+              2.4,
+              2.4,
+              2.4,
+              2.72,
+              2.56,
+              2.56,
+              2.4,
+              2.4,
+              2.4,
+              2.56,
+              2.56,
+              2.4,
+              2.4,
+              2.56,
+              2.56,
+              2.4
+            ],
+            "median_us": 2.4,
+            "p90_us": 2.56
+          }
+        }
+      ],
+      "launch_configurations": [
+        {
+          "kernel": "main_kernel",
+          "grid_blocks": [
+            128,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 128,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 512,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "trace_sha256": "51fa476b713394ad231651bc7f35d77fd114d2bb9bce0dc7609f823f7bee7c87"
+    }
+  },
+  "registered_change": "157b9bad1380a7119dc8580cfed3181599e237ee4797c0093244e7b648eb9b11",
+  "hypothesis": "R04 [128,1024] has 128 rows and four baseline tiles per row. Changing tile 256 to 128 doubles that to eight. Test whether complete calls remain inside the shape's A/A band or regress in all three windows.",
+  "new_candidates": 0,
+  "model_calls": 0,
+  "version": "1.0.0",
+  "shape_id": "R04",
+  "pci": "0000:9e:00.0"
+}

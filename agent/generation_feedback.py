@@ -2,6 +2,42 @@
 import json,re
 from pathlib import Path
 
+def compiler_messages(path):
+    """Keep compiler messages; the export worker also emits its binary package on stdout."""
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        return "".join(line for line in stream if not line.startswith("HCU_DEVICE_PACKAGE="))
+
+
+def compiler_excerpt(text):
+    lines = text.splitlines()
+    errors = [i for i, line in enumerate(lines)
+              if any(x in line for x in ("Error:", "error:", "Assertion", "Immutable variable"))]
+    if errors:
+        indices = sorted({j for i in errors[-4:] for j in range(max(0, i-3), min(len(lines), i+3))})
+        return "\n".join(lines[i] for i in indices)[-3000:]
+    warnings = [line.split("Warning:", 1)[1].strip() for line in lines if "Warning:" in line]
+    if warnings:
+        return "\n".join(dict.fromkeys(warnings))[:1800]
+    return "\n".join(lines[-15:])[-1800:]
+
+
+def timeout_shapes(path, text):
+    from optimization.compile_progress import summarize
+    process_file = path.with_name("process.json")
+    request_file = path.with_name("request.json")
+    if not (process_file.is_file() and request_file.is_file()):
+        return None
+    process = json.loads(process_file.read_bytes())
+    if process.get("status") != "timed_out" or process.get("output_truncated"):
+        return None
+    cases = json.loads(request_file.read_bytes())["cases"]
+    progress = summarize(text, [row["key"] for row in cases])
+    if progress is not None:
+        progress["worker_seconds"] = process["seconds"]
+        progress["scope"] = "Cumulative export worker deadline. Inspect the source branch selected by the active shape. Completed times include build and launch graph export."
+    return progress
+
+
 def classify(stage,raw,error):
  choices=raw.get('choices') if isinstance(raw,dict) else None
  if isinstance(choices,list) and choices and choices[0].get('finish_reason')=='length':return 'truncation'
@@ -31,36 +67,73 @@ def add_feedback(feedback,state,previous):
  'response_format':'Return only one complete Python module. No prose, JSON, continuation or omitted functions.'}
  feedback['instruction']=messages[kind]+' End the module with # END_GENERATED_MODULE.'
  # Prefer causal lines and adjoining source location; bounded context avoids resending entire compiler logs.
- diagnostics=[]
- for log in sorted(previous.glob('evaluation-*/compile/process.log')):
-  lines=log.read_text(errors='replace').splitlines();indices=[i for i,s in enumerate(lines) if any(k in s for k in ('Error:','error:','Assertion','Immutable variable'))]
-  excerpts=[]
-  for i in indices[-4:]:excerpts.extend(lines[max(0,i-3):min(len(lines),i+3)])
-  diagnostics.append('\n'.join(excerpts)[-3000:] or '\n'.join(lines[-15:])[-1800:])
+ paths=sorted(previous.glob('evaluation-*/compile/process.log'))
+ logs=[compiler_messages(log) for log in paths]
+ for path, text in zip(paths, logs):
+  progress = timeout_shapes(path, text)
+  if progress is not None:
+   feedback["compile_timeout"] = progress
+ diagnostics=[excerpt for text in logs if (excerpt:=compiler_excerpt(text))]
  feedback['compiler_diagnostics']=diagnostics
  config_path=state.get('config',{}).get('path')
  targeted=None
  if config_path:
   model=json.loads(Path(config_path).read_bytes())['model']
+  if (model.get("generation_transport") == "projection_source_sections_v1"
+      and not feedback.get("prior_files") and choices[0].get("finish_reason") == "stop"):
+   from agent.projection_source_sections import decode
+   try:
+    source, _ = decode(text)
+   except (SyntaxError, ValueError):
+    pass
+   else:
+    feedback["prior_files"] = {"generated.py": source}
   targeted=model.get('generation_feedback')
-  if targeted=='source_v2':
+  if targeted in ('source_v2','ownership_v1'):
    from agent.generation_source_diagnostics import rejected_module_feedback
    rejected_module_feedback(feedback,state,raw,model)
- if targeted in ('targeted_v1','source_v2'):
+ if targeted in ('targeted_v1','source_v2','ownership_v1','device_overload_v1'):
   feedback['targeted_api_hints']=api_hints(feedback.get('prior_files',{}),'\n'.join(diagnostics)+'\n'+str(state.get('error','')))
   feedback['numeric_diagnostic_note']='first_violation is first actual tolerance failure; worst_position is maximum absolute error and may pass tolerance. Candidate intermediate values are unknown unless explicitly observed.'
- if targeted=='source_v2' and (previous/'normalized.json').is_file():
+ if targeted in ('targeted_v1','source_v2','ownership_v1','device_overload_v1') and (previous/'normalized.json').is_file():
   from agent.generation_source_diagnostics import compiler_feedback
   sources={v['path']:v['content'] for v in json.loads((previous/'normalized.json').read_bytes())['files']}
   if sources==feedback.get('prior_files'):
-   for log in sorted(previous.glob('evaluation-*/compile/process.log')):
-    report=compiler_feedback(sources,log.read_text(errors='replace'))
+   for raw_log in logs:
+    if targeted=='ownership_v1' and state.get('evaluation'):
+     from agent.generation_parallel_writes import parallel_write_feedback
+     evidence=parallel_write_feedback(sources,raw_log,feedback.get('failures',[]))
+     if evidence:
+      feedback['parallel_write_feedback']=evidence
+    if targeted == 'targeted_v1' and 'Unsupported argument type for to_buffer_region' not in raw_log:
+     continue
+    report=compiler_feedback(sources,raw_log)
+    if targeted in ('targeted_v1','device_overload_v1'):
+     copy_literal = any(m['kind']=='literal_copy_source' for m in report['matches'])
+     half_max = targeted == 'device_overload_v1' and half_max_overload(report)
+     if not (copy_literal or half_max):
+      continue
+     if half_max:
+      report['precision_hint'] = (
+          'The generated HIP call selected max with two __half operands and Clang reported an ambiguous overload. '
+          'Check the operand types at this call. If widening the comparison, preserve every contract rounding '
+          'before the comparison and convert the output to its required dtype. Validate tails and finite boundary inputs.'
+      )
     if report['compiler_error']:
      feedback['source_compiler_feedback']=report
      if report['matches'] and report['matches'][0]['kind']=='indexed_scalar_write':
       feedback['targeted_api_hints']=[h for h in feedback['targeted_api_hints'] if h['kind']!='reduction_buffer']
      break
  return feedback
+
+def half_max_overload(report):
+    error = report.get('device_compiler_error', {})
+    site = report.get('device_instantiation_site', {})
+    return (error.get('file') == '__clang_hip_cmath.h'
+            and "call to '__test' is ambiguous" in error.get('message', '')
+            and re.search(r"function template 'max' \[with __T1 = __half, __T2 = __half\]",
+                          site.get('message', '')) is not None)
+
 
 def api_hints(files,error):
     """Locate applicable failing API calls without supplying an operator implementation."""

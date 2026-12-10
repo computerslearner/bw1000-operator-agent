@@ -1,0 +1,59 @@
+--- operators.hip (row kernel)
++++ wave.hip (row kernel)
+@@ -3,24 +3,29 @@
+ #include <cmath>
+ 
+ constexpr int T = 128;
+-template<bool Max> __device__ float reduce(float v, float *work) {
+-    const int lane = threadIdx.x;
+-    work[lane] = v;
++template<bool Max> __device__ float reduce_wave(float value, float* partial) {
++    constexpr int wave = 64;
++    static_assert(T == 2 * wave);
++    const int tid = threadIdx.x;
++    // Same six shuffle steps as SharedReduceWarp::run in the HCU template.
++    #pragma unroll
++    for (int offset = wave / 2; offset > 0; offset >>= 1) {
++        float other = __shfl_down(value, offset, wave);
++        value = Max ? fmaxf(value, other) : value + other;
++    }
++    if (tid % wave == 0) partial[tid / wave] = value;
+     __syncthreads();
+-    for (int d=T/2; d; d/=2) {
+-        if (lane<d) work[lane] = Max ? fmaxf(work[lane],work[lane+d]) : work[lane]+work[lane+d];
+-        __syncthreads();
+-    }
+-    float result=work[0];
++    float result = Max ? fmaxf(partial[0], partial[1]) : partial[0] + partial[1];
++    // Both waves must finish reading before the next reduction reuses these slots.
+     __syncthreads();
+     return result;
+ }
+ 
+ template<int Op, bool Cache, int Tiles>
+-__global__ void rowwise(const float *x,const float *weight,const half *hx,const half *hr,const half *hg,
++__global__ void rowwise_wave(const float *x,const float *weight,const half *hx,const half *hr,const half *hg,
+                          float *y,half *hy,int n) {
+     int start=blockIdx.x*n, lane=threadIdx.x;
+-    __shared__ float workspace[T];
++    __shared__ float workspace[2];
+     float local[Cache ? Tiles : 1];
+     float v = Op==3 ? -INFINITY : 0.f;
+     const volatile float *rx=x;
+@@ -33,14 +38,14 @@
+         if constexpr(Op==3) v=fmaxf(v,val);
+         else v+=val*val;
+     }
+-    float statistic=reduce<Op==3>(v,workspace);
++    float statistic=reduce_wave<Op==3>(v,workspace);
+     if constexpr(Op==3) {
+         float s=0;
+         for(int j=lane;j<n;j+=T) {
+             float e=expf(rx[start+j]-statistic);s+=e;
+             if constexpr(Cache) local[j/T]=e;
+         }
+-        float denom=reduce<false>(s,workspace);
++        float denom=reduce_wave<false>(s,workspace);
+         for(int j=lane;j<n;j+=T) y[start+j]=(Cache?local[j/T]:expf(rx[start+j]-statistic))/denom;
+     } else {
+         float scale=rsqrtf(statistic/n+1e-5f);

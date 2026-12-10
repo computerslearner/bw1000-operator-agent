@@ -1,0 +1,2309 @@
+{
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:9e:00.0",
+    "assigned_pci_bus_id": "0000:9e:00.0",
+    "name": "BW1000_H"
+  },
+  "input_hash": "0eed379506f79961fde05e7a5fd9bb9e194a8eecb9da4637fb849c314f6722ce",
+  "input_case": "A08-uniform-s2026",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "source_hash": "3b0e461b2819c927d98351764b297e5fde30e0ac89f336af7d5bab2d91595f2c",
+  "generated_hash": "60ca11f7f159c45203668df7270ddfe3914fe8539778b97e3747d9fc9b531ce5",
+  "correctness": {
+    "status": "provisional_pass",
+    "max_abs_error": 0.0,
+    "bad_element_count": 0,
+    "worst_index": 0,
+    "worst_position": [
+      0
+    ],
+    "reference_at_worst": 0.0,
+    "candidate_at_worst": 0.0
+  },
+  "pid": 612608,
+  "git": "9d8678b5b229c0e99623447a2da427e3a33f4130",
+  "time_unix": 1796044802.7468104,
+  "worker_sha256": "f3f364938c0d018ac99982bedb79045401480e90e26d69953e0630798244b05c",
+  "timing": {
+    "timing_protocol_id": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+    "primary_metric": "wall_group_mean_us",
+    "scheduling_seed": 17,
+    "warmup_per_implementation_per_phase_per_round": 20,
+    "event_speedup": 0.8465909327678371,
+    "wall_speedup": 1.2631946474814133,
+    "rounds": [
+      {
+        "round_id": 0,
+        "event_single_us": {
+          "reference": {
+            "samples_us": [
+              23.840000852942467,
+              24.159999564290047,
+              23.840000852942467,
+              23.840000852942467,
+              23.840000852942467,
+              24.000000208616257,
+              23.679999634623528,
+              23.840000852942467,
+              23.840000852942467,
+              24.000000208616257,
+              24.000000208616257,
+              23.840000852942467,
+              23.840000852942467,
+              24.159999564290047,
+              23.840000852942467,
+              24.000000208616257,
+              23.840000852942467,
+              23.840000852942467,
+              24.320000782608986,
+              23.679999634623528,
+              24.000000208616257,
+              23.679999634623528,
+              24.159999564290047,
+              24.159999564290047,
+              23.840000852942467,
+              23.679999634623528,
+              24.000000208616257,
+              23.840000852942467,
+              24.000000208616257,
+              23.679999634623528,
+              24.000000208616257,
+              24.000000208616257,
+              23.840000852942467,
+              23.840000852942467,
+              23.840000852942467,
+              23.840000852942467,
+              23.840000852942467,
+              24.159999564290047,
+              24.159999564290047,
+              24.000000208616257,
+              24.000000208616257,
+              23.679999634623528,
+              23.840000852942467,
+              23.840000852942467,
+              24.000000208616257,
+              24.000000208616257,
+              23.840000852942467,
+              23.840000852942467,
+              24.000000208616257,
+              24.000000208616257
+            ],
+            "median_us": 23.840000852942467,
+            "p90_us": 24.159999564290047
+          },
+          "candidate": {
+            "samples_us": [
+              28.960000723600388,
+              30.079999938607216,
+              29.440000653266907,
+              28.64000014960766,
+              28.16000021994114,
+              28.79999950528145,
+              27.2000003606081,
+              28.48000079393387,
+              28.48000079393387,
+              28.960000723600388,
+              28.64000014960766,
+              29.440000653266907,
+              28.960000723600388,
+              28.64000014960766,
+              28.16000021994114,
+              28.64000014960766,
+              28.31999957561493,
+              27.83999964594841,
+              28.960000723600388,
+              28.64000014960766,
+              28.64000014960766,
+              27.83999964594841,
+              28.31999957561493,
+              29.600000008940697,
+              28.79899926483631,
+              27.83999964594841,
+              28.64000014960766,
+              28.48000079393387,
+              28.16000021994114,
+              28.00000086426735,
+              27.51999907195568,
+              28.960000723600388,
+              28.00000086426735,
+              27.2000003606081,
+              29.279999434947968,
+              26.87999978661537,
+              28.79999950528145,
+              28.960000723600388,
+              27.51999907195568,
+              29.440000653266907,
+              27.03999914228916,
+              28.00000086426735,
+              28.79999950528145,
+              27.838999405503273,
+              28.16000021994114,
+              26.559999212622643,
+              29.279999434947968,
+              27.83999964594841,
+              32.80000016093254,
+              27.68000029027462
+            ],
+            "median_us": 28.560000471770763,
+            "p90_us": 29.440000653266907
+          }
+        },
+        "wall_group_mean_us": {
+          "reference": {
+            "samples_us": [
+              19.45318,
+              19.35278,
+              19.37458,
+              19.3316,
+              19.32518
+            ],
+            "median_us": 19.35278,
+            "p90_us": 19.45318
+          },
+          "candidate": {
+            "samples_us": [
+              15.25366,
+              15.396659999999999,
+              15.35868,
+              15.32288,
+              15.34666
+            ],
+            "median_us": 15.34666,
+            "p90_us": 15.396659999999999
+          }
+        }
+      },
+      {
+        "round_id": 1,
+        "event_single_us": {
+          "reference": {
+            "samples_us": [
+              24.800000712275505,
+              23.840000852942467,
+              23.679999634623528,
+              23.679999634623528,
+              23.840000852942467,
+              23.840000852942467,
+              24.000000208616257,
+              24.000000208616257,
+              23.67899939417839,
+              24.159999564290047,
+              24.159999564290047,
+              23.679999634623528,
+              23.840000852942467,
+              23.679999634623528,
+              24.000000208616257,
+              24.000000208616257,
+              23.679999634623528,
+              23.679999634623528,
+              24.000000208616257,
+              23.679999634623528,
+              23.840000852942467,
+              23.840000852942467,
+              23.679999634623528,
+              24.000000208616257,
+              23.840000852942467,
+              23.840000852942467,
+              24.159999564290047,
+              24.000000208616257,
+              23.840000852942467,
+              24.320000782608986,
+              23.520000278949738,
+              23.679999634623528,
+              24.000000208616257,
+              24.000000208616257,
+              24.000000208616257,
+              23.840000852942467,
+              24.000000208616257,
+              24.000000208616257,
+              23.679999634623528,
+              23.840000852942467,
+              24.159999564290047,
+              24.000000208616257,
+              23.840000852942467,
+              23.679999634623528,
+              24.000000208616257,
+              24.000000208616257,
+              24.000000208616257,
+              23.840000852942467,
+              23.679999634623528,
+              23.840000852942467
+            ],
+            "median_us": 23.840000852942467,
+            "p90_us": 24.159999564290047
+          },
+          "candidate": {
+            "samples_us": [
+              24.320000782608986,
+              29.120000079274178,
+              27.2000003606081,
+              28.64000014960766,
+              28.16000021994114,
+              27.2000003606081,
+              28.16000021994114,
+              29.759999364614487,
+              26.87999978661537,
+              28.16000021994114,
+              28.79999950528145,
+              28.00000086426735,
+              26.559999212622643,
+              27.83999964594841,
+              28.79999950528145,
+              28.48000079393387,
+              26.72000043094158,
+              28.31999957561493,
+              26.72000043094158,
+              28.16000021994114,
+              29.440000653266907,
+              28.79999950528145,
+              27.68000029027462,
+              26.72000043094158,
+              27.83999964594841,
+              28.64000014960766,
+              26.72000043094158,
+              28.318999335169792,
+              29.920000582933426,
+              27.83999964594841,
+              28.64000014960766,
+              24.800000712275505,
+              28.48000079393387,
+              27.03999914228916,
+              28.31999957561493,
+              29.440000653266907,
+              27.2000003606081,
+              27.51999907195568,
+              27.83999964594841,
+              28.16000021994114,
+              28.16000021994114,
+              27.2000003606081,
+              28.48000079393387,
+              28.79999950528145,
+              28.31999957561493,
+              29.11899983882904,
+              27.35999971628189,
+              28.31999957561493,
+              27.2000003606081,
+              28.48000079393387
+            ],
+            "median_us": 28.16000021994114,
+            "p90_us": 29.11899983882904
+          }
+        },
+        "wall_group_mean_us": {
+          "reference": {
+            "samples_us": [
+              19.40018,
+              19.51318,
+              19.38618,
+              19.3232,
+              19.35758
+            ],
+            "median_us": 19.38618,
+            "p90_us": 19.51318
+          },
+          "candidate": {
+            "samples_us": [
+              15.29166,
+              15.33086,
+              15.20988,
+              15.393279999999999,
+              15.29346
+            ],
+            "median_us": 15.29346,
+            "p90_us": 15.393279999999999
+          }
+        }
+      },
+      {
+        "round_id": 2,
+        "event_single_us": {
+          "reference": {
+            "samples_us": [
+              25.439999997615814,
+              23.840000852942467,
+              23.840000852942467,
+              24.000000208616257,
+              23.679999634623528,
+              23.840000852942467,
+              23.840000852942467,
+              23.679999634623528,
+              23.679999634623528,
+              24.159999564290047,
+              23.840000852942467,
+              23.679999634623528,
+              23.840000852942467,
+              23.679999634623528,
+              23.840000852942467,
+              23.840000852942467,
+              23.840000852942467,
+              23.679999634623528,
+              23.840000852942467,
+              23.679999634623528,
+              24.159999564290047,
+              23.840000852942467,
+              23.840000852942467,
+              23.840000852942467,
+              23.840000852942467,
+              23.520000278949738,
+              24.000000208616257,
+              23.840000852942467,
+              24.000000208616257,
+              23.840000852942467,
+              24.320000782608986,
+              24.159999564290047,
+              23.679999634623528,
+              23.840000852942467,
+              23.679999634623528,
+              23.840000852942467,
+              23.679999634623528,
+              24.000000208616257,
+              23.840000852942467,
+              24.000000208616257,
+              23.840000852942467,
+              23.840000852942467,
+              23.840000852942467,
+              24.159999564290047,
+              23.840000852942467,
+              24.159999564290047,
+              23.840000852942467,
+              23.679999634623528,
+              23.840000852942467,
+              23.679999634623528
+            ],
+            "median_us": 23.840000852942467,
+            "p90_us": 24.159999564290047
+          },
+          "candidate": {
+            "samples_us": [
+              25.599999353289604,
+              28.48000079393387,
+              27.03999914228916,
+              28.48000079393387,
+              29.600000008940697,
+              28.16000021994114,
+              26.240000501275063,
+              29.759999364614487,
+              26.399999856948853,
+              27.83999964594841,
+              27.03999914228916,
+              27.51999907195568,
+              26.399999856948853,
+              27.83999964594841,
+              27.68000029027462,
+              28.16000021994114,
+              26.72000043094158,
+              27.03999914228916,
+              29.759999364614487,
+              28.31999957561493,
+              28.64000014960766,
+              27.83999964594841,
+              26.87999978661537,
+              28.31999957561493,
+              28.00000086426735,
+              28.64000014960766,
+              27.68000029027462,
+              28.00000086426735,
+              28.16000021994114,
+              28.31999957561493,
+              27.51999907195568,
+              28.48000079393387,
+              28.00000086426735,
+              26.87999978661537,
+              28.79999950528145,
+              28.31999957561493,
+              26.72000043094158,
+              28.64000014960766,
+              28.79999950528145,
+              27.83999964594841,
+              28.16000021994114,
+              27.2000003606081,
+              28.00000086426735,
+              28.79999950528145,
+              27.83999964594841,
+              28.64000014960766,
+              28.00000086426735,
+              28.16000021994114,
+              28.79999950528145,
+              28.16000021994114
+            ],
+            "median_us": 28.00000086426735,
+            "p90_us": 28.79999950528145
+          }
+        },
+        "wall_group_mean_us": {
+          "reference": {
+            "samples_us": [
+              19.41178,
+              19.314980000000002,
+              19.31858,
+              19.28938,
+              19.35578
+            ],
+            "median_us": 19.31858,
+            "p90_us": 19.41178
+          },
+          "candidate": {
+            "samples_us": [
+              15.20548,
+              15.364880000000001,
+              15.32046,
+              15.424280000000001,
+              15.28748
+            ],
+            "median_us": 15.32046,
+            "p90_us": 15.424280000000001
+          }
+        }
+      }
+    ],
+    "schedule": [
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 0,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 1,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 2,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 3,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 4,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 5,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 6,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 7,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 8,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 9,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 10,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 11,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 12,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 13,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 14,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 15,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 16,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 17,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 18,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 19,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 20,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 21,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 22,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 23,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 24,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 25,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 26,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 27,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 28,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 29,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 30,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 31,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 32,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 33,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 34,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 35,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 36,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 37,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 38,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 39,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 40,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 41,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 42,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 43,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 44,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 45,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 46,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 47,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 48,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "event_single_us",
+        "sample_id": 49,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "wall_group_mean_us",
+        "sample_id": 0,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "wall_group_mean_us",
+        "sample_id": 1,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "wall_group_mean_us",
+        "sample_id": 2,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "wall_group_mean_us",
+        "sample_id": 3,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 0,
+        "metric": "wall_group_mean_us",
+        "sample_id": 4,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 0,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 1,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 2,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 3,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 4,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 5,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 6,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 7,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 8,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 9,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 10,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 11,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 12,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 13,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 14,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 15,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 16,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 17,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 18,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 19,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 20,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 21,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 22,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 23,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 24,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 25,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 26,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 27,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 28,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 29,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 30,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 31,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 32,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 33,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 34,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 35,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 36,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 37,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 38,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 39,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 40,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 41,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 42,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 43,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 44,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 45,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 46,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 47,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 48,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "event_single_us",
+        "sample_id": 49,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "wall_group_mean_us",
+        "sample_id": 0,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "wall_group_mean_us",
+        "sample_id": 1,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "wall_group_mean_us",
+        "sample_id": 2,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "wall_group_mean_us",
+        "sample_id": 3,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 1,
+        "metric": "wall_group_mean_us",
+        "sample_id": 4,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 0,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 1,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 2,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 3,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 4,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 5,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 6,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 7,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 8,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 9,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 10,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 11,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 12,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 13,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 14,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 15,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 16,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 17,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 18,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 19,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 20,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 21,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 22,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 23,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 24,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 25,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 26,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 27,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 28,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 29,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 30,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 31,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 32,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 33,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 34,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 35,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 36,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 37,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 38,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 39,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 40,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 41,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 42,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 43,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 44,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 45,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 46,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 47,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 48,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "event_single_us",
+        "sample_id": 49,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "wall_group_mean_us",
+        "sample_id": 0,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "wall_group_mean_us",
+        "sample_id": 1,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "wall_group_mean_us",
+        "sample_id": 2,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "wall_group_mean_us",
+        "sample_id": 3,
+        "order": [
+          "reference",
+          "candidate"
+        ]
+      },
+      {
+        "round_id": 2,
+        "metric": "wall_group_mean_us",
+        "sample_id": 4,
+        "order": [
+          "candidate",
+          "reference"
+        ]
+      }
+    ],
+    "reference": {
+      "event_single_us": {
+        "samples_us": [
+          23.840000852942467,
+          24.159999564290047,
+          23.840000852942467,
+          23.840000852942467,
+          23.840000852942467,
+          24.000000208616257,
+          23.679999634623528,
+          23.840000852942467,
+          23.840000852942467,
+          24.000000208616257,
+          24.000000208616257,
+          23.840000852942467,
+          23.840000852942467,
+          24.159999564290047,
+          23.840000852942467,
+          24.000000208616257,
+          23.840000852942467,
+          23.840000852942467,
+          24.320000782608986,
+          23.679999634623528,
+          24.000000208616257,
+          23.679999634623528,
+          24.159999564290047,
+          24.159999564290047,
+          23.840000852942467,
+          23.679999634623528,
+          24.000000208616257,
+          23.840000852942467,
+          24.000000208616257,
+          23.679999634623528,
+          24.000000208616257,
+          24.000000208616257,
+          23.840000852942467,
+          23.840000852942467,
+          23.840000852942467,
+          23.840000852942467,
+          23.840000852942467,
+          24.159999564290047,
+          24.159999564290047,
+          24.000000208616257,
+          24.000000208616257,
+          23.679999634623528,
+          23.840000852942467,
+          23.840000852942467,
+          24.000000208616257,
+          24.000000208616257,
+          23.840000852942467,
+          23.840000852942467,
+          24.000000208616257,
+          24.000000208616257,
+          24.800000712275505,
+          23.840000852942467,
+          23.679999634623528,
+          23.679999634623528,
+          23.840000852942467,
+          23.840000852942467,
+          24.000000208616257,
+          24.000000208616257,
+          23.67899939417839,
+          24.159999564290047,
+          24.159999564290047,
+          23.679999634623528,
+          23.840000852942467,
+          23.679999634623528,
+          24.000000208616257,
+          24.000000208616257,
+          23.679999634623528,
+          23.679999634623528,
+          24.000000208616257,
+          23.679999634623528,
+          23.840000852942467,
+          23.840000852942467,
+          23.679999634623528,
+          24.000000208616257,
+          23.840000852942467,
+          23.840000852942467,
+          24.159999564290047,
+          24.000000208616257,
+          23.840000852942467,
+          24.320000782608986,
+          23.520000278949738,
+          23.679999634623528,
+          24.000000208616257,
+          24.000000208616257,
+          24.000000208616257,
+          23.840000852942467,
+          24.000000208616257,
+          24.000000208616257,
+          23.679999634623528,
+          23.840000852942467,
+          24.159999564290047,
+          24.000000208616257,
+          23.840000852942467,
+          23.679999634623528,
+          24.000000208616257,
+          24.000000208616257,
+          24.000000208616257,
+          23.840000852942467,
+          23.679999634623528,
+          23.840000852942467,
+          25.439999997615814,
+          23.840000852942467,
+          23.840000852942467,
+          24.000000208616257,
+          23.679999634623528,
+          23.840000852942467,
+          23.840000852942467,
+          23.679999634623528,
+          23.679999634623528,
+          24.159999564290047,
+          23.840000852942467,
+          23.679999634623528,
+          23.840000852942467,
+          23.679999634623528,
+          23.840000852942467,
+          23.840000852942467,
+          23.840000852942467,
+          23.679999634623528,
+          23.840000852942467,
+          23.679999634623528,
+          24.159999564290047,
+          23.840000852942467,
+          23.840000852942467,
+          23.840000852942467,
+          23.840000852942467,
+          23.520000278949738,
+          24.000000208616257,
+          23.840000852942467,
+          24.000000208616257,
+          23.840000852942467,
+          24.320000782608986,
+          24.159999564290047,
+          23.679999634623528,
+          23.840000852942467,
+          23.679999634623528,
+          23.840000852942467,
+          23.679999634623528,
+          24.000000208616257,
+          23.840000852942467,
+          24.000000208616257,
+          23.840000852942467,
+          23.840000852942467,
+          23.840000852942467,
+          24.159999564290047,
+          23.840000852942467,
+          24.159999564290047,
+          23.840000852942467,
+          23.679999634623528,
+          23.840000852942467,
+          23.679999634623528
+        ],
+        "median_us": 23.840000852942467,
+        "p90_us": 24.159999564290047
+      },
+      "wall_group_mean_us": {
+        "samples_us": [
+          19.45318,
+          19.35278,
+          19.37458,
+          19.3316,
+          19.32518,
+          19.40018,
+          19.51318,
+          19.38618,
+          19.3232,
+          19.35758,
+          19.41178,
+          19.314980000000002,
+          19.31858,
+          19.28938,
+          19.35578
+        ],
+        "median_us": 19.35578,
+        "p90_us": 19.45318
+      }
+    },
+    "candidate": {
+      "event_single_us": {
+        "samples_us": [
+          28.960000723600388,
+          30.079999938607216,
+          29.440000653266907,
+          28.64000014960766,
+          28.16000021994114,
+          28.79999950528145,
+          27.2000003606081,
+          28.48000079393387,
+          28.48000079393387,
+          28.960000723600388,
+          28.64000014960766,
+          29.440000653266907,
+          28.960000723600388,
+          28.64000014960766,
+          28.16000021994114,
+          28.64000014960766,
+          28.31999957561493,
+          27.83999964594841,
+          28.960000723600388,
+          28.64000014960766,
+          28.64000014960766,
+          27.83999964594841,
+          28.31999957561493,
+          29.600000008940697,
+          28.79899926483631,
+          27.83999964594841,
+          28.64000014960766,
+          28.48000079393387,
+          28.16000021994114,
+          28.00000086426735,
+          27.51999907195568,
+          28.960000723600388,
+          28.00000086426735,
+          27.2000003606081,
+          29.279999434947968,
+          26.87999978661537,
+          28.79999950528145,
+          28.960000723600388,
+          27.51999907195568,
+          29.440000653266907,
+          27.03999914228916,
+          28.00000086426735,
+          28.79999950528145,
+          27.838999405503273,
+          28.16000021994114,
+          26.559999212622643,
+          29.279999434947968,
+          27.83999964594841,
+          32.80000016093254,
+          27.68000029027462,
+          24.320000782608986,
+          29.120000079274178,
+          27.2000003606081,
+          28.64000014960766,
+          28.16000021994114,
+          27.2000003606081,
+          28.16000021994114,
+          29.759999364614487,
+          26.87999978661537,
+          28.16000021994114,
+          28.79999950528145,
+          28.00000086426735,
+          26.559999212622643,
+          27.83999964594841,
+          28.79999950528145,
+          28.48000079393387,
+          26.72000043094158,
+          28.31999957561493,
+          26.72000043094158,
+          28.16000021994114,
+          29.440000653266907,
+          28.79999950528145,
+          27.68000029027462,
+          26.72000043094158,
+          27.83999964594841,
+          28.64000014960766,
+          26.72000043094158,
+          28.318999335169792,
+          29.920000582933426,
+          27.83999964594841,
+          28.64000014960766,
+          24.800000712275505,
+          28.48000079393387,
+          27.03999914228916,
+          28.31999957561493,
+          29.440000653266907,
+          27.2000003606081,
+          27.51999907195568,
+          27.83999964594841,
+          28.16000021994114,
+          28.16000021994114,
+          27.2000003606081,
+          28.48000079393387,
+          28.79999950528145,
+          28.31999957561493,
+          29.11899983882904,
+          27.35999971628189,
+          28.31999957561493,
+          27.2000003606081,
+          28.48000079393387,
+          25.599999353289604,
+          28.48000079393387,
+          27.03999914228916,
+          28.48000079393387,
+          29.600000008940697,
+          28.16000021994114,
+          26.240000501275063,
+          29.759999364614487,
+          26.399999856948853,
+          27.83999964594841,
+          27.03999914228916,
+          27.51999907195568,
+          26.399999856948853,
+          27.83999964594841,
+          27.68000029027462,
+          28.16000021994114,
+          26.72000043094158,
+          27.03999914228916,
+          29.759999364614487,
+          28.31999957561493,
+          28.64000014960766,
+          27.83999964594841,
+          26.87999978661537,
+          28.31999957561493,
+          28.00000086426735,
+          28.64000014960766,
+          27.68000029027462,
+          28.00000086426735,
+          28.16000021994114,
+          28.31999957561493,
+          27.51999907195568,
+          28.48000079393387,
+          28.00000086426735,
+          26.87999978661537,
+          28.79999950528145,
+          28.31999957561493,
+          26.72000043094158,
+          28.64000014960766,
+          28.79999950528145,
+          27.83999964594841,
+          28.16000021994114,
+          27.2000003606081,
+          28.00000086426735,
+          28.79999950528145,
+          27.83999964594841,
+          28.64000014960766,
+          28.00000086426735,
+          28.16000021994114,
+          28.79999950528145,
+          28.16000021994114
+        ],
+        "median_us": 28.16000021994114,
+        "p90_us": 29.120000079274178
+      },
+      "wall_group_mean_us": {
+        "samples_us": [
+          15.25366,
+          15.396659999999999,
+          15.35868,
+          15.32288,
+          15.34666,
+          15.29166,
+          15.33086,
+          15.20988,
+          15.393279999999999,
+          15.29346,
+          15.20548,
+          15.364880000000001,
+          15.32046,
+          15.424280000000001,
+          15.28748
+        ],
+        "median_us": 15.32288,
+        "p90_us": 15.396659999999999
+      }
+    }
+  }
+}

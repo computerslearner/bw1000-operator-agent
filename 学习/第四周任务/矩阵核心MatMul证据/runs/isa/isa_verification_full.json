@@ -1,0 +1,60 @@
+{
+  "scalar_tiled_fp16": {
+    "v_mmac_count": 0,
+    "v_fma_fmac_f32_count": 16,
+    "v_fma_sample": [
+      "v_fmac_f32_e32 v11, v12, v20",
+      "v_fmac_f32_e32 v11, v13, v21",
+      "v_fmac_f32_e32 v11, v14, v22",
+      "v_fmac_f32_e32 v11, v15, v23"
+    ],
+    "vgpr_count": 26,
+    "sgpr_count": 21,
+    "lds_bytes": 2048,
+    "scratch_bytes": 0
+  },
+  "mmac_64x64x32": {
+    "compiled_so": [
+      "/srv/shaowenjie-storage/hlk/.cache/tilelang/0.1.12_cuda_git28bb2c7e/linux-x86_64/kernels/3fbaecc83e2c5fbdf7075ff01d43024634335a66f5ee2fed051b7ea8f51f5459/executable.so"
+    ],
+    "v_mmac_count": 16,
+    "v_mmac_sample": [
+      "v_mmac_f32_16x16x16_f16 v[29:32], v[57:58], v[65:66], v[29:32]",
+      "v_mmac_f32_16x16x16_f16 v[13:16], v[59:60], v[65:66], v[13:16]",
+      "v_mmac_f32_16x16x16_f16 v[25:28], v[57:58], v[67:68], v[25:28]",
+      "v_mmac_f32_16x16x16_f16 v[9:12], v[59:60], v[67:68], v[9:12]",
+      "v_mmac_f32_16x16x16_f16 v[21:24], v[57:58], v[69:70], v[21:24]",
+      "v_mmac_f32_16x16x16_f16 v[5:8], v[59:60], v[69:70], v[5:8]"
+    ],
+    "v_fma_fmac_f32_count": 0,
+    "fatbin_targets": [],
+    "target_elf": "/srv/shaowenjie-storage/hlk/.cache/tilelang/0.1.12_cuda_git28bb2c7e/linux-x86_64/kernels/3fbaecc83e2c5fbdf7075ff01d43024634335a66f5ee2fed051b7ea8f51f5459/executable.so",
+    "asm_file": "results/engineering/week4_mmac_matmul/runs/isa/mmac_64x64x32_1024.s",
+    "vgpr_count": 86,
+    "sgpr_count": 20,
+    "lds_bytes": 0,
+    "scratch_bytes": 0
+  },
+  "mmac_128x128x32_swz": {
+    "compiled_so": [
+      "/srv/shaowenjie-storage/hlk/.cache/tilelang/0.1.12_cuda_git28bb2c7e/linux-x86_64/kernels/c5bc903bc7c3f12bbdb9b3573074286b9beeace79e781908135489a5052baf23/executable.so"
+    ],
+    "v_mmac_count": 32,
+    "v_mmac_sample": [
+      "v_mmac_f32_16x16x16_f16 v[61:64], v[91:92], v[107:108], v[61:64]",
+      "v_mmac_f32_16x16x16_f16 v[57:60], v[91:92], v[109:110], v[57:60]",
+      "v_mmac_f32_16x16x16_f16 v[53:56], v[91:92], v[111:112], v[53:56]",
+      "v_mmac_f32_16x16x16_f16 v[49:52], v[91:92], v[113:114], v[49:52]",
+      "v_mmac_f32_16x16x16_f16 v[45:48], v[93:94], v[107:108], v[45:48]",
+      "v_mmac_f32_16x16x16_f16 v[41:44], v[93:94], v[109:110], v[41:44]"
+    ],
+    "v_fma_fmac_f32_count": 0,
+    "fatbin_targets": [],
+    "target_elf": "/srv/shaowenjie-storage/hlk/.cache/tilelang/0.1.12_cuda_git28bb2c7e/linux-x86_64/kernels/c5bc903bc7c3f12bbdb9b3573074286b9beeace79e781908135489a5052baf23/executable.so",
+    "asm_file": "results/engineering/week4_mmac_matmul/runs/isa/mmac_128x128x32_swz_1024.s",
+    "vgpr_count": 133,
+    "sgpr_count": 20,
+    "lds_bytes": 0,
+    "scratch_bytes": 0
+  }
+}

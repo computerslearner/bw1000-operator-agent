@@ -1,0 +1,20 @@
+{
+  "start": 1796706192.1767654,
+  "end": 1796706199.9020784,
+  "rc": 0,
+  "cmd": [
+    "hipprof",
+    "--hip-trace",
+    "--trace-off",
+    "--trace-args",
+    "-o",
+    "/srv/shaowenjie-storage/hlk/results/engineering/week4_mmac_matmul/runs/prof_M3_torch_mm_fp16/trace",
+    "/srv/shaowenjie-storage/hlk/.venv/bin/python",
+    "/srv/shaowenjie-storage/hlk/results/engineering/week4_mmac_matmul/worker_mmac.py",
+    "profile",
+    "/srv/shaowenjie-storage/hlk/results/engineering/week4_mmac_matmul/runs/prof_M3_torch_mm_fp16",
+    "M3",
+    "torch_mm_fp16"
+  ],
+  "pci": "0000:9e:00.0"
+}

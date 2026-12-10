@@ -1,0 +1,1940 @@
+{
+  "task": "op02_f32_weekly_v2",
+  "pci": "0000:9e:00.0",
+  "scope": "weekly development",
+  "candidate_number": 2,
+  "calibration": {
+    "noise": 0.01341454708055112,
+    "min_gain": 0.04024364124165336,
+    "max_relative_iqr": 0.011081672016117318,
+    "stable": true,
+    "shapes": {
+      "R05": {
+        "reference": {
+          "median_us": 10.78796,
+          "relative_iqr": 0.007341517766102225
+        },
+        "candidate": {
+          "median_us": 10.64516,
+          "relative_iqr": 0.009311273855911907
+        },
+        "speedup": 1.0134145470805511
+      },
+      "R06": {
+        "reference": {
+          "median_us": 10.66176,
+          "relative_iqr": 0.007980858694999461
+        },
+        "candidate": {
+          "median_us": 10.71296,
+          "relative_iqr": 0.0064968038711989435
+        },
+        "speedup": 0.9952207419798075
+      },
+      "R07": {
+        "reference": {
+          "median_us": 10.711379999999998,
+          "relative_iqr": 0.011081672016117318
+        },
+        "candidate": {
+          "median_us": 10.73076,
+          "relative_iqr": 0.008674129325415787
+        },
+        "speedup": 0.9981939769410553
+      }
+    },
+    "report": {
+      "path": "/srv/shaowenjie-storage/hlk/reports/comparisons/20261204_130323_759766_241bfc/report.json",
+      "sha256": "e007305bba84d07a840b8f029c2bc1d324adbf55085834413e1731827f3a6d8c"
+    }
+  },
+  "shapes": {
+    "R05": {
+      "windows": [
+        {
+          "stage": "screen",
+          "run_id": "20261204_130821_571412_85691a",
+          "parent_us": 10.74936,
+          "candidate_us": 10.78216,
+          "parent_p90_us": 10.87436,
+          "candidate_p90_us": 10.894359999999999,
+          "speedup": 0.9969579379270944,
+          "max_relative_iqr": 0.009710484726622436,
+          "class": "tie"
+        },
+        {
+          "stage": "confirm-1",
+          "run_id": "20261204_130858_814936_d9d65f",
+          "parent_us": 10.65378,
+          "candidate_us": 10.564359999999999,
+          "parent_p90_us": 10.79616,
+          "candidate_p90_us": 10.68856,
+          "speedup": 1.008464308296953,
+          "max_relative_iqr": 0.011160358107638626,
+          "class": "tie"
+        },
+        {
+          "stage": "confirm-2",
+          "run_id": "20261204_130920_353997_fb5f73",
+          "parent_us": 10.57818,
+          "candidate_us": 10.58938,
+          "parent_p90_us": 10.70996,
+          "candidate_p90_us": 10.724580000000001,
+          "speedup": 0.9989423365673911,
+          "max_relative_iqr": 0.01158044200420098,
+          "class": "tie"
+        }
+      ],
+      "class": "tie",
+      "profiles": {
+        "parent": {
+          "feedback_schema": "hipprof-trace-v1",
+          "status": "analyzed",
+          "normal_benchmark": false,
+          "profiled_calls": 20,
+          "kernel_calls": 20,
+          "kernel_names": {
+            "main_kernel": 20
+          },
+          "scope_selection": "gated trace with repeating kernel name order",
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "main_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  6.24,
+                  5.12,
+                  4.8,
+                  4.96,
+                  4.64,
+                  4.48,
+                  4.64,
+                  4.64,
+                  4.8,
+                  4.8,
+                  4.8,
+                  4.48,
+                  4.96,
+                  4.8,
+                  4.8,
+                  4.48,
+                  4.48,
+                  4.48,
+                  4.48,
+                  5.12
+                ],
+                "median_us": 4.8,
+                "p90_us": 5.12
+              }
+            }
+          ],
+          "named_range_observed": false,
+          "kernel_timing": {
+            "samples_us": [
+              6.24,
+              5.12,
+              4.8,
+              4.96,
+              4.64,
+              4.48,
+              4.64,
+              4.64,
+              4.8,
+              4.8,
+              4.8,
+              4.48,
+              4.96,
+              4.8,
+              4.8,
+              4.48,
+              4.48,
+              4.48,
+              4.48,
+              5.12
+            ],
+            "median_us": 4.8,
+            "p90_us": 5.12
+          },
+          "kernel_sum_us": 96.00000000000001,
+          "kernel_active_union_us": 96.0,
+          "kernel_span_us": 297.6,
+          "inter_kernel_gap_us": 201.6,
+          "observed_trace_span_us": 386.252,
+          "hip_api_calls": 184,
+          "hip_api_summed_us": 92.80799999999999,
+          "hip_api_by_name": {
+            "hipDeviceSynchronize": {
+              "calls": 1,
+              "total_us": 40.449
+            },
+            "hipModuleLaunchKernel": {
+              "calls": 20,
+              "total_us": 36.67999999999999
+            },
+            "hipGetDevice": {
+              "calls": 103,
+              "total_us": 9.538999999999996
+            },
+            "hipSetDevice": {
+              "calls": 60,
+              "total_us": 6.139999999999999
+            }
+          },
+          "launch_configurations": [
+            {
+              "kernel": "main_kernel",
+              "grid_blocks": [
+                1,
+                1,
+                1
+              ],
+              "block_threads": [
+                128,
+                1,
+                1
+              ],
+              "total_blocks": 1,
+              "threads_per_block": 128,
+              "dynamic_shared_bytes": 512,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "limits": [
+            "Launch positions follow observed kernel start order across the gated window.",
+            "Trace durations include profiler perturbation and are not normal benchmark samples.",
+            "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+            "Dynamic shared memory in launch arguments is not total LDS allocation.",
+            "Grid size alone does not prove the performance bottleneck."
+          ],
+          "run_id": "20261204_130518_259800_db7528",
+          "shape_id": "R05",
+          "shape": [
+            1,
+            4097
+          ],
+          "implementation": "candidate",
+          "baseline_report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130257_111375_9a4481/report.json",
+          "baseline_sha256": "8d662e4756c4a5eeabb0607dfdc362f2fb0603cb16e2cd0909207a5924f89696",
+          "trace_sha256": "7d4f397884c92e439890ac5fc92c92fa08e2aac785da5816428b10d23023e233",
+          "profile_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "analysis_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "source_hash": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7",
+          "input_sha256": "311bb63750d28ace9f4bd54540c7816b22b0eb572b23cadd9b2d76a5d6bb49d6",
+          "formal_performance_eligible": false,
+          "candidate_id": "825cc725b32944a4",
+          "task_hash": "91272db242f262cbaa38b4421e05ee583192f1d7851d4f832a52882652a2e5a9",
+          "environment_id": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+          "source_candidate_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+          "source_manifest_sha256": "515c22d0990c3b4b70e520f33940304f86af9bf449f859e2ac3d229c44a18c74",
+          "task_key": "op02_f32_weekly_v2",
+          "device_pci_bus_id": "0000:9e:00.0"
+        },
+        "candidate": {
+          "feedback_schema": "hipprof-trace-v1",
+          "status": "analyzed",
+          "normal_benchmark": false,
+          "profiled_calls": 20,
+          "kernel_calls": 20,
+          "kernel_names": {
+            "main_kernel": 20
+          },
+          "scope_selection": "gated trace with repeating kernel name order",
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "main_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  6.88,
+                  5.28,
+                  4.8,
+                  5.12,
+                  5.12,
+                  4.64,
+                  5.12,
+                  4.64,
+                  4.64,
+                  4.96,
+                  5.12,
+                  4.8,
+                  4.8,
+                  4.96,
+                  4.64,
+                  4.96,
+                  5.12,
+                  4.96,
+                  4.8,
+                  5.28
+                ],
+                "median_us": 4.96,
+                "p90_us": 5.28
+              }
+            }
+          ],
+          "named_range_observed": false,
+          "kernel_timing": {
+            "samples_us": [
+              6.88,
+              5.28,
+              4.8,
+              5.12,
+              5.12,
+              4.64,
+              5.12,
+              4.64,
+              4.64,
+              4.96,
+              5.12,
+              4.8,
+              4.8,
+              4.96,
+              4.64,
+              4.96,
+              5.12,
+              4.96,
+              4.8,
+              5.28
+            ],
+            "median_us": 4.96,
+            "p90_us": 5.28
+          },
+          "kernel_sum_us": 100.63999999999999,
+          "kernel_active_union_us": 100.64,
+          "kernel_span_us": 304.96,
+          "inter_kernel_gap_us": 204.32,
+          "observed_trace_span_us": 394.051,
+          "hip_api_calls": 184,
+          "hip_api_summed_us": 94.02799999999999,
+          "hip_api_by_name": {
+            "hipDeviceSynchronize": {
+              "calls": 1,
+              "total_us": 40.139
+            },
+            "hipModuleLaunchKernel": {
+              "calls": 20,
+              "total_us": 37.259
+            },
+            "hipGetDevice": {
+              "calls": 103,
+              "total_us": 9.329999999999995
+            },
+            "hipSetDevice": {
+              "calls": 60,
+              "total_us": 7.3
+            }
+          },
+          "launch_configurations": [
+            {
+              "kernel": "main_kernel",
+              "grid_blocks": [
+                1,
+                1,
+                1
+              ],
+              "block_threads": [
+                128,
+                1,
+                1
+              ],
+              "total_blocks": 1,
+              "threads_per_block": 128,
+              "dynamic_shared_bytes": 512,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "limits": [
+            "Launch positions follow observed kernel start order across the gated window.",
+            "Trace durations include profiler perturbation and are not normal benchmark samples.",
+            "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+            "Dynamic shared memory in launch arguments is not total LDS allocation.",
+            "Grid size alone does not prove the performance bottleneck."
+          ],
+          "run_id": "20261204_130941_892187_a037c7",
+          "shape_id": "R05",
+          "shape": [
+            1,
+            4097
+          ],
+          "implementation": "candidate",
+          "baseline_report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130806_741410_8d8917/report.json",
+          "baseline_sha256": "6a653817715964039c9fc752d5cadc924634dc1ec5a40418588e984b62ba6db8",
+          "trace_sha256": "4d0d83b027c8654ad2b8ce7cb56fe01fcc6c5bfe8fbda5623248168707f6a001",
+          "profile_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "analysis_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "source_hash": "471bd8146f78f28cea399804e6f1cc5d43e5eb7dc63469de95476984c69ba56e",
+          "input_sha256": "311bb63750d28ace9f4bd54540c7816b22b0eb572b23cadd9b2d76a5d6bb49d6",
+          "formal_performance_eligible": false,
+          "candidate_id": "19cea33ee9950578",
+          "task_hash": "91272db242f262cbaa38b4421e05ee583192f1d7851d4f832a52882652a2e5a9",
+          "environment_id": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+          "source_candidate_id": "df71eb17a4be7a59ad48d71eaa926cff4eea23c020ba49ace921f4cb9c0c2637",
+          "source_manifest_sha256": "d28f6a1fa83a0285d9559f86787d2b648f97bb7df0d277c2db4f3b4c35309b4f",
+          "task_key": "op02_f32_weekly_v2",
+          "device_pci_bus_id": "0000:9e:00.0"
+        }
+      }
+    },
+    "R06": {
+      "windows": [
+        {
+          "stage": "screen",
+          "run_id": "20261204_130821_571412_85691a",
+          "parent_us": 10.85016,
+          "candidate_us": 10.871559999999999,
+          "parent_p90_us": 10.95996,
+          "candidate_p90_us": 10.981959999999999,
+          "speedup": 0.99803156124788,
+          "max_relative_iqr": 0.015029121855557206,
+          "class": "tie"
+        },
+        {
+          "stage": "confirm-1",
+          "run_id": "20261204_130858_814936_d9d65f",
+          "parent_us": 10.67418,
+          "candidate_us": 10.72556,
+          "parent_p90_us": 10.81078,
+          "candidate_p90_us": 10.82018,
+          "speedup": 0.9952095741387862,
+          "max_relative_iqr": 0.011422247416451927,
+          "class": "tie"
+        },
+        {
+          "stage": "confirm-2",
+          "run_id": "20261204_130920_353997_fb5f73",
+          "parent_us": 10.59998,
+          "candidate_us": 10.57558,
+          "parent_p90_us": 10.72756,
+          "candidate_p90_us": 10.63278,
+          "speedup": 1.0023072020636221,
+          "max_relative_iqr": 0.011331153455006555,
+          "class": "tie"
+        }
+      ],
+      "class": "tie",
+      "profiles": {
+        "parent": {
+          "feedback_schema": "hipprof-trace-v1",
+          "status": "analyzed",
+          "normal_benchmark": false,
+          "profiled_calls": 20,
+          "kernel_calls": 20,
+          "kernel_names": {
+            "main_kernel": 20
+          },
+          "scope_selection": "gated trace with repeating kernel name order",
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "main_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  7.04,
+                  4.8,
+                  4.96,
+                  4.96,
+                  4.96,
+                  4.8,
+                  4.96,
+                  4.96,
+                  4.96,
+                  4.8,
+                  4.8,
+                  4.96,
+                  4.96,
+                  4.8,
+                  5.12,
+                  4.8,
+                  4.96,
+                  4.96,
+                  5.12,
+                  4.8
+                ],
+                "median_us": 4.96,
+                "p90_us": 5.12
+              }
+            }
+          ],
+          "named_range_observed": false,
+          "kernel_timing": {
+            "samples_us": [
+              7.04,
+              4.8,
+              4.96,
+              4.96,
+              4.96,
+              4.8,
+              4.96,
+              4.96,
+              4.96,
+              4.8,
+              4.8,
+              4.96,
+              4.96,
+              4.8,
+              5.12,
+              4.8,
+              4.96,
+              4.96,
+              5.12,
+              4.8
+            ],
+            "median_us": 4.96,
+            "p90_us": 5.12
+          },
+          "kernel_sum_us": 100.47999999999999,
+          "kernel_active_union_us": 100.48,
+          "kernel_span_us": 296.16,
+          "inter_kernel_gap_us": 195.68,
+          "observed_trace_span_us": 386.831,
+          "hip_api_calls": 184,
+          "hip_api_summed_us": 90.62899999999999,
+          "hip_api_by_name": {
+            "hipDeviceSynchronize": {
+              "calls": 1,
+              "total_us": 39.259
+            },
+            "hipModuleLaunchKernel": {
+              "calls": 20,
+              "total_us": 35.779999999999994
+            },
+            "hipGetDevice": {
+              "calls": 103,
+              "total_us": 9.289999999999994
+            },
+            "hipSetDevice": {
+              "calls": 60,
+              "total_us": 6.299999999999999
+            }
+          },
+          "launch_configurations": [
+            {
+              "kernel": "main_kernel",
+              "grid_blocks": [
+                128,
+                1,
+                1
+              ],
+              "block_threads": [
+                128,
+                1,
+                1
+              ],
+              "total_blocks": 128,
+              "threads_per_block": 128,
+              "dynamic_shared_bytes": 512,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "limits": [
+            "Launch positions follow observed kernel start order across the gated window.",
+            "Trace durations include profiler perturbation and are not normal benchmark samples.",
+            "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+            "Dynamic shared memory in launch arguments is not total LDS allocation.",
+            "Grid size alone does not prove the performance bottleneck."
+          ],
+          "run_id": "20261204_130528_297838_18d758",
+          "shape_id": "R06",
+          "shape": [
+            128,
+            4097
+          ],
+          "implementation": "candidate",
+          "baseline_report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130257_111375_9a4481/report.json",
+          "baseline_sha256": "8d662e4756c4a5eeabb0607dfdc362f2fb0603cb16e2cd0909207a5924f89696",
+          "trace_sha256": "dceabc9ebac9e943156eca1e412185880d34e2ff05915565248504984463b10d",
+          "profile_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "analysis_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "source_hash": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7",
+          "input_sha256": "c26cc0f2d6bd74ffb4d19679742fd9de50d04e9b9a578c27791d0e23688dd05f",
+          "formal_performance_eligible": false,
+          "candidate_id": "825cc725b32944a4",
+          "task_hash": "91272db242f262cbaa38b4421e05ee583192f1d7851d4f832a52882652a2e5a9",
+          "environment_id": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+          "source_candidate_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+          "source_manifest_sha256": "515c22d0990c3b4b70e520f33940304f86af9bf449f859e2ac3d229c44a18c74",
+          "task_key": "op02_f32_weekly_v2",
+          "device_pci_bus_id": "0000:9e:00.0"
+        },
+        "candidate": {
+          "feedback_schema": "hipprof-trace-v1",
+          "status": "analyzed",
+          "normal_benchmark": false,
+          "profiled_calls": 20,
+          "kernel_calls": 20,
+          "kernel_names": {
+            "main_kernel": 20
+          },
+          "scope_selection": "gated trace with repeating kernel name order",
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "main_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  7.36,
+                  5.12,
+                  5.12,
+                  5.12,
+                  5.28,
+                  5.28,
+                  5.28,
+                  5.28,
+                  5.28,
+                  5.44,
+                  5.28,
+                  5.12,
+                  5.28,
+                  5.28,
+                  5.28,
+                  5.12,
+                  5.44,
+                  5.28,
+                  5.12,
+                  5.28
+                ],
+                "median_us": 5.28,
+                "p90_us": 5.44
+              }
+            }
+          ],
+          "named_range_observed": false,
+          "kernel_timing": {
+            "samples_us": [
+              7.36,
+              5.12,
+              5.12,
+              5.12,
+              5.28,
+              5.28,
+              5.28,
+              5.28,
+              5.28,
+              5.44,
+              5.28,
+              5.12,
+              5.28,
+              5.28,
+              5.28,
+              5.12,
+              5.44,
+              5.28,
+              5.12,
+              5.28
+            ],
+            "median_us": 5.28,
+            "p90_us": 5.44
+          },
+          "kernel_sum_us": 107.04000000000002,
+          "kernel_active_union_us": 107.04,
+          "kernel_span_us": 313.44,
+          "inter_kernel_gap_us": 206.4,
+          "observed_trace_span_us": 401.611,
+          "hip_api_calls": 184,
+          "hip_api_summed_us": 93.326,
+          "hip_api_by_name": {
+            "hipDeviceSynchronize": {
+              "calls": 1,
+              "total_us": 40.249
+            },
+            "hipModuleLaunchKernel": {
+              "calls": 20,
+              "total_us": 37.408
+            },
+            "hipGetDevice": {
+              "calls": 103,
+              "total_us": 9.119999999999996
+            },
+            "hipSetDevice": {
+              "calls": 60,
+              "total_us": 6.549000000000001
+            }
+          },
+          "launch_configurations": [
+            {
+              "kernel": "main_kernel",
+              "grid_blocks": [
+                128,
+                1,
+                1
+              ],
+              "block_threads": [
+                128,
+                1,
+                1
+              ],
+              "total_blocks": 128,
+              "threads_per_block": 128,
+              "dynamic_shared_bytes": 512,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "limits": [
+            "Launch positions follow observed kernel start order across the gated window.",
+            "Trace durations include profiler perturbation and are not normal benchmark samples.",
+            "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+            "Dynamic shared memory in launch arguments is not total LDS allocation.",
+            "Grid size alone does not prove the performance bottleneck."
+          ],
+          "run_id": "20261204_130951_922257_055af1",
+          "shape_id": "R06",
+          "shape": [
+            128,
+            4097
+          ],
+          "implementation": "candidate",
+          "baseline_report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130806_741410_8d8917/report.json",
+          "baseline_sha256": "6a653817715964039c9fc752d5cadc924634dc1ec5a40418588e984b62ba6db8",
+          "trace_sha256": "9755af9a83604e69d9bae3c434dd9b1f12f6ce7317631abf08a8111a66129d03",
+          "profile_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "analysis_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "source_hash": "471bd8146f78f28cea399804e6f1cc5d43e5eb7dc63469de95476984c69ba56e",
+          "input_sha256": "c26cc0f2d6bd74ffb4d19679742fd9de50d04e9b9a578c27791d0e23688dd05f",
+          "formal_performance_eligible": false,
+          "candidate_id": "19cea33ee9950578",
+          "task_hash": "91272db242f262cbaa38b4421e05ee583192f1d7851d4f832a52882652a2e5a9",
+          "environment_id": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+          "source_candidate_id": "df71eb17a4be7a59ad48d71eaa926cff4eea23c020ba49ace921f4cb9c0c2637",
+          "source_manifest_sha256": "d28f6a1fa83a0285d9559f86787d2b648f97bb7df0d277c2db4f3b4c35309b4f",
+          "task_key": "op02_f32_weekly_v2",
+          "device_pci_bus_id": "0000:9e:00.0"
+        }
+      }
+    },
+    "R07": {
+      "windows": [
+        {
+          "stage": "screen",
+          "run_id": "20261204_130821_571412_85691a",
+          "parent_us": 10.89996,
+          "candidate_us": 10.82898,
+          "parent_p90_us": 11.004159999999999,
+          "candidate_p90_us": 10.93376,
+          "speedup": 1.0065546339544444,
+          "max_relative_iqr": 0.011934906183141879,
+          "class": "tie"
+        },
+        {
+          "stage": "confirm-1",
+          "run_id": "20261204_130858_814936_d9d65f",
+          "parent_us": 10.75138,
+          "candidate_us": 10.66496,
+          "parent_p90_us": 10.88836,
+          "candidate_p90_us": 10.77098,
+          "speedup": 1.008103171507441,
+          "max_relative_iqr": 0.0109986347815649,
+          "class": "tie"
+        },
+        {
+          "stage": "confirm-2",
+          "run_id": "20261204_130920_353997_fb5f73",
+          "parent_us": 10.650979999999999,
+          "candidate_us": 10.628160000000001,
+          "parent_p90_us": 10.75096,
+          "candidate_p90_us": 10.69256,
+          "speedup": 1.002147126125312,
+          "max_relative_iqr": 0.008900882184686699,
+          "class": "tie"
+        }
+      ],
+      "class": "tie",
+      "profiles": {
+        "parent": {
+          "feedback_schema": "hipprof-trace-v1",
+          "status": "analyzed",
+          "normal_benchmark": false,
+          "profiled_calls": 20,
+          "kernel_calls": 20,
+          "kernel_names": {
+            "main_kernel": 20
+          },
+          "scope_selection": "gated trace with repeating kernel name order",
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "main_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  5.44,
+                  4.0,
+                  4.16,
+                  4.16,
+                  4.16,
+                  4.16,
+                  4.16,
+                  4.16,
+                  4.16,
+                  4.0,
+                  4.32,
+                  4.16,
+                  4.16,
+                  4.16,
+                  4.16,
+                  4.0,
+                  4.16,
+                  4.0,
+                  4.16,
+                  4.0
+                ],
+                "median_us": 4.16,
+                "p90_us": 4.16
+              }
+            }
+          ],
+          "named_range_observed": false,
+          "kernel_timing": {
+            "samples_us": [
+              5.44,
+              4.0,
+              4.16,
+              4.16,
+              4.16,
+              4.16,
+              4.16,
+              4.16,
+              4.16,
+              4.0,
+              4.32,
+              4.16,
+              4.16,
+              4.16,
+              4.16,
+              4.0,
+              4.16,
+              4.0,
+              4.16,
+              4.0
+            ],
+            "median_us": 4.16,
+            "p90_us": 4.16
+          },
+          "kernel_sum_us": 83.83999999999999,
+          "kernel_active_union_us": 83.84,
+          "kernel_span_us": 304.8,
+          "inter_kernel_gap_us": 220.96,
+          "observed_trace_span_us": 391.172,
+          "hip_api_calls": 184,
+          "hip_api_summed_us": 91.16899999999998,
+          "hip_api_by_name": {
+            "hipDeviceSynchronize": {
+              "calls": 1,
+              "total_us": 38.01
+            },
+            "hipModuleLaunchKernel": {
+              "calls": 20,
+              "total_us": 37.398999999999994
+            },
+            "hipGetDevice": {
+              "calls": 103,
+              "total_us": 9.319999999999995
+            },
+            "hipSetDevice": {
+              "calls": 60,
+              "total_us": 6.4399999999999995
+            }
+          },
+          "launch_configurations": [
+            {
+              "kernel": "main_kernel",
+              "grid_blocks": [
+                4,
+                1,
+                1
+              ],
+              "block_threads": [
+                128,
+                1,
+                1
+              ],
+              "total_blocks": 4,
+              "threads_per_block": 128,
+              "dynamic_shared_bytes": 512,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "limits": [
+            "Launch positions follow observed kernel start order across the gated window.",
+            "Trace durations include profiler perturbation and are not normal benchmark samples.",
+            "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+            "Dynamic shared memory in launch arguments is not total LDS allocation.",
+            "Grid size alone does not prove the performance bottleneck."
+          ],
+          "run_id": "20261204_130409_609191_11c076",
+          "shape_id": "R07",
+          "shape": [
+            4,
+            16384
+          ],
+          "implementation": "candidate",
+          "baseline_report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130257_111375_9a4481/report.json",
+          "baseline_sha256": "8d662e4756c4a5eeabb0607dfdc362f2fb0603cb16e2cd0909207a5924f89696",
+          "trace_sha256": "495a2c2db25846a812dc71824bf61530d17978db6f4530d7c4c498e2746c33cc",
+          "profile_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "analysis_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "source_hash": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7",
+          "input_sha256": "8a1913b018d1f217a5dd81ae87b05dbb7e73bb4a7bafc8d03719938d182a11eb",
+          "formal_performance_eligible": false,
+          "candidate_id": "825cc725b32944a4",
+          "task_hash": "91272db242f262cbaa38b4421e05ee583192f1d7851d4f832a52882652a2e5a9",
+          "environment_id": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+          "source_candidate_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+          "source_manifest_sha256": "515c22d0990c3b4b70e520f33940304f86af9bf449f859e2ac3d229c44a18c74",
+          "task_key": "op02_f32_weekly_v2",
+          "device_pci_bus_id": "0000:9e:00.0"
+        },
+        "candidate": {
+          "feedback_schema": "hipprof-trace-v1",
+          "status": "analyzed",
+          "normal_benchmark": false,
+          "profiled_calls": 20,
+          "kernel_calls": 20,
+          "kernel_names": {
+            "main_kernel": 20
+          },
+          "scope_selection": "gated trace with repeating kernel name order",
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "main_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  6.24,
+                  4.48,
+                  4.48,
+                  4.48,
+                  4.48,
+                  4.48,
+                  4.48,
+                  4.64,
+                  4.48,
+                  4.48,
+                  4.64,
+                  4.48,
+                  4.64,
+                  4.48,
+                  4.64,
+                  4.48,
+                  4.64,
+                  4.48,
+                  4.48,
+                  4.48
+                ],
+                "median_us": 4.48,
+                "p90_us": 4.64
+              }
+            }
+          ],
+          "named_range_observed": false,
+          "kernel_timing": {
+            "samples_us": [
+              6.24,
+              4.48,
+              4.48,
+              4.48,
+              4.48,
+              4.48,
+              4.48,
+              4.64,
+              4.48,
+              4.48,
+              4.64,
+              4.48,
+              4.64,
+              4.48,
+              4.64,
+              4.48,
+              4.64,
+              4.48,
+              4.48,
+              4.48
+            ],
+            "median_us": 4.48,
+            "p90_us": 4.64
+          },
+          "kernel_sum_us": 92.16000000000004,
+          "kernel_active_union_us": 92.16,
+          "kernel_span_us": 303.52,
+          "inter_kernel_gap_us": 211.36,
+          "observed_trace_span_us": 442.831,
+          "hip_api_calls": 184,
+          "hip_api_summed_us": 92.83599999999998,
+          "hip_api_by_name": {
+            "hipDeviceSynchronize": {
+              "calls": 1,
+              "total_us": 40.599
+            },
+            "hipModuleLaunchKernel": {
+              "calls": 20,
+              "total_us": 36.917
+            },
+            "hipGetDevice": {
+              "calls": 103,
+              "total_us": 9.199999999999998
+            },
+            "hipSetDevice": {
+              "calls": 60,
+              "total_us": 6.119999999999998
+            }
+          },
+          "launch_configurations": [
+            {
+              "kernel": "main_kernel",
+              "grid_blocks": [
+                4,
+                1,
+                1
+              ],
+              "block_threads": [
+                128,
+                1,
+                1
+              ],
+              "total_blocks": 4,
+              "threads_per_block": 128,
+              "dynamic_shared_bytes": 512,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "limits": [
+            "Launch positions follow observed kernel start order across the gated window.",
+            "Trace durations include profiler perturbation and are not normal benchmark samples.",
+            "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+            "Dynamic shared memory in launch arguments is not total LDS allocation.",
+            "Grid size alone does not prove the performance bottleneck."
+          ],
+          "run_id": "20261204_131001_989361_1ccbf6",
+          "shape_id": "R07",
+          "shape": [
+            4,
+            16384
+          ],
+          "implementation": "candidate",
+          "baseline_report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130806_741410_8d8917/report.json",
+          "baseline_sha256": "6a653817715964039c9fc752d5cadc924634dc1ec5a40418588e984b62ba6db8",
+          "trace_sha256": "d0857521fa4ea96b8391e5b4b3e055a27cf69c830e16a6f02cde26b988b072b4",
+          "profile_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "analysis_source_sha256": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+          "source_hash": "471bd8146f78f28cea399804e6f1cc5d43e5eb7dc63469de95476984c69ba56e",
+          "input_sha256": "8a1913b018d1f217a5dd81ae87b05dbb7e73bb4a7bafc8d03719938d182a11eb",
+          "formal_performance_eligible": false,
+          "candidate_id": "19cea33ee9950578",
+          "task_hash": "91272db242f262cbaa38b4421e05ee583192f1d7851d4f832a52882652a2e5a9",
+          "environment_id": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+          "source_candidate_id": "df71eb17a4be7a59ad48d71eaa926cff4eea23c020ba49ace921f4cb9c0c2637",
+          "source_manifest_sha256": "d28f6a1fa83a0285d9559f86787d2b648f97bb7df0d277c2db4f3b4c35309b4f",
+          "task_key": "op02_f32_weekly_v2",
+          "device_pci_bus_id": "0000:9e:00.0"
+        }
+      }
+    }
+  },
+  "retain": "parent",
+  "correctness": {
+    "parent": {
+      "report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130257_111375_9a4481/report.json",
+      "sha256": "8d662e4756c4a5eeabb0607dfdc362f2fb0603cb16e2cd0909207a5924f89696",
+      "source_candidate_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+      "source_hash": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7",
+      "checks": {
+        "status": "provisional_pass",
+        "cases": [
+          {
+            "shape_id": "R01",
+            "M": 4,
+            "N": 64,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R01-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 2.384185791015625e-07,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": -0.706601619720459,
+            "candidate_at_worst": -0.7066013813018799,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R01",
+            "M": 4,
+            "N": 64,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R01-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 4.76837158203125e-07,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 5.937190532684326,
+            "candidate_at_worst": 5.937191009521484,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R02",
+            "M": 3,
+            "N": 33,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R02-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 2.384185791015625e-07,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 0.25547361373901367,
+            "candidate_at_worst": 0.25547337532043457,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R02",
+            "M": 3,
+            "N": 33,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R02-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 4.76837158203125e-07,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": 6.82948112487793,
+            "candidate_at_worst": 6.8294806480407715,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R03",
+            "M": 2,
+            "N": 1003,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R03-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 3.814697265625e-06,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 17.00672149658203,
+            "candidate_at_worst": 17.006725311279297,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R03",
+            "M": 2,
+            "N": 1003,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R03-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 3.814697265625e-06,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": -9.14195442199707,
+            "candidate_at_worst": -9.141958236694336,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R04",
+            "M": 128,
+            "N": 1024,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R04-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 7.62939453125e-06,
+            "bad_element_count": 0,
+            "worst_index": 69,
+            "worst_position": [
+              69,
+              0
+            ],
+            "reference_at_worst": 36.990684509277344,
+            "candidate_at_worst": 36.99067687988281,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R04",
+            "M": 128,
+            "N": 1024,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R04-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 4.76837158203125e-06,
+            "bad_element_count": 0,
+            "worst_index": 56,
+            "worst_position": [
+              56,
+              0
+            ],
+            "reference_at_worst": 9.001693725585938,
+            "candidate_at_worst": 9.00169849395752,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R05",
+            "M": 1,
+            "N": 4097,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R05-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 7.62939453125e-06,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 2.739895820617676,
+            "candidate_at_worst": 2.7398881912231445,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R05",
+            "M": 1,
+            "N": 4097,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R05-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 1.9073486328125e-06,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 31.1348876953125,
+            "candidate_at_worst": 31.134889602661133,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R06",
+            "M": 128,
+            "N": 4097,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R06-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 9.5367431640625e-06,
+            "bad_element_count": 0,
+            "worst_index": 10,
+            "worst_position": [
+              10,
+              0
+            ],
+            "reference_at_worst": -21.410375595092773,
+            "candidate_at_worst": -21.410385131835938,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R06",
+            "M": 128,
+            "N": 4097,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R06-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 1.1444091796875e-05,
+            "bad_element_count": 0,
+            "worst_index": 65,
+            "worst_position": [
+              65,
+              0
+            ],
+            "reference_at_worst": -63.37419509887695,
+            "candidate_at_worst": -63.374183654785156,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R07",
+            "M": 4,
+            "N": 16384,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R07-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 3.0517578125e-05,
+            "bad_element_count": 0,
+            "worst_index": 2,
+            "worst_position": [
+              2,
+              0
+            ],
+            "reference_at_worst": -114.61480712890625,
+            "candidate_at_worst": -114.61477661132812,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R07",
+            "M": 4,
+            "N": 16384,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R07-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 1.52587890625e-05,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 76.49916076660156,
+            "candidate_at_worst": 76.4991455078125,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R08",
+            "M": 256,
+            "N": 256,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R08-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 2.86102294921875e-06,
+            "bad_element_count": 0,
+            "worst_index": 235,
+            "worst_position": [
+              235,
+              0
+            ],
+            "reference_at_worst": 14.522927284240723,
+            "candidate_at_worst": 14.522924423217773,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R08",
+            "M": 256,
+            "N": 256,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R08-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 2.384185791015625e-06,
+            "bad_element_count": 0,
+            "worst_index": 23,
+            "worst_position": [
+              23,
+              0
+            ],
+            "reference_at_worst": -2.8778152465820312,
+            "candidate_at_worst": -2.8778128623962402,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R06",
+            "M": 128,
+            "N": 4097,
+            "seed": null,
+            "pattern": "tail_spike",
+            "case_id": "R06-tail-spike",
+            "status": "provisional_pass",
+            "max_abs_error": 0.0,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 1.0,
+            "candidate_at_worst": 1.0,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R03",
+            "M": 2,
+            "N": 1003,
+            "seed": null,
+            "pattern": "cancellation",
+            "case_id": "R03-cancellation",
+            "status": "provisional_pass",
+            "max_abs_error": 0.0,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 501.0,
+            "candidate_at_worst": 501.0,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R01",
+            "M": 4,
+            "N": 64,
+            "seed": null,
+            "pattern": "ones",
+            "case_id": "R01-ones",
+            "status": "provisional_pass",
+            "max_abs_error": 0.0,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 64.0,
+            "candidate_at_worst": 64.0,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R01",
+            "M": 4,
+            "N": 64,
+            "seed": 2026,
+            "pattern": "lifecycle",
+            "case_id": "R01-lifecycle",
+            "status": "provisional_pass",
+            "max_abs_error": 1.1920928955078125e-07,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": -0.3533008098602295,
+            "candidate_at_worst": -0.35330069065093994,
+            "same_input_addresses": true,
+            "old_output_unchanged": true,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          }
+        ],
+        "seconds": 1.0820930674672127
+      },
+      "runtime": {
+        "torch": "2.5.1+das.opt1.dtk25042",
+        "tilelang": "0.1.12+cuda.git28bb2c7e",
+        "apache-tvm-ffi": "0.1.11"
+      },
+      "toolchain": null,
+      "environment_id": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+      "timing_protocol_id": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17"
+    },
+    "candidate": {
+      "report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130806_741410_8d8917/report.json",
+      "sha256": "6a653817715964039c9fc752d5cadc924634dc1ec5a40418588e984b62ba6db8",
+      "source_candidate_id": "df71eb17a4be7a59ad48d71eaa926cff4eea23c020ba49ace921f4cb9c0c2637",
+      "source_hash": "471bd8146f78f28cea399804e6f1cc5d43e5eb7dc63469de95476984c69ba56e",
+      "checks": {
+        "status": "provisional_pass",
+        "cases": [
+          {
+            "shape_id": "R01",
+            "M": 4,
+            "N": 64,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R01-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 4.76837158203125e-07,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": -0.706601619720459,
+            "candidate_at_worst": -0.7066020965576172,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R01",
+            "M": 4,
+            "N": 64,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R01-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 4.76837158203125e-07,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 5.937190532684326,
+            "candidate_at_worst": 5.937191009521484,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R02",
+            "M": 3,
+            "N": 33,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R02-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 2.384185791015625e-07,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 0.25547361373901367,
+            "candidate_at_worst": 0.25547337532043457,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R02",
+            "M": 3,
+            "N": 33,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R02-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 4.76837158203125e-07,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": 6.82948112487793,
+            "candidate_at_worst": 6.8294806480407715,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R03",
+            "M": 2,
+            "N": 1003,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R03-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 1.9073486328125e-06,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 17.00672149658203,
+            "candidate_at_worst": 17.006723403930664,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R03",
+            "M": 2,
+            "N": 1003,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R03-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 3.814697265625e-06,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": -9.14195442199707,
+            "candidate_at_worst": -9.141958236694336,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R04",
+            "M": 128,
+            "N": 1024,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R04-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 7.62939453125e-06,
+            "bad_element_count": 0,
+            "worst_index": 69,
+            "worst_position": [
+              69,
+              0
+            ],
+            "reference_at_worst": 36.990684509277344,
+            "candidate_at_worst": 36.99067687988281,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R04",
+            "M": 128,
+            "N": 1024,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R04-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 5.7220458984375e-06,
+            "bad_element_count": 0,
+            "worst_index": 45,
+            "worst_position": [
+              45,
+              0
+            ],
+            "reference_at_worst": -26.90262222290039,
+            "candidate_at_worst": -26.902616500854492,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R05",
+            "M": 1,
+            "N": 4097,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R05-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 2.86102294921875e-06,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 2.739895820617676,
+            "candidate_at_worst": 2.739898681640625,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R05",
+            "M": 1,
+            "N": 4097,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R05-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 3.814697265625e-06,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 31.1348876953125,
+            "candidate_at_worst": 31.134891510009766,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R06",
+            "M": 128,
+            "N": 4097,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R06-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 1.1444091796875e-05,
+            "bad_element_count": 0,
+            "worst_index": 13,
+            "worst_position": [
+              13,
+              0
+            ],
+            "reference_at_worst": -47.30049133300781,
+            "candidate_at_worst": -47.300479888916016,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R06",
+            "M": 128,
+            "N": 4097,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R06-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 1.1444091796875e-05,
+            "bad_element_count": 0,
+            "worst_index": 30,
+            "worst_position": [
+              30,
+              0
+            ],
+            "reference_at_worst": -35.14622497558594,
+            "candidate_at_worst": -35.146236419677734,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R07",
+            "M": 4,
+            "N": 16384,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R07-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 2.288818359375e-05,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": 42.37777328491211,
+            "candidate_at_worst": 42.377750396728516,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R07",
+            "M": 4,
+            "N": 16384,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R07-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 7.62939453125e-06,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": -14.921127319335938,
+            "candidate_at_worst": -14.921119689941406,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R08",
+            "M": 256,
+            "N": 256,
+            "seed": 2026,
+            "pattern": "uniform",
+            "case_id": "R08-uniform-s2026",
+            "status": "provisional_pass",
+            "max_abs_error": 2.86102294921875e-06,
+            "bad_element_count": 0,
+            "worst_index": 218,
+            "worst_position": [
+              218,
+              0
+            ],
+            "reference_at_worst": -9.126805305480957,
+            "candidate_at_worst": -9.126802444458008,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R08",
+            "M": 256,
+            "N": 256,
+            "seed": 2027,
+            "pattern": "uniform",
+            "case_id": "R08-uniform-s2027",
+            "status": "provisional_pass",
+            "max_abs_error": 2.384185791015625e-06,
+            "bad_element_count": 0,
+            "worst_index": 118,
+            "worst_position": [
+              118,
+              0
+            ],
+            "reference_at_worst": 3.4815707206726074,
+            "candidate_at_worst": 3.4815731048583984,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R06",
+            "M": 128,
+            "N": 4097,
+            "seed": null,
+            "pattern": "tail_spike",
+            "case_id": "R06-tail-spike",
+            "status": "provisional_pass",
+            "max_abs_error": 0.0,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 1.0,
+            "candidate_at_worst": 1.0,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R03",
+            "M": 2,
+            "N": 1003,
+            "seed": null,
+            "pattern": "cancellation",
+            "case_id": "R03-cancellation",
+            "status": "provisional_pass",
+            "max_abs_error": 0.0,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 501.0,
+            "candidate_at_worst": 501.0,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R01",
+            "M": 4,
+            "N": 64,
+            "seed": null,
+            "pattern": "ones",
+            "case_id": "R01-ones",
+            "status": "provisional_pass",
+            "max_abs_error": 0.0,
+            "bad_element_count": 0,
+            "worst_index": 0,
+            "worst_position": [
+              0,
+              0
+            ],
+            "reference_at_worst": 64.0,
+            "candidate_at_worst": 64.0,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          },
+          {
+            "shape_id": "R01",
+            "M": 4,
+            "N": 64,
+            "seed": 2026,
+            "pattern": "lifecycle",
+            "case_id": "R01-lifecycle",
+            "status": "provisional_pass",
+            "max_abs_error": 2.384185791015625e-07,
+            "bad_element_count": 0,
+            "worst_index": 1,
+            "worst_position": [
+              1,
+              0
+            ],
+            "reference_at_worst": -0.3533008098602295,
+            "candidate_at_worst": -0.3533010482788086,
+            "same_input_addresses": true,
+            "old_output_unchanged": true,
+            "tolerance_version": "OP02-F32-v1-starting-v1"
+          }
+        ],
+        "seconds": 1.092644370160997
+      },
+      "runtime": {
+        "torch": "2.5.1+das.opt1.dtk25042",
+        "tilelang": "0.1.12+cuda.git28bb2c7e",
+        "apache-tvm-ffi": "0.1.11"
+      },
+      "toolchain": null,
+      "environment_id": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+      "timing_protocol_id": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17"
+    }
+  },
+  "model": {
+    "schema_version": 1,
+    "session_id": "a090ebfdfea044e6974e89cf254b0a60",
+    "status": "review_required",
+    "task_key": "op02_f32_weekly_v2",
+    "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+    "parent_report": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_130257_111375_9a4481/report.json",
+    "parent_report_sha256": "8d662e4756c4a5eeabb0607dfdc362f2fb0603cb16e2cd0909207a5924f89696",
+    "profile_directory": "/srv/shaowenjie-storage/hlk/reports/profiles/20261204_130409_609191_11c076",
+    "plan": {
+      "block": 256,
+      "threads": 128
+    },
+    "attempts": [
+      {
+        "usage": {
+          "model": "Qwen3.8-Flash-Next",
+          "response_id": "chatcmpl-b54acd1bcbb7dfc9",
+          "request_bytes": 17111,
+          "response_bytes": 12401,
+          "usage_reported": true,
+          "total_tokens": 10293,
+          "prompt_tokens": 6784,
+          "completion_tokens": 3509,
+          "reasoning_tokens": 2047
+        }
+      }
+    ],
+    "feedback_mode": "F3",
+    "model_config": "/srv/shaowenjie-storage/hlk/configs/source_optimization.json",
+    "model_config_sha256": "7db411e8d1b5d1c8a43ee806cf10bca8c5393e7aad0f54978ff03784174670eb",
+    "candidate_id": "df71eb17a4be7a59ad48d71eaa926cff4eea23c020ba49ace921f4cb9c0c2637",
+    "patch_sha256": "0a0141fa7d9be10775e4b0b5c92f75c4ec100321b1154ba925dff8d73f1b6d18",
+    "candidate_manifest_sha256": "d28f6a1fa83a0285d9559f86787d2b648f97bb7df0d277c2db4f3b4c35309b4f"
+  },
+  "cost": {
+    "new_tested_candidates": 1,
+    "campaign_tested_candidates": 2,
+    "model_calls": 2,
+    "tokens": 15025,
+    "device_commands": 12,
+    "device_process_elapsed_s": 148.764080286026
+  },
+  "personal_understanding": "pending discussion",
+  "formal_performance_eligible": false,
+  "execution_note": "First A/A summary rejected a three-shape declaration for an eight-shape report. Existing successful samples were re-audited without rerunning.",
+  "origin": "User requested 512-column follow-up informed by round1 and historical tile512; model supplied reviewed patch.",
+  "harness_changes_since_prepare": []
+}

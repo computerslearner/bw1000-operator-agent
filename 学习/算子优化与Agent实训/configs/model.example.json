@@ -1,0 +1,10 @@
+{
+  "provider": "openai_compatible",
+  "url": "http://62.234.219.72:8003/v1/chat/completions",
+  "model": "Qwen3.8-Flash-Next",
+  "auth_required": false,
+  "max_tokens": 1024,
+  "temperature": 0.7,
+  "chat_template_kwargs": {"enable_thinking": false},
+  "note": "2026-11-25用户指定的服务。默认不发送Authorization或严格response_format；本地仍校验JSON和参数白名单。需密钥的兼容服务显式设置auth_required=true；OpenAI原接口仍用openai_chat。OPLAB_MODEL_CONFIG可选配置文件；OPLAB_MODEL_PROVIDER/URL和OPLAB_MODEL优先。密钥仅放环境变量。"
+}

@@ -1,0 +1,13 @@
+{
+  "version": "pre-opening-window-qualification-v1",
+  "frozen_unix": 1796402215.008869,
+  "stage_registration_sha256": "83ab50bd896f6d6498bad68837bd70b1c293552a6226372a4ffd4443aa7eab51",
+  "code_sha256": "eb95383d3a21a4ee14b1a19f73cf16481ad19e60506cea6ee2850977ed129068",
+  "source_rule": "Use the pre-registered three-process primary window; only if it is unstable, use the single pre-registered complete three-process stability recheck. An algorithm/correctness failure or a stable slow result cannot trigger reselection.",
+  "thresholds_changed": false,
+  "complete_set_required": true,
+  "source_or_selector_changed": false,
+  "diagnostic_rule": "Keep original primary, recheck, and strict-all-registered-windows fields. The latter is a stricter reproducibility diagnostic, distinct from qualification in an admissible complete window.",
+  "mentor_signed": false,
+  "final_not_open": true
+}

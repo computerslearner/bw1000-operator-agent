@@ -93,7 +93,7 @@ def parse(data):
 def run(host, module, arguments):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@-]*", host):
         raise ValueError("expected an SSH host alias")
-    cmd = "cd /home/ubuntu/hlk && source env/activate.sh && HLK_RESPONSES_STDIO=1 " + shlex.join(
+    cmd = "cd /srv/shaowenjie-storage/hlk && source env/activate.sh && HLK_RESPONSES_STDIO=1 " + shlex.join(
         ["python", "-u", "-m", module, *arguments])
     with subprocess.Popen(["ssh", "-T", "-o", "BatchMode=yes", host, cmd], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as proc:

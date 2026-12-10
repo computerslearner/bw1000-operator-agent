@@ -1,0 +1,13 @@
+{
+  "candidate_index": 1,
+  "candidate_id": "4384513626c2813877477c03275056186bb6ec5d626cd7887939723a1d12499f",
+  "parent_id": "e558df68c5ad2ae1c812751d1eab98310ce6758db5d8ef38d94a7035c640b9d9",
+  "plan": {
+    "block": 256,
+    "threads": 64
+  },
+  "hypothesis": "R08 (256x256) is launch/latency-bound, not bandwidth-bound: the parent kernel moves only 256KB (~0.2us at the measured 1326 GB/s copy peak) yet takes 2.56us, and the emitted ISA shows the whole block-wide tail `tl::AllReduce<tl::SumOp,128,1,0>` running over 128 threads = 2 wave64s, i.e. a shared-memory `workspace[]` round trip plus barrier(s) on the critical path of every one of the 256 blocks. Setting threads=64 (exactly one wave64 per block, the native gfx936 wave width) keeps block=256 so there is still exactly 1 serial column round per row (T.ceildiv(256,256)=1) and the grid stays at 256 blocks (~3.2 blocks/CU over 80 CUs), but the reduction must complete inside a single wave with lane shuffles only, removing the smem workspace traffic and the cross-wave barrier. It also doubles per-thread load width (float2 -> float4, 8B -> 16B) while total in-flight bytes stay identical (256*128*8B == 256*64*16B == 256KB), so the only structural change is a wave-local vs block-local tail reduction.",
+  "expected_observation": "Correctness gates pass bit-identically (same one-pass FP32 accumulate-then-tree order, no shape hardcoding). The R08 kernel median drops below the parent 2.56us and the full-call median improves by at least g=3.11% in screen, confirm-1 and confirm-2 with zero regression and relative_iqr within the calibrated 0.0323.",
+  "falsification": "If the 64-thread launch ties or regresses the parent across the 3 windows (speedup < 1+g), the kernel is dominated by fixed launch/dispatch latency rather than the cross-wave reduction tail, and the parent 128-thread/1-round configuration must be retained.",
+  "patch_sha256": "efb0a2497a6c6d9420e2968132afb15e78808cea20e986aa852413db4d9127f8"
+}
