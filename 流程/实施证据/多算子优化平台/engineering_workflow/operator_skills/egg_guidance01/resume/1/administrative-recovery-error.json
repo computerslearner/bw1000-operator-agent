@@ -1,0 +1,192 @@
+{
+  "feedback_version": 3,
+  "id": "egg-o-matmul-staged-s97121",
+  "spec": {
+    "baseline": {
+      "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261212_183741_685305_bf3074/report.json",
+      "sha256": "5cc270f6ef8113e55fd7d5c044639ad45e88039aa7b8b628813cdd1d770ef7c1"
+    },
+    "mode": "F3",
+    "session": null,
+    "focus": "Improve complete-call performance across ALL frozen public engineering and regression shapes. The 12-point 2/5/5 small/medium/large set is the primary reporting scope; all other registered shapes are regressions. One falsifiable change per turn, name affected shapes and fixed factors. For medium/large points investigate a legal gfx936 FP16 MMAC path with FP32 accumulation, e.g. the supported T.gemm lowering or a candidate-local guarded builtin compatibility definition. Validate the smallest legal tile before expanding. Historical spelling __builtin_hcu_mmac_f32_16x16x16_f16 may require the verified DTK spelling __builtin_amdgcn_mmac_f32_16x16x16f16. Never infer use from T.gemm alone: inspect the actually loaded device package and kernel symbol for v_mmac_f32_16x16x16_f16. Preserve tails, synchronous barriers, FP16 output rounding and small-shape overhead; no PyTorch fallback in generated source. Record grid, threads, LDS, VGPR, blocks/CU and available activity evidence; static ISA is not a dynamic instruction count.\n[{\"shape_id\": \"S01\", \"tier\": \"small\", \"M\": 1, \"N\": 128, \"K\": 128, \"flop\": 32768, \"logical_bytes\": 33280}, {\"shape_id\": \"S02\", \"tier\": \"small\", \"M\": 16, \"N\": 128, \"K\": 128, \"flop\": 524288, \"logical_bytes\": 40960}, {\"shape_id\": \"M01\", \"tier\": \"medium\", \"M\": 1, \"N\": 18944, \"K\": 3584, \"flop\": 135790592, \"logical_bytes\": 135835648}, {\"shape_id\": \"M02\", \"tier\": \"medium\", \"M\": 16, \"N\": 3584, \"K\": 3584, \"flop\": 411041792, \"logical_bytes\": 25919488}, {\"shape_id\": \"M03\", \"tier\": \"medium\", \"M\": 32, \"N\": 18944, \"K\": 3584, \"flop\": 4345298944, \"logical_bytes\": 137232384}, {\"shape_id\": \"M04\", \"tier\": \"medium\", \"M\": 128, \"N\": 3584, \"K\": 3584, \"flop\": 3288334336, \"logical_bytes\": 27525120}, {\"shape_id\": \"M05\", \"tier\": \"medium\", \"M\": 128, \"N\": 512, \"K\": 3584, \"flop\": 469762048, \"logical_bytes\": 4718592}, {\"shape_id\": \"L01\", \"tier\": \"large\", \"M\": 128, \"N\": 18944, \"K\": 3584, \"flop\": 17381195776, \"logical_bytes\": 141557760}, {\"shape_id\": \"L02\", \"tier\": \"large\", \"M\": 512, \"N\": 3584, \"K\": 3584, \"flop\": 13153337344, \"logical_bytes\": 33030144}, {\"shape_id\": \"L03\", \"tier\": \"large\", \"M\": 1024, \"N\": 18944, \"K\": 3584, \"flop\": 139049566208, \"logical_bytes\": 181927936}, {\"shape_id\": \"L04\", \"tier\": \"large\", \"M\": 2048, \"N\": 3584, \"K\": 18944, \"flop\": 278099132416, \"logical_bytes\": 228065280}, {\"shape_id\": \"L05\", \"tier\": \"large\", \"M\": 4096, \"N\": 3584, \"K\": 3584, \"flop\": 105226698752, \"logical_bytes\": 84410368}]",
+    "limits": {
+      "model": 4,
+      "patch": 3,
+      "profile": 1,
+      "pair": 12,
+      "wall": 2400
+    },
+    "config": {
+      "path": "/srv/shaowenjie-storage/hlk/configs/source_optimization.json",
+      "sha256": "7db411e8d1b5d1c8a43ee806cf10bca8c5393e7aad0f54978ff03784174670eb"
+    },
+    "profile": {
+      "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_184053_878865_943b42/metadata.json",
+      "sha256": "be71b68e9a0d4f27d83746552a5dfb34541b904464c547c492b356df0b23127b"
+    },
+    "repair_first": true,
+    "repair_feedback": "v2",
+    "canonical_context": true,
+    "model_seed": 97121,
+    "operator_skill": {
+      "mode": "staged_v1",
+      "family": "matmul",
+      "guide": {
+        "instruction": "从所选父版的可见源码、形状和本臂证据判断下列方向是否适用。提出一项可证伪改动，说明固定哪些因素、哪些形状应有何变化、什么结果会推翻假设。若另一个阶段有更直接的依据，可改选并说明理由。遵守本轮 allowed_actions、作用范围和预算。",
+        "repair": "从失败回执定位首个错误位置、形状或输出。检查父子版本归属，仅修复该原因；有指定 repair_target 时使用它，重复失败可停止。",
+        "scope": "先核对有效 plan、build 分派与实际设备图。源码等价、改动未命中或影响其他形状时，定位未生效的表达式或共享路径，再提出不同编辑。",
+        "mapping": "按 M,N,K 和 B 布局算出受影响形状的输出块数。小 M 检查 N 方向并行，大 M 检查跨行列复用。若检验输出列映射，只改 BN，固定 BM、BK 和有效线程数；其他假设也列出固定项。若改动在编译上必须联动，说明依赖，按组合改动评价。",
+        "tiling": "固定映射与线程数，比较一个输出 tile 维度或 K 深度对复用、有效块数及尾块浪费的影响。检查全 K 的 FP32 累加与最终写回。",
+        "memory": "固定输出 tile、K 深度和线程数，对一个搬运因素做对照，如 B 的 LDS 排列或下一块预取。核对设备指令、额外 LDS 与完整调用，短 K 单列。"
+      },
+      "sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c"
+    }
+  },
+  "task": "matmul_v1",
+  "baseline": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+  "best": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+  "shape_ids": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08",
+    "E3b484e622e",
+    "E01b1046adc",
+    "E275183b166",
+    "Eb30e32b686",
+    "E0f3d33cad7",
+    "E585c46411e",
+    "E5d80186868",
+    "E636f8b552a",
+    "Ea683713f56",
+    "Ea8534c1c5f",
+    "Ef921f075f3",
+    "E34c019120c",
+    "E36c9328b83",
+    "E9a77988192"
+  ],
+  "started": 1797079388.0849786,
+  "status": "ready",
+  "used": {
+    "model": 1,
+    "patch": 1,
+    "profile": 0,
+    "pair": 0
+  },
+  "candidates": {
+    "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4": {
+      "evaluation": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261212_183741_685305_bf3074/report.json",
+        "sha256": "5cc270f6ef8113e55fd7d5c044639ad45e88039aa7b8b628813cdd1d770ef7c1"
+      },
+      "manifest": "0b0a666cb8770834e2b43d9d8ef43ab6b3fa0b318d7311d33103103749a6d925",
+      "files": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "valid": true,
+      "device_signature": "1d132958c5c704de750cf9c65fc58fad51588a3d9866ea53baf1cc5ee97f376a"
+    },
+    "6e8e0369f289e2304dcbbf02fdc92f0f5f134c44e0219aedc710d2165e91e139": {
+      "manifest": "12b5bca63f3d2b85143cd58017025e636ceb53e3f700eaf56b808d2a594f9374",
+      "files": {
+        "generated.py": "5fa06da5df7e665f0f6794e4c26532938707bd3442f2436049aed28d90a4a1b3"
+      },
+      "valid": false,
+      "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-staged-s97121/1",
+      "device_signature": "609c28d6e55f7f6f5183b9fabec3eda515fe041c7251696d9f00d77807078ac7",
+      "last_error": "evaluation attempt budget exhausted"
+    }
+  },
+  "history": [
+    {
+      "kind": "operation_failed",
+      "candidate_id": "6e8e0369f289e2304dcbbf02fdc92f0f5f134c44e0219aedc710d2165e91e139",
+      "visible": {
+        "stage": "patch",
+        "category": "operation_failed"
+      }
+    }
+  ],
+  "turns": [
+    {
+      "number": 1,
+      "usage": {
+        "total_tokens": 14133,
+        "completion_tokens": 3590,
+        "prompt_tokens": 10543,
+        "reasoning_tokens": 2047
+      },
+      "action": {
+        "kind": "patch",
+        "candidate_id": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+        "reason": "源码中 _pick_tile 仅按 block/threads 选择固定 64x64x16 tile，完全忽略 M/N；D07 证据显示 grid 为 8 blocks、128 threads、动态 LDS 4096B，说明小 M/N 形状会按 64x64 输出块执行大量掩码填充计算。当前编译通过且正确性为 provisional_pass，适合在不改变线程数、BK、T.gemm 路径和 FP32 累加的前提下，仅调整 BM/BN 映射来减少小形状浪费。",
+        "decision": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-staged-s97121/1/response.json",
+          "sha256": "17c3e28614ee5ae507ff9d25ee89d448a7da8aa65c4f809b4bf6c8c4da1229a3"
+        },
+        "citations": {
+          "parent_id": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+          "parent": [
+            {
+              "id": "source:fb627ab84d60b7e6",
+              "owners": [
+                "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4"
+              ]
+            },
+            {
+              "id": "3ccf1a3d83a37cf9:D07:launch0.total_blocks",
+              "owners": [
+                "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4"
+              ]
+            },
+            {
+              "id": "3ccf1a3d83a37cf9:D07:launch0.threads_per_block",
+              "owners": [
+                "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4"
+              ]
+            },
+            {
+              "id": "3ccf1a3d83a37cf9:D07:launch0.dynamic_shared_bytes",
+              "owners": [
+                "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4"
+              ]
+            },
+            {
+              "id": "evaluation:correctness",
+              "owners": [
+                "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4"
+              ]
+            }
+          ],
+          "comparison": [],
+          "procedural": []
+        },
+        "child": "6e8e0369f289e2304dcbbf02fdc92f0f5f134c44e0219aedc710d2165e91e139",
+        "manifest": "12b5bca63f3d2b85143cd58017025e636ceb53e3f700eaf56b808d2a594f9374",
+        "patch": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-staged-s97121/1/proposal.diff",
+          "sha256": "0fab53ef80617c3ae26d8ab69197d062b5e1d19f3e92d6eacc7e5e7398b6f6e0"
+        }
+      },
+      "error": "evaluation attempt budget exhausted"
+    }
+  ],
+  "pending": null,
+  "wall_pause_credits": [
+    {
+      "pause": {
+        "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/pause-checkpoint.json",
+        "sha256": "0d2c71bd373bb70914a8df5ebf365d1ad09179113c80be52a26ee7b4534de31f"
+      },
+      "resumed_unix": 1797080188.7581935,
+      "seconds": 4178.515381336212,
+      "previous_started": 1797075209.5695972,
+      "remaining_at_resume_seconds": 1599.3267850875854,
+      "authorization": "explicit user request to continue implementation"
+    }
+  ]
+}

@@ -4,6 +4,8 @@
 
 **当前：用户已明确恢复，正在按原顺序接续。** 原暂停检查点保留；核对真实响应/补丁/父子哈希后，仅清除本任务标记，按 `resume/1/wall-credit.json` 恢复原1599.326785秒活动余量，未重置计数或重发模型。原“尚未编译评测”判断不准确：暂停前已完成编译/47项检查，在 timing 中断；恢复仅为该中断评测登记第二进程尝试。回执 `20261212_205932_684253_c4f011` 通过验对/设备图检查、A/A和筛选，首候选退化而回退父版。`optimization-all-resumed.log` 正按 static97121→staged97121→staged97122→static97122 接续，勿重复启动。新增MMAC单因素专项在四格结束后独立执行，详见 tasks/plan.md；其新提示不改四格冻结输入。
 
+恢复收口增量：staged97121已主动停止，model4/patch3/profile0/pair4，93091 tokens，三份验对且改变设备图的候选均被门槛拒绝，保留生成父版。当前staged97122首轮在途，随后static97122；不要重复派发。另有postprocess.py仅等待四格全部停止，才顺序启动独立MMAC专项、最终/留出与来源审计；日志postprocess.log。recheck.py为原协议允许的唯一一次完整三进程复查入口，最终如有不稳定需执行，不能混窗口。
+
 历史暂停断点：静态97121已完成，model4/patch3/pair4，84864 tokens，最终保留父版fb627ab8…（采用增量1.0）。分阶段97121首轮补丁6e8e0369…，14133 tokens，pending=execute，model1/patch1/profile0/pair0，活动余量1599秒；编译/47项检查已完成，计时中断。两个97122优化臂、最终配对及留出在暂停时未启动。暂停时全研究11请求/已知144191 tokens+2次G未知量。原始回应、源码、失败、预算和全部证据保留，当前状态以实时campaign及报告为准。
 
 接手实施增量（19:08 后仍在运行）：`codex/egg-guidance` 的干净工作树 `C:/Users/34462/.codex/worktrees/egg-guidance/bw1000-operator-agent`，原基线 d1ce7ee，三档清单已提交推送 0f28024。主目录 D:/Job/毕业设计 的人工修改未动。当前唯一结果入口是 [egg_guidance01](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/README.md)。服务器原归档 `results/engineering/operator_skills/egg_guidance01`；驱动/隔离模块继续放 `temp/egg-guidance-checks`，没有覆盖旧部署。
