@@ -1,0 +1,256 @@
+{
+  "pci": "0000:86:00.0",
+  "parent": {
+    "generation_run": "20261212_180937_967393_221642",
+    "delivery": {
+      "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/runtime-recovery/egg-g-matmul-semantic-s97121/attempt-1/independent-validation/validation-1/delivery.json",
+      "sha256": "6f0f4dd3d631ab5a70ab80822bbd20107fde84250181b5b7f9c0a7098d626545"
+    },
+    "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+    "source_hashes": {
+      "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+    },
+    "baseline": {
+      "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261212_183741_685305_bf3074/report.json",
+      "sha256": "5cc270f6ef8113e55fd7d5c044639ad45e88039aa7b8b628813cdd1d770ef7c1"
+    },
+    "profile": {
+      "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_184053_878865_943b42/metadata.json",
+      "sha256": "be71b68e9a0d4f27d83746552a5dfb34541b904464c547c492b356df0b23127b"
+    },
+    "workload": "a612cccc2cfc3d16b10cd143dd521f6fd21dc93ebecd3663cbad449da5691f2a"
+  },
+  "roles": {
+    "parent": {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      }
+    }
+  },
+  "shapes": [
+    {
+      "shape_id": "D01",
+      "M": 16,
+      "N": 16,
+      "K": 16
+    },
+    {
+      "shape_id": "D02",
+      "M": 64,
+      "N": 64,
+      "K": 64
+    },
+    {
+      "shape_id": "D03",
+      "M": 256,
+      "N": 256,
+      "K": 256
+    },
+    {
+      "shape_id": "D04",
+      "M": 512,
+      "N": 512,
+      "K": 512
+    },
+    {
+      "shape_id": "D05",
+      "M": 128,
+      "N": 2048,
+      "K": 512
+    },
+    {
+      "shape_id": "D06",
+      "M": 2048,
+      "N": 128,
+      "K": 512
+    },
+    {
+      "shape_id": "D07",
+      "M": 127,
+      "N": 255,
+      "K": 129
+    },
+    {
+      "shape_id": "D08",
+      "M": 1024,
+      "N": 1024,
+      "K": 1024
+    },
+    {
+      "shape_id": "S01",
+      "tier": "small",
+      "M": 1,
+      "N": 128,
+      "K": 128,
+      "origin": "one attention head Q @ contiguous K^T, context 128",
+      "phase": "single-token decode",
+      "flop": 32768,
+      "logical_bytes": 33280,
+      "conservative_capacity_bytes": 1064960
+    },
+    {
+      "shape_id": "S02",
+      "tier": "small",
+      "M": 16,
+      "N": 128,
+      "K": 128,
+      "origin": "one attention head Q @ contiguous K^T, context 128",
+      "phase": "short multi-token prefill",
+      "flop": 524288,
+      "logical_bytes": 40960,
+      "conservative_capacity_bytes": 1310720
+    },
+    {
+      "shape_id": "M01",
+      "tier": "medium",
+      "M": 1,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "single-token decode, large weight",
+      "flop": 135790592,
+      "logical_bytes": 135835648,
+      "conservative_capacity_bytes": 4346740736
+    },
+    {
+      "shape_id": "M02",
+      "tier": "medium",
+      "M": 16,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "decode batch of 16; controlled batch",
+      "flop": 411041792,
+      "logical_bytes": 25919488,
+      "conservative_capacity_bytes": 829423616
+    },
+    {
+      "shape_id": "M03",
+      "tier": "medium",
+      "M": 32,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "short prefill 32 tokens",
+      "flop": 4345298944,
+      "logical_bytes": 137232384,
+      "conservative_capacity_bytes": 4391436288
+    },
+    {
+      "shape_id": "M04",
+      "tier": "medium",
+      "M": 128,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "prefill 128 tokens",
+      "flop": 3288334336,
+      "logical_bytes": 27525120,
+      "conservative_capacity_bytes": 880803840
+    },
+    {
+      "shape_id": "M05",
+      "tier": "medium",
+      "M": 128,
+      "N": 512,
+      "K": 3584,
+      "origin": "attention K/V H to 4*128",
+      "phase": "prefill 128 tokens",
+      "flop": 469762048,
+      "logical_bytes": 4718592,
+      "conservative_capacity_bytes": 150994944
+    },
+    {
+      "shape_id": "L01",
+      "tier": "large",
+      "M": 128,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I, existing engineering geometry",
+      "phase": "prefill 128 tokens, aligned anchor",
+      "flop": 17381195776,
+      "logical_bytes": 141557760,
+      "conservative_capacity_bytes": 4529848320
+    },
+    {
+      "shape_id": "L02",
+      "tier": "large",
+      "M": 512,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "prefill 512 tokens",
+      "flop": 13153337344,
+      "logical_bytes": 33030144,
+      "conservative_capacity_bytes": 1056964608
+    },
+    {
+      "shape_id": "L03",
+      "tier": "large",
+      "M": 1024,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "prefill 1024 tokens",
+      "flop": 139049566208,
+      "logical_bytes": 181927936,
+      "conservative_capacity_bytes": 5821693952
+    },
+    {
+      "shape_id": "L04",
+      "tier": "large",
+      "M": 2048,
+      "N": 3584,
+      "K": 18944,
+      "origin": "MLP down I to H",
+      "phase": "batched throughput, controlled total 2048 tokens",
+      "flop": 278099132416,
+      "logical_bytes": 228065280,
+      "conservative_capacity_bytes": 7298088960
+    },
+    {
+      "shape_id": "L05",
+      "tier": "large",
+      "M": 4096,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "batched throughput, controlled total 4096 tokens",
+      "flop": 105226698752,
+      "logical_bytes": 84410368,
+      "conservative_capacity_bytes": 2701131776
+    },
+    {
+      "shape_id": "T127",
+      "M": 127,
+      "N": 18944,
+      "K": 3584,
+      "origin": "controlled row-tail perturbation of L01; synthetic, not an observed call frequency"
+    },
+    {
+      "shape_id": "T129",
+      "M": 129,
+      "N": 18944,
+      "K": 3584,
+      "origin": "controlled row-tail perturbation of L01; synthetic, not an observed call frequency"
+    }
+  ],
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "input_seeds": [
+    2026,
+    2027
+  ],
+  "pairs": {
+    "torch_parent": [
+      "torch",
+      "parent"
+    ]
+  },
+  "worker_sha256": "c1b522e9822974fbd8e1f227c2b3fa7b408395038c35fe503f8f0737a678c2a5",
+  "timing_protocol": "bw1000-workloads-v1-full-call; 2 A/A per role, then paired native FP16 torch.mm; 3 processes",
+  "note": "separate initial characterization, never mixed into final matched-window estimates"
+}

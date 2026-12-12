@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "name": "egg-matmul-tiers-v1",
+  "source": "configs/bw1000_workloads.json: Qwen2.5-7B H=3584, I=18944; attention head=128, KV projection=512 from 28 query heads and 4 KV heads",
+  "numeric_contract": "matmul_v1/FP16-dev-v1; FP16 A[M,K], B[K,N], C[M,N], contiguous row-major; FP32 accumulate then FP16 round; TF32 and reduced precision reduction disabled",
+  "layout_scope": "B is represented in contract-contiguous K,N layout; materializing a transposed model weight is outside this operator experiment and no end-to-end inference gain is claimed",
+  "tier_rule": "small: <=1e6 FLOP and <=128KiB logical A+B+C; medium: larger than small and <=5e9 FLOP; large: >5e9 FLOP. Bytes=2*(M*K+K*N+M*N), FLOP=2*M*N*K. Capacity preflight also accounts for FP32 oracle and repeated outputs.",
+  "weights": "2/5/5 is an experimental design, not observed production frequency; equal weight within each reported set",
+  "shapes": [
+    {
+      "shape_id": "S01",
+      "tier": "small",
+      "M": 1,
+      "N": 128,
+      "K": 128,
+      "origin": "one attention head Q @ contiguous K^T, context 128",
+      "phase": "single-token decode",
+      "flop": 32768,
+      "logical_bytes": 33280,
+      "conservative_capacity_bytes": 1064960
+    },
+    {
+      "shape_id": "S02",
+      "tier": "small",
+      "M": 16,
+      "N": 128,
+      "K": 128,
+      "origin": "one attention head Q @ contiguous K^T, context 128",
+      "phase": "short multi-token prefill",
+      "flop": 524288,
+      "logical_bytes": 40960,
+      "conservative_capacity_bytes": 1310720
+    },
+    {
+      "shape_id": "M01",
+      "tier": "medium",
+      "M": 1,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "single-token decode, large weight",
+      "flop": 135790592,
+      "logical_bytes": 135835648,
+      "conservative_capacity_bytes": 4346740736
+    },
+    {
+      "shape_id": "M02",
+      "tier": "medium",
+      "M": 16,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "decode batch of 16; controlled batch",
+      "flop": 411041792,
+      "logical_bytes": 25919488,
+      "conservative_capacity_bytes": 829423616
+    },
+    {
+      "shape_id": "M03",
+      "tier": "medium",
+      "M": 32,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "short prefill 32 tokens",
+      "flop": 4345298944,
+      "logical_bytes": 137232384,
+      "conservative_capacity_bytes": 4391436288
+    },
+    {
+      "shape_id": "M04",
+      "tier": "medium",
+      "M": 128,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "prefill 128 tokens",
+      "flop": 3288334336,
+      "logical_bytes": 27525120,
+      "conservative_capacity_bytes": 880803840
+    },
+    {
+      "shape_id": "M05",
+      "tier": "medium",
+      "M": 128,
+      "N": 512,
+      "K": 3584,
+      "origin": "attention K/V H to 4*128",
+      "phase": "prefill 128 tokens",
+      "flop": 469762048,
+      "logical_bytes": 4718592,
+      "conservative_capacity_bytes": 150994944
+    },
+    {
+      "shape_id": "L01",
+      "tier": "large",
+      "M": 128,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I, existing engineering geometry",
+      "phase": "prefill 128 tokens, aligned anchor",
+      "flop": 17381195776,
+      "logical_bytes": 141557760,
+      "conservative_capacity_bytes": 4529848320
+    },
+    {
+      "shape_id": "L02",
+      "tier": "large",
+      "M": 512,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "prefill 512 tokens",
+      "flop": 13153337344,
+      "logical_bytes": 33030144,
+      "conservative_capacity_bytes": 1056964608
+    },
+    {
+      "shape_id": "L03",
+      "tier": "large",
+      "M": 1024,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "prefill 1024 tokens",
+      "flop": 139049566208,
+      "logical_bytes": 181927936,
+      "conservative_capacity_bytes": 5821693952
+    },
+    {
+      "shape_id": "L04",
+      "tier": "large",
+      "M": 2048,
+      "N": 3584,
+      "K": 18944,
+      "origin": "MLP down I to H",
+      "phase": "batched throughput, controlled total 2048 tokens",
+      "flop": 278099132416,
+      "logical_bytes": 228065280,
+      "conservative_capacity_bytes": 7298088960
+    },
+    {
+      "shape_id": "L05",
+      "tier": "large",
+      "M": 4096,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "batched throughput, controlled total 4096 tokens",
+      "flop": 105226698752,
+      "logical_bytes": 84410368,
+      "conservative_capacity_bytes": 2701131776
+    }
+  ],
+  "public_tail_controls": [
+    {
+      "shape_id": "T127",
+      "M": 127,
+      "N": 18944,
+      "K": 3584,
+      "origin": "controlled row-tail perturbation of L01; synthetic, not an observed call frequency"
+    },
+    {
+      "shape_id": "T129",
+      "M": 129,
+      "N": 18944,
+      "K": 3584,
+      "origin": "controlled row-tail perturbation of L01; synthetic, not an observed call frequency"
+    }
+  ],
+  "regression_source": "tasks/matmul_v1/cases.json D01-D08, deduplicated by M,N,K",
+  "matrix_path_instruction": "For medium/large points investigate a legal gfx936 FP16 MMAC path with FP32 accumulation, e.g. the supported T.gemm lowering or a candidate-local guarded builtin compatibility definition. Validate the smallest legal tile before expanding. Historical spelling __builtin_hcu_mmac_f32_16x16x16_f16 may require the verified DTK spelling __builtin_amdgcn_mmac_f32_16x16x16f16. Never infer use from T.gemm alone: inspect the actually loaded device package and kernel symbol for v_mmac_f32_16x16x16_f16. Preserve tails, synchronous barriers, FP16 output rounding and small-shape overhead; no PyTorch fallback in generated source. Record grid, threads, LDS, VGPR, blocks/CU and available activity evidence; static ISA is not a dynamic instruction count.",
+  "engineering_context": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/workloads/context.json",
+    "sha256": "cf931a8a58b883bd4d9b6273479c38c75726297e4eec1e8dd83eb01d708bd90f"
+  },
+  "capacity_policy": "conservative 64 bytes per logical element <8GiB admission free memory",
+  "capacity_passed": true
+}

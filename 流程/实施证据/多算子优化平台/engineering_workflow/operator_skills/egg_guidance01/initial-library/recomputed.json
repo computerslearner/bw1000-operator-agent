@@ -1,0 +1,706 @@
+{
+  "processes": 3,
+  "pci": "0000:86:00.0",
+  "scope": "separate initial characterization, never mixed into final matched-window estimates",
+  "scopes": {
+    "small": {
+      "torch_parent": {
+        "points": 2,
+        "descriptive_geomean": 1.034305295538176,
+        "stable_geomean": 1.034305295538176,
+        "all_correct": true,
+        "unconfirmed": [],
+        "worst_time_regression": 0.002303987179790301
+      }
+    },
+    "medium": {
+      "torch_parent": {
+        "points": 5,
+        "descriptive_geomean": 0.3408384541598428,
+        "stable_geomean": null,
+        "all_correct": true,
+        "unconfirmed": [
+          "M01",
+          "M03"
+        ],
+        "worst_time_regression": 4.429224994169649
+      }
+    },
+    "large": {
+      "torch_parent": {
+        "points": 5,
+        "descriptive_geomean": 0.1315756027020846,
+        "stable_geomean": null,
+        "all_correct": true,
+        "unconfirmed": [
+          "L02",
+          "L03",
+          "L04",
+          "L05"
+        ],
+        "worst_time_regression": 19.299743477149804
+      }
+    },
+    "primary12": {
+      "torch_parent": {
+        "points": 12,
+        "descriptive_geomean": 0.2758416059504221,
+        "stable_geomean": null,
+        "all_correct": true,
+        "unconfirmed": [
+          "M01",
+          "M03",
+          "L02",
+          "L03",
+          "L04",
+          "L05"
+        ],
+        "worst_time_regression": 19.299743477149804
+      }
+    },
+    "original8": {
+      "torch_parent": {
+        "points": 8,
+        "descriptive_geomean": 0.5568597582891899,
+        "stable_geomean": 0.5568597582891899,
+        "all_correct": true,
+        "unconfirmed": [],
+        "worst_time_regression": 2.1350563315037316
+      }
+    },
+    "tail2": {
+      "torch_parent": {
+        "points": 2,
+        "descriptive_geomean": 0.31929009430017574,
+        "stable_geomean": null,
+        "all_correct": true,
+        "unconfirmed": [
+          "T129"
+        ],
+        "worst_time_regression": 3.211684053058497
+      }
+    },
+    "all22": {
+      "torch_parent": {
+        "points": 22,
+        "descriptive_geomean": 0.3608903088494343,
+        "stable_geomean": null,
+        "all_correct": true,
+        "unconfirmed": [
+          "M01",
+          "M03",
+          "L02",
+          "L03",
+          "L04",
+          "L05",
+          "T129"
+        ],
+        "worst_time_regression": 19.299743477149804
+      }
+    }
+  },
+  "rows": [
+    {
+      "shape_id": "D01",
+      "M": 16,
+      "N": 16,
+      "K": 16,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 1.685254582056908,
+      "process_ratios": [
+        1.6538078695639191,
+        1.716903293319783,
+        1.6856432352579098
+      ],
+      "stable": true,
+      "verdict": "win",
+      "ratio_span": 0.03815160449835142,
+      "reference_us": 6.82524,
+      "candidate_us": 4.01852,
+      "gains": [
+        0.04489231818414963,
+        0.07540078777691406,
+        0.04817940074122129
+      ]
+    },
+    {
+      "shape_id": "D02",
+      "M": 64,
+      "N": 64,
+      "K": 64,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.9628693345599606,
+      "process_ratios": [
+        0.9552295669909365,
+        0.9657801347053105,
+        0.9676449666123592
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.012997294106517732,
+      "reference_us": 6.71646,
+      "candidate_us": 6.97264,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "D03",
+      "M": 256,
+      "N": 256,
+      "K": 256,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.5200900215412839,
+      "process_ratios": [
+        0.5196706058569497,
+        0.5194255045139865,
+        0.5211756798963905
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.003369444448134251,
+      "reference_us": 6.3564799999999995,
+      "candidate_us": 12.23094,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "D04",
+      "M": 512,
+      "N": 512,
+      "K": 512,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.36453277875407153,
+      "process_ratios": [
+        0.362859347608929,
+        0.3647946710716054,
+        0.3659510161865212
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.008520294703622255,
+      "reference_us": 7.05804,
+      "candidate_us": 19.36078,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "D05",
+      "M": 128,
+      "N": 2048,
+      "K": 512,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.43673020380114486,
+      "process_ratios": [
+        0.4371119797654633,
+        0.4366601261635015,
+        0.4364187889500971
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.0015883615300655851,
+      "reference_us": 8.40242,
+      "candidate_us": 19.24578,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "D06",
+      "M": 2048,
+      "N": 128,
+      "K": 512,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.45841079651694583,
+      "process_ratios": [
+        0.4598054717569957,
+        0.45818938812954074,
+        0.45724119506564004
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.005608148869848728,
+      "reference_us": 8.8304,
+      "candidate_us": 19.23978,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "D07",
+      "M": 127,
+      "N": 255,
+      "K": 129,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.4706477420145604,
+      "process_ratios": [
+        0.4625762136928329,
+        0.46928015235101855,
+        0.4802556189152547
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.03821944297845281,
+      "reference_us": 6.88006,
+      "candidate_us": 14.66928,
+      "gains": [
+        0.03758165589739526,
+        0.03386290589403074,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "D08",
+      "M": 1024,
+      "N": 1024,
+      "K": 1024,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.318973534845656,
+      "process_ratios": [
+        0.3186333605941167,
+        0.319646603525768,
+        0.31864170378792117
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.0031799649909918237,
+      "reference_us": 16.402639999999998,
+      "candidate_us": 51.4781,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "S01",
+      "tier": "small",
+      "M": 1,
+      "N": 128,
+      "K": 128,
+      "origin": "one attention head Q @ contiguous K^T, context 128",
+      "phase": "single-token decode",
+      "flop": 32768,
+      "logical_bytes": 33280,
+      "conservative_capacity_bytes": 1064960,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 1.0722522209352618,
+      "process_ratios": [
+        1.0646329861964252,
+        1.0666156660149917,
+        1.0856328776794748
+      ],
+      "stable": true,
+      "verdict": "win",
+      "ratio_span": 0.019725005476370905,
+      "reference_us": 6.77606,
+      "candidate_us": 6.34908,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "S02",
+      "tier": "small",
+      "M": 16,
+      "N": 128,
+      "K": 128,
+      "origin": "one attention head Q @ contiguous K^T, context 128",
+      "phase": "short multi-token prefill",
+      "flop": 524288,
+      "logical_bytes": 40960,
+      "conservative_capacity_bytes": 1310720,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.997701308974862,
+      "process_ratios": [
+        0.9818778122541351,
+        1.006205441604411,
+        1.0052116611654687
+      ],
+      "stable": true,
+      "verdict": "tie",
+      "ratio_span": 0.024776636203262425,
+      "reference_us": 6.827859999999999,
+      "candidate_us": 6.79246,
+      "gains": [
+        0.0447391426661381,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "M01",
+      "tier": "medium",
+      "M": 1,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "single-token decode, large weight",
+      "flop": 135790592,
+      "logical_bytes": 135835648,
+      "conservative_capacity_bytes": 4346740736,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.6193779604261116,
+      "process_ratios": [
+        0.6188787031001585,
+        0.6197890946298835,
+        0.6194664275823023
+      ],
+      "stable": false,
+      "verdict": "unconfirmed",
+      "ratio_span": 0.0014710338636061415,
+      "reference_us": 109.1212,
+      "candidate_us": 176.1535333333333,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "M02",
+      "tier": "medium",
+      "M": 16,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "decode batch of 16; controlled batch",
+      "flop": 411041792,
+      "logical_bytes": 25919488,
+      "conservative_capacity_bytes": 829423616,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.1841883512055372,
+      "process_ratios": [
+        0.1852172146548237,
+        0.18342056581192595,
+        0.18393191945481077
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.009795242070837151,
+      "reference_us": 24.62766,
+      "candidate_us": 133.75752,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "M03",
+      "tier": "medium",
+      "M": 32,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "short prefill 32 tokens",
+      "flop": 4345298944,
+      "logical_bytes": 137232384,
+      "conservative_capacity_bytes": 4391436288,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.5417484066081665,
+      "process_ratios": [
+        0.5415314123612333,
+        0.5412756145579186,
+        0.5424388824447223
+      ],
+      "stable": false,
+      "verdict": "unconfirmed",
+      "ratio_span": 0.0021491230262677963,
+      "reference_us": 98.27160465116279,
+      "candidate_us": 181.55133333333333,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "M04",
+      "tier": "medium",
+      "M": 128,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "prefill 128 tokens",
+      "flop": 3288334336,
+      "logical_bytes": 27525120,
+      "conservative_capacity_bytes": 880803840,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.2181721580301692,
+      "process_ratios": [
+        0.21864102993946527,
+        0.21778429098872934,
+        0.21809201617361243
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.0039338877328864985,
+      "reference_us": 34.29091666666666,
+      "candidate_us": 157.23141666666666,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "M05",
+      "tier": "medium",
+      "M": 128,
+      "N": 512,
+      "K": 3584,
+      "origin": "attention K/V H to 4*128",
+      "phase": "prefill 128 tokens",
+      "flop": 469762048,
+      "logical_bytes": 4718592,
+      "conservative_capacity_bytes": 150994944,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.3411363958302537,
+      "process_ratios": [
+        0.3416980554345623,
+        0.34533891386413335,
+        0.33643110667697673
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.02647735899079451,
+      "reference_us": 39.57536,
+      "candidate_us": 115.9385,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "L01",
+      "tier": "large",
+      "M": 128,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I, existing engineering geometry",
+      "phase": "prefill 128 tokens, aligned anchor",
+      "flop": 17381195776,
+      "logical_bytes": 141557760,
+      "conservative_capacity_bytes": 4529848320,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.4237618780177216,
+      "process_ratios": [
+        0.41962425612726917,
+        0.41959337085793774,
+        0.43219172894838065
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.03002515998926092,
+      "reference_us": 110.19503225806451,
+      "candidate_us": 262.6233870967742,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "L02",
+      "tier": "large",
+      "M": 512,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "prefill 512 tokens",
+      "flop": 13153337344,
+      "logical_bytes": 33030144,
+      "conservative_capacity_bytes": 1056964608,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.27235724033006037,
+      "process_ratios": [
+        0.2764774441708864,
+        0.276120258942467,
+        0.2646420164392488
+      ],
+      "stable": false,
+      "verdict": "unconfirmed",
+      "ratio_span": 0.04472240610498268,
+      "reference_us": 70.2381875,
+      "candidate_us": 254.04671875,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "L03",
+      "tier": "large",
+      "M": 1024,
+      "N": 18944,
+      "K": 3584,
+      "origin": "MLP gate/up H to I",
+      "phase": "prefill 1024 tokens",
+      "flop": 139049566208,
+      "logical_bytes": 181927936,
+      "conservative_capacity_bytes": 5821693952,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.11704305126871173,
+      "process_ratios": [
+        0.11774195866682832,
+        0.11718542546793118,
+        0.11620693540604038
+      ],
+      "stable": false,
+      "verdict": "unconfirmed",
+      "ratio_span": 0.013209394563451715,
+      "reference_us": 406.3413333333333,
+      "candidate_us": 3455.449,
+      "gains": [
+        0.06299841679371432,
+        0.03806825622776566,
+        0.0367896799722216
+      ]
+    },
+    {
+      "shape_id": "L04",
+      "tier": "large",
+      "M": 2048,
+      "N": 3584,
+      "K": 18944,
+      "origin": "MLP down I to H",
+      "phase": "batched throughput, controlled total 2048 tokens",
+      "flop": 278099132416,
+      "logical_bytes": 228065280,
+      "conservative_capacity_bytes": 7298088960,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.04926170624400449,
+      "process_ratios": [
+        0.05107492184954222,
+        0.04915896848593013,
+        0.04761215932152881
+      ],
+      "stable": false,
+      "verdict": "unconfirmed",
+      "ratio_span": 0.07272853357960707,
+      "reference_us": 909.207,
+      "candidate_us": 18453.13333333333,
+      "gains": [
+        0.3902913681840926,
+        0.1855135842526513,
+        0.03118415966427679
+      ]
+    },
+    {
+      "shape_id": "L05",
+      "tier": "large",
+      "M": 4096,
+      "N": 3584,
+      "K": 3584,
+      "origin": "attention output H to H",
+      "phase": "batched throughput, controlled total 4096 tokens",
+      "flop": 105226698752,
+      "logical_bytes": 84410368,
+      "conservative_capacity_bytes": 2701131776,
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.059259904231780854,
+      "process_ratios": [
+        0.05951899571255389,
+        0.05888429717457137,
+        0.05937829807216242
+      ],
+      "stable": false,
+      "verdict": "unconfirmed",
+      "ratio_span": 0.010778740146984545,
+      "reference_us": 294.627,
+      "candidate_us": 4974.903,
+      "gains": [
+        0.11723202566090962,
+        0.12317817009410381,
+        0.12093800104333075
+      ]
+    },
+    {
+      "shape_id": "T127",
+      "M": 127,
+      "N": 18944,
+      "K": 3584,
+      "origin": "controlled row-tail perturbation of L01; synthetic, not an observed call frequency",
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.42936503452950775,
+      "process_ratios": [
+        0.4271222253300969,
+        0.4271785384471424,
+        0.4338288482517961
+      ],
+      "stable": true,
+      "verdict": "loss",
+      "ratio_span": 0.015701882327748162,
+      "reference_us": 112.28629032258065,
+      "candidate_us": 262.8556451612903,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    },
+    {
+      "shape_id": "T129",
+      "M": 129,
+      "N": 18944,
+      "K": 3584,
+      "origin": "controlled row-tail perturbation of L01; synthetic, not an observed call frequency",
+      "pair": "torch_parent",
+      "correctness": true,
+      "speedup": 0.23743471433328592,
+      "process_ratios": [
+        0.23808300110331132,
+        0.23719143513878063,
+        0.23703105841463232
+      ],
+      "stable": false,
+      "verdict": "unconfirmed",
+      "ratio_span": 0.004437995154368712,
+      "reference_us": 121.01405555555556,
+      "candidate_us": 510.0729230769231,
+      "gains": [
+        0.03,
+        0.03,
+        0.03
+      ]
+    }
+  ]
+}

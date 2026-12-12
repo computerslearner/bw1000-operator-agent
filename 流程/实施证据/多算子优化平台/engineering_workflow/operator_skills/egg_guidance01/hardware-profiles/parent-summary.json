@@ -1,0 +1,1104 @@
+{
+  "rows": [
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "D01",
+      "shape": [
+        16,
+        16,
+        16
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_185915_426840_292e8a/metadata.json",
+        "sha256": "d0418a8ee2c6e406ccab4d2f4a670b701880ee06babddf911044c7186e0c68b2"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 3.68,
+      "diagnostic_kernel_TFLOP_s": 0.002226086956521739,
+      "profile_window_device_active_fraction": 0.42311926983114323,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            1,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 1,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "D02",
+      "shape": [
+        64,
+        64,
+        64
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_185932_890058_e60b1e/metadata.json",
+        "sha256": "89cb29763f391d49f0351b01c0525ded11fd465ed795673ef6188e88b49fa519"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 6.8,
+      "diagnostic_kernel_TFLOP_s": 0.07710117647058824,
+      "profile_window_device_active_fraction": 0.653418918399508,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            1,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 1,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "D03",
+      "shape": [
+        256,
+        256,
+        256
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_185950_050426_2cb2dc/metadata.json",
+        "sha256": "07b95856e6c99321b2c876b6e12dd029a610c146ce2f4b9f7c3528260e218e8e"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 11.52,
+      "diagnostic_kernel_TFLOP_s": 2.912711111111111,
+      "profile_window_device_active_fraction": 0.7845666075554838,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            4,
+            4,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 16,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "D04",
+      "shape": [
+        512,
+        512,
+        512
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190007_216567_3e18b1/metadata.json",
+        "sha256": "dc2184e76013982a42b03399278bd6d12a56583fb9a48830717578cba7a2b0a1"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 18.56,
+      "diagnostic_kernel_TFLOP_s": 14.463117241379312,
+      "profile_window_device_active_fraction": 0.8411089780793786,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            8,
+            8,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 64,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "D05",
+      "shape": [
+        128,
+        2048,
+        512
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190024_708931_44175b/metadata.json",
+        "sha256": "a6ace210b437334449919e5d8b5024c9f1c8ec8113cc8a5627e4293ab5342d8f"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 18.24,
+      "diagnostic_kernel_TFLOP_s": 14.716856140350878,
+      "profile_window_device_active_fraction": 0.8379159688177367,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            32,
+            2,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 64,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "D06",
+      "shape": [
+        2048,
+        128,
+        512
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190042_126243_9f01b7/metadata.json",
+        "sha256": "a33cd1439da74ff2c1012033f2b0cc1fe453bb60cefe341b212e045c5c1fadab"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 18.4,
+      "diagnostic_kernel_TFLOP_s": 14.588883478260872,
+      "profile_window_device_active_fraction": 0.8331906586235189,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            2,
+            32,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 64,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "D07",
+      "shape": [
+        127,
+        255,
+        129
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_184053_878865_943b42/metadata.json",
+        "sha256": "be71b68e9a0d4f27d83746552a5dfb34541b904464c547c492b356df0b23127b"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 14.08,
+      "diagnostic_kernel_TFLOP_s": 0.5934183238636364,
+      "profile_window_device_active_fraction": 0.8150782526093857,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            4,
+            2,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 8,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "D08",
+      "shape": [
+        1024,
+        1024,
+        1024
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190059_339759_a4715c/metadata.json",
+        "sha256": "201352b0a27ba67f26dcdd6d5f0192c12fc3d1c2035a8d78326e6e0abfdc644d"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 50.4,
+      "diagnostic_kernel_TFLOP_s": 42.608802539682536,
+      "profile_window_device_active_fraction": 0.9272409304980211,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            16,
+            16,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 256,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E3b484e622e",
+      "shape": [
+        1,
+        128,
+        128
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190116_526122_52d9dd/metadata.json",
+        "sha256": "e2992b5e74b6b41b54ebe1d6479ef902c2a9f4018c4b3922eb05b99177b34d8f"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 6.56,
+      "diagnostic_kernel_TFLOP_s": 0.004995121951219512,
+      "profile_window_device_active_fraction": 0.666380008599742,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            2,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 2,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E01b1046adc",
+      "shape": [
+        16,
+        128,
+        128
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190133_991413_2cbeec/metadata.json",
+        "sha256": "33faa4c070e56fa6f7bbf710f2656cf566f2a59e4ac069f187318aead97003b5"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 6.64,
+      "diagnostic_kernel_TFLOP_s": 0.07895903614457832,
+      "profile_window_device_active_fraction": 0.6787610396799436,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            2,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 2,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E275183b166",
+      "shape": [
+        1,
+        18944,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190151_157339_950556/metadata.json",
+        "sha256": "27d2a09385248680fcd8f823ac8d7838083af252214a5bbf97e04f3ea3e53777"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 174.88,
+      "diagnostic_kernel_TFLOP_s": 0.7764786825251602,
+      "profile_window_device_active_fraction": 0.9736361428413863,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            296,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 296,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "Eb30e32b686",
+      "shape": [
+        16,
+        3584,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190209_487594_6f7fa1/metadata.json",
+        "sha256": "d331456c36381724750572e5d088a6e730816d293394f84cfa371a57423917b5"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 133.44,
+      "diagnostic_kernel_TFLOP_s": 3.080349160671463,
+      "profile_window_device_active_fraction": 0.9695754131858819,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            56,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 56,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E0f3d33cad7",
+      "shape": [
+        32,
+        18944,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190226_900885_9d7948/metadata.json",
+        "sha256": "e380089ed7977a9c97ee612e29947756d5b204827d12ceaf40906e451e536a92"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 180.56,
+      "diagnostic_kernel_TFLOP_s": 24.06567868852459,
+      "profile_window_device_active_fraction": 0.9745875638800177,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            296,
+            1,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 296,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E585c46411e",
+      "shape": [
+        128,
+        3584,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190244_911968_d2ed34/metadata.json",
+        "sha256": "285a6a17076d85bd3d60874025dcee66b1526e116a66b2a9954b8e04e484b63b"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 155.84,
+      "diagnostic_kernel_TFLOP_s": 21.100708008213555,
+      "profile_window_device_active_fraction": 0.9761811636405366,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            56,
+            2,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 112,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E5d80186868",
+      "shape": [
+        128,
+        512,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190302_383605_69cd7f/metadata.json",
+        "sha256": "55629a292161331a671bbbddefaeffe4e3cd7d021037766966553f425424d8e9"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 115.6795,
+      "diagnostic_kernel_TFLOP_s": 4.060892794315328,
+      "profile_window_device_active_fraction": 0.9681077103521231,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            8,
+            2,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 16,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E636f8b552a",
+      "shape": [
+        128,
+        18944,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190319_682477_14477d/metadata.json",
+        "sha256": "a92326778117676750cb4b7c77821c11215aa66f9f099c6e9b68b7bbe81e9d2f"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 262.5595,
+      "diagnostic_kernel_TFLOP_s": 66.1990740232214,
+      "profile_window_device_active_fraction": 0.9810628976983173,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            296,
+            2,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 592,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "Ea683713f56",
+      "shape": [
+        512,
+        3584,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190337_832995_3b1e54/metadata.json",
+        "sha256": "fd8570db099b6c1f45f40507c209fef8d6e20ab1916e9106d1ccf29417c81a67"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 263.84,
+      "diagnostic_kernel_TFLOP_s": 49.853461734384474,
+      "profile_window_device_active_fraction": 0.9821118571477719,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            56,
+            8,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 448,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "Ea8534c1c5f",
+      "shape": [
+        1024,
+        18944,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190355_179515_f9351a/metadata.json",
+        "sha256": "492663aab9d5a73c3fab16f2490a6c7a81635fd8194a089031261cbe61d64e2e"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 3423.9965,
+      "diagnostic_kernel_TFLOP_s": 40.610312016382025,
+      "profile_window_device_active_fraction": 0.9977376744648473,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            296,
+            16,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 4736,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "Ef921f075f3",
+      "shape": [
+        2048,
+        3584,
+        18944
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190413_889136_c18087/metadata.json",
+        "sha256": "9135ffccc15558c89e5835224b26f9050d1b24812ebc6825eb12822586e538e0"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 16400.223,
+      "diagnostic_kernel_TFLOP_s": 16.95703359740901,
+      "profile_window_device_active_fraction": 0.9993679227571264,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            56,
+            32,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 1792,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E34c019120c",
+      "shape": [
+        4096,
+        3584,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190433_508164_b7f1b1/metadata.json",
+        "sha256": "9dae7220d7a2e9f124e7b954009f5fc2b7e3bfb59569bff6eadc81a89bd0fd56"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 5110.474,
+      "diagnostic_kernel_TFLOP_s": 20.59039900251914,
+      "profile_window_device_active_fraction": 0.9985313688857016,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            56,
+            64,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 3584,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E36c9328b83",
+      "shape": [
+        127,
+        18944,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190451_534700_68eb0d/metadata.json",
+        "sha256": "f8eaf74a3b0190b7c6676566b379bc79ea5fbc9ec91b688dfe24c4c580f1efa5"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 262.24,
+      "diagnostic_kernel_TFLOP_s": 65.76191726662599,
+      "profile_window_device_active_fraction": 0.9820671693634353,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            296,
+            2,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 592,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "shape_id": "E9a77988192",
+      "shape": [
+        129,
+        18944,
+        3584
+      ],
+      "profile": {
+        "path": "/srv/shaowenjie-storage/hlk/reports/profiles/20261212_190509_736868_b55a6b/metadata.json",
+        "sha256": "3e55f30d87820bf539610bde846c1c7032752ec72e6a83afee34aacf4bfc3fc2"
+      },
+      "profiled_calls": 20,
+      "kernel_calls": 20,
+      "kernel_names": {
+        "matmul_fp16_kernel": 20
+      },
+      "sum_kernel_time_per_call_median_us": 510.88,
+      "diagnostic_kernel_TFLOP_s": 34.28786871280927,
+      "profile_window_device_active_fraction": 0.9894659204530734,
+      "launch_configurations": [
+        {
+          "kernel": "matmul_fp16_kernel",
+          "grid_blocks": [
+            296,
+            3,
+            1
+          ],
+          "block_threads": [
+            128,
+            1,
+            1
+          ],
+          "total_blocks": 888,
+          "threads_per_block": 128,
+          "dynamic_shared_bytes": 4096,
+          "calls": 20
+        }
+      ],
+      "hardware_counters": {
+        "status": "not_collected",
+        "memory_bandwidth": null,
+        "occupancy": null,
+        "vgpr_per_thread": null,
+        "static_lds_bytes": null,
+        "compute_memory_time_split": null
+      },
+      "dynamic_mmac_count": null,
+      "meaning": "instrumented device activities, kernel sums per call; activity-window coverage is not occupancy and these are not normal complete-call times"
+    }
+  ]
+}

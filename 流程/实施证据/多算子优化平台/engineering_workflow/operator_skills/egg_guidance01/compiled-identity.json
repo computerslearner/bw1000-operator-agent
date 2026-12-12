@@ -1,0 +1,1127 @@
+{
+  "hardware": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/hardware.json",
+  "rows": [
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        16,
+        16,
+        16
+      ],
+      "shape_key": "16x16x16",
+      "binary": {
+        "sha256": "a6002e2b5c9cc63c5cbbcc2538943a0d0013943691be14376e8759a5f75ac7ec",
+        "disassembly_sha256": "0f85d3826fe8c59aaccb05ad252f11d6c84380f7fabfbdf722d3e2ff03f999fb",
+        "resources": {
+          "sgpr_count": 18,
+          "vgpr_count": 41,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        1,
+        1,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.0125,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        64,
+        64,
+        64
+      ],
+      "shape_key": "64x64x64",
+      "binary": {
+        "sha256": "83ad93a819e42e7bfd7256d769967d5999e661c0dbd5d167a1f7ddb288b12417",
+        "disassembly_sha256": "7194b205b62ff7cc2aa3eedf6f661e69339c9b6017f0f16ca711e08ee92194f3",
+        "resources": {
+          "sgpr_count": 19,
+          "vgpr_count": 84,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 32,
+        "mmac_16x16x16_f16_static_occurrences": 32,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 32
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        1,
+        1,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.0125,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        256,
+        256,
+        256
+      ],
+      "shape_key": "256x256x256",
+      "binary": {
+        "sha256": "5b0f8fe79d6b0dbeb0e18a494cf7b36978b7085dc5ede3d3cb116f94f7f65eb7",
+        "disassembly_sha256": "63f787b94f591467deab99f9ea93c4c6bdbd761bab3f97a3174bedba4f6c9842",
+        "resources": {
+          "sgpr_count": 24,
+          "vgpr_count": 83,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 128,
+        "mmac_16x16x16_f16_static_occurrences": 128,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 128
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        4,
+        4,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.2,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        512,
+        512,
+        512
+      ],
+      "shape_key": "512x512x512",
+      "binary": {
+        "sha256": "772f1f20b8138602375ce4bb4f701d67791683d8dbb20949a55debe1f3a97bb5",
+        "disassembly_sha256": "5f88a19496f2a13463946be713afd839eaf2a4a7866844507ec5b3ce910d20d2",
+        "resources": {
+          "sgpr_count": 24,
+          "vgpr_count": 85,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 256,
+        "mmac_16x16x16_f16_static_occurrences": 256,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 256
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        8,
+        8,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.8,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        128,
+        2048,
+        512
+      ],
+      "shape_key": "128x2048x512",
+      "binary": {
+        "sha256": "cb0ff83c869fb96f46af1c89e175596948970914b78f0f6bd596779ad7c88a32",
+        "disassembly_sha256": "bb82b8cd3032812c3e6acea29f671c4f696912114afe05c072ccc635a1feb8cd",
+        "resources": {
+          "sgpr_count": 24,
+          "vgpr_count": 85,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 256,
+        "mmac_16x16x16_f16_static_occurrences": 256,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 256
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        32,
+        2,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.8,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        2048,
+        128,
+        512
+      ],
+      "shape_key": "2048x128x512",
+      "binary": {
+        "sha256": "068e6853b46f2067f4f16986d2ca200606e3a03249ff22f1d7d4f55247c79c25",
+        "disassembly_sha256": "0638f2d9d1ef1b14d8bc3bff09911a320e52ac57a7d27e61c9ee3d8b0ad9ed43",
+        "resources": {
+          "sgpr_count": 24,
+          "vgpr_count": 84,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 256,
+        "mmac_16x16x16_f16_static_occurrences": 256,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 256
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        2,
+        32,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.8,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        127,
+        255,
+        129
+      ],
+      "shape_key": "127x255x129",
+      "binary": {
+        "sha256": "b76ae984b0b0558ad84d9aa2086f9098b5a7872d088e4abcd05d6a77e429f02f",
+        "disassembly_sha256": "862bef061dea67511df6d5ad50d38fd3f902249b7f82ae66a3d9a2fd1bd0e8b4",
+        "resources": {
+          "sgpr_count": 44,
+          "vgpr_count": 127,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 72,
+        "mmac_16x16x16_f16_static_occurrences": 72,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 72
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        4,
+        2,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.1,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        1024,
+        1024,
+        1024
+      ],
+      "shape_key": "1024x1024x1024",
+      "binary": {
+        "sha256": "75d93f71b70a4f0466033fe10247b2cc1d7892fc43ca38767e22fcc98986e4a9",
+        "disassembly_sha256": "a880fb4e18d0e1fd7eb4c3211eded8bbeabd924383cc0bb4ee767e6133b5589c",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 84,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 16,
+        "mmac_16x16x16_f16_static_occurrences": 16,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 16
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        16,
+        16,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 3.2,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        1,
+        128,
+        128
+      ],
+      "shape_key": "1x128x128",
+      "binary": {
+        "sha256": "1fc1ddb5213d171ca6512f46d477a511143741e02256f72d563a14131902868f",
+        "disassembly_sha256": "a83eab8eee1f0a476e3086bb1bd497350132e5ee89fdea816328f5da56ae4bb3",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 85,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 64,
+        "mmac_16x16x16_f16_static_occurrences": 64,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 64
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        2,
+        1,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.025,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        16,
+        128,
+        128
+      ],
+      "shape_key": "16x128x128",
+      "binary": {
+        "sha256": "fbcad458d50897ebc403784e67981cca67b2d0bdf19393a7a16bdd1a4649b2cb",
+        "disassembly_sha256": "864d200464f4dfe4da9cc9e2a49b2c2b98a809ec511c7f1adcf11981323ff9ca",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 83,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 64,
+        "mmac_16x16x16_f16_static_occurrences": 64,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 64
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        2,
+        1,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.025,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        1,
+        18944,
+        3584
+      ],
+      "shape_key": "1x18944x3584",
+      "binary": {
+        "sha256": "b8e6bc5f28e094a11773000621c84b29b0ad706aad76d6e9c82417df4646642d",
+        "disassembly_sha256": "df103e113390ce77a8bda9756271808dcab8fcefa0d9a231fed7cf352b5cc80f",
+        "resources": {
+          "sgpr_count": 21,
+          "vgpr_count": 83,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 16,
+        "mmac_16x16x16_f16_static_occurrences": 16,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 16
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        296,
+        1,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 3.7,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        16,
+        3584,
+        3584
+      ],
+      "shape_key": "16x3584x3584",
+      "binary": {
+        "sha256": "83dd71f78d90457c5b0575ea3ee16703972f3c22d463ef48920b9ce88c0466f5",
+        "disassembly_sha256": "c4bbdac80c485fa8fe25e35ab60f80dd425e6bf9a254c2fb54e22bfc66c295b5",
+        "resources": {
+          "sgpr_count": 21,
+          "vgpr_count": 83,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 16,
+        "mmac_16x16x16_f16_static_occurrences": 16,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 16
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        56,
+        1,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.7,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        32,
+        18944,
+        3584
+      ],
+      "shape_key": "32x18944x3584",
+      "binary": {
+        "sha256": "f82524653b248290a5a07a587a0364b5c55a7946292f4582d0bf7b48b8e525e3",
+        "disassembly_sha256": "d5a552e79d88ff76f946c276b32f248873f2d1241bc71c8377e728b212df84d1",
+        "resources": {
+          "sgpr_count": 21,
+          "vgpr_count": 83,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 16,
+        "mmac_16x16x16_f16_static_occurrences": 16,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 16
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        296,
+        1,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 3.7,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        128,
+        3584,
+        3584
+      ],
+      "shape_key": "128x3584x3584",
+      "binary": {
+        "sha256": "a57d604f69a96915eab76b1fd616573b0627967d36f71d43ba72e9c422749f4c",
+        "disassembly_sha256": "5e43192c79ffa5bfe8ddd606258875ffa18534efc16dee19a3df3323c9931218",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 77,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        56,
+        2,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 1.4,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        128,
+        512,
+        3584
+      ],
+      "shape_key": "128x512x3584",
+      "binary": {
+        "sha256": "2988a423497d5dc8be98a5b91ea7b2885893a3d38fa945ffb04ef8e8291f7da4",
+        "disassembly_sha256": "4c3d42166f624f2629a86c44f4194cf79b2c2e6ac8330e312663a8406da373bc",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 84,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 16,
+        "mmac_16x16x16_f16_static_occurrences": 16,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 16
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        8,
+        2,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 0.2,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        128,
+        18944,
+        3584
+      ],
+      "shape_key": "128x18944x3584",
+      "binary": {
+        "sha256": "77aa6f393e90688e8031b3a631f0a43ca4ffff3eac468c3a6ba6400fcb981a00",
+        "disassembly_sha256": "865b0a6e49c6b9eb0933d6f7ccf4583b3e9c9e00c4e1231fd54c38eddc094baf",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 77,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        296,
+        2,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 7.4,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        512,
+        3584,
+        3584
+      ],
+      "shape_key": "512x3584x3584",
+      "binary": {
+        "sha256": "a57d604f69a96915eab76b1fd616573b0627967d36f71d43ba72e9c422749f4c",
+        "disassembly_sha256": "5e43192c79ffa5bfe8ddd606258875ffa18534efc16dee19a3df3323c9931218",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 77,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        56,
+        8,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 5.6,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        1024,
+        18944,
+        3584
+      ],
+      "shape_key": "1024x18944x3584",
+      "binary": {
+        "sha256": "77aa6f393e90688e8031b3a631f0a43ca4ffff3eac468c3a6ba6400fcb981a00",
+        "disassembly_sha256": "865b0a6e49c6b9eb0933d6f7ccf4583b3e9c9e00c4e1231fd54c38eddc094baf",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 77,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        296,
+        16,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 59.2,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        2048,
+        3584,
+        18944
+      ],
+      "shape_key": "2048x3584x18944",
+      "binary": {
+        "sha256": "7978a853a2d4e2ae5e24b6f24598e7765cc7c9a3f21a6fdff8ad368a083c5cdf",
+        "disassembly_sha256": "eb4bd624475ceb72cb5e658d3149fd0a6505695a651fa5fa442e6574f3789652",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 77,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        56,
+        32,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 22.4,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        4096,
+        3584,
+        3584
+      ],
+      "shape_key": "4096x3584x3584",
+      "binary": {
+        "sha256": "a57d604f69a96915eab76b1fd616573b0627967d36f71d43ba72e9c422749f4c",
+        "disassembly_sha256": "5e43192c79ffa5bfe8ddd606258875ffa18534efc16dee19a3df3323c9931218",
+        "resources": {
+          "sgpr_count": 20,
+          "vgpr_count": 77,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        56,
+        64,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 44.8,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        127,
+        18944,
+        3584
+      ],
+      "shape_key": "127x18944x3584",
+      "binary": {
+        "sha256": "10101845a235eaf974a16f138e6d42a269b5cac81b062bfa72bfa9562aeeb2ab",
+        "disassembly_sha256": "8a83da59e03d3a10e8675687e1f4d7666edc0880792cc2879cda05c58ee03adb",
+        "resources": {
+          "sgpr_count": 24,
+          "vgpr_count": 79,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        296,
+        2,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 7.4,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    },
+    {
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "package": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/device_packages/00d5567d5c984cf9cb670b3d644d0a7a42bd8b810539835b38410f40d754b0fc/fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4.json",
+        "sha256": "f67e3fda2a759513b60f428120640daaedca43f855ca8a18bdf984ffc2878819"
+      },
+      "shape": [
+        129,
+        18944,
+        3584
+      ],
+      "shape_key": "129x18944x3584",
+      "binary": {
+        "sha256": "471547e0b982756033f2956419a44a3af769718ac4ed7e915db120132cef18c7",
+        "disassembly_sha256": "6ee624028c123a093c70e9f57df34b07f83c21677bc1316513638b84e65312d1",
+        "resources": {
+          "sgpr_count": 24,
+          "vgpr_count": 79,
+          "group_segment_fixed_size": 0,
+          "private_segment_fixed_size": 0,
+          "wavefront_size": 64
+        },
+        "mmac_static_occurrences": 8,
+        "mmac_16x16x16_f16_static_occurrences": 8,
+        "symbols": {
+          "matmul_fp16_kernel": {
+            "mmac_static_occurrences": 8
+          }
+        }
+      },
+      "symbol": "matmul_fp16_kernel",
+      "args": [
+        0,
+        1,
+        2
+      ],
+      "grid": [
+        296,
+        3,
+        1
+      ],
+      "block": [
+        128,
+        1,
+        1
+      ],
+      "shared": 4096,
+      "blocks_per_CU": 11.1,
+      "binary_index": 0,
+      "runtime_mapping": "runner.device_package.LaunchGraph loads graph binary and resolves exactly call.symbol before hipModuleLaunchKernel"
+    }
+  ]
+}

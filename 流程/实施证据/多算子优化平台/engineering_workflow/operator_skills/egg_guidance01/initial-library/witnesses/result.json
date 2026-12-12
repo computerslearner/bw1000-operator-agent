@@ -1,0 +1,682 @@
+{
+  "version": "matmul-exact-witnesses-v1",
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:86:00.0",
+    "assigned_pci_bus_id": "0000:86:00.0",
+    "name": "BW1000_H"
+  },
+  "cases": [
+    {
+      "id": "fp32-range-cancellation",
+      "shape": [
+        127,
+        255,
+        129
+      ],
+      "pattern": "range"
+    },
+    {
+      "id": "fp32-small-increments",
+      "shape": [
+        127,
+        255,
+        129
+      ],
+      "pattern": "increments"
+    },
+    {
+      "id": "fp32-small-increments-reversed",
+      "shape": [
+        127,
+        255,
+        129
+      ],
+      "pattern": "increments-reversed"
+    },
+    {
+      "id": "last-k-only",
+      "shape": [
+        127,
+        255,
+        129
+      ],
+      "pattern": "tail"
+    },
+    {
+      "id": "misaligned-contiguous",
+      "shape": [
+        64,
+        64,
+        64
+      ],
+      "pattern": "offset"
+    }
+  ],
+  "rows": [
+    {
+      "role": "parent",
+      "case": {
+        "id": "fp32-range-cancellation",
+        "shape": [
+          127,
+          255,
+          129
+        ],
+        "pattern": "range"
+      },
+      "input_hash": "ab269c8a5bdbaa61b852209eee08ae7b35e645126c01636d9b67b5f3724d516c",
+      "storage_offsets": [
+        0,
+        0
+      ],
+      "address_mod_16": [
+        0,
+        0
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 512.0,
+          "candidate_at_worst": 512.0
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 512.0,
+          "candidate_at_worst": 512.0
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": -256.0,
+        "candidate_at_worst": -256.0,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "parent",
+      "case": {
+        "id": "fp32-small-increments",
+        "shape": [
+          127,
+          255,
+          129
+        ],
+        "pattern": "increments"
+      },
+      "input_hash": "19410693c56c0125f3874904b3091506ef625431c07335bc76d0bf774b738092",
+      "storage_offsets": [
+        0,
+        0
+      ],
+      "address_mod_16": [
+        0,
+        0
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 31.75,
+          "candidate_at_worst": 31.75
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 31.75,
+          "candidate_at_worst": 31.75
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": -15.875,
+        "candidate_at_worst": -15.875,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "parent",
+      "case": {
+        "id": "fp32-small-increments-reversed",
+        "shape": [
+          127,
+          255,
+          129
+        ],
+        "pattern": "increments-reversed"
+      },
+      "input_hash": "a78b8d4b7c12c17a0c78e5857476d08e7758bd8f4060133c9aa1e36063160031",
+      "storage_offsets": [
+        0,
+        0
+      ],
+      "address_mod_16": [
+        0,
+        0
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 31.75,
+          "candidate_at_worst": 31.75
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 31.75,
+          "candidate_at_worst": 31.75
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": -15.875,
+        "candidate_at_worst": -15.875,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "parent",
+      "case": {
+        "id": "last-k-only",
+        "shape": [
+          127,
+          255,
+          129
+        ],
+        "pattern": "tail"
+      },
+      "input_hash": "3ec00dd5e91e8e2a73f7dbddc31c32c51749c878091a957561d4ee61db14289d",
+      "storage_offsets": [
+        0,
+        0
+      ],
+      "address_mod_16": [
+        0,
+        0
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 0.25,
+          "candidate_at_worst": 0.25
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 0.25,
+          "candidate_at_worst": 0.25
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": -0.125,
+        "candidate_at_worst": -0.125,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "parent",
+      "case": {
+        "id": "misaligned-contiguous",
+        "shape": [
+          64,
+          64,
+          64
+        ],
+        "pattern": "offset"
+      },
+      "input_hash": "1ab73602b316fc305751354cc4b7609938e7e44361f385e0664d9ebde4417764",
+      "storage_offsets": [
+        1,
+        3
+      ],
+      "address_mod_16": [
+        2,
+        6
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": -0.0625,
+          "candidate_at_worst": -0.0625
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": -0.0625,
+          "candidate_at_worst": -0.0625
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": 0.03125,
+        "candidate_at_worst": 0.03125,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "torch",
+      "case": {
+        "id": "fp32-range-cancellation",
+        "shape": [
+          127,
+          255,
+          129
+        ],
+        "pattern": "range"
+      },
+      "input_hash": "ab269c8a5bdbaa61b852209eee08ae7b35e645126c01636d9b67b5f3724d516c",
+      "storage_offsets": [
+        0,
+        0
+      ],
+      "address_mod_16": [
+        0,
+        0
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 512.0,
+          "candidate_at_worst": 512.0
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 512.0,
+          "candidate_at_worst": 512.0
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": -256.0,
+        "candidate_at_worst": -256.0,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "torch",
+      "case": {
+        "id": "fp32-small-increments",
+        "shape": [
+          127,
+          255,
+          129
+        ],
+        "pattern": "increments"
+      },
+      "input_hash": "19410693c56c0125f3874904b3091506ef625431c07335bc76d0bf774b738092",
+      "storage_offsets": [
+        0,
+        0
+      ],
+      "address_mod_16": [
+        0,
+        0
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 31.75,
+          "candidate_at_worst": 31.75
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 31.75,
+          "candidate_at_worst": 31.75
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": -15.875,
+        "candidate_at_worst": -15.875,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "torch",
+      "case": {
+        "id": "fp32-small-increments-reversed",
+        "shape": [
+          127,
+          255,
+          129
+        ],
+        "pattern": "increments-reversed"
+      },
+      "input_hash": "a78b8d4b7c12c17a0c78e5857476d08e7758bd8f4060133c9aa1e36063160031",
+      "storage_offsets": [
+        0,
+        0
+      ],
+      "address_mod_16": [
+        0,
+        0
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 31.75,
+          "candidate_at_worst": 31.75
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 31.75,
+          "candidate_at_worst": 31.75
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": -15.875,
+        "candidate_at_worst": -15.875,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "torch",
+      "case": {
+        "id": "last-k-only",
+        "shape": [
+          127,
+          255,
+          129
+        ],
+        "pattern": "tail"
+      },
+      "input_hash": "3ec00dd5e91e8e2a73f7dbddc31c32c51749c878091a957561d4ee61db14289d",
+      "storage_offsets": [
+        0,
+        0
+      ],
+      "address_mod_16": [
+        0,
+        0
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 0.25,
+          "candidate_at_worst": 0.25
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": 0.25,
+          "candidate_at_worst": 0.25
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": -0.125,
+        "candidate_at_worst": -0.125,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    },
+    {
+      "role": "torch",
+      "case": {
+        "id": "misaligned-contiguous",
+        "shape": [
+          64,
+          64,
+          64
+        ],
+        "pattern": "offset"
+      },
+      "input_hash": "1ab73602b316fc305751354cc4b7609938e7e44361f385e0664d9ebde4417764",
+      "storage_offsets": [
+        1,
+        3
+      ],
+      "address_mod_16": [
+        2,
+        6
+      ],
+      "checks": [
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": -0.0625,
+          "candidate_at_worst": -0.0625
+        },
+        {
+          "status": "provisional_pass",
+          "max_abs_error": 0.0,
+          "bad_element_count": 0,
+          "worst_index": 0,
+          "worst_position": [
+            0,
+            0
+          ],
+          "reference_at_worst": -0.0625,
+          "candidate_at_worst": -0.0625
+        }
+      ],
+      "lifecycle": {
+        "status": "provisional_pass",
+        "max_abs_error": 0.0,
+        "bad_element_count": 0,
+        "worst_index": 0,
+        "worst_position": [
+          0,
+          0
+        ],
+        "reference_at_worst": 0.03125,
+        "candidate_at_worst": 0.03125,
+        "same_input_addresses": true,
+        "old_output_unchanged": true
+      },
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "exact_rationale": "dyadic operands and sums exactly representable in FP32; compare the final FP16 result exactly; independent of accumulation order",
+  "contract": "supplementary public witnesses; original MatMul tolerance and historical validation profiles unchanged",
+  "timing": false
+}

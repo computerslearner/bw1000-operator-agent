@@ -1,0 +1,100 @@
+{
+  "source_commit": "d1ce7ee",
+  "snapshot": "3f52ddb38819c283f2ddf402bca283aa984318f17b293fb5c5838be0d652ddd0",
+  "task": "matmul_v1",
+  "generation_seeds": [
+    97121,
+    97122
+  ],
+  "generation_order": [
+    [
+      "semantic",
+      97121
+    ],
+    [
+      "control",
+      97121
+    ],
+    [
+      "control",
+      97122
+    ],
+    [
+      "semantic",
+      97122
+    ]
+  ],
+  "generation_budget_including_initial": 3,
+  "generation_model_config": {
+    "schema_version": "source-generation-v6-contract",
+    "purpose": "development",
+    "model": {
+      "base_url": "http://62.234.219.72:8003/v1",
+      "name": "Qwen3.8-Flash-Next",
+      "enable_thinking": true,
+      "max_tokens": 16384,
+      "temperature": 0.2,
+      "timeout_seconds": 900,
+      "generation_output": "python_module",
+      "source_output_tokens": 12288,
+      "generation_policy": "contract_source_v6",
+      "generation_check_only": true,
+      "thinking_token_budget": 4096,
+      "generation_feedback": "targeted_v1",
+      "generation_repair": "localized_v1",
+      "generation_strategy": "direct",
+      "generation_transport": "whole_file_fence_v1",
+      "generation_validation_profile": "contract_boundaries_v2",
+      "generation_semantic_guidance": "public_v1"
+    }
+  },
+  "optimization_model_config": {
+    "schema_version": "source-optimization-v1",
+    "purpose": "development",
+    "model": {
+      "base_url": "http://62.234.219.72:8003/v1",
+      "name": "Qwen3.8-Flash-Next",
+      "enable_thinking": true,
+      "max_tokens": 8192,
+      "temperature": 0.7,
+      "timeout_seconds": 900,
+      "thinking_token_budget": 2048
+    },
+    "protocol": {
+      "profile_shape": "R07",
+      "stagnation_limit": 3,
+      "max_relative_iqr": 0.1,
+      "min_gain_floor": 0.03,
+      "max_shape_regression": 0.1,
+      "confirmation_runs": 2
+    },
+    "runtime": {
+      "cpu_affinity": [
+        16
+      ]
+    }
+  },
+  "optimization_seeds": [
+    97121,
+    97122
+  ],
+  "optimization_limits": {
+    "model": 4,
+    "patch": 3,
+    "profile": 1,
+    "pair": 12,
+    "wall": 2400
+  },
+  "parent_selection": "first correctness-deliverable semantic run in frozen seed order; never select by speed",
+  "optimization_comparison": "static vs staged_v1; same parent/profile/seed/budgets/F3/repair-v2/repair-first/actions",
+  "holdout": "existing independent generation inputs never sent to model; extra geometries evaluated only after all optimization arms end",
+  "image": "sha256:1dcedaa3229a479a7345d3ee014966b9c24fbdeeebb8dee572665eaf0cbbd67d",
+  "device_selection": "effef2643f9a4a5dfbb717b1cdede28dee3970d3e7054c0e062e6f55fadbcb3b",
+  "workload": "a612cccc2cfc3d16b10cd143dd521f6fd21dc93ebecd3663cbad449da5691f2a",
+  "engineering_context": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/workloads/context.json",
+    "sha256": "cf931a8a58b883bd4d9b6273479c38c75726297e4eec1e8dd83eb01d708bd90f"
+  },
+  "performance": "prepared newly allocated output complete calls; all public shapes; same-card PyTorch precision; A/A then screen plus two independent confirmations; failures retained",
+  "scope": "development; two seeds cannot establish general statistical superiority"
+}

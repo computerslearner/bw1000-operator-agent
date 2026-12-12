@@ -2,6 +2,16 @@
 
 ## 2026-12-12 生成语义与逐轮指导
 
+接手实施增量（19:08 后仍在运行）：`codex/egg-guidance` 的干净工作树 `C:/Users/34462/.codex/worktrees/egg-guidance/bw1000-operator-agent`，原基线 d1ce7ee，三档清单已提交推送 0f28024。主目录 D:/Job/毕业设计 的人工修改未动。当前唯一结果入口是 [egg_guidance01](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/README.md)。服务器原归档 `results/engineering/operator_skills/egg_guidance01`；驱动/隔离模块继续放 `temp/egg-guidance-checks`，没有覆盖旧部署。
+
+G 的四格已终止：97121 控制组首稿、语义组第三稿交付；两格 97122 均 900s 未知响应，禁止重发。已知 45194 tokens + 2 次未知。两份源码原评价触及 4GiB cgroup OOM；16GiB 零模型调用恢复后都通过 22 形状/47公开检查、44独立输入对和44原始 callable 输入对。生成 profile v2 对 MatMul boundary_rows=0 已显式纠正记录，另加五类精确 FP32 累加/抵消/尾项/错位见证，两份源码及原生库均通过。共同父版语义第3稿 candidate fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4，generated.py SHA146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061。父版全22分派已验证实际加载核的静态 MMAC、grid/LDS/VGPR，物理 PCI0000:86:00.0（80CU）。父版对 FP16 torch.mm 三进程12点描述 GM0.275841，有6点不稳定，不能称完整稳定结果；原8点GM0.55686稳定。
+
+当前优化后台由 `python temp/egg-guidance-checks/experiment.py optimization-all` 调度，日志 `egg_guidance01/optimization-all.log`；顺序 static97121→staged97121→staged97122→static97122。首格 `results/source_optimization/campaigns/egg-o-matmul-static-s97121` 已派发第一请求（19:07 左右），其余不得重复启动。原始请求和回执必须核对；模型锁由共享受管任务轮流持有，不能绕过。先读实时 campaign.json/ps/log；中断本地 SSH 不保证远端已退出。模型Qwen3.8-Flash-Next按冻结配置，G4096 thinking/O2048 thinking；不使用实施对话模型替换。
+
+19:13 更新：首轮静态补丁候选23a9311c…引用 `_pick_tile` 中未定义的 N，真实 NameError 编译失败（15976 tokens，0配对），已进入 repair-first/共享模型等待。全22父版 hipprof 已收集完成，见 hardware-profiles/parent-summary.json；控制组新源码也通过五类补充见证。新增校验源码与5项定向反例已提交推送a466bd5。`initial-library` 三进程 raw 在两平台复算一致；它使用原九组工程协议，最终窗口另冻结对称A/A，不可混样本。两次G未知响应不重发。
+
+后续依既有驱动完成两种子静态/分阶段的预算内源码验对和确认，再 `evaluate --seed 97121/97122`、`witnesses --seed ...`、`holdout --seed ...`、`profile-all --seed ...` 及 `isa`。private-evaluation/registration.json 的输入/种子留在评价侧；只导出汇总。`collect.py` 汇总真实请求/未知量和进程成本，`analysis.egg_guidance_recompute` 从raw九组样本复算；不要把FP32 oracle参考耗时当成FP16原生库。首份 initial-library 表征单独保留，不混入最终窗口。用户本人掌握未知，O收益和独立留出尚未完成；旧K7补丁不计新链路成绩。
+
 见 [MatMul 改进方案](../../tasks/plan.md) 与[联动配置](../../configs/project_matmul_guided.json)。开发分支 `codex/egg-guidance` 基于 handoff02 公开复核分支。模型原始回执留在 BW1000 的 `results/source_optimization/campaigns/egg-staged-matmul-proposal01/1/`。本次从已验对 K7 父版作真实单次提案，尚待同卡编译、验对与配对。后续分别统计首稿正确交付成本和同父版多形状优化收益。学生本人掌握进度沿用教学记录。
 
 ## 当前交接增量：2026-12-10 GitHub 仓库建设
