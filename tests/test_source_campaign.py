@@ -13,6 +13,29 @@ from runner.process import save
 
 
 class CampaignTests(unittest.TestCase):
+    def test_staged_prior_uses_only_visible_results(self):
+        from agent.operator_skills import FAMILIES, round_prior, staged_prior
+        view = {"history": []}
+        for task, family in FAMILIES.items():
+            prior = staged_prior(task)
+            first = round_prior(prior, view)
+            self.assertEqual((first["family"], first["stage"]), (family, "mapping"))
+            self.assertNotIn("guide", first)
+        prior = staged_prior("matmul_v1")
+        for cid, result, phase in (
+            ("1", {"evaluation_failure": {"stage": "compile"}}, "repair"),
+            ("2", {"device_change": {"target_scope": {"matches": False}}}, "scope"),
+            ("3", {"correctness": "provisional_pass", "device_change": {"changed_shapes": ["a"]}}, "tiling"),
+            ("3", {"correctness": "provisional_pass", "device_change": {"changed_shapes": ["a"]}}, "tiling"),
+            ("4", {"correctness": "provisional_pass", "device_change": {"changed_shapes": ["b"]}}, "memory"),
+        ):
+            view["history"].append({"kind": "patch_result", "result": result, "candidate_id": cid})
+            self.assertEqual(round_prior(prior, view)["stage"], phase)
+        self.assertEqual(round_prior(prior, {**view, "repair_target": "4"})["stage"], "repair")
+        prior["guide"]["mapping"] += "changed"
+        with self.assertRaisesRegex(ValueError, "guidance changed"):
+            round_prior(prior, view)
+
     def test_target_compares_all_registered_graphs(self):
         target = {"shape_id": "D05", "key": "128x2048x512"}
         base = {"128x2048x512": "a", "tail": "b"}
@@ -92,6 +115,11 @@ class CampaignTests(unittest.TestCase):
                 campaign.start("off", baseline=baseline)
                 with self.assertRaisesRegex(ValueError, "different inputs"):
                     campaign.start("off", baseline=baseline, operator_skill=True)
+            staged = campaign.start("guided", baseline=baseline, operator_skill="staged_v1")
+            with patch.object(campaign, "staged_prior", side_effect=AssertionError("read live prior on restart")):
+                self.assertEqual(campaign.start("guided", baseline=baseline, operator_skill="staged_v1"), staged)
+            with self.assertRaisesRegex(ValueError, "different inputs"):
+                campaign.start("guided", baseline=baseline, operator_skill=True)
 
     def test_qualification_rejects_unstable_controls_and_checks_each_confirmation(self):
         from optimization.qualification import decision

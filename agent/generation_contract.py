@@ -100,6 +100,13 @@ class ContractSourceAdvisor(Advisor):
  def request_data(self,payload):
   from agent.first_draft import first_request_payload
   prepared=first_request_payload(payload,self.config.get("generation_first_draft"))
+  semantics = self.config.get("generation_semantic_guidance")
+  if semantics is not None:
+   if semantics != "public_v1":
+    raise ValueError("unsupported generation_semantic_guidance")
+   if "previous_result" not in prepared:
+    from agent.first_draft import semantic_guidance
+    prepared = {**prepared, "generation_semantics": semantic_guidance(prepared["task"]["task_key"])}
   if self.config.get("generation_transport")=="projection_source_sections_v1":
    if prepared["task"]["task_key"]!="matmul_bias_silu_v1":raise ValueError("source sections require matrix fusion task")
    protocol = "Return all ordered verbatim source sections specified by the system instruction."

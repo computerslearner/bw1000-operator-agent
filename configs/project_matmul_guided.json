@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "name": "matmul-generated-source-guided-rounds",
+  "stages": [
+    {
+      "id": "generated",
+      "kind": "generate",
+      "needs": [],
+      "inputs": {
+        "task": "matmul_v1",
+        "mode": "model",
+        "config": "configs/source_generation_semantic.json",
+        "repair_budget": 3
+      }
+    },
+    {
+      "id": "initial-profile",
+      "kind": "profile",
+      "needs": ["generated"],
+      "inputs": {"baseline": {"stage": "generated", "output": "evaluation"}, "shape_id": "D07"}
+    },
+    {
+      "id": "guided-rounds",
+      "kind": "campaign",
+      "needs": ["generated", "initial-profile"],
+      "inputs": {
+        "baseline": {"stage": "generated", "output": "evaluation"},
+        "profile": {"stage": "initial-profile", "output": "profile"},
+        "mode": "F3",
+        "operator_skill": "staged_v1",
+        "repair_feedback": "v2",
+        "repair_first": true,
+        "focus": "Improve complete-call performance across the registered public shapes. For one proposed change identify affected shapes, expected benefit and a falsifying observation.",
+        "limits": {"model": 4, "patch": 3, "profile": 1, "pair": 12, "wall": 2400}
+      }
+    }
+  ]
+}

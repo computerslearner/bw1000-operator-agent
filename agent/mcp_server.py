@@ -31,7 +31,7 @@ class ToolServer:
                     'id':{'type':'string'},'baseline':{'type':'string'},'profile':{'type':'string'},'comparison_profile':{'type':'string'},
                     'session':{'type':'string'},'mode':{'enum':['F0','F1','F2','F3']},'limits':{'type':'object'},
                     'history_record':{'type':'string'},'history_feedback':{'type':'boolean'},'library_feedback':{'type':'boolean'},
-                    'focus':{'type':'string'},'target_shape':{'type':'string'},'review':{'type':'boolean'},'operator_skill':{'type':'boolean'},
+                    'focus':{'type':'string'},'target_shape':{'type':'string'},'review':{'type':'boolean'},'operator_skill':{'enum':[False,True,'staged_v1']},
                     'repair_feedback':{'enum':[False,True,'v2']},'repair_first':{'type':'boolean'}},
                     'required':['operation','id'],'additionalProperties':False}},
                 {'name':'run_search','description':'Run one bounded reviewed-candidate search using the same CLI evaluator. One execution per server session.',

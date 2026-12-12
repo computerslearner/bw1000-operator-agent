@@ -8,7 +8,7 @@ from pathlib import Path
 
 from agent import source_scoring
 from agent.advisor import Advisor
-from agent.operator_skills import operator_prior
+from agent.operator_skills import operator_prior, round_prior, staged_prior
 from agent.source_rounds import build_round, reported_usage
 from agent.source_workflow import (SESSIONS, approved_candidate, load_profile_context,
                                    open_session, proposal_context, proposal_patch)
@@ -106,8 +106,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         if spec["profile"] is None or target_shape is None:
             raise ValueError("comparison Profile requires F2/F3, an initial Profile and a target shape")
         spec["comparison_profile"] = ref(Path(comparison_profile) / "metadata.json")
-    if type(operator_skill) is not bool:
-        raise ValueError("operator_skill must be boolean")
+    if type(operator_skill) is not bool and operator_skill != "staged_v1":
+        raise ValueError("operator_skill must be boolean or staged_v1")
     if type(repair_feedback) is not bool and repair_feedback != "v2":
         raise ValueError("repair_feedback must be boolean or v2")
     if type(repair_first) is not bool:
@@ -153,7 +153,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
             bound_spec.pop("frozen_regression", None)
             bound_spec.pop("frozen_profile_comparison", None)
             bound_prior = bound_spec.pop("operator_skill", None)
-            if bound_spec != spec or operator_skill != (bound_prior is not None):
+            prior_mode = bound_prior.get("mode", True) if bound_prior is not None else False
+            if bound_spec != spec or operator_skill != prior_mode:
                 raise ValueError("campaign ID already bound to different inputs")
             return state
         if history_record is not None:
@@ -164,7 +165,7 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
             target = spec["target_shape"]
             spec["frozen_library"] = lookup(task.key, target["axes"], target["values"], base["device"]["pci_bus_id"])
         if operator_skill:
-            spec["operator_skill"] = operator_prior(task.key)
+            spec["operator_skill"] = staged_prior(task.key) if operator_skill == "staged_v1" else operator_prior(task.key)
         if comparison_profile is not None:
             from agent.profile_comparison import compare
             comparison = compare(profile, comparison_profile)
@@ -243,7 +244,7 @@ def context(s):
             "builder and non-target graph intact. An edit to a loop shared by all shapes "
             "changes every graph that compiles it and will fail the scope gate."
         )
-    if "operator_skill" in spec:
+    if "operator_skill" in spec and spec["operator_skill"].get("mode") != "staged_v1":
         payload["operator_skill_prior"] = spec["operator_skill"]
     if spec.get("frozen_library") is not None:
         payload["external_library_comparison"] = spec["frozen_library"]
@@ -343,6 +344,8 @@ def context(s):
         }
     payload["evidence_owners"] = owners
     payload["evidence_ids"] = sorted(ids)
+    if spec.get("operator_skill", {}).get("mode") == "staged_v1":
+        payload["operator_skill_prior"] = round_prior(spec["operator_skill"], payload)
     if spec.get("canonical_context"):
         payload = json.loads(json.dumps(payload,sort_keys=True,ensure_ascii=False,allow_nan=False))
     return payload
@@ -641,7 +644,10 @@ def main():
     new.add_argument("--history-feedback", action="store_true", help="include the frozen negative observation in the model request")
     new.add_argument("--target-shape", help="require a device graph change only at this registered shape and pair it")
     new.add_argument("--library-feedback", action="store_true", help="include same-card, same-shape library comparisons")
-    new.add_argument("--operator-skill", action="store_true", help="include the task-specific BW1000 optimization guidance")
+    skills = new.add_mutually_exclusive_group()
+    skills.add_argument("--operator-skill", action="store_true", help="include the task-specific BW1000 optimization guidance")
+    skills.add_argument("--staged-operator-skill", dest="operator_skill", action="store_const", const="staged_v1",
+                        help="select a short operator-specific prompt for each round from visible feedback")
     repair = new.add_mutually_exclusive_group()
     repair.add_argument("--repair-feedback", action="store_true", help="use version 1 repair diagnostics")
     repair.add_argument("--repair-feedback-v2", dest="repair_feedback", action="store_const", const="v2",

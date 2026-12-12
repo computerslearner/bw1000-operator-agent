@@ -17,7 +17,8 @@ from runner.contract import ROOT
 DEFAULT_LIMITS = {"model": 2, "patch": 2, "profile": 1, "pair": 8, "wall": 1800}
 
 
-def start(identifier, task, shape, *, release=MANIFEST, limits=None, profile=None, comparison_profile=None):
+def start(identifier, task, shape, *, release=MANIFEST, limits=None, profile=None, comparison_profile=None,
+          operator_skill=True):
     from agent.release_targets import targets
     catalog = targets(Path(release))["tasks"][task]
     key = "x".join(map(str, shape))
@@ -27,7 +28,7 @@ def start(identifier, task, shape, *, release=MANIFEST, limits=None, profile=Non
     baseline = bound(catalog["engineering_evaluation"])
     state = campaign.start(identifier, baseline=baseline, mode="F3", profile=profile,
         comparison_profile=comparison_profile, target_shape=row["campaign_shape_id"],
-        operator_skill=True, library_feedback=True, repair_feedback="v2",
+        operator_skill=operator_skill, library_feedback=True, repair_feedback="v2",
         limits={**DEFAULT_LIMITS, **(limits or {})}, canonical_context=True,
         focus="Optimize this engineering shape against its editable parent and the measured released backend. "
               "Use the failure or measured trial to revise the next hypothesis, or explain why stopping is justified.")
@@ -93,6 +94,8 @@ def main():
     new.add_argument("--release", type=Path, default=MANIFEST)
     new.add_argument("--profile", type=Path)
     new.add_argument("--comparison-profile", type=Path)
+    new.add_argument("--staged-operator-skill", dest="operator_skill", action="store_const",
+                     const="staged_v1", default=True)
     for name, default in DEFAULT_LIMITS.items():
         new.add_argument("--profile-budget" if name == "profile" else "--" + name, dest="limit_" + name,
                          type=int, default=default)
@@ -106,7 +109,7 @@ def main():
         if args.operation == "start":
             shape = [int(n) for n in args.shape.split("x")]
             start(args.id, args.task, shape, release=args.release, profile=args.profile,
-                  comparison_profile=args.comparison_profile,
+                  comparison_profile=args.comparison_profile, operator_skill=args.operator_skill,
                   limits={k: getattr(args, "limit_" + k) for k in campaign.LIMITS})
         if not args.bound_worker:
             from runner.device_pool import MASKS, binding_environment
