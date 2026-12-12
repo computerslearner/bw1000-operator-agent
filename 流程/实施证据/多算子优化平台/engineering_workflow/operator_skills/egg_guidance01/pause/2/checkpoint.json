@@ -1,0 +1,87 @@
+{
+  "reason": "explicit user request to pause progression",
+  "request_unix": 1797084122.613003,
+  "quiescence_observed_unix": 1797084469.340226,
+  "active_wall_pause_boundary_unix": 1797084164.725003,
+  "pause_boundary_basis": "latest final campaign state and scheduler/postprocess exit logs; avoid consuming calendar idle time after confirmed exit",
+  "boundary_receipts": [
+    {
+      "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97122/campaign.json",
+      "sha256": "2e6fd7e081c0dd7afe24a4e9ef71b47bffbbfca6da4a9861c43587b0aac5faa2",
+      "mtime": 1797084046.8753486
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/optimization-all-resumed.log",
+      "sha256": "bae2ac27b09f64204892c47ffc1509e6627008b8c8f35c98a33f1c37b04538e7",
+      "mtime": 1797084164.725003
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/postprocess.log",
+      "sha256": "fb1894c9490b6cb60ffb481342be784c225096bbaacbec812ef7a68bbdb17150",
+      "mtime": 1797084123.1498303
+    }
+  ],
+  "current_campaign": "egg-o-matmul-static-s97122",
+  "campaign": {
+    "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97122/campaign.json",
+    "sha256": "2e6fd7e081c0dd7afe24a4e9ef71b47bffbbfca6da4a9861c43587b0aac5faa2"
+  },
+  "preserved_campaign": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/pause/2/campaign.json",
+    "sha256": "2e6fd7e081c0dd7afe24a4e9ef71b47bffbbfca6da4a9861c43587b0aac5faa2"
+  },
+  "status": "ready",
+  "pending": null,
+  "used": {
+    "model": 2,
+    "patch": 2,
+    "profile": 0,
+    "pair": 3
+  },
+  "limits": {
+    "model": 4,
+    "patch": 3,
+    "profile": 1,
+    "pair": 12,
+    "wall": 2400
+  },
+  "remaining_active_wall_seconds": 1337.4578680992126,
+  "baseline": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+  "best": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+  "best_source_hashes": {
+    "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+  },
+  "last_candidate": "ae8dc75435bf5f5b6c48310c9b85891d40a2995b58322bc96289e57208a26aac",
+  "last_outcome": "keep_baseline",
+  "last_request": {
+    "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97122/2/request.json",
+    "sha256": "36f57e0e60e2fdd04af678eb99149cbc0f7efe608127688fc970ab75b8275dfc"
+  },
+  "last_response": {
+    "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97122/2/response.json",
+    "sha256": "485f1a44d4e744b00ba3e8b52114a2be51b9c02db14cbdf22a60052b10bb448e"
+  },
+  "model_cost": {
+    "actual_requests": 20,
+    "known_tokens": 357911,
+    "unknown_usage_requests": 2,
+    "inflight_requests": 0,
+    "terminal_unknown_responses": 2,
+    "observed_request_elapsed_seconds": 5595.281985282898
+  },
+  "completed_cells": [
+    "static/97121",
+    "staged/97121",
+    "staged/97122"
+  ],
+  "not_started": [
+    "static/97122 turn3",
+    "independent MMAC model campaign",
+    "final public dual-baseline windows",
+    "held-out evaluation"
+  ],
+  "task_controller_processes": 0,
+  "owned_running_containers": 0,
+  "markers": "only task/campaign .pause-requested; shared/global services and unrelated jobs untouched",
+  "resume": "requires explicit user request; verify original hashes, never resend received/unknown requests; preserve counts and only credit calendar pause time; run c.resume for current campaign rather than treating start as a new cell"
+}

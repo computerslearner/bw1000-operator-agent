@@ -1,0 +1,370 @@
+{
+  "observed_unix": 1797084469.2785006,
+  "generation": [
+    {
+      "arm": "control",
+      "seed": 97121,
+      "run": "20261212_182556_059519_3b80e1",
+      "original_status": "validation_unknown",
+      "status": "provisional_pass",
+      "model_calls": 1,
+      "known_tokens": 11299,
+      "unknown_usage_requests": 0,
+      "candidate": "308b2dff9f0c4a96542f090d237873fdd0aecbababf4ac7adb188bee0a81a2c4",
+      "source_hashes": {
+        "generated.py": "9446ce83b900ec17a89e1987f0bc8a5a41db292f03e74d9bb6c941972e49ebb3"
+      },
+      "first_model_source_registered": true,
+      "first_correct_delivery": true,
+      "budget_correct_delivery": true,
+      "delivery": {
+        "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/runtime-recovery/egg-g-matmul-control-s97121/attempt-1/independent-validation/validation-1/delivery.json",
+        "sha256": "43194bcbeca5431c53b9b776dc87106d77b5658647d7d67dfe183ba555b056b4"
+      },
+      "resource_revalidation": {
+        "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/generation/egg-g-matmul-control-s97121-revalidated.json",
+        "sha256": "0bb7a4a80e8f17b3171ad7b2d0df1bccd266ec9a1d4d111b1f5274170bd95418"
+      },
+      "failure": null
+    },
+    {
+      "arm": "control",
+      "seed": 97122,
+      "run": "20261212_183236_164373_dc66d9",
+      "original_status": "model_result_unknown",
+      "status": "model_result_unknown",
+      "model_calls": 1,
+      "known_tokens": 0,
+      "unknown_usage_requests": 1,
+      "candidate": null,
+      "source_hashes": null,
+      "first_model_source_registered": false,
+      "first_correct_delivery": false,
+      "budget_correct_delivery": false,
+      "delivery": null,
+      "resource_revalidation": null,
+      "failure": "TimeoutError: model request deadline exceeded; dispatch outcome unknown"
+    },
+    {
+      "arm": "semantic",
+      "seed": 97121,
+      "run": "20261212_180937_967393_221642",
+      "original_status": "validation_unknown",
+      "status": "provisional_pass",
+      "model_calls": 3,
+      "known_tokens": 33895,
+      "unknown_usage_requests": 0,
+      "candidate": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "first_model_source_registered": false,
+      "first_correct_delivery": false,
+      "budget_correct_delivery": true,
+      "delivery": {
+        "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/runtime-recovery/egg-g-matmul-semantic-s97121/attempt-1/independent-validation/validation-1/delivery.json",
+        "sha256": "6f0f4dd3d631ab5a70ab80822bbd20107fde84250181b5b7f9c0a7098d626545"
+      },
+      "resource_revalidation": {
+        "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/generation/egg-g-matmul-semantic-s97121-revalidated.json",
+        "sha256": "00ac99556e4e43dc5ec7e5d5c3cb4b2e7fbe8470b0d56a33d4abdeb7fef30c82"
+      },
+      "failure": null
+    },
+    {
+      "arm": "semantic",
+      "seed": 97122,
+      "run": "20261212_184738_240547_122452",
+      "original_status": "model_result_unknown",
+      "status": "model_result_unknown",
+      "model_calls": 1,
+      "known_tokens": 0,
+      "unknown_usage_requests": 1,
+      "candidate": null,
+      "source_hashes": null,
+      "first_model_source_registered": false,
+      "first_correct_delivery": false,
+      "budget_correct_delivery": false,
+      "delivery": null,
+      "resource_revalidation": null,
+      "failure": "TimeoutError: model request deadline exceeded; dispatch outcome unknown"
+    }
+  ],
+  "optimization": [
+    {
+      "arm": "static",
+      "seed": 97121,
+      "run": "egg-o-matmul-static-s97121",
+      "status": "stopped",
+      "reason": "model_budget",
+      "baseline": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "best": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "retained_parent": true,
+      "baseline_source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "best_source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "used": {
+        "model": 4,
+        "patch": 3,
+        "profile": 0,
+        "pair": 4
+      },
+      "limits": {
+        "model": 4,
+        "patch": 3,
+        "profile": 1,
+        "pair": 12,
+        "wall": 2400
+      },
+      "known_tokens": 84864,
+      "unknown_usage_requests": 0,
+      "phases": [
+        {
+          "turn": 1,
+          "stage": "static",
+          "prior_sha256": "293f2a6caeef0f261b472ca4d85ef20e912c7016ec2efb4d9740478e0763afe8",
+          "action": "patch",
+          "child": "23a9311cec0d4bd392c8e7a38cbc5fe059537aa217fa0fa18a361c89c1c71e86",
+          "error": "container failed, exit 1: /srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/1/inspect-23a9311cec0d4bd392c8e7a38cbc5fe059537aa217fa0fa18a361c89c1c71e86/process.log"
+        },
+        {
+          "turn": 2,
+          "stage": "static",
+          "prior_sha256": "293f2a6caeef0f261b472ca4d85ef20e912c7016ec2efb4d9740478e0763afe8",
+          "action": "repair",
+          "child": "1450ef0e56ea439214ef05ce32d7099f68d682bd5053b0cfd0e7a5450b92dce6",
+          "error": null
+        },
+        {
+          "turn": 3,
+          "stage": "static",
+          "prior_sha256": "293f2a6caeef0f261b472ca4d85ef20e912c7016ec2efb4d9740478e0763afe8",
+          "action": "patch",
+          "child": "0fb1043628d65fe4915c0d91907a586ce7cf0f16b1f7dea66f453d3d21bb5461",
+          "error": null
+        },
+        {
+          "turn": 4,
+          "stage": "static",
+          "prior_sha256": "293f2a6caeef0f261b472ca4d85ef20e912c7016ec2efb4d9740478e0763afe8",
+          "action": "remeasure",
+          "child": null,
+          "error": null
+        }
+      ],
+      "trajectory": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/campaign.json",
+        "sha256": "84214ce1092e90c4ae0be332775ccc275b6f89f7c4d76f24de171970ddd670e3"
+      }
+    },
+    {
+      "arm": "staged",
+      "seed": 97121,
+      "run": "egg-o-matmul-staged-s97121",
+      "status": "stopped",
+      "reason": "当前 patch 预算为 0，无法提交可证伪的源码改动；profile 仅能诊断，不能证明加速，remeasure 的单形状数据也不能晋升。历史候选虽在大形状上出现加速，但均因存在超过回归阈值的形状而被保留基线：history:1 和 history:2 有多个 regressed_shapes，history:3 也因 D04 回归被 keep_baseline。基线 fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4 编译通过且正确性为 provisional_pass，在缺少可执行 patch 预算和可晋升多形状性能证据的情况下，继续动作无法改变可晋升结论。",
+      "baseline": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "best": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "retained_parent": true,
+      "baseline_source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "best_source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "used": {
+        "model": 4,
+        "patch": 3,
+        "profile": 0,
+        "pair": 4
+      },
+      "limits": {
+        "model": 4,
+        "patch": 3,
+        "profile": 1,
+        "pair": 12,
+        "wall": 2400
+      },
+      "known_tokens": 93091,
+      "unknown_usage_requests": 0,
+      "phases": [
+        {
+          "turn": 1,
+          "stage": "mapping",
+          "prior_sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c",
+          "action": "patch",
+          "child": "6e8e0369f289e2304dcbbf02fdc92f0f5f134c44e0219aedc710d2165e91e139",
+          "error": null
+        },
+        {
+          "turn": 2,
+          "stage": "tiling",
+          "prior_sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c",
+          "action": "patch",
+          "child": "41452c9a54b1fff7ec9038f09d4526c3e42ae468562a1effe43920ab30670d35",
+          "error": null
+        },
+        {
+          "turn": 3,
+          "stage": "memory",
+          "prior_sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c",
+          "action": "patch",
+          "child": "a1228f78c2745c65366eff9b1e9e6e4f91bb8ad49c5cf902d8041f0fb0167ff8",
+          "error": null
+        },
+        {
+          "turn": 4,
+          "stage": "memory",
+          "prior_sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c",
+          "action": "stop",
+          "child": null,
+          "error": null
+        }
+      ],
+      "trajectory": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-staged-s97121/campaign.json",
+        "sha256": "912ce6e5762e4d98fbed1f994460664dd4f2aea79174856cac1e3dae4edb6a2d"
+      }
+    },
+    {
+      "arm": "static",
+      "seed": 97122,
+      "run": "egg-o-matmul-static-s97122",
+      "status": "ready",
+      "reason": null,
+      "baseline": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "best": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "retained_parent": true,
+      "baseline_source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "best_source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "used": {
+        "model": 2,
+        "patch": 2,
+        "profile": 0,
+        "pair": 3
+      },
+      "limits": {
+        "model": 4,
+        "patch": 3,
+        "profile": 1,
+        "pair": 12,
+        "wall": 2400
+      },
+      "known_tokens": 37942,
+      "unknown_usage_requests": 0,
+      "phases": [
+        {
+          "turn": 1,
+          "stage": "static",
+          "prior_sha256": "293f2a6caeef0f261b472ca4d85ef20e912c7016ec2efb4d9740478e0763afe8",
+          "action": "patch",
+          "child": "12364318e1d8ca5f95ffc54e05ca9f4bb893fa1591308133ebb4cd694453c9e3",
+          "error": null
+        },
+        {
+          "turn": 2,
+          "stage": "static",
+          "prior_sha256": "293f2a6caeef0f261b472ca4d85ef20e912c7016ec2efb4d9740478e0763afe8",
+          "action": "patch",
+          "child": "ae8dc75435bf5f5b6c48310c9b85891d40a2995b58322bc96289e57208a26aac",
+          "error": null
+        }
+      ],
+      "trajectory": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97122/campaign.json",
+        "sha256": "2e6fd7e081c0dd7afe24a4e9ef71b47bffbbfca6da4a9861c43587b0aac5faa2"
+      }
+    },
+    {
+      "arm": "staged",
+      "seed": 97122,
+      "run": "egg-o-matmul-staged-s97122",
+      "status": "stopped",
+      "reason": "model_budget",
+      "baseline": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "best": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "retained_parent": true,
+      "baseline_source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "best_source_hashes": {
+        "generated.py": "146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061"
+      },
+      "used": {
+        "model": 4,
+        "patch": 3,
+        "profile": 1,
+        "pair": 4
+      },
+      "limits": {
+        "model": 4,
+        "patch": 3,
+        "profile": 1,
+        "pair": 12,
+        "wall": 2400
+      },
+      "known_tokens": 96820,
+      "unknown_usage_requests": 0,
+      "phases": [
+        {
+          "turn": 1,
+          "stage": "mapping",
+          "prior_sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c",
+          "action": "patch",
+          "child": "5f26cc892608feabe7327dd6b426b911e03afd33ed3c90018016722a9d710bf8",
+          "error": null
+        },
+        {
+          "turn": 2,
+          "stage": "tiling",
+          "prior_sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c",
+          "action": "patch",
+          "child": "41452c9a54b1fff7ec9038f09d4526c3e42ae468562a1effe43920ab30670d35",
+          "error": null
+        },
+        {
+          "turn": 3,
+          "stage": "memory",
+          "prior_sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c",
+          "action": "patch",
+          "child": "64248331781b86489e4070129be0a20adc5d9339c08329194da7cf9a74445003",
+          "error": null
+        },
+        {
+          "turn": 4,
+          "stage": "memory",
+          "prior_sha256": "7b917d2b9e15334b77a7337080096f00b8ff4ed6b0f5ee5112a0ffb12882427c",
+          "action": "profile",
+          "child": null,
+          "error": null
+        }
+      ],
+      "trajectory": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-staged-s97122/campaign.json",
+        "sha256": "1ecaf5cef789506f7e06bff1a55aa49176b4241b0b854b11835de04e7e91a35f"
+      }
+    }
+  ],
+  "model_cost": {
+    "actual_requests": 20,
+    "known_tokens": 357911,
+    "unknown_usage_requests": 2,
+    "inflight_requests": 0,
+    "terminal_unknown_responses": 2,
+    "observed_request_elapsed_seconds": 5595.281985282898
+  },
+  "process_cost": {
+    "receipts": 77,
+    "sum_process_elapsed_seconds": 3240.4064580462873,
+    "note": "container process intervals; nested checks/timing already included; not total elapsed or GPU busy time"
+  },
+  "private_inputs_seeds_and_truth": "not exported; aggregate outcomes only",
+  "legacy_K7_proposal": "excluded from every new-chain count"
+}

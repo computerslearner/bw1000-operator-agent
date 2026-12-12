@@ -2,9 +2,11 @@
 
 ## 2026-12-12 生成语义与逐轮指导
 
-**当前：用户已明确恢复，正在按原顺序接续。** 原暂停检查点保留；核对真实响应/补丁/父子哈希后，仅清除本任务标记，按 `resume/1/wall-credit.json` 恢复原1599.326785秒活动余量，未重置计数或重发模型。原“尚未编译评测”判断不准确：暂停前已完成编译/47项检查，在 timing 中断；恢复仅为该中断评测登记第二进程尝试。回执 `20261212_205932_684253_c4f011` 通过验对/设备图检查、A/A和筛选，首候选退化而回退父版。`optimization-all-resumed.log` 正按 static97121→staged97121→staged97122→static97122 接续，勿重复启动。新增MMAC单因素专项在四格结束后独立执行，详见 tasks/plan.md；其新提示不改四格冻结输入。
+**当前：用户再次要求“先暂停推进”，已安全停止，等待明确恢复。** 仅本任务/campaign暂停标记已设置；本任务控制器/自动接续进程=0、运行容器=0，共享服务和其他任务未动。最新断点是[第二次暂停检查点](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/pause/2/checkpoint.json)，原第一次暂停与resume/1回执均保留。
 
-恢复收口增量：staged97121已主动停止，model4/patch3/profile0/pair4，93091 tokens，三份验对且改变设备图的候选均被门槛拒绝，保留生成父版。当前staged97122首轮在途，随后static97122；不要重复派发。另有postprocess.py仅等待四格全部停止，才顺序启动独立MMAC专项、最终/留出与来源审计；日志postprocess.log。recheck.py为原协议允许的唯一一次完整三进程复查入口，最终如有不稳定需执行，不能混窗口。
+已收口static97121（84864 tokens）、staged97121（93091）、staged97122（96820），均保留生成父版fb627ab8…。当前static97122已完成两份补丁的验对和筛选，model2/patch2/profile0/pair3，37942 tokens，ready/pending=null；第二候选ae8dc754…筛选GM1.000401而未过收益门槛，仍保留父版。第三轮未派发。停止边界剩余活动预算1337.457868秒（按campaign保存和退出日志mtime冻结），原started尚未做本次日历暂停补回。总20请求/已知357911 tokens+2次G未知用量，当前在途0。
+
+新MMAC生成及逐轮指引、单因素专项计划和验收已登记并推送，专项首次模型请求尚未派发；最终公开双基线、留出均未启动。postprocess.py已因任务暂停退出，不会自动接续。recheck.py/report_collect.py/archive_public.py/loop_audit.py等仅为原临时目录中的准备入口，未把未执行结果当成绩。只有用户明确恢复后才能核对原回执、补回暂停日历时间、从static97122剩余预算接续，然后再启动后处理；不得重复请求或重置预算。
 
 历史暂停断点：静态97121已完成，model4/patch3/pair4，84864 tokens，最终保留父版fb627ab8…（采用增量1.0）。分阶段97121首轮补丁6e8e0369…，14133 tokens，pending=execute，model1/patch1/profile0/pair0，活动余量1599秒；编译/47项检查已完成，计时中断。两个97122优化臂、最终配对及留出在暂停时未启动。暂停时全研究11请求/已知144191 tokens+2次G未知量。原始回应、源码、失败、预算和全部证据保留，当前状态以实时campaign及报告为准。
 
@@ -12,7 +14,7 @@
 
 G 的四格已终止：97121 控制组首稿、语义组第三稿交付；两格 97122 均 900s 未知响应，禁止重发。已知 45194 tokens + 2 次未知。两份源码原评价触及 4GiB cgroup OOM；16GiB 零模型调用恢复后都通过 22 形状/47公开检查、44独立输入对和44原始 callable 输入对。生成 profile v2 对 MatMul boundary_rows=0 已显式纠正记录，另加五类精确 FP32 累加/抵消/尾项/错位见证，两份源码及原生库均通过。共同父版语义第3稿 candidate fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4，generated.py SHA146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061。父版全22分派已验证实际加载核的静态 MMAC、grid/LDS/VGPR，物理 PCI0000:86:00.0（80CU）。父版对 FP16 torch.mm 三进程12点描述 GM0.275841，有6点不稳定，不能称完整稳定结果；原8点GM0.55686稳定。
 
-当前优化后台由 `python temp/egg-guidance-checks/experiment.py optimization-all` 调度，日志 `egg_guidance01/optimization-all.log`；顺序 static97121→staged97121→staged97122→static97122。首格 `results/source_optimization/campaigns/egg-o-matmul-static-s97121` 已派发第一请求（19:07 左右），其余不得重复启动。原始请求和回执必须核对；模型锁由共享受管任务轮流持有，不能绕过。先读实时 campaign.json/ps/log；中断本地 SSH 不保证远端已退出。模型Qwen3.8-Flash-Next按冻结配置，G4096 thinking/O2048 thinking；不使用实施对话模型替换。
+恢复期间的历史优化后台由 `python temp/egg-guidance-checks/experiment.py optimization-all` 调度，日志 `egg_guidance01/optimization-all.log`；顺序 static97121→staged97121→staged97122→static97122。首格 `results/source_optimization/campaigns/egg-o-matmul-static-s97121` 已派发第一请求（19:07 左右），其余不得重复启动。原始请求和回执必须核对；模型锁由共享受管任务轮流持有，不能绕过。先读实时 campaign.json/ps/log；中断本地 SSH 不保证远端已退出。模型Qwen3.8-Flash-Next按冻结配置，G4096 thinking/O2048 thinking；不使用实施对话模型替换。
 
 19:13 更新：首轮静态补丁候选23a9311c…引用 `_pick_tile` 中未定义的 N，真实 NameError 编译失败（15976 tokens，0配对），已进入 repair-first/共享模型等待。全22父版 hipprof 已收集完成，见 hardware-profiles/parent-summary.json；控制组新源码也通过五类补充见证。新增校验源码与5项定向反例已提交推送a466bd5。`initial-library` 三进程 raw 在两平台复算一致；它使用原九组工程协议，最终窗口另冻结对称A/A，不可混样本。两次G未知响应不重发。
 
