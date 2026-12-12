@@ -9,7 +9,7 @@
 | 本地工程历史归档 | `流程/实施证据/多算子优化平台/`、`OP02-v2-DCU/` | 大量冻结快照与压缩包留在本地，选定 v6 评价摘要入库 |
 | v6 项目盲评摘要 | [报告](多算子优化平台/engineering_workflow/operator_skills/v6_evaluation01/report.md)、[交付说明](多算子优化平台/engineering_workflow/operator_skills/v6_evaluation01/delivery.md) | 报告和选定小型回执入库，隐藏评价输入、种子和真值留在评价侧 |
 | K7 生成—模型优化联动公开复测 | [报告、CSV 与复现](多算子优化平台/engineering_workflow/operator_skills/handoff02_effects01/README.md) | 八题 D01–D08、同卡四方、三进程及有界复查；选定摘要入库，完整原始包在原证据目录；与旧盲评分列 |
-| EGG 启发的 MatMul 生成与三档多轮优化 | [本轮记录](多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/README.md) | egg_guidance01，12 个三档性能点及原八点/公开尾部回归；用户再次要求暂停，static97122两轮后断点和预算已保存；独立MMAC专项及最终/留出未启动 |
+| EGG 启发的 MatMul 生成与三档多轮优化 | [本轮记录](多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/README.md) | egg_guidance01，12 个三档性能点及原八点/公开尾部回归；已完成四格恢复、独立MMAC专项、最终22形状双基线和隔离留出；四格及MMAC均回退已验对父版，公开证据与负结果已归档 |
 | 第三、第四周观测 | `学习/第三周任务/`、`学习/第四周任务/` | 任务、报告、图、脚本及选定小型 JSON/CSV 入库；压缩包、日志、数据库和临时文件保留原位置 |
 | 教学工程完整结果 | `学习/算子优化与Agent实训/results/` | 沿用学习工程忽略规则；源码和已纳入的样例结果仍随 Git 保存 |
 | 环境重建与 editable 依赖 | 服务器 `env/`、`third_party/`、`runtime/`、`packages/`、`.venv/` | `env/` 的依赖说明、版本与补丁入库；已安装环境、源码依赖及二进制包保留原位置 |

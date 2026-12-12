@@ -2,11 +2,7 @@
 
 ## 2026-12-12 生成语义与逐轮指导
 
-**当前：用户再次要求“先暂停推进”，已安全停止，等待明确恢复。** 仅本任务/campaign暂停标记已设置；本任务控制器/自动接续进程=0、运行容器=0，共享服务和其他任务未动。最新断点是[第二次暂停检查点](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/pause/2/checkpoint.json)，原第一次暂停与resume/1回执均保留。
-
-已收口static97121（84864 tokens）、staged97121（93091）、staged97122（96820），均保留生成父版fb627ab8…。当前static97122已完成两份补丁的验对和筛选，model2/patch2/profile0/pair3，37942 tokens，ready/pending=null；第二候选ae8dc754…筛选GM1.000401而未过收益门槛，仍保留父版。第三轮未派发。停止边界剩余活动预算1337.457868秒（按campaign保存和退出日志mtime冻结），原started尚未做本次日历暂停补回。总20请求/已知357911 tokens+2次G未知用量，当前在途0。
-
-新MMAC生成及逐轮指引、单因素专项计划和验收已登记并推送，专项首次模型请求尚未派发；最终公开双基线、留出均未启动。postprocess.py已因任务暂停退出，不会自动接续。recheck.py/report_collect.py/archive_public.py/loop_audit.py等仅为原临时目录中的准备入口，未把未执行结果当成绩。只有用户明确恢复后才能核对原回执、补回暂停日历时间、从static97122剩余预算接续，然后再启动后处理；不得重复请求或重置预算。
+**当前：egg_guidance01 已按用户 `J继续` 完成收口。** 第二次暂停的 static/97122 从 `resume/2` 恢复，未重发前两轮请求；四格均停止且 best 保持父版 `fb627ab8…`。独立 MMAC 主循环专项也已用 seed97123 完成三次请求，B-LDS 候选负结果/重复父版后回退父版。最终公开双基线、唯一稳定性复查、22形状精确见证、两 seed 留出正确性、Profile/ISA 审计、公开归档和成本汇总均已完成；私有留出几何/种子/真值未导出。服务器任务进程和容器均为0，共享服务未动。
 
 历史暂停断点：静态97121已完成，model4/patch3/pair4，84864 tokens，最终保留父版fb627ab8…（采用增量1.0）。分阶段97121首轮补丁6e8e0369…，14133 tokens，pending=execute，model1/patch1/profile0/pair0，活动余量1599秒；编译/47项检查已完成，计时中断。两个97122优化臂、最终配对及留出在暂停时未启动。暂停时全研究11请求/已知144191 tokens+2次G未知量。原始回应、源码、失败、预算和全部证据保留，当前状态以实时campaign及报告为准。
 
@@ -14,7 +10,7 @@
 
 G 的四格已终止：97121 控制组首稿、语义组第三稿交付；两格 97122 均 900s 未知响应，禁止重发。已知 45194 tokens + 2 次未知。两份源码原评价触及 4GiB cgroup OOM；16GiB 零模型调用恢复后都通过 22 形状/47公开检查、44独立输入对和44原始 callable 输入对。生成 profile v2 对 MatMul boundary_rows=0 已显式纠正记录，另加五类精确 FP32 累加/抵消/尾项/错位见证，两份源码及原生库均通过。共同父版语义第3稿 candidate fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4，generated.py SHA146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061。父版全22分派已验证实际加载核的静态 MMAC、grid/LDS/VGPR，物理 PCI0000:86:00.0（80CU）。父版对 FP16 torch.mm 三进程12点描述 GM0.275841，有6点不稳定，不能称完整稳定结果；原8点GM0.55686稳定。
 
-恢复期间的历史优化后台由 `python temp/egg-guidance-checks/experiment.py optimization-all` 调度，日志 `egg_guidance01/optimization-all.log`；顺序 static97121→staged97121→staged97122→static97122。首格 `results/source_optimization/campaigns/egg-o-matmul-static-s97121` 已派发第一请求（19:07 左右），其余不得重复启动。原始请求和回执必须核对；模型锁由共享受管任务轮流持有，不能绕过。先读实时 campaign.json/ps/log；中断本地 SSH 不保证远端已退出。模型Qwen3.8-Flash-Next按冻结配置，G4096 thinking/O2048 thinking；不使用实施对话模型替换。
+历史优化后台由 `python temp/egg-guidance-checks/experiment.py optimization-all` 调度，日志 `egg_guidance01/optimization-all.log`；顺序 static97121→staged97121→staged97122→static97122。首格 `results/source_optimization/campaigns/egg-o-matmul-static-s97121` 已派发第一请求（19:07 左右），其余不得重复启动。原始请求和回执必须核对；模型锁由共享受管任务轮流持有，不能绕过。先读实时 campaign.json/ps/log；中断本地 SSH 不保证远端已退出。模型Qwen3.8-Flash-Next按冻结配置，G4096 thinking/O2048 thinking；不使用实施对话模型替换。
 
 19:13 更新：首轮静态补丁候选23a9311c…引用 `_pick_tile` 中未定义的 N，真实 NameError 编译失败（15976 tokens，0配对），已进入 repair-first/共享模型等待。全22父版 hipprof 已收集完成，见 hardware-profiles/parent-summary.json；控制组新源码也通过五类补充见证。新增校验源码与5项定向反例已提交推送a466bd5。`initial-library` 三进程 raw 在两平台复算一致；它使用原九组工程协议，最终窗口另冻结对称A/A，不可混样本。两次G未知响应不重发。
 
@@ -159,3 +155,12 @@ G 的四格已终止：97121 控制组首稿、语义组第三稿交付；两格
 - 五份模型子版仅改变 D07；三个保留父版增量按身份记 1.0。全 64 点父/最终 GM 1.02855；旧交付/最终描述 GM 0.62567，Residual D03 不稳定使其不能称稳定整体保留率。两项基础题 ReduceSum/RMSNorm 完整稳定≥1.2；Add/Residual 尚有未确认点，Softmax/MatMul 公开全形状慢于库。
 - [报告与复现](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/handoff02_effects01/README.md)；原始 CSV/源码/包/模型回执/镜像恢复/归档沿该目录。模型新提案请求为 0；独立人员实际复现、导师签认及本人掌握仍未确认。旧盲评私有输入未访问，资格与新公开联动结果分列。
 - 下一工程动作：以公开负退化为依据重新预登记多形状模型优化，不能将旧工程冠军替换成“模型优化效果”。下一学习动作由第四周学习线维护，本轮未替用户完成学习。
+
+
+## 2026-12-13 egg_guidance01 完成记录
+
+- 四格静态/分阶段优化均保留正确生成父版，真实 tokens：static97121 84864、staged97121 93091、staged97122 96820、static97122 96192；总优化 370967。
+- MMAC 专项 seed97123 为 3 请求、67329 已知 tokens、2 有效补丁尝试、2 配对；首个 B swizzled LDS 候选筛选 GM 0.936671、最差退化128.908%，后两轮重复父版，最终不采用。
+- 最终 22 公开形状同卡三进程完整调用、A/A、FP16 torch.mm 双基线和唯一复查完成；四臂最终都等于父版，逐形状 parent/final=1.0。主12 GM torch/final：97121 static 0.277961、staged 0.275869；97122 static 0.278090、staged 0.276568。各档和全22逐形状见正式报告 final/dual-baselines.csv。
+- 两 seed 留出各角色3/3正确；输入/种子/真值未导出。父版和拒绝候选共286条分派审计；已加载父/静态对象66条中39条含主循环MMAC静态回跳证据。动态指令计数和occupancy未知。
+- 总模型成本 483490 known tokens + 2 historical unknown usages；reasoning tokens are subset of completion. 公开 archive SHA `dd29ba98170f2ac9e52dd050f704372c6bb4886dd9722a40d6e2799700120f75`。
