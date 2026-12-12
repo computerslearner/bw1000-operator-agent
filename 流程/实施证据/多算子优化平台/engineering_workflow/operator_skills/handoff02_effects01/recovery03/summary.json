@@ -1,0 +1,5029 @@
+{
+  "new_cost": {
+    "build_attempts": 21,
+    "build_seconds": 265.74692583084106,
+    "checks_seconds": 70.5258265035227,
+    "elapsed_wall_seconds": 1262.815814256668,
+    "new_model_requests": 0,
+    "new_model_tokens": 0,
+    "note": "build wall includes admission/compiler; check/timing included in worker wall, never add as disjoint total",
+    "timing_seconds": 661.8994459547102,
+    "worker_process_seconds": 933.0583899421617,
+    "worker_processes": 33
+  },
+  "pci": "0000:86:00.0",
+  "private_inputs_accessed": false,
+  "production_changes": false,
+  "protocol_sha256": "9e596cab91c927eaebc549ae1f5f32882b132dd0a205b70c81c5373f86edd66a",
+  "tasks": {
+    "add_relu_fp16_v1": {
+      "correctness": {
+        "final": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "old": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "parent": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "torch": {
+          "passed_shape_processes": 24,
+          "required": 24
+        }
+      },
+      "metrics": {
+        "old_final": {
+          "complete_set_gm": 1.0023007371328914,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 8,
+            "unconfirmed": 0,
+            "win": 0
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D07",
+            0.9955773985194698
+          ]
+        },
+        "parent_final": {
+          "complete_set_gm": 1.0,
+          "counts": {
+            "identity_1.0": 8,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 0
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D01",
+            1.0
+          ]
+        },
+        "torch_final": {
+          "complete_set_gm": 1.4051451949518259,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 2,
+            "mixed": 1,
+            "tie": 0,
+            "unconfirmed": 1,
+            "win": 4
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": false,
+          "worst": [
+            "D06",
+            0.7569896834268796
+          ]
+        },
+        "torch_parent": {
+          "complete_set_gm": 1.406115551990538,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 3,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 1,
+            "win": 4
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": false,
+          "worst": [
+            "D06",
+            0.7576862253886594
+          ]
+        }
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.033653304375441895,
+              0.03
+            ],
+            "process_ratios": [
+              1.0031143713900461,
+              0.9889625502503702,
+              1.0013927242165925
+            ],
+            "ratio": 0.9978032406492554,
+            "spread": 0.014309764445674222,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03524209660359645
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.0556909325888144,
+              2.0612409866796266,
+              1.98356092562141
+            ],
+            "ratio": 2.0331872523924903,
+            "spread": 0.03916192341502245,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03524209660359645
+            ],
+            "process_ratios": [
+              2.0362832031059472,
+              2.0710384682159777,
+              1.9836061657253712
+            ],
+            "ratio": 2.0299901535580984,
+            "spread": 0.04407745045430134,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "gains": [
+              0.048231315006485254,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0134632284631029,
+              1.0051854035972467,
+              1.0056964652950093
+            ],
+            "ratio": 1.008107930002342,
+            "spread": 0.008235122432371567,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.0319944916226762,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.043454404806879454
+            ],
+            "process_ratios": [
+              1.6205155735928605,
+              1.678487460815047,
+              1.6051959355900773
+            ],
+            "ratio": 1.6344304843895674,
+            "spread": 0.04565892773583902,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.0319944916226762,
+              0.03,
+              0.043454404806879454
+            ],
+            "process_ratios": [
+              1.640460941170652,
+              1.6585625678245375,
+              1.627372047431432
+            ],
+            "ratio": 1.6420821064904656,
+            "spread": 0.019166189097530095,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.04148285736398072,
+              0.03
+            ],
+            "process_ratios": [
+              1.0143993209583382,
+              1.0161434150241382,
+              1.001638672675133
+            ],
+            "ratio": 1.0107063951346549,
+            "spread": 0.014481012709170349,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.04148285736398072,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.04148285736398072,
+              0.03
+            ],
+            "process_ratios": [
+              1.6524167272799737,
+              1.677137729696939,
+              1.6221318260293736
+            ],
+            "ratio": 1.6504086290948965,
+            "spread": 0.033909638406027565,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03445734956148927,
+              0.03
+            ],
+            "process_ratios": [
+              1.6252182699287805,
+              1.6715510615573501,
+              1.6411766105809276
+            ],
+            "ratio": 1.6458700944557991,
+            "spread": 0.028508657874366516,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "gains": [
+              0.03166451848619212,
+              0.04793051683465532,
+              0.03
+            ],
+            "process_ratios": [
+              0.9945923419624342,
+              1.0076707240759806,
+              1.0119532347548634
+            ],
+            "ratio": 1.0047115581139312,
+            "spread": 0.01745528500468274,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03166451848619212,
+              0.046499568735367536,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03403376300185923,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.6419174918302661,
+              1.6464895682304082,
+              1.597509753077768
+            ],
+            "ratio": 1.6284881790537493,
+            "spread": 0.03066010398889607,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03403376300185923,
+              0.046499568735367536,
+              0.03
+            ],
+            "process_ratios": [
+              1.6294119945683498,
+              1.6770506958498863,
+              1.6071622710828692
+            ],
+            "ratio": 1.6376167668650594,
+            "spread": 0.04348560566938131,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0024375248830666,
+              0.9966195468307242,
+              0.9999864808961544
+            ],
+            "ratio": 0.9996783383882916,
+            "spread": 0.005837712164931563,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.8939047768401529,
+              0.8810839640644096,
+              0.8928589725959062
+            ],
+            "ratio": 0.8892635146860366,
+            "spread": 0.014551181611116126,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.8892792485009562,
+              0.8904629173443839,
+              0.8968453951637323
+            ],
+            "ratio": 0.8921896750113988,
+            "spread": 0.008508178590167503,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9998318210935215,
+              0.9995698809007314,
+              1.000369756532708
+            ],
+            "ratio": 0.9999237640769223,
+            "spread": 0.000800219821805781,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.05603433811874625,
+              0.03
+            ],
+            "process_ratios": [
+              0.7569293420920442,
+              0.7564660813819799,
+              0.7575740358075234
+            ],
+            "ratio": 0.7569896834268796,
+            "spread": 0.0014646452138598054,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.05603433811874625,
+              0.03
+            ],
+            "process_ratios": [
+              0.7579989938349047,
+              0.7570090629813506,
+              0.7580510744798464
+            ],
+            "ratio": 0.7576862253886594,
+            "spread": 0.0013764848394179907,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9831635372860275,
+              0.9973724899699857,
+              1.0063335172612338
+            ],
+            "ratio": 0.9955773985194698,
+            "spread": 0.023566760865812775,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03175386824949822,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.6356056360186026,
+              2.6761274882845356,
+              2.507091083952992
+            ],
+            "ratio": 2.6052682469438846,
+            "spread": 0.06742331996371664,
+            "stable": false,
+            "verdict": "unconfirmed"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03175386824949822,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.61081212949184,
+              2.650049944121923,
+              2.530821804422372
+            ],
+            "ratio": 2.5967516487797235,
+            "spread": 0.04711044431939504,
+            "stable": false,
+            "verdict": "unconfirmed"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0047243386124387,
+              0.9988679538694497,
+              1.0023895508937395
+            ],
+            "ratio": 1.0019910551989377,
+            "spread": 0.005863021954305658,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9686838624774678,
+              0.9709264898695962,
+              0.9710956743727286
+            ],
+            "ratio": 0.9702347192210057,
+            "spread": 0.002489782258880968,
+            "stable": true,
+            "verdict": "mixed"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9668797425179823,
+              0.970843431544332,
+              0.9690846800633053
+            ],
+            "ratio": 0.9689345942488993,
+            "spread": 0.004099464340857173,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "stability_recheck": true,
+      "window": "stability"
+    },
+    "layernorm_compat_v1": {
+      "correctness": {
+        "final": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "old": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "parent": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "torch": {
+          "passed_shape_processes": 24,
+          "required": 24
+        }
+      },
+      "metrics": {
+        "old_final": {
+          "complete_set_gm": 0.46114016715002315,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 7,
+            "mixed": 0,
+            "tie": 1,
+            "unconfirmed": 0,
+            "win": 0
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D08",
+            0.14938699628363525
+          ]
+        },
+        "parent_final": {
+          "complete_set_gm": 1.079168519552218,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 7,
+            "unconfirmed": 0,
+            "win": 1
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D01",
+            0.9951214010183765
+          ]
+        },
+        "torch_final": {
+          "complete_set_gm": 1.3783274833270245,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 2,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 6
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D06",
+            0.48070337710542094
+          ]
+        },
+        "torch_parent": {
+          "complete_set_gm": 1.276635246115826,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 2,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 6
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D06",
+            0.48158193334815397
+          ]
+        }
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.037119065399527695,
+              0.0339120905880923
+            ],
+            "process_ratios": [
+              1.000688891622586,
+              0.9834707019318399,
+              1.0024752475247527
+            ],
+            "ratio": 0.9955079238237797,
+            "spread": 0.019323957038661188,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9900144469747056,
+              1.0089680478830596,
+              0.9865276305166193
+            ],
+            "ratio": 0.9951214010183765,
+            "spread": 0.022746871625570986,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.6421947563702484,
+              1.6529099633641287,
+              1.5729023614134985
+            ],
+            "ratio": 1.6222777347555002,
+            "spread": 0.05086622279512043,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.6213030100074741,
+              1.631963483927365,
+              1.589919046743977
+            ],
+            "ratio": 1.6142961562234601,
+            "spread": 0.02644438864324039,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9620148637489677,
+              0.9366816650568918,
+              0.9571425222141466
+            ],
+            "ratio": 0.9518827809520127,
+            "spread": 0.027045686530585922,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.003538486942983,
+              1.001226727562681,
+              1.0005635787249028
+            ],
+            "ratio": 1.0017754532368903,
+            "spread": 0.0029732325674611815,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.7997513196480939,
+              1.7005180618392368,
+              1.6597913491970462
+            ],
+            "ratio": 1.719025881753473,
+            "spread": 0.0843238341486452,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.7950312595124924,
+              1.7059792223435088,
+              1.649789147503553
+            ],
+            "ratio": 1.7158977257563182,
+            "spread": 0.08803677259528486,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.5427775219524588,
+              0.5423666118864305,
+              0.5419918520906097
+            ],
+            "ratio": 0.5423785670706116,
+            "spread": 0.0014495971827224174,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0056334005109733,
+              1.0028735480673412,
+              1.006457996565965
+            ],
+            "ratio": 1.0049871454927701,
+            "spread": 0.00357417792655057,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.824227835208509,
+              1.8299447652918315,
+              1.8204740093708693
+            ],
+            "ratio": 1.8248780501452562,
+            "spread": 0.005202357118097467,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.8055588959589255,
+              1.8107946317005716,
+              1.811486113400902
+            ],
+            "ratio": 1.8092779439081577,
+            "spread": 0.003282760509913274,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.4402902207994315,
+              0.4406508959441544,
+              0.4404015912977037
+            ],
+            "ratio": 0.44044754353714743,
+            "spread": 0.0008191759155313783,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0085459269619066,
+              1.0086305815203633,
+              1.0089826472709549
+            ],
+            "ratio": 1.0087197008602307,
+            "spread": 0.00043301975385867664,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0663114628819168,
+              1.0721847157159914,
+              1.0735519168752012
+            ],
+            "ratio": 1.0706780859374865,
+            "spread": 0.006790186774993101,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0597038011534041,
+              1.0599417794804364,
+              1.0636449745429886
+            ],
+            "ratio": 1.061095318721076,
+            "spread": 0.003719127349826268,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.3709812174283666,
+              0.36932349415733406,
+              0.3688061556859845
+            ],
+            "ratio": 0.36970245940071494,
+            "spread": 0.005897574400124839,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9993840844518231,
+              0.9993242851202507,
+              1.000339393116623
+            ],
+            "ratio": 0.9996824794055997,
+            "spread": 0.0010157943837521,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.08156596973278751,
+              0.03
+            ],
+            "process_ratios": [
+              1.998601756001601,
+              1.9970087123362292,
+              2.0488007136968385
+            ],
+            "ratio": 2.0146610042672783,
+            "spread": 0.025934789888833132,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.08156596973278751,
+              0.03
+            ],
+            "process_ratios": [
+              2.001350891709144,
+              2.051866844104811,
+              2.043119483242585
+            ],
+            "ratio": 2.0319923068672594,
+            "spread": 0.025240927318110895,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.19085484514525028,
+              0.19084860835253128,
+              0.19149835567138251
+            ],
+            "ratio": 0.1910670267345957,
+            "spread": 0.003404516933395829,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9993460607042689,
+              0.9998462373313975,
+              0.9988489685504169
+            ],
+            "ratio": 0.9993470059289422,
+            "spread": 0.0009984179914885871,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.4836684500375164,
+              0.48557324637290206,
+              0.4729650071652179
+            ],
+            "ratio": 0.48070337710542094,
+            "spread": 0.02665786901076128,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.48391242167380455,
+              0.4862805271832071,
+              0.4746318833913565
+            ],
+            "ratio": 0.48158193334815397,
+            "spread": 0.024542480603322092,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.8551228475951954,
+              0.8557506186319901,
+              0.8572110894872289
+            ],
+            "ratio": 0.856027738358648,
+            "spread": 0.0024420373024836017,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.8183746158530543,
+              1.8174537958588055,
+              1.8216664184344344
+            ],
+            "ratio": 1.8191640449564612,
+            "spread": 0.0023178705204103256,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.728712961855373,
+              2.7305437062690934,
+              2.7374992943434577
+            ],
+            "ratio": 2.732249367307839,
+            "spread": 0.003219954832519578,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.5024250965109154,
+              1.5065622818972002,
+              1.4997960639373387
+            ],
+            "ratio": 1.5029252344430617,
+            "spread": 0.004511425334787544,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.14936498871037798,
+              0.14943367282457584,
+              0.1493623382630611
+            ],
+            "ratio": 0.14938699628363525,
+            "spread": 0.00047759403303593295,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0009787892754958,
+              1.002090645439423,
+              1.001676267105544
+            ],
+            "ratio": 1.0015817955184765,
+            "spread": 0.0011107689551863587,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9041309016847926,
+              0.901209960942177,
+              0.9051093873966325
+            ],
+            "ratio": 0.9034818971980606,
+            "spread": 0.004326878999849182,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9019475785212715,
+              0.9029090872760933,
+              0.9015438398401877
+            ],
+            "ratio": 0.9021333201593661,
+            "spread": 0.001514343923804784,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "stability_recheck": false,
+      "window": "main"
+    },
+    "matmul_bias_silu_v1": {
+      "correctness": {
+        "final": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "old": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "parent": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "torch": {
+          "passed_shape_processes": 24,
+          "required": 24
+        }
+      },
+      "metrics": {
+        "old_final": {
+          "complete_set_gm": 0.5988981361996351,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 6,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 2
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D05",
+            0.22374213719679403
+          ]
+        },
+        "parent_final": {
+          "complete_set_gm": 1.0,
+          "counts": {
+            "identity_1.0": 8,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 0
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D01",
+            1.0
+          ]
+        },
+        "torch_final": {
+          "complete_set_gm": 1.039685427745334,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 4,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 4
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D08",
+            0.12881952864749247
+          ]
+        },
+        "torch_parent": {
+          "complete_set_gm": 1.0396648074600057,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 4,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 4
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D08",
+            0.12901467414044057
+          ]
+        }
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.895830834499456,
+              0.885509592991017,
+              0.8904695304695305
+            ],
+            "ratio": 0.8905933479036928,
+            "spread": 0.011655708295126077,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              7.151602195561147,
+              7.050194307548685,
+              7.159109760069482
+            ],
+            "ratio": 7.120128290459433,
+            "spread": 0.015448574573920792,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              7.175192620727075,
+              7.002726467474668,
+              7.141285717385171
+            ],
+            "ratio": 7.106008327672448,
+            "spread": 0.024628429234449634,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.1907475109792833,
+              1.1948066882862993,
+              1.1916190862719416
+            ],
+            "ratio": 1.1923898194057008,
+            "spread": 0.0034089320108490195,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              7.472019989573783,
+              7.32289894981237,
+              7.443726779593931
+            ],
+            "ratio": 7.412598831152697,
+            "spread": 0.02036366209385343,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              7.457082206779434,
+              7.365233178361624,
+              7.448170786355734
+            ],
+            "ratio": 7.423379889569093,
+            "spread": 0.012470620575551372,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.664396561547446,
+              0.6671538805696123,
+              0.6651751640801106
+            ],
+            "ratio": 0.6655741906049848,
+            "spread": 0.004150110313250632,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.4782341893044697,
+              1.4617613142190091,
+              1.4814929165602024
+            ],
+            "ratio": 1.4738041055454538,
+            "spread": 0.013498511794817647,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.48771587212115,
+              1.4585995393151436,
+              1.483988407336121
+            ],
+            "ratio": 1.4767110532415404,
+            "spread": 0.01996184149329805,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.47530134168006494,
+              0.47506572113758627,
+              0.4748718055221333
+            ],
+            "ratio": 0.47507959031594943,
+            "spread": 0.0009045307658543944,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.3579475678864935,
+              0.35743914333604093,
+              0.3572734044177731
+            ],
+            "ratio": 0.35755325686231065,
+            "spread": 0.0018869679645454607,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.35734465148012484,
+              0.3568794167732071,
+              0.3568013757885946
+            ],
+            "ratio": 0.357008400812138,
+            "spread": 0.001522627793487441,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.22363534298072466,
+              0.22390547724222834,
+              0.22368568357888138
+            ],
+            "ratio": 0.22374213719679403,
+            "spread": 0.0012079229423362925,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.39600438815904354,
+              0.39654044394320165,
+              0.3963530540576563
+            ],
+            "ratio": 0.39629923313056753,
+            "spread": 0.0013536612224176459,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.396187067142854,
+              0.3960499606507007,
+              0.39648157400263995
+            ],
+            "ratio": 0.39623949302160577,
+            "spread": 0.0010897952148010148,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.4924775843902427,
+              0.49238978696896335,
+              0.49208566760801076
+            ],
+            "ratio": 0.49231765101249525,
+            "spread": 0.0007964401485964778,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.4151846445737888,
+              0.41519308775105523,
+              0.41537329821581553
+            ],
+            "ratio": 0.4152503343984876,
+            "spread": 0.00045438492124483254,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.41509261920541574,
+              0.4139202814289518,
+              0.4143090971622912
+            ],
+            "ratio": 0.41444037922510363,
+            "spread": 0.002832279134563631,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0312605772749914,
+              1.0334148396583345,
+              1.0369564168487515
+            ],
+            "ratio": 1.0338746124106655,
+            "spread": 0.005523181724652826,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.3299480738711322,
+              2.306503756213671,
+              2.310390151592783
+            ],
+            "ratio": 2.315591309865123,
+            "spread": 0.01016443940067413,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.328812306175679,
+              2.2975391804182523,
+              2.3241382333681297
+            ],
+            "ratio": 2.3167888599014934,
+            "spread": 0.01361157451588424,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "gains": [
+              0.14857332488674135,
+              0.1432599457245185,
+              0.11619256893062069
+            ],
+            "process_ratios": [
+              0.44822367303177996,
+              0.4355551852702462,
+              0.4153060537329457
+            ],
+            "ratio": 0.4328147771968036,
+            "spread": 0.07926111118043377,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.14857332488674135,
+              0.1432599457245185,
+              0.11619256893062069
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.14857332488674135,
+              0.1432599457245185,
+              0.11619256893062069
+            ],
+            "process_ratios": [
+              0.12881767629508875,
+              0.12865231527343077,
+              0.12898881414055716
+            ],
+            "ratio": 0.12881952864749247,
+            "spread": 0.0026155679080568373,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.09786129257658738,
+              0.09441493661286682,
+              0.08007603896507098
+            ],
+            "process_ratios": [
+              0.12982895722092874,
+              0.12834177234626662,
+              0.12887768552014356
+            ],
+            "ratio": 0.12901467414044057,
+            "spread": 0.011587691579088455,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "stability_recheck": false,
+      "window": "main"
+    },
+    "matmul_v1": {
+      "correctness": {
+        "final": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "old": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "parent": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "torch": {
+          "passed_shape_processes": 24,
+          "required": 24
+        }
+      },
+      "metrics": {
+        "old_final": {
+          "complete_set_gm": 1.0713050763541863,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 1,
+            "mixed": 1,
+            "tie": 1,
+            "unconfirmed": 0,
+            "win": 5
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D05",
+            0.7360406642622881
+          ]
+        },
+        "parent_final": {
+          "complete_set_gm": 1.0181605886029959,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 7,
+            "unconfirmed": 0,
+            "win": 1
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D08",
+            0.9996948186788815
+          ]
+        },
+        "torch_final": {
+          "complete_set_gm": 0.32376656696695405,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 6,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 2
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D08",
+            0.048405784368843054
+          ]
+        },
+        "torch_parent": {
+          "complete_set_gm": 0.3183036565420121,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 6,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 2
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D08",
+            0.048417567608275966
+          ]
+        }
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03974202544884187
+            ],
+            "process_ratios": [
+              1.0067240995773423,
+              0.984222228695154,
+              1.0102894504258395
+            ],
+            "ratio": 1.000345027097722,
+            "spread": 0.026485097542700897,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.04796631832193077
+            ],
+            "process_ratios": [
+              1.0071244643929447,
+              0.9930164187413926,
+              0.9996487460233032
+            ],
+            "ratio": 0.9999132734361387,
+            "spread": 0.014207263228772637,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03598524145023507,
+              0.046680637878773856,
+              0.03974202544884187
+            ],
+            "process_ratios": [
+              1.6373434516281031,
+              1.6098717689725164,
+              1.608285596578648
+            ],
+            "ratio": 1.6184455075154514,
+            "spread": 0.01806759639660438,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03598524145023507,
+              0.046680637878773856,
+              0.04796631832193077
+            ],
+            "process_ratios": [
+              1.6676713119075328,
+              1.6306393127448833,
+              1.6036338603004447
+            ],
+            "ratio": 1.6337710442025326,
+            "spread": 0.03993271356535866,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0335988414192614,
+              1.030166285467021,
+              1.0278365987541374
+            ],
+            "ratio": 1.0305311917372209,
+            "spread": 0.00560618552803871,
+            "stable": true,
+            "verdict": "mixed"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.00513268040896,
+              1.000950436787689,
+              0.9965882527244592
+            ],
+            "ratio": 1.0008843768162097,
+            "spread": 0.008573678910164029,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.05184960308753106,
+              0.03361392745212921,
+              0.03
+            ],
+            "process_ratios": [
+              1.3632025298260744,
+              1.3727069773549907,
+              1.3319349357036647
+            ],
+            "ratio": 1.3558357415769184,
+            "spread": 0.030611136143662954,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.05184960308753106,
+              0.03361392745212921,
+              0.03
+            ],
+            "process_ratios": [
+              1.3554059324643333,
+              1.3730951647674776,
+              1.3414897814899458
+            ],
+            "ratio": 1.3566020311027474,
+            "spread": 0.02355991354807707,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0874662862492475,
+              1.0866829670697178,
+              1.087300856842568
+            ],
+            "ratio": 1.0871499844499686,
+            "spread": 0.0007208350579395173,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.006387991945381,
+              1.003019777310018,
+              1.00328279902437
+            ],
+            "ratio": 1.0042290253777524,
+            "spread": 0.003358073999693456,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.4713569346056328,
+              0.4803745887267366,
+              0.46905206918786563
+            ],
+            "ratio": 0.47356943105168875,
+            "spread": 0.02413915273516487,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.4743314519052234,
+              0.46930719437765855,
+              0.46924528162292933
+            ],
+            "ratio": 0.47095529383913376,
+            "spread": 0.010839044059650638,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.2351889876492024,
+              1.2346408725054285,
+              1.2351463792480701
+            ],
+            "ratio": 1.234992054706965,
+            "spread": 0.00044394702620009774,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0002240361146215,
+              1.0001477071172014,
+              1.0000676409362947
+            ],
+            "ratio": 1.000146459350993,
+            "spread": 0.00015638460032607604,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.1427935818469755,
+              0.14255685993253814,
+              0.14145942878214557
+            ],
+            "ratio": 0.14226876759776633,
+            "spread": 0.00943134774624732,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.14192549043767547,
+              0.1413639388635949,
+              0.14169281854912236
+            ],
+            "ratio": 0.14166056192442705,
+            "spread": 0.0039723820558112966,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.7341951743950369,
+              0.7348934888200519,
+              0.7390426472566972
+            ],
+            "ratio": 0.7360406642622881,
+            "spread": 0.006602430839530493,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9999239496851116,
+              1.0,
+              1.0007163028363428
+            ],
+            "ratio": 1.0002133538257072,
+            "spread": 0.0007924134145209649,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.17063942292679374,
+              0.17041404530324541,
+              0.1703707619567107
+            ],
+            "ratio": 0.17047470272136442,
+            "spread": 0.0015769194608128423,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.17067106013154776,
+              0.17052021037825477,
+              0.1705931702053229
+            ],
+            "ratio": 0.1705948024520209,
+            "spread": 0.0008846444240149243,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.2334988469449235,
+              1.2324148728078108,
+              1.2322495224588101
+            ],
+            "ratio": 1.2327209562336638,
+            "spread": 0.0010138567419530897,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9992377981830133,
+              0.999852201360866,
+              1.0002718210330317
+            ],
+            "ratio": 0.9997871833465047,
+            "spread": 0.0010348115852889528,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.1780176791183293,
+              0.1780353041705933,
+              0.17746068975764775
+            ],
+            "ratio": 0.17783769071390199,
+            "spread": 0.0032379814015728314,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.17745037486027138,
+              0.17796760420975966,
+              0.17840070602796546
+            ],
+            "ratio": 0.1779391375699111,
+            "spread": 0.005355475684074351,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.1697345323670456,
+              1.1676742563955131,
+              1.170626814144626
+            ],
+            "ratio": 1.1693445470994688,
+            "spread": 0.0025285799810532694,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.1491893021516841,
+              1.1478712570745941,
+              1.1507346920058437
+            ],
+            "ratio": 1.149264488004478,
+            "spread": 0.0024945610525584083,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.5586319773587479,
+              0.5607442260150348,
+              0.5502235726965817
+            ],
+            "ratio": 0.5565146460034953,
+            "spread": 0.019120688099371286,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.4866485323257647,
+              0.48696708354972085,
+              0.48100147066137133
+            ],
+            "ratio": 0.48486459855298025,
+            "spread": 0.012402483676706488,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.1814708084170151,
+              1.181501327357915,
+              1.1815107877678994
+            ],
+            "ratio": 1.1814943077244482,
+            "spread": 3.383862775074853e-05,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9996844569348664,
+              0.9997311203254644,
+              0.9996688798256239
+            ],
+            "ratio": 0.9996948186788815,
+            "spread": 6.226111575191595e-05,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.04832225784414889,
+              0.048468449983938434,
+              0.04842676249857177
+            ],
+            "ratio": 0.048405784368843054,
+            "spread": 0.0030253582161050563,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.04835519299678018,
+              0.04852170710218921,
+              0.04837597264948538
+            ],
+            "ratio": 0.048417567608275966,
+            "spread": 0.003443562006258949,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "stability_recheck": false,
+      "window": "main"
+    },
+    "reduce_sum_v1": {
+      "correctness": {
+        "final": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "old": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "parent": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "torch": {
+          "passed_shape_processes": 24,
+          "required": 24
+        }
+      },
+      "metrics": {
+        "old_final": {
+          "complete_set_gm": 0.9272667280515595,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 3,
+            "mixed": 0,
+            "tie": 4,
+            "unconfirmed": 0,
+            "win": 1
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D08",
+            0.5825051120790572
+          ]
+        },
+        "parent_final": {
+          "complete_set_gm": 1.0229918179847162,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 7,
+            "unconfirmed": 0,
+            "win": 1
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D03",
+            0.9936945228859321
+          ]
+        },
+        "torch_final": {
+          "complete_set_gm": 2.235358614091325,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 8
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D05",
+            1.2287085544110283
+          ]
+        },
+        "torch_parent": {
+          "complete_set_gm": 2.186216239107047,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 8
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D05",
+            1.2291891594534483
+          ]
+        }
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "gains": [
+              0.030475033512064265,
+              0.0467181548433262,
+              0.03
+            ],
+            "process_ratios": [
+              1.0150539650789683,
+              0.9954703070819405,
+              0.9946389348656611
+            ],
+            "ratio": 1.0016768404508543,
+            "spread": 0.020525066431332117,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03905277570326127,
+              0.0467181548433262,
+              0.03
+            ],
+            "process_ratios": [
+              0.9975057938330752,
+              1.0010964568779173,
+              1.0061536502816886
+            ],
+            "ratio": 1.0015790214170122,
+            "spread": 0.00866947991889111,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.030475033512064265,
+              0.0467181548433262,
+              0.03
+            ],
+            "process_ratios": [
+              2.438624704828597,
+              2.4686470162121346,
+              2.4795898407338393
+            ],
+            "ratio": 2.4622261410570814,
+            "spread": 0.016798458501682934,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03905277570326127,
+              0.042011033841341305,
+              0.03
+            ],
+            "process_ratios": [
+              2.410378402301394,
+              2.4458298951743527,
+              2.4643546862801498
+            ],
+            "ratio": 2.4400846727997463,
+            "spread": 0.022393282285976257,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.034363354201197405
+            ],
+            "process_ratios": [
+              1.0017074912297044,
+              0.983108452918002,
+              0.9991625053652001
+            ],
+            "ratio": 0.994625280162572,
+            "spread": 0.018918602781308413,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03854100028315899,
+              0.034363354201197405
+            ],
+            "process_ratios": [
+              1.001348226045653,
+              1.0090313015515044,
+              1.0062239795811627
+            ],
+            "ratio": 1.0055294887875112,
+            "spread": 0.007672730930170069,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.034363354201197405
+            ],
+            "process_ratios": [
+              2.3191170320198298,
+              2.3055488002594036,
+              2.352525955122755
+            ],
+            "ratio": 2.3256470377062484,
+            "spread": 0.02037569313565002,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03854100028315899,
+              0.03125394620532873
+            ],
+            "process_ratios": [
+              2.309562456250698,
+              2.305619175786507,
+              2.3630689933552755
+            ],
+            "ratio": 2.3259367257813546,
+            "spread": 0.02491730558632721,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.037763824345974806
+            ],
+            "process_ratios": [
+              0.9910733543794975,
+              1.0024727380628569,
+              1.004323215668138
+            ],
+            "ratio": 0.9992725502092438,
+            "spread": 0.013369203429887566,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.037763824345974806
+            ],
+            "process_ratios": [
+              1.0018391947309555,
+              0.9896495565497215,
+              0.9896445453013982
+            ],
+            "ratio": 0.9936945228859321,
+            "spread": 0.012322251951425,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.037763824345974806
+            ],
+            "process_ratios": [
+              2.629556461891409,
+              2.6220108246771545,
+              2.6427743336313534
+            ],
+            "ratio": 2.6314332238320675,
+            "spread": 0.007918925718682024,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03509287204521039
+            ],
+            "process_ratios": [
+              2.5984444142535517,
+              2.6484856790461837,
+              2.65047836887282
+            ],
+            "ratio": 2.6323589401625633,
+            "spread": 0.020025040494936253,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.8219103404716074,
+              0.8269525555672443,
+              0.824494783344299
+            ],
+            "ratio": 0.8244499893349,
+            "spread": 0.006134750771895403,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0018018423838375,
+              0.9983053655891302,
+              1.002031113652093
+            ],
+            "ratio": 1.0007113204734133,
+            "spread": 0.0037320725615495043,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.476707296710636,
+              3.502647315078898,
+              3.4389379083752702
+            ],
+            "ratio": 3.472665543001545,
+            "spread": 0.018525896192678637,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.487596306009792,
+              3.5123821899598218,
+              3.4341243072168317
+            ],
+            "ratio": 3.4778805539037423,
+            "spread": 0.0227883080931377,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9993048444322049,
+              0.9984918332100997,
+              0.9976413962933943
+            ],
+            "ratio": 0.998479126997175,
+            "spread": 0.0016673808294151993,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9994380549207659,
+              0.99842539438533,
+              0.9972378786908347
+            ],
+            "ratio": 0.9983667044001618,
+            "spread": 0.002206270215908246,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.2313507379793671,
+              1.2286224250079527,
+              1.2261579909503229
+            ],
+            "ratio": 1.2287085544110283,
+            "spread": 0.004234973851142687,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.2321528656300542,
+              1.228676084423911,
+              1.226744636563553
+            ],
+            "ratio": 1.2291891594534483,
+            "spread": 0.004408602169764686,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "gains": [
+              0.03410050785771679,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9627056709465632,
+              0.9702775066936917,
+              0.957541832310265
+            ],
+            "ratio": 0.9634941525445159,
+            "spread": 0.01330038433172076,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9985919445196075,
+              0.998245402955744,
+              0.9982452281203444
+            ],
+            "ratio": 0.9983608451608255,
+            "spread": 0.00034732587694508155,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.1182544243841535,
+              3.147657971988574,
+              3.25507952060014
+            ],
+            "ratio": 3.1731229128601948,
+            "spread": 0.04387874675845582,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.111579747035261,
+              3.171653043409253,
+              3.2686292730184467
+            ],
+            "ratio": 3.1832989410329997,
+            "spread": 0.0504726019420918,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.046415522237621465,
+              0.03
+            ],
+            "process_ratios": [
+              1.185300128680645,
+              1.1882554127403702,
+              1.1912542558365757
+            ],
+            "ratio": 1.1882674461782994,
+            "spread": 0.00502330760948988,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.046415522237621465,
+              0.03
+            ],
+            "process_ratios": [
+              1.1993146342199814,
+              1.2057579223302937,
+              1.2008106951333115
+            ],
+            "ratio": 1.2019579329469998,
+            "spread": 0.005372475184131309,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.046415522237621465,
+              0.03
+            ],
+            "process_ratios": [
+              2.147854155968014,
+              2.1852340309055163,
+              2.1991171283120217
+            ],
+            "ratio": 2.177293795287264,
+            "spread": 0.023867063879346118,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.833511152602274,
+              1.8265617519099069,
+              1.8229544366505004
+            ],
+            "ratio": 1.8276705323475224,
+            "spread": 0.005790992764015845,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.5829856213553399,
+              0.5841860229852112,
+              0.5803503059775232
+            ],
+            "ratio": 0.5825051120790572,
+            "spread": 0.006609313320214749,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9995376985794739,
+              1.00155395743965,
+              0.9980042810375221
+            ],
+            "ratio": 0.9996975890418359,
+            "spread": 0.003556774724891465,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.4032603009186602,
+              1.402707186961818,
+              1.4043911756680172
+            ],
+            "ratio": 1.403452712882014,
+            "spread": 0.001200527609647839,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.404549257477515,
+              1.401473832866431,
+              1.4071582967828584
+            ],
+            "ratio": 1.4043918738089065,
+            "spread": 0.004056061399877242,
+            "stable": true,
+            "verdict": "win"
+          }
+        }
+      },
+      "stability_recheck": false,
+      "window": "main"
+    },
+    "residual_rmsnorm_v1": {
+      "correctness": {
+        "final": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "old": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "parent": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "torch": {
+          "passed_shape_processes": 24,
+          "required": 24
+        }
+      },
+      "metrics": {
+        "old_final": {
+          "complete_set_gm": 0.40447028693344655,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 5,
+            "mixed": 0,
+            "tie": 2,
+            "unconfirmed": 1,
+            "win": 0
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": false,
+          "worst": [
+            "D06",
+            0.12514038869258387
+          ]
+        },
+        "parent_final": {
+          "complete_set_gm": 1.0,
+          "counts": {
+            "identity_1.0": 8,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 0
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D01",
+            1.0
+          ]
+        },
+        "torch_final": {
+          "complete_set_gm": 5.346887609116877,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 1,
+            "win": 7
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": false,
+          "worst": [
+            "D06",
+            1.500245933288525
+          ]
+        },
+        "torch_parent": {
+          "complete_set_gm": 5.384821712700699,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 1,
+            "win": 7
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": false,
+          "worst": [
+            "D06",
+            1.4947573833208123
+          ]
+        }
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9999509385456223,
+              1.0027409434037624,
+              0.9974959592791838
+            ],
+            "ratio": 1.000060318531139,
+            "spread": 0.0052581507481681555,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.041671834304849886,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              11.451177558970928,
+              11.828504340811309,
+              11.567918200792667
+            ],
+            "ratio": 11.614799853986334,
+            "spread": 0.032950915300826944,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.041671834304849886,
+              0.03
+            ],
+            "process_ratios": [
+              11.709856387573208,
+              11.786652355396543,
+              11.609570887178402
+            ],
+            "ratio": 11.701801772396303,
+            "spread": 0.015253058871771863,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.994413517424038,
+              1.010369668718997,
+              0.9959182693462028
+            ],
+            "ratio": 1.0002080361488486,
+            "spread": 0.016045790825824913,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              11.40920887479592,
+              11.540708238941217,
+              11.24816418314314
+            ],
+            "ratio": 11.398732095929905,
+            "spread": 0.026008160179284534,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              11.348756999929709,
+              11.442491657397108,
+              11.416134906932191
+            ],
+            "ratio": 11.402392800321667,
+            "spread": 0.008259464668067151,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.48939410913615444,
+              0.48102733142362386,
+              0.49259883517180386
+            ],
+            "ratio": 0.4876489465763947,
+            "spread": 0.024055813448133234,
+            "stable": false,
+            "verdict": "unconfirmed"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              6.255087466667917,
+              6.255107086529291,
+              6.279044567871925
+            ],
+            "ratio": 6.263069541865813,
+            "spread": 0.003830018577944738,
+            "stable": false,
+            "verdict": "unconfirmed"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              6.24011705141031,
+              6.25790104377965,
+              6.265560683547461
+            ],
+            "ratio": 6.254517174291043,
+            "spread": 0.004077428664803762,
+            "stable": false,
+            "verdict": "unconfirmed"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.3657449722690233,
+              0.3658948746719787,
+              0.3663894384800291
+            ],
+            "ratio": 0.3660096582560929,
+            "spread": 0.001762064443449729,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              4.918470896929463,
+              4.9212628648066845,
+              4.940349511222769
+            ],
+            "ratio": 4.926684839035668,
+            "spread": 0.00444825531182147,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              5.190311397514242,
+              5.210173047608818,
+              5.178341118393487
+            ],
+            "ratio": 5.192925269122302,
+            "spread": 0.006147128682246317,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.3690684650927888,
+              0.37130579078272846,
+              0.3698722525875844
+            ],
+            "ratio": 0.37008101320770315,
+            "spread": 0.006062088478291372,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              7.893893877489274,
+              7.912905675828349,
+              7.863833561789269
+            ],
+            "ratio": 7.890185163607053,
+            "spread": 0.006240227956695765,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              7.883504531266303,
+              7.917188881286654,
+              7.907061003849297
+            ],
+            "ratio": 7.902572200122017,
+            "spread": 0.004272763450158035,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.12531813482439916,
+              0.12510222220515854,
+              0.125001018649678
+            ],
+            "ratio": 0.12514038869258387,
+            "spread": 0.002536908723999254,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.4998303718182757,
+              1.4972775537425569,
+              1.503636698397213
+            ],
+            "ratio": 1.500245933288525,
+            "spread": 0.004247138173387288,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.495608271434117,
+              1.4933567659213225,
+              1.4953081127424714
+            ],
+            "ratio": 1.4947573833208123,
+            "spread": 0.0015076809267378088,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.45749732125974324,
+              0.4604767219052031,
+              0.4577782261369583
+            ],
+            "ratio": 0.45858212526660425,
+            "spread": 0.006512389268763297,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              5.37997041176954,
+              5.424217439042075,
+              5.3998832963221854
+            ],
+            "ratio": 5.401326751215876,
+            "spread": 0.008224399743117061,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              5.405872000331283,
+              5.414088592383873,
+              5.4139489060310595
+            ],
+            "ratio": 5.41130180271689,
+            "spread": 0.001519938328559567,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.18820015629095835,
+              0.1897880652648953,
+              0.18875857230715978
+            ],
+            "ratio": 0.188914453983839,
+            "spread": 0.008437341420068023,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "ratio": 1.0,
+            "spread": 0.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.559370208286966,
+              2.560392979085656,
+              2.5533150368337427
+            ],
+            "ratio": 2.5576908331064927,
+            "spread": 0.002772059910276514,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.552308454579656,
+              2.543460703603126,
+              2.560159947421277
+            ],
+            "ratio": 2.551967250344869,
+            "spread": 0.006565559984667457,
+            "stable": true,
+            "verdict": "win"
+          }
+        }
+      },
+      "stability_recheck": true,
+      "window": "stability"
+    },
+    "rmsnorm_v1": {
+      "correctness": {
+        "final": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "old": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "parent": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "torch": {
+          "passed_shape_processes": 24,
+          "required": 24
+        }
+      },
+      "metrics": {
+        "old_final": {
+          "complete_set_gm": 0.5452804279513693,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 5,
+            "mixed": 0,
+            "tie": 2,
+            "unconfirmed": 0,
+            "win": 1
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D06",
+            0.15472544696145063
+          ]
+        },
+        "parent_final": {
+          "complete_set_gm": 1.0597785846526055,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 7,
+            "unconfirmed": 0,
+            "win": 1
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D02",
+            0.9977425487424728
+          ]
+        },
+        "torch_final": {
+          "complete_set_gm": 3.7772083188236216,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 8
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D06",
+            1.0947372754233862
+          ]
+        },
+        "torch_parent": {
+          "complete_set_gm": 3.572577234499558,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 8
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D06",
+            1.0954352258246316
+          ]
+        }
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.996617056597946,
+              1.0094643754990977,
+              0.9995134908974147
+            ],
+            "ratio": 1.0018498965899243,
+            "spread": 0.0128909281815901,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0010578892452757,
+              1.0131905343150767,
+              0.9931038138656232
+            ],
+            "ratio": 1.0024167663813852,
+            "spread": 0.02022620411784204,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              6.924518722233976,
+              7.054539563340417,
+              6.9128541732991255
+            ],
+            "ratio": 6.963675965242992,
+            "spread": 0.020495932141683326,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              6.961270099043555,
+              7.011062377012257,
+              6.992202562827163
+            ],
+            "ratio": 6.988148184843069,
+            "spread": 0.007152757652018504,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9967422268754109,
+              0.9929510588097079,
+              1.0023759405772907
+            ],
+            "ratio": 0.9973488967068092,
+            "spread": 0.009491788828827952,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9995139142058573,
+              1.0008347819254981,
+              0.9928971064953775
+            ],
+            "ratio": 0.9977425487424728,
+            "spread": 0.007994459222605776,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              6.965735202550991,
+              7.028585688143167,
+              6.933290082891495
+            ],
+            "ratio": 6.975758313173215,
+            "spread": 0.013744644189462418,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              6.9354964430775015,
+              6.986752088294212,
+              6.981885466682282
+            ],
+            "ratio": 6.968006315948764,
+            "spread": 0.007390335448570484,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.030457686868887723,
+              0.03171799701558231
+            ],
+            "process_ratios": [
+              0.7601995912430264,
+              0.754530295428386,
+              0.7614804660726524
+            ],
+            "ratio": 0.7587307639648211,
+            "spread": 0.009211254586299233,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9991510318087431,
+              1.0036898326660886,
+              1.0007356619486216
+            ],
+            "ratio": 1.0011904095242932,
+            "spread": 0.0045426574290063915,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              5.7325445232296675,
+              5.77015789056476,
+              5.765965732087228
+            ],
+            "ratio": 5.756198078394159,
+            "spread": 0.006561373781341695,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              5.784452768635602,
+              5.7675713041036305,
+              5.753343132169001
+            ],
+            "ratio": 5.768441721828092,
+            "spread": 0.005407227719941732,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.45431447480134196,
+              0.4595465441038857,
+              0.4544741764681525
+            ],
+            "ratio": 0.45610527665540396,
+            "spread": 0.011516404589203333,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0018536581854307,
+              1.001403084627589,
+              1.0004493428809709
+            ],
+            "ratio": 1.0012351907077943,
+            "spread": 0.0014036845687916966,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.2235494089193604,
+              3.2344858497064735,
+              3.239602302609218
+            ],
+            "ratio": 3.232538915479881,
+            "spread": 0.004979881383372131,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.2229223446916135,
+              3.246143750289776,
+              3.2339206514453585
+            ],
+            "ratio": 3.2343150107881615,
+            "spread": 0.007205077601826204,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.3571000974250824,
+              0.35895789040442305,
+              0.35849786462172184
+            ],
+            "ratio": 0.3581844122901398,
+            "spread": 0.005202443216163921,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.998343947715691,
+              0.9997662950453244,
+              0.9971825621466789
+            ],
+            "ratio": 0.9984303759421786,
+            "spread": 0.0025910329730229886,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.180064021613117,
+              3.189300550376802,
+              3.17576445432642
+            ],
+            "ratio": 3.1817046661466457,
+            "spread": 0.004262311089206161,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.1888459429007088,
+              3.186086322743466,
+              3.1884380030952726
+            ],
+            "ratio": 3.1877898575396957,
+            "spread": 0.0008661473286344368,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.15466523409236999,
+              0.1549722581867069,
+              0.15453916918891092
+            ],
+            "ratio": 0.15472544696145063,
+            "spread": 0.0028024545496718734,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.999423547168408,
+              0.9993797468746994,
+              1.0003727182653692
+            ],
+            "ratio": 0.9997252324944802,
+            "spread": 0.0009935876665252419,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0937916871554325,
+              1.092463505322166,
+              1.0979641534862827
+            ],
+            "ratio": 1.0947372754233862,
+            "spread": 0.005035086423774482,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0938766711925552,
+              1.096193671279835,
+              1.0962370005049549
+            ],
+            "ratio": 1.0954352258246316,
+            "spread": 0.0021577654726163686,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.2686044160920058,
+              1.274461642624739,
+              1.2704574790622278
+            ],
+            "ratio": 1.2711721636814064,
+            "spread": 0.004617063016993717,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.5904865720450658,
+              1.5942559782120733,
+              1.5850434265096986
+            ],
+            "ratio": 1.5899241600398475,
+            "spread": 0.005812176214414988,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              5.789275848677799,
+              5.820879734375459,
+              5.7850130410573515
+            ],
+            "ratio": 5.798367499153488,
+            "spread": 0.006199933010272218,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              3.6777105701947157,
+              3.681063339311592,
+              3.666370319474654
+            ],
+            "ratio": 3.6750426953754225,
+            "spread": 0.0040075111231654414,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.3205851325371528,
+              0.32045023715500215,
+              0.3214754189747108
+            ],
+            "ratio": 0.32083660736984465,
+            "spread": 0.0031991919519560597,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.000986617161922,
+              0.9978358926829379,
+              1.0013654502401483
+            ],
+            "ratio": 1.0000614009698234,
+            "spread": 0.0035372124645869363,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.2668952477165383,
+              2.271482656043637,
+              2.2709453507350146
+            ],
+            "ratio": 2.269773494147993,
+            "spread": 0.002023652540504406,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              2.2752536098325877,
+              2.2722357784625533,
+              2.2809990273175766
+            ],
+            "ratio": 2.2761599039693476,
+            "spread": 0.0038566635285326445,
+            "stable": true,
+            "verdict": "win"
+          }
+        }
+      },
+      "stability_recheck": true,
+      "window": "stability"
+    },
+    "softmax_v1": {
+      "correctness": {
+        "final": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "old": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "parent": {
+          "passed_shape_processes": 24,
+          "required": 24
+        },
+        "torch": {
+          "passed_shape_processes": 24,
+          "required": 24
+        }
+      },
+      "metrics": {
+        "old_final": {
+          "complete_set_gm": 0.3872289205619582,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 7,
+            "mixed": 0,
+            "tie": 1,
+            "unconfirmed": 0,
+            "win": 0
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D06",
+            0.08630379980166945
+          ]
+        },
+        "parent_final": {
+          "complete_set_gm": 1.0514995769902389,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 0,
+            "mixed": 0,
+            "tie": 7,
+            "unconfirmed": 0,
+            "win": 1
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D01",
+            0.9949537188435164
+          ]
+        },
+        "torch_final": {
+          "complete_set_gm": 0.7037196358306984,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 4,
+            "mixed": 0,
+            "tie": 1,
+            "unconfirmed": 0,
+            "win": 3
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D06",
+            0.17866372276256626
+          ]
+        },
+        "torch_parent": {
+          "complete_set_gm": 0.6687012033164984,
+          "counts": {
+            "identity_1.0": 0,
+            "loss": 5,
+            "mixed": 0,
+            "tie": 0,
+            "unconfirmed": 0,
+            "win": 3
+          },
+          "present": 8,
+          "required": 8,
+          "stable_complete_set": true,
+          "worst": [
+            "D06",
+            0.17869496718675718
+          ]
+        }
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.030568383215596073,
+              0.03
+            ],
+            "process_ratios": [
+              1.0032641472285835,
+              0.9987157703402222,
+              1.0011871628777615
+            ],
+            "ratio": 1.001053966777113,
+            "spread": 0.004554225559902703,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.030568383215596073,
+              0.03
+            ],
+            "process_ratios": [
+              0.9919683293088618,
+              0.9829339285889885,
+              1.0101514837921213
+            ],
+            "ratio": 0.9949537188435164,
+            "spread": 0.027690116712324464,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.030568383215596073,
+              0.03
+            ],
+            "process_ratios": [
+              1.1192470010486737,
+              1.0803675641456805,
+              1.0792556721811166
+            ],
+            "ratio": 1.0927997962723264,
+            "spread": 0.0370545459230589,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.1162976861813325,
+              1.069066452598191,
+              1.0676009691475021
+            ],
+            "ratio": 1.0840880615925357,
+            "spread": 0.04561321920934147,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.8708037904877666,
+              0.9061933643166036,
+              0.9136393221860621
+            ],
+            "ratio": 0.896682423932476,
+            "spread": 0.04919079609690491,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0036865986063848,
+              0.998967336401392,
+              0.9989666404582727
+            ],
+            "ratio": 1.000537720776147,
+            "spread": 0.004724840607236658,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.281105742218227,
+              1.2765659691852251,
+              1.2754524049781364
+            ],
+            "ratio": 1.2777057008931139,
+            "spread": 0.004432417248989795,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.2733173270741691,
+              1.2773707234997198,
+              1.2716977749893565
+            ],
+            "ratio": 1.2741263758275223,
+            "spread": 0.004460925089226242,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.48479791889065804,
+              0.4833232812806557,
+              0.48535935951978554
+            ],
+            "ratio": 0.48449275859613955,
+            "spread": 0.004212663279399287,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.999146692616894,
+              1.0020504196186475,
+              0.9984232246324936
+            ],
+            "ratio": 0.9998722178095863,
+            "spread": 0.0036329232901097797,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.4271992458799692,
+              1.4448694600632155,
+              1.4089218320046117
+            ],
+            "ratio": 1.426921360735473,
+            "spread": 0.02551428137603451,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.4293353968156166,
+              1.4392876934611667,
+              1.3986931657570287
+            ],
+            "ratio": 1.4223333872358077,
+            "spread": 0.02902318299536888,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.24205191661634362,
+              0.24226527610762677,
+              0.2420325010405525
+            ],
+            "ratio": 0.24211654162782625,
+            "spread": 0.0009617512775081938,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9987337505910654,
+              0.9991003160213342,
+              0.9980085830100203
+            ],
+            "ratio": 0.9986141134907331,
+            "spread": 0.0010939114451513632,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.061369366628703625,
+              0.033086034599493,
+              0.04145692144974378
+            ],
+            "process_ratios": [
+              0.5987717282740966,
+              0.5807085764686328,
+              0.582374176149631
+            ],
+            "ratio": 0.5872286174028726,
+            "spread": 0.031105364269472746,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.061369366628703625,
+              0.033086034599493,
+              0.04145692144974378
+            ],
+            "process_ratios": [
+              0.5819698144110746,
+              0.590146395720779,
+              0.5983344514603074
+            ],
+            "ratio": 0.590112402925647,
+            "spread": 0.028119391494201507,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.1788752856340412,
+              0.06768937934118413
+            ],
+            "process_ratios": [
+              0.5599652312371523,
+              0.5282486314038507,
+              0.5278220024952051
+            ],
+            "ratio": 0.5384709901710376,
+            "spread": 0.06089785683430127,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0009321532273474,
+              1.0008608490657576,
+              1.0007837093974516
+            ],
+            "ratio": 1.0008589020611818,
+            "spread": 0.00014832758417404612,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.6896505979044253,
+              0.6890378682801304,
+              0.6923456180480176
+            ],
+            "ratio": 0.6903432008008531,
+            "spread": 0.004800534078255536,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.6908886289742125,
+              0.6921419830919335,
+              0.6923645602388
+            ],
+            "ratio": 0.6917980855776953,
+            "spread": 0.0021362795719750416,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.08627048278492526,
+              0.08629755093988671,
+              0.08634338141290235
+            ],
+            "ratio": 0.08630379980166945,
+            "spread": 0.0008450008116775987,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.0000856705808354,
+              1.0001891668214908,
+              1.000128485304775
+            ],
+            "ratio": 1.0001344400010037,
+            "spread": 0.00010348737483201198,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.18133515096963648,
+              0.17725313428868458,
+              0.17743251786432693
+            ],
+            "ratio": 0.17866372276256626,
+            "spread": 0.02302930606746667,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.1818817781855852,
+              0.1769495083503298,
+              0.17729578525147952
+            ],
+            "ratio": 0.17869496718675718,
+            "spread": 0.027873882675561568,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.705025691112149,
+              0.7047143927224732,
+              0.7041581762608252
+            ],
+            "ratio": 0.7046326619861659,
+            "spread": 0.0012319886079152909,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              1.5045379187213057,
+              1.5015788581358878,
+              1.5025696614168205
+            ],
+            "ratio": 1.5028949763602204,
+            "spread": 0.0019706328238340287,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9782571876190881,
+              0.9733993064366064,
+              0.9755115021732217
+            ],
+            "ratio": 0.9757206389004797,
+            "spread": 0.004990635549418254,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.6495821727019498,
+              0.652154604219683,
+              0.6521646883097778
+            ],
+            "ratio": 0.6512993540475733,
+            "spread": 0.003975656531776339,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.14663999544603834,
+              0.14683762333345365,
+              0.1463687527077617
+            ],
+            "ratio": 0.1466153311622146,
+            "spread": 0.003203351924629061,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.9998195821383541,
+              0.9989080880517794,
+              0.9994383985623003
+            ],
+            "ratio": 0.9993886196851082,
+            "spread": 0.0009124904457951111,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.427299215041872,
+              0.4263874175505974,
+              0.4277980030098476
+            ],
+            "ratio": 0.4271611458110101,
+            "spread": 0.0033082248705962325,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "gains": [
+              0.03,
+              0.03,
+              0.03
+            ],
+            "process_ratios": [
+              0.4285911049217342,
+              0.429540966909821,
+              0.42684102106531774
+            ],
+            "ratio": 0.4283229036301953,
+            "spread": 0.006325413236442756,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "stability_recheck": false,
+      "window": "main"
+    }
+  },
+  "version": "handoff02-public-effects01"
+}

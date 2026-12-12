@@ -1,0 +1,4499 @@
+{
+  "admission": "same PCI, five samples <=10% busy and >=8GiB free; at most 30 readiness scans separated by 2s; abort batch without labeling kernel failure if unavailable",
+  "comparisons": {
+    "old_final": [
+      "old",
+      "final"
+    ],
+    "parent_final": [
+      "parent",
+      "final"
+    ],
+    "torch_final": [
+      "torch",
+      "final"
+    ],
+    "torch_parent": [
+      "torch",
+      "parent"
+    ]
+  },
+  "controls": "two A/A per distinct callable before any cross-arm comparison; gain=max(3%,3*d), max across both arms",
+  "cost": "historical generation, selected F3/reused Residual, full 128-request feedback study, new compile/check/timing and elapsed wall separate; this run zero model requests",
+  "cpu": 16,
+  "device_selection": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/device-selection.json",
+    "sha256": "b676874475ba7c2da858d16df61a85b7c17e648697dfb20276acf0c7ffeaa4bb"
+  },
+  "entry": "optimization.prepared_source.prepare",
+  "failures": "correctness failure suppresses that arm/shape performance; missing shape means full GM=null; no retuning; at most two platform attempts; one whole three-process stability recheck if unstable; both windows retained",
+  "frozen_unix": 1797060526.4359138,
+  "generation_stage_cost": {
+    "calls": 32,
+    "reported_requests": 32,
+    "tokens": 409081,
+    "tokens_complete": true
+  },
+  "handoff": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/handoff.json",
+    "sha256": "31f80d44621304eecdb11fc86bd5a27d96581c9394670d29e8f589dad6e41a45"
+  },
+  "handoff_protocol": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/protocol.json",
+    "sha256": "bbe96c5a973fb5ff6ed41941d4c1376e4f59f5abd05ec6bea6c0c4e7b28c0a16"
+  },
+  "historical_all_feedback_cost": {
+    "initial_profile_captures": 8,
+    "isolated_processes": 727,
+    "isolated_seconds": 5167.71941593755,
+    "maximum_model_requests": 128,
+    "missing_usage_receipts": 0,
+    "model_seconds": 20954.93385362625,
+    "money": null,
+    "overlap_note": "Model and isolated-process seconds are separate categories. Wrapper wall time is not added to contained work.",
+    "physical_model_requests": 128,
+    "pricing_status": "Shared local service has no registered per-token billing rate; no monetary cost inferred",
+    "tokens": 2109389
+  },
+  "historical_audit": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/audit.json",
+    "sha256": "cb59a5aaef9f2edbc79b162d15e0abee295d85ea20fbdbeeba0237e387265cec"
+  },
+  "identity": "identical source, plan and package graph => incremental ratio exactly 1.0; do not count noise as gain",
+  "input": {
+    "correctness_seeds": [
+      2026,
+      2027
+    ],
+    "lifecycle": "same prepared callable, in-place value update, old output retained",
+    "performance_pattern": "uniform",
+    "performance_seed": 2026,
+    "specials": [
+      "zeros",
+      "tail_probe"
+    ]
+  },
+  "library": "NATIVE for six tasks; contract reference for Residual; staged FP32 GEMM, FP16 C and D, FP32 SiLU for MBS",
+  "mentor_signed": false,
+  "noise": {
+    "aa_drift_limit": 0.1,
+    "iqr_limit": 0.1,
+    "stability_rechecks": 1,
+    "three_process_ratio_spread_limit": 0.1
+  },
+  "old_submission": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/v6_evaluation01/submission.json",
+    "sha256": "e3f5a20a23c5b1bdb8ff36c63c9aa244b75c4081f2b8f06a590341517a96f05f"
+  },
+  "pci": "0000:86:00.0",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "primary": "wall_group_mean_us",
+  "private_inputs_accessed": false,
+  "processes_per_shape": 3,
+  "production_changes": false,
+  "rounding_probe": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/support/rounding_probe.py",
+    "sha256": "655aa5ca554726b4a24a43375cc4bf2a70350273ce1f34a1deeb234d8fb81522"
+  },
+  "runtime_image": "sha256:1dcedaa3229a479a7345d3ee014966b9c24fbdeeebb8dee572665eaf0cbbd67d",
+  "runtime_override": "process-local to this public observation; production unchanged",
+  "scope": "public D01-D08 development replay; no unseen/final-test generalization claim",
+  "shape_labels": "D07 target, D05 regression; D01-D04/D06/D08 other registered development shapes, not unseen samples",
+  "source_files": [
+    {
+      "path": "/srv/shaowenjie-storage/hlk/optimization/linkage_evaluation.py",
+      "sha256": "2ed705bf908b1cc6879b7f731553c4b7200cddd76bd087c627c9a94367935677"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/optimization/prepared_source.py",
+      "sha256": "94ac2fef3d0f4bf745f32ebd446530a6be661059e6ad0921a8c24fc167d88c28"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/optimization/device_worker.py",
+      "sha256": "7b2f81cfbe056e0733edbc8030e83b28b2db9fab1b53147363b525a290972c95"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/optimization/device_export.py",
+      "sha256": "8df7f6d6bae304bf8a527a30186784c65801ea5d2d59d1541d07fc5131c4f2b0"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/runner/device_package.py",
+      "sha256": "69add944cce8801702c82285ac0a6436436832b344cc457ae64000e24be8af33"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/runner/timing.py",
+      "sha256": "d5ecfcbd7339bdda9f2b33a633dd09e05d4b85cae75f611f83580ce2bb3ec720"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/optimization/native_baselines.py",
+      "sha256": "1b28339118fa0475c33e7ea699d3a612ef1b39fb8e648ea0a75c9b8c8fad5d67"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/optimization/library_baselines.py",
+      "sha256": "0ba713af7139248426d670a68712b36bd9f63eb8b30cefe9bc3fd340512b44c4"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/runner/weekly.py",
+      "sha256": "7b8bbbc0eda4e2ed5a0c5018afbb5f7b0dbb4919bc4e2ffa3fe0deee6ac684a7"
+    }
+  ],
+  "tasks": {
+    "add_relu_fp16_v1": {
+      "adoption_evidence": {
+        "independent": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/add_relu_fp16_v1/ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa/result.json",
+          "sha256": "4660ea4ed6fc0d040ed3c2d0bac2449bfbb4e21ea5ea1e1686f4f88370efbfb3"
+        },
+        "original_packages": [
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/7ec21bfc1b883fc2e1bf0df8eac53980d28613340b226598cfa89d2e2ccd8052/ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa.json",
+            "sha256": "0ad51469b3365ee31995a2f0080919509b4f9170bf0b7e26de143f2dbb0f2191"
+          },
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/7ec21bfc1b883fc2e1bf0df8eac53980d28613340b226598cfa89d2e2ccd8052/ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa.json",
+            "sha256": "0ad51469b3365ee31995a2f0080919509b4f9170bf0b7e26de143f2dbb0f2191"
+          }
+        ],
+        "trajectory": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-add_relu_fp16_v1-71203-F3/result.json",
+          "sha256": "36069142623544cac8890421e66963cac185c72e17ed03fe8019f1d19a4f4259"
+        }
+      },
+      "contract": {
+        "adapter_version": 1,
+        "checks": 18,
+        "input_dtype": "float16",
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "numeric_contract": "float16 inputs; float16 rounding before ReLU; float16 output",
+        "numeric_profile": "FP16-dev-v1",
+        "output_dtype": "float16",
+        "scope": "all",
+        "shape_axes": [
+          "N"
+        ],
+        "spec_version": "thesis-dev-v1",
+        "task_hash": "c8166ac130c340ac73ce55377be9dca70f4fbf498d2ece07958bcb5c3506e2a5",
+        "task_id": "AddReLU-FP16",
+        "task_key": "add_relu_fp16_v1",
+        "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+        "tolerance": {
+          "atol": 0.0,
+          "rtol": 0.0,
+          "state": "provisional",
+          "version": "AddReLU-FP16-dev-v1"
+        }
+      },
+      "contract_files": {
+        "cases.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/add_relu_fp16_v1/cases.json",
+          "sha256": "b6223cd1b36555058c0397f19a247b3455e471c534ed62ecef0c07d0301f63a3"
+        },
+        "contract.md": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/add_relu_fp16_v1/contract.md",
+          "sha256": "325f3d62fb108deae2d2fc3f27742a339b7fcd990003e8bf856498c4020a0b5b"
+        },
+        "eval_config.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/add_relu_fp16_v1/eval_config.json",
+          "sha256": "03343e5e390fc6b3998a7e429fb22f973dd39266c195a393a2ccfa530dfbc211"
+        },
+        "reference.py": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/add_relu_fp16_v1/reference.py",
+          "sha256": "321a5d71d88da1436e9294722dc8bd2543504f2c0158735471179184a1b6dd0a"
+        },
+        "tolerance_record.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/add_relu_fp16_v1/tolerance_record.json",
+          "sha256": "cdc5278b5267bacaa4abe1793ec756765b63f939ac7c0cd0f5c059c9e8c8a70e"
+        }
+      },
+      "generator_provenance": {
+        "chain": [
+          {
+            "candidate": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": null,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_209013_c15bae/request-state.json",
+              "sha256": "6d2ef90a426f46a03d289e7a11af185fedb9ecd047328fc6b693af3c384c382e"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_209013_c15bae/request.json",
+              "sha256": "91cd3c2e4f14dad82161cb61dd6159bc2f07b47f67cb291562ff1708610077b4"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_209013_c15bae/response.json",
+              "sha256": "c451637e9b728e8a43a2b40417a405d6f637720fbb2c3f4e736b18e19ce03700"
+            },
+            "response_id": "chatcmpl-ac71ee0c7058ab14",
+            "source_hashes": {
+              "generated.py": "7ec6e63fb6877c372ba548fb9e278cc8260f54925d21a6aca26bb9c64ad7d26c"
+            }
+          }
+        ],
+        "manual_target_source": false,
+        "origin": "physical_model_receipts",
+        "policy": "contract_source_v6",
+        "shared_first": null,
+        "source_bytes_match": true
+      },
+      "historical_decision": "retained_parent",
+      "historical_trajectory_cost": {
+        "allocated_initial_profile_captures": 0.25,
+        "allocated_initial_profile_seconds": 1.5310512541327626,
+        "candidate_counts": {
+          "correct": 2,
+          "equivalent_device_code": 0,
+          "incorrect_or_not_validated": 0,
+          "registered": 2,
+          "source_duplicates": 0
+        },
+        "candidate_records": [
+          {
+            "candidate": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_235521_302379_0ddcff/report.json",
+              "sha256": "55279943afc3682ca8e4031ab27998fcf2ad6c2c4d61b1524af5f2ac6d45bfb0"
+            },
+            "introduced_by": null,
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa/manifest.json",
+              "sha256": "34e7f1098e3dfb0b17f929b0fb42ce433ae4696122782ce94222c003a1870f92"
+            },
+            "outcome": null,
+            "parent": null,
+            "source_hashes": {
+              "generated.py": "7ec6e63fb6877c372ba548fb9e278cc8260f54925d21a6aca26bb9c64ad7d26c"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "fece60e0bbb4fa775a1e7787988bdef98ffb339635c317cce1346602041e2b40",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_002919_301585_fd2002/report.json",
+              "sha256": "9b62a2c30ad8c067fe09aca777092cbf211e93c2c71845ee08fe168e11a55fb3"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/fece60e0bbb4fa775a1e7787988bdef98ffb339635c317cce1346602041e2b40/manifest.json",
+              "sha256": "2566faffc3a4fb214b036e0a7d1a02376e612e7a7b79e3d44aecb9ed389c1c7d"
+            },
+            "outcome": "keep_baseline",
+            "parent": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+            "source_hashes": {
+              "generated.py": "e0c4a170a450064edf6779384488482bf7560b9217d67af58752d5652480e164"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "4620be1bb3f8d1380f717618a6c239072f50ce29964063edd85d3f3d619f9eac",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_003218_585692_0f4f8c/report.json",
+              "sha256": "2e693aef53a39ae6cd143964da958d8b8b4b8c67a0f055f97cba0eb2c8d4949c"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/4620be1bb3f8d1380f717618a6c239072f50ce29964063edd85d3f3d619f9eac/manifest.json",
+              "sha256": "6ab33e4b147a2c90c242a5ed004cc430e79c0b2931e1e8f24f901bad0e765339"
+            },
+            "outcome": "keep_baseline",
+            "parent": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+            "source_hashes": {
+              "generated.py": "1239f6565327999647d02012cace04cf86a8660d48e3eb3b02ec8d2f588d56df"
+            },
+            "valid": true
+          }
+        ],
+        "cell": {
+          "handoff": true,
+          "id": "h02-add_relu_fp16_v1-71203-F3",
+          "mode": "F3",
+          "parent": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+          "seed": 71203,
+          "task": "add_relu_fp16_v1"
+        },
+        "completion_tokens": 5970,
+        "controller_selected": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+        "first_controller_confirmed_request": null,
+        "first_correct_edit_request": 1,
+        "history_counts": {
+          "patch_result": 2
+        },
+        "independent": {
+          "accepted": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+          "decision": "retained_parent",
+          "expanded_correctness_passed": true,
+          "gain_confirmed": false,
+          "result": {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/add_relu_fp16_v1/ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa/result.json",
+            "sha256": "4660ea4ed6fc0d040ed3c2d0bac2449bfbb4e21ea5ea1e1686f4f88370efbfb3"
+          },
+          "windows": {
+            "D05": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                0.9968604461639996,
+                0.9998528160307427,
+                0.990338791673072
+              ],
+              "stable": false,
+              "supports_gain": false
+            },
+            "D07": {
+              "required_gain": [
+                0.03745689752315684,
+                0.037255043683311895,
+                0.03789058217300689
+              ],
+              "speedups": [
+                1.0192122567961495,
+                1.0099984236719437,
+                1.0110663757619383
+              ],
+              "stable": true,
+              "supports_gain": false
+            }
+          }
+        },
+        "isolated_processes": 7,
+        "isolated_seconds": 36.985642751678824,
+        "missing_usage_receipts": 0,
+        "model_seconds": 302.8273639678955,
+        "operations": [
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/evaluation-1/score/process.json",
+              "sha256": "b13beb15ac11df77cc32232fed5df46785d16f9b878d13602f24505507b055f6"
+            },
+            "returncode": 0,
+            "seconds": 4.792629720643163,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/inspect-fece60e0bbb4fa775a1e7787988bdef98ffb339635c317cce1346602041e2b40/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/inspect-fece60e0bbb4fa775a1e7787988bdef98ffb339635c317cce1346602041e2b40/process.json",
+              "sha256": "0b69617e24d4e5d7b4caac16c5197e84972e2505397a717626306e2095f4f031"
+            },
+            "returncode": 0,
+            "seconds": 9.803124306723475,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/screen-1/score/process.json",
+              "sha256": "7c53980893ffdac7b53cf0be74d18d4832faf369da4fb47c8ed97cdd3716fe2d"
+            },
+            "returncode": 0,
+            "seconds": 2.5874704578891397,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/self-control-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/self-control-1/score/process.json",
+              "sha256": "0c5e58fcc5144c9fe954c9dbe53fed293ee22d29c3e4a1dc6430850d0bdec30d"
+            },
+            "returncode": 0,
+            "seconds": 2.46686770953238,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/evaluation-1/score/process.json",
+              "sha256": "a42a519f7162ce309ddd15bce60c8576c3300ce8d7ea7985297d047b0b70ab7b"
+            },
+            "returncode": 0,
+            "seconds": 4.943251546472311,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/inspect-4620be1bb3f8d1380f717618a6c239072f50ce29964063edd85d3f3d619f9eac/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/inspect-4620be1bb3f8d1380f717618a6c239072f50ce29964063edd85d3f3d619f9eac/process.json",
+              "sha256": "500760122fadfbd96a5d2a500f253a62d65c6057ffb49a135a301733441f62ee"
+            },
+            "returncode": 0,
+            "seconds": 9.854182095266879,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/screen-1/score/process.json",
+              "sha256": "264368c3c87e3198280ba48e2971eda91aa7049f6e763805433ad64ede883817"
+            },
+            "returncode": 0,
+            "seconds": 2.538116915151477,
+            "status": "passed"
+          }
+        ],
+        "outcomes": {
+          "keep_baseline": 2
+        },
+        "physical_requests": 2,
+        "preflight_rejected_sources": [],
+        "prompt_tokens": 15678,
+        "published": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-add_relu_fp16_v1-71203-F3/result.json",
+          "sha256": "36069142623544cac8890421e66963cac185c72e17ed03fe8019f1d19a4f4259"
+        },
+        "reason": "model_budget",
+        "requests": [
+          {
+            "model_seconds": 148.04191040992737,
+            "number": 1,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/request-state.json",
+              "sha256": "a18091f99c7756552eddf1c56d5e700cad39894a7ca05668e61d43cdfaf3fee5"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/request.json",
+              "sha256": "2636aba1c2b138cd75b1fcf2b5fb9923bf585745b0f802e80459a72da3c7401e"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/response.json",
+              "sha256": "44d0b63f5613b319fe9efd858883ad2fa8fe2565f15dd4e39743db97b6f0240b"
+            },
+            "usage": {
+              "completion_tokens": 3049,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 6771,
+              "prompt_tokens_details": null,
+              "total_tokens": 9820
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 15099,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          },
+          {
+            "model_seconds": 154.78545355796814,
+            "number": 2,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/request-state.json",
+              "sha256": "109a64a07149fe193d655f76e658ff0a43ab1b9cc3be169684c31ecbea0a662b"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/request.json",
+              "sha256": "66f7c588b4b6a15bd5a67cbfca405b441202a2bb75d45c6ef1b583169016ece1"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/response.json",
+              "sha256": "e422ddd5b1aca59b7763f3b107fb1947e8d8c08c657cb08870d4930c391d3c9e"
+            },
+            "usage": {
+              "completion_tokens": 2921,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 8907,
+              "prompt_tokens_details": null,
+              "total_tokens": 11828
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 20354,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          }
+        ],
+        "reserved_budget_used": {
+          "model": 2,
+          "pair": 3,
+          "patch": 2,
+          "profile": 0
+        },
+        "source_reconstruction": [
+          {
+            "candidate": "fece60e0bbb4fa775a1e7787988bdef98ffb339635c317cce1346602041e2b40",
+            "number": 1,
+            "parent": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/1/proposal.diff",
+              "sha256": "5ba507ced74dc389349022fccb8a15a9402e82fbe5a2eb4a1824d1021621c108"
+            },
+            "source_hashes": {
+              "generated.py": "e0c4a170a450064edf6779384488482bf7560b9217d67af58752d5652480e164"
+            },
+            "status": "exact_child_rebuilt"
+          },
+          {
+            "candidate": "4620be1bb3f8d1380f717618a6c239072f50ce29964063edd85d3f3d619f9eac",
+            "number": 2,
+            "parent": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/2/proposal.diff",
+              "sha256": "4662753d55f99c83723d3f77c15764ed26fec626f5b343912a2ac86594590a41"
+            },
+            "source_hashes": {
+              "generated.py": "1239f6565327999647d02012cace04cf86a8660d48e3eb3b02ec8d2f588d56df"
+            },
+            "status": "exact_child_rebuilt"
+          }
+        ],
+        "state": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-add_relu_fp16_v1-71203-F3/campaign.json",
+          "sha256": "1bd388d461904e93142de5b1ec98f781b69fe1393c807a2854f83ba14db93f21"
+        },
+        "status": "stopped",
+        "tokens": 21648
+      },
+      "model_chain": [],
+      "regression": "D05",
+      "roles": {
+        "final": {
+          "candidate": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "7ec6e63fb6877c372ba548fb9e278cc8260f54925d21a6aca26bb9c64ad7d26c"
+          },
+          "manifest": "34e7f1098e3dfb0b17f929b0fb42ce433ae4696122782ce94222c003a1870f92",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [
+            "parent"
+          ],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa"
+        },
+        "old": {
+          "candidate": "6673f5d01f89d4e95ceea3e5c39a168378fda51c2456f26ead285010f6911ae9",
+          "entry": "add_relu_fp16.py",
+          "files": {
+            "add_relu_fp16.py": "9294d80ac6373d20d2ad24083d6bfbe650376922f59f4f57329909611fdec7b9"
+          },
+          "manifest": "5cd9f0faa6c9a4d36f700fa7e9b280ca41f20befe8159dd8959b539fca3cc917",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/6673f5d01f89d4e95ceea3e5c39a168378fda51c2456f26ead285010f6911ae9",
+          "submission_snapshot_patch_present": false
+        },
+        "parent": {
+          "candidate": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "7ec6e63fb6877c372ba548fb9e278cc8260f54925d21a6aca26bb9c64ad7d26c"
+          },
+          "manifest": "34e7f1098e3dfb0b17f929b0fb42ce433ae4696122782ce94222c003a1870f92",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [
+            "final"
+          ],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa"
+        }
+      },
+      "shapes": [
+        {
+          "N": 256,
+          "shape_id": "D01"
+        },
+        {
+          "N": 1024,
+          "shape_id": "D02"
+        },
+        {
+          "N": 4096,
+          "shape_id": "D03"
+        },
+        {
+          "N": 65536,
+          "shape_id": "D04"
+        },
+        {
+          "N": 1048576,
+          "shape_id": "D05"
+        },
+        {
+          "N": 4194304,
+          "shape_id": "D06"
+        },
+        {
+          "N": 1003,
+          "shape_id": "D07"
+        },
+        {
+          "N": 1048583,
+          "shape_id": "D08"
+        }
+      ],
+      "target": "D07"
+    },
+    "layernorm_compat_v1": {
+      "adoption_evidence": {
+        "independent": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/layernorm_compat_v1/477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3/result.json",
+          "sha256": "8f196646d7f9bbfd3d70e6c4d450ee979c1a4437ab49fa37e0e5fd861583b9a9"
+        },
+        "original_packages": [
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/7885db89a026a9c595228b1643b87b669fcb75beb2740a95ba8d6db99d93f529/08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2.json",
+            "sha256": "e85efb31837ee5258a9f09f44c1395a80f10d0fd54e46832b50787c68713bc69"
+          },
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/a0389248343020310646a4558bcdbec6a8d5a2074630c742673cb1c98e751276/477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3.json",
+            "sha256": "eb73b518888015f94aa5dd183a17c6fcc5eec11c8954aca51020627ec687dfb8"
+          }
+        ],
+        "trajectory": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-layernorm_compat_v1-71203-F3/result.json",
+          "sha256": "ee9c37f777f11af927201de8526a455689cd073d407aab6b85bc76c4205d4d35"
+        }
+      },
+      "contract": {
+        "adapter_version": 1,
+        "checks": 18,
+        "input_dtype": "float16",
+        "inputs": [
+          "x",
+          "gamma",
+          "beta"
+        ],
+        "numeric_contract": "float16 inputs and output with float32 intermediate arithmetic",
+        "numeric_profile": "FP16-dev-v1",
+        "output_dtype": "float16",
+        "scope": "all",
+        "shape_axes": [
+          "M",
+          "N"
+        ],
+        "spec_version": "thesis-dev-v1",
+        "task_hash": "e710550c5c4499c320d6a92ae1c15e1f631d91d16a41db51012ec42e756bb2c1",
+        "task_id": "LayerNorm-FP16-dev",
+        "task_key": "layernorm_compat_v1",
+        "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+        "tolerance": {
+          "atol": 0.0005,
+          "rtol": 0.002,
+          "state": "provisional",
+          "version": "LayerNorm-FP16-dev-dev-v1"
+        }
+      },
+      "contract_files": {
+        "cases.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/layernorm_compat_v1/cases.json",
+          "sha256": "f7a823f1b9fc3191bec7d745872d055907befc583734d2984756bbe998d70a71"
+        },
+        "contract.md": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/layernorm_compat_v1/contract.md",
+          "sha256": "2fcba88ce2b5b297e60fdc8e74a198c6131c77e8f9f92ea0d9d9373852613382"
+        },
+        "eval_config.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/layernorm_compat_v1/eval_config.json",
+          "sha256": "d8c96381370629319e6af3493145a4269a9cbb757385227caae7c2b6490f9d26"
+        },
+        "reference.py": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/layernorm_compat_v1/reference.py",
+          "sha256": "c18a913aa653846004338a336c7cfd1a966d489426112b0744eb8dd50120db5b"
+        },
+        "tolerance_record.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/layernorm_compat_v1/tolerance_record.json",
+          "sha256": "c6eca27ac6729deaec027770430571af5b5aa620217b6c3beecc389c781f3644"
+        }
+      },
+      "generator_provenance": {
+        "chain": [
+          {
+            "candidate": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": null,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_215714_02e21e/request-state.json",
+              "sha256": "27317c592b424f842059e8f94e74231b8284bddbcb4015d62270dead64ac6551"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_215714_02e21e/request.json",
+              "sha256": "3fdddca7b7d91480962a451e01adeb5eabc484bbeb199f2a9e590b98f06d8abb"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_215714_02e21e/response.json",
+              "sha256": "8f9ac70d378a4364871ebc55add71a0f1d97a6e9f6c08623b20ff29c03ba1d3d"
+            },
+            "response_id": "chatcmpl-adc8fa7b863ac2de",
+            "source_hashes": {
+              "generated.py": "5bf7f1d1f1176bb8bcb8b41fb88d95ba3693d620c85c4cc4e51038c7cf55821d"
+            }
+          }
+        ],
+        "manual_target_source": false,
+        "origin": "physical_model_receipts",
+        "policy": "contract_source_v6",
+        "shared_first": null,
+        "source_bytes_match": true
+      },
+      "historical_decision": "confirmed_development_gain",
+      "historical_trajectory_cost": {
+        "allocated_initial_profile_captures": 0.25,
+        "allocated_initial_profile_seconds": 2.1677313840482384,
+        "candidate_counts": {
+          "correct": 1,
+          "equivalent_device_code": 0,
+          "incorrect_or_not_validated": 1,
+          "registered": 2,
+          "source_duplicates": 0
+        },
+        "candidate_records": [
+          {
+            "candidate": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_000051_268738_7fce68/report.json",
+              "sha256": "31d1a59de14828a792029fe6e7697d7e2b409be6d1a15676d9ba3c50798446db"
+            },
+            "introduced_by": null,
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2/manifest.json",
+              "sha256": "c171bff6ecfc362bd8a9c012f48bbf31c9140c02a9fc5827f439d9a85e138744"
+            },
+            "outcome": null,
+            "parent": null,
+            "source_hashes": {
+              "generated.py": "5bf7f1d1f1176bb8bcb8b41fb88d95ba3693d620c85c4cc4e51038c7cf55821d"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "ff45a0532c4cc157311c16362f028a9d0e61b438f9b86f829938166c8a56911c",
+            "equivalent_to": null,
+            "evaluation": null,
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/1",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/ff45a0532c4cc157311c16362f028a9d0e61b438f9b86f829938166c8a56911c/manifest.json",
+              "sha256": "f03fbfda9847636677d86135b56b7fbe4db5a0f3f9a3de72bab7849dca12254e"
+            },
+            "outcome": null,
+            "parent": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+            "source_hashes": {
+              "generated.py": "ffe22a4bbd973c950e5e6aef771c18f1d71027826198f94382cb7db62f82614b"
+            },
+            "valid": false
+          },
+          {
+            "candidate": "477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_034518_814254_378ec5/report.json",
+              "sha256": "4cd9617b2d6e2d0bab13686c071f1529794c296fe0ca185f00673a6d187538c2"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3/manifest.json",
+              "sha256": "2a98af0e82fa0e48b1e12cd99b9f24d372abf39b9898961678b8a97de9835bcc"
+            },
+            "outcome": "confirmed",
+            "parent": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+            "source_hashes": {
+              "generated.py": "f4538dd1eccfdefb930e34ed619881594b5440d78a1b3b4459ed151b3390f7b4"
+            },
+            "valid": true
+          }
+        ],
+        "cell": {
+          "handoff": true,
+          "id": "h02-layernorm_compat_v1-71203-F3",
+          "mode": "F3",
+          "parent": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+          "seed": 71203,
+          "task": "layernorm_compat_v1"
+        },
+        "completion_tokens": 6787,
+        "controller_selected": "477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3",
+        "first_controller_confirmed_request": 2,
+        "first_correct_edit_request": 2,
+        "history_counts": {
+          "operation_failed": 1,
+          "patch_result": 1
+        },
+        "independent": {
+          "accepted": "477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3",
+          "decision": "confirmed_development_gain",
+          "expanded_correctness_passed": true,
+          "gain_confirmed": true,
+          "result": {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/layernorm_compat_v1/477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3/result.json",
+            "sha256": "8f196646d7f9bbfd3d70e6c4d450ee979c1a4437ab49fa37e0e5fd861583b9a9"
+          },
+          "windows": {
+            "D05": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                1.0003391752227657,
+                0.9980799930445031,
+                0.999431104311261
+              ],
+              "stable": true,
+              "supports_gain": true
+            },
+            "D07": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                1.81695410262423,
+                1.826998294344386,
+                1.8102210707383888
+              ],
+              "stable": true,
+              "supports_gain": true
+            }
+          }
+        },
+        "isolated_processes": 7,
+        "isolated_seconds": 31.740043639205396,
+        "missing_usage_receipts": 0,
+        "model_seconds": 335.92338371276855,
+        "operations": [
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/1/inspect-ff45a0532c4cc157311c16362f028a9d0e61b438f9b86f829938166c8a56911c/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/1/inspect-ff45a0532c4cc157311c16362f028a9d0e61b438f9b86f829938166c8a56911c/process.json",
+              "sha256": "a0381c53008aaf90c21a47ba285363286931c1f8ef4761b9b51c37267eb0d81b"
+            },
+            "returncode": 1,
+            "seconds": 2.8090968802571297,
+            "status": "failed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/confirm-1-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/confirm-1-1/score/process.json",
+              "sha256": "fa88a74c1d8920bd4022dd77c82f4fa08e042e48f34fb3187bb4af32238318ee"
+            },
+            "returncode": 0,
+            "seconds": 2.5276892129331827,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/confirm-2-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/confirm-2-1/score/process.json",
+              "sha256": "29f1187023fcb80423cf0c5752720af9b8399e79f514f8f3f5df2383c61787a2"
+            },
+            "returncode": 0,
+            "seconds": 2.437182232737541,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/evaluation-1/score/process.json",
+              "sha256": "de99fc09bab7a28423a97230c2eda22e458284861bea01a8ee4fb85513e2829c"
+            },
+            "returncode": 0,
+            "seconds": 4.621429922990501,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/inspect-477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/inspect-477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3/process.json",
+              "sha256": "682edd25d4d471c71a50dc15bf157c6b5038882a2367b14c26dc981ff1697ff1"
+            },
+            "returncode": 0,
+            "seconds": 14.450654518790543,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/screen-1/score/process.json",
+              "sha256": "9da452e66b542b5f6bcaa0c721abd7d4d80b96b4367ce87938cc3a1076d719ab"
+            },
+            "returncode": 0,
+            "seconds": 2.4267129776999354,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/self-control-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/self-control-1/score/process.json",
+              "sha256": "719e87ea367f5a5e248bc637f5775d33c87b94bdd422d9d23cf28ba606461652"
+            },
+            "returncode": 0,
+            "seconds": 2.467277893796563,
+            "status": "passed"
+          }
+        ],
+        "outcomes": {
+          "confirmed": 1,
+          "not_selected": 1
+        },
+        "physical_requests": 2,
+        "preflight_rejected_sources": [],
+        "prompt_tokens": 16058,
+        "published": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-layernorm_compat_v1-71203-F3/result.json",
+          "sha256": "ee9c37f777f11af927201de8526a455689cd073d407aab6b85bc76c4205d4d35"
+        },
+        "reason": "model_budget",
+        "requests": [
+          {
+            "model_seconds": 163.74952340126038,
+            "number": 1,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/1/request-state.json",
+              "sha256": "b0292686db190fdf2c2bf6f90f321b6a82fe145054a2b007527c436c8db4439a"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/1/request.json",
+              "sha256": "58ba0501f791851d96b2bc10f6c2b5a94032997d270ed3f56d48ef44940a5649"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/1/response.json",
+              "sha256": "9bb7acfa272c2125e8a655976f21777adc672294d615ec6c1534bad205cd46a2"
+            },
+            "usage": {
+              "completion_tokens": 3188,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 7251,
+              "prompt_tokens_details": null,
+              "total_tokens": 10439
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 16653,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          },
+          {
+            "model_seconds": 172.17386031150818,
+            "number": 2,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/request-state.json",
+              "sha256": "79f1efbe3fbc20c391605b6accec8996dc90e2796d1281debbb89e3a4e962b6e"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/request.json",
+              "sha256": "31f8ca9d8eda3982d55892785b196b14a506bb3939b2b65bbb6562cdcd97af7a"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/response.json",
+              "sha256": "ca04c90bdcf690620e3ca4c57a60ba532b2b54a4c2316ad872fbdb8a6b8a2ee0"
+            },
+            "usage": {
+              "completion_tokens": 3599,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 8807,
+              "prompt_tokens_details": null,
+              "total_tokens": 12406
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 21138,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          }
+        ],
+        "reserved_budget_used": {
+          "model": 2,
+          "pair": 4,
+          "patch": 2,
+          "profile": 0
+        },
+        "source_reconstruction": [
+          {
+            "candidate": "ff45a0532c4cc157311c16362f028a9d0e61b438f9b86f829938166c8a56911c",
+            "number": 1,
+            "parent": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/1/proposal.diff",
+              "sha256": "abaa2f55f8acff88303a5aac62254bec2f41cc35b34fec9e99929ab7fb978339"
+            },
+            "source_hashes": {
+              "generated.py": "ffe22a4bbd973c950e5e6aef771c18f1d71027826198f94382cb7db62f82614b"
+            },
+            "status": "exact_child_rebuilt"
+          },
+          {
+            "candidate": "477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3",
+            "number": 2,
+            "parent": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/proposal.diff",
+              "sha256": "734794ba14adb125c0a9a587e902471cac5a3544e1efdbce4ed1486789558169"
+            },
+            "source_hashes": {
+              "generated.py": "f4538dd1eccfdefb930e34ed619881594b5440d78a1b3b4459ed151b3390f7b4"
+            },
+            "status": "exact_child_rebuilt"
+          }
+        ],
+        "state": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/campaign.json",
+          "sha256": "03dcd16079dbb14f8bd86d6d30b80e1265d44844123cc33645f4d3d17cb2fe96"
+        },
+        "status": "stopped",
+        "tokens": 22845
+      },
+      "model_chain": [
+        {
+          "child": "477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3",
+          "model_patch_reproduced": true,
+          "parent": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+          "patch": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/proposal.diff",
+            "sha256": "734794ba14adb125c0a9a587e902471cac5a3544e1efdbce4ed1486789558169"
+          },
+          "receipt": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/request-state.json",
+            "sha256": "79f1efbe3fbc20c391605b6accec8996dc90e2796d1281debbb89e3a4e962b6e"
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/request.json",
+            "sha256": "31f8ca9d8eda3982d55892785b196b14a506bb3939b2b65bbb6562cdcd97af7a"
+          },
+          "response": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-layernorm_compat_v1-71203-F3/2/response.json",
+            "sha256": "ca04c90bdcf690620e3ca4c57a60ba532b2b54a4c2316ad872fbdb8a6b8a2ee0"
+          }
+        }
+      ],
+      "regression": "D05",
+      "roles": {
+        "final": {
+          "candidate": "477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "f4538dd1eccfdefb930e34ed619881594b5440d78a1b3b4459ed151b3390f7b4"
+          },
+          "manifest": "2a98af0e82fa0e48b1e12cd99b9f24d372abf39b9898961678b8a97de9835bcc",
+          "parent": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/477c0531bfa3daa03b84b8449d306454a531e35ec106ad6c6a490b3429113bc3"
+        },
+        "old": {
+          "candidate": "213783cf52fdab634e4a7aeb543cbbabe128a26f052e9fabf7a1e9bab7e6258a",
+          "entry": "layernorm_fp16.py",
+          "files": {
+            "layernorm_fp16.py": "4b1a42589c8803f945fcc409ccd63e62059b4ae7c1006bafa4d9973493c05379"
+          },
+          "manifest": "4deb282f1a5194c93cf221d6a8e8c213c613ee89195852e51857b1f4b5459dc2",
+          "parent": "864fdb0c815da19f8c792bc2fe78ea1584a7d6e70a089f08e24a6718cbb89fac",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/213783cf52fdab634e4a7aeb543cbbabe128a26f052e9fabf7a1e9bab7e6258a",
+          "submission_snapshot_patch_present": false
+        },
+        "parent": {
+          "candidate": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "5bf7f1d1f1176bb8bcb8b41fb88d95ba3693d620c85c4cc4e51038c7cf55821d"
+          },
+          "manifest": "c171bff6ecfc362bd8a9c012f48bbf31c9140c02a9fc5827f439d9a85e138744",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2"
+        }
+      },
+      "shapes": [
+        {
+          "M": 1,
+          "N": 128,
+          "shape_id": "D01"
+        },
+        {
+          "M": 16,
+          "N": 256,
+          "shape_id": "D02"
+        },
+        {
+          "M": 128,
+          "N": 1024,
+          "shape_id": "D03"
+        },
+        {
+          "M": 512,
+          "N": 4096,
+          "shape_id": "D04"
+        },
+        {
+          "M": 4096,
+          "N": 256,
+          "shape_id": "D05"
+        },
+        {
+          "M": 32,
+          "N": 8192,
+          "shape_id": "D06"
+        },
+        {
+          "M": 7,
+          "N": 1003,
+          "shape_id": "D07"
+        },
+        {
+          "M": 129,
+          "N": 4097,
+          "shape_id": "D08"
+        }
+      ],
+      "target": "D07"
+    },
+    "matmul_bias_silu_v1": {
+      "adoption_evidence": {
+        "independent": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/matmul_bias_silu_v1/292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1/result.json",
+          "sha256": "dd3f550deda85339f18b987e00cb8a333535d7770b4877769df8a01f49b4fc77"
+        },
+        "original_packages": [
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/aafd8fdb315aa35f6d364ff264780173be57485e503995ba55f8fa8fc1ad76d6/292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1.json",
+            "sha256": "dbf7d8d18ce3b60737409b773990ab2ba20e6b66610ce1546f022b5aa8a5898a"
+          },
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/aafd8fdb315aa35f6d364ff264780173be57485e503995ba55f8fa8fc1ad76d6/292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1.json",
+            "sha256": "dbf7d8d18ce3b60737409b773990ab2ba20e6b66610ce1546f022b5aa8a5898a"
+          }
+        ],
+        "trajectory": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-matmul_bias_silu_v1-71203-F3/result.json",
+          "sha256": "22ead87a33a2a04a865d26680441b6e6453d5c78661122642f7413452d21b6ce"
+        }
+      },
+      "contract": {
+        "adapter_version": 1,
+        "checks": 18,
+        "input_dtype": "float16",
+        "inputs": [
+          "a",
+          "b",
+          "bias"
+        ],
+        "numeric_contract": "float16 inputs and output with float32 intermediate arithmetic",
+        "numeric_profile": "FP16-dev-v1",
+        "output_dtype": "float16",
+        "scope": "all",
+        "shape_axes": [
+          "M",
+          "N",
+          "K"
+        ],
+        "spec_version": "thesis-dev-v1",
+        "task_hash": "701e9ecf69f3c13bbc7fe5a70267cdcec8d4668d63bf6d96b787b508c3875000",
+        "task_id": "MatMulBiasSiLU-FP16",
+        "task_key": "matmul_bias_silu_v1",
+        "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+        "tolerance": {
+          "atol": 0.001,
+          "rtol": 0.002,
+          "state": "provisional",
+          "version": "MatMulBiasSiLU-FP16-dev-v1"
+        }
+      },
+      "contract_files": {
+        "cases.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_bias_silu_v1/cases.json",
+          "sha256": "652851171e1111d827cd2f5a274c8da54dad7af4cb3b1378bf83a363bb500a7e"
+        },
+        "contract.md": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_bias_silu_v1/contract.md",
+          "sha256": "f6efb94189c03b26b0fa124939e6509302f314ba460a1e4af2c03a254e13ba4b"
+        },
+        "eval_config.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_bias_silu_v1/eval_config.json",
+          "sha256": "b79993eea481ab1d5eb15a15f98f0d1d486d528bfbf6b100cd7292966ff0bba1"
+        },
+        "reference.py": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_bias_silu_v1/reference.py",
+          "sha256": "9668f0e13f5f32b3ee24d98ee163c5e46fa012189a59b44e34734f18c7871691"
+        },
+        "tolerance_record.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_bias_silu_v1/tolerance_record.json",
+          "sha256": "ca5d4512d2e3fd3abb714cd05e135da08f8b37ec56fc3a0694e1bfd3981e65d8"
+        }
+      },
+      "generator_provenance": {
+        "chain": [
+          {
+            "candidate": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": null,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_234937_058288_9923a9/request-state.json",
+              "sha256": "922b5ffa83aa847dd1a3b2eba32971968ce25a7ec4d5711b82f00fac526780dc"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_234937_058288_9923a9/request.json",
+              "sha256": "ebd52a5e6199f3b5d0a771c7e304cf6333e2eee6835684cabb40ad86a875c9ca"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_234937_058288_9923a9/response.json",
+              "sha256": "03e37ce6566035925ae832b61b895988eb5b8160c242ad9ff111425d661cd42a"
+            },
+            "response_id": "chatcmpl-bfad8c1aab7e33d8",
+            "source_hashes": {
+              "generated.py": "3b3efc5ccf4ff5445e6659832dc6d72b7bc999c9c5ee2cb84863a6749fb6fd96"
+            }
+          }
+        ],
+        "manual_target_source": false,
+        "origin": "physical_model_receipts",
+        "policy": "contract_source_v6",
+        "shared_first": null,
+        "source_bytes_match": true
+      },
+      "historical_decision": "retained_parent",
+      "historical_trajectory_cost": {
+        "allocated_initial_profile_captures": 0.25,
+        "allocated_initial_profile_seconds": 6.3282872419804335,
+        "candidate_counts": {
+          "correct": 1,
+          "equivalent_device_code": 0,
+          "incorrect_or_not_validated": 1,
+          "registered": 2,
+          "source_duplicates": 0
+        },
+        "candidate_records": [
+          {
+            "candidate": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_000401_232316_0451ee/report.json",
+              "sha256": "8b76052e423cdef0c4c03e72e5da1e25439bce864831a637420aaadb412eb1ec"
+            },
+            "introduced_by": null,
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1/manifest.json",
+              "sha256": "fc96ae9559b16475d4e23f18f070dcda1605f7b01711821ab3c33be6a4591044"
+            },
+            "outcome": null,
+            "parent": null,
+            "source_hashes": {
+              "generated.py": "3b3efc5ccf4ff5445e6659832dc6d72b7bc999c9c5ee2cb84863a6749fb6fd96"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "4f00a47a76c26e8298175b25f6d5a853bb432485dab553ccdabc82e9a77c31ca",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_060310_209438_24fe1a/report.json",
+              "sha256": "6b1ef13dc75bf0e78b339f034eedf9025eda26602e74b0689bfe3226801842e0"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/4f00a47a76c26e8298175b25f6d5a853bb432485dab553ccdabc82e9a77c31ca/manifest.json",
+              "sha256": "9a362d51508cbdf4d37c0b284164229ed30241f854cb1e102a48f09926b46e64"
+            },
+            "outcome": "keep_baseline",
+            "parent": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+            "source_hashes": {
+              "generated.py": "46e47a048b575dd7e81576922788c482897fda82e566e9f5b29d765c0393d317"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "85e5bfdc174883c585bad499319de47d4408883e01538cd666459c286beb87e7",
+            "equivalent_to": null,
+            "evaluation": null,
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/2",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/85e5bfdc174883c585bad499319de47d4408883e01538cd666459c286beb87e7/manifest.json",
+              "sha256": "057ecb781308727d8328dd9ec25dbae87de6b80a46a4758c3bc601e09c460876"
+            },
+            "outcome": null,
+            "parent": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+            "source_hashes": {
+              "generated.py": "620cfb594a97721f17f1d5aff4256995cb5643b646d210177d7f454f91f559d0"
+            },
+            "valid": false
+          }
+        ],
+        "cell": {
+          "handoff": true,
+          "id": "h02-matmul_bias_silu_v1-71203-F3",
+          "mode": "F3",
+          "parent": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+          "seed": 71203,
+          "task": "matmul_bias_silu_v1"
+        },
+        "completion_tokens": 6159,
+        "controller_selected": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+        "first_controller_confirmed_request": null,
+        "first_correct_edit_request": 1,
+        "history_counts": {
+          "operation_failed": 1,
+          "patch_result": 1
+        },
+        "independent": {
+          "accepted": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+          "decision": "retained_parent",
+          "expanded_correctness_passed": true,
+          "gain_confirmed": false,
+          "result": {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/matmul_bias_silu_v1/292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1/result.json",
+            "sha256": "dd3f550deda85339f18b987e00cb8a333535d7770b4877769df8a01f49b4fc77"
+          },
+          "windows": {
+            "D05": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                0.999583715491537,
+                0.9998100094274175,
+                1.0000044112437898
+              ],
+              "stable": true,
+              "supports_gain": true
+            },
+            "D07": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                0.9994380667302611,
+                1.001111562445108,
+                1.0003830872453838
+              ],
+              "stable": true,
+              "supports_gain": false
+            }
+          }
+        },
+        "isolated_processes": 6,
+        "isolated_seconds": 57.496641647070646,
+        "missing_usage_receipts": 0,
+        "model_seconds": 310.833055973053,
+        "operations": [
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/evaluation-1/numeric-probe-4f00a47a76c26e8298175b25f6d5a853bb432485dab553ccdabc82e9a77c31ca/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/evaluation-1/numeric-probe-4f00a47a76c26e8298175b25f6d5a853bb432485dab553ccdabc82e9a77c31ca/process.json",
+              "sha256": "da8b028b2993e603efe2babae3b44216c3e126ce65c7f116130ea2e116e2f6a9"
+            },
+            "returncode": 0,
+            "seconds": 10.113562364131212,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/evaluation-1/score/process.json",
+              "sha256": "86e0fbb025f05f667741fb78bd8fbbaddb77a06642b643dada5e0ef0a22d8fa2"
+            },
+            "returncode": 0,
+            "seconds": 11.221530638635159,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/inspect-4f00a47a76c26e8298175b25f6d5a853bb432485dab553ccdabc82e9a77c31ca/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/inspect-4f00a47a76c26e8298175b25f6d5a853bb432485dab553ccdabc82e9a77c31ca/process.json",
+              "sha256": "bdc4bddc12f6e62c812a28d66234cf034388dd806e05b60060a8d97bb48221c6"
+            },
+            "returncode": 0,
+            "seconds": 9.79219313710928,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/screen-1/score/process.json",
+              "sha256": "1eec7e646931c5406d581a15ea487ffee2e05f655126e74d8ea78fcc933160a8"
+            },
+            "returncode": 0,
+            "seconds": 9.138507167808712,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/self-control-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/self-control-1/score/process.json",
+              "sha256": "8c981fffab258f3036cd40aa478a9c5a9ba9e854bb82017d94e753fafca593e8"
+            },
+            "returncode": 0,
+            "seconds": 9.158607391640544,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/2/inspect-85e5bfdc174883c585bad499319de47d4408883e01538cd666459c286beb87e7/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/2/inspect-85e5bfdc174883c585bad499319de47d4408883e01538cd666459c286beb87e7/process.json",
+              "sha256": "41f39146d261bf9414d06bbd4d69aae916211e2f3c7a96b52aba5539e3a690c7"
+            },
+            "returncode": 1,
+            "seconds": 8.07224094774574,
+            "status": "failed"
+          }
+        ],
+        "outcomes": {
+          "keep_baseline": 1,
+          "not_selected": 1
+        },
+        "physical_requests": 2,
+        "preflight_rejected_sources": [],
+        "prompt_tokens": 16542,
+        "published": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-matmul_bias_silu_v1-71203-F3/result.json",
+          "sha256": "22ead87a33a2a04a865d26680441b6e6453d5c78661122642f7413452d21b6ce"
+        },
+        "reason": "model_budget",
+        "requests": [
+          {
+            "model_seconds": 147.10070276260376,
+            "number": 1,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/request-state.json",
+              "sha256": "537cd82b3475c0dbf8461c196976f08bfd1adb688e0f7f7c31a6f217bed73691"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/request.json",
+              "sha256": "f5d3edc8e235f3f26f58e1c64177616d315e741934b2a06610bb5caebe4eba36"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/response.json",
+              "sha256": "931730061c5d1f9853f582044884dc6803dcc3c2ab93c08299fe67976d9eaeda"
+            },
+            "usage": {
+              "completion_tokens": 2813,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 7184,
+              "prompt_tokens_details": null,
+              "total_tokens": 9997
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 15963,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          },
+          {
+            "model_seconds": 163.73235321044922,
+            "number": 2,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/2/request-state.json",
+              "sha256": "cf761d9f76440d252f5ad80c6d6d7102d970c485c4af8def8abb66dfeb1c5062"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/2/request.json",
+              "sha256": "3802700051ef1274d1f34cf15b2052f6a0568a0b153d71f63e5b1f013457b47b"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/2/response.json",
+              "sha256": "77d32ea3a2fe9fd489bc3d1ad70afd6c567cb8cd626ac9a55e2e421c842919d5"
+            },
+            "usage": {
+              "completion_tokens": 3346,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 9358,
+              "prompt_tokens_details": null,
+              "total_tokens": 12704
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 20885,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          }
+        ],
+        "reserved_budget_used": {
+          "model": 2,
+          "pair": 2,
+          "patch": 2,
+          "profile": 0
+        },
+        "source_reconstruction": [
+          {
+            "candidate": "4f00a47a76c26e8298175b25f6d5a853bb432485dab553ccdabc82e9a77c31ca",
+            "number": 1,
+            "parent": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/1/proposal.diff",
+              "sha256": "d9f39455ed64b900d932ca936c5de418a378099cbecdf08e41a1e753b16793ed"
+            },
+            "source_hashes": {
+              "generated.py": "46e47a048b575dd7e81576922788c482897fda82e566e9f5b29d765c0393d317"
+            },
+            "status": "exact_child_rebuilt"
+          },
+          {
+            "candidate": "85e5bfdc174883c585bad499319de47d4408883e01538cd666459c286beb87e7",
+            "number": 2,
+            "parent": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/2/proposal.diff",
+              "sha256": "1662d3d1d9fb026e2240d89c70aab810baddbcb11cb28dd54c29896777733d7a"
+            },
+            "source_hashes": {
+              "generated.py": "620cfb594a97721f17f1d5aff4256995cb5643b646d210177d7f454f91f559d0"
+            },
+            "status": "exact_child_rebuilt"
+          }
+        ],
+        "state": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_bias_silu_v1-71203-F3/campaign.json",
+          "sha256": "cba2f374b8aa57c3fac8067126537fa90a6e3b7f75e7acee9fc98da9c84c87f2"
+        },
+        "status": "stopped",
+        "tokens": 22701
+      },
+      "model_chain": [],
+      "regression": "D05",
+      "roles": {
+        "final": {
+          "candidate": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "3b3efc5ccf4ff5445e6659832dc6d72b7bc999c9c5ee2cb84863a6749fb6fd96"
+          },
+          "manifest": "fc96ae9559b16475d4e23f18f070dcda1605f7b01711821ab3c33be6a4591044",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [
+            "parent"
+          ],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1"
+        },
+        "old": {
+          "candidate": "b0e0cc15db795cda89e0ab597f219f3392c397c13150eb5e4eb731a35af1bee7",
+          "entry": "matmul_bias_silu_fp16.py",
+          "files": {
+            "matmul_bias_silu_fp16.py": "b7a9b16d0c4f442b1c2decd135f4c3f69c787eaa8dfe703a3f676eca391f1365"
+          },
+          "manifest": "400bf970e7e3d0fafbc95e4369171142b3587b331877134d1a5bcda03e63b494",
+          "parent": "a921aed2e67a0e2f7b1c82c9d558b8b90732eb616f693e815ae5f5e8e5632e81",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/b0e0cc15db795cda89e0ab597f219f3392c397c13150eb5e4eb731a35af1bee7",
+          "submission_snapshot_patch_present": false
+        },
+        "parent": {
+          "candidate": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "3b3efc5ccf4ff5445e6659832dc6d72b7bc999c9c5ee2cb84863a6749fb6fd96"
+          },
+          "manifest": "fc96ae9559b16475d4e23f18f070dcda1605f7b01711821ab3c33be6a4591044",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [
+            "final"
+          ],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1"
+        }
+      },
+      "shapes": [
+        {
+          "K": 16,
+          "M": 16,
+          "N": 16,
+          "shape_id": "D01"
+        },
+        {
+          "K": 64,
+          "M": 64,
+          "N": 64,
+          "shape_id": "D02"
+        },
+        {
+          "K": 256,
+          "M": 256,
+          "N": 256,
+          "shape_id": "D03"
+        },
+        {
+          "K": 512,
+          "M": 512,
+          "N": 512,
+          "shape_id": "D04"
+        },
+        {
+          "K": 512,
+          "M": 128,
+          "N": 2048,
+          "shape_id": "D05"
+        },
+        {
+          "K": 512,
+          "M": 2048,
+          "N": 128,
+          "shape_id": "D06"
+        },
+        {
+          "K": 129,
+          "M": 127,
+          "N": 255,
+          "shape_id": "D07"
+        },
+        {
+          "K": 1024,
+          "M": 1024,
+          "N": 1024,
+          "shape_id": "D08"
+        }
+      ],
+      "target": "D07"
+    },
+    "matmul_v1": {
+      "adoption_evidence": {
+        "independent": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/matmul_v1/566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7/result.json",
+          "sha256": "f14783b7c80c71f69b35d0ded22b5f73d39b4c26006047b0a2a7e85c62457e08"
+        },
+        "original_packages": [
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/9d11562f4ab3ec9eca6ab5fbf2345a0d44ba1489418a4ca76aef7849521ca38a/9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768.json",
+            "sha256": "752d003116298c45698cfa3f3462a9a3b61a8fe0cbc016d0ed27675e6358ce56"
+          },
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/a47c2ff4b5be6bde87165c5471aca651801e5e20385ad3f4edc1706e9941c829/566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7.json",
+            "sha256": "9158bc1d54c4f9be07581e4b2d6154f165863422a8c8054f928d21416a38803e"
+          }
+        ],
+        "trajectory": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-matmul_v1-71203-F3/result.json",
+          "sha256": "fb80e9f60ea9e396927e7a5805eb4f725500b58ca5493f9cfb206326baa6c07f"
+        }
+      },
+      "contract": {
+        "adapter_version": 1,
+        "checks": 18,
+        "input_dtype": "float16",
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "numeric_contract": "float16 inputs and output with float32 intermediate arithmetic",
+        "numeric_profile": "FP16-dev-v1",
+        "output_dtype": "float16",
+        "scope": "all",
+        "shape_axes": [
+          "M",
+          "N",
+          "K"
+        ],
+        "spec_version": "thesis-dev-v1",
+        "task_hash": "5bf53dc8debdd257eab94a3edf80428afa6c1e9770bf7549848caf3b5236dd16",
+        "task_id": "MatMul-FP16",
+        "task_key": "matmul_v1",
+        "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+        "tolerance": {
+          "atol": 0.0005,
+          "rtol": 0.002,
+          "state": "provisional",
+          "version": "MatMul-FP16-dev-v1"
+        }
+      },
+      "contract_files": {
+        "cases.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_v1/cases.json",
+          "sha256": "5a40e353faee61a7ee1bd36dff7d2240373e1ac991a23fffe05753900f847895"
+        },
+        "contract.md": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_v1/contract.md",
+          "sha256": "da237b7fc8bbe63271644d7258253b1e4520c89a17775f24c1d0468b670a5da5"
+        },
+        "eval_config.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_v1/eval_config.json",
+          "sha256": "a79eef90a884d8b2ebc7a317f3047e4ef5d441fccadd76b86816cfaee86c6dd3"
+        },
+        "reference.py": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_v1/reference.py",
+          "sha256": "8f1488de649ede894e502bfb512bafa5f06beb5e8999f253a8c284398798a3d3"
+        },
+        "tolerance_record.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/matmul_v1/tolerance_record.json",
+          "sha256": "204edb1283dfba363c36a981da49840c8e96a5b7342e1ecb5602c374878f62a6"
+        }
+      },
+      "generator_provenance": {
+        "chain": [
+          {
+            "candidate": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": null,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_217433_373d7e/request-state.json",
+              "sha256": "e3b534ec3ff28b4671f3abb7b9d4e72627eab62c49c8c9a4392fe5becd2255c8"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_217433_373d7e/request.json",
+              "sha256": "a0f7c6501da99f30960403b7164caf077033ad2bb1a33c1890f2ea67ca1d28cf"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_217433_373d7e/response.json",
+              "sha256": "716be0adbf3b56b944fa4003fb868b259410508f26a41ff5740824b64f8f93cc"
+            },
+            "response_id": "chatcmpl-b6d1558ca62be433",
+            "source_hashes": {
+              "generated.py": "bc77b75ba59160dbbe992a1bc91c4c4fb08a3a689f5c0f6fe1dfabc8c0ccee6e"
+            }
+          }
+        ],
+        "manual_target_source": false,
+        "origin": "physical_model_receipts",
+        "policy": "contract_source_v6",
+        "shared_first": null,
+        "source_bytes_match": true
+      },
+      "historical_decision": "confirmed_development_gain",
+      "historical_trajectory_cost": {
+        "allocated_initial_profile_captures": 0.25,
+        "allocated_initial_profile_seconds": 5.437848383793607,
+        "candidate_counts": {
+          "correct": 2,
+          "equivalent_device_code": 0,
+          "incorrect_or_not_validated": 0,
+          "registered": 2,
+          "source_duplicates": 0
+        },
+        "candidate_records": [
+          {
+            "candidate": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_000152_552454_3dd7ae/report.json",
+              "sha256": "5f038d9a909e54d21a84618e956569f1a54021f7c1663de3fb4de3db19e91e77"
+            },
+            "introduced_by": null,
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768/manifest.json",
+              "sha256": "8efff142be54997659414976b5ac35355408262570ad002b36567486cedcd5b6"
+            },
+            "outcome": null,
+            "parent": null,
+            "source_hashes": {
+              "generated.py": "bc77b75ba59160dbbe992a1bc91c4c4fb08a3a689f5c0f6fe1dfabc8c0ccee6e"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "88317af5549cdf066a538b79ced83355f95422aab2249281c5fa4baa6c00c916",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_042745_460614_64b42d/report.json",
+              "sha256": "8eceddf221b493009ab91e0cd5af0432c2cb4f4f0c020f7cb09e14e0221f284b"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/88317af5549cdf066a538b79ced83355f95422aab2249281c5fa4baa6c00c916/manifest.json",
+              "sha256": "60b47ba1b2646b4e9ef80561be1b8a7fb61c62d307e9ab566cd0ddcaf73ce103"
+            },
+            "outcome": "keep_baseline",
+            "parent": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+            "source_hashes": {
+              "generated.py": "17e124ec85447705b1c515c449c176c47a95e4eb91cb7d0a44689aec3fdd6564"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_043105_905384_6d810c/report.json",
+              "sha256": "dfb005565f7451cef2a5119dca7ef8332b4e1267d96a502f66371fa63e856801"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7/manifest.json",
+              "sha256": "0deb56e2559ab246212261f196c9f6fd637c0f5bc08c64048c318d4cdf49eafc"
+            },
+            "outcome": "confirmed",
+            "parent": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+            "source_hashes": {
+              "generated.py": "1da267650af08b8db93c30f88a0141addba9459fb847a84083d5aaf52caef473"
+            },
+            "valid": true
+          }
+        ],
+        "cell": {
+          "handoff": true,
+          "id": "h02-matmul_v1-71203-F3",
+          "mode": "F3",
+          "parent": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+          "seed": 71203,
+          "task": "matmul_v1"
+        },
+        "completion_tokens": 6994,
+        "controller_selected": "566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7",
+        "first_controller_confirmed_request": 2,
+        "first_correct_edit_request": 1,
+        "history_counts": {
+          "patch_result": 2
+        },
+        "independent": {
+          "accepted": "566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7",
+          "decision": "confirmed_development_gain",
+          "expanded_correctness_passed": true,
+          "gain_confirmed": true,
+          "result": {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/matmul_v1/566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7/result.json",
+            "sha256": "f14783b7c80c71f69b35d0ded22b5f73d39b4c26006047b0a2a7e85c62457e08"
+          },
+          "windows": {
+            "D05": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                0.9995852204339817,
+                1.0003991114183384,
+                0.9997005014803213
+              ],
+              "stable": true,
+              "supports_gain": true
+            },
+            "D07": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                1.1490633088238928,
+                1.1508666657889195,
+                1.1555105157352603
+              ],
+              "stable": true,
+              "supports_gain": true
+            }
+          }
+        },
+        "isolated_processes": 9,
+        "isolated_seconds": 90.90038729924709,
+        "missing_usage_receipts": 0,
+        "model_seconds": 321.79627990722656,
+        "operations": [
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/evaluation-1/score/process.json",
+              "sha256": "8842764711be9d1fd54063de9cad77d2f4283170121a04341430389de9b664a9"
+            },
+            "returncode": 0,
+            "seconds": 11.172941023483872,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/inspect-88317af5549cdf066a538b79ced83355f95422aab2249281c5fa4baa6c00c916/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/inspect-88317af5549cdf066a538b79ced83355f95422aab2249281c5fa4baa6c00c916/process.json",
+              "sha256": "9ef2e7b0b6617b12bd233b8e7cfdfa1ae501efcc6379871969356498327480ed"
+            },
+            "returncode": 0,
+            "seconds": 11.06069965288043,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/screen-1/score/process.json",
+              "sha256": "2f716135901d4baf783badca50dbd9d31962be0b2df13d9c62e89eb86d227779"
+            },
+            "returncode": 0,
+            "seconds": 9.228818248957396,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/self-control-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/self-control-1/score/process.json",
+              "sha256": "a4cb26a9d5634b6f61efa2e20ba2b40eb459104a84e3c08e06527a4fcee37668"
+            },
+            "returncode": 0,
+            "seconds": 9.410154807381332,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/confirm-1-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/confirm-1-1/score/process.json",
+              "sha256": "3afe9e4704910dd7c06c0f9870b578f784bc864e4b0d473cc4ce77f1b49b3137"
+            },
+            "returncode": 0,
+            "seconds": 9.158719427883625,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/confirm-2-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/confirm-2-1/score/process.json",
+              "sha256": "a3a58fafec862be1dcda1afcfa2d38af132faf009c9e0c66cb5321e6f3f27bbb"
+            },
+            "returncode": 0,
+            "seconds": 9.188290269114077,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/evaluation-1/score/process.json",
+              "sha256": "87143756becc11cc0d793356095c09d182fec74a7b491ba4d0efbd37746ab2a4"
+            },
+            "returncode": 0,
+            "seconds": 11.502787545323372,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/inspect-566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/inspect-566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7/process.json",
+              "sha256": "8d3eb7cba8111acf4b5636eb5e1ddb8ba1842a071093240250787a8c0024e2f3"
+            },
+            "returncode": 0,
+            "seconds": 10.959139064885676,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/screen-1/score/process.json",
+              "sha256": "0475f524f0cde98e5c9b768cfa3f476f2665f7b7e7d3cf7c26802824d9818bef"
+            },
+            "returncode": 0,
+            "seconds": 9.218837259337306,
+            "status": "passed"
+          }
+        ],
+        "outcomes": {
+          "confirmed": 1,
+          "keep_baseline": 1
+        },
+        "physical_requests": 2,
+        "preflight_rejected_sources": [],
+        "prompt_tokens": 16625,
+        "published": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-matmul_v1-71203-F3/result.json",
+          "sha256": "fb80e9f60ea9e396927e7a5805eb4f725500b58ca5493f9cfb206326baa6c07f"
+        },
+        "reason": "model_budget",
+        "requests": [
+          {
+            "model_seconds": 166.86135005950928,
+            "number": 1,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/request-state.json",
+              "sha256": "d5482bdc98149734935194ef6eb353801ef4877110451071b4bd9302c355cf63"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/request.json",
+              "sha256": "5885c903227ea58b5c614c75367a836f5e2136255abd911db9c0a53f322dff97"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/response.json",
+              "sha256": "effac5c6f09c77a2ccf2a01768e2ad3ff64e48c09aa8b813b6f3b7a117ee7898"
+            },
+            "usage": {
+              "completion_tokens": 3593,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 7002,
+              "prompt_tokens_details": null,
+              "total_tokens": 10595
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 15585,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          },
+          {
+            "model_seconds": 154.93492984771729,
+            "number": 2,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/request-state.json",
+              "sha256": "90bbc96c02e83092ff6925539c5d76e94538fcf6af86063c54413881ed7e54a6"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/request.json",
+              "sha256": "bc72fbac85f6650bca022eff144d9a00ebbaf6b8e2749ef8f6aa7dd125568a8d"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/response.json",
+              "sha256": "7340210c0503339ae07a491bfe2be4e43a5e3ecbe07c50ff2a4857f1735ab94e"
+            },
+            "usage": {
+              "completion_tokens": 3401,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 9623,
+              "prompt_tokens_details": null,
+              "total_tokens": 13024
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 22220,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          }
+        ],
+        "reserved_budget_used": {
+          "model": 2,
+          "pair": 5,
+          "patch": 2,
+          "profile": 0
+        },
+        "source_reconstruction": [
+          {
+            "candidate": "88317af5549cdf066a538b79ced83355f95422aab2249281c5fa4baa6c00c916",
+            "number": 1,
+            "parent": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/1/proposal.diff",
+              "sha256": "9c84e6343a90532ea7dd7d9425ec6fc4c10391c528e1fadce67c01a74c325d6a"
+            },
+            "source_hashes": {
+              "generated.py": "17e124ec85447705b1c515c449c176c47a95e4eb91cb7d0a44689aec3fdd6564"
+            },
+            "status": "exact_child_rebuilt"
+          },
+          {
+            "candidate": "566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7",
+            "number": 2,
+            "parent": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/proposal.diff",
+              "sha256": "d9d54ba04d5f7f2269ce289038620a3d406839427bf550057d072b8e7f667c00"
+            },
+            "source_hashes": {
+              "generated.py": "1da267650af08b8db93c30f88a0141addba9459fb847a84083d5aaf52caef473"
+            },
+            "status": "exact_child_rebuilt"
+          }
+        ],
+        "state": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/campaign.json",
+          "sha256": "0d4d439464f3fa521a81a47bbbf0a577a5bc21b1f4acd67aaa27faf7ad24abd7"
+        },
+        "status": "stopped",
+        "tokens": 23619
+      },
+      "model_chain": [
+        {
+          "child": "566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7",
+          "model_patch_reproduced": true,
+          "parent": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+          "patch": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/proposal.diff",
+            "sha256": "d9d54ba04d5f7f2269ce289038620a3d406839427bf550057d072b8e7f667c00"
+          },
+          "receipt": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/request-state.json",
+            "sha256": "90bbc96c02e83092ff6925539c5d76e94538fcf6af86063c54413881ed7e54a6"
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/request.json",
+            "sha256": "bc72fbac85f6650bca022eff144d9a00ebbaf6b8e2749ef8f6aa7dd125568a8d"
+          },
+          "response": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-matmul_v1-71203-F3/2/response.json",
+            "sha256": "7340210c0503339ae07a491bfe2be4e43a5e3ecbe07c50ff2a4857f1735ab94e"
+          }
+        }
+      ],
+      "regression": "D05",
+      "roles": {
+        "final": {
+          "candidate": "566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "1da267650af08b8db93c30f88a0141addba9459fb847a84083d5aaf52caef473"
+          },
+          "manifest": "0deb56e2559ab246212261f196c9f6fd637c0f5bc08c64048c318d4cdf49eafc",
+          "parent": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/566a6163e8067c4e743ff6cd3adb2a9f449d29546bb1478a640754ae888699b7"
+        },
+        "old": {
+          "candidate": "8320823c8a9f93a7b49a968d8e5e8a6e42e5d9423b556f55e4fd268cf0068698",
+          "entry": "matmul_fp16.py",
+          "files": {
+            "matmul_fp16.py": "82707a778bbfbc0b1b0eac6458c66754361ceaf2446c48e5a8c1cb28012067c0"
+          },
+          "manifest": "37626be527ccef103f063037252b63a8bb108f4af28cffde0fbe2d5051560dd8",
+          "parent": "b76892e7cd60a99cec4503d72fd357ae65ff2ae851fdda1e81e63c873fe52416",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/8320823c8a9f93a7b49a968d8e5e8a6e42e5d9423b556f55e4fd268cf0068698",
+          "submission_snapshot_patch_present": false
+        },
+        "parent": {
+          "candidate": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "bc77b75ba59160dbbe992a1bc91c4c4fb08a3a689f5c0f6fe1dfabc8c0ccee6e"
+          },
+          "manifest": "8efff142be54997659414976b5ac35355408262570ad002b36567486cedcd5b6",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768"
+        }
+      },
+      "shapes": [
+        {
+          "K": 16,
+          "M": 16,
+          "N": 16,
+          "shape_id": "D01"
+        },
+        {
+          "K": 64,
+          "M": 64,
+          "N": 64,
+          "shape_id": "D02"
+        },
+        {
+          "K": 256,
+          "M": 256,
+          "N": 256,
+          "shape_id": "D03"
+        },
+        {
+          "K": 512,
+          "M": 512,
+          "N": 512,
+          "shape_id": "D04"
+        },
+        {
+          "K": 512,
+          "M": 128,
+          "N": 2048,
+          "shape_id": "D05"
+        },
+        {
+          "K": 512,
+          "M": 2048,
+          "N": 128,
+          "shape_id": "D06"
+        },
+        {
+          "K": 129,
+          "M": 127,
+          "N": 255,
+          "shape_id": "D07"
+        },
+        {
+          "K": 1024,
+          "M": 1024,
+          "N": 1024,
+          "shape_id": "D08"
+        }
+      ],
+      "target": "D07"
+    },
+    "reduce_sum_v1": {
+      "adoption_evidence": {
+        "independent": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/reduce_sum_v1/c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe/result.json",
+          "sha256": "3d40ebe1791b1d9acff1a446585b523c724801a31872e9fedc1042e80fe4d3a5"
+        },
+        "original_packages": [
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/6204ace3e2973f2cdd9959720c225751e577bf4ff566ac0f3d3d586a6c658dec/6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596.json",
+            "sha256": "7765c90abbfd9c77e0ed4f70cf5a0d40dd10c57b2f97d583a1e4e45729213d6a"
+          },
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/ea04f508769373674498c9bca8a5a9d148def258f48d6d96c93015605142c5d7/c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe.json",
+            "sha256": "6f4ece3253362d5f1c33c28b4b4920324dbb49f542970d102b8420b4fdf247f9"
+          }
+        ],
+        "trajectory": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-reduce_sum_v1-71203-F3/result.json",
+          "sha256": "5f52cd1f70ce34ea3c0233676e677449c4ebf6a98ea42857b4dd9dd47a43d09c"
+        }
+      },
+      "contract": {
+        "adapter_version": 1,
+        "checks": 18,
+        "input_dtype": "float16",
+        "inputs": [
+          "x"
+        ],
+        "numeric_contract": "float16 input; float32 accumulation and output",
+        "numeric_profile": "FP16-dev-v1",
+        "output_dtype": "float32",
+        "scope": "all",
+        "shape_axes": [
+          "M",
+          "N"
+        ],
+        "spec_version": "thesis-dev-v1",
+        "task_hash": "6c9e0a523be8c0629478d0655fd36759e6ea5008c2c4022b1531150316b6c289",
+        "task_id": "ReduceSum-FP16",
+        "task_key": "reduce_sum_v1",
+        "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+        "tolerance": {
+          "atol": 1e-05,
+          "rtol": 1e-06,
+          "state": "provisional",
+          "version": "ReduceSum-FP16-dev-v1"
+        }
+      },
+      "contract_files": {
+        "cases.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/reduce_sum_v1/cases.json",
+          "sha256": "a98edbca8d531d418dd01963da41381cf924e4582986853301df8cbe4a6db139"
+        },
+        "contract.md": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/reduce_sum_v1/contract.md",
+          "sha256": "2f7c31eea30099fd5b8c8cb036c639a7bf7e1b158fab1ee9074266f8a20f09b5"
+        },
+        "eval_config.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/reduce_sum_v1/eval_config.json",
+          "sha256": "7eaee01ee6f035facf45e0d14c1605ee789f2826a83cfac52045cb2a27a0b57b"
+        },
+        "reference.py": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/reduce_sum_v1/reference.py",
+          "sha256": "1fcbccacb66d574fa2862f3bbb033cced37b4abf56be99b67d1a97c9e03a75ef"
+        },
+        "tolerance_record.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/reduce_sum_v1/tolerance_record.json",
+          "sha256": "3878186b4c47353ccac078e7b51f6211632f68fd42669b27c2a06be0393e7748"
+        }
+      },
+      "generator_provenance": {
+        "chain": [
+          {
+            "candidate": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": null,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/repair-1/request-state.json",
+              "sha256": "2bfa8ceb2c964b89d736651de690bee1c02283a65f7d6d4142301ce44f27ec92"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/repair-1/request.json",
+              "sha256": "3051a109ce9b4edf9e238b59d5f70e93b3102d90b2413c1de3f419a239d393a6"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/repair-1/response.json",
+              "sha256": "04060d1216b3e5bc00f5cf27b5650d37565b2c4e4efd9f32e51da603eeccf3a6"
+            },
+            "response_id": "chatcmpl-b35a7e295f1bfd36",
+            "source_hashes": {
+              "generated.py": "6e872ed52fc759a65b598b87a3c11ce817d07f5f13ce8079f07078ed602d929d"
+            }
+          }
+        ],
+        "manual_target_source": false,
+        "origin": "physical_model_receipts",
+        "policy": "contract_source_v6",
+        "shared_first": null,
+        "source_bytes_match": true
+      },
+      "historical_decision": "confirmed_development_gain",
+      "historical_trajectory_cost": {
+        "allocated_initial_profile_captures": 0.25,
+        "allocated_initial_profile_seconds": 2.804520769044757,
+        "candidate_counts": {
+          "correct": 1,
+          "equivalent_device_code": 0,
+          "incorrect_or_not_validated": 0,
+          "registered": 1,
+          "source_duplicates": 0
+        },
+        "candidate_records": [
+          {
+            "candidate": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_235748_660316_4bed7e/report.json",
+              "sha256": "9a30bf253e868667367187a1bca6f96fd4513d5e7e8fbdfbfea8645d5236d6e3"
+            },
+            "introduced_by": null,
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596/manifest.json",
+              "sha256": "05c66ce3193651a88953eea027d9353c841719676ee1a9cfdbab6a551b7fb9f6"
+            },
+            "outcome": null,
+            "parent": null,
+            "source_hashes": {
+              "generated.py": "6e872ed52fc759a65b598b87a3c11ce817d07f5f13ce8079f07078ed602d929d"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_010957_332326_60c661/report.json",
+              "sha256": "fdc520a5b52e855814b7f19984e73f34ea6e5633a9b1072e78a7e0e156c5cf43"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe/manifest.json",
+              "sha256": "448e12ab1c89110a74ed45289ab26592f75d05185a65e5773f8f11e5c0718059"
+            },
+            "outcome": "confirmed",
+            "parent": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+            "source_hashes": {
+              "generated.py": "0ed2cfe651bfea0f62f40355dc3004029e5536ceb103f9a11ed6928e09ce9042"
+            },
+            "valid": true
+          }
+        ],
+        "cell": {
+          "handoff": true,
+          "id": "h02-reduce_sum_v1-71203-F3",
+          "mode": "F3",
+          "parent": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+          "seed": 71203,
+          "task": "reduce_sum_v1"
+        },
+        "completion_tokens": 5256,
+        "controller_selected": "c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe",
+        "first_controller_confirmed_request": 1,
+        "first_correct_edit_request": 1,
+        "history_counts": {
+          "patch_result": 1
+        },
+        "independent": {
+          "accepted": "c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe",
+          "decision": "confirmed_development_gain",
+          "expanded_correctness_passed": true,
+          "gain_confirmed": true,
+          "result": {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/reduce_sum_v1/c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe/result.json",
+            "sha256": "3d40ebe1791b1d9acff1a446585b523c724801a31872e9fedc1042e80fe4d3a5"
+          },
+          "windows": {
+            "D05": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                0.999624428958265,
+                1.0004673870659309,
+                0.9989552873695446
+              ],
+              "stable": true,
+              "supports_gain": true
+            },
+            "D07": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                1.0309123714701853,
+                1.064345210031207,
+                1.0484475078123268
+              ],
+              "stable": true,
+              "supports_gain": true
+            }
+          }
+        },
+        "isolated_processes": 6,
+        "isolated_seconds": 24.613424250856042,
+        "missing_usage_receipts": 0,
+        "model_seconds": 261.0660243034363,
+        "operations": [
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/confirm-1-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/confirm-1-1/score/process.json",
+              "sha256": "3072314f731bd66573f5ee4e8dd42004594202dd751486babe035d5f24d62564"
+            },
+            "returncode": 0,
+            "seconds": 2.4468647381290793,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/confirm-2-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/confirm-2-1/score/process.json",
+              "sha256": "82d76d73f943bf014fdcd873b68249b2c0ba1e62c48bd23fa846e6bbcd5e483e"
+            },
+            "returncode": 0,
+            "seconds": 2.4976096944883466,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/evaluation-1/score/process.json",
+              "sha256": "7670d14e75b2420289210822b6c02029e8b2b6ce699ba09166565c3107be5814"
+            },
+            "returncode": 0,
+            "seconds": 4.469676253385842,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/inspect-c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/inspect-c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe/process.json",
+              "sha256": "886b8ee643454cefd4081a44dd2e3396893e60c626fe35bb095fa967f62f3cfe"
+            },
+            "returncode": 0,
+            "seconds": 10.275291130878031,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/screen-1/score/process.json",
+              "sha256": "4e43ce9b1a127b3eadd6fd9b7a0373b770adcb8e94b5efee58a5f4cfc3730852"
+            },
+            "returncode": 0,
+            "seconds": 2.4368980834260583,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/self-control-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/self-control-1/score/process.json",
+              "sha256": "c7ddc3df19ca63bc97bb5c212794f5346c08120febb4bcd7ab06ebafb06ba565"
+            },
+            "returncode": 0,
+            "seconds": 2.4870843505486846,
+            "status": "passed"
+          }
+        ],
+        "outcomes": {
+          "confirmed": 1
+        },
+        "physical_requests": 2,
+        "preflight_rejected_sources": [],
+        "prompt_tokens": 16121,
+        "published": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-reduce_sum_v1-71203-F3/result.json",
+          "sha256": "5f52cd1f70ce34ea3c0233676e677449c4ebf6a98ea42857b4dd9dd47a43d09c"
+        },
+        "reason": "\u8be5\u7236\u7248\u672c\u5df2\u6309\u76ee\u6807\u5f62\u72b6 7x1003 \u4f7f\u7528\u7cbe\u786e shape dispatch\uff0c\u4ec5\u6539\u53d8 D07 \u7684 device graph\uff0c\u672a\u6539\u5199\u539f\u59cb\u975e\u76ee\u6807\u8def\u5f84\u3002\u5386\u53f2\u8bb0\u5f55\u663e\u793a\u5176\u7f16\u8bd1\u901a\u8fc7\u3001\u6b63\u786e\u6027\u4e3a provisional_pass\uff0cdevice_change \u4ec5\u8986\u76d6 7x1003 \u4e14 unexpected \u4e3a\u7a7a\uff1bscreen_gate \u7a33\u5b9a\u4e14\u65e0\u56de\u9000\u5f62\u72b6\uff0cpaired_timing \u5bf9 D07 \u7684 gate \u5224\u5b9a\u901a\u8fc7\u3002\u7ee7\u7eed patch \u9700\u8981\u65b0\u7684\u53ef\u8bc1\u4f2a\u6e90\u7801\u5047\u8bbe\uff0c\u4f46\u5f53\u524d profile \u7f3a\u5c11 occupancy\u3001bandwidth\u3001compute_utilization \u7b49\u5173\u952e\u8ba1\u6570\u5668\uff0cinter_kernel_gap_us \u662f\u7a97\u53e3\u95f4\u9699\u603b\u548c\u4e0d\u80fd\u76f4\u63a5\u89e3\u91ca\u5355\u6b21 kernel \u6ce2\u52a8\uff1b\u5728\u6ca1\u6709\u66f4\u5f3a\u8bc1\u636e\u524d\uff0c\u505c\u6b62\u53ef\u907f\u514d\u628a\u5355\u5f62\u72b6\u590d\u6d4b\u6216\u8bca\u65ad\u6027 profile \u8bef\u4f5c\u4e3a\u664b\u5347\u4f9d\u636e\u3002",
+        "requests": [
+          {
+            "model_seconds": 133.9207239151001,
+            "number": 1,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/request-state.json",
+              "sha256": "c6eb621bb732975b796f679f3b517bb06161eb8d8afa1c2cacd4e4d893a02dba"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/request.json",
+              "sha256": "5e14e10a21072eca8a29f871275263c7290e72a967e1c987811727f9a42d4949"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/response.json",
+              "sha256": "f29d98ac2f7146c3ed3247f5693fa85795ca3267438d00a1e7ca271cf414cf15"
+            },
+            "usage": {
+              "completion_tokens": 2945,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 6939,
+              "prompt_tokens_details": null,
+              "total_tokens": 9884
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 15360,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          },
+          {
+            "model_seconds": 127.14530038833618,
+            "number": 2,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/2/request-state.json",
+              "sha256": "916ea77de952976e394944116819a07454ce9caeacf5efc6313533cfc4cb183a"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/2/request.json",
+              "sha256": "28f975b01fc496bd9755a1b23b37480f7eb84db81fa8449432a783746ebcb2b3"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/2/response.json",
+              "sha256": "886bc4fd16799e1bbc35974d879e5400af9fccae7658b45188dc999f6657cfe9"
+            },
+            "usage": {
+              "completion_tokens": 2311,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 9182,
+              "prompt_tokens_details": null,
+              "total_tokens": 11493
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 21251,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          }
+        ],
+        "reserved_budget_used": {
+          "model": 2,
+          "pair": 4,
+          "patch": 1,
+          "profile": 0
+        },
+        "source_reconstruction": [
+          {
+            "candidate": "c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe",
+            "number": 1,
+            "parent": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/proposal.diff",
+              "sha256": "0067b94ddcc2ceaa3e7ba1562b5ddc97f68fc08e0766fe970bee0f34cb605971"
+            },
+            "source_hashes": {
+              "generated.py": "0ed2cfe651bfea0f62f40355dc3004029e5536ceb103f9a11ed6928e09ce9042"
+            },
+            "status": "exact_child_rebuilt"
+          }
+        ],
+        "state": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/campaign.json",
+          "sha256": "6ac2a37335b8ea426fd6c08008d3bfff0f490552024f33b928b483e88bd29dc5"
+        },
+        "status": "stopped",
+        "tokens": 21377
+      },
+      "model_chain": [
+        {
+          "child": "c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe",
+          "model_patch_reproduced": true,
+          "parent": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+          "patch": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/proposal.diff",
+            "sha256": "0067b94ddcc2ceaa3e7ba1562b5ddc97f68fc08e0766fe970bee0f34cb605971"
+          },
+          "receipt": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/request-state.json",
+            "sha256": "c6eb621bb732975b796f679f3b517bb06161eb8d8afa1c2cacd4e4d893a02dba"
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/request.json",
+            "sha256": "5e14e10a21072eca8a29f871275263c7290e72a967e1c987811727f9a42d4949"
+          },
+          "response": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-reduce_sum_v1-71203-F3/1/response.json",
+            "sha256": "f29d98ac2f7146c3ed3247f5693fa85795ca3267438d00a1e7ca271cf414cf15"
+          }
+        }
+      ],
+      "regression": "D05",
+      "roles": {
+        "final": {
+          "candidate": "c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "0ed2cfe651bfea0f62f40355dc3004029e5536ceb103f9a11ed6928e09ce9042"
+          },
+          "manifest": "448e12ab1c89110a74ed45289ab26592f75d05185a65e5773f8f11e5c0718059",
+          "parent": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/c1b6d28375ca3f83f895bc81b9d9a4d7dc6ff7227b4f046cd9ed93609255a1fe"
+        },
+        "old": {
+          "candidate": "4dd4fd04c0eb5b29bbee254e00e2851b2d7e1308c2d9f9f51d2f07b51f6d6913",
+          "entry": "reduce_sum_fp16.py",
+          "files": {
+            "reduce_sum_fp16.py": "24f7f58bca0a841212e21b697fb9080b8ea7e55e3088ca5015fa940aad5573e4"
+          },
+          "manifest": "11e25bc31303b2b4cf2646275a990bf106dc8c8c0e5477090090b3c0d8d868c8",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/4dd4fd04c0eb5b29bbee254e00e2851b2d7e1308c2d9f9f51d2f07b51f6d6913",
+          "submission_snapshot_patch_present": false
+        },
+        "parent": {
+          "candidate": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "6e872ed52fc759a65b598b87a3c11ce817d07f5f13ce8079f07078ed602d929d"
+          },
+          "manifest": "05c66ce3193651a88953eea027d9353c841719676ee1a9cfdbab6a551b7fb9f6",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596"
+        }
+      },
+      "shapes": [
+        {
+          "M": 1,
+          "N": 128,
+          "shape_id": "D01"
+        },
+        {
+          "M": 16,
+          "N": 256,
+          "shape_id": "D02"
+        },
+        {
+          "M": 128,
+          "N": 1024,
+          "shape_id": "D03"
+        },
+        {
+          "M": 512,
+          "N": 4096,
+          "shape_id": "D04"
+        },
+        {
+          "M": 4096,
+          "N": 256,
+          "shape_id": "D05"
+        },
+        {
+          "M": 32,
+          "N": 8192,
+          "shape_id": "D06"
+        },
+        {
+          "M": 7,
+          "N": 1003,
+          "shape_id": "D07"
+        },
+        {
+          "M": 129,
+          "N": 4097,
+          "shape_id": "D08"
+        }
+      ],
+      "target": "D07"
+    },
+    "residual_rmsnorm_v1": {
+      "adoption_evidence": {
+        "reused_handoff": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff01/handoff.json",
+          "sha256": "2d32a229c8729a44b331f112c75afe20828d428ae3f6e9fba5aeca9188809abe"
+        }
+      },
+      "contract": {
+        "adapter_version": 1,
+        "checks": 18,
+        "input_dtype": "float16",
+        "inputs": [
+          "x",
+          "residual",
+          "gamma"
+        ],
+        "numeric_contract": "float16 inputs and output with float32 intermediate arithmetic",
+        "numeric_profile": "FP16-dev-v1",
+        "output_dtype": "float16",
+        "scope": "all",
+        "shape_axes": [
+          "M",
+          "N"
+        ],
+        "spec_version": "thesis-dev-v1",
+        "task_hash": "02d25e4daa1aec601a85ccf9fcfe00a93199dcc29f46e0382db9ddd81af6a43a",
+        "task_id": "ResidualRMSNorm-FP16",
+        "task_key": "residual_rmsnorm_v1",
+        "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+        "tolerance": {
+          "atol": 0.001,
+          "rtol": 0.002,
+          "state": "provisional",
+          "version": "ResidualRMSNorm-FP16-dev-v1"
+        }
+      },
+      "contract_files": {
+        "cases.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/residual_rmsnorm_v1/cases.json",
+          "sha256": "fc33767b6fdf47def14ae8f5d25d37f4d56d6a71f7989a90817c945a2cc34ef2"
+        },
+        "contract.md": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/residual_rmsnorm_v1/contract.md",
+          "sha256": "53831c3b1e7a84f1ce497dda3d888ca3f723242a955319562562be7a274d9fb2"
+        },
+        "eval_config.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/residual_rmsnorm_v1/eval_config.json",
+          "sha256": "1bd048acc8734a5ce31a14210a094011029c2a44f057db27ee0cc293021a5b93"
+        },
+        "reference.py": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/residual_rmsnorm_v1/reference.py",
+          "sha256": "d418edf131cd38d5b1483eb70e1fdc0303276eac9f29e1c442cd24001fe2cdfa"
+        },
+        "tolerance_record.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/residual_rmsnorm_v1/tolerance_record.json",
+          "sha256": "71b924705d177bd83b18e495d02b9fe7e436932aa0fa1a43d9b006c3ab47fc82"
+        }
+      },
+      "generator_provenance": {
+        "chain": [
+          {
+            "candidate": "a8d9b7442f3b22170bde856b0501e482c0808dde9bd9d3b83ea3b5739c988128",
+            "kind": "point_patch",
+            "no_complete_kernel_example": true,
+            "parent": "63de4ed6c6052b0616526fbcb3f8a6108a8758d4213c346033f353d6432b95e4",
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/repair-1/request-state.json",
+              "sha256": "07c437d7b456b8bb0e3d548fe263c919b9400c5d6e7f39b9235bc05d313ce37c"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/repair-1/request.json",
+              "sha256": "a2b98ecee6bbec5624a6af3568a712f5f098a1276dc003c4be856cb412c7501d"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/repair-1/response.json",
+              "sha256": "871746c713dff9771b7a1ad329befa57212c8bde84b7927313e455dcb4a0f0ca"
+            },
+            "response_id": "chatcmpl-8a1997d322d60576",
+            "source_hashes": {
+              "generated.py": "f0f63b528c25e4d5046bcc0724461231c3674dd23990cd6a75fb1cd70a1c3a34"
+            }
+          },
+          {
+            "candidate": "63de4ed6c6052b0616526fbcb3f8a6108a8758d4213c346033f353d6432b95e4",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": null,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/request-state.json",
+              "sha256": "85ee09f0206933d9250344aba14f94ef4c86071d76f1f021348f87662a3eba8b"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/request.json",
+              "sha256": "66e423262dd9a839977e402b652fcef96caef03b642a89bf4e91a77413fb1e45"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/response.json",
+              "sha256": "ac64b474a11e6b6508faec4cea07cf24fbeb76a0d7c3373208852aa5c5335c29"
+            },
+            "response_id": "chatcmpl-b65e0e211bb1dea8",
+            "source_hashes": {
+              "generated.py": "99a85a35c836126977d36097bb3b5a682496561264d3fb108357bb0c597f012b"
+            }
+          }
+        ],
+        "manual_target_source": false,
+        "origin": "physical_model_receipts",
+        "policy": "contract_source_v6",
+        "shared_first": null,
+        "source_bytes_match": true
+      },
+      "historical_decision": "retain_original_generated_parent",
+      "historical_trajectory_cost": {
+        "duplicate_submissions": 1,
+        "failed_isolated_processes": 1,
+        "isolated_process_seconds": 146.30656976811588,
+        "model_service_seconds": 355.92564249038696,
+        "physical_model_requests": 2,
+        "reported_tokens": 30716,
+        "started_to_last_model_reply_seconds": 396.2260003089905,
+        "turns": [
+          {
+            "action": "patch",
+            "number": 1,
+            "usage": {
+              "completion_tokens": 3587,
+              "prompt_tokens": 10012,
+              "reasoning_tokens": 2047,
+              "total_tokens": 13599
+            }
+          },
+          {
+            "action": "patch",
+            "number": 2,
+            "usage": {
+              "completion_tokens": 3590,
+              "prompt_tokens": 13527,
+              "reasoning_tokens": 2047,
+              "total_tokens": 17117
+            }
+          }
+        ],
+        "unique_model_candidates": 1,
+        "unknown_usage_calls": 0
+      },
+      "model_chain": [],
+      "regression": "D05",
+      "roles": {
+        "final": {
+          "candidate": "a8d9b7442f3b22170bde856b0501e482c0808dde9bd9d3b83ea3b5739c988128",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "f0f63b528c25e4d5046bcc0724461231c3674dd23990cd6a75fb1cd70a1c3a34"
+          },
+          "manifest": "8cceb1b190d77e35ec71737de953f6bc4d44bb72d322eae1bf928aae99c7ce68",
+          "parent": "63de4ed6c6052b0616526fbcb3f8a6108a8758d4213c346033f353d6432b95e4",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [
+            "parent"
+          ],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/a8d9b7442f3b22170bde856b0501e482c0808dde9bd9d3b83ea3b5739c988128"
+        },
+        "old": {
+          "candidate": "be31111f5d1e93befcff53a4dffa739c9b38769dc50638b29f93c79ae6c5b4a7",
+          "entry": "residual_rmsnorm_fp16.py",
+          "files": {
+            "residual_rmsnorm_fp16.py": "b765a9c3b96f6dfad752ca26cab369a61bfe6d78df55ff0e40d2f8515efae88c"
+          },
+          "manifest": "ebb52608e428c9d2ff44a955ac979ae3e6cc814d77fe51ea7134cbbb213b5eed",
+          "parent": "c79e78fada4d71b008e8c7294f1ad0b8519fb0c4a1ec7ca646d3424d6e023310",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/be31111f5d1e93befcff53a4dffa739c9b38769dc50638b29f93c79ae6c5b4a7",
+          "submission_snapshot_patch_present": false
+        },
+        "parent": {
+          "candidate": "a8d9b7442f3b22170bde856b0501e482c0808dde9bd9d3b83ea3b5739c988128",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "f0f63b528c25e4d5046bcc0724461231c3674dd23990cd6a75fb1cd70a1c3a34"
+          },
+          "manifest": "8cceb1b190d77e35ec71737de953f6bc4d44bb72d322eae1bf928aae99c7ce68",
+          "parent": "63de4ed6c6052b0616526fbcb3f8a6108a8758d4213c346033f353d6432b95e4",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [
+            "final"
+          ],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/a8d9b7442f3b22170bde856b0501e482c0808dde9bd9d3b83ea3b5739c988128"
+        }
+      },
+      "shapes": [
+        {
+          "M": 1,
+          "N": 128,
+          "shape_id": "D01"
+        },
+        {
+          "M": 16,
+          "N": 256,
+          "shape_id": "D02"
+        },
+        {
+          "M": 128,
+          "N": 1024,
+          "shape_id": "D03"
+        },
+        {
+          "M": 512,
+          "N": 4096,
+          "shape_id": "D04"
+        },
+        {
+          "M": 4096,
+          "N": 256,
+          "shape_id": "D05"
+        },
+        {
+          "M": 32,
+          "N": 8192,
+          "shape_id": "D06"
+        },
+        {
+          "M": 7,
+          "N": 1003,
+          "shape_id": "D07"
+        },
+        {
+          "M": 129,
+          "N": 4097,
+          "shape_id": "D08"
+        }
+      ],
+      "target": "D07"
+    },
+    "rmsnorm_v1": {
+      "adoption_evidence": {
+        "independent": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/rmsnorm_v1/e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b/result.json",
+          "sha256": "3a4a576b3316eaa7864f0eb190467285a8116fdfc3a9845e6e47c681ab065741"
+        },
+        "original_packages": [
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/95dc5463af512f24682c31accc2955b2071143a2412190c651cbd065fc0bacfa/3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477.json",
+            "sha256": "5f02825601cb3ccf4d75e0e644764c368d74147f3a040bc074ab66dd93a4e624"
+          },
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/db263051a4b623dfc05042a138521328c017f45798fe5081040090e2e32edc92/e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b.json",
+            "sha256": "b0da8ec2fb3e692bb077dbde26e072ca0f02c72b9b6a8701f87146f5236c0bf0"
+          }
+        ],
+        "trajectory": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-rmsnorm_v1-71203-F3/result.json",
+          "sha256": "c12168477b0cbaf08a8e747c05c64a3fe01e474afd07a35de0dc5fd25cba317e"
+        }
+      },
+      "contract": {
+        "adapter_version": 1,
+        "checks": 18,
+        "input_dtype": "float16",
+        "inputs": [
+          "x",
+          "gamma"
+        ],
+        "numeric_contract": "float16 inputs and output with float32 intermediate arithmetic",
+        "numeric_profile": "FP16-dev-v1",
+        "output_dtype": "float16",
+        "scope": "all",
+        "shape_axes": [
+          "M",
+          "N"
+        ],
+        "spec_version": "thesis-dev-v1",
+        "task_hash": "63fae1411992562cc4517a6c9fb7aba9883c6074bbfa034258a6a38f4e6341e1",
+        "task_id": "RMSNorm-FP16",
+        "task_key": "rmsnorm_v1",
+        "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+        "tolerance": {
+          "atol": 0.0005,
+          "rtol": 0.002,
+          "state": "provisional",
+          "version": "RMSNorm-FP16-dev-v1"
+        }
+      },
+      "contract_files": {
+        "cases.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/rmsnorm_v1/cases.json",
+          "sha256": "8dd86d91986da32a8e74d634839fc26a94b236125a3dc76e99d7b80ea64bec07"
+        },
+        "contract.md": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/rmsnorm_v1/contract.md",
+          "sha256": "f830a786b6a633f5677f094349e89d718cdd57fde10fceb5bd8c49c968267a51"
+        },
+        "eval_config.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/rmsnorm_v1/eval_config.json",
+          "sha256": "fb2b2437fb43b073309c0e865939e29269680a2096962d4e24b4c93f5c50ff64"
+        },
+        "reference.py": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/rmsnorm_v1/reference.py",
+          "sha256": "f6aaec8615e9aff13049a9c995e5e3ccc4ca501aad3af2447a2253ffd6a6695a"
+        },
+        "tolerance_record.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/rmsnorm_v1/tolerance_record.json",
+          "sha256": "cadcf92a7232baeb1d0a33f9456cdad30f01fbbb5ce72a5d44d7e180edc5e801"
+        }
+      },
+      "generator_provenance": {
+        "chain": [
+          {
+            "candidate": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": null,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_214009_26d1f4/request-state.json",
+              "sha256": "aa3049e8fd172712f7cb7182d3cb7c6546b2155a3a47854a97f90ac547d089e3"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_214009_26d1f4/request.json",
+              "sha256": "aa149e6d8a6be65571a1cfa427ba982de84ca2c7d1487d50cc4d26ec7cecac77"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_214009_26d1f4/response.json",
+              "sha256": "d7bd5a0b277d442acc9cbb56266ac69299d3304c9d318c1fa7f26d27b1ef1eaf"
+            },
+            "response_id": "chatcmpl-98aed643830e776e",
+            "source_hashes": {
+              "generated.py": "de296215bdae47d95c227d705618f4c679539b228e1619c240deffd513b4ce45"
+            }
+          }
+        ],
+        "manual_target_source": false,
+        "origin": "physical_model_receipts",
+        "policy": "contract_source_v6",
+        "shared_first": null,
+        "source_bytes_match": true
+      },
+      "historical_decision": "confirmed_development_gain",
+      "historical_trajectory_cost": {
+        "allocated_initial_profile_captures": 0.25,
+        "allocated_initial_profile_seconds": 2.760223742108792,
+        "candidate_counts": {
+          "correct": 1,
+          "equivalent_device_code": 0,
+          "incorrect_or_not_validated": 0,
+          "registered": 1,
+          "source_duplicates": 1
+        },
+        "candidate_records": [
+          {
+            "candidate": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_235946_698050_de8796/report.json",
+              "sha256": "89ac6782063bf60d8fd930db7267a0bcbd38d4a42786efd71318cad95fefb16a"
+            },
+            "introduced_by": null,
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477/manifest.json",
+              "sha256": "3ec34c1d0939282450e9737ceedad627519835c796f9afbd7778471fa35769b4"
+            },
+            "outcome": null,
+            "parent": null,
+            "source_hashes": {
+              "generated.py": "de296215bdae47d95c227d705618f4c679539b228e1619c240deffd513b4ce45"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_023253_431526_1214b0/report.json",
+              "sha256": "cd1902222cfc923462458ee4c54d9fd1390abe1b9e5b4d70d559332f397485bb"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b/manifest.json",
+              "sha256": "229f40f4ad87ddd7c2d62337c81372902a60b01d905f97e73621416c8e024a6c"
+            },
+            "outcome": "confirmed",
+            "parent": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+            "source_hashes": {
+              "generated.py": "2e83fe01e7cc9a601944bad02333b84f284bb7625e60249c64aa9a9529f02b4f"
+            },
+            "valid": true
+          }
+        ],
+        "cell": {
+          "handoff": true,
+          "id": "h02-rmsnorm_v1-71203-F3",
+          "mode": "F3",
+          "parent": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+          "seed": 71203,
+          "task": "rmsnorm_v1"
+        },
+        "completion_tokens": 6282,
+        "controller_selected": "e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b",
+        "first_controller_confirmed_request": 1,
+        "first_correct_edit_request": 1,
+        "history_counts": {
+          "duplicate": 1,
+          "patch_result": 1
+        },
+        "independent": {
+          "accepted": "e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b",
+          "decision": "confirmed_development_gain",
+          "expanded_correctness_passed": true,
+          "gain_confirmed": true,
+          "result": {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/rmsnorm_v1/e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b/result.json",
+            "sha256": "3a4a576b3316eaa7864f0eb190467285a8116fdfc3a9845e6e47c681ab065741"
+          },
+          "windows": {
+            "D05": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                0.9993599970802312,
+                1.0011934034004792,
+                1.0002346151139057
+              ],
+              "stable": true,
+              "supports_gain": true
+            },
+            "D07": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                1.565222131166029,
+                1.5664978547867183,
+                1.5676565545579746
+              ],
+              "stable": true,
+              "supports_gain": true
+            }
+          }
+        },
+        "isolated_processes": 6,
+        "isolated_seconds": 25.895410981029272,
+        "missing_usage_receipts": 0,
+        "model_seconds": 305.50004172325134,
+        "operations": [
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/confirm-1-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/confirm-1-1/score/process.json",
+              "sha256": "66dc176c0341bcc8440ac6184d190d62028e8b77d946dbdd2fffc807d56cca71"
+            },
+            "returncode": 0,
+            "seconds": 2.4291343074291945,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/confirm-2-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/confirm-2-1/score/process.json",
+              "sha256": "fa2f30eb55bf4811aa3449a97c4701f3b39ba75424e568f385f9eeac6527d914"
+            },
+            "returncode": 0,
+            "seconds": 2.547435217536986,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/evaluation-1/score/process.json",
+              "sha256": "cfda9dc412ed379064d8aef5dd7319e806a0818688ab04e212138fe12c265d89"
+            },
+            "returncode": 0,
+            "seconds": 4.671424141153693,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/inspect-e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/inspect-e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b/process.json",
+              "sha256": "07a7424d59518ac6c95d5f74468bdd12166650f12e5fead1235929888f5b5318"
+            },
+            "returncode": 0,
+            "seconds": 11.202088079415262,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/screen-1/score/process.json",
+              "sha256": "687f9f830b4942a97ef753ee3d8ebbf45bbba627b3a0d85efc1176e2cd211913"
+            },
+            "returncode": 0,
+            "seconds": 2.4875624496489763,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/self-control-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/self-control-1/score/process.json",
+              "sha256": "43aacdbe9b5f7a4b51576d78c88a5aa4e661915ff73ba47b6bc1b1f0be3e5a66"
+            },
+            "returncode": 0,
+            "seconds": 2.5577667858451605,
+            "status": "passed"
+          }
+        ],
+        "outcomes": {
+          "confirmed": 1
+        },
+        "physical_requests": 2,
+        "preflight_rejected_sources": [],
+        "prompt_tokens": 16009,
+        "published": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-rmsnorm_v1-71203-F3/result.json",
+          "sha256": "c12168477b0cbaf08a8e747c05c64a3fe01e474afd07a35de0dc5fd25cba317e"
+        },
+        "reason": "model_budget",
+        "requests": [
+          {
+            "model_seconds": 163.8810784816742,
+            "number": 1,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/request-state.json",
+              "sha256": "7955e2cf6b683095910c7a16516bb6d912705172073cf9dd8830589948e43bda"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/request.json",
+              "sha256": "6d39176ec12dc66f7544e7605464993d8e284aea667788386d3682f0f73792c5"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/response.json",
+              "sha256": "643595b85573c795ed0e9c7288e309d5714b2614ff71edd2eb52657b47b115e6"
+            },
+            "usage": {
+              "completion_tokens": 3233,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 6878,
+              "prompt_tokens_details": null,
+              "total_tokens": 10111
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 15229,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          },
+          {
+            "model_seconds": 141.61896324157715,
+            "number": 2,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/2/request-state.json",
+              "sha256": "741fa1123520303bd99b03dd72568392701f9879750739d114887ca3da17d72b"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/2/request.json",
+              "sha256": "9b5da8de638fa09fd2a45e5565b118d9694d160fb52e613159a0e7f57c62d9f1"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/2/response.json",
+              "sha256": "c7f1359065a9c6d362a0a32d58661414ec382579af5a5cc62080308ccddf9ed7"
+            },
+            "usage": {
+              "completion_tokens": 3049,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 9131,
+              "prompt_tokens_details": null,
+              "total_tokens": 12180
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 20701,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          }
+        ],
+        "reserved_budget_used": {
+          "model": 2,
+          "pair": 4,
+          "patch": 1,
+          "profile": 0
+        },
+        "source_reconstruction": [
+          {
+            "candidate": "e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b",
+            "number": 1,
+            "parent": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/proposal.diff",
+              "sha256": "cb4f0bcf620be145fadf1a4b1d0467ac9f89f3a3d5c17f0938b0b473b375056f"
+            },
+            "source_hashes": {
+              "generated.py": "2e83fe01e7cc9a601944bad02333b84f284bb7625e60249c64aa9a9529f02b4f"
+            },
+            "status": "exact_child_rebuilt"
+          },
+          {
+            "candidate": "e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b",
+            "number": 2,
+            "parent": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/2/proposal.diff",
+              "sha256": "cb4f0bcf620be145fadf1a4b1d0467ac9f89f3a3d5c17f0938b0b473b375056f"
+            },
+            "source_hashes": {
+              "generated.py": "2e83fe01e7cc9a601944bad02333b84f284bb7625e60249c64aa9a9529f02b4f"
+            },
+            "status": "exact_child_rebuilt"
+          }
+        ],
+        "state": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/campaign.json",
+          "sha256": "9d15568325a0bc52b36aebb9cf4947ff06b99fbadfc7cb81c68b7e588968ca4a"
+        },
+        "status": "stopped",
+        "tokens": 22291
+      },
+      "model_chain": [
+        {
+          "child": "e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b",
+          "model_patch_reproduced": true,
+          "parent": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+          "patch": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/proposal.diff",
+            "sha256": "cb4f0bcf620be145fadf1a4b1d0467ac9f89f3a3d5c17f0938b0b473b375056f"
+          },
+          "receipt": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/request-state.json",
+            "sha256": "7955e2cf6b683095910c7a16516bb6d912705172073cf9dd8830589948e43bda"
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/request.json",
+            "sha256": "6d39176ec12dc66f7544e7605464993d8e284aea667788386d3682f0f73792c5"
+          },
+          "response": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-rmsnorm_v1-71203-F3/1/response.json",
+            "sha256": "643595b85573c795ed0e9c7288e309d5714b2614ff71edd2eb52657b47b115e6"
+          }
+        }
+      ],
+      "regression": "D05",
+      "roles": {
+        "final": {
+          "candidate": "e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "2e83fe01e7cc9a601944bad02333b84f284bb7625e60249c64aa9a9529f02b4f"
+          },
+          "manifest": "229f40f4ad87ddd7c2d62337c81372902a60b01d905f97e73621416c8e024a6c",
+          "parent": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/e383e50609e2dc92c77b15ce3cdc73b0f93ff0c6db215b4407da8aad13710f6b"
+        },
+        "old": {
+          "candidate": "9cf12b31c966f96d9f4e42d8a788ac20c673a1c18b801d6a63389831cd24959c",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "753731066c9b0b086f85c6010f24c0119fb964f07548d4f1f42bc17d4e4599fe"
+          },
+          "manifest": "b6733f9a0f26010fb14044a30b7a4859af43e33780809509a9e49f51708f12d2",
+          "parent": "b1345c57faec838aa12a15a43b232c2b104b5b1197e1a000bf7cd61e38a2608e",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/9cf12b31c966f96d9f4e42d8a788ac20c673a1c18b801d6a63389831cd24959c",
+          "submission_snapshot_patch_present": false
+        },
+        "parent": {
+          "candidate": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "de296215bdae47d95c227d705618f4c679539b228e1619c240deffd513b4ce45"
+          },
+          "manifest": "3ec34c1d0939282450e9737ceedad627519835c796f9afbd7778471fa35769b4",
+          "parent": null,
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477"
+        }
+      },
+      "shapes": [
+        {
+          "M": 1,
+          "N": 128,
+          "shape_id": "D01"
+        },
+        {
+          "M": 16,
+          "N": 256,
+          "shape_id": "D02"
+        },
+        {
+          "M": 128,
+          "N": 1024,
+          "shape_id": "D03"
+        },
+        {
+          "M": 512,
+          "N": 4096,
+          "shape_id": "D04"
+        },
+        {
+          "M": 4096,
+          "N": 256,
+          "shape_id": "D05"
+        },
+        {
+          "M": 32,
+          "N": 8192,
+          "shape_id": "D06"
+        },
+        {
+          "M": 7,
+          "N": 1003,
+          "shape_id": "D07"
+        },
+        {
+          "M": 129,
+          "N": 4097,
+          "shape_id": "D08"
+        }
+      ],
+      "target": "D07"
+    },
+    "softmax_v1": {
+      "adoption_evidence": {
+        "independent": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/softmax_v1/80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188/result.json",
+          "sha256": "d9b5c3db148b0504ee53f9a0a5d9e0ebd25ccad3831705d7dc9d68ca05db1580"
+        },
+        "original_packages": [
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/ed8516cfbef7b07023312defeb60f0275654ea538e9f29fb08cad2b26f9f99cd/57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf.json",
+            "sha256": "2b95c2e143eb58118dcd0f1db7f03d67644ad9615809cb1a320e65c2ad1dd459"
+          },
+          {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/packages/1c68a4d0bc2f9dadc10e444df88ac584d9a9c7888fd805d2c6016bb4fd6e52bb/80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188.json",
+            "sha256": "6ffb440bb041d0aa7823dd9b47520d22ea26199f6e98a6abf1793698386b06f2"
+          }
+        ],
+        "trajectory": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-softmax_v1-71203-F3/result.json",
+          "sha256": "791a2c3a8283dfe89e9f2ac6f51341afcc587b576474a02cea4a3349b46c8365"
+        }
+      },
+      "contract": {
+        "adapter_version": 1,
+        "checks": 18,
+        "input_dtype": "float16",
+        "inputs": [
+          "x"
+        ],
+        "numeric_contract": "float16 inputs and output with float32 intermediate arithmetic",
+        "numeric_profile": "FP16-dev-v1",
+        "output_dtype": "float16",
+        "scope": "all",
+        "shape_axes": [
+          "M",
+          "N"
+        ],
+        "spec_version": "thesis-dev-v1",
+        "task_hash": "fa295cd082048345aa668d558a4e3b481bccff46c280ffb02d59ebb959829474",
+        "task_id": "Softmax-FP16",
+        "task_key": "softmax_v1",
+        "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+        "tolerance": {
+          "atol": 1e-05,
+          "rtol": 0.001,
+          "state": "provisional",
+          "version": "Softmax-FP16-dev-v1"
+        }
+      },
+      "contract_files": {
+        "cases.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/softmax_v1/cases.json",
+          "sha256": "0f5a1e4e91968057cd789be445f5742d44083191535c333ee15949d325e35233"
+        },
+        "contract.md": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/softmax_v1/contract.md",
+          "sha256": "0793ee1da5712d171163e7e4c5706dd09cb1e2620c1e48ef8901a7a9f5094495"
+        },
+        "eval_config.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/softmax_v1/eval_config.json",
+          "sha256": "e36a0ba774268729a57123faf541ad3dbffe4f1d0e6e7b699781eb36b844dbbb"
+        },
+        "reference.py": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/softmax_v1/reference.py",
+          "sha256": "ae26b10fe6e60a9dad891367e9b4e1a74092f5cbcb071f364df11320d6d66cd4"
+        },
+        "tolerance_record.json": {
+          "path": "/srv/shaowenjie-storage/hlk/tasks/softmax_v1/tolerance_record.json",
+          "sha256": "5d739353cd023f50b562457968787cf3e1dd0e46a7a1c63e29e21d56dc790674"
+        }
+      },
+      "generator_provenance": {
+        "chain": [
+          {
+            "candidate": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": "0a0800a731c9de6d3a626270233a93a9faa5a63551fc07310d304bf37d17b4ae",
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-2/request-state.json",
+              "sha256": "c6e8a2ad434a53c988e328b12264c9840591f6ad566bcc07d43806118877ae40"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-2/request.json",
+              "sha256": "34383f743b7d390f000c283425047e3cedca05626266ce3d6ac1d689fea17bd3"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-2/response.json",
+              "sha256": "ea6a39ef5ed1da0b9343c70315c68fb7a0e2c819a6cf97062693fe13dcf6c888"
+            },
+            "response_id": "chatcmpl-9396c24816341ba4",
+            "source_hashes": {
+              "generated.py": "c5068264f626043c72e2e317a971ce85821c06406e4feebe90aa063d7df7cdc7"
+            }
+          },
+          {
+            "candidate": "0a0800a731c9de6d3a626270233a93a9faa5a63551fc07310d304bf37d17b4ae",
+            "kind": "source",
+            "no_complete_kernel_example": true,
+            "parent": null,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-1/request-state.json",
+              "sha256": "2dcba1afa6fd5855cce8dcbae76da951f07eaf42705186a38fa1652b7dbc3182"
+            },
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-1/request.json",
+              "sha256": "20c26a14d8b5ebf2f41fc87560ede6828fc3f75d67d84e025d64296d242b441c"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-1/response.json",
+              "sha256": "f5a84c0af97ee4c3d54a61b8106dc1039fad4fe23ac4f40dd17574c1c13cb45b"
+            },
+            "response_id": "chatcmpl-bd73ffb3caf9539e",
+            "source_hashes": {
+              "generated.py": "95a5c3a36f654fdb7a7aa0be050d22b76ea19f512710f1ec2190537d93e11242"
+            }
+          }
+        ],
+        "manual_target_source": false,
+        "origin": "physical_model_receipts",
+        "policy": "contract_source_v6",
+        "shared_first": null,
+        "source_bytes_match": true
+      },
+      "historical_decision": "confirmed_development_gain",
+      "historical_trajectory_cost": {
+        "allocated_initial_profile_captures": 0.25,
+        "allocated_initial_profile_seconds": 2.6487476604525,
+        "candidate_counts": {
+          "correct": 1,
+          "equivalent_device_code": 0,
+          "incorrect_or_not_validated": 0,
+          "registered": 1,
+          "source_duplicates": 0
+        },
+        "candidate_records": [
+          {
+            "candidate": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261204_235848_882554_d9853b/report.json",
+              "sha256": "206a0d3d90253fe91a77c72ec1f31b79a5c7dac50515cf7f2fea61e4aec5eef9"
+            },
+            "introduced_by": null,
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf/manifest.json",
+              "sha256": "83af1606fa9753b0b75776948c1aa47bfde716b44e0e8b19bd251caaa1e77b62"
+            },
+            "outcome": null,
+            "parent": "0a0800a731c9de6d3a626270233a93a9faa5a63551fc07310d304bf37d17b4ae",
+            "source_hashes": {
+              "generated.py": "c5068264f626043c72e2e317a971ce85821c06406e4feebe90aa063d7df7cdc7"
+            },
+            "valid": true
+          },
+          {
+            "candidate": "80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188",
+            "equivalent_to": null,
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk/reports/evaluations/20261205_015048_461612_25a2f3/report.json",
+              "sha256": "46528dd3050ef4448a5812c1585eb447d1f1245bf19299138fce2092c0914213"
+            },
+            "introduced_by": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1",
+            "manifest": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_candidates/80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188/manifest.json",
+              "sha256": "4d8b10f1bf334956357657620047724d7c448db0c0beebd19c58c75248ecb3e7"
+            },
+            "outcome": "confirmed",
+            "parent": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+            "source_hashes": {
+              "generated.py": "f2861e3f0ce78396af35608432802abe2950d0b925569660a57343c58c22e6fc"
+            },
+            "valid": true
+          }
+        ],
+        "cell": {
+          "handoff": true,
+          "id": "h02-softmax_v1-71203-F3",
+          "mode": "F3",
+          "parent": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+          "seed": 71203,
+          "task": "softmax_v1"
+        },
+        "completion_tokens": 5067,
+        "controller_selected": "80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188",
+        "first_controller_confirmed_request": 1,
+        "first_correct_edit_request": 1,
+        "history_counts": {
+          "patch_result": 1
+        },
+        "independent": {
+          "accepted": "80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188",
+          "decision": "confirmed_development_gain",
+          "expanded_correctness_passed": true,
+          "gain_confirmed": true,
+          "result": {
+            "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/independent/softmax_v1/80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188/result.json",
+            "sha256": "d9b5c3db148b0504ee53f9a0a5d9e0ebd25ccad3831705d7dc9d68ca05db1580"
+          },
+          "windows": {
+            "D05": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                1.0006372040109661,
+                1.0009723815653244,
+                1.0009799864979638
+              ],
+              "stable": true,
+              "supports_gain": true
+            },
+            "D07": {
+              "required_gain": [
+                0.03,
+                0.03,
+                0.03
+              ],
+              "speedups": [
+                1.499532680502156,
+                1.4997873833266002,
+                1.4952107482676047
+              ],
+              "stable": true,
+              "supports_gain": true
+            }
+          }
+        },
+        "isolated_processes": 6,
+        "isolated_seconds": 27.5732327606529,
+        "missing_usage_receipts": 0,
+        "model_seconds": 264.5397891998291,
+        "operations": [
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/confirm-1-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/confirm-1-1/score/process.json",
+              "sha256": "fd7ee52618f4b535e6eeaa751d3f4187f106c5d23cd1095e0d97a6fec51f2442"
+            },
+            "returncode": 0,
+            "seconds": 2.517510178498924,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/confirm-2-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/confirm-2-1/score/process.json",
+              "sha256": "1c48045c773a489818c1ba02f61532a967ad711d8fd2f92288aeed20c3f3740b"
+            },
+            "returncode": 0,
+            "seconds": 2.4672963060438633,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/evaluation-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/evaluation-1/score/process.json",
+              "sha256": "46fcf519e724486deceedb2667eb52809f4772b328c931db6e97b5139837db62"
+            },
+            "returncode": 0,
+            "seconds": 4.580462087877095,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/inspect-80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/inspect-80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188/process.json",
+              "sha256": "d2a7fe7b16ed012b396dd0be05512c8cc56ed23ce4152c7bebbc2eeeca2bdd52"
+            },
+            "returncode": 0,
+            "seconds": 13.002767129801214,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/screen-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/screen-1/score/process.json",
+              "sha256": "1bf6132187113640ee33ea3b4a32a79039a9477159c6e248a241c8757bed21ae"
+            },
+            "returncode": 0,
+            "seconds": 2.5178941609337926,
+            "status": "passed"
+          },
+          {
+            "log": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/self-control-1/score/process.log",
+            "log_errors": [],
+            "output_truncated": false,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/self-control-1/score/process.json",
+              "sha256": "5f5001388aacd8539e7e6298b41a422b6454f65b5a654b0917129bc4aa621fe7"
+            },
+            "returncode": 0,
+            "seconds": 2.4873028974980116,
+            "status": "passed"
+          }
+        ],
+        "outcomes": {
+          "confirmed": 1
+        },
+        "physical_requests": 2,
+        "preflight_rejected_sources": [],
+        "prompt_tokens": 17364,
+        "published": {
+          "path": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02/cells/h02-softmax_v1-71203-F3/result.json",
+          "sha256": "791a2c3a8283dfe89e9f2ac6f51341afcc587b576474a02cea4a3349b46c8365"
+        },
+        "reason": "\u5019\u9009\u7248\u672c\u5df2\u4ec5\u9488\u5bf9\u76ee\u6807\u5f62\u72b6 7x1003 \u751f\u6548\uff1abuild \u4e2d\u7528\u7cbe\u786e\u7f16\u8bd1\u671f\u5f62\u72b6\u5224\u65ad\u5c06 threads \u8bbe\u4e3a 256\uff0c\u5176\u4f59\u5f62\u72b6\u4ecd\u4f7f\u7528\u539f\u59cb 128 \u7ebf\u7a0b\u8def\u5f84\uff0c\u6ee1\u8db3\u53ea\u6539\u53d8\u767b\u8bb0\u76ee\u6807\u8bbe\u5907\u56fe\u7684\u8981\u6c42\u3002history:1 \u663e\u793a\u8be5 patch \u5df2 confirmed\uff0cpaired_timing \u4e2d D07 \u76f8\u5bf9\u57fa\u7ebf speedup \u7ea6 1.499\uff0ccandidate/reference \u7684 relative_iqr \u90fd\u5f88\u4f4e\uff0cscreen_gate \u65e0\u9000\u5316\u5f62\u72b6\uff0ccorrectness \u4e3a provisional_pass\uff1b\u56e0\u6b64\u7ee7\u7eed patch \u7684\u8fb9\u9645\u6536\u76ca\u4e0d\u786e\u5b9a\u4e14\u53ef\u80fd\u7834\u574f\u5df2\u786e\u8ba4\u7684\u4f18\u5316\u8def\u5f84\uff0c\u9009\u62e9\u505c\u6b62\u3002",
+        "requests": [
+          {
+            "model_seconds": 132.7516233921051,
+            "number": 1,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/request-state.json",
+              "sha256": "7314778a1816682d68211b3cc28fd21473b7768b801f83cf6d21d86c9812d6a4"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/request.json",
+              "sha256": "8e32379b42f4e39e5f5eda5e16ac5e5bf6a1e29cb1e4f31d9cfdcb18cb57f926"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/response.json",
+              "sha256": "f3038d04cbc431e7aa97a23dcc1fcf0b332f1f7d64e19d6788546dbc4c8125ed"
+            },
+            "usage": {
+              "completion_tokens": 2761,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 7478,
+              "prompt_tokens_details": null,
+              "total_tokens": 10239
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 17289,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          },
+          {
+            "model_seconds": 131.788165807724,
+            "number": 2,
+            "receipt": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/2/request-state.json",
+              "sha256": "382094a679570ffa7d53ee8e7f83a4913b65f709dded03d24505fbcb4f551a22"
+            },
+            "receipt_status": "parsed",
+            "request": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/2/request.json",
+              "sha256": "c4e9f87a690725f9bfba449358b2ba36868c9111426a8ff47c3b80074cf65a0c"
+            },
+            "response": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/2/response.json",
+              "sha256": "ff14acd050d480f5ad3ddfabb2e4075c093124296d81053adce8b5f570cead30"
+            },
+            "usage": {
+              "completion_tokens": 2306,
+              "completion_tokens_details": {
+                "reasoning_tokens": 2047
+              },
+              "prompt_tokens": 9886,
+              "prompt_tokens_details": null,
+              "total_tokens": 12192
+            },
+            "visibility": {
+              "mode": "F3",
+              "passed": true,
+              "payload_bytes": 23512,
+              "profile_paths": [
+                "profile"
+              ],
+              "system_sha256": "43ab43d93461127c42779ee0ff34400c4ad71f4564017f5db165a847fcc65338",
+              "visible_keys": [
+                "allowed_actions",
+                "baseline_id",
+                "candidates",
+                "evaluation_status",
+                "evidence_ids",
+                "evidence_owners",
+                "execution_guidance",
+                "feedback_mode",
+                "files",
+                "files_parent_id",
+                "history",
+                "normal_timing",
+                "plan",
+                "profile",
+                "remaining",
+                "repair_feedback",
+                "shape_ids",
+                "target_shape",
+                "task",
+                "task_contract",
+                "user_focus"
+              ]
+            }
+          }
+        ],
+        "reserved_budget_used": {
+          "model": 2,
+          "pair": 4,
+          "patch": 1,
+          "profile": 0
+        },
+        "source_reconstruction": [
+          {
+            "candidate": "80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188",
+            "number": 1,
+            "parent": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+            "patch": {
+              "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/proposal.diff",
+              "sha256": "9ba0422267a04c3a5626e9d8360739925c87e232bb6dc62668ab71220dd7866c"
+            },
+            "source_hashes": {
+              "generated.py": "f2861e3f0ce78396af35608432802abe2950d0b925569660a57343c58c22e6fc"
+            },
+            "status": "exact_child_rebuilt"
+          }
+        ],
+        "state": {
+          "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/campaign.json",
+          "sha256": "efb319ef050ea0b7083c112096cedbff75581220cdbdb8479848db619f631da4"
+        },
+        "status": "stopped",
+        "tokens": 22431
+      },
+      "model_chain": [
+        {
+          "child": "80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188",
+          "model_patch_reproduced": true,
+          "parent": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+          "patch": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/proposal.diff",
+            "sha256": "9ba0422267a04c3a5626e9d8360739925c87e232bb6dc62668ab71220dd7866c"
+          },
+          "receipt": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/request-state.json",
+            "sha256": "7314778a1816682d68211b3cc28fd21473b7768b801f83cf6d21d86c9812d6a4"
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/request.json",
+            "sha256": "8e32379b42f4e39e5f5eda5e16ac5e5bf6a1e29cb1e4f31d9cfdcb18cb57f926"
+          },
+          "response": {
+            "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/h02-softmax_v1-71203-F3/1/response.json",
+            "sha256": "f3038d04cbc431e7aa97a23dcc1fcf0b332f1f7d64e19d6788546dbc4c8125ed"
+          }
+        }
+      ],
+      "regression": "D05",
+      "roles": {
+        "final": {
+          "candidate": "80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "f2861e3f0ce78396af35608432802abe2950d0b925569660a57343c58c22e6fc"
+          },
+          "manifest": "4d8b10f1bf334956357657620047724d7c448db0c0beebd19c58c75248ecb3e7",
+          "parent": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/80850dc098553227eefffd15a6c18b0387cc3b5661d1670541dad9f86120e188"
+        },
+        "old": {
+          "candidate": "560dc56389ac15884c3e255726996d04e6fd8900fcac390e392858ecd6174bcb",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "a9ff571baff687d873bd5e11f4336bb83c79246d8720c2196723fff6ce229cf5"
+          },
+          "manifest": "849c084783674fced12405a13b261da147d1c0732c947c093f9484089d997fca",
+          "parent": "98a24f138ce9949e86a82b67f5dbb3f5c1f4f801b3d6edafded1582e80e40457",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/560dc56389ac15884c3e255726996d04e6fd8900fcac390e392858ecd6174bcb",
+          "submission_snapshot_patch_present": false
+        },
+        "parent": {
+          "candidate": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+          "entry": "generated.py",
+          "files": {
+            "generated.py": "c5068264f626043c72e2e317a971ce85821c06406e4feebe90aa063d7df7cdc7"
+          },
+          "manifest": "83af1606fa9753b0b75776948c1aa47bfde716b44e0e8b19bd251caaa1e77b62",
+          "parent": "0a0800a731c9de6d3a626270233a93a9faa5a63551fc07310d304bf37d17b4ae",
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "same_as": [],
+          "snapshot": "/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/handoff02_effects01/recovery03/sources/57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf"
+        }
+      },
+      "shapes": [
+        {
+          "M": 1,
+          "N": 128,
+          "shape_id": "D01"
+        },
+        {
+          "M": 16,
+          "N": 256,
+          "shape_id": "D02"
+        },
+        {
+          "M": 128,
+          "N": 1024,
+          "shape_id": "D03"
+        },
+        {
+          "M": 512,
+          "N": 4096,
+          "shape_id": "D04"
+        },
+        {
+          "M": 4096,
+          "N": 256,
+          "shape_id": "D05"
+        },
+        {
+          "M": 32,
+          "N": 8192,
+          "shape_id": "D06"
+        },
+        {
+          "M": 7,
+          "N": 1003,
+          "shape_id": "D07"
+        },
+        {
+          "M": 129,
+          "N": 4097,
+          "shape_id": "D08"
+        }
+      ],
+      "target": "D07"
+    }
+  },
+  "timer": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+  "version": "handoff02-public-effects01"
+}

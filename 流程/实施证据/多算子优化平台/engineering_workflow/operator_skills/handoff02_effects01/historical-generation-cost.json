@@ -1,0 +1,442 @@
+{
+  "add_relu_fp16_v1": {
+    "generation_id": "20261203_001455_209013_c15bae",
+    "candidate": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+    "model_calls": 1,
+    "attempts": [
+      {
+        "index": 1,
+        "status": "provisional_pass",
+        "attempt_wall_seconds": 216.31296014785767,
+        "usage": {
+          "total_tokens": 7482,
+          "completion_tokens": 4613,
+          "prompt_tokens": 2869,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": null,
+        "error": null,
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_209013_c15bae/request.json",
+          "snapshot": "references/generation/add_relu_fp16_v1/attempt-1/request.json",
+          "sha256": "91cd3c2e4f14dad82161cb61dd6159bc2f07b47f67cb291562ff1708610077b4"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_209013_c15bae/response.json",
+          "snapshot": "references/generation/add_relu_fp16_v1/attempt-1/response.json",
+          "sha256": "c451637e9b728e8a43a2b40417a405d6f637720fbb2c3f4e736b18e19ce03700"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_209013_c15bae/request-state.json",
+          "snapshot": "references/generation/add_relu_fp16_v1/attempt-1/request-state.json",
+          "sha256": "6d2ef90a426f46a03d289e7a11af185fedb9ecd047328fc6b693af3c384c382e"
+        },
+        "model_service_seconds": 184.79941248893738,
+        "receipt_status": "parsed"
+      }
+    ],
+    "reported_tokens": 7482,
+    "model_service_seconds": 184.79941248893738,
+    "missing_usage": 0
+  },
+  "reduce_sum_v1": {
+    "generation_id": "20261203_001455_210695_ff5777",
+    "candidate": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+    "model_calls": 2,
+    "attempts": [
+      {
+        "index": 1,
+        "status": "failed",
+        "attempt_wall_seconds": 651.9760203361511,
+        "usage": {
+          "total_tokens": 19244,
+          "completion_tokens": 16384,
+          "prompt_tokens": 2860,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": "model_response",
+        "error": "ValueError: truncated or incomplete model response",
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/request.json",
+          "snapshot": "references/generation/reduce_sum_v1/attempt-1/request.json",
+          "sha256": "7ea8547c4d68f7615563572b97ef69e617bcad251a00c9c9592ecad9592fb006"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/response.json",
+          "snapshot": "references/generation/reduce_sum_v1/attempt-1/response.json",
+          "sha256": "2aba406304c70291bfa2714cfdc312c1a56af4e892be2c0ae6e4e8751b55721c"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/request-state.json",
+          "snapshot": "references/generation/reduce_sum_v1/attempt-1/request-state.json",
+          "sha256": "209d0a7d7afe486e27b03dc449dc413884d95e36cb0f8ac161b63f086aca16c2"
+        },
+        "model_service_seconds": 651.9746668338776,
+        "receipt_status": "invalid_response"
+      },
+      {
+        "index": 2,
+        "status": "provisional_pass",
+        "attempt_wall_seconds": 226.72109532356262,
+        "usage": {
+          "total_tokens": 7759,
+          "completion_tokens": 4650,
+          "prompt_tokens": 3109,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": null,
+        "error": null,
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/repair-1/request.json",
+          "snapshot": "references/generation/reduce_sum_v1/attempt-2/request.json",
+          "sha256": "3051a109ce9b4edf9e238b59d5f70e93b3102d90b2413c1de3f419a239d393a6"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/repair-1/response.json",
+          "snapshot": "references/generation/reduce_sum_v1/attempt-2/response.json",
+          "sha256": "04060d1216b3e5bc00f5cf27b5650d37565b2c4e4efd9f32e51da603eeccf3a6"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_210695_ff5777/repair-1/request-state.json",
+          "snapshot": "references/generation/reduce_sum_v1/attempt-2/request-state.json",
+          "sha256": "2bfa8ceb2c964b89d736651de690bee1c02283a65f7d6d4142301ce44f27ec92"
+        },
+        "model_service_seconds": 186.8666124343872,
+        "receipt_status": "parsed"
+      }
+    ],
+    "reported_tokens": 27003,
+    "model_service_seconds": 838.8412792682648,
+    "missing_usage": 0
+  },
+  "softmax_v1": {
+    "generation_id": "20261203_001455_212359_c5d676",
+    "candidate": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+    "model_calls": 3,
+    "attempts": [
+      {
+        "index": 1,
+        "status": "failed",
+        "attempt_wall_seconds": 202.26356673240662,
+        "usage": {
+          "total_tokens": 7750,
+          "completion_tokens": 4854,
+          "prompt_tokens": 2896,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": "model_response",
+        "error": "ValueError: unapproved import on line 1: import os. Allowed modules: ['math', 'tilelang', 'tilelang.language', 'torch', 'tvm', 'tvm.target', 'tvm.tir']; supported host symbols: {'typing': {'Callable', 'Tuple', 'Any'}, '__future__': {'annotations'}, 'functools': {'lru_cache'}}.",
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/request.json",
+          "snapshot": "references/generation/softmax_v1/attempt-1/request.json",
+          "sha256": "8fd422d4bd112a05b24fdbab081d95024bc4383f1daed8748e00b9e98445f624"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/response.json",
+          "snapshot": "references/generation/softmax_v1/attempt-1/response.json",
+          "sha256": "4fc9204fd60db78c5ad7724610db1da709d6fb8a2c4c0db118255450694a47e8"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/request-state.json",
+          "snapshot": "references/generation/softmax_v1/attempt-1/request-state.json",
+          "sha256": "0e40e89d8fbca8d79e6d32cc406b34c09a14d2df3bdb1c5a58d4091a5e939f7f"
+        },
+        "model_service_seconds": 202.25880455970764,
+        "receipt_status": "invalid_response"
+      },
+      {
+        "index": 2,
+        "status": "failed",
+        "attempt_wall_seconds": 203.0874674320221,
+        "usage": {
+          "total_tokens": 8836,
+          "completion_tokens": 5104,
+          "prompt_tokens": 3732,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": "evaluate",
+        "error": "RuntimeError: container failed, exit 1: /srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-1/evaluation-1/compile/process.log",
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-1/request.json",
+          "snapshot": "references/generation/softmax_v1/attempt-2/request.json",
+          "sha256": "20c26a14d8b5ebf2f41fc87560ede6828fc3f75d67d84e025d64296d242b441c"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-1/response.json",
+          "snapshot": "references/generation/softmax_v1/attempt-2/response.json",
+          "sha256": "f5a84c0af97ee4c3d54a61b8106dc1039fad4fe23ac4f40dd17574c1c13cb45b"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-1/request-state.json",
+          "snapshot": "references/generation/softmax_v1/attempt-2/request-state.json",
+          "sha256": "2dcba1afa6fd5855cce8dcbae76da951f07eaf42705186a38fa1652b7dbc3182"
+        },
+        "model_service_seconds": 198.78299975395203,
+        "receipt_status": "parsed"
+      },
+      {
+        "index": 3,
+        "status": "provisional_pass",
+        "attempt_wall_seconds": 236.12393999099731,
+        "usage": {
+          "total_tokens": 11261,
+          "completion_tokens": 5170,
+          "prompt_tokens": 6091,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": null,
+        "error": null,
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-2/request.json",
+          "snapshot": "references/generation/softmax_v1/attempt-3/request.json",
+          "sha256": "34383f743b7d390f000c283425047e3cedca05626266ce3d6ac1d689fea17bd3"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-2/response.json",
+          "snapshot": "references/generation/softmax_v1/attempt-3/response.json",
+          "sha256": "ea6a39ef5ed1da0b9343c70315c68fb7a0e2c819a6cf97062693fe13dcf6c888"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_212359_c5d676/repair-2/request-state.json",
+          "snapshot": "references/generation/softmax_v1/attempt-3/request-state.json",
+          "sha256": "c6e8a2ad434a53c988e328b12264c9840591f6ad566bcc07d43806118877ae40"
+        },
+        "model_service_seconds": 199.79507660865784,
+        "receipt_status": "parsed"
+      }
+    ],
+    "reported_tokens": 27847,
+    "model_service_seconds": 600.8368809223175,
+    "missing_usage": 0
+  },
+  "rmsnorm_v1": {
+    "generation_id": "20261203_001455_214009_26d1f4",
+    "candidate": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+    "model_calls": 1,
+    "attempts": [
+      {
+        "index": 1,
+        "status": "provisional_pass",
+        "attempt_wall_seconds": 225.6688003540039,
+        "usage": {
+          "total_tokens": 7626,
+          "completion_tokens": 4656,
+          "prompt_tokens": 2970,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": null,
+        "error": null,
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_214009_26d1f4/request.json",
+          "snapshot": "references/generation/rmsnorm_v1/attempt-1/request.json",
+          "sha256": "aa149e6d8a6be65571a1cfa427ba982de84ca2c7d1487d50cc4d26ec7cecac77"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_214009_26d1f4/response.json",
+          "snapshot": "references/generation/rmsnorm_v1/attempt-1/response.json",
+          "sha256": "d7bd5a0b277d442acc9cbb56266ac69299d3304c9d318c1fa7f26d27b1ef1eaf"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_214009_26d1f4/request-state.json",
+          "snapshot": "references/generation/rmsnorm_v1/attempt-1/request-state.json",
+          "sha256": "aa3049e8fd172712f7cb7182d3cb7c6546b2155a3a47854a97f90ac547d089e3"
+        },
+        "model_service_seconds": 192.75644373893738,
+        "receipt_status": "parsed"
+      }
+    ],
+    "reported_tokens": 7626,
+    "model_service_seconds": 192.75644373893738,
+    "missing_usage": 0
+  },
+  "layernorm_compat_v1": {
+    "generation_id": "20261203_001455_215714_02e21e",
+    "candidate": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+    "model_calls": 1,
+    "attempts": [
+      {
+        "index": 1,
+        "status": "provisional_pass",
+        "attempt_wall_seconds": 239.29215145111084,
+        "usage": {
+          "total_tokens": 8047,
+          "completion_tokens": 5016,
+          "prompt_tokens": 3031,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": null,
+        "error": null,
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_215714_02e21e/request.json",
+          "snapshot": "references/generation/layernorm_compat_v1/attempt-1/request.json",
+          "sha256": "3fdddca7b7d91480962a451e01adeb5eabc484bbeb199f2a9e590b98f06d8abb"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_215714_02e21e/response.json",
+          "snapshot": "references/generation/layernorm_compat_v1/attempt-1/response.json",
+          "sha256": "8f9ac70d378a4364871ebc55add71a0f1d97a6e9f6c08623b20ff29c03ba1d3d"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_215714_02e21e/request-state.json",
+          "snapshot": "references/generation/layernorm_compat_v1/attempt-1/request-state.json",
+          "sha256": "27317c592b424f842059e8f94e74231b8284bddbcb4015d62270dead64ac6551"
+        },
+        "model_service_seconds": 199.70612025260925,
+        "receipt_status": "parsed"
+      }
+    ],
+    "reported_tokens": 8047,
+    "model_service_seconds": 199.70612025260925,
+    "missing_usage": 0
+  },
+  "matmul_v1": {
+    "generation_id": "20261203_001455_217433_373d7e",
+    "candidate": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+    "model_calls": 1,
+    "attempts": [
+      {
+        "index": 1,
+        "status": "provisional_pass",
+        "attempt_wall_seconds": 245.21556115150452,
+        "usage": {
+          "total_tokens": 7799,
+          "completion_tokens": 4744,
+          "prompt_tokens": 3055,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": null,
+        "error": null,
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_217433_373d7e/request.json",
+          "snapshot": "references/generation/matmul_v1/attempt-1/request.json",
+          "sha256": "a0f7c6501da99f30960403b7164caf077033ad2bb1a33c1890f2ea67ca1d28cf"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_217433_373d7e/response.json",
+          "snapshot": "references/generation/matmul_v1/attempt-1/response.json",
+          "sha256": "716be0adbf3b56b944fa4003fb868b259410508f26a41ff5740824b64f8f93cc"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_217433_373d7e/request-state.json",
+          "snapshot": "references/generation/matmul_v1/attempt-1/request-state.json",
+          "sha256": "e3b534ec3ff28b4671f3abb7b9d4e72627eab62c49c8c9a4392fe5becd2255c8"
+        },
+        "model_service_seconds": 191.83786869049072,
+        "receipt_status": "parsed"
+      }
+    ],
+    "reported_tokens": 7799,
+    "model_service_seconds": 191.83786869049072,
+    "missing_usage": 0
+  },
+  "residual_rmsnorm_v1": {
+    "generation_id": "20261203_001455_220734_04f01f",
+    "candidate": "a8d9b7442f3b22170bde856b0501e482c0808dde9bd9d3b83ea3b5739c988128",
+    "model_calls": 2,
+    "attempts": [
+      {
+        "index": 1,
+        "status": "failed",
+        "attempt_wall_seconds": 214.7399709224701,
+        "usage": {
+          "total_tokens": 8500,
+          "completion_tokens": 5464,
+          "prompt_tokens": 3036,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": "evaluate",
+        "error": "RuntimeError: container failed, exit 1: /srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/evaluation-1/compile/process.log",
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/request.json",
+          "snapshot": "references/generation/residual_rmsnorm_v1/attempt-1/request.json",
+          "sha256": "66e423262dd9a839977e402b652fcef96caef03b642a89bf4e91a77413fb1e45"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/response.json",
+          "snapshot": "references/generation/residual_rmsnorm_v1/attempt-1/response.json",
+          "sha256": "ac64b474a11e6b6508faec4cea07cf24fbeb76a0d7c3373208852aa5c5335c29"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/request-state.json",
+          "snapshot": "references/generation/residual_rmsnorm_v1/attempt-1/request-state.json",
+          "sha256": "85ee09f0206933d9250344aba14f94ef4c86071d76f1f021348f87662a3eba8b"
+        },
+        "model_service_seconds": 210.20935344696045,
+        "receipt_status": "parsed"
+      },
+      {
+        "index": 2,
+        "status": "provisional_pass",
+        "attempt_wall_seconds": 213.30026292800903,
+        "usage": {
+          "total_tokens": 10986,
+          "completion_tokens": 4343,
+          "prompt_tokens": 6643,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": null,
+        "error": null,
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/repair-1/request.json",
+          "snapshot": "references/generation/residual_rmsnorm_v1/attempt-2/request.json",
+          "sha256": "a2b98ecee6bbec5624a6af3568a712f5f098a1276dc003c4be856cb412c7501d"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/repair-1/response.json",
+          "snapshot": "references/generation/residual_rmsnorm_v1/attempt-2/response.json",
+          "sha256": "871746c713dff9771b7a1ad329befa57212c8bde84b7927313e455dcb4a0f0ca"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_001455_220734_04f01f/repair-1/request-state.json",
+          "snapshot": "references/generation/residual_rmsnorm_v1/attempt-2/request-state.json",
+          "sha256": "07c437d7b456b8bb0e3d548fe263c919b9400c5d6e7f39b9235bc05d313ce37c"
+        },
+        "model_service_seconds": 175.8733901977539,
+        "receipt_status": "parsed"
+      }
+    ],
+    "reported_tokens": 19486,
+    "model_service_seconds": 386.08274364471436,
+    "missing_usage": 0
+  },
+  "matmul_bias_silu_v1": {
+    "generation_id": "20261203_234937_058288_9923a9",
+    "candidate": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+    "model_calls": 1,
+    "attempts": [
+      {
+        "index": 1,
+        "status": "provisional_pass",
+        "attempt_wall_seconds": 307.81104850769043,
+        "usage": {
+          "total_tokens": 10006,
+          "completion_tokens": 4896,
+          "prompt_tokens": 5110,
+          "reasoning_tokens": 4095
+        },
+        "failure_kind": null,
+        "error": null,
+        "request.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_234937_058288_9923a9/request.json",
+          "snapshot": "references/generation/matmul_bias_silu_v1/attempt-1/request.json",
+          "sha256": "ebd52a5e6199f3b5d0a771c7e304cf6333e2eee6835684cabb40ad86a875c9ca"
+        },
+        "response.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_234937_058288_9923a9/response.json",
+          "snapshot": "references/generation/matmul_bias_silu_v1/attempt-1/response.json",
+          "sha256": "03e37ce6566035925ae832b61b895988eb5b8160c242ad9ff111425d661cd42a"
+        },
+        "request-state.json": {
+          "origin": "/srv/shaowenjie-storage/hlk/results/source_generation/20261203_234937_058288_9923a9/request-state.json",
+          "snapshot": "references/generation/matmul_bias_silu_v1/attempt-1/request-state.json",
+          "sha256": "922b5ffa83aa847dd1a3b2eba32971968ce25a7ec4d5711b82f00fac526780dc"
+        },
+        "model_service_seconds": 231.86422514915466,
+        "receipt_status": "parsed"
+      }
+    ],
+    "reported_tokens": 10006,
+    "model_service_seconds": 231.86422514915466,
+    "missing_usage": 0
+  }
+}

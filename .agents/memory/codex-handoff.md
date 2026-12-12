@@ -127,3 +127,13 @@
 | 2026-11-17 15:53 | 2026-11-02 13:30 | 评估毕业论文方向与研究生衔接 | *(仅存 `codex.db` 索引)* |
 | 2026-11-15 20:15 | 2026-11-13 19:40 | 整理毕业设计项目分享文档 | *(仅存 `codex.db` 索引)* |
 | 2026-11-12 19:04 | 2026-11-10 15:48 | 搭建BW1000算子实验环境 | *(仅存 `codex.db` 索引)* |
+
+
+## 2026-12-12：正式工程 K7—handoff02 公开联动四方复测
+
+- 独立工作树：`C:/Users/34462/.codex/worktrees/handoff02-effects/bw1000-operator-agent`，分支 `codex/handoff02-public-effects`；原工作区的学习/汇报/方向及人工交接修改未碰。测量代码已推送：`7b6c30e`、`dab8816`、`91c32cb`。
+- 远端既有工程新增 `optimization/linkage_evaluation.py`、`analysis/linkage_recompute.py` 和两份针对性测试；未改全局固定隔离镜像、production、旧发布、历史源码或学习 Harness。11 项 CPU 检查在 Windows/BW1000 通过。
+- 八题 D01–D08、四方、同 PCI `0000:86:00.0`，最终 33 工作进程已结束；根证据 `results/engineering/operator_skills/handoff02_effects01`，有效观测 `recovery03`，原镜像缺失、绑定顺序及准入失败均保留。固定协议 `9e596cab91c927eaebc549ae1f5f32882b132dd0a205b70c81c5373f86edd66a`。
+- 五份模型子版仅改变 D07；三个保留父版增量按身份记 1.0。全 64 点父/最终 GM 1.02855；旧交付/最终描述 GM 0.62567，Residual D03 不稳定使其不能称稳定整体保留率。两项基础题 ReduceSum/RMSNorm 完整稳定≥1.2；Add/Residual 尚有未确认点，Softmax/MatMul 公开全形状慢于库。
+- [报告与复现](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/handoff02_effects01/README.md)；原始 CSV/源码/包/模型回执/镜像恢复/归档沿该目录。模型新提案请求为 0；独立人员实际复现、导师签认及本人掌握仍未确认。旧盲评私有输入未访问，资格与新公开联动结果分列。
+- 下一工程动作：以公开负退化为依据重新预登记多形状模型优化，不能将旧工程冠军替换成“模型优化效果”。下一学习动作由第四周学习线维护，本轮未替用户完成学习。

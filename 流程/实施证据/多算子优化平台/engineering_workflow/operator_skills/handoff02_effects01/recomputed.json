@@ -1,0 +1,1504 @@
+{
+  "direct_raw_pairs_recomputed": 696,
+  "protocol_sha256": "9e596cab91c927eaebc549ae1f5f32882b132dd0a205b70c81c5373f86edd66a",
+  "summary_matches_raw": true,
+  "tasks": {
+    "add_relu_fp16_v1": {
+      "metrics": {
+        "old_final": 1.0023007371328914,
+        "parent_final": 1.0,
+        "torch_final": 1.4051451949518259,
+        "torch_parent": 1.406115551990538
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "ratio": 0.9978032406492554,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 2.0331872523924903,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 2.0299901535580984,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "ratio": 1.008107930002342,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 1.6344304843895674,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.6420821064904656,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "ratio": 1.0107063951346549,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 1.6504086290948965,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.6458700944557991,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "ratio": 1.0047115581139312,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 1.6284881790537493,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.6376167668650594,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "ratio": 0.9996783383882916,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 0.8892635146860366,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.8921896750113988,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "ratio": 0.9999237640769223,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 0.7569896834268796,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.7576862253886594,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "ratio": 0.9955773985194698,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 2.6052682469438846,
+            "stable": false,
+            "verdict": "unconfirmed"
+          },
+          "torch_parent": {
+            "ratio": 2.5967516487797235,
+            "stable": false,
+            "verdict": "unconfirmed"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "ratio": 1.0019910551989377,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 0.9702347192210057,
+            "stable": true,
+            "verdict": "mixed"
+          },
+          "torch_parent": {
+            "ratio": 0.9689345942488993,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "window": "stability"
+    },
+    "layernorm_compat_v1": {
+      "metrics": {
+        "old_final": 0.46114016715002315,
+        "parent_final": 1.079168519552218,
+        "torch_final": 1.3783274833270245,
+        "torch_parent": 1.276635246115826
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "ratio": 0.9955079238237797,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 0.9951214010183765,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.6222777347555002,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.6142961562234601,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "ratio": 0.9518827809520127,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0017754532368903,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.719025881753473,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.7158977257563182,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "ratio": 0.5423785670706116,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0049871454927701,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.8248780501452562,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.8092779439081577,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "ratio": 0.44044754353714743,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0087197008602307,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.0706780859374865,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.061095318721076,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "ratio": 0.36970245940071494,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9996824794055997,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 2.0146610042672783,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 2.0319923068672594,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "ratio": 0.1910670267345957,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9993470059289422,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.48070337710542094,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.48158193334815397,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "ratio": 0.856027738358648,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.8191640449564612,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "ratio": 2.732249367307839,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.5029252344430617,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "ratio": 0.14938699628363525,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0015817955184765,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.9034818971980606,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.9021333201593661,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "window": "main"
+    },
+    "matmul_bias_silu_v1": {
+      "metrics": {
+        "old_final": 0.5988981361996351,
+        "parent_final": 1.0,
+        "torch_final": 1.039685427745334,
+        "torch_parent": 1.0396648074600057
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "ratio": 0.8905933479036928,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 7.120128290459433,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 7.106008327672448,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "ratio": 1.1923898194057008,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 7.412598831152697,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 7.423379889569093,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "ratio": 0.6655741906049848,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 1.4738041055454538,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.4767110532415404,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "ratio": 0.47507959031594943,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 0.35755325686231065,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.357008400812138,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "ratio": 0.22374213719679403,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 0.39629923313056753,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.39623949302160577,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "ratio": 0.49231765101249525,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 0.4152503343984876,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.41444037922510363,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "ratio": 1.0338746124106655,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 2.315591309865123,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 2.3167888599014934,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "ratio": 0.4328147771968036,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 0.12881952864749247,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.12901467414044057,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "window": "main"
+    },
+    "matmul_v1": {
+      "metrics": {
+        "old_final": 1.0713050763541863,
+        "parent_final": 1.0181605886029959,
+        "torch_final": 0.32376656696695405,
+        "torch_parent": 0.3183036565420121
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "ratio": 1.000345027097722,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 0.9999132734361387,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.6184455075154514,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.6337710442025326,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "ratio": 1.0305311917372209,
+            "stable": true,
+            "verdict": "mixed"
+          },
+          "parent_final": {
+            "ratio": 1.0008843768162097,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.3558357415769184,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.3566020311027474,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "ratio": 1.0871499844499686,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 1.0042290253777524,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.47356943105168875,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.47095529383913376,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "ratio": 1.234992054706965,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 1.000146459350993,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.14226876759776633,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.14166056192442705,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "ratio": 0.7360406642622881,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0002133538257072,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.17047470272136442,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.1705948024520209,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "ratio": 1.2327209562336638,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 0.9997871833465047,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.17783769071390199,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.1779391375699111,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "ratio": 1.1693445470994688,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 1.149264488004478,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "ratio": 0.5565146460034953,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.48486459855298025,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "ratio": 1.1814943077244482,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 0.9996948186788815,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.048405784368843054,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.048417567608275966,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "window": "main"
+    },
+    "reduce_sum_v1": {
+      "metrics": {
+        "old_final": 0.9272667280515595,
+        "parent_final": 1.0229918179847162,
+        "torch_final": 2.235358614091325,
+        "torch_parent": 2.186216239107047
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "ratio": 1.0016768404508543,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0015790214170122,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 2.4622261410570814,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 2.4400846727997463,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "ratio": 0.994625280162572,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0055294887875112,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 2.3256470377062484,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 2.3259367257813546,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "ratio": 0.9992725502092438,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 0.9936945228859321,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 2.6314332238320675,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 2.6323589401625633,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "ratio": 0.8244499893349,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0007113204734133,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 3.472665543001545,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 3.4778805539037423,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "ratio": 0.998479126997175,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 0.9983667044001618,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.2287085544110283,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.2291891594534483,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "ratio": 0.9634941525445159,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9983608451608255,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 3.1731229128601948,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 3.1832989410329997,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "ratio": 1.1882674461782994,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 1.2019579329469998,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "ratio": 2.177293795287264,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.8276705323475224,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "ratio": 0.5825051120790572,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9996975890418359,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.403452712882014,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.4043918738089065,
+            "stable": true,
+            "verdict": "win"
+          }
+        }
+      },
+      "window": "main"
+    },
+    "residual_rmsnorm_v1": {
+      "metrics": {
+        "old_final": 0.40447028693344655,
+        "parent_final": 1.0,
+        "torch_final": 5.346887609116877,
+        "torch_parent": 5.384821712700699
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "ratio": 1.000060318531139,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 11.614799853986334,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 11.701801772396303,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "ratio": 1.0002080361488486,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 11.398732095929905,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 11.402392800321667,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "ratio": 0.4876489465763947,
+            "stable": false,
+            "verdict": "unconfirmed"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 6.263069541865813,
+            "stable": false,
+            "verdict": "unconfirmed"
+          },
+          "torch_parent": {
+            "ratio": 6.254517174291043,
+            "stable": false,
+            "verdict": "unconfirmed"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "ratio": 0.3660096582560929,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 4.926684839035668,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 5.192925269122302,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "ratio": 0.37008101320770315,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 7.890185163607053,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 7.902572200122017,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "ratio": 0.12514038869258387,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 1.500245933288525,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.4947573833208123,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "ratio": 0.45858212526660425,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 5.401326751215876,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 5.41130180271689,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "ratio": 0.188914453983839,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0,
+            "stable": true,
+            "verdict": "identity_1.0"
+          },
+          "torch_final": {
+            "ratio": 2.5576908331064927,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 2.551967250344869,
+            "stable": true,
+            "verdict": "win"
+          }
+        }
+      },
+      "window": "stability"
+    },
+    "rmsnorm_v1": {
+      "metrics": {
+        "old_final": 0.5452804279513693,
+        "parent_final": 1.0597785846526055,
+        "torch_final": 3.7772083188236216,
+        "torch_parent": 3.572577234499558
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "ratio": 1.0018498965899243,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 1.0024167663813852,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 6.963675965242992,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 6.988148184843069,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "ratio": 0.9973488967068092,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 0.9977425487424728,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 6.975758313173215,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 6.968006315948764,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "ratio": 0.7587307639648211,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0011904095242932,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 5.756198078394159,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 5.768441721828092,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "ratio": 0.45610527665540396,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0012351907077943,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 3.232538915479881,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 3.2343150107881615,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "ratio": 0.3581844122901398,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9984303759421786,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 3.1817046661466457,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 3.1877898575396957,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "ratio": 0.15472544696145063,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9997252324944802,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.0947372754233862,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.0954352258246316,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "ratio": 1.2711721636814064,
+            "stable": true,
+            "verdict": "win"
+          },
+          "parent_final": {
+            "ratio": 1.5899241600398475,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "ratio": 5.798367499153488,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 3.6750426953754225,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "ratio": 0.32083660736984465,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0000614009698234,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 2.269773494147993,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 2.2761599039693476,
+            "stable": true,
+            "verdict": "win"
+          }
+        }
+      },
+      "window": "stability"
+    },
+    "softmax_v1": {
+      "metrics": {
+        "old_final": 0.3872289205619582,
+        "parent_final": 1.0514995769902389,
+        "torch_final": 0.7037196358306984,
+        "torch_parent": 0.6687012033164984
+      },
+      "shapes": {
+        "D01": {
+          "old_final": {
+            "ratio": 1.001053966777113,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "parent_final": {
+            "ratio": 0.9949537188435164,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.0927997962723264,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.0840880615925357,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D02": {
+          "old_final": {
+            "ratio": 0.896682423932476,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.000537720776147,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.2777057008931139,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.2741263758275223,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D03": {
+          "old_final": {
+            "ratio": 0.48449275859613955,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9998722178095863,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 1.426921360735473,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_parent": {
+            "ratio": 1.4223333872358077,
+            "stable": true,
+            "verdict": "win"
+          }
+        },
+        "D04": {
+          "old_final": {
+            "ratio": 0.24211654162782625,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9986141134907331,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.5872286174028726,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.590112402925647,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D05": {
+          "old_final": {
+            "ratio": 0.5384709901710376,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0008589020611818,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.6903432008008531,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.6917980855776953,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D06": {
+          "old_final": {
+            "ratio": 0.08630379980166945,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.0001344400010037,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.17866372276256626,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.17869496718675718,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D07": {
+          "old_final": {
+            "ratio": 0.7046326619861659,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 1.5028949763602204,
+            "stable": true,
+            "verdict": "win"
+          },
+          "torch_final": {
+            "ratio": 0.9757206389004797,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_parent": {
+            "ratio": 0.6512993540475733,
+            "stable": true,
+            "verdict": "loss"
+          }
+        },
+        "D08": {
+          "old_final": {
+            "ratio": 0.1466153311622146,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "parent_final": {
+            "ratio": 0.9993886196851082,
+            "stable": true,
+            "verdict": "tie"
+          },
+          "torch_final": {
+            "ratio": 0.4271611458110101,
+            "stable": true,
+            "verdict": "loss"
+          },
+          "torch_parent": {
+            "ratio": 0.4283229036301953,
+            "stable": true,
+            "verdict": "loss"
+          }
+        }
+      },
+      "window": "main"
+    }
+  },
+  "unique_sources_verified": 21
+}

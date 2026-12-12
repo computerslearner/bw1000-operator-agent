@@ -1,0 +1,151 @@
+{
+  "accounting": "Selected 14 handoff02 requests overlap full 128 feedback requests; do not add. Generation stage cohort and selected parent production are different scopes. Build seconds include compiler process/admission; worker wall includes check/timing/IO; do not add nested categories.",
+  "billing": "No registered price; no monetary inference",
+  "completed_observation_components": {
+    "build_attempts": 21,
+    "build_seconds": 265.74692583084106,
+    "checks_seconds": 70.5258265035227,
+    "elapsed_wall_seconds": 1262.815814256668,
+    "new_model_requests": 0,
+    "new_model_tokens": 0,
+    "note": "build wall includes admission/compiler; check/timing included in worker wall, never add as disjoint total",
+    "timing_seconds": 661.8994459547102,
+    "worker_process_seconds": 933.0583899421617,
+    "worker_processes": 33
+  },
+  "environment_probes": {
+    "exit_states": [
+      "passed",
+      "passed",
+      "failed"
+    ],
+    "processes": 3,
+    "seconds": 6.828821093775332
+  },
+  "full_feedback_study": {
+    "initial_profile_captures": 8,
+    "isolated_processes": 727,
+    "isolated_seconds": 5167.71941593755,
+    "maximum_model_requests": 128,
+    "missing_usage_receipts": 0,
+    "model_seconds": 20954.93385362625,
+    "money": null,
+    "overlap_note": "Model and isolated-process seconds are separate categories. Wrapper wall time is not added to contained work.",
+    "physical_model_requests": 128,
+    "pricing_status": "Shared local service has no registered per-token billing rate; no monetary cost inferred",
+    "tokens": 2109389
+  },
+  "generation_release_stage_summary": {
+    "calls": 32,
+    "reported_requests": 32,
+    "tokens": 409081,
+    "tokens_complete": true
+  },
+  "money": null,
+  "new_evaluation": {
+    "admission_failure": {
+      "build_wall_seconds": 140.49903964996338,
+      "compiler_process_seconds": 117.94443877693266,
+      "compiler_processes": 10,
+      "failed_or_unavailable_builds": 11,
+      "successful_builds": 10,
+      "unique_build_receipts": 21,
+      "worker_exit_states": [],
+      "worker_process_seconds": 0,
+      "worker_processes": 0
+    },
+    "binding_failure": {
+      "build_wall_seconds": 21.63622808456421,
+      "compiler_process_seconds": 0,
+      "compiler_processes": 0,
+      "failed_or_unavailable_builds": 21,
+      "successful_builds": 0,
+      "unique_build_receipts": 21,
+      "worker_exit_states": [
+        "passed"
+      ],
+      "worker_process_seconds": 5.217483352869749,
+      "worker_processes": 1
+    },
+    "completed_observation": {
+      "build_wall_seconds": 265.74692583084106,
+      "compiler_process_seconds": 242.3686473760754,
+      "compiler_processes": 21,
+      "failed_or_unavailable_builds": 0,
+      "successful_builds": 21,
+      "unique_build_receipts": 21,
+      "worker_exit_states": [
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "worker_process_seconds": 933.0583899421617,
+      "worker_processes": 33
+    },
+    "original_missing_image": {
+      "build_wall_seconds": 23.693354845046997,
+      "compiler_process_seconds": 0.6762609351426363,
+      "compiler_processes": 21,
+      "failed_or_unavailable_builds": 21,
+      "successful_builds": 0,
+      "unique_build_receipts": 21,
+      "worker_exit_states": [
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed"
+      ],
+      "worker_process_seconds": 0.2858259864151478,
+      "worker_processes": 9
+    }
+  },
+  "new_model_requests": 0,
+  "selected_generation": {
+    "includes_failed_attempts": true,
+    "missing_usage": 0,
+    "model_seconds": 2826.724974155426,
+    "physical_requests": 12,
+    "tokens": 115296
+  },
+  "selected_optimization_chain": {
+    "model_seconds": 2458.4115812778473,
+    "physical_requests": 16,
+    "scope": "seven frozen F3 seed71203 trajectories plus reused Residual handoff01; includes failures/duplicates/retained parents",
+    "tokens": 187628
+  }
+}
