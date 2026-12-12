@@ -7,7 +7,7 @@ SEMANTICS = {
     "rmsnorm_v1": "每行在 FP32 求平方和，除以有效列数 N，加 1e-5 后取倒平方根，再逐列乘 gamma，最后舍入 FP16。",
     "layernorm_compat_v1": "按行求总体方差，分母为有效列数 N，加 1e-5。FP32 归一化及逐列 gamma、beta 仿射后舍入 FP16。",
     "residual_rmsnorm_v1": "x 与 residual 在 FP32 相加后舍入 FP16。平方和与归一化分子必须使用同一舍入值。按有效 N 求均方，加 1e-5，逐列乘 gamma 后舍入 FP16。",
-    "matmul_v1": "入口轴序为 M,N,K。A[M,K] 乘 B[K,N]，完整 K 维在 FP32 累加，写回 FP16。M/N/K 各自的尾块都须有效。",
+    "matmul_v1": "入口轴序为 M,N,K。A[M,K] 乘 B[K,N]，完整 K 维在 FP32 累加，写回 FP16。M/N/K 各自的尾块都须有效。BW1000 gfx936 的中大形状主乘法采用合法 MMAC 路径（如 T.gemm），保持 FP16 输入和 FP32 累加；交付后须按实际分派、加载核符号及主 K 循环反汇编验收。小形状与必要标量边界对照独立计时。",
     "matmul_bias_silu_v1": "A[M,K] 乘 B[K,N]，全部 K 项用 FP32 累加，先舍入 FP16。再以 FP32 加逐列 bias 并第二次舍入 FP16，最后以 FP32 做 SiLU 后写回 FP16。",
     "swiglu_fp16_v1": "按 gate、up 次序读入，仅对 gate 用 FP32 做 SiLU，与 up 在 FP32 相乘后舍入 FP16。",
 }
@@ -53,7 +53,14 @@ MATRIX = (
     "in FP32. Prefer ordinary loads, multiplies and additions. Avoid matrix intrinsics, "
     "pipelining and cross-thread reductions for the first implementation."
 )
-GUIDES["matmul_v1"] = MATRIX
+GUIDES["matmul_v1"] = (
+    "Use a short legal BW1000 gfx936 MMAC implementation (for example T.gemm) "
+    "for the matrix main loop, with FP16 inputs and FP32 accumulation. Cover "
+    "every valid M/N/K tail by zero padding and bounded output stores. Keep "
+    "the first module complete and avoid speculative optimizations. Check the "
+    "actual loaded kernel and K loop for MMAC after compilation; scalar paths "
+    "are limited to explanatory or necessary boundary controls."
+)
 GUIDES["matmul_bias_silu_v1"] = MATRIX + (
     " Round the projected value to FP16, add bias in FP32 and round to FP16 again, "
     "then evaluate SiLU in FP32 and write the contract output."

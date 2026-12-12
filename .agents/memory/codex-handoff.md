@@ -2,9 +2,9 @@
 
 ## 2026-12-12 生成语义与逐轮指导
 
-**用户暂停优先（约19:45）：余项下周再做，必须等用户明确恢复。** `egg_guidance01/.pause-requested` 和已建campaign的任务级暂停标记已设置，驱动入口/回调增加既有checkpoint检查；没有触碰共享/global暂停标记、服务或其他任务。已确认本任务调度进程=0、运行容器=0。见[可恢复暂停检查点](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/pause-checkpoint.json)。以下“接续/待执行”均是历史计划，禁止自动运行。
+**当前：用户已明确恢复，正在按原顺序接续。** 原暂停检查点保留；核对真实响应/补丁/父子哈希后，仅清除本任务标记，按 `resume/1/wall-credit.json` 恢复原1599.326785秒活动余量，未重置计数或重发模型。原“尚未编译评测”判断不准确：暂停前已完成编译/47项检查，在 timing 中断；恢复仅为该中断评测登记第二进程尝试。回执 `20261212_205932_684253_c4f011` 通过验对/设备图检查、A/A和筛选，首候选退化而回退父版。`optimization-all-resumed.log` 正按 static97121→staged97121→staged97122→static97122 接续，勿重复启动。新增MMAC单因素专项在四格结束后独立执行，详见 tasks/plan.md；其新提示不改四格冻结输入。
 
-实际断点：静态97121已完成，model4/patch3/pair4，84864 tokens，所有候选未过完整门槛，最终保留父版fb627ab8…（采用增量1.0）。分阶段97121首轮已收到回应并物化补丁6e8e0369…，14133 tokens，pending=execute；尚未编译、验对、计时。已用model1/patch1/profile0/pair0，暂停剩余活动墙钟约1599秒；下一周不得让日历暂停时间吞掉剩余额度或重置已用计数，需显式记录暂停时长的预算处理。两个97122优化臂未创建，最终配对、留出未启动。全研究11请求/已知144191 tokens+2次G未知量，无需重新派发已收/未知请求。原始回应、源码、失败、预算和全部证据保留在原位置。
+历史暂停断点：静态97121已完成，model4/patch3/pair4，84864 tokens，最终保留父版fb627ab8…（采用增量1.0）。分阶段97121首轮补丁6e8e0369…，14133 tokens，pending=execute，model1/patch1/profile0/pair0，活动余量1599秒；编译/47项检查已完成，计时中断。两个97122优化臂、最终配对及留出在暂停时未启动。暂停时全研究11请求/已知144191 tokens+2次G未知量。原始回应、源码、失败、预算和全部证据保留，当前状态以实时campaign及报告为准。
 
 接手实施增量（19:08 后仍在运行）：`codex/egg-guidance` 的干净工作树 `C:/Users/34462/.codex/worktrees/egg-guidance/bw1000-operator-agent`，原基线 d1ce7ee，三档清单已提交推送 0f28024。主目录 D:/Job/毕业设计 的人工修改未动。当前唯一结果入口是 [egg_guidance01](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/README.md)。服务器原归档 `results/engineering/operator_skills/egg_guidance01`；驱动/隔离模块继续放 `temp/egg-guidance-checks`，没有覆盖旧部署。
 
