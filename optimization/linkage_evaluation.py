@@ -549,15 +549,17 @@ def run(out):
     spec = read(out / 'protocol.json')
     for item in spec['source_files']:
         checked(item)
-    # A recovered minimal host-mounted runtime is explicitly frozen per observation.
-    # Do not rewrite the production isolation module or relabel the missing old image.
-    from optimization import isolation
-    isolation.IMAGE = spec['runtime_image']
-    subprocess.run(['docker', 'image', 'inspect', spec['runtime_image']], check=True, capture_output=True, timeout=30)
     selected = read(out / 'device-selection.json')['selected']
     bound = binding_environment(selected)
     for k in ('HIP_VISIBLE_DEVICES', 'HLK_DEVICE_INDEX', 'HLK_DEVICE_PCI'):
         os.environ[k] = bound[k]
+    # Bind before importing isolation/device: importing torch may initialize HIP's mask.
+    # The override affects this evaluator process only; production remains untouched.
+    from optimization import isolation
+    isolation.IMAGE = spec['runtime_image']
+    subprocess.run(['docker', 'image', 'inspect', spec['runtime_image']], check=True, capture_output=True, timeout=30)
+    from runner.device import verify_assigned_device
+    verify_assigned_device()  # fail once before dispatch if the runtime binding is invalid
     started = time.time()
     freeze(out / 'start.json', {'started': started}) if not (out / 'start.json').exists() else None
     compile_all(out, spec)
