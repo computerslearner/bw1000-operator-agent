@@ -1,0 +1,224 @@
+{
+  "status": "paused_by_user",
+  "paused_unix": 1797076011.398565,
+  "scope": "egg_guidance01 only",
+  "resume": "Only after explicit user instruction next week; reconcile existing request receipts and frozen remaining budget first. Never redispatch unknown requests.",
+  "campaigns": [
+    {
+      "id": "egg-o-matmul-staged-s97121",
+      "state": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-staged-s97121/campaign.json",
+      "status": "ready",
+      "reason": null,
+      "pending": "execute",
+      "used": {
+        "model": 1,
+        "patch": 1,
+        "profile": 0,
+        "pair": 0
+      },
+      "limits": {
+        "model": 4,
+        "patch": 3,
+        "profile": 1,
+        "pair": 12,
+        "wall": 2400
+      },
+      "elapsed_at_pause_seconds": 800.6732149124146,
+      "remaining_at_pause_seconds": 1599.3267850875854,
+      "baseline": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "best": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "turns": [
+        {
+          "number": 1,
+          "request_exists": true,
+          "response_exists": true,
+          "request_receipt": {
+            "schema_version": 1,
+            "status": "parsed",
+            "started": 1797075491.8078384,
+            "deadline_unix": 1797076391.8078384,
+            "request_sha256": "97a2703ca5aad65373ab4a712b096d413b751607cc2b2c2200003d496722c688",
+            "backend": "chat_completions",
+            "model": "Qwen3.8-Flash-Next",
+            "seconds": 208.75535821914673,
+            "response_sha256": "17c3e28614ee5ae507ff9d25ee89d448a7da8aa65c4f809b4bf6c8c4da1229a3",
+            "usage": {
+              "model": "Qwen3.8-Flash-Next",
+              "response_id": "chatcmpl-a28339e5f4d32d89",
+              "request_bytes": 30801,
+              "response_bytes": 10780,
+              "usage_reported": true,
+              "total_tokens": 14133,
+              "prompt_tokens": 10543,
+              "completion_tokens": 3590,
+              "reasoning_tokens": 2047
+            }
+          },
+          "must_not_redispatch": false
+        }
+      ]
+    },
+    {
+      "id": "egg-o-matmul-static-s97121",
+      "state": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/campaign.json",
+      "status": "stopped",
+      "reason": "model_budget",
+      "pending": null,
+      "used": {
+        "model": 4,
+        "patch": 3,
+        "profile": 0,
+        "pair": 4
+      },
+      "limits": {
+        "model": 4,
+        "patch": 3,
+        "profile": 1,
+        "pair": 12,
+        "wall": 2400
+      },
+      "elapsed_at_pause_seconds": 2650.6341581344604,
+      "remaining_at_pause_seconds": 0,
+      "baseline": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "best": "fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4",
+      "turns": [
+        {
+          "number": 1,
+          "request_exists": true,
+          "response_exists": true,
+          "request_receipt": {
+            "schema_version": 1,
+            "status": "parsed",
+            "started": 1797073659.742481,
+            "deadline_unix": 1797074559.742481,
+            "request_sha256": "cd312408446431cf077127bc4cb7483461a56f046d5f847ed37637733a693e3e",
+            "backend": "chat_completions",
+            "model": "Qwen3.8-Flash-Next",
+            "seconds": 171.97233271598816,
+            "response_sha256": "ad4832623ce6464c4ee5151523fa014e382842ecb2683311f7743d946f109377",
+            "usage": {
+              "model": "Qwen3.8-Flash-Next",
+              "response_id": "chatcmpl-96707affdee45b44",
+              "request_bytes": 38232,
+              "response_bytes": 8006,
+              "usage_reported": true,
+              "total_tokens": 15976,
+              "prompt_tokens": 13007,
+              "completion_tokens": 2969,
+              "reasoning_tokens": 2047
+            }
+          },
+          "must_not_redispatch": false
+        },
+        {
+          "number": 2,
+          "request_exists": true,
+          "response_exists": true,
+          "request_receipt": {
+            "schema_version": 1,
+            "status": "parsed",
+            "started": 1797074132.198136,
+            "deadline_unix": 1797075032.198136,
+            "request_sha256": "5623fd15e23e0aa12e17f8d9b70e562492ea6cc1af70901301e11197bc59053b",
+            "backend": "chat_completions",
+            "model": "Qwen3.8-Flash-Next",
+            "seconds": 164.73511147499084,
+            "response_sha256": "9f0ab035c4d5f2ac1363768146ec6e76d442a688622a177fc4bd41a9427a5424",
+            "usage": {
+              "model": "Qwen3.8-Flash-Next",
+              "response_id": "chatcmpl-91c3addecb96bd64",
+              "request_bytes": 41471,
+              "response_bytes": 9983,
+              "usage_reported": true,
+              "total_tokens": 17586,
+              "prompt_tokens": 14778,
+              "completion_tokens": 2808,
+              "reasoning_tokens": 2047
+            }
+          },
+          "must_not_redispatch": false
+        },
+        {
+          "number": 3,
+          "request_exists": true,
+          "response_exists": true,
+          "request_receipt": {
+            "schema_version": 1,
+            "status": "parsed",
+            "started": 1797074653.6013176,
+            "deadline_unix": 1797075553.6013176,
+            "request_sha256": "b5d565e50d832574bd5b34cb738f7b376776568771ec3fabfc0b9afd96c755aa",
+            "backend": "chat_completions",
+            "model": "Qwen3.8-Flash-Next",
+            "seconds": 155.1377284526825,
+            "response_sha256": "2dff9bd4ef4df27c28a333c9d17933b45bae42f2f454fd82b8c93a185f5bc113",
+            "usage": {
+              "model": "Qwen3.8-Flash-Next",
+              "response_id": "chatcmpl-aac346a28df00c6c",
+              "request_bytes": 57866,
+              "response_bytes": 8578,
+              "usage_reported": true,
+              "total_tokens": 23279,
+              "prompt_tokens": 20463,
+              "completion_tokens": 2816,
+              "reasoning_tokens": 2047
+            }
+          },
+          "must_not_redispatch": false
+        },
+        {
+          "number": 4,
+          "request_exists": true,
+          "response_exists": true,
+          "request_receipt": {
+            "schema_version": 1,
+            "status": "parsed",
+            "started": 1797075031.8405025,
+            "deadline_unix": 1797075759.6102655,
+            "request_sha256": "d00c4b1c23679a59fcab95dc44a2802c598cd0c2ba9eb7f7e5616e6a912941c7",
+            "backend": "chat_completions",
+            "model": "Qwen3.8-Flash-Next",
+            "seconds": 159.29406118392944,
+            "response_sha256": "90b5be8d2e9b17b5b2326b15a332f6cffbe1797026072880c6f8ab90e7e6ba61",
+            "usage": {
+              "model": "Qwen3.8-Flash-Next",
+              "response_id": "chatcmpl-ae507aec9adb9be7",
+              "request_bytes": 66770,
+              "response_bytes": 8321,
+              "usage_reported": true,
+              "total_tokens": 28023,
+              "prompt_tokens": 25753,
+              "completion_tokens": 2270,
+              "reasoning_tokens": 2047
+            }
+          },
+          "must_not_redispatch": false
+        }
+      ],
+      "elapsed_at_terminal_state_seconds": 1847.87770986557,
+      "remaining_wall_at_terminal_state_seconds": 552.1222901344299
+    }
+  ],
+  "owned_processes_at_check": [],
+  "owned_running_containers_at_check": [],
+  "not_started": [
+    "egg-o-matmul-staged-s97122",
+    "egg-o-matmul-static-s97122"
+  ],
+  "evaluation": "final matched-window dual baselines and independent held-out evaluation not started; initial characterization and public witness results preserved",
+  "shared_services": "unchanged; no shared/global pause marker and no unrelated process termination",
+  "staged_pending": {
+    "turn": 1,
+    "action": "patch",
+    "child": "6e8e0369f289e2304dcbbf02fdc92f0f5f134c44e0219aedc710d2165e91e139",
+    "usage": {
+      "total_tokens": 14133,
+      "completion_tokens": 3590,
+      "prompt_tokens": 10543,
+      "reasoning_tokens": 2047
+    },
+    "receipt": "response received and source patch materialized; no compile/evaluation started; resume pending execute only after explicit authorization"
+  },
+  "wall_budget_resume_note": "Pause duration must not silently consume or reset the saved active budget. On explicit resume reconcile the recorded remaining wall allowance and log pause-time credit; keep all used counters and pending action unchanged.",
+  "scheduling_guard": "Task-local .pause-requested blocks experiment.py entry and callback checkpoints; shared services/global markers unchanged."
+}

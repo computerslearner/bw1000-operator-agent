@@ -168,15 +168,115 @@
       "reasoning_tokens": 2047,
       "usage_known": true,
       "request_elapsed_seconds": 171.97233271598816
+    },
+    {
+      "group": "optimization",
+      "arm": "static",
+      "seed": 97121,
+      "run": "egg-o-matmul-static-s97121",
+      "attempt": 2,
+      "outcome": null,
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/2/request.json",
+        "sha256": "5623fd15e23e0aa12e17f8d9b70e562492ea6cc1af70901301e11197bc59053b"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/2/response.json",
+        "sha256": "9f0ab035c4d5f2ac1363768146ec6e76d442a688622a177fc4bd41a9427a5424"
+      },
+      "receipt_status": "parsed",
+      "model": "Qwen3.8-Flash-Next",
+      "response_state": "received",
+      "prompt_tokens": 14778,
+      "completion_tokens": 2808,
+      "total_tokens": 17586,
+      "reasoning_tokens": 2047,
+      "usage_known": true,
+      "request_elapsed_seconds": 164.73511147499084
+    },
+    {
+      "group": "optimization",
+      "arm": "static",
+      "seed": 97121,
+      "run": "egg-o-matmul-static-s97121",
+      "attempt": 3,
+      "outcome": null,
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/3/request.json",
+        "sha256": "b5d565e50d832574bd5b34cb738f7b376776568771ec3fabfc0b9afd96c755aa"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/3/response.json",
+        "sha256": "2dff9bd4ef4df27c28a333c9d17933b45bae42f2f454fd82b8c93a185f5bc113"
+      },
+      "receipt_status": "parsed",
+      "model": "Qwen3.8-Flash-Next",
+      "response_state": "received",
+      "prompt_tokens": 20463,
+      "completion_tokens": 2816,
+      "total_tokens": 23279,
+      "reasoning_tokens": 2047,
+      "usage_known": true,
+      "request_elapsed_seconds": 155.1377284526825
+    },
+    {
+      "group": "optimization",
+      "arm": "static",
+      "seed": 97121,
+      "run": "egg-o-matmul-static-s97121",
+      "attempt": 4,
+      "outcome": null,
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/4/request.json",
+        "sha256": "d00c4b1c23679a59fcab95dc44a2802c598cd0c2ba9eb7f7e5616e6a912941c7"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-static-s97121/4/response.json",
+        "sha256": "90b5be8d2e9b17b5b2326b15a332f6cffbe1797026072880c6f8ab90e7e6ba61"
+      },
+      "receipt_status": "parsed",
+      "model": "Qwen3.8-Flash-Next",
+      "response_state": "received",
+      "prompt_tokens": 25753,
+      "completion_tokens": 2270,
+      "total_tokens": 28023,
+      "reasoning_tokens": 2047,
+      "usage_known": true,
+      "request_elapsed_seconds": 159.29406118392944
+    },
+    {
+      "group": "optimization",
+      "arm": "staged",
+      "seed": 97121,
+      "run": "egg-o-matmul-staged-s97121",
+      "attempt": 1,
+      "outcome": null,
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-staged-s97121/1/request.json",
+        "sha256": "97a2703ca5aad65373ab4a712b096d413b751607cc2b2c2200003d496722c688"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/results/source_optimization/campaigns/egg-o-matmul-staged-s97121/1/response.json",
+        "sha256": "17c3e28614ee5ae507ff9d25ee89d448a7da8aa65c4f809b4bf6c8c4da1229a3"
+      },
+      "receipt_status": "parsed",
+      "model": "Qwen3.8-Flash-Next",
+      "response_state": "received",
+      "prompt_tokens": 10543,
+      "completion_tokens": 3590,
+      "total_tokens": 14133,
+      "reasoning_tokens": 2047,
+      "usage_known": true,
+      "request_elapsed_seconds": 208.75535821914673
     }
   ],
   "summary": {
-    "actual_requests": 7,
-    "known_tokens": 61170,
+    "actual_requests": 11,
+    "known_tokens": 144191,
     "unknown_usage_requests": 2,
     "inflight_requests": 0,
     "terminal_unknown_responses": 2,
-    "observed_request_elapsed_seconds": 3194.7709863185883
+    "observed_request_elapsed_seconds": 3882.6932456493378
   },
   "reasoning_tokens_are_subset_of_completion_tokens": true
 }

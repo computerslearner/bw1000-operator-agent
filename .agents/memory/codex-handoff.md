@@ -2,6 +2,10 @@
 
 ## 2026-12-12 生成语义与逐轮指导
 
+**用户暂停优先（约19:45）：余项下周再做，必须等用户明确恢复。** `egg_guidance01/.pause-requested` 和已建campaign的任务级暂停标记已设置，驱动入口/回调增加既有checkpoint检查；没有触碰共享/global暂停标记、服务或其他任务。已确认本任务调度进程=0、运行容器=0。见[可恢复暂停检查点](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/pause-checkpoint.json)。以下“接续/待执行”均是历史计划，禁止自动运行。
+
+实际断点：静态97121已完成，model4/patch3/pair4，84864 tokens，所有候选未过完整门槛，最终保留父版fb627ab8…（采用增量1.0）。分阶段97121首轮已收到回应并物化补丁6e8e0369…，14133 tokens，pending=execute；尚未编译、验对、计时。已用model1/patch1/profile0/pair0，暂停剩余活动墙钟约1599秒；下一周不得让日历暂停时间吞掉剩余额度或重置已用计数，需显式记录暂停时长的预算处理。两个97122优化臂未创建，最终配对、留出未启动。全研究11请求/已知144191 tokens+2次G未知量，无需重新派发已收/未知请求。原始回应、源码、失败、预算和全部证据保留在原位置。
+
 接手实施增量（19:08 后仍在运行）：`codex/egg-guidance` 的干净工作树 `C:/Users/34462/.codex/worktrees/egg-guidance/bw1000-operator-agent`，原基线 d1ce7ee，三档清单已提交推送 0f28024。主目录 D:/Job/毕业设计 的人工修改未动。当前唯一结果入口是 [egg_guidance01](../../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/egg_guidance01/README.md)。服务器原归档 `results/engineering/operator_skills/egg_guidance01`；驱动/隔离模块继续放 `temp/egg-guidance-checks`，没有覆盖旧部署。
 
 G 的四格已终止：97121 控制组首稿、语义组第三稿交付；两格 97122 均 900s 未知响应，禁止重发。已知 45194 tokens + 2 次未知。两份源码原评价触及 4GiB cgroup OOM；16GiB 零模型调用恢复后都通过 22 形状/47公开检查、44独立输入对和44原始 callable 输入对。生成 profile v2 对 MatMul boundary_rows=0 已显式纠正记录，另加五类精确 FP32 累加/抵消/尾项/错位见证，两份源码及原生库均通过。共同父版语义第3稿 candidate fb627ab84d60b7e61fdedf688f989288fa1147333692f6a8555456a75bfc32a4，generated.py SHA146af83d12beee2b7df47e494ae3855c17c0078cd30b4d5137c11f13166d8061。父版全22分派已验证实际加载核的静态 MMAC、grid/LDS/VGPR，物理 PCI0000:86:00.0（80CU）。父版对 FP16 torch.mm 三进程12点描述 GM0.275841，有6点不稳定，不能称完整稳定结果；原8点GM0.55686稳定。
