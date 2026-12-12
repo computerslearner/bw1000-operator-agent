@@ -1,6 +1,6 @@
 # MatMul 生成语义与分阶段优化：egg_guidance01
 
-**已按用户新指令再次暂停；等待明确恢复。** 基线工程 `d1ce7ee`，三档清单提交 `0f28024`，与旧 K7 先导分列。服务器原始归档为 `/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/`；过程驱动在既有 `temp/egg-guidance-checks/` 隔离加载，没有覆盖原部署或主工作区人工修改。
+**已完成用户恢复后的全部已授权收口工作。** 基线工程 `d1ce7ee`，三档清单提交 `0f28024`，与旧 K7 先导分列。服务器原始归档为 `/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/egg_guidance01/`；过程驱动在既有 `temp/egg-guidance-checks/` 隔离加载，没有覆盖原部署或主工作区人工修改。
 
 公开协议和容量预检见 [工程方案](../../../../../../tasks/plan.md) 及 [12 点清单](../../../../../../configs/matmul_egg_tiers_v1.json)。小/中/大 2/5/5，另含 D01–D08 和宽投影 M=127/129 公开尾部，共 22 个唯一几何。三档是实验配比，调用频率未知。源模型配置中的 H/I、query/KV heads 已核对；FP16 实验与模型原 BF16 分列。
 
