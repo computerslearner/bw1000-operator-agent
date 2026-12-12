@@ -23,6 +23,10 @@ PAIRS = {'parent_final': ('parent', 'final'), 'torch_parent': ('torch', 'parent'
          'torch_final': ('torch', 'final'), 'old_final': ('old', 'final')}
 
 
+class AdmissionUnavailable(RuntimeError):
+    """No kernel was attempted; preserve receipts and allow the same run to resume."""
+
+
 def read(path):
     return json.loads(Path(path).read_bytes())
 
@@ -261,6 +265,7 @@ def register(out, image=None):
         'comparisons': PAIRS, 'primary': 'wall_group_mean_us',
         'timer': 'weekly-v2.0-event-wall-3r-50e-5x50w-seed17',
         'controls': 'two A/A per distinct callable before any cross-arm comparison; gain=max(3%,3*d), max across both arms',
+        'admission': 'same PCI, five samples <=10% busy and >=8GiB free; at most 30 readiness scans separated by 2s; abort batch without labeling kernel failure if unavailable',
         'noise': {'iqr_limit': .1, 'aa_drift_limit': .1, 'three_process_ratio_spread_limit': .1,
                   'stability_rechecks': 1},
         'failures': 'correctness failure suppresses that arm/shape performance; missing shape means full GM=null; no retuning; at most two platform attempts; one whole three-process stability recheck if unstable; both windows retained',
@@ -281,11 +286,19 @@ def admit(out, label):
     pci = selection['selected']['pci_bus_id']
     lock = ROOT / 'results/source_optimization' / ('.card-' + pci.replace(':', '_') + '.lock')
     with device_slot(lock, wait_seconds=900) as fd:
-        rows = scan(selection['mapping'])
-        save(out / 'admission' / (label + '-' + str(time.time_ns()) + '.json'), rows)
-        choose([r if r['pci_bus_id'] == pci else {**r, 'samples': []} for r in rows],
-               min_free_bytes=8 * 2**30, max_busy=10)
-        yield fd
+        for turn in range(30):
+            rows = scan(selection['mapping'])
+            save(out / 'admission' / (label + '-' + str(time.time_ns()) + '.json'), rows)
+            try:
+                choose([r if r['pci_bus_id'] == pci else {**r, 'samples': []} for r in rows],
+                       min_free_bytes=8 * 2**30, max_busy=10)
+            except RuntimeError:
+                if turn == 29:
+                    raise AdmissionUnavailable('same-card admission unavailable; no kernel attempted')
+                time.sleep(2)
+                continue
+            yield fd
+            return
 
 
 def compile_all(out, spec):
@@ -312,6 +325,8 @@ def compile_all(out, spec):
                         graphs[shape] = {'binaries_sha256': [hashlib.sha256(b).hexdigest() for b in binaries],
                             'calls': row['graph']['calls'], 'workspace': row['graph']['workspace'], 'io': row['io']}
                     value = {'status': 'compiled', **ref(path), 'graphs': graphs}
+                except AdmissionUnavailable:
+                    raise
                 except Exception as error:
                     value = {'status': 'compile_failed', 'error': repr(error)}
                 freeze(receipt, {**value, 'started': started, 'seconds': time.time() - started})
