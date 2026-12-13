@@ -1,0 +1,301 @@
+{
+  "plan": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/p2/generation_release/revalidation/plan.json",
+    "sha256": "6a8004c04f6c85deaba75ce67d2a7d7e62318bb46e2620e7236a067b8af0854d"
+  },
+  "execution": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/p2/generation_release/revalidation/execution.json",
+    "sha256": "b79ae14ab5f3e73ea636b2ecece4f8ab1b847ba7adea9c664d7c337075cf4c5c"
+  },
+  "release_version": "generation-K7-0bfbd77d2843",
+  "tasks": {
+    "add_relu_fp16_v1": {
+      "candidate": "ed160a031e32682535db976014ab049a177071602729c39d4ac87c5afb889afa",
+      "source_sha256": "7ec6e63fb6877c372ba548fb9e278cc8260f54925d21a6aca26bb9c64ad7d26c",
+      "manifest": "34e7f1098e3dfb0b17f929b0fb42ce433ae4696122782ce94222c003a1870f92",
+      "historical": {
+        "first_passed": 3,
+        "budget_passed": 4,
+        "denominator": 4
+      },
+      "planned_processes": 2,
+      "finished_processes": 2,
+      "passed": true,
+      "initial_checks": 66,
+      "initial_passed": 66,
+      "lifecycle_passed": 66,
+      "results": [
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/add_relu_fp16_v1/1/result.json",
+          "sha256": "45bfa626f43b0b6d61bbea91ac2f750c63aae545c8566ae7440f069e4dbdb939"
+        },
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/add_relu_fp16_v1/2/result.json",
+          "sha256": "7bf60ebd3da6692f074ef34fc5018a29e17b312840d8198279184f7992713af6"
+        }
+      ],
+      "failures": []
+    },
+    "reduce_sum_v1": {
+      "candidate": "6c0ab7dd9aa7da4d1766a8893ead625c2c185cd1d3eaed1c661b10e754300596",
+      "source_sha256": "6e872ed52fc759a65b598b87a3c11ce817d07f5f13ce8079f07078ed602d929d",
+      "manifest": "05c66ce3193651a88953eea027d9353c841719676ee1a9cfdbab6a551b7fb9f6",
+      "historical": {
+        "first_passed": 2,
+        "budget_passed": 3,
+        "denominator": 4
+      },
+      "planned_processes": 2,
+      "finished_processes": 2,
+      "passed": true,
+      "initial_checks": 78,
+      "initial_passed": 78,
+      "lifecycle_passed": 78,
+      "results": [
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/reduce_sum_v1/1/result.json",
+          "sha256": "1c063b4c035b5d61c617d9677e54d2eac7979f7a9fc2c21c8234da135267ccdf"
+        },
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/reduce_sum_v1/2/result.json",
+          "sha256": "6c87dee122bef3f186f02a5f839159e28516a07dd6c1177f14d59fe4a95bd1ae"
+        }
+      ],
+      "failures": []
+    },
+    "softmax_v1": {
+      "candidate": "57702acd5c70ce1645462cd3badf793393b3a98a0e22ca196991600678bb10cf",
+      "source_sha256": "c5068264f626043c72e2e317a971ce85821c06406e4feebe90aa063d7df7cdc7",
+      "manifest": "83af1606fa9753b0b75776948c1aa47bfde716b44e0e8b19bd251caaa1e77b62",
+      "historical": {
+        "first_passed": 1,
+        "budget_passed": 3,
+        "denominator": 4
+      },
+      "planned_processes": 2,
+      "finished_processes": 2,
+      "passed": true,
+      "initial_checks": 68,
+      "initial_passed": 68,
+      "lifecycle_passed": 68,
+      "results": [
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/softmax_v1/1/result.json",
+          "sha256": "3263a2da2448c3ed5a3e05fb9341bc0f6110e0653b00d345f9932f6aa376f751"
+        },
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/softmax_v1/2/result.json",
+          "sha256": "1810f87f81119501c5e619ad8dd2ade52de23c50c8e3ebf0631b6329b9e87912"
+        }
+      ],
+      "failures": []
+    },
+    "rmsnorm_v1": {
+      "candidate": "3aa60ffed9cf208f335232ce3b067f8646487935b068e701f1d9ff3d7642c477",
+      "source_sha256": "de296215bdae47d95c227d705618f4c679539b228e1619c240deffd513b4ce45",
+      "manifest": "3ec34c1d0939282450e9737ceedad627519835c796f9afbd7778471fa35769b4",
+      "historical": {
+        "first_passed": 2,
+        "budget_passed": 3,
+        "denominator": 4
+      },
+      "planned_processes": 2,
+      "finished_processes": 2,
+      "passed": true,
+      "initial_checks": 66,
+      "initial_passed": 66,
+      "lifecycle_passed": 66,
+      "results": [
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/rmsnorm_v1/1/result.json",
+          "sha256": "09a114a1b3f0560db1abde14163e1b1f9f0b34f1c0ae8b988c8b990001df6059"
+        },
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/rmsnorm_v1/2/result.json",
+          "sha256": "1771fa3c946027e19601ede5ff484c1df8cae58b8ad9a1ecd70cb7643a8a0258"
+        }
+      ],
+      "failures": []
+    },
+    "layernorm_compat_v1": {
+      "candidate": "08a2b977ebb53f1480eedb9c33ac9627e0fb40bc33ecb4b4ab7f291523bc22b2",
+      "source_sha256": "5bf7f1d1f1176bb8bcb8b41fb88d95ba3693d620c85c4cc4e51038c7cf55821d",
+      "manifest": "c171bff6ecfc362bd8a9c012f48bbf31c9140c02a9fc5827f439d9a85e138744",
+      "historical": {
+        "first_passed": 1,
+        "budget_passed": 4,
+        "denominator": 4
+      },
+      "planned_processes": 2,
+      "finished_processes": 2,
+      "passed": true,
+      "initial_checks": 76,
+      "initial_passed": 76,
+      "lifecycle_passed": 76,
+      "results": [
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/layernorm_compat_v1/1/result.json",
+          "sha256": "d123845ae5b76a6f7d7b45663a7280161d5359aaf4dd201fe104442108a2b27a"
+        },
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/layernorm_compat_v1/2/result.json",
+          "sha256": "2b57f7fd67097c9b548383dc39fcca027b577af8f5683c9af07f366338e6e3cc"
+        }
+      ],
+      "failures": []
+    },
+    "matmul_v1": {
+      "candidate": "9da228d31eeec84d1218e3d0a2bc31ef9aed871cd4bc6e6eced2ef891fa97768",
+      "source_sha256": "bc77b75ba59160dbbe992a1bc91c4c4fb08a3a689f5c0f6fe1dfabc8c0ccee6e",
+      "manifest": "8efff142be54997659414976b5ac35355408262570ad002b36567486cedcd5b6",
+      "historical": {
+        "first_passed": 4,
+        "budget_passed": 4,
+        "denominator": 4
+      },
+      "planned_processes": 2,
+      "finished_processes": 2,
+      "passed": true,
+      "initial_checks": 66,
+      "initial_passed": 66,
+      "lifecycle_passed": 66,
+      "results": [
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/matmul_v1/1/result.json",
+          "sha256": "c3a03cd8f4bb7192a2356cb82e163c6834496a0a958bd73253ca8afd5f123821"
+        },
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/matmul_v1/2/result.json",
+          "sha256": "6006d51c1dc6280ed76c65e8d309871cf1bfe9989b32fc15a1de0cfc8c915117"
+        }
+      ],
+      "failures": []
+    },
+    "residual_rmsnorm_v1": {
+      "candidate": "a8d9b7442f3b22170bde856b0501e482c0808dde9bd9d3b83ea3b5739c988128",
+      "source_sha256": "f0f63b528c25e4d5046bcc0724461231c3674dd23990cd6a75fb1cd70a1c3a34",
+      "manifest": "8cceb1b190d77e35ec71737de953f6bc4d44bb72d322eae1bf928aae99c7ce68",
+      "historical": {
+        "first_passed": 1,
+        "budget_passed": 4,
+        "denominator": 4
+      },
+      "planned_processes": 2,
+      "finished_processes": 2,
+      "passed": true,
+      "initial_checks": 76,
+      "initial_passed": 76,
+      "lifecycle_passed": 76,
+      "results": [
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/residual_rmsnorm_v1/1/result.json",
+          "sha256": "35c82ce2e2cd88669badd02147bf92e97008b6a2153925978f4240f67c0b6dfc"
+        },
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/residual_rmsnorm_v1/2/result.json",
+          "sha256": "dc68cfff1224863b58d6abef03a5cf4ca7315098b6fbe4fd04a17c3c80dc40d0"
+        }
+      ],
+      "failures": []
+    },
+    "matmul_bias_silu_v1": {
+      "candidate": "292b7fc038841b9fa3db37882c2faa3ac99ab7a1a41b44c38fd874bf035a8df1",
+      "source_sha256": "3b3efc5ccf4ff5445e6659832dc6d72b7bc999c9c5ee2cb84863a6749fb6fd96",
+      "manifest": "fc96ae9559b16475d4e23f18f070dcda1605f7b01711821ab3c33be6a4591044",
+      "historical": {
+        "first_passed": 4,
+        "budget_passed": 4,
+        "denominator": 4
+      },
+      "planned_processes": 2,
+      "finished_processes": 2,
+      "passed": true,
+      "initial_checks": 170,
+      "initial_passed": 170,
+      "lifecycle_passed": 170,
+      "results": [
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/matmul_bias_silu_v1/1/result.json",
+          "sha256": "1060a1c94845e987690595a555f5ee2c073db0eb7209c118bdcec46851e19742"
+        },
+        {
+          "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/direct-replay/matmul_bias_silu_v1/2/result.json",
+          "sha256": "46dbc0a984fefdc3981a52296c4f73b3096d8388c0c97b2f2dcd9ce898ca2d1e"
+        }
+      ],
+      "failures": []
+    }
+  },
+  "negatives": [
+    {
+      "name": "tail-layout",
+      "candidate": "9653c4bd8993bb6473af6b5009ef9f735a25cc3efbf72e8ed24482fb65161d3a",
+      "expected": "compile_error",
+      "detected": true,
+      "erroneous_acceptance": false,
+      "result": {
+        "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/negative-replay/tail-layout/result.json",
+        "sha256": "1a07ff961626c3c0b8a916e76a38526095444e2e7d3d17776fb50d94fa978682"
+      }
+    },
+    {
+      "name": "forward-long-k",
+      "candidate": "45125ea563829eb0433f076b9df2b41d3c785ac04366dca74305016dc2571f32",
+      "expected": "numeric_fail",
+      "detected": true,
+      "erroneous_acceptance": false,
+      "result": {
+        "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/negative-replay/forward-long-k/result.json",
+        "sha256": "71a47fc165f75fdfc56f672519ccc941811fa3407297d144e5e2deefad9c3662"
+      }
+    },
+    {
+      "name": "conditional-stop",
+      "candidate": "a135fe5d7afb391f6971cb5ea91a9ffc2ac0a7aa083797ac1c3e79070bf7896e",
+      "expected": "numeric_fail",
+      "detected": true,
+      "erroneous_acceptance": false,
+      "result": {
+        "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/negative-replay/conditional-stop/result.json",
+        "sha256": "4aa7796a0721ebe4d7bb40a928b03e27afa314bf4ec446db6e8f5fc6e5774743"
+      }
+    },
+    {
+      "name": "uncentered-variance",
+      "candidate": "3634ca545eacde37062fe5e0bbbd4cd81597da8283c0359cdc54158259ecf653",
+      "expected": "numeric_fail",
+      "detected": true,
+      "erroneous_acceptance": false,
+      "result": {
+        "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/negative-replay/uncentered-variance/result.json",
+        "sha256": "456cf056688eb1a23696b35eefaf1d7d45c0c3dc8cf82d0b19585cec30d63fcc"
+      }
+    }
+  ],
+  "complete": true,
+  "accepted": true,
+  "qualified_tasks": 8,
+  "required_tasks": 8,
+  "model_calls": 0,
+  "historical_scores_recomputed": false,
+  "publication_pointer_unchanged": true,
+  "limitations": [
+    "Two fresh processes on one physical BW1000 are finite replay evidence, not a generation-success-rate estimate.",
+    "Only the locked representative per task is replayed. Model generation, performance and formal cross-module transfer are outside this run.",
+    "New numerical failures do not alter the frozen sources or original reported observations."
+  ],
+  "platform_failures": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/p2/generation_release/revalidation/platform-failure.json",
+    "sha256": "16b3999010190b50bba953cd9b2e3b660eeb0d0154dcd61de10526ebf173bc01"
+  },
+  "frozen_source_hashes": {
+    "add_relu_fp16_v1": "7ec6e63fb6877c372ba548fb9e278cc8260f54925d21a6aca26bb9c64ad7d26c",
+    "reduce_sum_v1": "6e872ed52fc759a65b598b87a3c11ce817d07f5f13ce8079f07078ed602d929d",
+    "softmax_v1": "c5068264f626043c72e2e317a971ce85821c06406e4feebe90aa063d7df7cdc7",
+    "rmsnorm_v1": "de296215bdae47d95c227d705618f4c679539b228e1619c240deffd513b4ce45",
+    "layernorm_compat_v1": "5bf7f1d1f1176bb8bcb8b41fb88d95ba3693d620c85c4cc4e51038c7cf55821d",
+    "matmul_v1": "bc77b75ba59160dbbe992a1bc91c4c4fb08a3a689f5c0f6fe1dfabc8c0ccee6e",
+    "residual_rmsnorm_v1": "f0f63b528c25e4d5046bcc0724461231c3674dd23990cd6a75fb1cd70a1c3a34",
+    "matmul_bias_silu_v1": "3b3efc5ccf4ff5445e6659832dc6d72b7bc999c9c5ee2cb84863a6749fb6fd96"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "release_version": "generation-K7-0bfbd77d2843",
+  "plan": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/p2/generation_release/revalidation/plan.json",
+    "sha256": "6a8004c04f6c85deaba75ce67d2a7d7e62318bb46e2620e7236a067b8af0854d"
+  },
+  "execution": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/p2/generation_release/revalidation/execution.json",
+    "sha256": "b79ae14ab5f3e73ea636b2ecece4f8ab1b847ba7adea9c664d7c337075cf4c5c"
+  },
+  "result": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/p2/generation_release/revalidation/result.json",
+    "sha256": "04cbb2ae131a4d2a5821fdae979aea699b1749e184976e37db6f64d2e6a33124"
+  },
+  "source_hashes": {
+    "add_relu_fp16_v1": "7ec6e63fb6877c372ba548fb9e278cc8260f54925d21a6aca26bb9c64ad7d26c",
+    "reduce_sum_v1": "6e872ed52fc759a65b598b87a3c11ce817d07f5f13ce8079f07078ed602d929d",
+    "softmax_v1": "c5068264f626043c72e2e317a971ce85821c06406e4feebe90aa063d7df7cdc7",
+    "rmsnorm_v1": "de296215bdae47d95c227d705618f4c679539b228e1619c240deffd513b4ce45",
+    "layernorm_compat_v1": "5bf7f1d1f1176bb8bcb8b41fb88d95ba3693d620c85c4cc4e51038c7cf55821d",
+    "matmul_v1": "bc77b75ba59160dbbe992a1bc91c4c4fb08a3a689f5c0f6fe1dfabc8c0ccee6e",
+    "residual_rmsnorm_v1": "f0f63b528c25e4d5046bcc0724461231c3674dd23990cd6a75fb1cd70a1c3a34",
+    "matmul_bias_silu_v1": "3b3efc5ccf4ff5445e6659832dc6d72b7bc999c9c5ee2cb84863a6749fb6fd96"
+  },
+  "qualified_tasks": 8,
+  "positive_processes": 16,
+  "positive_initial_checks": 666,
+  "positive_lifecycle_checks": 666,
+  "positive_nondefault_stream_cases": 274,
+  "negative_processes": 4,
+  "negative_case_rows": 14,
+  "negative_sources_rejected": 4,
+  "erroneous_acceptances": 0,
+  "actual_source_calls": 1358,
+  "initial_platform_processes": 20,
+  "initial_platform_candidate_calls": 0,
+  "total_container_attempts": 40,
+  "model_calls": 0,
+  "unique_actual_container_ids": 20,
+  "published_pointer_unchanged": true,
+  "runtime_files_preserved": 388,
+  "original_candidate_and_export_bytes_preserved": true,
+  "old_device_packages_preserved": true,
+  "final_regression": 507,
+  "reproduction_driver": {
+    "path": "/srv/shaowenjie-storage/hlk/temp/2026-11-30-bw1000-workloads/post-migration-generation/seven-task-fresh-seeds/verified-entry/k7-completion/release/revalidation/frozen/harness/reproduction-driver.py",
+    "sha256": "1faa24fe8f81142d51a3e13064caf27e35d290c8e0bebca46f6f2e2684896b65"
+  },
+  "source_patch": {
+    "path": "/srv/shaowenjie-storage/hlk/results/engineering/p2/generation_release/revalidation/implementation.patch",
+    "sha256": "b6020d16d6cc13e4b3dd331987795272bc2b832c0e994e8dfbf10b7ec7093f5d"
+  },
+  "reproduction": "source env/activate.sh && PYTHONPATH=$PWD python -m agent.generation_revalidation replay --name fresh01",
+  "verification": "source env/activate.sh && PYTHONPATH=$PWD python -m agent.generation_revalidation verify",
+  "limitations": [
+    "Two fresh processes on one physical BW1000 are finite replay evidence, not a generation-success-rate estimate.",
+    "Only the locked representative per task is replayed. Model generation, performance and formal cross-module transfer are outside this run.",
+    "New numerical failures do not alter the frozen sources or original reported observations."
+  ]
+}

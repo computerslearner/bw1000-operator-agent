@@ -1,0 +1,48 @@
+{
+  "producer": "agent.generation_evidence:v1",
+  "task": "softmax_v1",
+  "candidate": "9eeb77f0bfc599d33acc31f46eb68d7ae57f98f7bb9d90dd7e103d9b90fade83",
+  "manifest_sha256": "24e6582dd6e6ae642d8a132fbdac803ae9b7aeb494fbe7ec97c56b05c9b5ab96",
+  "independent_validation": {
+    "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_200230_603609_8b4edf/independent-validation/validation-1/report.json",
+    "sha256": "88345d2b57dd6455334b31f265394ce71832a98b11e4adf2d40f33a5a9d1a3d2"
+  },
+  "correctness_deliverable": true,
+  "independent_generated_deliverable": true,
+  "model_lineage": {
+    "origin": "physical_model_receipts",
+    "policy": "contract_source_v6",
+    "chain": [
+      {
+        "candidate": "9eeb77f0bfc599d33acc31f46eb68d7ae57f98f7bb9d90dd7e103d9b90fade83",
+        "parent": null,
+        "kind": "source",
+        "request": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_200230_603609_8b4edf/request.json",
+          "sha256": "0b8de6172dabae73f13af13320095963ded622478f1448bd5e87a0c6d77c1199"
+        },
+        "response": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_200230_603609_8b4edf/response.json",
+          "sha256": "7542f947ed47dfcec3e0020f0bdd5d4956d0bb4640ac28389cdd5c6cc7e18f51"
+        },
+        "receipt": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_200230_603609_8b4edf/request-state.json",
+          "sha256": "3db8830013c8ab5ccc3c71d7d50836b6783eed02f545a5f3ca95867ca95e400c"
+        },
+        "response_id": "chatcmpl-b53de50fe260635d",
+        "source_hashes": {
+          "generated.py": "c61eb2b54f8cbe00d3d9232f1cab155a24b6fea0888205a5cf6975c0280cdc32"
+        },
+        "no_complete_kernel_example": true
+      }
+    ],
+    "shared_first": null,
+    "source_bytes_match": true,
+    "manual_target_source": false
+  },
+  "timing_required_for_correctness": false,
+  "direct_source": {
+    "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_200230_603609_8b4edf/independent-validation/validation-1/direct-source/report.json",
+    "sha256": "ff5e46af259f7ea05f669781d28ef185af58ce843d5cc16aa8b8522d6600b5f5"
+  }
+}
