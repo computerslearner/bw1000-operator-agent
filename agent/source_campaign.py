@@ -327,6 +327,8 @@ def context(s):
                 "device_package_sha256": (evaluation_data.get("device_packages") or {}).get(candidate_id),
                 "compile_status": evaluation_data.get("compile", {}).get("status"),
                 "correctness_status": evaluation_data.get("correctness", {}).get("status"),
+                "kernel_static": evaluation_data.get("kernel_static") if isinstance(evaluation_data.get("kernel_static"), dict) else None,
+                "kernel_dynamic": evaluation_data.get("kernel_dynamic") if isinstance(evaluation_data.get("kernel_dynamic"), dict) else None,
             }
         payload["hardware_context"]["candidate_bindings"] = bindings
     if spec.get("frozen_library") is not None:
