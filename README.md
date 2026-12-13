@@ -85,6 +85,19 @@ python -m runner.evaluate --candidate tests/fixtures/missing_tail.py --fixture
 
 ## Agent 基本实现
 
+### 硬件感知优化入口
+
+在 BW1000 上先用 `python -m runner.hardware <目录>` 采集当前物理卡的 `hardware.json`，再把快照绑定到源码优化 campaign。
+
+```bash
+python -m agent.source_campaign start matmul-hw-aware \
+  --baseline <基线评测报告> \
+  --hardware-snapshot <目录>/hardware.json \
+  --operator-skill --mode F3
+```
+
+也可以在受控服务器环境设置 `HLK_HARDWARE_SNAPSHOT`。campaign 会冻结快照摘要和 PCI/架构身份。模型请求会收到 wavefront、CU、线程上限、LDS、寄存器、工具链、候选计划和动态字段状态，并且每轮 patch 或 repair 必须提交一个机制族、作用形状、硬件证据和带 `source=prediction` 的资源预测。静态 MMAC 指令只作为编译证据，动态 MMAC、occupancy、带宽和寄存器活跃度缺失时保留为 unknown。
+
 默认采用固定顺序，只评测基线一个配置；包含编译、24 例正确性、正常调用计时和轨迹保存：
 
 ```bash
