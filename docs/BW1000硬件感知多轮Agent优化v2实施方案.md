@@ -105,6 +105,8 @@ MatMul 的单轴搜索暴露出统一线程和统一 tile 会把一个形状的�
 
 行归约和归一化统一使用 `row_shape_family` 与 `row_dispatch_plan`。计划会根据 M/N 几何区分 `small_decode`、`wide_rows`、`tall_batch`、`balanced_rows` 和 `irregular_tail`，并计算向量宽度、行分组和尾部填充浪费。所有值标记为 prediction，模型必须引用同卡设备包、A/A 和完整调用 wall 才能接受。
 
+硬件路由还会向模型冻结算子专属约束。ReduceSum 锁定累加类型和输出生命周期，Softmax 锁定稳定 max/sum 顺序，RMSNorm 锁定 FP32 平方和与 epsilon，LayerNorm 锁定中心化方差语义，Residual+RMSNorm 锁定残差舍入边界和中间结果 U 生命周期，逐元素算子锁定尾部掩码与输入生命周期。模型只能在约束允许的轴上提出一个改动，并必须覆盖相应失败检查。
+
 ### 多轮 Agent 的具体执行顺序
 
 1. **Profile 阶段**读取当前物理卡、父版设备包、grid/block、核数量和可用动态计数，分别指出每个形状族的瓶颈。

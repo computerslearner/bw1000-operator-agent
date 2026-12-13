@@ -1,5 +1,6 @@
 import unittest
 
+from agent.operator_skills import hardware_route
 from optimization.hardware_guidance import build_hardware_plan, shape_guidance, target_speedup_policy
 
 
@@ -67,6 +68,13 @@ class HardwareGuidanceTests(unittest.TestCase):
         self.assertEqual(result["shape_family"], "irregular_tail")
         self.assertEqual(result["tail_strategy"], "split_main_and_residual_rows")
         self.assertEqual(result["dispatch_plan"]["source"], "prediction")
+
+    def test_operator_route_freezes_semantics_and_failure_checks(self):
+        route = hardware_route("residual_rmsnorm_v1", self.snapshot(),
+                               shape={"shape_id": "M04", "M": 257, "N": 1003})
+        self.assertIn("fusion", route["operator_constraints"]["allowed_axes"])
+        self.assertIn("U_lifetime", route["operator_constraints"]["failure_checks"])
+        self.assertIn("residual_rounding_boundary", route["operator_constraints"]["locked_semantics"])
 
 
 if __name__ == "__main__":
