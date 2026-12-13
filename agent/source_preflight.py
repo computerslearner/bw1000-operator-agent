@@ -1,9 +1,11 @@
 """Validate source structure without importing or executing candidate Python."""
 import ast
+import json
 from inspect import Parameter, Signature
 from pathlib import PurePosixPath
 
 from optimization.candidates import source_name, validate_entry
+from optimization.dispatch_policy import audit_matmul_source_dispatch
 
 
 def has_implementation_ellipsis(tree):
@@ -43,10 +45,20 @@ def build_signature(args):
 def validate_sources(files, entry, shape_arity=None):
     validate_entry(entry, files)
     trees={}
+    dispatch_audits=[]
     for name,content in files.items():
         source_name(name)
         if name.endswith(".py"):
             trees[name]=ast.parse(content.decode("utf-8"),filename=name)
+            if "_pick_tile" in content.decode("utf-8"):
+                audit = audit_matmul_source_dispatch(content.decode("utf-8"))
+                dispatch_audits.append({"file": name, **audit})
+                if (audit.get("status") == "ok" and audit.get("shape_tile_branches")
+                        and not audit.get("shape_override_after_generic")):
+                    raise ValueError(
+                        "shape-specific MatMul tile assignment is overwritten by a later generic branch: "
+                        + json.dumps(audit, ensure_ascii=False, sort_keys=True)
+                    )
     visited=set()
     def find_build(name):
         if name in visited:
@@ -90,5 +102,7 @@ def validate_sources(files, entry, shape_arity=None):
         except TypeError as exc:
             raise ValueError(f"build cannot accept {shape_arity} shape arguments plus block and threads: {exc}") from exc
     return {"status":"passed","python_files":sorted(trees),"entry":entry,"shape_arity":shape_arity,
-            "checks":["syntax","entry_resolution","build_signature","placeholder_detection"],
+            "checks":["syntax","entry_resolution","build_signature","placeholder_detection",
+                      "matmul_shape_dispatch_order"],
+            "dispatch_audits": dispatch_audits,
             "numeric_validation":"bound task contract and device correctness checks"}

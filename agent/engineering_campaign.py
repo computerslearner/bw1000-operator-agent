@@ -25,13 +25,16 @@ def start(identifier, task, shape, *, release=MANIFEST, limits=None, profile=Non
     if row is None or row["campaign_shape_id"] is None or catalog["engineering_evaluation"] is None:
         raise ValueError("shape has no deployed source experiment entry")
     baseline = bound(catalog["engineering_evaluation"])
-    state = campaign.start(identifier, baseline=baseline, mode="F3", profile=profile,
+    start_kwargs = dict(identifier=identifier, baseline=baseline, mode="F3", profile=profile,
         comparison_profile=comparison_profile, target_shape=row["campaign_shape_id"],
         operator_skill=True, library_feedback=True, repair_feedback="v2",
         hardware_snapshot=hardware_snapshot,
         limits={**DEFAULT_LIMITS, **(limits or {})}, canonical_context=True,
         focus="Optimize this engineering shape against its editable parent and the measured released backend. "
               "Use the failure or measured trial to revise the next hypothesis, or explain why stopping is justified.")
+    if hardware_snapshot is not None:
+        start_kwargs["target_speedup"] = 1.5
+    state = campaign.start(**start_kwargs)
     freeze(campaign.location(identifier) / "entry.json", {
         "release": receipt(Path(release).resolve()), "task": task, "shape": shape,
         "baseline": catalog["engineering_evaluation"], "published_backend": row["backend"]})

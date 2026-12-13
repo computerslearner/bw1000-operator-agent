@@ -30,6 +30,9 @@ class HardwareSnapshotTests(unittest.TestCase):
                 "shared_memory_per_compute_unit_bytes": 65536,
                 "registers_per_block": 196608,
                 "device_memory_bytes": 68702699520,
+                "device_clock_khz": 1600000,
+                "memory_clock_khz": 1800000,
+                "memory_bus_width_bits": 4096,
             },
             "hip": "6.3",
             "torch": "2.5.1",
@@ -44,6 +47,8 @@ class HardwareSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["identity"]["arch_family"], "gfx936")
         self.assertEqual(snapshot["identity"]["wavefront_size"], 64)
         self.assertEqual(snapshot["limits"]["lds_bytes_per_block"], 65536)
+        self.assertEqual(snapshot["memory"]["theoretical_bandwidth_bytes_per_second"], 1843200000000)
+        self.assertEqual(snapshot["memory"]["bandwidth_source"], "static_hipDeviceProp_upper_bound")
         self.assertIsNone(snapshot["kernel_dynamic"]["occupancy"])
         self.assertEqual(snapshot["field_status"]["kernel_dynamic"]["occupancy"], "unknown")
 

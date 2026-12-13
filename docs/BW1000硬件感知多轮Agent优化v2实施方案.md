@@ -1,0 +1,197 @@
+# BW1000 硬件感知多轮 Agent 优化 v2 实施方案
+
+## 目标
+
+本方案保留现有的多轮 Agent、候选源码、Profile、修复反馈、正确性门禁和独立确认流程。升级重点是把形状族、BW1000 资源模型和按形状分派纳入每一轮决策，使模型根据当前物理卡和实际形状选择 wave、block、tile、LDS、寄存器工作量与回退路径。
+
+v1 任务、历史报告和盲评形状继续作为冻结历史。v2 使用独立的 `thesis-dev-v2-shapes` 形状集，任何 v1 与 v2 结果都不能混合统计。
+
+## 形状规格
+
+每个核心算子使用 10 个性能形状，固定为 2 个小形状、4 个中形状和 4 个大形状。每个形状登记以下信息。
+
+- 形状来源和模型阶段
+- dtype、布局和轴序
+- 小、中、大分类依据
+- 方形、宽型、高瘦型或尾部类型
+- 预计 wave、block、tile 和资源预算
+- 正确性、完整调用 wall 和独立确认状态
+
+MatMul v2 首批形状覆盖小方阵、中等宽矩阵、中等高瘦矩阵、中等尾部矩阵、大方阵、大宽矩阵和大高瘦矩阵。归约、Softmax、RMSNorm、LayerNorm 和 Residual+RMSNorm 使用二维行数与行宽族。逐元素算子使用小、中、大长度和非向量整除尾部。
+
+形状入口为 `configs/thesis_dev_v2_shapes.json`，结构约束为 `schemas/thesis_dev_v2_shapes.schema.json`，校验模块为 `optimization/shape_registry.py`。该入口目前已经包含 10 个任务，每个任务均通过 2/4/4 数量校验。
+
+## 多轮优化状态机
+
+现有 `source_campaign` 继续负责预算、父版、候选、证据归属、修复和晋升。每轮内部采用以下阶段卡片。
+
+| 阶段 | 主要问题 | 可修改轴 | 必须锁定 |
+|---|---|---|---|
+| `algorithm_structure` | 选择融合、重算、分段归约或矩阵计算组织 | 算法族、融合、归约结构 | dtype、布局、精度、生命周期 |
+| `parallel_mapping` | 决定行、列、batch 和 lane 的归属 | wave 数、线程数、lane 映射、行分组 | 算法族、数值契约 |
+| `tiling_resource` | 决定 tile 和每线程工作量 | BM、BN、BK、LDS 布局、行分组 | 算法族、lane 映射、精度 |
+| `memory_pipeline` | 决定向量化、预取和流水 | 向量宽度、预取、流水深度、LDS 布局 | 算法族、tile、精度 |
+| `dispatch_validation` | 验证形状分派和安全回退 | 分派谓词、形状变体、回退 | 数值契约、计时边界、父版变体 |
+
+阶段卡片由 `optimization/stage_protocol.py` 生成。每轮输出必须包含 `stage`、`role`、`hypothesis`、`affected_shapes`、`unchanged_shapes`、`risk_shapes`、`candidate_scope` 和 `stop_if`。`candidate_scope` 取 `general`、`shape_family` 或 `diagnostic_only`。
+
+模型角色采用 EGG 的逻辑分工，但仍由一个 campaign 控制器统一计费和调度。
+
+1. Profile 角色整理当前硬件和编译证据，提出一个瓶颈。
+2. Plan 角色选择一个机制和一个参数轴。
+3. Code 角色提交最小源码修改和形状分派。
+4. Debug 角色只处理编译、数值或生命周期失败。
+
+角色之间只传递已接受源码、数值契约、锁定决策、资源摘要、风险和证据 ID。失败尝试继续归档，避免污染下一阶段上下文。
+
+## BW1000 硬件上下文
+
+硬件事实只能来自当前物理卡快照、设备包、反汇编、hipprof 或经过校准的 PMC。gfx936、wavefront、CU、LDS 和寄存器上限属于静态约束。occupancy、DRAM bytes、动态 MMAC 和活跃寄存器缺失时保持 `unknown`。
+
+`optimization/resource_model.py` 负责生成资源预测，输出 wave 数、grid blocks、tile、LDS、尾部和驻留块代理。预测字段统一标记为 `source=prediction`。`optimization/profile_ingest.py` 只读取已有证据，不把静态 MMAC opcode 转换成动态利用率。
+
+每轮模型上下文固定包含以下五部分。
+
+1. 全局数值、布局、生命周期和输入输出契约
+2. 当前算子契约和 10 个形状矩阵
+3. 当前物理卡硬件快照和资源上限
+4. 当前阶段卡片和允许修改轴
+5. 结构化 JSON 输出格式与真实失败示例
+
+硬件绑定入口继续使用 `runner.device_pool`。基线、候选和独立进程必须绑定同一物理 PCI。手工设置 `HIP_VISIBLE_DEVICES` 不能替代运行级 PCI 校验。
+
+## 算子优化路线
+
+### MatMul
+
+- 小形状优先减少启动和分配开销，避免为了使用 MMAC 引入过大的 tile。
+- 中形状比较 64 和 128 级 tile、MMAC、LDS 复用和 wave 数。
+- 大形状比较更大的 tile、LDS 双缓冲、MMAC 主循环和流水深度。
+- M、N、K 非整除时使用专门尾部路径。
+- 每个候选检查设备代码、MMAC 静态证据、LDS、寄存器和完整调用 wall。
+
+### MatMul+Bias+SiLU
+
+分别诊断主 GEMM 和 epilogue。融合收益必须通过完整调用确认，不能把后处理减少的时间直接归因于 MMAC。
+
+### ReduceSum
+
+根据行数和行宽选择单 wave、多个 wave、行分组和两级归约。大行宽比较向量化加载、LDS 归约和部分和合并成本。
+
+### Softmax
+
+比较稳定 max/sum 归约、指数复用、重算和中间缓存。任何缓存方案都必须同时检查寄存器、LDS 和同步代价。
+
+### RMSNorm、LayerNorm 和 Residual+RMSNorm
+
+根据行宽和行数选择行分组与 wave 数。重点检查输入重读、统计归约、私有中间量生命周期、中心化方差和残差融合的舍入语义。
+
+### Add+ReLU 和其他逐元素融合
+
+重点选择向量宽度、线程数和启动配置。尾部使用安全标量路径，融合收益按完整调用 wall 确认。
+
+## 候选晋升与评测
+
+每个候选依次通过以下门禁。
+
+1. 源码接口、编译和设备包检查
+2. 全部 10 个形状正确性和边界检查
+3. 输入保护、旧输出保持和生命周期检查
+4. 同卡 A/A 波动校准
+5. 同卡完整调用 wall 配对
+6. 独立进程确认和必要 Profile
+7. 形状分派表与 holdout 形状验证
+
+1.5 倍目标按逐形状完整调用 wall 计算。
+
+```text
+candidate_complete_call_wall <= parent_complete_call_wall / 1.5
+```
+
+几何均值不能掩盖退化。未达到目标的形状登记为 `infeasible`，保存退化原因和父版回退。相对 PyTorch 或成熟库的结果单独报告。
+
+## 工程实施阶段
+
+### P0 版本和输入冻结
+
+- 保留 v1 任务与历史证据
+- 冻结 v2 形状注册表和摘要
+- 为任务契约增加 `shape_set_version` 和 `shape_set_sha256`
+- 确认每个形状的来源、dtype、布局和阶段
+
+### P1 硬件画像和父版基线
+
+- 通过 `runner.device_pool` 选择空闲卡
+- 保存 PCI、环境哈希和硬件快照
+- 对 10 个形状记录 grid、block、wave、LDS、寄存器和完整调用 wall
+- 识别动态 Profile 字段是否可用
+
+### P2 多轮阶段协议
+
+- 在 campaign 中绑定当前阶段和阶段卡片
+- 引入 Profile、Plan、Code、Debug 角色字段
+- 固定单机制、单参数轴和反证条件
+- 修正硬件计划 JSON Schema，避免模型输出紧凑旧格式导致预算浪费
+
+### P3 形状分派实现
+
+- 候选源码保存 shape-to-variant 分派表
+- 小、中、大形状允许不同 wave、block、tile 和流水配置
+- 所有形状保留可执行父版回退
+- 编译和评测覆盖每个分派分支
+
+### P4 MatMul 和 MatMul+Bias+SiLU
+
+- 先完成 MMAC、LDS、tile 和尾部路径闭环
+- 对照无阶段约束的同预算 campaign
+- 记录每轮模型调用、编译、Profile、正确性和完整调用成本
+
+### P5 其余算子
+
+按 Softmax、RMSNorm、LayerNorm、Residual+RMSNorm、ReduceSum、逐元素算子的顺序扩展。每个算子先完成一条形状族策略，再扩大到全部 10 个形状。
+
+### P6 正式证据和消融
+
+- 同卡、同环境、同父版重新运行全部 10 形状
+- 报告逐形状加速、最差形状、稳定性和失败类型
+- 比较固定流程、硬件感知流程和阶段化多轮流程
+- 统计模型调用、token、Profile、编译和设备运行成本
+
+## 当前已创建和待完成内容
+
+已创建以下工程组件。
+
+- `configs/thesis_dev_v2_shapes.json`
+- `optimization/shape_registry.py`
+- `optimization/resource_model.py`
+- `optimization/dispatch_policy.py`
+- `optimization/profile_ingest.py`
+- `optimization/stage_protocol.py`
+- `optimization/v2_contract.py`
+- `agent/role_prompts.py`
+- 对应的 v2 单元测试
+- `source_campaign` 的可选 shape spec 绑定、阶段卡片和严格嵌套 `hardware_plan` Schema
+
+当前 v2 形状注册表已经完成离线结构校验，评测链路已经支持通过 `--shape-spec configs/thesis_dev_v2_shapes.json` 读取 10 个性能形状、特殊用例和生命周期用例。v1 默认路径仍读取原始 `cases.json`。服务器隔离 overlay 已完成 MatMul v2 父版全形状验证，覆盖 10 个性能形状、22 个正确性案例和 shape-set 摘要绑定。
+
+最近一次硬件感知 MatMul campaign 已成功生成包含 BN、LDS 预算、回退和逐形状目标的候选。早期候选曾在控制流中被后续条件覆盖，实际设备图没有发生预期变化，完整调用收益为 0 个形状达标。这条失败样例已经明确了后续必须加入的源码生效检查，包括最终 launch 参数、设备包差异和反汇编路径。服务器的隔离评测还遇到缺失 Docker 镜像，后续通过项目认可的非容器开发入口继续，不能把该次结果当作正式性能证据。
+
+2026-12-13 已通过隔离 overlay 的直接 runner 完成第五轮 MatMul 候选复测。候选修复了宽矩阵 BN 分派被后续线程条件覆盖的问题，在同一张 `0000:86:00.0` 上通过编译、22 个正确性案例和 10 个性能形状，并完成独立进程复测。相对 v2 父版的完整调用 wall 比例为 S01 1.030×、S02 1.026×、M01 3.186×、M02 3.179×、M03 1.674×、M04 2.370×、L01 1.649×、L02 9.147×、L03 43.816×、L04 17.423×，共 8/10 形状达到 1.5×。S01 和 S02 仍未达标。另一个仅针对 S01 的 16×16 tile 诊断候选通过正确性但退化到相对 reference 1.453×，已保留为失败证据。该批结果仍为 development-only，动态 MMAC 利用率、occupancy、DRAM bytes 和活跃寄存器计数未知，不能晋升正式成绩。
+
+随后针对 L01 做了两类单轴诊断。早期 `BN=128` 测试仍存在控制流覆盖风险，得到的 1.445×和 1.448×仅能作为历史诊断。最后一次按真实覆盖顺序生成的候选已经修正该问题，22 个正确性案例通过，但 L01 相对 runner reference 的完整调用 wall 为 0.886×，M04 为 1.071×。因此早期 L01 数字已撤回，L01 应继续作为独立形状研究，保留父版回退，避免改动已经通过的宽型和高瘦型分派。
+
+同一张卡上已完成 `MatMul+Bias+SiLU` 的 v2 父版接入。其 10 个形状均完成编译、正确性和完整调用测量，22 个正确性案例通过。L03 和 L04 相对 runner reference 分别只有 0.074×和 0.130×，因此该算子后续应先拆分 GEMM 主体与 SiLU epilogue 的成本，再复用 MatMul 的 MMAC/LDS 研究，不能直接套用 MatMul 的单一分派表。
+
+本轮新增了可执行的 MatMul 形状族分派计划。`resource_model` 根据几何输出 small、square、wide、tall 和 irregular_tail，`dispatch_policy` 为每个登记形状生成 BM、BN、BK、线程、LDS 预测和父版回退。将分类路由直接写入候选源码后进行的 r10 反证显示，统一套用分类路线会导致 L01 为 0.882×、M04 为 0.509×、M02 为 0.799×，即使正确性通过也不能直接晋升。最后一轮真实覆盖顺序复核进一步显示 L01 为 0.886×、M04 为 1.071×。因此后续 Agent 必须把“形状族分类”作为候选空间入口，再由每个具体形状的同卡 wall 配对选择路线，不能把分类结果当成最终 tile 决策，也不能把早期未完全生效的 tile 数字当作有效成绩。
+
+## 参考边界
+
+EGG 提供阶段化 Profile、Code、Debug 协作和结构化提示词的参考。TVM Ansor、MetaSchedule 和 Triton autotune 提供分层搜索空间与按形状配置表的参考。它们的 CUDA、SM、warp、NCU 阈值不能直接作为 BW1000 事实。BW1000 的结论必须来自当前卡的快照、编译产物和可复现测量。
+
+## 本轮工程加固
+
+为避免模型候选出现“形状分支先赋值、线程通用分支后覆盖”的隐蔽错误，`optimization.dispatch_policy.audit_matmul_source_dispatch` 已接入 `agent.source_preflight.validate_sources`。候选源码只要包含 `_pick_tile`，预检就会解析线程默认分支和形状分支的顺序。发现形状分支没有位于通用默认值之后时，候选在编译前拒绝，并把审计 JSON 保存在本轮目录。该审计仍属于静态检查，设备包、实际 grid/block、LDS、反汇编和同卡 wall 仍需继续核验。
+
+资源模型还为每个 MatMul tile 计算填充后的 M/N/K、填充 FLOP 与有效 FLOP 的比例以及尾部浪费等级。`irregular_tail` 形状优先按浪费比例排序，并明确要求主 tile 与残余 tile 的分派路线。这个值是预测，用于缩小 Agent 搜索空间，不能替代同卡测量。
+
+在同一物理卡上完成的单轴搜索表明，L01 的 `128×64×32` 路线比 `64×128×16` 稳定，但相对 runner reference 只有 `1.138×`。M04 的专用 `launch_threads=256` 路线达到 `1.527×`，比直接缩小 tile 的方案可靠。当前最佳组合保留父版回退，尚未晋升正式父版，后续必须补独立进程与 `runner.compare --experiment source-bundle` 配对确认。

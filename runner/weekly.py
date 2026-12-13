@@ -8,6 +8,8 @@ from pathlib import Path
 
 import torch
 from runner.contract import ROOT, hash_files
+from optimization.shape_registry import load_shape_spec, shape_set_digest, task_shapes
+from optimization.v2_contract import contract_manifest
 
 
 @dataclass(frozen=True)
@@ -45,12 +47,43 @@ class WeeklyTask:
         return (inputs[0].shape[0], 1) if self.row_output else inputs[0].shape
 
 
-def load_contract(task, scope="dcu", *, engineering=None):
+def v2_lifecycle(task, shape_spec):
+    spec = load_shape_spec(shape_spec)
+    shape = next(row for row in task_shapes(task.key, spec=spec) if row["shape_id"] == "S01")
+    return {**shape, **dict(zip(shape["axes"], shape["values"])), "seed": 2026,
+            "pattern": "uniform", "case_id": "S01-lifecycle"}
+
+
+def performance_shapes(rows):
+    seen = set()
+    result = []
+    for row in rows:
+        if row.get("pattern") != "uniform" or row.get("shape_id") in seen:
+            continue
+        seen.add(row["shape_id"])
+        result.append({key: value for key, value in row.items() if key not in ("seed", "pattern", "case_id")})
+    return result
+
+
+def load_contract(task, scope="dcu", *, engineering=None, shape_spec=None):
     if scope not in ("dcu", "all"):
         raise ValueError("scope must be dcu or all")
-    manifest = json.loads((task.directory / "cases.json").read_text())
-    policy = json.loads((task.directory / "eval_config.json").read_text())
-    tolerance = json.loads((task.directory / "tolerance_record.json").read_text())
+    if shape_spec is not None:
+        if scope != "all":
+            raise ValueError("v2 shape specifications require full development coverage")
+        spec = load_shape_spec(shape_spec)
+        manifest = contract_manifest(task.key, spec=spec)
+        policy = json.loads((task.directory / "eval_config.json").read_text(encoding="utf-8"))
+        tolerance = json.loads((task.directory / "tolerance_record.json").read_text(encoding="utf-8"))
+        policy["tolerance"] = tolerance
+        policy["shape_set_version"] = spec["spec_version"]
+        policy["shape_set_sha256"] = shape_set_digest(spec)
+        rows = list(manifest["rows"])
+        rows.extend(manifest["specials"])
+        return rows, policy
+    manifest = json.loads((task.directory / "cases.json").read_text(encoding="utf-8"))
+    policy = json.loads((task.directory / "eval_config.json").read_text(encoding="utf-8"))
+    tolerance = json.loads((task.directory / "tolerance_record.json").read_text(encoding="utf-8"))
     if (manifest["spec_version"], manifest["task_id"], manifest["numeric_profile"]) != (
             task.spec_version, task.task_id, task.numeric_profile):
         raise ValueError("unexpected task identity")
@@ -84,16 +117,23 @@ def tensor_hash(*inputs):
     return digest.hexdigest()
 
 
-def prepare_inputs(task, rows, directory):
+def prepare_inputs(task, rows, directory, *, shape_spec=None):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "manifest.json"
     generator_hash = hashlib.sha256((task.directory / "reference.py").read_bytes()).hexdigest()
-    manifest = json.loads(path.read_text()) if path.exists() else {
+    shape_binding = None
+    if shape_spec is not None:
+        spec = load_shape_spec(shape_spec)
+        shape_binding = {"version": spec["spec_version"], "sha256": shape_set_digest(spec)}
+    manifest = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {
         "spec_version": task.spec_version, "task_id": task.task_id, "numeric_profile": task.numeric_profile,
-        "torch": torch.__version__, "generator_sha256": generator_hash, "cases": {}}
+        "torch": torch.__version__, "generator_sha256": generator_hash, "cases": {},
+        "shape_spec": shape_binding}
     if manifest["generator_sha256"] != generator_hash or manifest["task_id"] != task.task_id:
         raise ValueError("input generator or task changed; register a distinct dataset version")
+    if manifest.get("shape_spec") != shape_binding:
+        raise ValueError("saved input manifest belongs to another shape specification")
     for row in rows:
         file = directory / (row["case_id"] + ".pt")
         record = manifest["cases"].get(row["case_id"])
@@ -128,13 +168,16 @@ def prepare_inputs(task, rows, directory):
     return manifest
 
 
-def development_inputs(task, rows, *, engineering=None):
-    lifecycle = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
+def development_inputs(task, rows, *, engineering=None, shape_spec=None):
+    lifecycle = v2_lifecycle(task, shape_spec) if shape_spec is not None else json.loads((task.directory / "cases.json").read_text(encoding="utf-8"))["lifecycle"]
     input_rows = rows if any(r["case_id"] == lifecycle["case_id"] for r in rows) else rows + [lifecycle]
-    dataset = ROOT / "results/inputs" / f"{task.spec_version}-{task.task_id.lower()}-{task.numeric_profile.lower()}"
+    suffix = ""
+    if shape_spec is not None:
+        suffix = "-" + shape_set_digest(load_shape_spec(shape_spec))[:16]
+    dataset = ROOT / "results/inputs" / f"{task.spec_version}-{task.task_id.lower()}-{task.numeric_profile.lower()}{suffix}"
     if engineering is not None:
         dataset = ROOT / "results/inputs" / ("engineering-" + task.key + "-" + engineering["sha256"][:16])
-    manifest = prepare_inputs(task, input_rows, dataset)
+    manifest = prepare_inputs(task, input_rows, dataset, shape_spec=shape_spec)
     inputs = {"manifest": str(dataset / "manifest.json"),
                         "manifest_sha256": hashlib.sha256((dataset / "manifest.json").read_bytes()).hexdigest(),
                         "generator_torch": manifest["torch"], "generator_sha256": manifest["generator_sha256"],
@@ -376,7 +419,7 @@ def run_request(task, request_path):
 
     request_path = Path(request_path)
     directory = request_path.parent
-    request = json.loads(request_path.read_text())
+    request = json.loads(request_path.read_text(encoding="utf-8"))
     result_path = directory / "worker_result.json"
     def shape_progress(phase, shape, **fields):
         event = {"unix": time.time(), "phase": phase, "shape": shape, **fields}
@@ -395,20 +438,26 @@ def run_request(task, request_path):
         result["device"] = verify_assigned_device()
         torch.set_num_threads(1)
         torch.set_num_interop_threads(1)
-        rows, policy = load_contract(task, request["scope"], engineering=request.get("engineering_context"))
+        shape_spec = request.get("shape_spec")
+        rows, policy = load_contract(task, request["scope"], engineering=request.get("engineering_context"), shape_spec=shape_spec)
         if request.get("engineering_context") is not None:
             result["engineering_context"] = request["engineering_context"]
+        if shape_spec is not None:
+            result["shape_spec"] = shape_spec
+            result["shape_set_version"] = policy.get("shape_set_version")
+            result["shape_set_sha256"] = policy.get("shape_set_sha256")
         result["tolerance_record"] = policy["tolerance"]
         result["tolerance_state"] = policy["tolerance"]["state"]
         result["timing_protocol_id"] = policy["timing_protocol_id"]
         source, source_root = evaluation_source(request, directory)
-        if hash_files([p for p in task.directory.iterdir() if p.is_file()]) != request["task_hash"]:
+        from runner.task_registry import get_task_adapter
+        if get_task_adapter(task.key).contract_hash(shape_spec) != request["task_hash"]:
             raise ValueError("task contract changed after submission")
         if hash_files([ROOT / "env/environment.json", ROOT / "env/packages.txt", ROOT / "env/activate.sh"]) != request["environment_id"]:
             raise ValueError("environment changed after submission")
         if hashlib.sha256((ROOT / policy["spec_path"]).read_bytes()).hexdigest() != policy["spec_sha256"]:
             raise ValueError("specification bytes changed")
-        recorded = json.loads((ROOT / "env/environment.json").read_text())
+        recorded = json.loads((ROOT / "env/environment.json").read_text(encoding="utf-8"))
         result["runtime"] = {name: version(name) for name in ("torch", "tilelang", "apache-tvm-ffi")}
         if (result["runtime"]["torch"] != recorded["torch"]["distribution_version"] or
                 result["runtime"]["tilelang"] != recorded["tilelang"]["version"]):
@@ -424,7 +473,7 @@ def run_request(task, request_path):
             "additional_compile_flags": None, "additional_compile_flags_reason": "no explicit flags supplied by this candidate",
             "spec_sha256": policy["spec_sha256"]}
         result["stage"] = "inputs"
-        lifecycle, input_rows, result["inputs"] = development_inputs(task, rows, engineering=request.get("engineering_context"))
+        lifecycle, input_rows, result["inputs"] = development_inputs(task, rows, engineering=request.get("engineering_context"), shape_spec=shape_spec)
         result["stage"] = "compile"
         started = time.perf_counter()
         save(result_path, result)
@@ -464,7 +513,7 @@ def run_request(task, request_path):
         result["correctness"] = {"status": "provisional_pass" if passed else "failed",
                                  "cases": checks, "seconds": time.perf_counter() - started}
         from runner.engineering import shapes
-        all_shapes = shapes(task, request.get("engineering_context"))
+        all_shapes = performance_shapes(rows) if shape_spec is not None else shapes(task, request.get("engineering_context"))
         result["coverage"] = []
         for shape in all_shapes:
             related = [c for c in checks if c["shape_id"] == shape["shape_id"]]

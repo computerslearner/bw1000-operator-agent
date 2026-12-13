@@ -33,6 +33,17 @@
       },
       "additionalProperties": false
     },
+    "memory": {
+      "type": "object",
+      "properties": {
+        "device_clock_khz": {"type": ["integer", "null"], "minimum": 0},
+        "memory_clock_khz": {"type": ["integer", "null"], "minimum": 0},
+        "memory_bus_width_bits": {"type": ["integer", "null"], "minimum": 0},
+        "theoretical_bandwidth_bytes_per_second": {"type": ["integer", "null"], "minimum": 0},
+        "bandwidth_source": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
     "software": {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
     "kernel_static": {"type": "object", "additionalProperties": true},
     "kernel_dynamic": {"type": "object", "additionalProperties": true},

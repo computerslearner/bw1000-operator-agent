@@ -90,6 +90,15 @@ def normalize_hardware_record(record: Mapping[str, Any], *, source_path: str | N
 
     raw_static = record.get("kernel_static") if isinstance(record.get("kernel_static"), Mapping) else {}
     raw_dynamic = record.get("kernel_dynamic") if isinstance(record.get("kernel_dynamic"), Mapping) else {}
+    memory_clock_khz = _integer(properties.get("memory_clock_khz"))
+    memory_bus_width_bits = _integer(properties.get("memory_bus_width_bits"))
+    device_clock_khz = _integer(properties.get("device_clock_khz"))
+    theoretical_bandwidth = None
+    if memory_clock_khz is not None and memory_bus_width_bits is not None:
+        # BW1000 reports the memory clock and bus width in hipDeviceProp_t.
+        # Keep the DDR transfer factor explicit.  This is a theoretical upper
+        # bound and must never be presented as measured DRAM traffic.
+        theoretical_bandwidth = memory_clock_khz * 1000 * (memory_bus_width_bits // 8) * 2
     static = {
         "threads_per_block": _integer(raw_static.get("threads_per_block")),
         "grid": raw_static.get("grid"),
@@ -131,6 +140,14 @@ def normalize_hardware_record(record: Mapping[str, Any], *, source_path: str | N
             "lds_bytes_per_compute_unit": _integer(properties.get("shared_memory_per_compute_unit_bytes")),
             "registers_per_block": _integer(properties.get("registers_per_block")),
             "device_memory_bytes": _integer(properties.get("device_memory_bytes")),
+        },
+        "memory": {
+            "device_clock_khz": device_clock_khz,
+            "memory_clock_khz": memory_clock_khz,
+            "memory_bus_width_bits": memory_bus_width_bits,
+            "theoretical_bandwidth_bytes_per_second": theoretical_bandwidth,
+            "bandwidth_source": "static_hipDeviceProp_upper_bound"
+            if theoretical_bandwidth is not None else "unknown",
         },
         "software": {
             "hip": _text(record.get("hip")),
@@ -231,6 +248,20 @@ def snapshot_digest(snapshot: Mapping[str, Any]) -> str:
     """Return a stable digest for the exact canonical snapshot object."""
     validate_snapshot(snapshot)
     data = json.dumps(snapshot, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    return hashlib.sha256(data).hexdigest()
+
+
+def legacy_snapshot_digest(snapshot: Mapping[str, Any]) -> str:
+    """Digest the pre-memory-extension v1 projection for old campaigns.
+
+    Campaigns created before the static memory fields were exposed remain
+    valid when the source bytes and all old fields are unchanged.  New
+    campaigns bind the enriched digest from :func:`snapshot_digest`.
+    """
+    validate_snapshot(snapshot)
+    legacy = copy.deepcopy(dict(snapshot))
+    legacy.pop("memory", None)
+    data = json.dumps(legacy, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
     return hashlib.sha256(data).hexdigest()
 
 

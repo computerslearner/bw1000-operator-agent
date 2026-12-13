@@ -11,6 +11,7 @@
 | 当前工程计划与待办 | [工程计划](tasks/plan.md)、[工程待办](tasks/todo.md) |
 | 代码、服务器及 GitHub 如何同步 | [仓库协作说明](docs/仓库协作说明.md) |
 | 与直接相关工作的对照及研究建议 | [EGG 对照分析](方向/EGG与BW1000毕设工程对照分析.md) |
+| BW1000 硬件感知多轮 Agent v2 升级方案 | [v2 实施方案](docs/BW1000硬件感知多轮Agent优化v2实施方案.md) |
 | 接手时读取的当前上下文 | [项目交接档案](.agents/memory/codex-handoff.md) |
 | 实验记录、历史报告与原始材料 | [实施记录](流程/md/韩灵康_BW1000毕业设计_实施记录.md)、[证据索引](流程/实施证据/README.md) |
 | 配套学习 | [学习工程](学习/算子优化与Agent实训/README.md)、[学习与毕设衔接计划](学习/第二周任务/韩灵康_第二周学习与毕设衔接计划.md)、[第四周任务](学习/第四周任务/韩灵康_第四周任务单.md) |
@@ -93,10 +94,20 @@ python -m runner.evaluate --candidate tests/fixtures/missing_tail.py --fixture
 python -m agent.source_campaign start matmul-hw-aware \
   --baseline <基线评测报告> \
   --hardware-snapshot <目录>/hardware.json \
-  --operator-skill --mode F3
+  --operator-skill --target-speedup 1.5 --mode F3
 ```
 
-也可以在受控服务器环境设置 `HLK_HARDWARE_SNAPSHOT`。campaign 会冻结快照摘要和 PCI/架构身份。模型请求会收到 wavefront、CU、线程上限、LDS、寄存器、工具链、候选计划和动态字段状态，并且每轮 patch 或 repair 必须提交一个机制族、作用形状、硬件证据和带 `source=prediction` 的资源预测。静态 MMAC 指令只作为编译证据，动态 MMAC、occupancy、带宽和寄存器活跃度缺失时保留为 unknown。
+v2 十形状开发评测使用独立 shape-set 摘要，保留 v1 默认评测不变。
+
+```bash
+python -m runner.evaluate --task matmul_v1 --scope all \
+  --shape-spec configs/thesis_dev_v2_shapes.json \
+  --candidate kernels/hcu/matmul_fp16.py
+```
+
+也可以在受控服务器环境设置 `HLK_HARDWARE_SNAPSHOT`。campaign 会冻结快照摘要和 PCI/架构身份。模型请求会收到 wavefront、CU、线程上限、LDS、寄存器、理论带宽上限、工具链、候选计划和动态字段状态，并且按每个登记形状生成算术强度、grid、wave、tile/LDS 预算、尾部状态、瓶颈假设、回退路径和反证条件。每轮 patch 或 repair 必须提交一个机制族、一个修改轴、作用形状、硬件证据、形状分派和带 `source=prediction` 的资源预测。静态 MMAC 指令只作为编译证据，动态 MMAC、occupancy、带宽和寄存器活跃度缺失时保留为 unknown。
+
+硬件指导遵循“诊断→机制→单轴修改→设备包审计→完整调用测量”的阶段顺序。`--target-speedup 1.5` 是相对当前父版的逐形状完整调用 wall 门槛，候选必须满足每个登记形状至少 1.5 倍才可进入确认；达不到的形状会登记为 `infeasible` 并保留回退路径。相对 PyTorch 或成熟库的结果独立报告。
 
 默认采用固定顺序，只评测基线一个配置；包含编译、24 例正确性、正常调用计时和轨迹保存：
 

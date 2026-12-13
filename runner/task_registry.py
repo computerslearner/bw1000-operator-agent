@@ -1,8 +1,10 @@
 """Trusted executable tasks and their contract, source and worker bindings."""
 import importlib
+import hashlib
 import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from runner.contract import ROOT, TASK_ID, hash_files, load_task
 
@@ -36,19 +38,42 @@ class TaskAdapter:
         return {'task_id': self.task_id, 'task_key': self.key,
                 'spec_version': task.spec_version, 'numeric_profile': task.numeric_profile}
 
-    def load_contract(self, scope='dcu', *, engineering=None):
+    def _shape_spec_path(self, shape_spec):
+        if shape_spec is None:
+            return None
+        raw = Path(shape_spec)
+        path = (ROOT / raw).resolve() if not raw.is_absolute() else raw.resolve()
+        if not path.is_relative_to((ROOT / "configs").resolve()) or path.name != "thesis_dev_v2_shapes.json":
+            raise ValueError("shape specification must be the registered v2 config")
+        return path
+
+    def contract_hash(self, shape_spec=None):
+        base = hash_files([p for p in self.directory.iterdir() if p.is_file()])
+        path = self._shape_spec_path(shape_spec)
+        if path is None:
+            return base
+        from optimization.shape_registry import load_shape_spec, shape_set_digest
+        spec = load_shape_spec(path)
+        if self.key not in {row["task_key"] for row in spec["tasks"]}:
+            raise ValueError("shape specification has no entry for this task")
+        return hashlib.sha256((base + "\n" + shape_set_digest(spec)).encode("ascii")).hexdigest()
+
+    def load_contract(self, scope='dcu', *, engineering=None, shape_spec=None):
         if scope not in ('dcu', 'all'):
             raise ValueError('scope must be dcu or all')
         if self.module is None:
             return load_task()
         from runner.weekly import load_contract
-        return load_contract(self.task, scope, engineering=engineering)
+        path = self._shape_spec_path(shape_spec)
+        return load_contract(self.task, scope, engineering=engineering,
+                             shape_spec=str(path) if path is not None else None)
 
     def validate_request(self, request):
         if request.get('task_key', TASK_ID) != self.key:
             raise ValueError('worker request differs from the registered task')
-        self.load_contract(request.get("scope", "dcu"), engineering=request.get("engineering_context"))
-        contract_hash = hash_files([p for p in self.directory.iterdir() if p.is_file()])
+        shape_spec = request.get("shape_spec")
+        self.load_contract(request.get("scope", "dcu"), engineering=request.get("engineering_context"), shape_spec=shape_spec)
+        contract_hash = self.contract_hash(shape_spec)
         if request.get('task_hash') != contract_hash:
             raise ValueError('task contract changed or request is bound to another task')
 
@@ -66,7 +91,7 @@ class TaskAdapter:
         task = self.task
         return {
             "adapter_version": self.api_version, "task_key": self.key, **self.metadata,
-            "task_hash": hash_files([p for p in self.directory.iterdir() if p.is_file()]),
+            "task_hash": self.contract_hash(),
             "inputs": list(task.input_names) if task else ["a", "b"],
             "shape_axes": list(task.dimensions) if task else ["N"],
             "input_dtype": task.input_dtype if task else policy["dtype"],

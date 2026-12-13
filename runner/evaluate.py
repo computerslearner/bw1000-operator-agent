@@ -28,7 +28,8 @@ def validate_candidate(source, *, fixture=False):
 
 
 def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixture=False,
-                       task_key=TASK_ID, scope="dcu", source_candidate_id=None, run_id=None, slot_fd=None, engineering_context=None):
+                       task_key=TASK_ID, scope="dcu", source_candidate_id=None, run_id=None, slot_fd=None,
+                       engineering_context=None, shape_spec=None):
     adapter = get_task_adapter(task_key)
     if source_candidate_id is None:
         source = validate_candidate(adapter.default_source if source is None else source, fixture=fixture)
@@ -39,14 +40,16 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
     if block > 65536 or threads > 1024:
         raise ValueError("plan exceeds this development runner's limits")
     _, policy, task_directory, task_metadata = evaluation_task(task_key, scope)
+    if shape_spec is not None:
+        _, policy = adapter.load_contract(scope, shape_spec=shape_spec)
     engineering = None
     if engineering_context is not None:
         from runner.engineering import load
         path = Path(engineering_context).resolve()
         engineering = {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         load(adapter.task, engineering)
-        adapter.load_contract(scope, engineering=engineering)
-    task_hash = hash_files([p for p in task_directory.iterdir() if p.is_file()])
+        adapter.load_contract(scope, engineering=engineering, shape_spec=shape_spec)
+    task_hash = adapter.contract_hash(shape_spec)
     candidate = None
     if source_candidate_id is not None:
         from optimization.candidates import CandidateStore
@@ -81,6 +84,8 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
                "plan": plan, "check_only": bool(check_only), "environment_id": environment_id}
     if engineering is not None:
         request["engineering_context"] = engineering
+    if shape_spec is not None:
+        request["shape_spec"] = str(adapter._shape_spec_path(shape_spec))
     (directory / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     before = device_snapshot()
     process = run_command([sys.executable, "-m", "runner.worker", str(directory / "request.json")],
@@ -111,6 +116,10 @@ def evaluate_candidate(source, *, block=256, threads=128, check_only=False, fixt
               "decision": "not_ranked_fixture" if fixture else "development_only",
               "cost": {"candidate_attempts": 1, "model_tokens": 0,
                        "total_wall_seconds": time.perf_counter() - started}}
+    if shape_spec is not None:
+        report["shape_spec"] = str(adapter._shape_spec_path(shape_spec))
+        report["shape_set_version"] = policy.get("shape_set_version")
+        report["shape_set_sha256"] = policy.get("shape_set_sha256")
     path = directory / "report.json"
     save(path, report)
     return report, path
@@ -129,6 +138,7 @@ def main():
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--fixture", action="store_true")
     parser.add_argument("--engineering-context", help="frozen supplemental engineering shapes")
+    parser.add_argument("--shape-spec", help="registered v2 shape specification")
     parser.add_argument("--run-id", help=argparse.SUPPRESS)
     parser.add_argument("--slot-fd", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -141,7 +151,8 @@ def main():
                                           check_only=args.check_only, fixture=args.fixture,
                                           task_key=args.task_key, scope=args.scope,
                                           source_candidate_id=args.source_candidate_id, run_id=args.run_id,
-                                          slot_fd=args.slot_fd, engineering_context=args.engineering_context)
+                                          slot_fd=args.slot_fd, engineering_context=args.engineering_context,
+                                          shape_spec=args.shape_spec)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps({"status": report["status"], "report": str(path)}, ensure_ascii=False))

@@ -18,7 +18,11 @@ from optimization.jobs import device_slot
 from runner.contract import ROOT
 from runner.observation import digest, evaluation_report, observation_task
 from runner.process import save
-from optimization.hardware_snapshot import load_snapshot, snapshot_digest
+from optimization.hardware_snapshot import load_snapshot, legacy_snapshot_digest, snapshot_digest
+from optimization.hardware_guidance import build_hardware_plan
+from optimization.shape_registry import load_shape_spec, shape_set_digest, task_shapes, validate_shape_set
+from optimization.stage_protocol import CANDIDATE_SCOPES, STAGES, build_stage_card
+from agent.role_prompts import build_role_prompts
 
 CAMPAIGNS = SESSIONS / "campaigns"
 CONFIG = ROOT / "configs/source_optimization.json"
@@ -38,6 +42,13 @@ inter_kernel_gap_us 是整个采集窗口的间隙总和，勿与单次 kernel_m
 静态 MMAC opcode 或静态计数只能说明设备包含有对应指令，不能说明动态执行次数、MMAC 利用率、occupancy 或带宽。
 动态字段为 null 或 unknown 时保持 unknown。resource_prediction 只能写预测并标注 source=prediction，不能把预测写成 measured。
 每个 patch 或 repair 只能选择一个 mechanism 和一个 route。硬件证据只能来自当前 campaign。
+hardware_context.hardware_plan 是按形状生成的冻结规划。先从 shape_policy 选择一个瓶颈和一个形状集合，
+再只改一个参数轴（例如 BM/BN/BK、线程、LDS 布局、流水深度或向量宽度）。输出必须说明
+single_change、dispatch_predicate、fallback、stop_if 和逐形状 expected_observation。不要把一个形状的收益泛化到全部形状。
+若请求包含 stage_card，必须按当前 stage 和 role 输出 affected_shapes、unchanged_shapes、risk_shapes、candidate_scope、stop_if，
+并保持 locked_decisions 不变。阶段之间只交接已接受源码、数值契约、资源摘要、风险和证据 ID。
+target_speedup 若为 1.5，指相对当前父版的完整调用 wall 时间逐形状至少 1.5 倍，不能用 geomean 或 kernel-only 时间替代。
+相对 PyTorch/库的结果必须单独报告。若某形状达不到目标，明确写 infeasible 并保留回退路径。
 不要返回 Markdown，不要捏造测量。"""
 
 def read(path):
@@ -59,6 +70,64 @@ def _contains_measurement_claim(value):
         return any(_contains_measurement_claim(item) for item in value)
     return False
 
+
+def _validate_hardware_plan(plan, payload, route, selected_shapes):
+    """Validate the EGG-style hardware plan attached to a source patch."""
+    if not isinstance(plan, dict):
+        raise ValueError("hardware_plan is required for a hardware-bound patch")
+    required = {"bottleneck", "single_change", "shape_policy", "dispatch", "stop_if"}
+    if not required.issubset(plan):
+        raise ValueError("hardware_plan must include bottleneck, single_change, shape_policy, dispatch and stop_if")
+    bottleneck = plan["bottleneck"]
+    if not isinstance(bottleneck, dict) or bottleneck.get("kind") not in route.get("bottleneck_kinds", []):
+        raise ValueError("hardware_plan bottleneck is not in the hardware route menu")
+    if not isinstance(bottleneck.get("why_now"), str) or not bottleneck["why_now"].strip():
+        raise ValueError("hardware_plan bottleneck must explain why it is selected")
+    bottleneck_ids = bottleneck.get("evidence_ids")
+    if (not isinstance(bottleneck_ids, list) or not bottleneck_ids
+            or any(item not in payload["evidence_ids"] for item in bottleneck_ids)):
+        raise ValueError("hardware_plan bottleneck evidence must cite current evidence")
+    change = plan["single_change"]
+    if (not isinstance(change, dict) or change.get("axis") not in route.get("single_change_axes", [])
+            or not isinstance(change.get("before"), str) or not isinstance(change.get("after"), str)
+            or not change["before"].strip() or not change["after"].strip()):
+        raise ValueError("hardware_plan single_change must select one registered parameter axis")
+    policy = plan["shape_policy"]
+    if not isinstance(policy, list) or not policy:
+        raise ValueError("hardware_plan shape_policy must be a non-empty list")
+    selected = set(selected_shapes)
+    covered = set()
+    for item in policy:
+        if not isinstance(item, dict):
+            raise ValueError("hardware_plan shape_policy entries must be objects")
+        ids = item.get("shape_ids")
+        if (not isinstance(ids, list) or not ids
+                or any(shape not in payload["shape_ids"] for shape in ids)
+                or covered.intersection(ids)):
+            raise ValueError("hardware_plan shape_policy shape_ids must be registered and disjoint")
+        if item.get("mechanism") not in route.get("allowed_mechanisms", []):
+            raise ValueError("hardware_plan shape_policy mechanism is not allowed")
+        for key in ("predicate", "fallback"):
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                raise ValueError(f"hardware_plan shape_policy requires {key}")
+        covered.update(ids)
+    if not selected.issubset(covered):
+        raise ValueError("hardware_plan shape_policy must cover every changed shape")
+    dispatch = plan["dispatch"]
+    if not isinstance(dispatch, dict):
+        raise ValueError("hardware_plan dispatch must be an object")
+    for key in ("predicate", "fallback"):
+        if not isinstance(dispatch.get(key), str) or not dispatch[key].strip():
+            raise ValueError(f"hardware_plan dispatch requires {key}")
+    holdout = dispatch.get("holdout_shape_ids", [])
+    if (not isinstance(holdout, list) or any(shape not in payload["shape_ids"] for shape in holdout)
+            or set(holdout).intersection(selected)):
+        raise ValueError("hardware_plan holdout shapes must be registered and outside the changed set")
+    if not isinstance(plan.get("stop_if"), list) or not plan["stop_if"]:
+        raise ValueError("hardware_plan stop_if must be a non-empty list")
+    if _contains_measurement_claim(plan):
+        raise ValueError("hardware_plan cannot claim unknown predictions are measured")
+
 def checked(item):
     path = Path(item["path"])
     if digest(path) != item["sha256"]:
@@ -70,7 +139,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None, hardware_snapshot=None):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None, hardware_snapshot=None, target_speedup=None, shape_spec_version=None, stage="algorithm_structure"):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -78,11 +147,17 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         raise ValueError("invalid feedback mode or budget")
     if not isinstance(focus,str) or len(focus)>4000 or type(review) is not bool:
         raise ValueError("invalid focus or review mode")
+    if stage not in STAGES:
+        raise ValueError("unknown optimization stage")
+    if target_speedup is not None and (isinstance(target_speedup, bool) or not isinstance(target_speedup, (int, float))
+                                       or target_speedup <= 1.0 or target_speedup > 100.0):
+        raise ValueError("target_speedup must be greater than one")
     old = None
     if session:
         if baseline or profile:
             raise ValueError("pass either a reviewed session or a baseline")
         directory, old = open_session(session)
+        stage = old.get("spec", {}).get("active_stage", stage)
         binding, request = build_round(session)
         baseline, profile = old["parent_report"], old["profile_directory"]
         if binding["feedback_mode"] != mode:
@@ -95,11 +170,35 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         hardware_snapshot = os.environ.get(HARDWARE_PATH_ENV)
     base_path, base, _ = evaluation_report(baseline)
     task, rows = observation_task(base, full=True)
+    if shape_spec_version is None and base.get("shape_set_version") == "thesis-dev-v2-shapes":
+        shape_spec_version = "thesis-dev-v2-shapes"
+    if shape_spec_version is not None:
+        if shape_spec_version != "thesis-dev-v2-shapes":
+            raise ValueError("unsupported shape specification version")
+        shape_spec = load_shape_spec()
+        validate_shape_set(shape_spec, task_key=task.key)
+        registered_v2 = task_shapes(task.key, spec=shape_spec)
+        current_ids = {row["shape_id"] for row in rows}
+        v2_ids = {row["shape_id"] for row in registered_v2}
+        if current_ids != v2_ids:
+            raise ValueError("v2 shape registry is not yet bound to this evaluation contract")
+        shape_spec_binding = {
+            "version": shape_spec_version,
+            "source": str(Path(shape_spec["source_path"]).resolve()),
+            "sha256": shape_set_digest(shape_spec),
+            "task_key": task.key,
+            "shape_ids": sorted(v2_ids),
+        }
+    else:
+        shape_spec_binding = None
     parent = CandidateStore().load(base["source_candidate_id"], task_key=task.key, task_hash=base["task_hash"])
     if parent.manifest_sha256 != base["source_manifest_sha256"]:
         raise ValueError("baseline manifest mismatch")
     spec = {"baseline": ref(base_path), "mode": mode, "session": session, "focus": focus,
             "limits": budgets, "config": ref(config_path), "profile": None}
+    if shape_spec_binding is not None:
+        spec["shape_spec"] = shape_spec_binding
+        spec["active_stage"] = stage
     if hardware_snapshot is not None:
         hardware_path = Path(hardware_snapshot).resolve()
         expected_pci = base.get("device", {}).get("pci_bus_id") if isinstance(base.get("device"), dict) else None
@@ -144,6 +243,12 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         spec["comparison_profile"] = ref(Path(comparison_profile) / "metadata.json")
     if type(operator_skill) is not bool:
         raise ValueError("operator_skill must be boolean")
+    if hardware_snapshot is not None and operator_skill and target_speedup is None:
+        target_speedup = 1.5
+    if target_speedup is not None:
+        if hardware_snapshot is None or not operator_skill:
+            raise ValueError("target_speedup requires a bound hardware snapshot and operator skill")
+        spec["target_speedup"] = float(target_speedup)
     if type(repair_feedback) is not bool and repair_feedback != "v2":
         raise ValueError("repair_feedback must be boolean or v2")
     if type(repair_first) is not bool:
@@ -261,7 +366,7 @@ def allowed(s):
 def context(s):
     spec = s["spec"]
     base_path, base, _ = evaluation_report(checked(spec["baseline"]))
-    task, _ = observation_task(base, full=True)
+    task, shape_rows = observation_task(base, full=True)
     parent = CandidateStore().load(s["baseline"], task_key=task.key, task_hash=base["task_hash"])
     hardware = None
     hardware_evidence = None
@@ -269,7 +374,8 @@ def context(s):
         bound = spec["hardware_snapshot"]
         source = checked(bound["source"])
         hardware = load_snapshot(source, expected_pci=bound.get("pci_bus_id"), expected_arch=bound.get("arch"))
-        if snapshot_digest(hardware) != bound.get("canonical_sha256"):
+        bound_digest = bound.get("canonical_sha256")
+        if snapshot_digest(hardware) != bound_digest and legacy_snapshot_digest(hardware) != bound_digest:
             raise ValueError("hardware snapshot changed")
         hardware_evidence = "hardware:" + bound["canonical_sha256"][:16]
     profile, facts = None, None
@@ -312,6 +418,17 @@ def context(s):
             "prediction_source": "prediction",
         },
     }
+    guidance_shapes = []
+    for row in shape_rows:
+        guidance_shapes.append({"shape_id": row.get("shape_id") or row.get("case_id"), **row})
+    payload["hardware_context"]["hardware_plan"] = build_hardware_plan(
+        hardware, task.key, guidance_shapes, target_speedup=1.5 if hardware is not None else None)
+    if spec.get("shape_spec"):
+        payload["stage_card"] = build_stage_card(
+            spec.get("active_stage", "algorithm_structure"), task.key, s["shape_ids"],
+            hardware_evidence_ids=[hardware_evidence] if hardware_evidence else [])
+        payload["role_prompts"] = build_role_prompts(payload["stage_card"])
+        payload["shape_registry"] = spec["shape_spec"]
     if hardware is not None:
         bindings = {}
         for candidate_id, row in s["candidates"].items():
@@ -331,6 +448,9 @@ def context(s):
                 "kernel_dynamic": evaluation_data.get("kernel_dynamic") if isinstance(evaluation_data.get("kernel_dynamic"), dict) else None,
             }
         payload["hardware_context"]["candidate_bindings"] = bindings
+        payload["hardware_context"]["hardware_plan"] = build_hardware_plan(
+            hardware, task.key, guidance_shapes, parent_bindings=bindings,
+            target_speedup=1.5)
     if spec.get("frozen_library") is not None:
         payload["external_library_comparison"] = spec["frozen_library"]
     payload.update(feedback_mode=mode, allowed_actions=allowed(s), shape_ids=s["shape_ids"],
@@ -490,6 +610,10 @@ def validate(decision, payload):
             raise ValueError("resource_prediction must be explicitly marked as prediction")
         if _contains_measurement_claim(prediction):
             raise ValueError("resource_prediction cannot claim measured values")
+        _validate_hardware_plan(decision.get("hardware_plan"), payload, route, shape_ids)
+    if kind in ("patch", "repair") and payload.get("shape_registry"):
+        from optimization.stage_protocol import validate_stage_decision
+        validate_stage_decision(decision, payload["stage_card"])
     if kind in ("profile","remeasure") and (not payload["candidates"][cid]["valid"]
             or decision.get("shape_id") not in payload["shape_ids"]):
         raise ValueError("measurement requires a validated candidate and development shape")
@@ -511,8 +635,77 @@ def decision_schema(payload):
             fields.update(hypothesis=text,expected_observation=text,falsification=text,
                           edits={"type":"array","items":edit,"minItems":1,"maxItems":8})
             required.extend(("hypothesis","expected_observation","falsification","edits"))
+            if payload.get("shape_registry"):
+                fields.update(
+                    stage={"enum": STAGES},
+                    role={"enum": ["profile", "plan", "code", "debug"]},
+                    affected_shapes={"type": "array", "items": {"enum": payload["shape_ids"]}, "minItems": 1},
+                    unchanged_shapes={"type": "array", "items": {"enum": payload["shape_ids"]}},
+                    risk_shapes={"type": "array", "items": {"enum": payload["shape_ids"]}},
+                    candidate_scope={"enum": CANDIDATE_SCOPES},
+                    stop_if={"type": "array", "items": text, "minItems": 1},
+                )
+                required.extend(("stage", "role", "affected_shapes", "unchanged_shapes", "risk_shapes", "candidate_scope", "stop_if"))
             if payload.get("hardware_context", {}).get("status") == "bound":
                 route = payload["hardware_context"]["route"]
+                # Keep the nested hardware plan constrained at generation time.
+                # The validator below enforces cross-field ownership and shape
+                # coverage.  This schema supplies the structural contract so
+                # the model does not spend a turn producing the legacy compact
+                # object form of shape_policy.
+                bottleneck_plan = {
+                    "type": "object",
+                    "properties": {
+                        "kind": {"enum": route["bottleneck_kinds"]},
+                        "why_now": text,
+                        "evidence_ids": citations,
+                    },
+                    "required": ["kind", "why_now", "evidence_ids"],
+                    "additionalProperties": True,
+                }
+                single_change_plan = {
+                    "type": "object",
+                    "properties": {
+                        "axis": {"enum": route["single_change_axes"]},
+                        "before": text,
+                        "after": text,
+                    },
+                    "required": ["axis", "before", "after"],
+                    "additionalProperties": True,
+                }
+                shape_policy_item = {
+                    "type": "object",
+                    "properties": {
+                        "shape_ids": {"type": "array", "items": {"enum": payload["shape_ids"]}, "minItems": 1},
+                        "mechanism": {"enum": route["allowed_mechanisms"]},
+                        "predicate": text,
+                        "fallback": text,
+                    },
+                    "required": ["shape_ids", "mechanism", "predicate", "fallback"],
+                    "additionalProperties": True,
+                }
+                dispatch_plan = {
+                    "type": "object",
+                    "properties": {
+                        "predicate": text,
+                        "fallback": text,
+                        "holdout_shape_ids": {"type": "array", "items": {"enum": payload["shape_ids"]}},
+                    },
+                    "required": ["predicate", "fallback"],
+                    "additionalProperties": True,
+                }
+                hardware_plan = {
+                    "type": "object",
+                    "properties": {
+                        "bottleneck": bottleneck_plan,
+                        "single_change": single_change_plan,
+                        "shape_policy": {"type": "array", "items": shape_policy_item, "minItems": 1},
+                        "dispatch": dispatch_plan,
+                        "stop_if": {"type": "array", "items": text, "minItems": 1},
+                    },
+                    "required": ["bottleneck", "single_change", "shape_policy", "dispatch", "stop_if"],
+                    "additionalProperties": True,
+                }
                 fields.update(
                     mechanism={"enum": route["allowed_mechanisms"]},
                     route={"enum": route["allowed_mechanisms"]},
@@ -520,8 +713,9 @@ def decision_schema(payload):
                     hardware_evidence_ids={"type":"array", "items":citations["items"], "minItems":1},
                     resource_prediction={"type":"object", "properties":{"source":{"const":"prediction"}},
                                          "required":["source"], "additionalProperties":True},
+                    hardware_plan=hardware_plan,
                 )
-                required.extend(("mechanism","route","shape_ids","hardware_evidence_ids","resource_prediction"))
+                required.extend(("mechanism","route","shape_ids","hardware_evidence_ids","resource_prediction", "hardware_plan"))
             if payload.get("repair_feedback", {}).get("version") != 2:
                 fields["comparison_evidence_ids"] = {"type":"array","items":citations["items"]}
                 if payload.get("repair_feedback"):
@@ -558,7 +752,8 @@ def ask(s, folder):
         decision, _ = advisor.propose(payload, folder, remaining(s))
     kind, cid = validate(decision, payload)
     item = {"kind":kind,"candidate_id":cid,"reason":decision["reason"],"decision":ref(response)}
-    for field in ("mechanism", "route", "shape_ids", "hardware_evidence_ids", "resource_prediction"):
+    for field in ("mechanism", "route", "shape_ids", "hardware_evidence_ids", "resource_prediction", "hardware_plan",
+                  "stage", "role", "affected_shapes", "unchanged_shapes", "risk_shapes", "candidate_scope", "stop_if"):
         if field in decision:
             item[field] = decision[field]
     if kind in ("patch","repair"):
@@ -573,7 +768,9 @@ def ask(s, folder):
                                allow_patch=True, explain_matches=enhanced,
                                infer_line_endings=s.get("feedback_version", 1) >= 3)
         (folder/"proposal.diff").write_bytes(patch)
-        child = CandidateStore().apply(s["task"],cid,patch)
+        shape_binding = s.get("spec", {}).get("shape_spec")
+        shape_spec = shape_binding.get("source") if isinstance(shape_binding, dict) else None
+        child = CandidateStore().apply(s["task"], cid, patch, shape_spec=shape_spec)
         from agent.source_preflight import validate_sources
         checked_source=validate_sources(child.files,child.manifest["entry"])
         if enhanced:
@@ -752,6 +949,9 @@ def summary(s):
     return {k:s[k] for k in ("id","task","status","baseline","best","used","pending")} | {
         "reason":s.get("reason"),"turns":len(s["turns"]),
         "hardware_snapshot":s.get("spec", {}).get("hardware_snapshot"),
+        "target_speedup":s.get("spec", {}).get("target_speedup"),
+        "active_stage":s.get("spec", {}).get("active_stage"),
+        "shape_spec":s.get("spec", {}).get("shape_spec"),
         "trajectory":str(location(s["id"])/"campaign.json")}
 
 def main():
@@ -771,6 +971,12 @@ def main():
     new.add_argument("--target-shape", help="require a device graph change only at this registered shape and pair it")
     new.add_argument("--library-feedback", action="store_true", help="include same-card, same-shape library comparisons")
     new.add_argument("--hardware-snapshot", help="freeze a validated BW1000 hardware.json for model context")
+    new.add_argument("--target-speedup", type=float, default=None,
+                     help="strict per-shape complete-call target relative to the bound parent")
+    new.add_argument("--shape-spec", dest="shape_spec_version", choices=["thesis-dev-v2-shapes"],
+                     help="bind the versioned ten-shape development registry after the task contract is migrated")
+    new.add_argument("--stage", choices=list(STAGES), default="algorithm_structure",
+                     help="active EGG-inspired optimization stage")
     new.add_argument("--operator-skill", action="store_true", help="include the task-specific BW1000 optimization guidance")
     repair = new.add_mutually_exclusive_group()
     repair.add_argument("--repair-feedback", action="store_true", help="use version 1 repair diagnostics")
@@ -789,7 +995,7 @@ def main():
     args = cli.parse_args()
     if args.cmd == "start":
         start(args.id,baseline=args.baseline,profile=args.profile,comparison_profile=args.comparison_profile,session=args.session,mode=args.mode,
-              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,hardware_snapshot=args.hardware_snapshot,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
+              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,hardware_snapshot=args.hardware_snapshot,target_speedup=args.target_speedup,shape_spec_version=args.shape_spec_version,stage=args.stage,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
     s = record(location(args.id)/"campaign.json") if args.cmd == "show" else (approve(args.id,args.sha256) if args.cmd=="approve" else resume(args.id))
     print(json.dumps(summary(s),ensure_ascii=False))
 

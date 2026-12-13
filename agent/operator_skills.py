@@ -96,6 +96,8 @@ def hardware_route(task_key: str, snapshot: Mapping[str, Any] | None,
             "registers_per_block": registers_block,
         },
         "unknown_dynamic_fields": unknown_dynamic,
+        "single_change_axes": ["BM", "BN", "BK", "threads", "LDS_layout", "pipeline_depth", "vector_width", "rows_per_block", "lane_mapping", "fusion"],
+        "bottleneck_kinds": ["launch_overhead", "parallelism", "memory_supply", "resource_pressure", "isa_path", "tail_handling", "reduction", "fusion_lifetime"],
         "shape": dict(shape) if isinstance(shape, Mapping) else None,
         "status": "hardware_bound" if snapshot else "hardware_unknown",
     }

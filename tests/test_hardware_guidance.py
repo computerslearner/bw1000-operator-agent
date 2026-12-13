@@ -1,0 +1,65 @@
+import unittest
+
+from optimization.hardware_guidance import build_hardware_plan, shape_guidance, target_speedup_policy
+
+
+class HardwareGuidanceTests(unittest.TestCase):
+    def snapshot(self):
+        return {
+            "identity": {
+                "product": "BW1000_H",
+                "arch": "gfx936:sramecc+:xnack-",
+                "arch_family": "gfx936",
+                "wavefront_size": 64,
+                "compute_units": 80,
+                "pci_bus_id": "0000:86:00.0",
+            },
+            "limits": {
+                "max_threads_per_block": 1024,
+                "max_threads_per_compute_unit": 2560,
+                "lds_bytes_per_block": 65536,
+                "lds_bytes_per_compute_unit": 65536,
+                "registers_per_block": 196608,
+            },
+            "memory": {
+                "memory_clock_khz": 1800000,
+                "memory_bus_width_bits": 4096,
+                "theoretical_bandwidth_bytes_per_second": 1843200000000,
+            },
+            "kernel_dynamic": {
+                "mmac_instructions": None,
+                "occupancy": None,
+                "dram_bytes": None,
+            },
+        }
+
+    def test_matmul_derives_shape_specific_budget(self):
+        result = shape_guidance(self.snapshot(), "matmul_v1", {
+            "shape_id": "D05", "M": 512, "N": 4096, "K": 512, "dtype": "float16",
+        })
+        self.assertEqual(result["shape_class"], "medium")
+        self.assertEqual(result["base_geometry"]["waves_per_block"], 2)
+        self.assertEqual(result["base_geometry"]["lds_bytes"], 16384)
+        self.assertGreater(result["arithmetic_intensity_flop_per_byte"], 100)
+        self.assertEqual(result["bottleneck"]["source"], "prediction")
+        self.assertIn("mmac_instructions", result["bottleneck"]["unknown_dynamic"])
+
+    def test_plan_covers_registered_shapes_and_freezes_target(self):
+        result = build_hardware_plan(self.snapshot(), "rmsnorm_v1", [
+            {"shape_id": "D01", "M": 1, "N": 128},
+            {"shape_id": "D05", "M": 4096, "N": 256},
+        ], target_speedup=1.5)
+        self.assertEqual(result["version"], "hcu-hardware-guidance-v1")
+        self.assertEqual([row["shape_id"] for row in result["shape_policy"]], ["D01", "D05"])
+        self.assertEqual(result["target_speedup"], 1.5)
+        self.assertIn("one mechanism family", " ".join(result["stage_rules"]))
+
+    def test_target_policy_is_per_shape(self):
+        result = target_speedup_policy({"D01": 1.6, "D05": 1.2})
+        self.assertFalse(result["all_shapes_qualified"])
+        self.assertEqual(result["shapes"]["D01"]["status"], "qualified")
+        self.assertEqual(result["shapes"]["D05"]["status"], "infeasible")
+
+
+if __name__ == "__main__":
+    unittest.main()
