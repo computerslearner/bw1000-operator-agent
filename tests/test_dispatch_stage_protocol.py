@@ -1,8 +1,8 @@
 import pytest
 
 from optimization.dispatch_policy import (audit_matmul_source_dispatch, build_dispatch_table,
-                                          build_matmul_dispatch_table, select_variant,
-                                          validate_dispatch_table)
+                                          build_matmul_dispatch_table, build_row_dispatch_table,
+                                          select_variant, validate_dispatch_table)
 from optimization.stage_protocol import build_stage_card, validate_stage_decision
 
 
@@ -48,6 +48,22 @@ def test_matmul_dispatch_table_separates_wide_tall_square_and_tail():
     assert families == {"S01": "small", "L01": "square", "L03": "wide",
                         "L04": "tall", "M04": "irregular_tail"}
     assert all(row["resource_plan"]["source"] == "prediction" for row in table["rows"])
+
+
+def test_row_dispatch_table_separates_shape_families():
+    shapes = [
+        {"shape_id": "S01", "values": [1, 128]},
+        {"shape_id": "M01", "values": [128, 1024]},
+        {"shape_id": "L03", "values": [512, 4096]},
+        {"shape_id": "L04", "values": [4096, 256]},
+        {"shape_id": "M04", "values": [257, 1003]},
+    ]
+    table = build_row_dispatch_table(shapes, operator="rmsnorm")
+    validate_dispatch_table(table, [shape["shape_id"] for shape in shapes])
+    families = {row["shape_id"]: row["family"] for row in table["rows"]}
+    assert families == {"S01": "small_decode", "M01": "wide_rows",
+                        "L03": "wide_rows", "L04": "tall_batch",
+                        "M04": "irregular_tail"}
 
 
 def test_matmul_source_audit_detects_final_shape_override():

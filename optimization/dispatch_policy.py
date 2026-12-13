@@ -6,7 +6,7 @@ import ast
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from optimization.resource_model import matmul_dispatch_plan
+from optimization.resource_model import matmul_dispatch_plan, row_dispatch_plan
 
 
 def build_dispatch_table(shapes: Sequence[Mapping[str, Any]], variants: Mapping[str, str], *, fallback: str) -> dict[str, Any]:
@@ -81,6 +81,35 @@ def build_matmul_dispatch_table(shapes: Sequence[Mapping[str, Any]],
         row["family"] = plans[row["shape_id"]]["family"]
         row["resource_plan"] = plans[row["shape_id"]]
     table["operator"] = "matmul"
+    table["resource_source"] = "prediction"
+    return table
+
+
+def build_row_dispatch_table(shapes: Sequence[Mapping[str, Any]],
+                             snapshot: Mapping[str, Any] | None = None,
+                             *, fallback: str = "parent_tail_safe",
+                             operator: str = "row_operator") -> dict[str, Any]:
+    """Build a shape-aware table for reductions and normalization operators."""
+    variants = {}
+    plans = {}
+    for shape in shapes:
+        shape_id = shape.get("shape_id")
+        if not isinstance(shape_id, str):
+            raise ValueError("row dispatch requires shape_id")
+        plan = row_dispatch_plan(shape, snapshot)
+        plans[shape_id] = plan
+        variants[shape_id] = {
+            "small_decode": "small_low_overhead",
+            "irregular_tail": "tail_safe",
+            "wide_rows": "wide_vector_row",
+            "tall_batch": "grouped_rows",
+            "balanced_rows": "balanced_wave_row",
+        }[plan["family"]]
+    table = build_dispatch_table(shapes, variants, fallback=fallback)
+    for row in table["rows"]:
+        row["family"] = plans[row["shape_id"]]["family"]
+        row["resource_plan"] = plans[row["shape_id"]]
+    table["operator"] = operator
     table["resource_source"] = "prediction"
     return table
 

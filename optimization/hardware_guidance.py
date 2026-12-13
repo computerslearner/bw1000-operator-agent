@@ -14,7 +14,7 @@ import math
 from typing import Any, Mapping, Sequence
 
 from optimization.resource_model import (matmul_dispatch_plan, matmul_resource_candidates,
-                                         row_resource_candidates)
+                                         row_dispatch_plan, row_resource_candidates)
 
 
 GUIDANCE_VERSION = "hcu-hardware-guidance-v1"
@@ -214,9 +214,9 @@ def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, An
     cu = _positive(identity.get("compute_units"), 1)
     resource_shape = {**shape, "values": [rows, width], "dtype": shape.get("dtype", "float16")}
     candidates = row_resource_candidates(resource_shape, {"identity": identity, "limits": limits})
+    dispatch = row_dispatch_plan(resource_shape, {"identity": identity, "limits": limits})
     bucket = shape.get("bucket")
-    selected_index = 0 if bucket == "small" else 2 if bucket == "large" else 1
-    selected = candidates[min(selected_index, len(candidates) - 1)] if candidates else {
+    selected = (dispatch["preferred_candidates"][0] if dispatch["preferred_candidates"] else None) or {
         "threads": 128, "waves_per_block": 2, "rows_per_block": 1, "vector_width": 1,
         "grid_blocks": rows, "blocks_per_cu": round(rows / cu, 4), "source": "prediction",
     }
@@ -239,10 +239,12 @@ def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, An
     bytes_per_row = width * _dtype_bytes(shape)
     return {
         "shape_class": cls,
+        "shape_family": dispatch["family"],
         "dimensions": {"rows": rows, "width": width},
         "threads": threads,
         "waves_per_block": _ceildiv(threads, wave),
         "resource_candidates": candidates,
+        "dispatch_plan": dispatch,
         "selected_resource": selected,
         "shape_bucket": bucket,
         "rows_per_block_prediction": row_group,
@@ -250,6 +252,7 @@ def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, An
         "blocks_per_cu": round(blocks / cu, 4),
         "logical_bytes_per_call": rows * bytes_per_row,
         "tail": {"rows": rows % row_group, "width": width % threads},
+        "tail_strategy": dispatch["tail_strategy"],
         "bottleneck": {"kind": bottleneck, "source": "prediction",
                         "unknown_dynamic": sorted(k for k, v in dynamic.items() if v is None)},
         "preferred_mechanisms": list(_MECHANISM_MENU.get(family, ["memory_supply", "parallelism", "tail_handling"])),

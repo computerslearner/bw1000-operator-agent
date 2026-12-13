@@ -1,5 +1,6 @@
 from optimization.resource_model import (matmul_dispatch_plan, matmul_resource_candidates,
-                                         matmul_shape_family, resource_summary, row_resource_candidates)
+                                         matmul_shape_family, resource_summary, row_dispatch_plan,
+                                         row_resource_candidates, row_shape_family)
 
 
 SNAPSHOT = {
@@ -47,3 +48,13 @@ def test_matmul_dispatch_plan_keeps_prediction_boundary():
     assert plan["tail_strategy"] == "split_main_and_residual_tiles"
     assert plan["preferred_candidates"][0]["padded_flops_over_useful"] <= plan["preferred_candidates"][1]["padded_flops_over_useful"]
     assert all("tail_waste_class" in item for item in plan["preferred_candidates"])
+
+
+def test_row_dispatch_distinguishes_decode_wide_tall_and_tail():
+    assert row_shape_family({"values": [1, 128]}) == "small_decode"
+    assert row_shape_family({"values": [512, 4096]}) == "wide_rows"
+    assert row_shape_family({"values": [4096, 256]}) == "tall_batch"
+    assert row_shape_family({"values": [257, 1003]}) == "irregular_tail"
+    plan = row_dispatch_plan({"shape_id": "M04", "values": [257, 1003]}, SNAPSHOT)
+    assert plan["tail_strategy"] == "split_main_and_residual_rows"
+    assert plan["preferred_candidates"][0]["padded_elements_over_useful"] <= plan["preferred_candidates"][1]["padded_elements_over_useful"]

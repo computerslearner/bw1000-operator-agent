@@ -60,6 +60,14 @@ class HardwareGuidanceTests(unittest.TestCase):
         self.assertEqual(result["shapes"]["D01"]["status"], "qualified")
         self.assertEqual(result["shapes"]["D05"]["status"], "infeasible")
 
+    def test_row_guidance_contains_shape_dispatch_and_tail_strategy(self):
+        result = shape_guidance(self.snapshot(), "rmsnorm_v1", {
+            "shape_id": "M04", "M": 257, "N": 1003, "dtype": "float16",
+        })
+        self.assertEqual(result["shape_family"], "irregular_tail")
+        self.assertEqual(result["tail_strategy"], "split_main_and_residual_rows")
+        self.assertEqual(result["dispatch_plan"]["source"], "prediction")
+
 
 if __name__ == "__main__":
     unittest.main()

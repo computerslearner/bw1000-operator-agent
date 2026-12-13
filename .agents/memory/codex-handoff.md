@@ -14,6 +14,7 @@
 - 本轮将 shape family 分派落实到本地 `resource_model` 和 `dispatch_policy`，并测试了源码级 small、square、wide、tall、irregular_tail 路由。r10 通过 22 个正确性案例，但 L01 只有 0.882×、M04 只有 0.509×相对 reference，说明统一分类路由会退化，已保留为反证，不晋升。后续必须对 L01/M04 分别做单轴实测并保留父版回退。相关计划为 `server-evidence/matmul-v2-dispatch-plan.json`，r10 报告和源码同目录保存。
 - 2026-12-13 后续单轴搜索已完成并写入 `server-evidence/matmul-v2-single-axis-round09-summary.json`。r12/r13 只改 L01 tile，r14/r15 只改 M04 tile，r16 改全局线程，r17 采用形状专属 launch，r18 组合 L01 大 tile 与局部 256 线程。所有候选均通过编译和 22 个正确性案例。r17 是本批开发阶段最佳组合，L01 相对 runner reference `1.138×`，M04 `1.527×`，相对 v2 父版 10 个形状中 8 个达到 1.5×，相对 reference 7/10 达到 1.5×。L01 仍未达到目标，r17 尚未完成 `runner.compare --experiment source-bundle` 和独立确认，不能晋升正式父版。
 - 新增 `optimization.dispatch_policy.audit_matmul_source_dispatch`，并接入 `agent.source_preflight.validate_sources`。它会在模型候选进入编译前检查 `_pick_tile` 的形状分支是否位于线程默认分支之后，防止形状参数被后续通用条件覆盖。新增测试后相关 v2 测试为 23 个用例通过，资源与协议回归合计 20 个用例通过。
+- 继续完善其余算子方案。`resource_model` 新增行算子的 `row_shape_family`、`row_dispatch_plan` 和尾部填充浪费预测，`dispatch_policy` 新增 `build_row_dispatch_table`，硬件指导会把这些分派计划注入 ReduceSum、Softmax、RMSNorm、LayerNorm 和 Residual+RMSNorm 的 Agent 上下文。方案文档补充了按算子、形状族、机制、参数轴和回退路径的首轮执行顺序。相关回归为 48 个测试通过、22 个子测试通过，`compileall` 通过。
 
 ## 当前交接增量：2026-12-12 汇报三项主线重组（当前阅读入口）
 

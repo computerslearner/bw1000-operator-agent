@@ -163,14 +163,76 @@ def row_resource_candidates(shape: Mapping[str, Any], snapshot: Mapping[str, Any
         if threads > max_threads:
             continue
         blocks = _ceildiv(rows, rows_per_block)
+        padded_rows = _ceildiv(rows, rows_per_block) * rows_per_block
+        padded_width = _ceildiv(width, vector_width) * vector_width
+        useful = rows * width
+        padded = padded_rows * padded_width
+        waste_ratio = padded / useful if useful else 1.0
         candidates.append({
             "threads": threads, "waves_per_block": _ceildiv(threads, wave),
             "rows_per_block": rows_per_block, "vector_width": vector_width,
             "grid_blocks": blocks, "blocks_per_cu": round(blocks / cu, 4),
             "tail": {"rows": rows % rows_per_block, "width": width % vector_width},
+            "padded_shape": {"rows": padded_rows, "width": padded_width},
+            "padded_elements_over_useful": round(waste_ratio, 6),
+            "tail_waste_class": ("none" if waste_ratio == 1.0 else
+                                  "high" if waste_ratio >= 1.25 else "moderate"),
             "source": "prediction",
         })
     return candidates
+
+
+def row_shape_family(shape: Mapping[str, Any]) -> str:
+    """Classify two-dimensional row operators before choosing a mapping."""
+    values = _values(shape)
+    if len(values) != 2:
+        raise ValueError("row shape family requires rows and width")
+    rows, width = values
+    if rows <= 16 and width <= 256:
+        return "small_decode"
+    if width % 8 or rows % 4:
+        return "irregular_tail"
+    if width >= 4 * max(1, rows) or width >= 2048:
+        return "wide_rows"
+    if rows >= 4 * max(1, width) or (rows >= 2048 and width <= 512):
+        return "tall_batch"
+    return "balanced_rows"
+
+
+def row_dispatch_plan(shape: Mapping[str, Any], snapshot: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Return a predictive row-operator dispatch plan for the Agent."""
+    family = row_shape_family(shape)
+    candidates = row_resource_candidates(shape, snapshot)
+    if family == "small_decode":
+        preferred = [candidates[0], candidates[1]]
+        fallback = "parent_or_library_small"
+        reason = "limit launch and row-group overhead for decode-sized work"
+    elif family == "irregular_tail":
+        preferred = sorted(candidates, key=lambda c: (c["padded_elements_over_useful"], c["threads"]))[:2]
+        fallback = "parent_tail_safe"
+        reason = "keep a scalar or masked residual path for row and vector tails"
+    elif family == "wide_rows":
+        preferred = [candidates[2], candidates[1], candidates[3]]
+        fallback = "parent_wide_row_safe"
+        reason = "give each wave enough contiguous columns while limiting row staging"
+    elif family == "tall_batch":
+        preferred = [candidates[2], candidates[3], candidates[1]]
+        fallback = "parent_tall_row_safe"
+        reason = "group rows only when launch parallelism amortizes reduction setup"
+    else:
+        preferred = [candidates[1], candidates[2], candidates[0]]
+        fallback = "parent_balanced_row_safe"
+        reason = "balance row ownership, vector width and wave occupancy"
+    return {
+        "family": family,
+        "preferred_candidates": preferred,
+        "fallback": fallback,
+        "reason": reason,
+        "tail_strategy": "split_main_and_residual_rows" if family == "irregular_tail" else "masked_vector_tail",
+        "predicate": {"shape_id": shape.get("shape_id"), "family": family},
+        "source": "prediction",
+        "unknown_fields": ["occupancy", "dram_bytes", "active_registers"],
+    }
 
 
 def resource_summary(shape: Mapping[str, Any], snapshot: Mapping[str, Any] | None = None) -> dict[str, Any]:

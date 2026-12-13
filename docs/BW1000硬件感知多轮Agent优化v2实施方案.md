@@ -90,6 +90,40 @@ MatMul v2 首批形状覆盖小方阵、中等宽矩阵、中等高瘦矩阵、�
 
 重点选择向量宽度、线程数和启动配置。尾部使用安全标量路径，融合收益按完整调用 wall 确认。
 
+## 其余算子的形状化完善方案
+
+MatMul 的单轴搜索暴露出统一线程和统一 tile 会把一个形状的收益传播成其它形状的退化。因此其余算子沿用多轮 Agent，但每一轮先选择形状族，再选择一个机制和一个参数轴。
+
+| 算子 | 主要形状族 | 首选硬件机制 | 重点参数轴 | 必须保留的回退 |
+|---|---|---|---|---|
+| ReduceSum | small decode、wide row、tall batch、irregular tail | wave 内归约、向量加载、LDS 部分和 | rows_per_block、threads、vector_width | 单 wave 标量尾部 |
+| Softmax | small row、宽行、窄高批、尾列 | max/sum 稳定归约、指数复用、LDS 或寄存器预算 | threads、rows_per_block、缓存策略 | 原稳定两遍归约 |
+| RMSNorm | decode 小行、宽 hidden、窄高批、尾宽 | 平方和归约、输入复用、FP32 累加 | threads、rows_per_block、vector_width | 单行安全归约 |
+| LayerNorm | 宽行、窄高批、尾列 | 均值/方差合并、Welford 或两遍归约 | lane_mapping、rows_per_block、LDS_layout | 原中心化方差路径 |
+| Residual+RMSNorm | 小行、宽 hidden、尾宽 | 残差求和与 RMS 统计融合 | fusion、threads、生命周期 | 保守中间结果 U 路径 |
+| Add+ReLU、SiLU | 小长度、中长度、大长度、非整除尾部 | 向量化访存、融合、启动开销 | vector_width、threads、tail predicate | 标量尾部 |
+
+行归约和归一化统一使用 `row_shape_family` 与 `row_dispatch_plan`。计划会根据 M/N 几何区分 `small_decode`、`wide_rows`、`tall_batch`、`balanced_rows` 和 `irregular_tail`，并计算向量宽度、行分组和尾部填充浪费。所有值标记为 prediction，模型必须引用同卡设备包、A/A 和完整调用 wall 才能接受。
+
+### 多轮 Agent 的具体执行顺序
+
+1. **Profile 阶段**读取当前物理卡、父版设备包、grid/block、核数量和可用动态计数，分别指出每个形状族的瓶颈。
+2. **Plan 阶段**只选择一个形状族、一个机制和一个参数轴。例如只改 `rows_per_block`，同时冻结数值精度、布局和计时边界。
+3. **Code 阶段**生成分派表，明确主路径、尾部路径和父版回退。不得把宽行的线程配置套到小 decode 行。
+4. **Debug 阶段**只处理编译、数值、生命周期和分派覆盖问题，并引用失败形状的真实反馈。
+5. **Validation 阶段**先检查完整形状正确性，再做同卡 A/A、配对 wall、独立进程复测。任一风险形状退化时，候选降级为分形状诊断。
+
+### 各算子的首轮研究任务
+
+- ReduceSum 先做 `M04=[257,1003]` 尾部路径和 `L03=[4096,1024]` 窄高批路径，验证行分组是否真正改变 grid/block。
+- Softmax 先比较宽行的寄存器复用与 LDS 缓存，重点观察寄存器压力和完整调用边界。
+- RMSNorm 先比较 `N=256` 窄 hidden 的多行分组和 `N=4096/8192` 宽 hidden 的单行多 wave 路径。
+- LayerNorm 先验证尾列、抵消输入和 Welford/两遍归约的数值一致性，再比较资源配置。
+- Residual+RMSNorm 先拆解残差读写、中间结果 U 生命周期和统计归约，避免只修改线程数。
+- Add+ReLU、SiLU 先测小形状启动开销，再测大形状向量宽度和尾部安全路径，不能用大形状收益覆盖小形状退化。
+
+每个算子完成首轮后再进入下一算子。每一轮保存候选源码、形状分派、失败记录、设备包摘要、输入哈希和同卡计时，最终按逐形状结果判断是否保留父版。
+
 ## 候选晋升与评测
 
 每个候选依次通过以下门禁。
