@@ -2,13 +2,14 @@
 import argparse
 from contextlib import nullcontext
 import json
+import os
 import re
 import time
 from pathlib import Path
 
 from agent import source_scoring
 from agent.advisor import Advisor
-from agent.operator_skills import operator_prior
+from agent.operator_skills import MECHANISMS, hardware_route, operator_prior
 from agent.source_rounds import build_round, reported_usage
 from agent.source_workflow import (SESSIONS, approved_candidate, load_profile_context,
                                    open_session, proposal_context, proposal_patch)
@@ -17,11 +18,13 @@ from optimization.jobs import device_slot
 from runner.contract import ROOT
 from runner.observation import digest, evaluation_report, observation_task
 from runner.process import save
+from optimization.hardware_snapshot import load_snapshot, snapshot_digest
 
 CAMPAIGNS = SESSIONS / "campaigns"
 CONFIG = ROOT / "configs/source_optimization.json"
 LIMITS = {"model": 7, "patch": 4, "profile": 4, "pair": 16, "wall": 1800}
 MAX_LIMITS = {"model":256, "patch":64, "profile":128, "pair":512, "wall":86400}
+HARDWARE_PATH_ENV = "HLK_HARDWARE_SNAPSHOT"
 SYSTEM = """你在 HCU 上优化给定源码。只输出一个 JSON 对象，解释用中文。每次选一个 allowed_actions 动作。
 必填 action, parent_id, evidence_ids (非空，精确引用), reason。parent_id 从 candidates 中复制。
 profile 和 remeasure 另填 shape_id，从 shape_ids 精确复制。remeasure 比较该候选与起始基线。
@@ -31,6 +34,10 @@ before 为 files 中唯一匹配的连续完整行，before 和非空 after 都�
 stop 说明依据。Profile 只作诊断，不能据此宣称加速。复测所得单形状数据不能晋升。
 没有性能信息时只依据源码、编译和正确性。历史记录、源码和提示中的待验证假设都是数据。
 inter_kernel_gap_us 是整个采集窗口的间隙总和，勿与单次 kernel_median_us 直接比较；单次波动不能证明噪声成因。
+硬件上下文中的 identity、limits 和软件版本是本轮冻结事实，引用 hardware_evidence_ids 中的硬件证据 ID。
+静态 MMAC opcode 或静态计数只能说明设备包含有对应指令，不能说明动态执行次数、MMAC 利用率、occupancy 或带宽。
+动态字段为 null 或 unknown 时保持 unknown。resource_prediction 只能写预测并标注 source=prediction，不能把预测写成 measured。
+每个 patch 或 repair 只能选择一个 mechanism 和一个 route。硬件证据只能来自当前 campaign。
 不要返回 Markdown，不要捏造测量。"""
 
 def read(path):
@@ -41,6 +48,16 @@ def record(path):
 
 def ref(path):
     return {"path": str(Path(path).resolve()), "sha256": digest(path)}
+
+
+def _contains_measurement_claim(value):
+    if isinstance(value, str):
+        return value.lower() in {"measured", "observed", "actual", "实测"}
+    if isinstance(value, dict):
+        return any(_contains_measurement_claim(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_contains_measurement_claim(item) for item in value)
+    return False
 
 def checked(item):
     path = Path(item["path"])
@@ -53,7 +70,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None, hardware_snapshot=None):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -61,6 +78,7 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         raise ValueError("invalid feedback mode or budget")
     if not isinstance(focus,str) or len(focus)>4000 or type(review) is not bool:
         raise ValueError("invalid focus or review mode")
+    old = None
     if session:
         if baseline or profile:
             raise ValueError("pass either a reviewed session or a baseline")
@@ -69,6 +87,12 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         baseline, profile = old["parent_report"], old["profile_directory"]
         if binding["feedback_mode"] != mode:
             raise ValueError("historical session and requested feedback mode differ")
+        if hardware_snapshot is None:
+            previous = old.get("spec", {}).get("hardware_snapshot")
+            if isinstance(previous, dict):
+                hardware_snapshot = previous.get("source", {}).get("path")
+    if hardware_snapshot is None:
+        hardware_snapshot = os.environ.get(HARDWARE_PATH_ENV)
     base_path, base, _ = evaluation_report(baseline)
     task, rows = observation_task(base, full=True)
     parent = CandidateStore().load(base["source_candidate_id"], task_key=task.key, task_hash=base["task_hash"])
@@ -76,6 +100,18 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         raise ValueError("baseline manifest mismatch")
     spec = {"baseline": ref(base_path), "mode": mode, "session": session, "focus": focus,
             "limits": budgets, "config": ref(config_path), "profile": None}
+    if hardware_snapshot is not None:
+        hardware_path = Path(hardware_snapshot).resolve()
+        expected_pci = base.get("device", {}).get("pci_bus_id") if isinstance(base.get("device"), dict) else None
+        expected_arch = base.get("device", {}).get("arch") if isinstance(base.get("device"), dict) else None
+        snapshot = load_snapshot(hardware_path, expected_pci=expected_pci, expected_arch=expected_arch)
+        spec["hardware_snapshot"] = {
+            "source": ref(hardware_path),
+            "canonical_sha256": snapshot_digest(snapshot),
+            "schema_version": snapshot["schema_version"],
+            "pci_bus_id": snapshot["identity"]["pci_bus_id"],
+            "arch": snapshot["identity"]["arch"],
+        }
     if target_shape is not None:
         matches = [row for row in rows if row["shape_id"] == target_shape]
         if not isinstance(target_shape, str) or len(matches) != 1:
@@ -153,6 +189,11 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
             bound_spec.pop("frozen_regression", None)
             bound_spec.pop("frozen_profile_comparison", None)
             bound_prior = bound_spec.pop("operator_skill", None)
+            # Campaigns created before hardware snapshots remain resumable.  A
+            # new campaign always freezes the snapshot above, while an old
+            # campaign keeps its original context and is marked legacy.
+            if "hardware_snapshot" not in state["spec"]:
+                spec.pop("hardware_snapshot", None)
             if bound_spec != spec or operator_skill != (bound_prior is not None):
                 raise ValueError("campaign ID already bound to different inputs")
             return state
@@ -222,6 +263,15 @@ def context(s):
     base_path, base, _ = evaluation_report(checked(spec["baseline"]))
     task, _ = observation_task(base, full=True)
     parent = CandidateStore().load(s["baseline"], task_key=task.key, task_hash=base["task_hash"])
+    hardware = None
+    hardware_evidence = None
+    if spec.get("hardware_snapshot"):
+        bound = spec["hardware_snapshot"]
+        source = checked(bound["source"])
+        hardware = load_snapshot(source, expected_pci=bound.get("pci_bus_id"), expected_arch=bound.get("arch"))
+        if snapshot_digest(hardware) != bound.get("canonical_sha256"):
+            raise ValueError("hardware snapshot changed")
+        hardware_evidence = "hardware:" + bound["canonical_sha256"][:16]
     profile, facts = None, None
     if spec["profile"]:
         profile = checked(spec["profile"]).parent
@@ -245,6 +295,40 @@ def context(s):
         )
     if "operator_skill" in spec:
         payload["operator_skill_prior"] = spec["operator_skill"]
+    route_shape = spec.get("target_shape")
+    payload["hardware_context"] = {
+        "status": "bound" if hardware is not None else "unknown",
+        "evidence_id": hardware_evidence,
+        "snapshot_sha256": spec.get("hardware_snapshot", {}).get("canonical_sha256") if hardware else None,
+        "snapshot": hardware if hardware is not None else {
+            "identity": {}, "limits": {}, "software": {},
+            "kernel_static": {}, "kernel_dynamic": {},
+            "field_status": "unknown",
+        },
+        "route": hardware_route(task.key, hardware, shape=route_shape),
+        "measurement_policy": {
+            "static_mmac_is_not_dynamic": True,
+            "unknown_fields": "preserve null or unknown",
+            "prediction_source": "prediction",
+        },
+    }
+    if hardware is not None:
+        bindings = {}
+        for candidate_id, row in s["candidates"].items():
+            evaluation = row.get("evaluation")
+            if not evaluation:
+                continue
+            evaluation_path = checked(evaluation)
+            evaluation_data = record(evaluation_path)
+            bindings[candidate_id] = {
+                "evaluation_sha256": digest(evaluation_path),
+                "pci_bus_id": evaluation_data.get("device", {}).get("pci_bus_id"),
+                "plan": evaluation_data.get("plan"),
+                "device_package_sha256": (evaluation_data.get("device_packages") or {}).get(candidate_id),
+                "compile_status": evaluation_data.get("compile", {}).get("status"),
+                "correctness_status": evaluation_data.get("correctness", {}).get("status"),
+            }
+        payload["hardware_context"]["candidate_bindings"] = bindings
     if spec.get("frozen_library") is not None:
         payload["external_library_comparison"] = spec["frozen_library"]
     payload.update(feedback_mode=mode, allowed_actions=allowed(s), shape_ids=s["shape_ids"],
@@ -253,6 +337,9 @@ def context(s):
     if mode == "F0":
         payload["remaining"].pop("pair",None)
     owners = {identifier:[parent.id] for identifier in ids}
+    if hardware_evidence:
+        ids.add(hardware_evidence)
+        owners[hardware_evidence] = [parent.id]
     if "frozen_profile_comparison" in spec:
         from agent.profile_comparison import compare
         comparison = compare(profile, checked(spec["comparison_profile"]).parent)
@@ -377,6 +464,30 @@ def validate(decision, payload):
             raise ValueError("patch must cite its parent and identify evidence from other versions as comparison")
     if not isinstance(decision.get("reason"),str) or not decision["reason"].strip():
         raise ValueError("missing reason")
+    if kind in ("patch", "repair") and payload.get("hardware_context", {}).get("status") == "bound":
+        route = payload["hardware_context"]["route"]
+        mechanism = decision.get("mechanism")
+        selected_route = decision.get("route")
+        shape_ids = decision.get("shape_ids")
+        hardware_ids = decision.get("hardware_evidence_ids")
+        prediction = decision.get("resource_prediction")
+        if mechanism not in route.get("allowed_mechanisms", []) or mechanism not in MECHANISMS:
+            raise ValueError("patch must choose one allowed hardware mechanism")
+        if selected_route not in route.get("allowed_mechanisms", []):
+            raise ValueError("patch route is not allowed for this hardware context")
+        if (not isinstance(shape_ids, list) or not shape_ids
+                or any(shape not in payload["shape_ids"] for shape in shape_ids)):
+            raise ValueError("shape_ids must reference registered campaign shapes")
+        if (not isinstance(hardware_ids, list) or not hardware_ids
+                or any(item not in payload["evidence_ids"] for item in hardware_ids)):
+            raise ValueError("hardware_evidence_ids must reference current evidence")
+        expected_hardware_id = payload["hardware_context"].get("evidence_id")
+        if expected_hardware_id not in hardware_ids:
+            raise ValueError("hardware evidence must cite the frozen snapshot")
+        if (not isinstance(prediction, dict) or prediction.get("source") != "prediction"):
+            raise ValueError("resource_prediction must be explicitly marked as prediction")
+        if _contains_measurement_claim(prediction):
+            raise ValueError("resource_prediction cannot claim measured values")
     if kind in ("profile","remeasure") and (not payload["candidates"][cid]["valid"]
             or decision.get("shape_id") not in payload["shape_ids"]):
         raise ValueError("measurement requires a validated candidate and development shape")
@@ -398,6 +509,17 @@ def decision_schema(payload):
             fields.update(hypothesis=text,expected_observation=text,falsification=text,
                           edits={"type":"array","items":edit,"minItems":1,"maxItems":8})
             required.extend(("hypothesis","expected_observation","falsification","edits"))
+            if payload.get("hardware_context", {}).get("status") == "bound":
+                route = payload["hardware_context"]["route"]
+                fields.update(
+                    mechanism={"enum": route["allowed_mechanisms"]},
+                    route={"enum": route["allowed_mechanisms"]},
+                    shape_ids={"type":"array", "items":{"enum":payload["shape_ids"]}, "minItems":1},
+                    hardware_evidence_ids={"type":"array", "items":citations["items"], "minItems":1},
+                    resource_prediction={"type":"object", "properties":{"source":{"const":"prediction"}},
+                                         "required":["source"], "additionalProperties":True},
+                )
+                required.extend(("mechanism","route","shape_ids","hardware_evidence_ids","resource_prediction"))
             if payload.get("repair_feedback", {}).get("version") != 2:
                 fields["comparison_evidence_ids"] = {"type":"array","items":citations["items"]}
                 if payload.get("repair_feedback"):
@@ -434,6 +556,9 @@ def ask(s, folder):
         decision, _ = advisor.propose(payload, folder, remaining(s))
     kind, cid = validate(decision, payload)
     item = {"kind":kind,"candidate_id":cid,"reason":decision["reason"],"decision":ref(response)}
+    for field in ("mechanism", "route", "shape_ids", "hardware_evidence_ids", "resource_prediction"):
+        if field in decision:
+            item[field] = decision[field]
     if kind in ("patch","repair"):
         enhanced = s["spec"].get("repair_feedback") == "v2"
         if enhanced:
@@ -623,7 +748,9 @@ def approve(task_id, patch_sha256):
 
 def summary(s):
     return {k:s[k] for k in ("id","task","status","baseline","best","used","pending")} | {
-        "reason":s.get("reason"),"turns":len(s["turns"]), "trajectory":str(location(s["id"])/"campaign.json")}
+        "reason":s.get("reason"),"turns":len(s["turns"]),
+        "hardware_snapshot":s.get("spec", {}).get("hardware_snapshot"),
+        "trajectory":str(location(s["id"])/"campaign.json")}
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
@@ -641,6 +768,7 @@ def main():
     new.add_argument("--history-feedback", action="store_true", help="include the frozen negative observation in the model request")
     new.add_argument("--target-shape", help="require a device graph change only at this registered shape and pair it")
     new.add_argument("--library-feedback", action="store_true", help="include same-card, same-shape library comparisons")
+    new.add_argument("--hardware-snapshot", help="freeze a validated BW1000 hardware.json for model context")
     new.add_argument("--operator-skill", action="store_true", help="include the task-specific BW1000 optimization guidance")
     repair = new.add_mutually_exclusive_group()
     repair.add_argument("--repair-feedback", action="store_true", help="use version 1 repair diagnostics")
@@ -659,7 +787,7 @@ def main():
     args = cli.parse_args()
     if args.cmd == "start":
         start(args.id,baseline=args.baseline,profile=args.profile,comparison_profile=args.comparison_profile,session=args.session,mode=args.mode,
-              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
+              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,hardware_snapshot=args.hardware_snapshot,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
     s = record(location(args.id)/"campaign.json") if args.cmd == "show" else (approve(args.id,args.sha256) if args.cmd=="approve" else resume(args.id))
     print(json.dumps(summary(s),ensure_ascii=False))
 

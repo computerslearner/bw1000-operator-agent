@@ -1,5 +1,6 @@
 """Task-specific public optimization priors for BW1000 source campaigns."""
 import hashlib
+from typing import Any, Mapping
 
 from runner.contract import ROOT
 
@@ -32,4 +33,69 @@ def operator_prior(task_key):
         "family": family,
         "sha256": hashlib.sha256(data).hexdigest(),
         "guidance": data.decode("utf-8"),
+    }
+
+
+# A proposal may change one mechanism family in a round.  These names are
+# intentionally shared by the route selector and the decision validator so a
+# model cannot hide several independent changes behind a free-form sentence.
+MECHANISMS = (
+    "isa_path", "resource_pressure", "memory_supply", "parallelism",
+    "launch_overhead", "tail_handling", "measurement",
+)
+
+
+def hardware_route(task_key: str, snapshot: Mapping[str, Any] | None,
+                   *, shape: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Select a small, machine-readable BW1000 route for one proposal.
+
+    The route is a planning prior.  It never turns a missing dynamic counter
+    into a measured value.  The model still has to compile, inspect and time
+    the selected candidate before a route can be accepted.
+    """
+    identity = snapshot.get("identity", {}) if isinstance(snapshot, Mapping) else {}
+    limits = snapshot.get("limits", {}) if isinstance(snapshot, Mapping) else {}
+    dynamic = snapshot.get("kernel_dynamic", {}) if isinstance(snapshot, Mapping) else {}
+    arch = str(identity.get("arch_family") or identity.get("arch") or "unknown")
+    wavefront = identity.get("wavefront_size")
+    max_threads = limits.get("max_threads_per_block")
+    lds_block = limits.get("lds_bytes_per_block")
+    registers_block = limits.get("registers_per_block")
+    task_family = FAMILIES.get(task_key, "unknown")
+
+    if task_family == "matmul":
+        route = "isa_path" if arch == "gfx936" else "measurement"
+        mechanisms = ["isa_path", "resource_pressure", "memory_supply", "parallelism",
+                      "tail_handling", "measurement"]
+        direction = (
+            "Compile and disassemble a gfx936 FP16 path before attributing a gain to MMAC. "
+            "Keep static MMAC opcode evidence separate from dynamic execution counters."
+            if route == "isa_path" else
+            "Obtain a target-specific matrix instruction probe before selecting an ISA path."
+        )
+    elif task_family in {"reduce-sum", "softmax", "rmsnorm", "layernorm", "residual-rmsnorm"}:
+        route = "resource_pressure"
+        mechanisms = ["resource_pressure", "memory_supply", "parallelism", "tail_handling", "measurement"]
+        direction = "Use wavefront, LDS and register limits to choose a reduction and reuse strategy."
+    else:
+        route = "memory_supply"
+        mechanisms = ["memory_supply", "parallelism", "launch_overhead", "tail_handling", "measurement"]
+        direction = "Use the memory path and launch geometry measured for the current device."
+
+    unknown_dynamic = sorted(key for key, value in dynamic.items() if value is None)
+    return {
+        "task_family": task_family,
+        "selected_route": route,
+        "allowed_mechanisms": mechanisms,
+        "direction": direction,
+        "device_constraints": {
+            "arch_family": arch,
+            "wavefront_size": wavefront,
+            "max_threads_per_block": max_threads,
+            "lds_bytes_per_block": lds_block,
+            "registers_per_block": registers_block,
+        },
+        "unknown_dynamic_fields": unknown_dynamic,
+        "shape": dict(shape) if isinstance(shape, Mapping) else None,
+        "status": "hardware_bound" if snapshot else "hardware_unknown",
     }
