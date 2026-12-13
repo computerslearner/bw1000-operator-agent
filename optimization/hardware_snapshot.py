@@ -88,13 +88,25 @@ def normalize_hardware_record(record: Mapping[str, Any], *, source_path: str | N
     if not pci or not arch:
         raise ValueError("hardware record lacks PCI or architecture identity")
 
+    raw_static = record.get("kernel_static") if isinstance(record.get("kernel_static"), Mapping) else {}
+    raw_dynamic = record.get("kernel_dynamic") if isinstance(record.get("kernel_dynamic"), Mapping) else {}
+    static = {
+        "threads_per_block": _integer(raw_static.get("threads_per_block")),
+        "grid": raw_static.get("grid"),
+        "dynamic_lds_bytes": _integer(raw_static.get("dynamic_lds_bytes")),
+        "vgpr_per_thread": _integer(raw_static.get("vgpr_per_thread")),
+        "sgpr_per_wave": _integer(raw_static.get("sgpr_per_wave")),
+        "mmac_opcode": _text(raw_static.get("mmac_opcode")),
+        "mmac_static_count": _integer(raw_static.get("mmac_static_count")),
+        "device_package_sha256": _text(raw_static.get("device_package_sha256")),
+    }
     dynamic = {
-        "mmac_instructions": None,
-        "occupancy": _finite_number(record.get("measured_occupancy")),
-        "dram_bytes": _finite_number(record.get("measured_dram_bytes")),
-        "physical_register_liveness": _finite_number(record.get("physical_register_liveness")),
-        "lds_transactions": None,
-        "stall_reason": None,
+        "mmac_instructions": _finite_number(raw_dynamic.get("mmac_instructions")),
+        "occupancy": _finite_number(raw_dynamic.get("occupancy", record.get("measured_occupancy"))),
+        "dram_bytes": _finite_number(raw_dynamic.get("dram_bytes", record.get("measured_dram_bytes"))),
+        "physical_register_liveness": _finite_number(raw_dynamic.get("physical_register_liveness", record.get("physical_register_liveness"))),
+        "lds_transactions": _finite_number(raw_dynamic.get("lds_transactions")),
+        "stall_reason": _text(raw_dynamic.get("stall_reason")),
     }
     dynamic_status = {
         key: ("measured" if value is not None else "unknown")
@@ -130,21 +142,14 @@ def normalize_hardware_record(record: Mapping[str, Any], *, source_path: str | N
             "project_git": _tool_output(tools, "project_git"),
         },
         "kernel_static": {
-            "threads_per_block": None,
-            "grid": None,
-            "dynamic_lds_bytes": None,
-            "vgpr_per_thread": None,
-            "sgpr_per_wave": None,
-            "mmac_opcode": None,
-            "mmac_static_count": None,
-            "device_package_sha256": None,
+            **static,
         },
         "kernel_dynamic": dynamic,
         "field_status": {
             "identity": "measured",
             "limits": "measured",
             "software": "measured",
-            "kernel_static": "unknown",
+            "kernel_static": {key: ("static" if value is not None else "unknown") for key, value in static.items()},
             "kernel_dynamic": dynamic_status,
         },
         "binding": {

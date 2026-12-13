@@ -47,6 +47,21 @@ class HardwareSnapshotTests(unittest.TestCase):
         self.assertIsNone(snapshot["kernel_dynamic"]["occupancy"])
         self.assertEqual(snapshot["field_status"]["kernel_dynamic"]["occupancy"], "unknown")
 
+    def test_normalization_preserves_reported_static_and_dynamic_resources(self):
+        record = self.record()
+        record["kernel_static"] = {
+            "threads_per_block": 128,
+            "dynamic_lds_bytes": 8192,
+            "vgpr_per_thread": 64,
+            "mmac_opcode": "v_mmac_f32_16x16x16_f16",
+        }
+        record["kernel_dynamic"] = {"mmac_instructions": 4096, "occupancy": 0.75}
+        snapshot = normalize_hardware_record(record)
+        self.assertEqual(snapshot["kernel_static"]["dynamic_lds_bytes"], 8192)
+        self.assertEqual(snapshot["field_status"]["kernel_static"]["mmac_opcode"], "static")
+        self.assertEqual(snapshot["kernel_dynamic"]["mmac_instructions"], 4096)
+        self.assertEqual(snapshot["field_status"]["kernel_dynamic"]["occupancy"], "measured")
+
     def test_load_binds_source_digest_and_checks_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "hardware.json"
