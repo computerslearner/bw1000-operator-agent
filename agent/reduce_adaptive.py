@@ -221,7 +221,9 @@ def prior_failure(folder, start, prior):
             "evidence":[receipt(folder / name) for name in ("changes.json","check.stage.json","supplement/quality.json")]}
 
 
-def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, failed=None, schedules=False):
+def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, failed=None,
+        schedules=False, load_slots=False):
+    schedules = schedules or load_slots
     start = read(root / "start/baseline.json")
     base, original = check_baseline(start)
     prior = read(root / "transfer/result.json")
@@ -273,6 +275,7 @@ def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, 
         if not probes or failed or first:
             raise ValueError("stream trials require probes and a fresh history")
         configure(plan, start)
+        plan["load_slots"] = load_slots
     if failed:
         if not probes:
             raise ValueError("prior failure requires program mode")
@@ -283,7 +286,7 @@ def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, 
     state["started"] = time.time()
     state["spec"]["limits"]["wall"] = 2700
     deadline = time.monotonic() + 2700
-    for turn in range(1, LIMIT+1):
+    for turn in range(1, plan["limit"]+1):
         if schedules:
             if selected:
                 break
@@ -342,10 +345,11 @@ if __name__ == "__main__":
     cli.add_argument("--probes", type=Path, help="bound wide-row diagnostic folder")
     cli.add_argument("--fixed", action="store_true", help="use first legal proposal without model calls")
     cli.add_argument("--schedules", action="store_true", help="L04 order-preserving TileLang snippets")
+    cli.add_argument("--load-slots", action="store_true", help="L04 snippets with one insertion point per load")
     cli.add_argument("--propose-only",action="store_true", help="plan from existing evidence without running kernels")
     cli.add_argument("--first",type=Path, help="reuse a checked first model decision directory")
     cli.add_argument("--failed",type=Path, help="verified previously rejected program trial")
     args = cli.parse_args()
     run(args.root.resolve(), args.out.resolve(), probes=args.probes and args.probes.resolve(), fixed=args.fixed,
         propose_only=args.propose_only, first=args.first and args.first.resolve(),
-        failed=args.failed and args.failed.resolve(), schedules=args.schedules)
+        failed=args.failed and args.failed.resolve(), schedules=args.schedules, load_slots=args.load_slots)

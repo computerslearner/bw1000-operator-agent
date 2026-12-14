@@ -5,11 +5,22 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from agent.reduce_search import validate_graph
-from agent.reduce_stream import configure, propose
+from agent.reduce_stream import configure, propose, slot_lines
 from optimization.reduce_schedule import ADD, LOAD, THREADS, decode, emit, encode, fixed
 
 
 class ScheduleTests(unittest.TestCase):
+    def test_slot_coverage(self):
+        from itertools import product
+        tags = set()
+        for values in product(*(range(i+1) for i in range(8))):
+            slots = {f"p{i}":value for i,value in enumerate(values)}
+            tags.add(encode("half",slot_lines(slots)))
+        self.assertEqual(len(tags),40320)
+        for bad in (None,{},dict(slots,p2=3),dict(slots,p2=True),dict(slots,p1=-1)):
+            with self.assertRaises(ValueError):
+                slot_lines(bad)
+
     def test_order_dependencies_and_bounds(self):
         for layout, lanes in THREADS.items():
             for batch in (1,2,4,8):
