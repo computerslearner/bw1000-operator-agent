@@ -49,6 +49,21 @@ class GenerationFlowTests(unittest.TestCase):
             raise KeyboardInterrupt()
         return path,data
 
+    def test_registered_source_can_wait_without_device_or_model_redispatch(self):
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
+        with patch.object(Advisor,"propose",side_effect=self.model), patch.object(
+                generation,"evaluate",side_effect=self.evaluate) as device:
+            for _ in range(2):
+                paused=generation.resume(state["id"],defer_device=True)
+                self.assertEqual(paused["status"],"awaiting_device")
+                self.assertNotIn("evaluation",paused)
+            self.assertEqual(generation.repair(state["id"])["status"],"awaiting_device")
+            device.assert_not_called()
+            done=generation.resume(state["id"])
+            self.assertEqual(done["candidate"],paused["candidate"])
+            self.assertEqual(done["status"],"provisional_pass")
+            self.assertEqual((self.count,device.call_count),(1,1))
+
     def test_report_publication_crash_recovers_without_model_or_device_redispatch(self):
         state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
         with patch.object(Advisor,"propose",side_effect=self.model), patch.object(

@@ -271,7 +271,7 @@ def prepare(task, *, run_id=None, config_path=None, replay=None):
     return state
 
 
-def resume(run_id):
+def resume(run_id, *, defer_device=False):
     folder = RUNS / report_run_id(run_id)
     if not (folder / "generation.json").is_file():
         raise ValueError("unknown generation run")
@@ -279,7 +279,11 @@ def resume(run_id):
         state = read(folder / "generation.json")
         if state.get("schema_version")==2:
             from agent.generation_flow import execute
+            if defer_device:
+                return execute(folder,state,defer_device=True)
             return execute(folder,state)
+        if defer_device:
+            raise ValueError("device deferral requires schema version 2")
         if state["status"] not in ("awaiting_model", "replay_ready"):
             if state["status"] == "running":
                 raise RuntimeError("interrupted generation; inspect the recorded stage before retrying")

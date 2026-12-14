@@ -148,8 +148,17 @@ def evaluate_once(work,state,adapter,candidate):
                      invoke,maximum_attempts=1,recover=recover)
 
 
-def execute(folder,state):
+def execute(folder,state,*,defer_device=False):
     from agent import generation
+    if state["status"] == "awaiting_device":
+        if state["stage"] != "evaluate" or not state.get("candidate"):
+            raise ValueError("invalid device checkpoint")
+        if defer_device:
+            return state
+        candidate = CandidateStore().load(state["candidate"])
+        if candidate.manifest_sha256 != state["manifest_sha256"]:
+            raise ValueError("registered candidate changed")
+        state.update(status="running", device_resumed_at=time.time())
     if state["status"]=="report_pending" and state["stage"]!="evaluate":
         raise ValueError("pending report outside evaluation")
     if state["status"] not in ("running","awaiting_model","replay_ready","report_pending"):
@@ -204,6 +213,9 @@ def execute(folder,state):
             state.update(candidate=candidate.id,manifest_sha256=candidate.manifest_sha256,stage="evaluate")
             save(path,state)
         if state["stage"]=="evaluate":
+            if defer_device:
+                state.update(status="awaiting_device", device_deferred_at=time.time())
+                return state
             candidate=CandidateStore().load(state["candidate"])
             if state.get("attempts") and state["attempts"][-1].get("kind") == "projection_fragment":
                 from agent.projection_fragment_probe import check
@@ -271,6 +283,8 @@ def execute(folder,state):
 
 
 def repair(folder,state,budget):
+    if state["status"] == "awaiting_device":
+        return state
     if state["status"] in ("report_pending","provisional_pass","model_result_unknown","planning_failed","heldout_fail","validation_unknown","rechecking") or state["model_calls"]>=budget:
         return state
     if state["status"]=="running":
