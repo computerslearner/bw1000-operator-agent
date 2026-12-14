@@ -1,4 +1,8 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
+## 2026-12-14 ReduceSum 精简反馈
+
+[三轮机制切换](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-精简反馈与机制切换)在原 shape-search 的 results/reduce-adaptive 完成。b8147ad 限三个反馈指标，沿用 4e06e6ccdb85 和 2ade38c6f859。两次模型与一次控制器，五分支持平，L04 pack4 拒绝。无新增收益。首次旧版对照不稳定，重新准入后持平。作业全部结束。
+
 ## 2026-12-14 ReduceSum 新生成起点
 
 [完整复测](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-新生成起点完整复测)在原 shape-search 的 results/reduce-endpoint 完成。149bef8 新 G0 4e06e6ccdb85、新组合 2ade38c6f859，与 3fb029cf23a2 十项持平，保留旧版。首次终验 M03 波动超限，独立同卡重测三项获益、双达标 1/10。L02/L04 两轮行分组正确但无收益，尚未证明 Agent 增量。作业结束。
