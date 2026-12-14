@@ -15,7 +15,7 @@ BW1000_MAX_THREADS_PER_CU = 2560
 BW1000_MAX_LDS_BYTES_PER_BLOCK = 65536
 BW1000_MAX_LDS_BYTES_PER_CU = 65536
 
-VALID_STRATEGIES = {"reg_unroll", "shared_vec", "two_stage_split"}
+VALID_STRATEGIES = {"reg_unroll", "shared_vec", "two_stage_split", "hip_direct_vec4"}
 
 
 def estimate_reduce_resources(
@@ -57,10 +57,15 @@ def estimate_reduce_resources(
     cu_fill_ratio = round(grid_blocks / BW1000_CU_COUNT, 3)
 
     # LDS estimate:
+    # - hip_direct_vec4: 0 B for single wave64 (<=64 threads), else (threads/64)*4 B for cross-wave reduction
     # - reg_unroll / two_stage_split: TileLang AllReduce uses ~threads*4 bytes (or 0 if single wave64)
     # - shared_vec: stages tile_cols floats in LDS + reduction scratch
-    reduce_lds = 0 if threads <= BW1000_WAVE_SIZE else threads * 4
-    stage_lds = tile_cols * 4 if strategy == "shared_vec" else 0
+    if strategy == "hip_direct_vec4":
+        reduce_lds = 0 if threads <= BW1000_WAVE_SIZE else (waves_per_block * 4)
+        stage_lds = 0
+    else:
+        reduce_lds = 0 if threads <= BW1000_WAVE_SIZE else threads * 4
+        stage_lds = tile_cols * 4 if strategy == "shared_vec" else 0
     lds_bytes = stage_lds + reduce_lds
     if lds_bytes > BW1000_MAX_LDS_BYTES_PER_BLOCK:
         feasible = False

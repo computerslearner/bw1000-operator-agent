@@ -86,6 +86,27 @@ class ArchReformTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dc.compose_mmac_source(mid_cfg=bad_cfg, large_cfg=bad_cfg)
 
+    def test_dispatch_composer_emits_use_swizzle_warp_policy_k_pack_and_vec_epilogue(self):
+        import dispatch_composer as dc
+        import structural_validator as sv
+
+        mid_cfg = {
+            "tile_m": 64, "tile_n": 64, "tile_k": 32, "threads": 128, "num_stages": 1, "swizzle": True,
+            "panel_size": 4, "warp_policy": "FullRow", "k_pack": 2, "vec_epilogue": True,
+        }
+        large_cfg = {
+            "tile_m": 128, "tile_n": 256, "tile_k": 32, "threads": 512, "num_stages": 1, "swizzle": True,
+            "panel_size": 8, "warp_policy": "Square", "k_pack": 2, "vec_epilogue": True,
+        }
+        src = dc.compose_mmac_source(mid_cfg=mid_cfg, large_cfg=large_cfg, cu_threshold_blocks_128=160)
+        tree = ast.parse(src, filename="composed_adv.py")
+        errs = sv._check_ast_safety(tree, require_tail_guard=False)
+        self.assertEqual(errs, [], f"Advanced composed source failed AST safety: {errs}")
+        self.assertIn("T.use_swizzle(panel_size=8)", src)
+        self.assertIn("T.GemmWarpPolicy.FullRow", src)
+        self.assertIn("k_pack=2", src)
+        self.assertIn("T.copy(acc, C[bm * 128, bn * 256])", src)
+
 
 if __name__ == "__main__":
     unittest.main()

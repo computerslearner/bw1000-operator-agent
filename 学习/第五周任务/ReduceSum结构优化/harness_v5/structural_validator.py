@@ -195,7 +195,7 @@ def _check_ast_safety(tree: ast.AST, *, require_tail_guard: bool = True) -> list
                             f"reduce_sum_shape_mismatch at line {node.lineno}: T.reduce_sum({node.args[0].id}, {node.args[1].id}) reduces 2D buffer into (1,); reduce along one dim into a 1D intermediate first, or keep a 1D fragment"
                         )
 
-    # 5) Tail column guard check (for ReduceSum)
+    # 5) Tail column guard check (for ReduceSum; supports both TileLang AST and inline HIP C++)
     if require_tail_guard:
         has_tail_guard = False
         for node in ast.walk(tree):
@@ -207,6 +207,10 @@ def _check_ast_safety(tree: ast.AST, *, require_tail_guard: bool = True) -> list
                             has_tail_guard = True
                             break
                 if has_tail_guard:
+                    break
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if "__global__" in node.value and re.search(r"\b(?:tail_idx|col)\s*<\s*n\b", node.value):
+                    has_tail_guard = True
                     break
         if not has_tail_guard:
             errors.append("missing_tail_guard: candidate must include explicit column upper-bound check (< n) for non-divisible widths like 4097")
@@ -297,17 +301,18 @@ def audit_compiled_hip(hip_source: str, *, claimed_mechanism: str | None = None)
     text = hip_source or ""
     allreduce_count = len(re.findall(r"tl::AllReduce\b", text))
     syncthreads_count = len(re.findall(r"\b__syncthreads\s*\(", text))
+    wave_shfl_count = len(re.findall(r"\b__shfl_xor\b", text))
     mmac_call_count = len(re.findall(r"(?:__builtin_(?:hcu|amdgcn)_mmac_[A-Za-z0-9_]+|\bv_mmac_[A-Za-z0-9_]+|tl::gemm\w*)", text))
 
-    # Count genuine global vector loads (reading X/A/B via float2/float4/int2/int4 pointer cast),
+    # Count genuine global vector loads (reading X/A/B/aligned_ptr via float2/float4/int2/int4/uint4 pointer cast),
     # explicitly excluding local fragment clears like `*(float2*)(pa + 0) = make_float2(...)`.
     global_vec_load_count = 0
     for line in text.splitlines():
         if "make_float2" in line or "make_float4" in line:
             continue
-        if re.search(r"=\s*\*?\s*\(\s*(?:const\s+)?(?:float|half|int)[24]\s*\*\s*\)\s*\(?\s*(?:X|A|B)\b", line):
+        if re.search(r"=\s*\*?\s*\(\s*(?:const\s+)?(?:float|half|int|uint)[24]\s*\*\s*\)\s*\(?\s*(?:X|A|B)\b", line):
             global_vec_load_count += 1
-        elif re.search(r"reinterpret_cast\s*<\s*(?:const\s+)?(?:float|half|int)[24]\s*\*\s*>\s*\(\s*(?:X|A|B)\b", line):
+        elif re.search(r"reinterpret_cast\s*<\s*(?:const\s+)?(?:float|half|int|uint)[24]\s*\*\s*>\s*\(\s*(?:X|A|B|aligned_ptr)\b", line):
             global_vec_load_count += 1
 
     mismatches: list[str] = []
@@ -327,6 +332,7 @@ def audit_compiled_hip(hip_source: str, *, claimed_mechanism: str | None = None)
     return {
         "allreduce_count": allreduce_count,
         "syncthreads_count": syncthreads_count,
+        "wave_shfl_count": wave_shfl_count,
         "global_vec_load_count": global_vec_load_count,
         "mmac_call_count": mmac_call_count,
         "claim_mismatches": mismatches,

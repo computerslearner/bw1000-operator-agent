@@ -24,12 +24,17 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit, urlunsplit
 
 HARNESS_DIR = Path(__file__).resolve().parent
-if str(HARNESS_DIR) not in sys.path:
-    sys.path.insert(0, str(HARNESS_DIR))
+WEEK5_ROOT = HARNESS_DIR.parents[1]
+for _p in (str(HARNESS_DIR), str(WEEK5_ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from structural_validator import audit_compiled_hip, compute_compiled_fingerprint, validate_week5_proposal
 from reduce_resource_estimator import estimate_reduce_resources
 from reduce_composer import compose_reduce_source
+from opt_engine.aa_guard import AAUnsafeError, run_aa_with_stability_gate
+from opt_engine.bottleneck_analyzer import analyze_kernel_bottleneck
+from opt_engine.hip_direct_backend import compose_hip_reduce_module_source
 
 TILELANG_HYGON_CHEATSHEET = """TileLang-Hygon (0.1.12 / gfx936) Verified Syntax Quick-Card:
 1. NEVER write `from __future__ import annotations` (breaks eager T.Tensor annotations).
@@ -79,7 +84,7 @@ TOOL_SCHEMAS = [
                             "type": "object",
                             "properties": {
                                 "label": {"type": "string"},
-                                "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                                "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split", "hip_direct_vec4"]},
                                 "threads": {"type": "integer"},
                                 "unroll": {"type": "integer"},
                                 "split_k": {"type": "integer"},
@@ -109,7 +114,7 @@ TOOL_SCHEMAS = [
                             "type": "object",
                             "properties": {
                                 "label": {"type": "string"},
-                                "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                                "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split", "hip_direct_vec4"]},
                                 "threads": {"type": "integer"},
                                 "unroll": {"type": "integer"},
                                 "split_k": {"type": "integer"},
@@ -143,7 +148,7 @@ TOOL_SCHEMAS = [
                     "low_m_cfg": {
                         "type": "object",
                         "properties": {
-                            "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                            "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split", "hip_direct_vec4"]},
                             "threads": {"type": "integer"},
                             "unroll": {"type": "integer"},
                             "split_k": {"type": "integer"},
@@ -154,7 +159,7 @@ TOOL_SCHEMAS = [
                     "high_m_cfg": {
                         "type": "object",
                         "properties": {
-                            "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                            "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split", "hip_direct_vec4"]},
                             "threads": {"type": "integer"},
                             "unroll": {"type": "integer"},
                             "split_k": {"type": "integer"},
@@ -254,13 +259,13 @@ TOOL_SCHEMAS = [
 
 SYSTEM_PROMPT = """You are an autonomous BW1000 (gfx936, 80 CU, wave64, 64 KiB LDS/block) GPU operator optimization agent.
 Task: Perform structural optimization of FP32 ReduceSum (row-wise sum, Y[m,1] = sum_j X[m,j]) targeting R07 (4x16384), while checking side effects on R05 (1x4097) and R06 (128x4097).
-Recommended Architecture-Guided Workflow:
-1. First call `inspect_hardware_and_parent` to read the frozen hardware snapshot, parent source, Monday baselines, PMC trace, and loaded operator Skill.
-2. Call `estimate_reduce_config` to screen candidate (strategy, threads, unroll, split_k) configs across R05, R06, and R07 BEFORE touching the GPU. Note the regime split: R05 (m=1) and R07 (m=4) underfill 80 CUs, whereas R06 (m=128) fills all 80 CUs; single-wave64 (threads=64) avoids cross-wave LDS reduction barriers, while threads=512/1024 increases wave concurrency on low-row long-column shapes; two_stage_split adds a 2nd launch + temp buffer overhead.
-3. Call `micro_sweep_reduce` on R07, R06 (and R05) to measure up to 8 feasible configs per shape directly on HCU4 (across `reg_unroll`, `shared_vec`, and optionally `two_stage_split`) WITHOUT consuming formal candidate budget (max 4 sweeps).
-4. Pick the top measured winner for low-row shapes (`low_m_cfg`, m < cu_threshold_rows) and high-row shapes (`high_m_cfg`, m >= cu_threshold_rows), and call `compose_and_verify_reduce` to auto-generate a clean, non-hardcoded unified kernel and pass full 20-check correctness + compiled_hip_audit. (You may also use `submit_structural_candidate` for custom hand-written kernels.)
-5. After a valid candidate passes correctness, call `run_paired_benchmark` (3 independent windows vs parent and PyTorch) and `profile_candidate` (R07 hipprof + PMC). If promotion_eligible=True (3-window gain on >=1 shape and zero regressions), call `finalize_decision(action="archive_candidate", selected_candidate_id=...)`.
-6. You have a budget of at most 2 valid formal candidates (and up to 4 micro-sweeps). If Candidate 1 does not achieve promotion_eligible=True, test a second distinct structural mechanism before calling `finalize_decision(action="retain_parent")`."""
+Recommended Architecture-Guided Dual-Backend Workflow:
+1. First call `inspect_hardware_and_parent` to read the frozen hardware snapshot, parent source, Monday baselines, PMC trace, automatic `parent_bottleneck_diagnosis`, and loaded operator Skill.
+2. Check `parent_bottleneck_diagnosis`: when it flags `LAUNCH_OR_ALLOC_BOUND` and `COMPILER_VECTORIZATION_GAP` (TileLang emits `global_vec_loads=0` and heavy host wrapper overhead on <15 us kernels), prioritize the native **`hip_direct_vec4`** backend (16-byte alignment peeling + 128-bit `float4` global vector loads + `wave64 __shfl_xor` + zero-wrapper C++ binding) alongside TileLang baselines.
+3. Call `estimate_reduce_config` then `micro_sweep_reduce` on R07, R06 (and R05) to measure up to 8 feasible configs per shape directly on HCU4 (across `hip_direct_vec4`, `reg_unroll`, `shared_vec`) WITHOUT consuming formal candidate budget (max 4 sweeps).
+4. Pick the top measured winner for low-row shapes (`low_m_cfg`, m < cu_threshold_rows) and high-row shapes (`high_m_cfg`, m >= cu_threshold_rows), and call `compose_and_verify_reduce` to auto-generate a clean, non-hardcoded unified kernel and pass full 20-check correctness + compiled_hip_audit (`global_vec_load_count > 0`, `wave_shfl_count > 0`).
+5. After a valid candidate passes correctness, call `run_paired_benchmark` (anti-noise A/A gate + 3 independent windows vs parent and PyTorch) and `profile_candidate` (R07 hipprof + PMC + bottleneck diagnosis). If promotion_eligible=True (3-window gain on >=1 shape and zero regressions), call `finalize_decision(action="archive_candidate", selected_candidate_id=...)`.
+6. You have a budget of at most 2 valid formal candidates (and up to 4 micro-sweeps). Only call `retain_parent` if you exhausted all valid candidate budget with no promotion-eligible candidate."""
 
 
 def _save_json(path: Path, data: Any) -> None:
@@ -338,6 +343,8 @@ def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
                     hip_sources[shape_id] = str(fn.get_kernel_source() or "")
                 except Exception:
                     hip_sources[shape_id] = ""
+            elif hasattr(mod, "HIP_SOURCE"):
+                hip_sources[shape_id] = str(getattr(mod, "HIP_SOURCE") or "")
             else:
                 hip_sources[shape_id] = f"wrapper:{type(fn).__name__}"
         for seed in (2026, 2027):
@@ -507,7 +514,7 @@ def _sweep_worker(parent_path: Path, spec_path: Path) -> dict[str, Any]:
         try:
             c_mod = _load_module_from_path(src_p, f"sweep_reduce_cand_{idx}")
             c_fn = c_mod.build(m, n)
-            hip_src = c_fn.get_kernel_source() if hasattr(c_fn, "get_kernel_source") else ""
+            hip_src = c_fn.get_kernel_source() if hasattr(c_fn, "get_kernel_source") else str(getattr(c_mod, "HIP_SOURCE", ""))
             audit = audit_compiled_hip(hip_src, claimed_mechanism="hybrid_structural")
 
             y_chk = torch.empty((m, 1), device="cuda", dtype=torch.float32)
@@ -548,7 +555,8 @@ def _sweep_worker(parent_path: Path, spec_path: Path) -> dict[str, Any]:
                 "status": "ok",
                 "max_abs_err": round(max_err, 7),
                 "allreduce_count": int(audit.get("allreduce_count", 0)),
-                "global_vec_loads": int(audit.get("global_vec_loads", 0)),
+                "wave_shfl_count": int(audit.get("wave_shfl_count", 0)),
+                "global_vec_loads": int(audit.get("global_vec_load_count", 0)),
                 "syncthreads_count": int(audit.get("syncthreads_count", 0)),
                 "parent_median_us": round(p_med, 3),
                 "cand_median_us": round(c_med, 3),
@@ -967,6 +975,18 @@ def run_session(
         t0 = time.time()
         try:
             if name == "inspect_hardware_and_parent":
+                parent_diag = analyze_kernel_bottleneck(
+                    operator_kind="reduce_sum",
+                    wall_us=9.35,
+                    kernel_us=4.69,
+                    grid_blocks=4,
+                    workgroup_size=128,
+                    vgpr_count=24,
+                    lds_bytes=512,
+                    scratch_bytes=0,
+                    global_vec_loads=0,
+                    allreduce_count=1,
+                )
                 return {
                     "pci_bus_id": dev["pci_bus_id"],
                     "registered_evidence_ids": sorted(registered_evidence_ids),
@@ -979,6 +999,7 @@ def run_session(
                     "hardware": hw_env["device"],
                     "monday_reduce_baselines": reduce_baselines,
                     "pmc_reduce_R07": pmc_r07_summary,
+                    "parent_bottleneck_diagnosis": parent_diag,
                     "parent_source": parent_source,
                     "skill_bundle_sha256": skill_bundle["bundle_sha256"],
                     "tilelang_cheatsheet": TILELANG_HYGON_CHEATSHEET,
@@ -1034,7 +1055,14 @@ def run_session(
                     if not est["feasible"]:
                         filtered_out.append({"label": label, "cfg": cfg, "status": "filtered_infeasible", "warnings": est["warnings"]})
                         continue
-                    src = compose_reduce_source(low_m_cfg=cfg, high_m_cfg=cfg)
+                    if str(cfg["strategy"]) == "hip_direct_vec4":
+                        hcfg = {"threads": int(cfg["threads"]), "unroll_vec4": min(4, int(cfg.get("unroll", 1))), "use_vec4": True}
+                        src = compose_hip_reduce_module_source(
+                            low_m_short_cfg=hcfg, low_m_long_cfg=hcfg,
+                            high_m_short_cfg=hcfg, high_m_long_cfg=hcfg,
+                        )
+                    else:
+                        src = compose_reduce_source(low_m_cfg=cfg, high_m_cfg=cfg)
                     src_p = s_dir / f"cfg_{idx+1}.py"
                     src_p.write_text(src, encoding="utf-8")
                     entries.append({"label": label, "cfg": cfg, "source_path": str(src_p), "resource_estimate": est})
@@ -1066,7 +1094,18 @@ def run_session(
                 high_cfg = args.get("high_m_cfg")
                 cu_thr = int(args.get("cu_threshold_rows") or 80)
                 try:
-                    cand_src = compose_reduce_source(low_m_cfg=low_cfg, high_m_cfg=high_cfg, cu_threshold_rows=cu_thr)
+                    if str((low_cfg or {}).get("strategy")) == "hip_direct_vec4" or str((high_cfg or {}).get("strategy")) == "hip_direct_vec4":
+                        l_hcfg = {"threads": int(low_cfg["threads"]), "unroll_vec4": min(4, int(low_cfg.get("unroll", 1))), "use_vec4": True}
+                        h_hcfg = {"threads": int(high_cfg["threads"]), "unroll_vec4": min(4, int(high_cfg.get("unroll", 1))), "use_vec4": True}
+                        cand_src = compose_hip_reduce_module_source(
+                            low_m_short_cfg=l_hcfg,
+                            low_m_long_cfg=l_hcfg,
+                            high_m_short_cfg=h_hcfg,
+                            high_m_long_cfg=h_hcfg,
+                            cu_threshold_rows=cu_thr,
+                        )
+                    else:
+                        cand_src = compose_reduce_source(low_m_cfg=low_cfg, high_m_cfg=high_cfg, cu_threshold_rows=cu_thr)
                 except Exception as exc:
                     return {"status": "compose_rejected", "error": str(exc)}
                 proposal_meta = {
@@ -1091,9 +1130,16 @@ def run_session(
                 t_dir = out / "timing" / cid
                 t_dir.mkdir(parents=True, exist_ok=True)
                 if aa_cache is None:
-                    aa_res = _run_subprocess_timing(parent_path, "aa", t_dir / "000_aa_parent.csv", 2026)
-                    aa_d = max(max(s["speedup"], 1.0 / s["speedup"]) - 1.0 for s in aa_res["shapes"].values())
-                    aa_cache = {"aa_d": aa_d, "gate_g": max(0.03, 3.0 * aa_d), "shapes": aa_res["shapes"]}
+                    try:
+                        aa_cache = run_aa_with_stability_gate(
+                            lambda att: _run_subprocess_timing(parent_path, "aa", t_dir / f"000_aa_parent_try{att}.csv", 2026 + att - 1),
+                            max_aa_d=0.03,
+                            max_rel_iqr=0.10,
+                            max_attempts=3,
+                            cooldown_sec=3.0,
+                        )
+                    except AAUnsafeError as exc:
+                        return {"status": "aa_unstable_abort", "error": str(exc)}
                 gate_g = aa_cache["gate_g"]
 
                 windows_parent = []

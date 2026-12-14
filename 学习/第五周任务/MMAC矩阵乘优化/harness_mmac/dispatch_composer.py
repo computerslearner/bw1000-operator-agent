@@ -11,11 +11,25 @@ from typing import Any, Mapping
 from resource_estimator import estimate_mmac_resources
 
 
+VALID_WARP_POLICIES = {"Square", "FullRow", "FullCol"}
+
+
 def _validate_cfg(cfg: Mapping[str, Any], label: str) -> dict[str, Any]:
     required = ("tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle")
     for key in required:
         if key not in cfg:
             raise ValueError(f"{label} missing key {key!r}")
+    panel_size = int(cfg.get("panel_size", 0))
+    if panel_size < 0 or panel_size > 32:
+        raise ValueError(f"{label} panel_size={panel_size} must be in [0, 32]")
+    warp_policy = str(cfg.get("warp_policy", "Square"))
+    if warp_policy not in VALID_WARP_POLICIES:
+        raise ValueError(f"{label} warp_policy={warp_policy!r} not in {sorted(VALID_WARP_POLICIES)}")
+    k_pack = int(cfg.get("k_pack", 1))
+    if k_pack not in (1, 2):
+        raise ValueError(f"{label} k_pack={k_pack} must be 1 or 2")
+    vec_epilogue = bool(cfg.get("vec_epilogue", False))
+
     norm = {
         "tile_m": int(cfg["tile_m"]),
         "tile_n": int(cfg["tile_n"]),
@@ -23,6 +37,10 @@ def _validate_cfg(cfg: Mapping[str, Any], label: str) -> dict[str, Any]:
         "threads": int(cfg["threads"]),
         "num_stages": int(cfg["num_stages"]),
         "swizzle": bool(cfg["swizzle"]),
+        "panel_size": panel_size,
+        "warp_policy": warp_policy,
+        "k_pack": k_pack,
+        "vec_epilogue": vec_epilogue,
     }
     est = estimate_mmac_resources(
         m=2048, k=2048, n=2048,
@@ -32,6 +50,80 @@ def _validate_cfg(cfg: Mapping[str, Any], label: str) -> dict[str, Any]:
     if not est["feasible"]:
         raise ValueError(f"{label} config infeasible on BW1000: {est['warnings']}")
     return norm
+
+
+def _emit_mmac_branch(fn_name: str, cfg: dict[str, Any]) -> str:
+    tm, tn, tk = cfg["tile_m"], cfg["tile_n"], cfg["tile_k"]
+    th, st, sw = cfg["threads"], cfg["num_stages"], cfg["swizzle"]
+    ps, wp, kp, ve = cfg["panel_size"], cfg["warp_policy"], cfg["k_pack"], cfg["vec_epilogue"]
+
+    swizzle_cta_line = f"                T.use_swizzle(panel_size={ps})\n" if ps > 0 else ""
+    lds_swizzle_block = (
+        "                T.annotate_layout({\n"
+        "                    left: tilelang.layout.make_swizzled_layout(left),\n"
+        "                    right: tilelang.layout.make_swizzled_layout(right),\n"
+        "                })\n"
+        if sw
+        else ""
+    )
+    loop_hdr = (
+        f"for bk in T.Pipelined(k // {tk}, num_stages={st}):"
+        if st >= 2
+        else f"for bk in T.serial(k // {tk}):"
+    )
+    gemm_call = f"T.gemm(left, right, acc, policy=T.GemmWarpPolicy.{wp}, k_pack={kp})"
+    epilogue_block = (
+        f"                T.copy(acc, C[bm * {tm}, bn * {tn}])\n"
+        if ve
+        else (
+            f"                for i, j in T.Parallel({tm}, {tn}):\n"
+            f"                    C[bm * {tm} + i, bn * {tn} + j] = T.Cast(\"float16\", acc[i, j])\n"
+        )
+    )
+
+    return f'''def {fn_name}(m, k, n, arch):
+    all_div = (m % {tm} == 0) and (n % {tn} == 0) and (k % {tk} == 0)
+    if all_div:
+        @T.prim_func
+        def gemm_fast(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
+            with T.Kernel(n // {tn}, m // {tm}, threads={th}) as (bn, bm):
+                T.import_source(_GFX936_FP16_MMAC)
+{swizzle_cta_line}                left = T.alloc_shared(({tm}, {tk}), "float16")
+                right = T.alloc_shared(({tk}, {tn}), "float16")
+                acc = T.alloc_fragment(({tm}, {tn}), "float32")
+{lds_swizzle_block}                T.clear(acc)
+                {loop_hdr}
+                    T.copy(A[bm * {tm}, bk * {tk}], left)
+                    T.copy(B[bk * {tk}, bn * {tn}], right)
+                    {gemm_call}
+{epilogue_block}        return tilelang.compile(gemm_fast, target={{"kind": "hcu", "mcpu": arch}})
+
+    @T.prim_func
+    def gemm_tail(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
+        with T.Kernel(T.ceildiv(n, {tn}), T.ceildiv(m, {tm}), threads={th}) as (bn, bm):
+            T.import_source(_GFX936_FP16_MMAC)
+            left = T.alloc_shared(({tm}, {tk}), "float16")
+            right = T.alloc_shared(({tk}, {tn}), "float16")
+            acc = T.alloc_fragment(({tm}, {tn}), "float32")
+            T.clear(acc)
+            for bk in T.serial(T.ceildiv(k, {tk})):
+                for i, kk in T.Parallel({tm}, {tk}):
+                    gm = bm * {tm} + i
+                    gk = bk * {tk} + kk
+                    left[i, kk] = T.if_then_else(gm < m and gk < k, A[gm, gk], T.Cast("float16", 0.0))
+                for kk, j in T.Parallel({tk}, {tn}):
+                    gk = bk * {tk} + kk
+                    gn = bn * {tn} + j
+                    right[kk, j] = T.if_then_else(gk < k and gn < n, B[gk, gn], T.Cast("float16", 0.0))
+                T.gemm(left, right, acc)
+            for i, j in T.Parallel({tm}, {tn}):
+                gm = bm * {tm} + i
+                gn = bn * {tn} + j
+                if gm < m and gn < n:
+                    C[gm, gn] = T.Cast("float16", acc[i, j])
+
+    return tilelang.compile(gemm_tail, target={{"kind": "hcu", "mcpu": arch}})
+'''
 
 
 def compose_mmac_source(
@@ -46,10 +138,13 @@ def compose_mmac_source(
     if not isinstance(cu_threshold_blocks_128, int) or cu_threshold_blocks_128 <= 0:
         raise ValueError("cu_threshold_blocks_128 must be a positive integer")
 
+    mid_fn = _emit_mmac_branch("_build_mid", mid)
+    large_fn = _emit_mmac_branch("_build_large", large)
+
     return f'''"""Auto-composed BW1000 FP16->FP32->FP16 MMAC kernel (per-shape best dispatch).
 
-Mid-range (blocks_128 < {cu_threshold_blocks_128}): {mid["tile_m"]}x{mid["tile_n"]}x{mid["tile_k"]}, threads={mid["threads"]}, stages={mid["num_stages"]}, swizzle={mid["swizzle"]}
-Large-range (blocks_128 >= {cu_threshold_blocks_128}): {large["tile_m"]}x{large["tile_n"]}x{large["tile_k"]}, threads={large["threads"]}, stages={large["num_stages"]}, swizzle={large["swizzle"]}
+Mid-range (blocks_128 < {cu_threshold_blocks_128}): {mid["tile_m"]}x{mid["tile_n"]}x{mid["tile_k"]}, threads={mid["threads"]}, stages={mid["num_stages"]}, swizzle={mid["swizzle"]}, panel={mid["panel_size"]}, policy={mid["warp_policy"]}, k_pack={mid["k_pack"]}, vec_epi={mid["vec_epilogue"]}
+Large-range (blocks_128 >= {cu_threshold_blocks_128}): {large["tile_m"]}x{large["tile_n"]}x{large["tile_k"]}, threads={large["threads"]}, stages={large["num_stages"]}, swizzle={large["swizzle"]}, panel={large["panel_size"]}, policy={large["warp_policy"]}, k_pack={large["k_pack"]}, vec_epi={large["vec_epilogue"]}
 """
 import torch
 import tilelang
@@ -62,126 +157,16 @@ _GFX936_FP16_MMAC = """
 """
 
 
+{mid_fn}
+
+{large_fn}
+
 def build(m, k, n):
     if any(type(v) is not int or v <= 0 for v in (m, k, n)):
         raise ValueError("m, k, n must be positive integers")
     arch = torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]
-
     blocks_128 = ((m + 127) // 128) * ((n + 127) // 128)
     if blocks_128 >= {cu_threshold_blocks_128}:
-        tile_m, tile_n, tile_k, threads, num_stages, swizzle = (
-            {large["tile_m"]}, {large["tile_n"]}, {large["tile_k"]}, {large["threads"]}, {large["num_stages"]}, {large["swizzle"]}
-        )
-    else:
-        tile_m, tile_n, tile_k, threads, num_stages, swizzle = (
-            {mid["tile_m"]}, {mid["tile_n"]}, {mid["tile_k"]}, {mid["threads"]}, {mid["num_stages"]}, {mid["swizzle"]}
-        )
-
-    all_div = (m % tile_m == 0) and (n % tile_n == 0) and (k % tile_k == 0)
-
-    if all_div and num_stages >= 2:
-        if swizzle:
-            @T.prim_func
-            def gemm_pipe_sw(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
-                with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):
-                    T.import_source(_GFX936_FP16_MMAC)
-                    left = T.alloc_shared((tile_m, tile_k), "float16")
-                    right = T.alloc_shared((tile_k, tile_n), "float16")
-                    acc = T.alloc_fragment((tile_m, tile_n), "float32")
-                    T.annotate_layout({{
-                        left: tilelang.layout.make_swizzled_layout(left),
-                        right: tilelang.layout.make_swizzled_layout(right),
-                    }})
-                    T.clear(acc)
-                    for bk in T.Pipelined(k // tile_k, num_stages=num_stages):
-                        T.copy(A[bm * tile_m, bk * tile_k], left)
-                        T.copy(B[bk * tile_k, bn * tile_n], right)
-                        T.gemm(left, right, acc)
-                    for i, j in T.Parallel(tile_m, tile_n):
-                        C[bm * tile_m + i, bn * tile_n + j] = T.Cast("float16", acc[i, j])
-
-            return tilelang.compile(gemm_pipe_sw, target={{"kind": "hcu", "mcpu": arch}})
-
-        @T.prim_func
-        def gemm_pipe(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
-            with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):
-                T.import_source(_GFX936_FP16_MMAC)
-                left = T.alloc_shared((tile_m, tile_k), "float16")
-                right = T.alloc_shared((tile_k, tile_n), "float16")
-                acc = T.alloc_fragment((tile_m, tile_n), "float32")
-                T.clear(acc)
-                for bk in T.Pipelined(k // tile_k, num_stages=num_stages):
-                    T.copy(A[bm * tile_m, bk * tile_k], left)
-                    T.copy(B[bk * tile_k, bn * tile_n], right)
-                    T.gemm(left, right, acc)
-                for i, j in T.Parallel(tile_m, tile_n):
-                    C[bm * tile_m + i, bn * tile_n + j] = T.Cast("float16", acc[i, j])
-
-        return tilelang.compile(gemm_pipe, target={{"kind": "hcu", "mcpu": arch}})
-
-    if all_div:
-        if swizzle:
-            @T.prim_func
-            def gemm_serial_sw(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
-                with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):
-                    T.import_source(_GFX936_FP16_MMAC)
-                    left = T.alloc_shared((tile_m, tile_k), "float16")
-                    right = T.alloc_shared((tile_k, tile_n), "float16")
-                    acc = T.alloc_fragment((tile_m, tile_n), "float32")
-                    T.annotate_layout({{
-                        left: tilelang.layout.make_swizzled_layout(left),
-                        right: tilelang.layout.make_swizzled_layout(right),
-                    }})
-                    T.clear(acc)
-                    for bk in T.serial(k // tile_k):
-                        T.copy(A[bm * tile_m, bk * tile_k], left)
-                        T.copy(B[bk * tile_k, bn * tile_n], right)
-                        T.gemm(left, right, acc)
-                    for i, j in T.Parallel(tile_m, tile_n):
-                        C[bm * tile_m + i, bn * tile_n + j] = T.Cast("float16", acc[i, j])
-
-            return tilelang.compile(gemm_serial_sw, target={{"kind": "hcu", "mcpu": arch}})
-
-        @T.prim_func
-        def gemm_serial(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
-            with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):
-                T.import_source(_GFX936_FP16_MMAC)
-                left = T.alloc_shared((tile_m, tile_k), "float16")
-                right = T.alloc_shared((tile_k, tile_n), "float16")
-                acc = T.alloc_fragment((tile_m, tile_n), "float32")
-                T.clear(acc)
-                for bk in T.serial(k // tile_k):
-                    T.copy(A[bm * tile_m, bk * tile_k], left)
-                    T.copy(B[bk * tile_k, bn * tile_n], right)
-                    T.gemm(left, right, acc)
-                for i, j in T.Parallel(tile_m, tile_n):
-                    C[bm * tile_m + i, bn * tile_n + j] = T.Cast("float16", acc[i, j])
-
-        return tilelang.compile(gemm_serial, target={{"kind": "hcu", "mcpu": arch}})
-
-    @T.prim_func
-    def gemm_tail(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
-        with T.Kernel(T.ceildiv(n, tile_n), T.ceildiv(m, tile_m), threads=threads) as (bn, bm):
-            T.import_source(_GFX936_FP16_MMAC)
-            left = T.alloc_shared((tile_m, tile_k), "float16")
-            right = T.alloc_shared((tile_k, tile_n), "float16")
-            acc = T.alloc_fragment((tile_m, tile_n), "float32")
-            T.clear(acc)
-            for bk in T.serial(T.ceildiv(k, tile_k)):
-                for i, kk in T.Parallel(tile_m, tile_k):
-                    gm = bm * tile_m + i
-                    gk = bk * tile_k + kk
-                    left[i, kk] = T.if_then_else(gm < m and gk < k, A[gm, gk], T.Cast("float16", 0.0))
-                for kk, j in T.Parallel(tile_k, tile_n):
-                    gk = bk * tile_k + kk
-                    gn = bn * tile_n + j
-                    right[kk, j] = T.if_then_else(gk < k and gn < n, B[gk, gn], T.Cast("float16", 0.0))
-                T.gemm(left, right, acc)
-            for i, j in T.Parallel(tile_m, tile_n):
-                gm = bm * tile_m + i
-                gn = bn * tile_n + j
-                if gm < m and gn < n:
-                    C[gm, gn] = T.Cast("float16", acc[i, j])
-
-    return tilelang.compile(gemm_tail, target={{"kind": "hcu", "mcpu": arch}})
+        return _build_large(m, k, n, arch)
+    return _build_mid(m, k, n, arch)
 '''

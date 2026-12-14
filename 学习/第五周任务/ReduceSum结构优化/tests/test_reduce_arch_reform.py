@@ -89,6 +89,39 @@ class ReduceArchReformTests(unittest.TestCase):
         self.assertIn("T.copy", src)
         self.assertIn("reduce_merge", src)
 
+    def test_hip_direct_module_passes_week5_preflight_and_reports_vec4_and_shfl(self):
+        week5_root = Path(__file__).resolve().parents[2]
+        if str(week5_root) not in sys.path:
+            sys.path.insert(0, str(week5_root))
+        from opt_engine.hip_direct_backend import compose_hip_reduce_module_source
+        from structural_validator import audit_compiled_hip
+
+        src = compose_hip_reduce_module_source(
+            low_m_short_cfg={"threads": 256, "unroll_vec4": 1, "use_vec4": True},
+            low_m_long_cfg={"threads": 512, "unroll_vec4": 1, "use_vec4": True},
+            high_m_short_cfg={"threads": 256, "unroll_vec4": 1, "use_vec4": True},
+            high_m_long_cfg={"threads": 256, "unroll_vec4": 1, "use_vec4": True},
+            cu_threshold_rows=80,
+        )
+        ast.parse(src)
+        ok, errs, _ = validate_week5_proposal(
+            FAKE_PARENT,
+            src,
+            {
+                "parent_evidence_ids": ["monday_parent_baselines", "pmc_reduce_R07"],
+                "bottleneck_hypothesis": "TileLang emits global_vec_loads=0 and host wrapper overhead on 9 us short kernels; switch to HIP-Direct float4 alignment peeling + wave64 __shfl_xor.",
+                "expected_metric_change": "Reduce wall latency on R05/R06/R07 by >40% with global_vec_load_count>0 and wave_shfl_count>0.",
+                "falsification": "If any shape fails 20 correctness checks or regresses in 3-window paired benchmark, reject.",
+                "mechanism_family": "vectorized_load_aligned",
+            },
+            {"monday_parent_baselines", "pmc_reduce_R07"},
+        )
+        self.assertTrue(ok, f"Expected HIP-Direct module to pass preflight, got: {errs}")
+        audit = audit_compiled_hip(src, claimed_mechanism="vectorized_load_aligned")
+        self.assertGreater(audit["global_vec_load_count"], 0)
+        self.assertGreater(audit["wave_shfl_count"], 0)
+        self.assertEqual(audit["claim_mismatches"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

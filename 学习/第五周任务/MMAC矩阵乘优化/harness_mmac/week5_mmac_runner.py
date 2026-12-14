@@ -29,8 +29,9 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit, urlunsplit
 
 HARNESS_DIR = Path(__file__).resolve().parent
-REDUCE_HARNESS_DIR = HARNESS_DIR.parents[1] / "ReduceSum结构优化" / "harness_v5"
-for _p in (str(HARNESS_DIR), str(REDUCE_HARNESS_DIR)):
+WEEK5_ROOT = HARNESS_DIR.parents[1]
+REDUCE_HARNESS_DIR = WEEK5_ROOT / "ReduceSum结构优化" / "harness_v5"
+for _p in (str(HARNESS_DIR), str(REDUCE_HARNESS_DIR), str(WEEK5_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -41,6 +42,8 @@ from structural_validator import (
 )
 from resource_estimator import estimate_mmac_resources
 from dispatch_composer import compose_mmac_source
+from opt_engine.aa_guard import AAUnsafeError, run_aa_with_stability_gate
+from opt_engine.bottleneck_analyzer import analyze_kernel_bottleneck
 
 VALID_MMAC_MECHANISMS = {
     "mmac_pipeline",
@@ -99,6 +102,10 @@ TOOL_SCHEMAS = [
                                 "threads": {"type": "integer"},
                                 "num_stages": {"type": "integer"},
                                 "swizzle": {"type": "boolean"},
+                                "panel_size": {"type": "integer"},
+                                "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
+                                "k_pack": {"type": "integer"},
+                                "vec_epilogue": {"type": "boolean"},
                             },
                             "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
                             "additionalProperties": False,
@@ -131,6 +138,10 @@ TOOL_SCHEMAS = [
                                 "threads": {"type": "integer"},
                                 "num_stages": {"type": "integer"},
                                 "swizzle": {"type": "boolean"},
+                                "panel_size": {"type": "integer"},
+                                "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
+                                "k_pack": {"type": "integer"},
+                                "vec_epilogue": {"type": "boolean"},
                             },
                             "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
                             "additionalProperties": False,
@@ -164,6 +175,10 @@ TOOL_SCHEMAS = [
                             "threads": {"type": "integer"},
                             "num_stages": {"type": "integer"},
                             "swizzle": {"type": "boolean"},
+                            "panel_size": {"type": "integer"},
+                            "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
+                            "k_pack": {"type": "integer"},
+                            "vec_epilogue": {"type": "boolean"},
                         },
                         "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
                         "additionalProperties": False,
@@ -177,6 +192,10 @@ TOOL_SCHEMAS = [
                             "threads": {"type": "integer"},
                             "num_stages": {"type": "integer"},
                             "swizzle": {"type": "boolean"},
+                            "panel_size": {"type": "integer"},
+                            "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
+                            "k_pack": {"type": "integer"},
+                            "vec_epilogue": {"type": "boolean"},
                         },
                         "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
                         "additionalProperties": False,
@@ -992,6 +1011,20 @@ def run_session(
         t0 = time.time()
         try:
             if name == "inspect_hardware_and_parent":
+                parent_diag = analyze_kernel_bottleneck(
+                    operator_kind="matmul",
+                    wall_us=183.82,
+                    kernel_us=180.0,
+                    grid_blocks=256,
+                    workgroup_size=256,
+                    vgpr_count=136,
+                    lds_bytes=16384,
+                    scratch_bytes=0,
+                    lds_bank_conflict_pct=8.57,
+                    l1_stall_pct=14.52,
+                    l2_hit_pct=90.74,
+                    mmac_call_count=5,
+                )
                 return {
                     "pci_bus_id": dev["pci_bus_id"],
                     "registered_evidence_ids": sorted(registered_evidence_ids),
@@ -999,6 +1032,7 @@ def run_session(
                     "hardware": hw_env["device"],
                     "monday_mmac_baselines": mmac_baselines,
                     "pmc_mmac128_2048": pmc_mmac_summary,
+                    "parent_bottleneck_diagnosis": parent_diag,
                     "parent_source": parent_source,
                     "mmac_cheatsheet": MMAC_CHEATSHEET,
                     "skill_bundle_sha256": skill_bundle["bundle_sha256"],
@@ -1115,9 +1149,16 @@ def run_session(
                 t_dir = out / "timing" / cid
                 t_dir.mkdir(parents=True, exist_ok=True)
                 if aa_cache is None:
-                    aa_res = _run_subprocess_timing(parent_path, "aa", t_dir / "000_aa_parent.csv", 2026)
-                    aa_d = max(max(s["speedup"], 1.0 / s["speedup"]) - 1.0 for s in aa_res["shapes"].values())
-                    aa_cache = {"aa_d": aa_d, "gate_g": max(0.03, 3.0 * aa_d), "shapes": aa_res["shapes"]}
+                    try:
+                        aa_cache = run_aa_with_stability_gate(
+                            lambda att: _run_subprocess_timing(parent_path, "aa", t_dir / f"000_aa_parent_try{att}.csv", 2026 + att - 1),
+                            max_aa_d=0.03,
+                            max_rel_iqr=0.10,
+                            max_attempts=3,
+                            cooldown_sec=3.0,
+                        )
+                    except AAUnsafeError as exc:
+                        return {"status": "aa_unstable_abort", "error": str(exc)}
                 gate_g = aa_cache["gate_g"]
 
                 windows_parent = []
