@@ -9,7 +9,7 @@ from optimization.candidates import CandidateStore
 from optimization.device_worker import compile_package
 from optimization.isolation import IMAGE
 from optimization.jobs import device_slot
-from optimization.reduce_variants import MENU, ROW_GROUPS, TALL, WIDE, materialize
+from optimization.reduce_variants import ADAPTIVE, MENU, ROW_GROUPS, TALL, WIDE, materialize
 from optimization.shape_gates import assess_windows, update
 from runner.contract import ROOT
 from runner.device import verify_assigned_device
@@ -132,6 +132,8 @@ def validate_graph(source, child, choices, wide=None):
     for key, shape in keys.items():
         if wide.get(shape) in ROW_GROUPS:
             rows, lanes = ROW_GROUPS[wide[shape]], 128
+        elif wide.get(shape) in ADAPTIVE:
+            rows, lanes = 1, ADAPTIVE[wide[shape]]
         else:
             rows, lanes = (1, MENU[wide[shape]][2]) if shape in wide else choices[shape]
         m, _ = WIDE[shape] if shape in wide else TALL[shape]
@@ -159,7 +161,7 @@ def compare(state, work, base, child, targets, slot):
     return result
 
 
-def evaluate(state, work, original, choices, slot, *, wide=None, inherited=None):
+def evaluate(state, work, original, choices, slot, *, wide=None, inherited=None, before_score=None):
     work.mkdir(parents=True, exist_ok=True)
     baseline = read(bound(state["spec"]["baseline"]))
     store = CandidateStore()
@@ -168,6 +170,8 @@ def evaluate(state, work, original, choices, slot, *, wide=None, inherited=None)
     cid = candidate.id
     pkg = compile_package(work / "compile", candidate, baseline, 240, slot)
     cases = read(pkg)["cases"]
+    if before_score is not None:
+        before_score(cases, pkg)
     changes = validate_graph(original["cases"], cases, choices, wide)
     if inherited is not None:
         validate_graph(inherited["cases"], cases, {}, wide)

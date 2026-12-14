@@ -9,6 +9,7 @@ AUDITED = "ed02df60c14b2803fd5eabb53b708577edeebcc33ba5d8c9d69b6770e649c0dc"
 TALL = {"M03": (1024, 256), "L03": (4096, 1024)}
 WIDE = {"L01": (512, 4096), "L02": (2048, 4096), "L04": (2048, 8192)}
 ROW_GROUPS = {"rows2": 2, "rows4": 4}
+ADAPTIVE = {"pack4": 128, "unroll": 128, "wave64": 64}
 # Each entry changes one axis of the long-row path. The separate L03 branch survives.
 MENU = {
     "tile512": ("tiling_resource", 512, 128),
@@ -123,6 +124,30 @@ def _group_rows(M, N, rows, lanes):
 '''
 
 
+def adaptive_kernel(name):
+    """One change to the wide-row load, serial loop or wave mapping."""
+    threads = ADAPTIVE[name]
+    loop = "T.unroll(N // 1024, explicit=True)" if name == "unroll" else "T.serial(N // 1024)"
+    width = ", coalesced_width=T.int32(4)" if name == "pack4" else ""
+    return f'''
+def _adaptive_{name}(M, N):
+    @T.prim_func
+    def wide(x: T.Tensor((M, N), "float16"), y: T.Tensor((M, 1), "float32")):
+        with T.Kernel(M, threads={threads}) as row:
+            sums = T.alloc_fragment((1024,), "float32")
+            total = T.alloc_fragment((1,), "float32")
+            T.clear(sums)
+            for tile in {loop}:
+                for i in T.Parallel(1024{width}):
+                    sums[i] += T.Cast("float32", x[row, tile*1024 + i])
+            T.reduce_sum(sums, total, dim=0, clear=True)
+            if T.get_thread_binding() == 0:
+                y[row, 0] = total[0]
+    return wide
+
+'''
+
+
 def specialize_inline(source, choices, wide):
     """Insert exact-shape overrides into a verified inline TileLang build function."""
     tree = ast.parse(source)
@@ -145,6 +170,10 @@ def specialize_inline(source, choices, wide):
         helpers += PACKED
     if set(wide.values()) & ROW_GROUPS.keys():
         helpers += GROUPED.replace("_group_rows", "_wide_group").replace("256", "1024")
+    for name in sorted(set(wide.values()) & ADAPTIVE.keys()):
+        if "_adaptive_" + name in source:
+            raise ValueError("adaptive helper name collision")
+        helpers += adaptive_kernel(name)
     branches = []
     for key, pair in sorted(choices.items()):
         branches.append((TALL[key], f"_group_rows(M, N, {pair[0]}, {pair[1]})"))
@@ -153,6 +182,8 @@ def specialize_inline(source, choices, wide):
             value = "_packed(M, N)"
         elif mechanism in ROW_GROUPS and key in ("L02", "L04"):
             value = f"_wide_group(M, N, {ROW_GROUPS[mechanism]}, 128)"
+        elif mechanism in ADAPTIVE and key in ("L02", "L04"):
+            value = f"_adaptive_{mechanism}(M, N)"
         else:
             raise ValueError("unsupported inline specialization")
         branches.append((WIDE[key], value))

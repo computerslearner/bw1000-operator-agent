@@ -11,17 +11,18 @@ from runner.device import verify_assigned_device
 from runner.process import save
 
 
-def confirm(root):
+def confirm(root, *, adaptive=None):
     m = read(root / "start/baseline.json")
     base, original = check_baseline(m)
     prior = read(root / "transfer/result.json")
-    trial = read(root / "rows/result.json")
-    plan = read(root / "rows/plan.json")
+    search = root / "rows" if adaptive is None else adaptive
+    trial = read(search / "result.json")
+    plan = read(search / "plan.json")
     state = trial["state"]
     if (verify_assigned_device() != base["device"] or read(bound(plan["start"])) != m
             or state["spec"]["baseline"] != m["timed"] or plan["parent"] != prior["candidate"]):
         raise ValueError("changed baseline or device")
-    out = root / "final"
+    out = root / "final" if adaptive is None else adaptive / "final"
     out.mkdir()
     state["started"] = time.time()
     shapes = [r["shape_id"] for r in base["timing"]["shapes"]]
@@ -41,6 +42,11 @@ def confirm(root):
         expected = set(prior["branches"]) | set(prior["wide"]) | set(selected)
         stable = all(v["status"] == ("gain" if k in expected else "flat")
                      for k, v in check["shapes"].items())
+        incremental = None
+        if adaptive is not None and cid != prior["candidate"]:
+            incremental = compare(state, out / "parent", prior["candidate"], cid, shapes, slot)
+            stable = stable and all(v["status"] == ("gain" if k in selected else "flat")
+                                    for k,v in incremental["shapes"].items())
         args = ["--task", base["task_key"], "--scope", "all"]
         for key, val in base["plan"].items():
             args.extend(["--" + key, str(val)])
@@ -64,6 +70,7 @@ def confirm(root):
             raise ValueError("invalid holdout")
         holdout = audit(out / "holdout", cases, g0, cid, base, slot)
     result = dict(g0=g0, candidate=cid, previous=previous, reports=reports, versus_g0=check,
+                  versus_parent=incremental,
                   versus_previous=against_old, holdout=holdout, formal_performance_eligible=False,
                   development_gain=stable and holdout["passed"])
     save(out / "result.json", result)
@@ -75,4 +82,6 @@ def confirm(root):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root")
-    confirm((ROOT / cli.parse_args().root).resolve())
+    cli.add_argument("--adaptive", help="independent adaptive search output directory")
+    args = cli.parse_args()
+    confirm((ROOT / args.root).resolve(), adaptive=(ROOT / args.adaptive).resolve() if args.adaptive else None)
