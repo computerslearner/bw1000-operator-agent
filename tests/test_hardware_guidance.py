@@ -69,6 +69,23 @@ class HardwareGuidanceTests(unittest.TestCase):
         self.assertEqual(result["tail_strategy"], "split_main_and_residual_rows")
         self.assertEqual(result["dispatch_plan"]["source"], "prediction")
 
+    def test_softmax_storage_prediction_and_stage_scope(self):
+        from optimization.stage_protocol import build_stage_card
+        for width, slots in ((8192, 64), (1003, 8), (97, 1)):
+            plan = shape_guidance(self.snapshot(), "softmax_v1", {"M": 257, "N": width})
+            self.assertEqual(plan["logical_bytes_per_call"], 257 * width * 4)
+            storage = plan["exponential_storage"]
+            self.assertEqual(storage["source"], "prediction")
+            rows = {r["lanes_per_row"]: r for r in storage["by_lanes"]}
+            self.assertEqual(rows[128]["slots_per_lane"], slots)
+            self.assertEqual(rows[128]["two_fp32_fragments_bytes_per_lane"], slots * 8)
+            self.assertEqual(rows[256]["one_fp32_fragment_bytes_per_lane"], max(1, slots // 2) * 4)
+        for stage, task, expected in (("memory_pipeline", "softmax_v1", True),
+                                      ("parallel_mapping", "softmax_v1", False),
+                                      ("memory_pipeline", "reduce_sum_v1", False)):
+            card = build_stage_card(stage, task, ["L04"])
+            self.assertEqual("exponential_storage" in card["allowed_changes"], expected)
+
     def test_operator_route_freezes_semantics_and_failure_checks(self):
         route = hardware_route("residual_rmsnorm_v1", self.snapshot(),
                                shape={"shape_id": "M04", "M": 257, "N": 1003})

@@ -206,6 +206,24 @@ def _matmul_guidance(family: str, values: Mapping[str, int], shape: Mapping[str,
     }
 
 
+def _softmax_storage(width: int, candidates: list[dict[str, Any]]) -> dict[str, Any]:
+    """Model the registered power-of-two fragment layout, before compiler reuse."""
+    by_lanes = []
+    for lanes in sorted({c["lanes_per_row"] for c in candidates}):
+        padded = max(lanes, 1 << (width - 1).bit_length())
+        slots = _ceildiv(padded, lanes)
+        by_lanes.append({
+            "lanes_per_row": lanes, "padded_columns": padded, "slots_per_lane": slots,
+            "one_fp32_fragment_bytes_per_lane": 4 * slots,
+            "two_fp32_fragments_bytes_per_lane": 8 * slots,
+        })
+    return {
+        "source": "prediction", "by_lanes": by_lanes,
+        "scope": "balanced power-of-two row fragments, excluding reductions and temporaries",
+        "check": "Fix lane mapping. Compare device code, VGPR and spills before crediting in-place exp reuse.",
+    }
+
+
 def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, Any],
                  identity: Mapping[str, Any], limits: Mapping[str, Any], dynamic: Mapping[str, Any]) -> dict[str, Any]:
     rows = _positive(values.get("M") or values.get("rows") or values.get("T"), 1)
@@ -235,6 +253,7 @@ def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, An
     else:
         bottleneck = "memory_supply_and_vector_width"
     bytes_per_row = width * _dtype_bytes(shape)
+    output_bytes = bytes_per_row if family == "softmax" else (4 if family == "reduce-sum" else 0)
     return {
         "shape_class": cls,
         "shape_family": dispatch["family"],
@@ -248,7 +267,8 @@ def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, An
         "rows_per_block_prediction": row_group,
         "grid_blocks": blocks,
         "blocks_per_cu": round(blocks / cu, 4),
-        "logical_bytes_per_call": rows * (bytes_per_row + (4 if family == "reduce-sum" else 0)),
+        "logical_bytes_per_call": rows * (bytes_per_row + output_bytes),
+        **({"exponential_storage": _softmax_storage(width, candidates)} if family == "softmax" else {}),
         "lanes_per_row": lanes,
         "tail": {"rows": rows % row_group, "width": width % lanes},
         "tail_strategy": dispatch["tail_strategy"],

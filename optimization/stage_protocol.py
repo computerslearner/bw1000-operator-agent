@@ -41,10 +41,13 @@ def build_stage_card(stage: str, task_key: str, shape_ids: Sequence[str], *, har
     if not shape_ids or len(set(shape_ids)) != len(shape_ids):
         raise ValueError("stage card requires unique shape ids")
     rules = STAGE_RULES[stage]
+    allowed = list(rules["allowed_changes"])
+    if stage == "memory_pipeline" and task_key == "softmax_v1":
+        allowed.append("exponential_storage")
     return {
         "version": "stage-card-v1", "stage": stage, "task_key": task_key,
         "objective": f"Improve the {stage} axis for the registered shapes",
-        "shape_ids": list(shape_ids), "allowed_changes": list(rules["allowed_changes"]),
+        "shape_ids": list(shape_ids), "allowed_changes": allowed,
         "locked_decisions": list(rules["locked_decisions"]),
         "candidate_scope_options": list(CANDIDATE_SCOPES),
         "required_evidence": ["hardware_snapshot", "device_package", "correctness", "same_pci_a_a", "complete_call_wall"],
