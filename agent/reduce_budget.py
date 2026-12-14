@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from agent.reduce_planner import choose
-from agent.reduce_search import check_baseline, compare, evaluate, profile_index, read
+from agent.reduce_search import check_baseline, compare, evaluate, profile_index, read, shape_facts
 from agent.source_scoring import bound, receipt
 from optimization.isolation import IMAGE
 from optimization.jobs import device_slot
@@ -19,6 +19,8 @@ G0 与继承版本在目标上均为一行一块128线程、每轮1024列 FP32 �
 读取FP16、累加FP32。禁止把累计间隔当成单次开销。已知L04对归约次序敏感，错误分支最多自动回退一次。
 pack2 试连续两元素向量读，dual 试奇偶两组 tile 独立累加。每案只变一个轴。
 使用目标自身 Profile 和完整调用时延。估计不能当作实测带宽或占用率。
+dual_target_us 是两个基准都达 1.5 倍的完整调用目标，required_logical_GBps 是对应的最低逻辑吞吐。
+启动路径固定。若核时间已低于目标而 wall 超标，先说明固定调用开销风险。不同计时不可直接相减。
 返回 choice、evidence (一个目标编号)、reason (预测与可证伪的条件)。"""
 INHERIT = {"L03": (2, 128)}
 LIMIT = 3
@@ -57,6 +59,7 @@ def context(plan):
     if (not old["development_gain"] or old["g0"] != start["candidate"]
             or report["source_candidate_id"] != prior or report["inputs"] != base["inputs"]
             or report["device_packages"][prior] != plan["package"]["sha256"]
+            or report.get("launch_binding") != base.get("launch_binding")
             or report["device"] != base["device"] or plan["image"] != IMAGE
             or verify_assigned_device()["pci_bus_id"] != start["pci"]):
         raise ValueError("previous winner is not compatible")
@@ -70,17 +73,12 @@ def context(plan):
             if (tuple(r["shape"]) != WIDE[k] or profile["shape_id"] != k
                     or profile["source_candidate_id"] != start["candidate"]):
                 raise ValueError("unbound shape")
-            facts[k] = {"shape": WIDE[k], "profile": plan["profiles"][k]["sha256"],
-                        "wall_us": r["candidate"]["wall_group_mean_us"]["median_us"],
-                        "observations": {o["name"]: o["value"] for o in profile["observations"]
-                                         if o["name"] != "inter_kernel_gap_us"}}
+            facts[k] = shape_facts(base, r, profile, plan["profiles"][k])
     return start, original, inherited, prior, evaluation, facts
 
 
-def freeze(out):
-    start = ROOT / "results/start/baseline.json"
+def freeze(out, *, start=ROOT / "results/start/baseline.json", previous=ROOT / "results/combined"):
     base, _ = check_baseline(read(start))
-    previous = ROOT / "results/combined"
     out.mkdir(parents=True)
     plan = {"version": 3, "image": IMAGE, "start": receipt(start), "profiles": profile_index(base),
             "previous": receipt(previous / "result.json"),
@@ -172,8 +170,14 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("out", type=Path)
     cli.add_argument("action", choices=("freeze","fixed","agent"))
+    cli.add_argument("--start", type=Path)
+    cli.add_argument("--previous", type=Path)
     args = cli.parse_args()
-    if args.action == "freeze":
+    if args.start or args.previous:
+        if not (args.start and args.previous and args.action == "freeze"):
+            cli.error("--start and --previous must be supplied together for freeze")
+        freeze(args.out.resolve(), start=args.start.resolve(), previous=args.previous.resolve())
+    elif args.action == "freeze":
         freeze(args.out.resolve())
     else:
         run(args.out.resolve(), args.action)

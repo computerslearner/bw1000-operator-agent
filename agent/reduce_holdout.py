@@ -41,6 +41,10 @@ def audit(out, cases, g0, cid, base, slot):
     output.mkdir(parents=True)
     cmd, bind = container(work, memory="16g")
     cmd.extend(["--env", f"PYTHONPATH={ROOT}"])
+    binding = base.get("launch_binding")
+    if binding is not None:
+        import json
+        cmd.extend(["--env", "HLK_PREPARED_LAUNCH_BINDING=" + json.dumps(binding)])
     bind(ROOT / "runner/reduce_quality.py", "/quality.py")
     bind(packages[1], "/package.json")
     bind(output, "/output", readonly=False)
@@ -49,7 +53,7 @@ def audit(out, cases, g0, cid, base, slot):
     if data["device"] != base["device"]:
         raise ValueError("holdout mismatch")
     passed = validate_quality(data, digest(packages[1]), base["device"]["pci_bus_id"],
-                              cases, holdout=True)
+                              cases, holdout=True, launch_binding=binding)
     return {"source": cid, "passed": passed, "checks": data["count"],
             "fallback_equal": True, "report": receipt(output / "result.json")}
 

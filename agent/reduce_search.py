@@ -28,6 +28,14 @@ def profile_index(baseline):
         f = read(path)
         if f["source_candidate_id"] != baseline["source_candidate_id"]:
             continue
+        metadata = read(path.with_name("metadata.json"))
+        if metadata.get("launch_binding") != baseline.get("launch_binding"):
+            continue
+        if metadata["baseline_report"] != str(ROOT / "reports/evaluations" / baseline["run_id"] / "report.json"):
+            continue
+        bound({"path": metadata["baseline_report"], "sha256": metadata["baseline_sha256"]})
+        if metadata["analysis"]["feedback"] != receipt(path):
+            raise ValueError("profile feedback changed")
         k = f["shape_id"]
         if (f["device"] != baseline["device"] or f["shape"] != dims[k]
                 or any(f[key] != baseline[key] for key in ("source_hash", "task_hash", "environment_id"))):
@@ -36,6 +44,25 @@ def profile_index(baseline):
     if set(profiles) != set(dims) or len(dims) != 10:
         raise ValueError("expected ten baseline profiles")
     return profiles
+
+
+def shape_facts(base, row, profile, evidence):
+    """Expose end-to-end targets separately from measured kernel time."""
+    import math
+    m, n = row["shape"]
+    if (profile["shape_id"] != row["shape_id"] or profile["shape"] != [m, n]
+            or profile["source_candidate_id"] != base["source_candidate_id"]
+            or profile["device"] != base["device"]):
+        raise ValueError("unbound profile")
+    wall, reference = (row[k]["wall_group_mean_us"]["median_us"] for k in ("candidate", "reference"))
+    if not all(math.isfinite(t) and t > 0 for t in (wall, reference)):
+        raise ValueError("invalid full-call timing")
+    obs = {o["name"]: o["value"] for o in profile["observations"] if o["name"] != "inter_kernel_gap_us"}
+    target = min(wall, reference) / 1.5
+    return {"shape": [m, n], "device": profile["device"]["name"], "evidence": evidence["sha256"],
+            "launcher": (base.get("launch_binding") or {}).get("backend", "ctypes"),
+            "wall_us": wall, "pytorch_us": reference, "dual_target_us": round(target, 5),
+            "required_logical_GBps": round((2*m*n + 4*m) / target / 1000, 2), "observations": obs}
 
 
 def check_baseline(record):
@@ -57,12 +84,16 @@ def check_baseline(record):
             or not validation["passed"] or validation["pci"] != record["pci"]
             or list(validation["source_hashes"].values()) != [record["source_sha256"]]):
         raise ValueError("incompatible generation or source receipt")
-    if (not validate_quality(supplemental, record["package"]["sha256"], record["pci"], pkg["cases"])
+    binding = record.get("launch_binding")
+    if (not validate_quality(supplemental, record["package"]["sha256"], record["pci"], pkg["cases"],
+                             launch_binding=binding)
+            or quality.get("launch_binding") != binding
             or not quality["passed"] or quality["image"] != IMAGE or quality["candidate"] != record["candidate"]
             or base["device"]["pci_bus_id"] != record["pci"]):
         raise ValueError("invalid quality receipt")
     for r in (main, base):
-        if (r["source_candidate_id"] != record["candidate"] or r["source_hash"] != record["source_sha256"]
+        if (r.get("launch_binding") != binding
+                or r["source_candidate_id"] != record["candidate"] or r["source_hash"] != record["source_sha256"]
                 or r["device_packages"][record["candidate"]] != record["package"]["sha256"]
                 or r["status"] != "provisional_pass" or r["inputs"] != base["inputs"]
                 or len(r["correctness"]["cases"]) != 26 or r["scoring_image"] != IMAGE
@@ -141,7 +172,8 @@ def evaluate(state, work, original, choices, slot, *, wide=None, inherited=None)
     args = ["--task", "reduce_sum_v1", "--scope", "all", "--candidate-id", cid]
     for key, value in baseline["plan"].items():
         args.extend(["--"+key, str(value)])
-    quality = verify_package(work / "supplement", pkg, baseline["device"]["pci_bus_id"], slot)
+    quality = verify_package(work / "supplement", pkg, baseline["device"]["pci_bus_id"], slot,
+                             launch_binding=baseline.get("launch_binding"))
     for label in ("check", "timed"):
         path, data = stage(state, work, label, "runner.evaluate",
                            args + (["--check-only"] if label == "check" else []), [cid], slot)
@@ -181,10 +213,9 @@ def search(start, out, grid, *, model_order=False):
         k = r["shape_id"]
         if k in TALL:
             profile = read(bound(profiles[k]))
-            facts[k] = {"shape": TALL[k], "device": profile["device"]["name"],
-                        "wall_us": r["candidate"]["wall_group_mean_us"]["median_us"],
-                        "evidence": profiles[k]["sha256"],
-                        "observations": {o["name"]: o["value"] for o in profile["observations"]}}
+            if tuple(r["shape"]) != TALL[k]:
+                raise ValueError("unexpected tall shape")
+            facts[k] = shape_facts(base, r, profile, profiles[k])
     history, remaining = [], list(grid)
     deadline = time.monotonic() + 5400 - (time.time() - state["started"])
     while remaining:

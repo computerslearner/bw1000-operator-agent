@@ -11,15 +11,17 @@ from optimization.device_worker import compile_package, input_geometry, score
 from optimization.jobs import device_slot
 from runner.contract import ROOT, report_run_id
 from runner.device import verify_assigned_device
+from runner.device_package import prepared_launch_binding
 from runner.process import save
 from runner.reduce_quality import verify_package
 from runner.task_registry import get_task_adapter
 from runner.weekly import development_inputs
 
 
-def freeze(run_id, work):
+def freeze(run_id, work, *, prepared=False):
     import torch
     torch.set_num_threads(1)
+    binding = prepared_launch_binding() if prepared else None
     work.mkdir(parents=True)
     delivery = deliver(run_id)
     path = RUNS / run_id / "generation.json"
@@ -51,15 +53,17 @@ def freeze(run_id, work):
         for key, value in state["plan"].items():
             args.extend(["--" + key, str(value)])
         record = {"generation": receipt(path), "delivery": delivery, "validation":state["independent_validation"],
-                  "shape_spec": receipt(shapes), "candidate": candidate.id, "pci": pci,
+                  "shape_spec": receipt(shapes), "candidate": candidate.id, "pci": pci, "launch_binding": binding,
                   "source_sha256": original.manifest["files"][entry], "package": receipt(package)}
         save(work / "handoff.json", record)
-        record["quality"] = verify_package(work / "supplement", package, pci, slot)
+        record["quality"] = verify_package(work / "supplement", package, pci, slot, launch_binding=binding)
         for mode in ("check", "timed"):
             report, data = score(work / mode, "runner.evaluate",
                                  args + (["--check-only"] if mode == "check" else []),
-                                 report_run_id(), [package], context, 240, slot, cpu_affinity=[16])
+                                 report_run_id(), [package], context, 240, slot, cpu_affinity=[16],
+                                 launch_binding=binding)
             if (data["source_candidate_id"] != candidate.id or data["source_hash"] != record["source_sha256"]
+                    or data.get("launch_binding") != binding
                     or data["task_hash"] != context["task_hash"] or data["device"]["pci_bus_id"] != pci
                     or data["inputs"] != inputs or data["device_packages"][candidate.id] != record["package"]["sha256"]):
                 raise ValueError("scorer binding changed")
@@ -78,5 +82,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("run_id")
     cli.add_argument("work", type=Path)
+    cli.add_argument("--prepared", action="store_true", help="freeze a separate prepared HIP baseline")
     options = cli.parse_args()
-    print(json.dumps(freeze(options.run_id, options.work.resolve())["timed"]))
+    print(json.dumps(freeze(options.run_id, options.work.resolve(), prepared=options.prepared)["timed"]))

@@ -5,11 +5,29 @@ from agent.reduce_budget import LIMIT, SOURCES, recoverable_shapes, validate_pla
 from agent.source_scoring import receipt
 from runner.contract import ROOT
 from agent.reduce_holdout import select
-from agent.reduce_search import validate_graph
+from agent.reduce_search import validate_graph, shape_facts
 from optimization.reduce_variants import MENU, WIDE, specialize_wide
 
 
 class WideSearchTests(unittest.TestCase):
+    def test_dual_target_does_not_use_cumulative_gap(self):
+        base = dict(device={"name": "BW1000"}, source_candidate_id="g")
+        row = dict(shape_id="L01", shape=[512, 4096],
+                   candidate={"wall_group_mean_us":{"median_us":12}},
+                   reference={"wall_group_mean_us":{"median_us":9}})
+        profile = dict(**base, shape_id="L01", shape=row["shape"],
+                       observations=[dict(name="inter_kernel_gap_us", value=216)])
+        for mode in ("ctypes", "hip-prepared-single-v1"):
+            if mode != "ctypes":
+                base["launch_binding"] = {"backend":mode}
+            data = shape_facts(base, row, profile, {"sha256":"hash"})
+            self.assertEqual(data["launcher"], mode)
+            self.assertEqual(data["dual_target_us"], 6)
+            self.assertEqual(data["required_logical_GBps"], 699.39)
+            self.assertNotIn("inter_kernel_gap_us", data["observations"])
+        with self.assertRaises(ValueError):
+            shape_facts(base, row, dict(profile, shape_id="L02"), {"sha256":"hash"})
+
     def test_plan_locks_validation_and_retry_limit(self):
         plan = dict(version=3, order=list(MENU), budget=LIMIT, repair_per_proposal=1,
                     menu={k: list(v) for k, v in MENU.items()},

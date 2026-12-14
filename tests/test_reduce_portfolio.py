@@ -72,6 +72,13 @@ class Gates(unittest.TestCase):
         data = {"count":170,"checks":cases,"kernel_calls":340,"device":{"pci_bus_id":"pci"},
                 "package_sha256":"sha","passed":True}
         self.assertTrue(validate_quality(data,"sha","pci",shapes))
+        binding = {"backend":"hip-prepared-single-v1", "binary_sha256":"a"}
+        prepared = dict(data, launch_binding=binding)
+        self.assertTrue(validate_quality(prepared,"sha","pci",shapes,launch_binding=binding))
+        with self.assertRaises(ValueError):
+            validate_quality(data,"sha","pci",shapes,launch_binding=binding)
+        with self.assertRaises(ValueError):
+            validate_quality(prepared,"sha","pci",shapes)
         subset = dict(data, checks=cases[:102], count=102, kernel_calls=204)
         self.assertTrue(validate_quality(subset, "sha", "pci", shapes[:6], holdout=True))
         with self.assertRaises(ValueError):

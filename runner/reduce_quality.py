@@ -11,7 +11,11 @@ def worker(package_file, output):
         raise RuntimeError("quality worker needs assertions")
     from concurrent.futures import ThreadPoolExecutor
     from runner.device import verify_assigned_device
-    from runner.device_package import LaunchGraph
+    from runner.device_package import LaunchGraph, prepare_launch, prepared_launch_binding
+    import os
+    binding = json.loads(os.environ.get("HLK_PREPARED_LAUNCH_BINDING", "null"))
+    if binding is not None and binding != prepared_launch_binding():
+        raise ValueError("quality launcher differs from the selected binding")
     torch.set_num_threads(1)
     device = verify_assigned_device()
     package = json.loads(Path(package_file).read_bytes())
@@ -20,7 +24,10 @@ def worker(package_file, output):
     patterns = ["random_91001", "random_91002", "zeros", "positive_constant",
                 "negative_constant", "first_only", "last_only", "alternating_cancel"]
     for key, case in package["cases"].items():
-        graphs[key] = LaunchGraph(case["graph"], case["io"])
+        graph = LaunchGraph(case["graph"], case["io"])
+        graphs[key] = graph if binding is None else prepare_launch(graph)
+        if binding is not None and graphs[key] is graph:
+            raise ValueError("quality case did not use prepared launch")
 
     def check(key, pattern, stream_kind):
         torch.cuda.set_device(0)
@@ -94,13 +101,13 @@ def worker(package_file, output):
     with ThreadPoolExecutor(max_workers=2) as pool:
         checks.extend(pool.map(lambda key: check(key, "random_91001", "thread_nondefault"), graphs))
     Path(output).write_text(json.dumps({
-        "passed": all(c["passed"] for c in checks), "device": device,
+        "passed": all(c["passed"] for c in checks), "device": device, "launch_binding": binding,
         "package_sha256": hashlib.sha256(Path(package_file).read_bytes()).hexdigest(),
         "checks": checks, "count": len(checks), "kernel_calls": 2 * len(checks),
     }, indent=2))
 
 
-def validate_quality(data, package_hash, pci, shapes, *, holdout=False):
+def validate_quality(data, package_hash, pci, shapes, *, holdout=False, launch_binding=None):
     """Reject incomplete, substituted or mismatched evidence before any timing."""
     patterns = ("random_91001", "random_91002", "zeros", "positive_constant",
                 "negative_constant", "first_only", "last_only", "alternating_cancel")
@@ -110,7 +117,8 @@ def validate_quality(data, package_hash, pci, shapes, *, holdout=False):
     checks = data["checks"]
     actual = {(c["shape"], c["pattern"], c["stream"]) for c in checks}
     count = 102 if holdout else 170
-    if (len(expected) != count or actual != expected or len(checks) != count
+    if (data.get("launch_binding") != launch_binding
+            or len(expected) != count or actual != expected or len(checks) != count
             or data["count"] != count or data["kernel_calls"] != 2 * count
             or data["package_sha256"] != package_hash or data["device"]["pci_bus_id"] != pci):
         raise ValueError("quality evidence does not match package, PCI or cases")
@@ -121,7 +129,7 @@ def validate_quality(data, package_hash, pci, shapes, *, holdout=False):
     return passed
 
 
-def verify_package(work, package, pci, slot):
+def verify_package(work, package, pci, slot, *, launch_binding=None):
     from optimization.device_worker import container, run_container
     from runner.contract import ROOT
     from runner.observation import digest
@@ -133,6 +141,8 @@ def verify_package(work, package, pci, slot):
     out.mkdir(parents=True)
     command, bind = container(work / "worker", memory="16g")
     command.extend(["--env", f"PYTHONPATH={ROOT}"])
+    if launch_binding is not None:
+        command.extend(["--env", "HLK_PREPARED_LAUNCH_BINDING=" + json.dumps(launch_binding)])
     bind(Path(__file__).resolve(), "/quality.py")
     bind(package, "/package.json")
     bind(out, "/output", readonly=False)
@@ -140,9 +150,10 @@ def verify_package(work, package, pci, slot):
     proof = out / "result.json"
     data = json.loads(proof.read_bytes())
     shapes = json.loads(package.read_bytes())["cases"]
-    passed = validate_quality(data, digest(package), pci, shapes)
+    passed = validate_quality(data, digest(package), pci, shapes, launch_binding=launch_binding)
     result = {"passed": passed, "candidate": package.stem, "pci": pci, "image": IMAGE,
-              "worker": digest(Path(__file__)), "package": digest(package), "report": str(proof),
+              "worker": digest(Path(__file__)), "launch_binding": launch_binding,
+              "package": digest(package), "report": str(proof),
               "sha256": digest(proof), "failed": sum(not c["passed"] for c in data["checks"])}
     save(work / "quality.json", result)
     return result
