@@ -1,0 +1,340 @@
+{
+  "candidate_id": "C4",
+  "aa_calibration": {
+    "aa_d": 2.438660213947873,
+    "gate_g": 7.315980641843618,
+    "shapes": {
+      "R05": {
+        "ref_label": "parent",
+        "ref_median_us": 28.635180000000002,
+        "ref_p90_us": 59.373720000000006,
+        "ref_rel_iqr": 0.7811405411106196,
+        "cand_median_us": 9.5846,
+        "cand_p90_us": 11.44636,
+        "cand_rel_iqr": 0.022387997412515886,
+        "speedup": 2.987623896667571
+      },
+      "R06": {
+        "ref_label": "parent",
+        "ref_median_us": 10.951559999999999,
+        "ref_p90_us": 35.85964,
+        "ref_rel_iqr": 0.8844931680965998,
+        "cand_median_us": 12.14554,
+        "cand_p90_us": 84.78698,
+        "cand_rel_iqr": 1.4793413878674804,
+        "speedup": 0.9016939551473214
+      },
+      "R07": {
+        "ref_label": "parent",
+        "ref_median_us": 9.83978,
+        "ref_p90_us": 43.060280000000006,
+        "ref_rel_iqr": 0.796686511283789,
+        "cand_median_us": 33.83566,
+        "cand_p90_us": 41.264520000000005,
+        "cand_rel_iqr": 0.5838095074841159,
+        "speedup": 0.290810937336526
+      }
+    }
+  },
+  "per_shape": {
+    "R05": {
+      "window_classes": [
+        "tie",
+        "tie",
+        "tie"
+      ],
+      "three_window_verdict": "tie",
+      "parent_over_cand_range": [
+        0.8431,
+        0.8544
+      ],
+      "pytorch_over_cand_range": [
+        0.7046,
+        0.7127
+      ],
+      "parent_median_us_screen": 9.444,
+      "cand_median_us_screen": 11.202,
+      "cand_p90_us_screen": 12.15
+    },
+    "R06": {
+      "window_classes": [
+        "tie",
+        "tie",
+        "tie"
+      ],
+      "three_window_verdict": "tie",
+      "parent_over_cand_range": [
+        0.8127,
+        0.8219
+      ],
+      "pytorch_over_cand_range": [
+        1.0043,
+        1.0133
+      ],
+      "parent_median_us_screen": 9.544,
+      "cand_median_us_screen": 11.707,
+      "cand_p90_us_screen": 12.741
+    },
+    "R07": {
+      "window_classes": [
+        "tie",
+        "tie",
+        "tie"
+      ],
+      "three_window_verdict": "tie",
+      "parent_over_cand_range": [
+        0.5733,
+        0.5793
+      ],
+      "pytorch_over_cand_range": [
+        0.6283,
+        0.6418
+      ],
+      "parent_median_us_screen": 9.388,
+      "cand_median_us_screen": 16.206,
+      "cand_p90_us_screen": 16.254
+    }
+  },
+  "promotion_eligible": false,
+  "windows_parent": [
+    {
+      "window": "screen",
+      "mode": "vs_parent",
+      "seed": 3001,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/01_screen_vs_parent.csv",
+      "shapes": {
+        "R05": {
+          "ref_label": "parent",
+          "ref_median_us": 9.44438,
+          "ref_p90_us": 9.668,
+          "ref_rel_iqr": 0.013976565957743959,
+          "cand_median_us": 11.201559999999999,
+          "cand_p90_us": 12.150340000000002,
+          "cand_rel_iqr": 0.0008034595181387341,
+          "speedup": 0.8431307782130347,
+          "window_class": "tie"
+        },
+        "R06": {
+          "ref_label": "parent",
+          "ref_median_us": 9.5438,
+          "ref_p90_us": 10.541379999999998,
+          "ref_rel_iqr": 0.0060332362371382205,
+          "cand_median_us": 11.707139999999999,
+          "cand_p90_us": 12.74072,
+          "cand_rel_iqr": 0.0036405133960984016,
+          "speedup": 0.8152119134135237,
+          "window_class": "tie"
+        },
+        "R07": {
+          "ref_label": "parent",
+          "ref_median_us": 9.387599999999999,
+          "ref_p90_us": 10.10318,
+          "ref_rel_iqr": 0.038774553666538925,
+          "cand_median_us": 16.205840000000002,
+          "cand_p90_us": 16.25384,
+          "cand_rel_iqr": 0.00445518405710526,
+          "speedup": 0.5792726572642947,
+          "window_class": "tie"
+        }
+      }
+    },
+    {
+      "window": "confirm-1",
+      "mode": "vs_parent",
+      "seed": 3002,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/02_confirm-1_vs_parent.csv",
+      "shapes": {
+        "R05": {
+          "ref_label": "parent",
+          "ref_median_us": 9.50998,
+          "ref_p90_us": 9.7386,
+          "ref_rel_iqr": 0.007381718994151388,
+          "cand_median_us": 11.26076,
+          "cand_p90_us": 12.273140000000001,
+          "cand_rel_iqr": 0.01820481033251753,
+          "speedup": 0.8445238154440732,
+          "window_class": "tie"
+        },
+        "R06": {
+          "ref_label": "parent",
+          "ref_median_us": 9.6198,
+          "ref_p90_us": 9.87998,
+          "ref_rel_iqr": 0.007378531778207498,
+          "cand_median_us": 11.70474,
+          "cand_p90_us": 12.68292,
+          "cand_rel_iqr": 0.003196995405280179,
+          "speedup": 0.8218721646102348,
+          "window_class": "tie"
+        },
+        "R07": {
+          "ref_label": "parent",
+          "ref_median_us": 9.51618,
+          "ref_p90_us": 9.7512,
+          "ref_rel_iqr": 0.00706165709349757,
+          "cand_median_us": 16.59904,
+          "cand_p90_us": 16.65324,
+          "cand_rel_iqr": 0.005024386952498306,
+          "speedup": 0.5732970099475633,
+          "window_class": "tie"
+        }
+      }
+    },
+    {
+      "window": "confirm-2",
+      "mode": "vs_parent",
+      "seed": 3003,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/03_confirm-2_vs_parent.csv",
+      "shapes": {
+        "R05": {
+          "ref_label": "parent",
+          "ref_median_us": 9.562000000000001,
+          "ref_p90_us": 9.79738,
+          "ref_rel_iqr": 0.011503869483371619,
+          "cand_median_us": 11.191559999999999,
+          "cand_p90_us": 11.47596,
+          "cand_rel_iqr": 0.005736465693790642,
+          "speedup": 0.8543938467916896,
+          "window_class": "tie"
+        },
+        "R06": {
+          "ref_label": "parent",
+          "ref_median_us": 9.612400000000001,
+          "ref_p90_us": 9.78618,
+          "ref_rel_iqr": 0.0059714535391786885,
+          "cand_median_us": 11.828140000000001,
+          "cand_p90_us": 14.2983,
+          "cand_rel_iqr": 0.019632841680940524,
+          "speedup": 0.8126721530181414,
+          "window_class": "tie"
+        },
+        "R07": {
+          "ref_label": "parent",
+          "ref_median_us": 9.3288,
+          "ref_p90_us": 9.6348,
+          "ref_rel_iqr": 0.003280164651402082,
+          "cand_median_us": 16.24564,
+          "cand_p90_us": 16.29724,
+          "cand_rel_iqr": 0.0038040975917231715,
+          "speedup": 0.5742340714185467,
+          "window_class": "tie"
+        }
+      }
+    }
+  ],
+  "windows_torch": [
+    {
+      "window": "screen",
+      "mode": "vs_pytorch",
+      "seed": 3001,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/01_screen_vs_pytorch.csv",
+      "shapes": {
+        "R05": {
+          "ref_label": "pytorch",
+          "ref_median_us": 7.99922,
+          "ref_p90_us": 8.711,
+          "ref_rel_iqr": 0.05895574818544803,
+          "cand_median_us": 11.352960000000001,
+          "cand_p90_us": 12.137739999999999,
+          "cand_rel_iqr": 0.021016545464795075,
+          "speedup": 0.7045933395343592
+        },
+        "R06": {
+          "ref_label": "pytorch",
+          "ref_median_us": 11.94416,
+          "ref_p90_us": 12.15714,
+          "ref_rel_iqr": 0.010098659093649017,
+          "cand_median_us": 11.839760000000002,
+          "cand_p90_us": 13.020119999999999,
+          "cand_rel_iqr": 0.013157361297864146,
+          "speedup": 1.0088177463056682
+        },
+        "R07": {
+          "ref_label": "pytorch",
+          "ref_median_us": 10.562560000000001,
+          "ref_p90_us": 11.78614,
+          "ref_rel_iqr": 0.10571300896752302,
+          "cand_median_us": 16.78864,
+          "cand_p90_us": 17.909200000000002,
+          "cand_rel_iqr": 0.018953292226171824,
+          "speedup": 0.629149234244108
+        }
+      }
+    },
+    {
+      "window": "confirm-1",
+      "mode": "vs_pytorch",
+      "seed": 3002,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/02_confirm-1_vs_pytorch.csv",
+      "shapes": {
+        "R05": {
+          "ref_label": "pytorch",
+          "ref_median_us": 8.006219999999999,
+          "ref_p90_us": 9.1094,
+          "ref_rel_iqr": 0.011341182230815625,
+          "cand_median_us": 11.23396,
+          "cand_p90_us": 12.437940000000001,
+          "cand_rel_iqr": 0.06669064159032063,
+          "speedup": 0.7126801234827255
+        },
+        "R06": {
+          "ref_label": "pytorch",
+          "ref_median_us": 11.935160000000002,
+          "ref_p90_us": 11.957139999999999,
+          "ref_rel_iqr": 0.008192600685705109,
+          "cand_median_us": 11.77796,
+          "cand_p90_us": 11.878540000000001,
+          "cand_rel_iqr": 0.01064530699713701,
+          "speedup": 1.0133469633111338
+        },
+        "R07": {
+          "ref_label": "pytorch",
+          "ref_median_us": 10.58598,
+          "ref_p90_us": 10.722180000000002,
+          "ref_rel_iqr": 0.004381266543107108,
+          "cand_median_us": 16.49446,
+          "cand_p90_us": 16.61924,
+          "cand_rel_iqr": 0.011081296386786685,
+          "speedup": 0.6417900313196067
+        }
+      }
+    },
+    {
+      "window": "confirm-2",
+      "mode": "vs_pytorch",
+      "seed": 3003,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/03_confirm-2_vs_pytorch.csv",
+      "shapes": {
+        "R05": {
+          "ref_label": "pytorch",
+          "ref_median_us": 7.937619999999999,
+          "ref_p90_us": 9.330599999999999,
+          "ref_rel_iqr": 0.017662725098959036,
+          "cand_median_us": 11.231959999999999,
+          "cand_p90_us": 12.06954,
+          "cand_rel_iqr": 0.0015847634785023604,
+          "speedup": 0.7066994540578848
+        },
+        "R06": {
+          "ref_label": "pytorch",
+          "ref_median_us": 11.89194,
+          "ref_p90_us": 11.94874,
+          "ref_rel_iqr": 0.006306792667975206,
+          "cand_median_us": 11.84156,
+          "cand_p90_us": 11.87216,
+          "cand_rel_iqr": 0.013560713284398299,
+          "speedup": 1.0042545070075226
+        },
+        "R07": {
+          "ref_label": "pytorch",
+          "ref_median_us": 10.576780000000001,
+          "ref_p90_us": 10.74998,
+          "ref_rel_iqr": 0.0062589937580245095,
+          "cand_median_us": 16.83284,
+          "cand_p90_us": 16.96244,
+          "cand_rel_iqr": 0.01189341786650395,
+          "speedup": 0.6283419791312697
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,2318 @@
+{
+  "schema_version": "week5-reducesum-agent-v1",
+  "finished_at": "2026-12-14T20:44:03+0800",
+  "pci_bus_id": "0000:86:00.0",
+  "skill_dir": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/skill_v2",
+  "skill_bundle_sha256": "87a4038551351955a9ba15ef5961e2c4102d24e94e8f53f36b87d6b066e3947d",
+  "skill_files": {
+    "SKILL.md": "36b6abe5d87c7815aa2d0bff9bff5ddb376af3084388d5812ab7f440103e0ee5",
+    "references/reduce-sum.md": "08ced4fa615ede62837d5668e5bf40a439d7fd5bd1327e0ba3aad7e8d88782fa"
+  },
+  "max_valid_candidates": 2,
+  "sweeps": [
+    {
+      "shape_id": "R07",
+      "m": 4,
+      "n": 16384,
+      "results": [
+        {
+          "label": "sharedvec_t512_u4",
+          "cfg": {
+            "label": "sharedvec_t512_u4",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 4,
+            "waves_per_block": 8,
+            "total_waves": 32,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 10240,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=32)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 3.8e-06,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 9.698,
+          "cand_median_us": 11.608,
+          "speedup_vs_parent": 0.8354
+        },
+        {
+          "label": "sharedvec_t1024_u2",
+          "cfg": {
+            "label": "sharedvec_t1024_u2",
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 4,
+            "waves_per_block": 16,
+            "total_waves": 64,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 12288,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=64)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 1.53e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 9.622,
+          "cand_median_us": 11.601,
+          "speedup_vs_parent": 0.8294
+        },
+        {
+          "label": "parent_ref_reg_t128_u1",
+          "cfg": {
+            "label": "parent_ref_reg_t128_u1",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 4,
+            "waves_per_block": 2,
+            "total_waves": 8,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 128,
+            "est_max_blocks_per_cu": 20,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=8)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 16384, then_stmts=(val = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, c"
+        },
+        {
+          "label": "reg_t512_u4",
+          "cfg": {
+            "label": "reg_t512_u4",
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 4,
+            "waves_per_block": 8,
+            "total_waves": 32,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=32)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 16384, then_stmts=(val = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, c"
+        },
+        {
+          "label": "reg_t1024_u4",
+          "cfg": {
+            "label": "reg_t1024_u4",
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 4,
+            "waves_per_block": 16,
+            "total_waves": 64,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 4,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=64)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 16384, then_stmts=(val = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, c"
+        },
+        {
+          "label": "reg_t1024_u2",
+          "cfg": {
+            "label": "reg_t1024_u2",
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 4,
+            "waves_per_block": 16,
+            "total_waves": 64,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=64)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 16384, then_stmts=(val = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, c"
+        },
+        {
+          "label": "split_t512_u4_k8",
+          "cfg": {
+            "label": "split_t512_u4_k8",
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 8,
+            "tile_cols": 2048,
+            "grid_blocks": 32,
+            "waves_per_block": 8,
+            "total_waves": 256,
+            "cu_fill_ratio": 0.4,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "CU underfill: grid_blocks=32 < 80 CUs (fill=40.00%, total_waves=256)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t256_u4_k16",
+          "cfg": {
+            "label": "split_t256_u4_k16",
+            "strategy": "two_stage_split",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 16
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 16,
+            "tile_cols": 1024,
+            "grid_blocks": 64,
+            "waves_per_block": 4,
+            "total_waves": 256,
+            "cu_fill_ratio": 0.8,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 10,
+            "warnings": [
+              "CU underfill: grid_blocks=64 < 80 CUs (fill=80.00%, total_waves=256)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S1_R07"
+    },
+    {
+      "shape_id": "R06",
+      "m": 128,
+      "n": 4097,
+      "results": [
+        {
+          "label": "sharedvec_t512_u2",
+          "cfg": {
+            "label": "sharedvec_t512_u2",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 128,
+            "waves_per_block": 8,
+            "total_waves": 1024,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 6144,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 5,
+            "est_max_blocks_per_cu": 5,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.05e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 9.608,
+          "cand_median_us": 11.823,
+          "speedup_vs_parent": 0.8126
+        },
+        {
+          "label": "sharedvec_wave64_t64_u4",
+          "cfg": {
+            "label": "sharedvec_wave64_t64_u4",
+            "strategy": "shared_vec",
+            "threads": 64,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "shared_vec",
+            "threads": 64,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 256,
+            "grid_blocks": 128,
+            "waves_per_block": 1,
+            "total_waves": 128,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 1024,
+            "cross_wave_sync": false,
+            "launch_count": 1,
+            "k_iters_per_block": 17,
+            "est_max_blocks_per_cu": 32,
+            "warnings": [
+              "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 3.05e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 2,
+          "parent_median_us": 9.706,
+          "cand_median_us": 12.236,
+          "speedup_vs_parent": 0.7932
+        },
+        {
+          "label": "parent_ref_reg_t128_u1",
+          "cfg": {
+            "label": "parent_ref_reg_t128_u1",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 128,
+            "waves_per_block": 2,
+            "total_waves": 256,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 33,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+        },
+        {
+          "label": "reg_t128_u4",
+          "cfg": {
+            "label": "reg_t128_u4",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 512,
+            "grid_blocks": 128,
+            "waves_per_block": 2,
+            "total_waves": 256,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 9,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+        },
+        {
+          "label": "reg_t256_u4",
+          "cfg": {
+            "label": "reg_t256_u4",
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 128,
+            "waves_per_block": 4,
+            "total_waves": 512,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 5,
+            "est_max_blocks_per_cu": 10,
+            "warnings": []
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+        },
+        {
+          "label": "reg_t512_u4",
+          "cfg": {
+            "label": "reg_t512_u4",
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 128,
+            "waves_per_block": 8,
+            "total_waves": 1024,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 3,
+            "est_max_blocks_per_cu": 5,
+            "warnings": []
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+        },
+        {
+          "label": "reg_t1024_u4",
+          "cfg": {
+            "label": "reg_t1024_u4",
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 128,
+            "waves_per_block": 16,
+            "total_waves": 2048,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 2,
+            "warnings": []
+          },
+          "status": "failed",
+          "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+        },
+        {
+          "label": "split_t512_u4_k8",
+          "cfg": {
+            "label": "split_t512_u4_k8",
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 8,
+            "tile_cols": 2048,
+            "grid_blocks": 1024,
+            "waves_per_block": 8,
+            "total_waves": 8192,
+            "cu_fill_ratio": 12.8,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S2_R06"
+    },
+    {
+      "shape_id": "R07",
+      "m": 4,
+      "n": 16384,
+      "results": [
+        {
+          "label": "sharedvec_t256_u4",
+          "cfg": {
+            "label": "sharedvec_t256_u4",
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 4,
+            "waves_per_block": 4,
+            "total_waves": 16,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 5120,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 16,
+            "est_max_blocks_per_cu": 10,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=16)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 1.53e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 9.8,
+          "cand_median_us": 11.835,
+          "speedup_vs_parent": 0.8281
+        },
+        {
+          "label": "split_t256_u4_k16",
+          "cfg": {
+            "label": "split_t256_u4_k16",
+            "split_k": 16,
+            "strategy": "two_stage_split",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 16,
+            "tile_cols": 1024,
+            "grid_blocks": 64,
+            "waves_per_block": 4,
+            "total_waves": 256,
+            "cu_fill_ratio": 0.8,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 10,
+            "warnings": [
+              "CU underfill: grid_blocks=64 < 80 CUs (fill=80.00%, total_waves=256)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t256_u2_k16",
+          "cfg": {
+            "label": "split_t256_u2_k16",
+            "split_k": 16,
+            "strategy": "two_stage_split",
+            "threads": 256,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 256,
+            "unroll": 2,
+            "split_k": 16,
+            "tile_cols": 512,
+            "grid_blocks": 64,
+            "waves_per_block": 4,
+            "total_waves": 256,
+            "cu_fill_ratio": 0.8,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 10,
+            "warnings": [
+              "CU underfill: grid_blocks=64 < 80 CUs (fill=80.00%, total_waves=256)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t512_u2_k8",
+          "cfg": {
+            "label": "split_t512_u2_k8",
+            "split_k": 8,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 2,
+            "split_k": 8,
+            "tile_cols": 1024,
+            "grid_blocks": 32,
+            "waves_per_block": 8,
+            "total_waves": 256,
+            "cu_fill_ratio": 0.4,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "CU underfill: grid_blocks=32 < 80 CUs (fill=40.00%, total_waves=256)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t1024_u1_k8",
+          "cfg": {
+            "label": "split_t1024_u1_k8",
+            "split_k": 8,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 1,
+            "split_k": 8,
+            "tile_cols": 1024,
+            "grid_blocks": 32,
+            "waves_per_block": 16,
+            "total_waves": 512,
+            "cu_fill_ratio": 0.4,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "CU underfill: grid_blocks=32 < 80 CUs (fill=40.00%, total_waves=512)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t1024_u1_k16",
+          "cfg": {
+            "label": "split_t1024_u1_k16",
+            "split_k": 16,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 1,
+            "split_k": 16,
+            "tile_cols": 1024,
+            "grid_blocks": 64,
+            "waves_per_block": 16,
+            "total_waves": 1024,
+            "cu_fill_ratio": 0.8,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "CU underfill: grid_blocks=64 < 80 CUs (fill=80.00%, total_waves=1024)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t1024_u1_k32",
+          "cfg": {
+            "label": "split_t1024_u1_k32",
+            "split_k": 32,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 1,
+            "split_k": 32,
+            "tile_cols": 1024,
+            "grid_blocks": 128,
+            "waves_per_block": 16,
+            "total_waves": 2048,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t512_u1_k4",
+          "cfg": {
+            "label": "split_t512_u1_k4",
+            "split_k": 4,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 1,
+            "split_k": 4,
+            "tile_cols": 512,
+            "grid_blocks": 16,
+            "waves_per_block": 8,
+            "total_waves": 128,
+            "cu_fill_ratio": 0.2,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "CU underfill: grid_blocks=16 < 80 CUs (fill=20.00%, total_waves=128)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S3_R07"
+    },
+    {
+      "shape_id": "R06",
+      "m": 128,
+      "n": 4097,
+      "results": [
+        {
+          "label": "sharedvec_t128_u4",
+          "cfg": {
+            "label": "sharedvec_t128_u4",
+            "strategy": "shared_vec",
+            "threads": 128,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "shared_vec",
+            "threads": 128,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 512,
+            "grid_blocks": 128,
+            "waves_per_block": 2,
+            "total_waves": 256,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 2560,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 9,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 2.29e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 9.602,
+          "cand_median_us": 11.698,
+          "speedup_vs_parent": 0.8208
+        },
+        {
+          "label": "sharedvec_t1024_u4",
+          "cfg": {
+            "label": "sharedvec_t1024_u4",
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 128,
+            "waves_per_block": 16,
+            "total_waves": 2048,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 20480,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 2,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 2.67e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 2,
+          "parent_median_us": 9.261,
+          "cand_median_us": 11.302,
+          "speedup_vs_parent": 0.8194
+        },
+        {
+          "label": "sharedvec_t256_u2",
+          "cfg": {
+            "label": "sharedvec_t256_u2",
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 512,
+            "grid_blocks": 128,
+            "waves_per_block": 4,
+            "total_waves": 512,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 3072,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 9,
+            "est_max_blocks_per_cu": 10,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.05e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 9.445,
+          "cand_median_us": 11.546,
+          "speedup_vs_parent": 0.8181
+        },
+        {
+          "label": "sharedvec_t64_u2",
+          "cfg": {
+            "label": "sharedvec_t64_u2",
+            "strategy": "shared_vec",
+            "threads": 64,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "shared_vec",
+            "threads": 64,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 128,
+            "waves_per_block": 1,
+            "total_waves": 128,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 512,
+            "cross_wave_sync": false,
+            "launch_count": 1,
+            "k_iters_per_block": 33,
+            "est_max_blocks_per_cu": 32,
+            "warnings": [
+              "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 2.67e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 2,
+          "parent_median_us": 9.262,
+          "cand_median_us": 11.379,
+          "speedup_vs_parent": 0.814
+        },
+        {
+          "label": "sharedvec_t128_u2",
+          "cfg": {
+            "label": "sharedvec_t128_u2",
+            "strategy": "shared_vec",
+            "threads": 128,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "shared_vec",
+            "threads": 128,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 256,
+            "grid_blocks": 128,
+            "waves_per_block": 2,
+            "total_waves": 256,
+            "cu_fill_ratio": 1.6,
+            "lds_bytes": 1536,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 17,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 2.29e-05,
+          "allreduce_count": 1,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 9.334,
+          "cand_median_us": 11.486,
+          "speedup_vs_parent": 0.8126
+        },
+        {
+          "label": "split_t256_u4_k4",
+          "cfg": {
+            "label": "split_t256_u4_k4",
+            "split_k": 4,
+            "strategy": "two_stage_split",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "two_stage_split",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 4,
+            "tile_cols": 1024,
+            "grid_blocks": 512,
+            "waves_per_block": 4,
+            "total_waves": 2048,
+            "cu_fill_ratio": 6.4,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 10,
+            "warnings": [
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t1024_u1_k2",
+          "cfg": {
+            "label": "split_t1024_u1_k2",
+            "split_k": 2,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 1,
+            "split_k": 2,
+            "tile_cols": 1024,
+            "grid_blocks": 256,
+            "waves_per_block": 16,
+            "total_waves": 4096,
+            "cu_fill_ratio": 3.2,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 3,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        },
+        {
+          "label": "split_t512_u2_k4",
+          "cfg": {
+            "label": "split_t512_u2_k4",
+            "split_k": 4,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 128,
+            "n": 4097,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 2,
+            "split_k": 4,
+            "tile_cols": 1024,
+            "grid_blocks": 512,
+            "waves_per_block": 8,
+            "total_waves": 4096,
+            "cu_fill_ratio": 6.4,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "failed",
+          "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S4_R06"
+    }
+  ],
+  "candidates": {
+    "C1": {
+      "candidate_id": "C1",
+      "valid": true,
+      "path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/candidates/C1/candidate.py",
+      "mechanism_family": "vectorized_load_aligned",
+      "parent_evidence_ids": [
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "pmc_reduce_R07",
+        "parent_source_reduce_sum_fp32"
+      ],
+      "bottleneck_hypothesis": "pmc_reduce_R07 shows grid=512 threads total (grid=[4,1,1] x block 128) = 4/80 CU = 5% fill, only 8 wave64s, VGPR=24, LDS=512B, scratch=0, L2 hit 2.57%, kernel 4.69us => 55.9 GB/s effective vs ~1843 GB/s machine BW (1.8GHz x 4096-bit). R07 is neither BW- nor LDS- nor resource-bound: it is memory-level-parallelism bound, with 128 serial scalar global loads per thread and only 2 waves/CU to hide latency. monday_hardware_snapshot gives wavefront_size=64 and 2560 threads/CU, so in-flight requests can only rise via (a) more independent loads per thread and (b) more waves per block. monday_parent_baselines shows the same 4.5us kernel-vs-wall gap on every shape, so the fix must stay single-launch (no second merge kernel, no temp buffer).",
+      "expected_metric_change": "Raises bytes-in-flight per thread 4x (128 -> 32 global load instructions per thread) and waves/block 2 -> 8 on the underfilled shapes. R07 kernel should drop from 4.69us (pmc_reduce_R07) toward the ~1.5-2.5us range, moving full-call wall from 9.19us toward ~7us (target >=1.15x vs parent on R07). R05 kernel 5.35us -> lower. R06 keeps the exact parent device path so it must stay within the A/A gate (aa_d=0.0158, gate_g=0.047 in monday_parent_baselines).",
+      "falsification": "compiled_hip_audit must show global_vec_loads > 0 and allreduce_count == 1 with launch_count == 1; if the audit still reports global_vec_loads == 0 the candidate is the parent's device graph and is void. If R07 kernel time drops but the 3-window full-call wall does not cross g=max(3%,3d), the vector-load mechanism is confirmed unconverted (Week-4 R08 pattern) and this route stops. If R07 degrades, the 16B-alignment gate is wrong for n=16384. Any R05/R06 regression beyond gate blocks promotion.",
+      "composed_dispatch": null,
+      "correctness": {
+        "passed": true,
+        "checks_passed": 20,
+        "max_abs_err": 7.62939453125e-05
+      },
+      "fingerprint": {
+        "device_code_sha256": "41fdc241cf26ddc73122ba97b7c821694fa4016b565bbdcae016b6279ce9b1be",
+        "launch_sha256": "362b1fb74ac5de0c854bf727d7868db65c206823a8d8ca295dc15e1b0e73f2ea",
+        "source_sha256": "da1a4a8f159cd8c45c1fdbf5905902954cdcf3fac40ab5596deac7e8de2083db",
+        "combined_device_key": "846cae4056c4847e4ffcd3ee35aabbd818c15a3277496024fd63b0a80ca6dcd5"
+      },
+      "hip_audit": {
+        "R05": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+          ]
+        },
+        "R06": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+          ]
+        },
+        "R07": {
+          "allreduce_count": 2,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)",
+            "multiple_allreduce: compiled HIP invokes tl::AllReduce 2 times; merge accumulators in-register first so only 1 reduce_sum runs"
+          ]
+        }
+      },
+      "paired_benchmark": {
+        "candidate_id": "C1",
+        "aa_calibration": {
+          "aa_d": 2.438660213947873,
+          "gate_g": 7.315980641843618,
+          "shapes": {
+            "R05": {
+              "ref_label": "parent",
+              "ref_median_us": 28.635180000000002,
+              "ref_p90_us": 59.373720000000006,
+              "ref_rel_iqr": 0.7811405411106196,
+              "cand_median_us": 9.5846,
+              "cand_p90_us": 11.44636,
+              "cand_rel_iqr": 0.022387997412515886,
+              "speedup": 2.987623896667571
+            },
+            "R06": {
+              "ref_label": "parent",
+              "ref_median_us": 10.951559999999999,
+              "ref_p90_us": 35.85964,
+              "ref_rel_iqr": 0.8844931680965998,
+              "cand_median_us": 12.14554,
+              "cand_p90_us": 84.78698,
+              "cand_rel_iqr": 1.4793413878674804,
+              "speedup": 0.9016939551473214
+            },
+            "R07": {
+              "ref_label": "parent",
+              "ref_median_us": 9.83978,
+              "ref_p90_us": 43.060280000000006,
+              "ref_rel_iqr": 0.796686511283789,
+              "cand_median_us": 33.83566,
+              "cand_p90_us": 41.264520000000005,
+              "cand_rel_iqr": 0.5838095074841159,
+              "speedup": 0.290810937336526
+            }
+          }
+        },
+        "per_shape": {
+          "R05": {
+            "window_classes": [
+              "unstable",
+              "unstable",
+              "unstable"
+            ],
+            "three_window_verdict": "unstable",
+            "parent_over_cand_range": [
+              0.3283,
+              0.5869
+            ],
+            "pytorch_over_cand_range": [
+              0.8634,
+              1.1442
+            ],
+            "parent_median_us_screen": 9.978,
+            "cand_median_us_screen": 30.388,
+            "cand_p90_us_screen": 40.993
+          },
+          "R06": {
+            "window_classes": [
+              "unstable",
+              "unstable",
+              "unstable"
+            ],
+            "three_window_verdict": "unstable",
+            "parent_over_cand_range": [
+              0.3045,
+              0.5779
+            ],
+            "pytorch_over_cand_range": [
+              0.7688,
+              1.4953
+            ],
+            "parent_median_us_screen": 13.891,
+            "cand_median_us_screen": 24.037,
+            "cand_p90_us_screen": 42.994
+          },
+          "R07": {
+            "window_classes": [
+              "unstable",
+              "unstable",
+              "unstable"
+            ],
+            "three_window_verdict": "unstable",
+            "parent_over_cand_range": [
+              0.0854,
+              0.1189
+            ],
+            "pytorch_over_cand_range": [
+              0.2035,
+              0.2877
+            ],
+            "parent_median_us_screen": 10.558,
+            "cand_median_us_screen": 123.65,
+            "cand_p90_us_screen": 148.299
+          }
+        },
+        "promotion_eligible": false,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 3001,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C1/01_screen_vs_parent.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "parent",
+                "ref_median_us": 9.97758,
+                "ref_p90_us": 61.23808,
+                "ref_rel_iqr": 0.205015645076261,
+                "cand_median_us": 30.387559999999997,
+                "cand_p90_us": 40.992520000000006,
+                "cand_rel_iqr": 0.9885940167621226,
+                "speedup": 0.32834423033636134,
+                "window_class": "unstable"
+              },
+              "R06": {
+                "ref_label": "parent",
+                "ref_median_us": 13.890699999999999,
+                "ref_p90_us": 20.06458,
+                "ref_rel_iqr": 0.4481905159567193,
+                "cand_median_us": 24.03728,
+                "cand_p90_us": 42.993860000000005,
+                "cand_rel_iqr": 0.4525703407373881,
+                "speedup": 0.5778815240326692,
+                "window_class": "unstable"
+              },
+              "R07": {
+                "ref_label": "parent",
+                "ref_median_us": 10.55798,
+                "ref_p90_us": 21.40434,
+                "ref_rel_iqr": 0.21240426672526383,
+                "cand_median_us": 123.65034,
+                "cand_p90_us": 148.29882,
+                "cand_rel_iqr": 0.18174248449296634,
+                "speedup": 0.08538577411109424,
+                "window_class": "unstable"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 3002,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C1/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "parent",
+                "ref_median_us": 20.87316,
+                "ref_p90_us": 43.052479999999996,
+                "ref_rel_iqr": 0.9344718288941395,
+                "cand_median_us": 35.56404,
+                "cand_p90_us": 71.89826,
+                "cand_rel_iqr": 0.7403214033051364,
+                "speedup": 0.5869175717944305,
+                "window_class": "unstable"
+              },
+              "R06": {
+                "ref_label": "parent",
+                "ref_median_us": 12.81712,
+                "ref_p90_us": 52.66946,
+                "ref_rel_iqr": 0.8239417279388819,
+                "cand_median_us": 25.134059999999998,
+                "cand_p90_us": 90.55023999999999,
+                "cand_rel_iqr": 1.4531126288391134,
+                "speedup": 0.5099502428179132,
+                "window_class": "unstable"
+              },
+              "R07": {
+                "ref_label": "parent",
+                "ref_median_us": 10.57916,
+                "ref_p90_us": 62.16046,
+                "ref_rel_iqr": 1.2843855277734717,
+                "cand_median_us": 115.24794,
+                "cand_p90_us": 154.40448,
+                "cand_rel_iqr": 0.20241489782810881,
+                "speedup": 0.09179478609335663,
+                "window_class": "unstable"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 3003,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C1/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "parent",
+                "ref_median_us": 9.632200000000001,
+                "ref_p90_us": 69.6651,
+                "ref_rel_iqr": 3.445163098772866,
+                "cand_median_us": 18.21142,
+                "cand_p90_us": 43.70706,
+                "cand_rel_iqr": 1.0785759704624902,
+                "speedup": 0.5289098818214066,
+                "window_class": "unstable"
+              },
+              "R06": {
+                "ref_label": "parent",
+                "ref_median_us": 15.132280000000002,
+                "ref_p90_us": 44.98024,
+                "ref_rel_iqr": 1.0369012468709276,
+                "cand_median_us": 49.694120000000005,
+                "cand_p90_us": 77.38414,
+                "cand_rel_iqr": 0.46181520067162873,
+                "speedup": 0.3045084609607736,
+                "window_class": "unstable"
+              },
+              "R07": {
+                "ref_label": "parent",
+                "ref_median_us": 11.214559999999999,
+                "ref_p90_us": 42.60468,
+                "ref_rel_iqr": 2.7209038963633,
+                "cand_median_us": 94.30696,
+                "cand_p90_us": 116.48389999999999,
+                "cand_rel_iqr": 0.2293525313508143,
+                "speedup": 0.11891550740263496,
+                "window_class": "unstable"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 3001,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C1/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "pytorch",
+                "ref_median_us": 11.52474,
+                "ref_p90_us": 38.84156,
+                "ref_rel_iqr": 0.26160590173834736,
+                "cand_median_us": 13.34812,
+                "cand_p90_us": 78.16152,
+                "cand_rel_iqr": 1.1551784071464746,
+                "speedup": 0.8633979916272854
+              },
+              "R06": {
+                "ref_label": "pytorch",
+                "ref_median_us": 34.91404,
+                "ref_p90_us": 78.08394,
+                "ref_rel_iqr": 1.3591947537437663,
+                "cand_median_us": 45.412420000000004,
+                "cand_p90_us": 89.97046,
+                "cand_rel_iqr": 1.1755783990370914,
+                "speedup": 0.768821392914097
+              },
+              "R07": {
+                "ref_label": "pytorch",
+                "ref_median_us": 18.85618,
+                "ref_p90_us": 81.98984,
+                "ref_rel_iqr": 1.9658488622828165,
+                "cand_median_us": 92.64862,
+                "cand_p90_us": 132.33536,
+                "cand_rel_iqr": 0.14326084943305145,
+                "speedup": 0.20352359268815876
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 3002,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C1/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "pytorch",
+                "ref_median_us": 10.71436,
+                "ref_p90_us": 51.4037,
+                "ref_rel_iqr": 0.21585423674395857,
+                "cand_median_us": 11.35216,
+                "cand_p90_us": 41.54312,
+                "cand_rel_iqr": 0.6818825668419047,
+                "speedup": 0.9438168595227692
+              },
+              "R06": {
+                "ref_label": "pytorch",
+                "ref_median_us": 42.72108,
+                "ref_p90_us": 72.34724,
+                "ref_rel_iqr": 0.9504329010408912,
+                "cand_median_us": 28.57098,
+                "cand_p90_us": 68.12912,
+                "cand_rel_iqr": 1.332666222859699,
+                "speedup": 1.4952612756020272
+              },
+              "R07": {
+                "ref_label": "pytorch",
+                "ref_median_us": 23.63008,
+                "ref_p90_us": 50.70692,
+                "ref_rel_iqr": 0.24435211391582248,
+                "cand_median_us": 82.13004000000001,
+                "cand_p90_us": 152.53452,
+                "cand_rel_iqr": 0.5215762709965805,
+                "speedup": 0.2877154327454364
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 3003,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C1/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "pytorch",
+                "ref_median_us": 13.45632,
+                "ref_p90_us": 18.717200000000002,
+                "ref_rel_iqr": 0.2934323797293764,
+                "cand_median_us": 11.76074,
+                "cand_p90_us": 71.07946,
+                "cand_rel_iqr": 0.8281264614301481,
+                "speedup": 1.144172900684821
+              },
+              "R06": {
+                "ref_label": "pytorch",
+                "ref_median_us": 60.72108,
+                "ref_p90_us": 89.44808,
+                "ref_rel_iqr": 0.5493163165082043,
+                "cand_median_us": 48.76414,
+                "cand_p90_us": 96.29272,
+                "cand_rel_iqr": 0.4311721687289063,
+                "speedup": 1.2451994436895637
+              },
+              "R07": {
+                "ref_label": "pytorch",
+                "ref_median_us": 23.02712,
+                "ref_p90_us": 48.05836,
+                "ref_rel_iqr": 1.0132522000145916,
+                "cand_median_us": 88.73010000000001,
+                "cand_p90_us": 126.21108,
+                "cand_rel_iqr": 0.4088874012313746,
+                "speedup": 0.2595186977136282
+              }
+            }
+          }
+        ]
+      },
+      "profile": {
+        "candidate_id": "C1",
+        "shape_id": "R07",
+        "sum_kernel_avg_us": 20067.742,
+        "total_profiled_launches": 518,
+        "kernel_breakdown": [
+          {
+            "kernel_name": "hipMalloc",
+            "avg_us": 16411.507,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipDeviceSynchronize",
+            "avg_us": 1858.34,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipLaunchKernel",
+            "avg_us": 590.358,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipModuleGetFunction",
+            "avg_us": 518.629,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipModuleLoadData",
+            "avg_us": 429.62,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipModuleUnload",
+            "avg_us": 159.996,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipModuleLaunchKernel",
+            "avg_us": 1.837,
+            "calls": 25
+          },
+          {
+            "kernel_name": "hipModuleLoad",
+            "avg_us": 3.706,
+            "calls": 3
+          },
+          {
+            "kernel_name": "hipSetDevice",
+            "avg_us": 0.122,
+            "calls": 79
+          },
+          {
+            "kernel_name": "hipGetDevice",
+            "avg_us": 0.07,
+            "calls": 124
+          },
+          {
+            "kernel_name": "hipDevicePrimaryCtxGetState",
+            "avg_us": 0.77,
+            "calls": 6
+          },
+          {
+            "kernel_name": "__hipPopCallConfiguration",
+            "avg_us": 3.8,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipGetDeviceProperties",
+            "avg_us": 1.565,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipGetDeviceCount",
+            "avg_us": 0.569,
+            "calls": 5
+          },
+          {
+            "kernel_name": "hipStreamIsCapturing",
+            "avg_us": 0.663,
+            "calls": 3
+          },
+          {
+            "kernel_name": "__hipPushCallConfiguration",
+            "avg_us": 0.81,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipGetLastError",
+            "avg_us": 0.345,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipDeviceGetStreamPriorityRange",
+            "avg_us": 0.4,
+            "calls": 1
+          },
+          {
+            "kernel_name": "Total",
+            "avg_us": 84.635,
+            "calls": 259
+          }
+        ],
+        "pmc_kernels": [
+          {
+            "kernel_name": "main_kernel",
+            "kernel dispatch index": "1",
+            "gpu id": "4",
+            "dispatch queue id": "0",
+            "dispatch queue index": "3",
+            "process id": "769010",
+            "thread id": "769010",
+            "grid size": "512",
+            "work group size": "128",
+            "shared memory size": "512",
+            "scratch size": "0",
+            "vgpr count": "12",
+            "sgpr count": "16",
+            "fbarrier count": "0",
+            "signal handle": "0x0",
+            "kernel time": "0.000153(s)",
+            "processed ALU instructions": "0.0117517637(%)",
+            "performance": "1.930795(Gflops)",
+            "shared memory operation": "64",
+            "shared memory bank conflict": "0.0000000000(%)",
+            "L1 cache unit is active": "90.7273234138(%)",
+            "L1 cache unit is stalled": "62.4433061879(%)",
+            "L2 cache write unit is stalled": "0.0000000000(%)",
+            "L2 cache hit rate": "7.692308(%)"
+          }
+        ],
+        "dynamic_unknown": {
+          "measured_dram_bytes": null,
+          "measured_occupancy": null,
+          "physical_register_liveness": null
+        },
+        "raw_dir": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/profiles/C1"
+      }
+    },
+    "C2": {
+      "candidate_id": "C2",
+      "valid": false,
+      "stage": "preflight",
+      "errors": [
+        "parent_evidence_ids must be a non-empty list of registered evidence IDs"
+      ]
+    },
+    "C3": {
+      "candidate_id": "C3",
+      "valid": false,
+      "stage": "compile_or_correctness",
+      "error": "Loading tilelang libs from dev root: /srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/build\nTraceback (most recent call last):\n  File \"/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/harness_v5/week5_reducesum_runner.py\", line 1263, in main\n    res = _run_correctness_gate(args.worker_gate)\n  File \"/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/harness_v5/week5_reducesum_runner.py\", line 346, in _run_correctness_gate\n    _check_one(f\"{shape_id}_rand_s{seed}\", x, fn)\n  File \"/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/harness_v5/week5_reducesum_runner.py\", line 328, in _check_one\n    raise AssertionError(f\"{name}: max_abs_err={max_abs:.6g} exceeds atol={atol}, rtol={rtol}\")\nAssertionError: R07_rand_s2026: max_abs_err=85.5225 exceeds atol=0.001, rtol=1e-05\n"
+    },
+    "C4": {
+      "candidate_id": "C4",
+      "valid": true,
+      "path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/candidates/C4/candidate.py",
+      "mechanism_family": "multi_block_split",
+      "parent_evidence_ids": [
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "pmc_reduce_R07",
+        "parent_source_reduce_sum_fp32"
+      ],
+      "bottleneck_hypothesis": "pmc_reduce_R07 + monday_hardware_snapshot: R07 launches grid=[4,1,1]x128 = 512 threads = 4/80 CU (5% fill), 8 wave64s, 128 serial tile iterations per block, VGPR=24/LDS=512B/scratch=0, L2 hit 2.57%, 4.69us kernel = 55.9 GB/s effective vs ~1843 GB/s machine BW. One row is bound to one block, so the only remaining source of memory-level parallelism is splitting each row across S blocks (grid m*S) and merging S partials. This route is UNMEASURED, not falsified: all 7 two_stage_split micro-sweep templates failed to compile ('Immutable variable `acc` is used outside its defining region') from a scalar accumulator under the tail guard, and the prior attempt C3 failed numerically (err 85.5) only because its segment stride was seg_len=split*threads=4096 instead of tiles_per_seg*block=1024, leaving columns 1024-4095, 5120-8191, ... unsummed. C3 did prove the two-kernel wrapper is invoked correctly by the gate. Fixed here: segment s owns [s*tiles_per_seg*block, (s+1)*tiles_per_seg*block), which partitions [0,n) exactly once with the scalar `column < n` tail guard. Both stages keep the parent's compile-safe idiom (1-D fragment subscripted by its parallel index, exactly ONE T.reduce_sum / tl::AllReduce per kernel). Cost is bounded: workspace allocated once at build time (C1's profile showed hipMalloc = 16.4 ms, so no per-call allocation), and only underfilled geometry pays the second launch.",
+      "expected_metric_change": "R07 stage-1 grid 4 -> 64 blocks (CU fill 5% -> 80%), threads 512 -> 16384, serial iterations per block 128 -> 4, so stage-1 kernel time should fall well below the parent's 4.69us (pmc_reduce_R07); the merge re-reads only 16 floats/row (256 B). Net full-call wall must overcome one extra launch (~1.8us per hipModuleLaunchKernel measured in C1's profile) inside the 9.19us wall; target >=1.10x vs parent on R07. R05 (1 row, n=4097 < 8192) and R06 (128 rows, already 160% CU fill per monday_parent_baselines) keep the parent's exact single-kernel path and must stay inside the A/A gate (aa_d 0.0093 / 0.0158).",
+      "falsification": "Correctness must pass all 20 checks including the 4097 scalar tail and cancelling inputs (C3's failure mode); audit must show 1 AllReduce per kernel, 2 launches, no per-call allocation. Decisive: (a) if stage-1 kernel time does not drop below the parent's 4.69us, the MLP premise is wrong; (b) if R07 full-call wall does not cross g=max(3%,3d) over 3 windows, or if R05/R06 regress, the extra launch+workspace outweighs the stage-1 saving (the reducesum03 1.50-1.55x pattern) and the parent single-kernel path is retained.",
+      "composed_dispatch": null,
+      "correctness": {
+        "passed": true,
+        "checks_passed": 20,
+        "max_abs_err": 3.814697265625e-05
+      },
+      "fingerprint": {
+        "device_code_sha256": "87a970f136304d52af571713123510e98d3b03b8748fdb5aef2a823eeb4ecef3",
+        "launch_sha256": "362b1fb74ac5de0c854bf727d7868db65c206823a8d8ca295dc15e1b0e73f2ea",
+        "source_sha256": "c16f22d3138ae1eabb75ae6034ce8df2b78b6c68346578adef78e2ff95b5d509",
+        "combined_device_key": "f066b919be4bda271f6a686b5a6b2972eba876be3d7d616f5a370d74e9567a7c"
+      },
+      "hip_audit": {
+        "R05": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        },
+        "R06": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        },
+        "R07": {
+          "allreduce_count": 0,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        }
+      },
+      "paired_benchmark": {
+        "candidate_id": "C4",
+        "aa_calibration": {
+          "aa_d": 2.438660213947873,
+          "gate_g": 7.315980641843618,
+          "shapes": {
+            "R05": {
+              "ref_label": "parent",
+              "ref_median_us": 28.635180000000002,
+              "ref_p90_us": 59.373720000000006,
+              "ref_rel_iqr": 0.7811405411106196,
+              "cand_median_us": 9.5846,
+              "cand_p90_us": 11.44636,
+              "cand_rel_iqr": 0.022387997412515886,
+              "speedup": 2.987623896667571
+            },
+            "R06": {
+              "ref_label": "parent",
+              "ref_median_us": 10.951559999999999,
+              "ref_p90_us": 35.85964,
+              "ref_rel_iqr": 0.8844931680965998,
+              "cand_median_us": 12.14554,
+              "cand_p90_us": 84.78698,
+              "cand_rel_iqr": 1.4793413878674804,
+              "speedup": 0.9016939551473214
+            },
+            "R07": {
+              "ref_label": "parent",
+              "ref_median_us": 9.83978,
+              "ref_p90_us": 43.060280000000006,
+              "ref_rel_iqr": 0.796686511283789,
+              "cand_median_us": 33.83566,
+              "cand_p90_us": 41.264520000000005,
+              "cand_rel_iqr": 0.5838095074841159,
+              "speedup": 0.290810937336526
+            }
+          }
+        },
+        "per_shape": {
+          "R05": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.8431,
+              0.8544
+            ],
+            "pytorch_over_cand_range": [
+              0.7046,
+              0.7127
+            ],
+            "parent_median_us_screen": 9.444,
+            "cand_median_us_screen": 11.202,
+            "cand_p90_us_screen": 12.15
+          },
+          "R06": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.8127,
+              0.8219
+            ],
+            "pytorch_over_cand_range": [
+              1.0043,
+              1.0133
+            ],
+            "parent_median_us_screen": 9.544,
+            "cand_median_us_screen": 11.707,
+            "cand_p90_us_screen": 12.741
+          },
+          "R07": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.5733,
+              0.5793
+            ],
+            "pytorch_over_cand_range": [
+              0.6283,
+              0.6418
+            ],
+            "parent_median_us_screen": 9.388,
+            "cand_median_us_screen": 16.206,
+            "cand_p90_us_screen": 16.254
+          }
+        },
+        "promotion_eligible": false,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 3001,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/01_screen_vs_parent.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "parent",
+                "ref_median_us": 9.44438,
+                "ref_p90_us": 9.668,
+                "ref_rel_iqr": 0.013976565957743959,
+                "cand_median_us": 11.201559999999999,
+                "cand_p90_us": 12.150340000000002,
+                "cand_rel_iqr": 0.0008034595181387341,
+                "speedup": 0.8431307782130347,
+                "window_class": "tie"
+              },
+              "R06": {
+                "ref_label": "parent",
+                "ref_median_us": 9.5438,
+                "ref_p90_us": 10.541379999999998,
+                "ref_rel_iqr": 0.0060332362371382205,
+                "cand_median_us": 11.707139999999999,
+                "cand_p90_us": 12.74072,
+                "cand_rel_iqr": 0.0036405133960984016,
+                "speedup": 0.8152119134135237,
+                "window_class": "tie"
+              },
+              "R07": {
+                "ref_label": "parent",
+                "ref_median_us": 9.387599999999999,
+                "ref_p90_us": 10.10318,
+                "ref_rel_iqr": 0.038774553666538925,
+                "cand_median_us": 16.205840000000002,
+                "cand_p90_us": 16.25384,
+                "cand_rel_iqr": 0.00445518405710526,
+                "speedup": 0.5792726572642947,
+                "window_class": "tie"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 3002,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "parent",
+                "ref_median_us": 9.50998,
+                "ref_p90_us": 9.7386,
+                "ref_rel_iqr": 0.007381718994151388,
+                "cand_median_us": 11.26076,
+                "cand_p90_us": 12.273140000000001,
+                "cand_rel_iqr": 0.01820481033251753,
+                "speedup": 0.8445238154440732,
+                "window_class": "tie"
+              },
+              "R06": {
+                "ref_label": "parent",
+                "ref_median_us": 9.6198,
+                "ref_p90_us": 9.87998,
+                "ref_rel_iqr": 0.007378531778207498,
+                "cand_median_us": 11.70474,
+                "cand_p90_us": 12.68292,
+                "cand_rel_iqr": 0.003196995405280179,
+                "speedup": 0.8218721646102348,
+                "window_class": "tie"
+              },
+              "R07": {
+                "ref_label": "parent",
+                "ref_median_us": 9.51618,
+                "ref_p90_us": 9.7512,
+                "ref_rel_iqr": 0.00706165709349757,
+                "cand_median_us": 16.59904,
+                "cand_p90_us": 16.65324,
+                "cand_rel_iqr": 0.005024386952498306,
+                "speedup": 0.5732970099475633,
+                "window_class": "tie"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 3003,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "parent",
+                "ref_median_us": 9.562000000000001,
+                "ref_p90_us": 9.79738,
+                "ref_rel_iqr": 0.011503869483371619,
+                "cand_median_us": 11.191559999999999,
+                "cand_p90_us": 11.47596,
+                "cand_rel_iqr": 0.005736465693790642,
+                "speedup": 0.8543938467916896,
+                "window_class": "tie"
+              },
+              "R06": {
+                "ref_label": "parent",
+                "ref_median_us": 9.612400000000001,
+                "ref_p90_us": 9.78618,
+                "ref_rel_iqr": 0.0059714535391786885,
+                "cand_median_us": 11.828140000000001,
+                "cand_p90_us": 14.2983,
+                "cand_rel_iqr": 0.019632841680940524,
+                "speedup": 0.8126721530181414,
+                "window_class": "tie"
+              },
+              "R07": {
+                "ref_label": "parent",
+                "ref_median_us": 9.3288,
+                "ref_p90_us": 9.6348,
+                "ref_rel_iqr": 0.003280164651402082,
+                "cand_median_us": 16.24564,
+                "cand_p90_us": 16.29724,
+                "cand_rel_iqr": 0.0038040975917231715,
+                "speedup": 0.5742340714185467,
+                "window_class": "tie"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 3001,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.99922,
+                "ref_p90_us": 8.711,
+                "ref_rel_iqr": 0.05895574818544803,
+                "cand_median_us": 11.352960000000001,
+                "cand_p90_us": 12.137739999999999,
+                "cand_rel_iqr": 0.021016545464795075,
+                "speedup": 0.7045933395343592
+              },
+              "R06": {
+                "ref_label": "pytorch",
+                "ref_median_us": 11.94416,
+                "ref_p90_us": 12.15714,
+                "ref_rel_iqr": 0.010098659093649017,
+                "cand_median_us": 11.839760000000002,
+                "cand_p90_us": 13.020119999999999,
+                "cand_rel_iqr": 0.013157361297864146,
+                "speedup": 1.0088177463056682
+              },
+              "R07": {
+                "ref_label": "pytorch",
+                "ref_median_us": 10.562560000000001,
+                "ref_p90_us": 11.78614,
+                "ref_rel_iqr": 0.10571300896752302,
+                "cand_median_us": 16.78864,
+                "cand_p90_us": 17.909200000000002,
+                "cand_rel_iqr": 0.018953292226171824,
+                "speedup": 0.629149234244108
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 3002,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "pytorch",
+                "ref_median_us": 8.006219999999999,
+                "ref_p90_us": 9.1094,
+                "ref_rel_iqr": 0.011341182230815625,
+                "cand_median_us": 11.23396,
+                "cand_p90_us": 12.437940000000001,
+                "cand_rel_iqr": 0.06669064159032063,
+                "speedup": 0.7126801234827255
+              },
+              "R06": {
+                "ref_label": "pytorch",
+                "ref_median_us": 11.935160000000002,
+                "ref_p90_us": 11.957139999999999,
+                "ref_rel_iqr": 0.008192600685705109,
+                "cand_median_us": 11.77796,
+                "cand_p90_us": 11.878540000000001,
+                "cand_rel_iqr": 0.01064530699713701,
+                "speedup": 1.0133469633111338
+              },
+              "R07": {
+                "ref_label": "pytorch",
+                "ref_median_us": 10.58598,
+                "ref_p90_us": 10.722180000000002,
+                "ref_rel_iqr": 0.004381266543107108,
+                "cand_median_us": 16.49446,
+                "cand_p90_us": 16.61924,
+                "cand_rel_iqr": 0.011081296386786685,
+                "speedup": 0.6417900313196067
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 3003,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/timing/C4/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "R05": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.937619999999999,
+                "ref_p90_us": 9.330599999999999,
+                "ref_rel_iqr": 0.017662725098959036,
+                "cand_median_us": 11.231959999999999,
+                "cand_p90_us": 12.06954,
+                "cand_rel_iqr": 0.0015847634785023604,
+                "speedup": 0.7066994540578848
+              },
+              "R06": {
+                "ref_label": "pytorch",
+                "ref_median_us": 11.89194,
+                "ref_p90_us": 11.94874,
+                "ref_rel_iqr": 0.006306792667975206,
+                "cand_median_us": 11.84156,
+                "cand_p90_us": 11.87216,
+                "cand_rel_iqr": 0.013560713284398299,
+                "speedup": 1.0042545070075226
+              },
+              "R07": {
+                "ref_label": "pytorch",
+                "ref_median_us": 10.576780000000001,
+                "ref_p90_us": 10.74998,
+                "ref_rel_iqr": 0.0062589937580245095,
+                "cand_median_us": 16.83284,
+                "cand_p90_us": 16.96244,
+                "cand_rel_iqr": 0.01189341786650395,
+                "speedup": 0.6283419791312697
+              }
+            }
+          }
+        ]
+      },
+      "profile": {
+        "candidate_id": "C4",
+        "shape_id": "R07",
+        "sum_kernel_avg_us": 23278.639000000003,
+        "total_profiled_launches": 686,
+        "kernel_breakdown": [
+          {
+            "kernel_name": "hipMalloc",
+            "avg_us": 21741.383,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipModuleGetFunction",
+            "avg_us": 440.645,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipLaunchKernel",
+            "avg_us": 603.817,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipModuleLoadData",
+            "avg_us": 280.084,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipModuleUnload",
+            "avg_us": 97.393,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipModuleLaunchKernel",
+            "avg_us": 1.953,
+            "calls": 50
+          },
+          {
+            "kernel_name": "hipDeviceSynchronize",
+            "avg_us": 28.784,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipSetDevice",
+            "avg_us": 0.119,
+            "calls": 107
+          },
+          {
+            "kernel_name": "hipModuleLoad",
+            "avg_us": 3.709,
+            "calls": 3
+          },
+          {
+            "kernel_name": "hipGetDevice",
+            "avg_us": 0.07,
+            "calls": 152
+          },
+          {
+            "kernel_name": "__hipPopCallConfiguration",
+            "avg_us": 5.14,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipDevicePrimaryCtxGetState",
+            "avg_us": 0.786,
+            "calls": 6
+          },
+          {
+            "kernel_name": "hipGetDeviceProperties",
+            "avg_us": 1.505,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipGetDeviceCount",
+            "avg_us": 0.428,
+            "calls": 5
+          },
+          {
+            "kernel_name": "hipStreamIsCapturing",
+            "avg_us": 0.623,
+            "calls": 3
+          },
+          {
+            "kernel_name": "__hipPushCallConfiguration",
+            "avg_us": 0.9,
+            "calls": 1
+          },
+          {
+            "kernel_name": "hipGetLastError",
+            "avg_us": 0.365,
+            "calls": 2
+          },
+          {
+            "kernel_name": "hipDeviceGetStreamPriorityRange",
+            "avg_us": 0.41,
+            "calls": 1
+          },
+          {
+            "kernel_name": "Total",
+            "avg_us": 70.525,
+            "calls": 343
+          }
+        ],
+        "pmc_kernels": [
+          {
+            "kernel_name": "stage1_kernel",
+            "kernel dispatch index": "1",
+            "gpu id": "4",
+            "dispatch queue id": "0",
+            "dispatch queue index": "3",
+            "process id": "848645",
+            "thread id": "848645",
+            "grid size": "16384",
+            "work group size": "256",
+            "shared memory size": "1024",
+            "scratch size": "0",
+            "vgpr count": "12",
+            "sgpr count": "16",
+            "fbarrier count": "0",
+            "signal handle": "0x0",
+            "kernel time": "0.000004(s)",
+            "processed ALU instructions": "0.8034793526(%)",
+            "performance": "141.154462(Gflops)",
+            "shared memory operation": "2560",
+            "shared memory bank conflict": "0.0000000000(%)",
+            "L1 cache unit is active": "1.3708918083(%)",
+            "L1 cache unit is stalled": "0.4651840560(%)",
+            "L2 cache write unit is stalled": "0.0000000000(%)",
+            "L2 cache hit rate": "24.398249(%)"
+          },
+          {
+            "kernel_name": "stage2_kernel",
+            "kernel dispatch index": "2",
+            "gpu id": "4",
+            "dispatch queue id": "0",
+            "dispatch queue index": "4",
+            "process id": "848645",
+            "thread id": "848645",
+            "grid size": "256",
+            "work group size": "64",
+            "shared memory size": "0",
+            "scratch size": "0",
+            "vgpr count": "8",
+            "sgpr count": "16",
+            "fbarrier count": "0",
+            "signal handle": "0x0",
+            "kernel time": "0.000004(s)",
+            "processed ALU instructions": "0.0105723146(%)",
+            "performance": "1.772308(Gflops)",
+            "shared memory operation": "24",
+            "shared memory bank conflict": "0.0000000000(%)",
+            "L1 cache unit is active": "0.0481627667(%)",
+            "L1 cache unit is stalled": "0.0581477305(%)",
+            "L2 cache write unit is stalled": "0.0000000000(%)",
+            "L2 cache hit rate": "61.904762(%)"
+          }
+        ],
+        "dynamic_unknown": {
+          "measured_dram_bytes": null,
+          "measured_occupancy": null,
+          "physical_register_liveness": null
+        },
+        "raw_dir": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_reformed/profiles/C4"
+      }
+    }
+  },
+  "aa_calibration": {
+    "aa_d": 2.438660213947873,
+    "gate_g": 7.315980641843618,
+    "shapes": {
+      "R05": {
+        "ref_label": "parent",
+        "ref_median_us": 28.635180000000002,
+        "ref_p90_us": 59.373720000000006,
+        "ref_rel_iqr": 0.7811405411106196,
+        "cand_median_us": 9.5846,
+        "cand_p90_us": 11.44636,
+        "cand_rel_iqr": 0.022387997412515886,
+        "speedup": 2.987623896667571
+      },
+      "R06": {
+        "ref_label": "parent",
+        "ref_median_us": 10.951559999999999,
+        "ref_p90_us": 35.85964,
+        "ref_rel_iqr": 0.8844931680965998,
+        "cand_median_us": 12.14554,
+        "cand_p90_us": 84.78698,
+        "cand_rel_iqr": 1.4793413878674804,
+        "speedup": 0.9016939551473214
+      },
+      "R07": {
+        "ref_label": "parent",
+        "ref_median_us": 9.83978,
+        "ref_p90_us": 43.060280000000006,
+        "ref_rel_iqr": 0.796686511283789,
+        "cand_median_us": 33.83566,
+        "cand_p90_us": 41.264520000000005,
+        "cand_rel_iqr": 0.5838095074841159,
+        "speedup": 0.290810937336526
+      }
+    }
+  },
+  "final_decision": {
+    "action": "retain_parent",
+    "selected_candidate_id": null,
+    "stop_reason": "Retain parent reduce_sum_fp32_b256_t128 on 0000:86:00.0. Both registered structural candidates were measured and neither reached promotion_eligible; all three skill-listed structural directions are now closed by measurement on this card, not by paper.\n\n(1) multi_block_split (C4, 20/20 correct, max_abs_err 3.8e-05): the mechanism WORKED on the target - R07 stage-1 grid 512->16384 threads (CU fill 5%->80%), kernel 7us->4us, L2 hit 2.57%->24.4%, 7.9->141 Gflops (profile_candidate, evidence chain pmc_reduce_R07). But the mandatory 2nd launch costs 4us device-side (stage2_kernel merging only 4x16 floats) + 1.95us host (hipModuleLaunchKernel), so full-call wall = 16.206us vs parent 9.388us => 0.573-0.579x on R07, and 0.84x/0.81x on R05/R06. BW1000's ~4us per-kernel floor is comparable to the parent's ENTIRE 4.69us kernel, so any split-then-merge mapping is arithmetically unable to pay for itself on these shapes. This is the direct measured confirmation of the skill's layer-1 rule (kernel 4.7-5.7us vs wall 9.2-9.4us => do not split).\n\n(2) vectorized_load_aligned (C1, 20/20 correct): compiled_hip_audit falsified the mechanism - global_vec_load_count = 0 on all three shapes (TileLang-Hygon 0.1.12 never emits wide global loads for fragment/reduce formulations; global_vec_loads = 0 in 100% of the 16 compiled variants tested), and the 2D->1D accumulator merge was codegen'd as a SECOND tl::AllReduce plus a cross-lane LDS gather: R07 kernel 7us->153us, L1 active 1.6%->90.7%, L1 stalled 0.05%->62.4%, wall 123.65us => 0.086-0.119x.\n\n(3) Wave/thread remapping: 16 compiling shared_vec variants across R07/R06 micro-sweeps (S1-S4, threads 64/128/256/512/1024 x unroll 2/4) ALL regress, 0.793x-0.835x, including the lightest variant (t64, 512B LDS, zero cross-wave sync). Confirms the Week-4 counterexample that parallel-mapping-only changes do not convert.\n\nHarness facts for the next session: (a) the reg_unroll and two_stage_split sweep templates never compile on this toolchain ('Immutable variable val/acc is used outside its defining region' - a scalar accumulator under the 'if column < n' guard violates frame scoping; only 1-D fragment accumulators subscripted by their parallel index compile), so 13 of 24 swept configs were unmeasurable; (b) C3 was rejected for a segment-stride bug (seg_len=split*threads instead of tiles_per_seg*block, err 85.5) and correctly consumed no budget; (c) MEASUREMENT CAVEAT: in C4, R05/R06 dispatch the parent's byte-identical device graph yet measured 11.20/11.71us vs parent 9.44/9.54us, and every micro-sweep variant also landed ~2us above parent - the candidate-side wall floor sits ~2us above the parent baseline, so genuine kernel-level gains under ~2us are unresolvable by this protocol and any future candidate must beat the parent by more than that offset.\n\nBudget: 2/2 valid candidates used (C1, C4), 4/4 micro-sweeps used. No candidate achieved a 3-window gain; zero candidates archived."
+  },
+  "cost": {
+    "model_requests": 12,
+    "tool_calls": 16,
+    "total_tokens": 516991,
+    "model_wall_sec": 1534.13,
+    "anomalies": 0
+  }
+}

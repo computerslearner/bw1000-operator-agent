@@ -1,0 +1,290 @@
+{
+  "shape_id": "R07",
+  "m": 4,
+  "n": 16384,
+  "results": [
+    {
+      "label": "sharedvec_t256_u4",
+      "cfg": {
+        "label": "sharedvec_t256_u4",
+        "strategy": "shared_vec",
+        "threads": 256,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "shared_vec",
+        "threads": 256,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 1024,
+        "grid_blocks": 4,
+        "waves_per_block": 4,
+        "total_waves": 16,
+        "cu_fill_ratio": 0.05,
+        "lds_bytes": 5120,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 16,
+        "est_max_blocks_per_cu": 10,
+        "warnings": [
+          "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=16)"
+        ]
+      },
+      "status": "ok",
+      "max_abs_err": 1.53e-05,
+      "allreduce_count": 1,
+      "global_vec_loads": 0,
+      "syncthreads_count": 1,
+      "parent_median_us": 9.8,
+      "cand_median_us": 11.835,
+      "speedup_vs_parent": 0.8281
+    },
+    {
+      "label": "split_t256_u4_k16",
+      "cfg": {
+        "label": "split_t256_u4_k16",
+        "split_k": 16,
+        "strategy": "two_stage_split",
+        "threads": 256,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "two_stage_split",
+        "threads": 256,
+        "unroll": 4,
+        "split_k": 16,
+        "tile_cols": 1024,
+        "grid_blocks": 64,
+        "waves_per_block": 4,
+        "total_waves": 256,
+        "cu_fill_ratio": 0.8,
+        "lds_bytes": 1024,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 1,
+        "est_max_blocks_per_cu": 10,
+        "warnings": [
+          "CU underfill: grid_blocks=64 < 80 CUs (fill=80.00%, total_waves=256)",
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      },
+      "status": "failed",
+      "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+    },
+    {
+      "label": "split_t256_u2_k16",
+      "cfg": {
+        "label": "split_t256_u2_k16",
+        "split_k": 16,
+        "strategy": "two_stage_split",
+        "threads": 256,
+        "unroll": 2
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "two_stage_split",
+        "threads": 256,
+        "unroll": 2,
+        "split_k": 16,
+        "tile_cols": 512,
+        "grid_blocks": 64,
+        "waves_per_block": 4,
+        "total_waves": 256,
+        "cu_fill_ratio": 0.8,
+        "lds_bytes": 1024,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 2,
+        "est_max_blocks_per_cu": 10,
+        "warnings": [
+          "CU underfill: grid_blocks=64 < 80 CUs (fill=80.00%, total_waves=256)",
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      },
+      "status": "failed",
+      "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+    },
+    {
+      "label": "split_t512_u2_k8",
+      "cfg": {
+        "label": "split_t512_u2_k8",
+        "split_k": 8,
+        "strategy": "two_stage_split",
+        "threads": 512,
+        "unroll": 2
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "two_stage_split",
+        "threads": 512,
+        "unroll": 2,
+        "split_k": 8,
+        "tile_cols": 1024,
+        "grid_blocks": 32,
+        "waves_per_block": 8,
+        "total_waves": 256,
+        "cu_fill_ratio": 0.4,
+        "lds_bytes": 2048,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 2,
+        "est_max_blocks_per_cu": 5,
+        "warnings": [
+          "CU underfill: grid_blocks=32 < 80 CUs (fill=40.00%, total_waves=256)",
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      },
+      "status": "failed",
+      "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+    },
+    {
+      "label": "split_t1024_u1_k8",
+      "cfg": {
+        "label": "split_t1024_u1_k8",
+        "split_k": 8,
+        "strategy": "two_stage_split",
+        "threads": 1024,
+        "unroll": 1
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "two_stage_split",
+        "threads": 1024,
+        "unroll": 1,
+        "split_k": 8,
+        "tile_cols": 1024,
+        "grid_blocks": 32,
+        "waves_per_block": 16,
+        "total_waves": 512,
+        "cu_fill_ratio": 0.4,
+        "lds_bytes": 4096,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 2,
+        "est_max_blocks_per_cu": 2,
+        "warnings": [
+          "CU underfill: grid_blocks=32 < 80 CUs (fill=40.00%, total_waves=512)",
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      },
+      "status": "failed",
+      "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+    },
+    {
+      "label": "split_t1024_u1_k16",
+      "cfg": {
+        "label": "split_t1024_u1_k16",
+        "split_k": 16,
+        "strategy": "two_stage_split",
+        "threads": 1024,
+        "unroll": 1
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "two_stage_split",
+        "threads": 1024,
+        "unroll": 1,
+        "split_k": 16,
+        "tile_cols": 1024,
+        "grid_blocks": 64,
+        "waves_per_block": 16,
+        "total_waves": 1024,
+        "cu_fill_ratio": 0.8,
+        "lds_bytes": 4096,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 1,
+        "est_max_blocks_per_cu": 2,
+        "warnings": [
+          "CU underfill: grid_blocks=64 < 80 CUs (fill=80.00%, total_waves=1024)",
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      },
+      "status": "failed",
+      "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+    },
+    {
+      "label": "split_t1024_u1_k32",
+      "cfg": {
+        "label": "split_t1024_u1_k32",
+        "split_k": 32,
+        "strategy": "two_stage_split",
+        "threads": 1024,
+        "unroll": 1
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "two_stage_split",
+        "threads": 1024,
+        "unroll": 1,
+        "split_k": 32,
+        "tile_cols": 1024,
+        "grid_blocks": 128,
+        "waves_per_block": 16,
+        "total_waves": 2048,
+        "cu_fill_ratio": 1.6,
+        "lds_bytes": 4096,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 1,
+        "est_max_blocks_per_cu": 2,
+        "warnings": [
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      },
+      "status": "failed",
+      "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+    },
+    {
+      "label": "split_t512_u1_k4",
+      "cfg": {
+        "label": "split_t512_u1_k4",
+        "split_k": 4,
+        "strategy": "two_stage_split",
+        "threads": 512,
+        "unroll": 1
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "two_stage_split",
+        "threads": 512,
+        "unroll": 1,
+        "split_k": 4,
+        "tile_cols": 512,
+        "grid_blocks": 16,
+        "waves_per_block": 8,
+        "total_waves": 128,
+        "cu_fill_ratio": 0.2,
+        "lds_bytes": 2048,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 8,
+        "est_max_blocks_per_cu": 5,
+        "warnings": [
+          "CU underfill: grid_blocks=16 < 80 CUs (fill=20.00%, total_waves=128)",
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      },
+      "status": "failed",
+      "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((4, 16384), strides=(16384, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+    }
+  ]
+}

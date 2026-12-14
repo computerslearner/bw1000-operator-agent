@@ -68,12 +68,11 @@ def _emit_kernel_builder(fn_name: str, cfg: dict[str, Any]) -> str:
                 for c in T.serial(full_chunks):
                     base = c * {stride}
 {acc_loads}
-                val = {acc_merge}
+                partial[lane] = {acc_merge}
                 for t in T.serial(tail_iters):
                     col = tail_start + t * {th} + lane
                     if col < n:
-                        val = val + X[row, col]
-                partial[lane] = val
+                        partial[lane] = partial[lane] + X[row, col]
             T.reduce_sum(partial, total, dim=0)
             Y[row, 0] = total[0]
 
@@ -126,12 +125,11 @@ def _emit_kernel_builder(fn_name: str, cfg: dict[str, Any]) -> str:
             seg_start = sp * chunk_len
             seg_end = T.min(seg_start + chunk_len, n)
             for lane in T.Parallel({th}):
-                acc = T.Cast("float32", 0.0)
+                partial[lane] = T.Cast("float32", 0.0)
                 for step in T.serial(step_iters):
                     col = seg_start + step * {th} + lane
                     if col < seg_end:
-                        acc = acc + X[row, col]
-                partial[lane] = acc
+                        partial[lane] = partial[lane] + X[row, col]
             T.reduce_sum(partial, total, dim=0)
             P[row, sp] = total[0]
 

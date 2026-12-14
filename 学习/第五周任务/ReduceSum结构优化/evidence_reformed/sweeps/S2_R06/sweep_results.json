@@ -1,0 +1,272 @@
+{
+  "shape_id": "R06",
+  "m": 128,
+  "n": 4097,
+  "results": [
+    {
+      "label": "sharedvec_t512_u2",
+      "cfg": {
+        "label": "sharedvec_t512_u2",
+        "strategy": "shared_vec",
+        "threads": 512,
+        "unroll": 2
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 128,
+        "n": 4097,
+        "strategy": "shared_vec",
+        "threads": 512,
+        "unroll": 2,
+        "split_k": 1,
+        "tile_cols": 1024,
+        "grid_blocks": 128,
+        "waves_per_block": 8,
+        "total_waves": 1024,
+        "cu_fill_ratio": 1.6,
+        "lds_bytes": 6144,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 5,
+        "est_max_blocks_per_cu": 5,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 3.05e-05,
+      "allreduce_count": 1,
+      "global_vec_loads": 0,
+      "syncthreads_count": 3,
+      "parent_median_us": 9.608,
+      "cand_median_us": 11.823,
+      "speedup_vs_parent": 0.8126
+    },
+    {
+      "label": "sharedvec_wave64_t64_u4",
+      "cfg": {
+        "label": "sharedvec_wave64_t64_u4",
+        "strategy": "shared_vec",
+        "threads": 64,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 128,
+        "n": 4097,
+        "strategy": "shared_vec",
+        "threads": 64,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 256,
+        "grid_blocks": 128,
+        "waves_per_block": 1,
+        "total_waves": 128,
+        "cu_fill_ratio": 1.6,
+        "lds_bytes": 1024,
+        "cross_wave_sync": false,
+        "launch_count": 1,
+        "k_iters_per_block": 17,
+        "est_max_blocks_per_cu": 32,
+        "warnings": [
+          "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+        ]
+      },
+      "status": "ok",
+      "max_abs_err": 3.05e-05,
+      "allreduce_count": 1,
+      "global_vec_loads": 0,
+      "syncthreads_count": 2,
+      "parent_median_us": 9.706,
+      "cand_median_us": 12.236,
+      "speedup_vs_parent": 0.7932
+    },
+    {
+      "label": "parent_ref_reg_t128_u1",
+      "cfg": {
+        "label": "parent_ref_reg_t128_u1",
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 128,
+        "n": 4097,
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1,
+        "split_k": 1,
+        "tile_cols": 128,
+        "grid_blocks": 128,
+        "waves_per_block": 2,
+        "total_waves": 256,
+        "cu_fill_ratio": 1.6,
+        "lds_bytes": 512,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 33,
+        "est_max_blocks_per_cu": 20,
+        "warnings": []
+      },
+      "status": "failed",
+      "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+    },
+    {
+      "label": "reg_t128_u4",
+      "cfg": {
+        "label": "reg_t128_u4",
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 128,
+        "n": 4097,
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 512,
+        "grid_blocks": 128,
+        "waves_per_block": 2,
+        "total_waves": 256,
+        "cu_fill_ratio": 1.6,
+        "lds_bytes": 512,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 9,
+        "est_max_blocks_per_cu": 20,
+        "warnings": []
+      },
+      "status": "failed",
+      "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+    },
+    {
+      "label": "reg_t256_u4",
+      "cfg": {
+        "label": "reg_t256_u4",
+        "strategy": "reg_unroll",
+        "threads": 256,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 128,
+        "n": 4097,
+        "strategy": "reg_unroll",
+        "threads": 256,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 1024,
+        "grid_blocks": 128,
+        "waves_per_block": 4,
+        "total_waves": 512,
+        "cu_fill_ratio": 1.6,
+        "lds_bytes": 1024,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 5,
+        "est_max_blocks_per_cu": 10,
+        "warnings": []
+      },
+      "status": "failed",
+      "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+    },
+    {
+      "label": "reg_t512_u4",
+      "cfg": {
+        "label": "reg_t512_u4",
+        "strategy": "reg_unroll",
+        "threads": 512,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 128,
+        "n": 4097,
+        "strategy": "reg_unroll",
+        "threads": 512,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 2048,
+        "grid_blocks": 128,
+        "waves_per_block": 8,
+        "total_waves": 1024,
+        "cu_fill_ratio": 1.6,
+        "lds_bytes": 2048,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 3,
+        "est_max_blocks_per_cu": 5,
+        "warnings": []
+      },
+      "status": "failed",
+      "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+    },
+    {
+      "label": "reg_t1024_u4",
+      "cfg": {
+        "label": "reg_t1024_u4",
+        "strategy": "reg_unroll",
+        "threads": 1024,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 128,
+        "n": 4097,
+        "strategy": "reg_unroll",
+        "threads": 1024,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 4096,
+        "grid_blocks": 128,
+        "waves_per_block": 16,
+        "total_waves": 2048,
+        "cu_fill_ratio": 1.6,
+        "lds_bytes": 4096,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 2,
+        "est_max_blocks_per_cu": 2,
+        "warnings": []
+      },
+      "status": "failed",
+      "error": "Immutable variable `val` is used outside its defining region!\nvariable `val` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < 4097, then_stmts=(val = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nbx = T.int32()\ncol = T.int32()\nval_1: T.float32 = val + X[bx, co"
+    },
+    {
+      "label": "split_t512_u4_k8",
+      "cfg": {
+        "label": "split_t512_u4_k8",
+        "strategy": "two_stage_split",
+        "threads": 512,
+        "unroll": 4,
+        "split_k": 8
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 128,
+        "n": 4097,
+        "strategy": "two_stage_split",
+        "threads": 512,
+        "unroll": 4,
+        "split_k": 8,
+        "tile_cols": 2048,
+        "grid_blocks": 1024,
+        "waves_per_block": 8,
+        "total_waves": 8192,
+        "cu_fill_ratio": 12.8,
+        "lds_bytes": 2048,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 1,
+        "est_max_blocks_per_cu": 5,
+        "warnings": [
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      },
+      "status": "failed",
+      "error": "Immutable variable `acc` is used outside its defining region!\nvariable `acc` is defined in frame: script.ir_builder.tirx.IfFrame(stmts=(), condition=col < seg_end, then_stmts=(acc = T.float32()\nX = T.Buffer((128, 4097), strides=(4097, 1))\nby = T.int32()\ncol = T.int32()\nacc_1: T.float32 = acc + X[by,"
+    }
+  ]
+}

@@ -82,3 +82,25 @@
   2. **彻底修掉“假优化”**：`C8` 在 `hip_audit` 下严格做到 `allreduce_count = 1`、`R05/R06` 零副作用，且 `L1 active` 实测提升 3 倍。
   3. **给出不可辩驳的最终硬件结论**：在 `256 KB` 的 `R07 (4×16384)` 上，单次 GPU 派发底噪（`~4 µs`）+ 宿主启动/输出分配底噪（`~4.5 µs`）已占满 `9.2 µs` 墙钟，**任何核内结构重构都已无 >3% 空间，新增阶段只会把耗时翻倍至 `17.8 µs`**；父版已快于 PyTorch `1.08–1.10×`，后续唯一有效方向是优化宿主调用路径（如 `prepared` 启动器）。
 
+---
+
+## 七、Round 3（移植 MMAC 三项架构改革复测：`evidence_reformed/`）
+
+为验证 MMAC 的三项架构改革（编译前资源预估器 `reduce_resource_estimator.py` + 确定性微扫 `micro_sweep_reduce` + 按行规模自动合成器 `reduce_composer.py`）在超短核 ReduceSum 上的效果，在同一物理卡 **HCU4（`0000:86:00.0`）** 上重新执行了完整自主优化会话（[run_summary.json](evidence_reformed/run_summary.json) · [trajectory.json](evidence_reformed/trajectory.json) · [model_ledger.json](evidence_reformed/model_ledger.json) · [device-selection.json](evidence_reformed/device-selection.json)，Skill bundle SHA-256 `87a40385…`）。
+
+- **调用与成本**：`12` 次模型请求、`16` 次工具调用、`516,991` tokens、模型墙钟 `1534.13 s`、`0` 异常、`0` 人工介入；用满 `4/4` 微扫与 `2/2` 有效结构候选（`C1`、`C4`），最终裁决 **`retain_parent`**。
+
+### 7.1 四轮确定性微扫与两候选实测汇总
+
+| 阶段 / 候选 | 覆盖范围与机制 | 正确性与 `hip_audit` | R05 (`1×4097`) | R06 (`128×4097`) | R07 (`4×16384`) | 关键发现 |
+|---|---|---|---:|---:|---:|---|
+| 4 轮微扫 `S1–S4`（[sweeps/](evidence_reformed/sweeps/)） | `shared_vec`（`t=64/128/256/512/1024 × u=2/4`，10 个编过）+ `reg_unroll`/`two_stage_split`（因模板标量作用域未编过） | 10/10 编过变体 **`global_vec_loads = 0`** | — | `0.793–0.821×`（`11.30–12.24 µs`） | `0.828–0.835×`（`11.60–11.84 µs`） | 即便最轻的 `t=64`（零跨 wave 同步、512 B LDS）也因 LDS 搬运与 `~2 µs` 包装底噪慢于父版 |
+| `C1` (`vectorized_load_aligned`) | 2D→1D 累加合并尝试向量化加载（[C1 diff](evidence_reformed/candidates/C1/proposal.diff)） | 20/20 通过（误差 `7.63e-5`）；`global_vec_loads = 0`、触发二次 `AllReduce` | `0.328–0.587×`（`30.39 µs`） | `0.305–0.578×`（`24.04 µs`） | `0.085–0.119×`（`123.65 µs`） | [C1 PMC](evidence_reformed/profiles/C1/pmc_trace.txt)：`L1 stall` 飙升至 `62.4%`，彻底证伪该写法 |
+| **`C4` (`multi_block_split`)** | R07 两阶段 16 块拆分（grid `512 → 16384` 线程）+ R05/R06 回退父版图（[C4 diff](evidence_reformed/candidates/C4/proposal.diff)） | 20/20 通过（误差 `3.81e-5`） | `0.843–0.854×`（`11.20 vs 9.44 µs`） | `0.813–0.822×`（`11.71 vs 9.54 µs`） | **`0.573–0.579×`**（`16.21 vs 9.39 µs`） | [C4 PMC](evidence_reformed/profiles/C4/pmc_trace.txt)：阶段 1 核时间 `7→4 µs`、L2 命中 `2.57%→24.4%`、`7.9→141 Gflops`，但第二阶段 `merge` 核派发底噪 `~4 µs` + 宿主 `1.95 µs` 彻底吃光收益 |
+
+### 7.2 Round 3 额外暴露的两项高价值工程事实
+
+1. **MMAC 与 ReduceSum 收益差异的物理根因**：MMAC `2048³` 是 `190 µs` 级计算/访存密集核，架构改革直接兑现 **`+14.8%`**（`1024³` **`+7.0%`**）双形状晋升；而 ReduceSum R07 是 **`9.3 µs` 级发射/分配底噪受限超短核**（单次 GPU 派发底噪 `~4 µs` ≈ 父版全核 `4.69 µs`），不仅两阶段拆分在算术上不可能回本，连 `C4` 中字节完全相同的 `R05/R06` 路径仅因多一层 Python 包装就额外引入 `~1.8–2.2 µs` 开销（`11.20/11.71 vs 9.44/9.54 µs`）。
+2. **模板作用域缺陷已修复**：本轮微扫暴露了 `reduce_composer.py` 中 `reg_unroll` 与 `two_stage_split` 模板使用局部标量累加变量触发 TileLang 0.1.12 `Immutable variable used outside its defining region` 的问题；现已将两模板统一改为 1D fragment `partial[lane]` 下标累加，并通过全部 15/15 项单元测试。
+3. **本轮计时环境备注**：`C1` 阶段 A/A 校准期间出现瞬时抖动（`aa_d = 2.439`，`C1` 三窗均标记 `unstable`），到 `C4` 阶段父版恢复稳定（`9.39–9.54 µs`），所有原始 CSV 均完整保留在 [evidence_reformed/timing/](evidence_reformed/timing/)。
+

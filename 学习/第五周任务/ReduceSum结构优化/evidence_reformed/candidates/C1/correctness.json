@@ -1,0 +1,113 @@
+{
+  "passed": true,
+  "checks_passed": 20,
+  "checks_total": 20,
+  "max_abs_err": 7.62939453125e-05,
+  "checks": [
+    {
+      "case": "R01_rand_s2026",
+      "passed": true,
+      "max_abs_err": 4.76837158203125e-07
+    },
+    {
+      "case": "R01_rand_s2027",
+      "passed": true,
+      "max_abs_err": 1.430511474609375e-06
+    },
+    {
+      "case": "R02_rand_s2026",
+      "passed": true,
+      "max_abs_err": 9.5367431640625e-06
+    },
+    {
+      "case": "R02_rand_s2027",
+      "passed": true,
+      "max_abs_err": 9.5367431640625e-06
+    },
+    {
+      "case": "R03_rand_s2026",
+      "passed": true,
+      "max_abs_err": 1.33514404296875e-05
+    },
+    {
+      "case": "R03_rand_s2027",
+      "passed": true,
+      "max_abs_err": 1.33514404296875e-05
+    },
+    {
+      "case": "R04_rand_s2026",
+      "passed": true,
+      "max_abs_err": 3.814697265625e-06
+    },
+    {
+      "case": "R04_rand_s2027",
+      "passed": true,
+      "max_abs_err": 5.7220458984375e-06
+    },
+    {
+      "case": "R05_rand_s2026",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R05_rand_s2027",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R06_rand_s2026",
+      "passed": true,
+      "max_abs_err": 2.6702880859375e-05
+    },
+    {
+      "case": "R06_rand_s2027",
+      "passed": true,
+      "max_abs_err": 3.0517578125e-05
+    },
+    {
+      "case": "R07_rand_s2026",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-05
+    },
+    {
+      "case": "R07_rand_s2027",
+      "passed": true,
+      "max_abs_err": 4.57763671875e-05
+    },
+    {
+      "case": "R08_rand_s2026",
+      "passed": true,
+      "max_abs_err": 4.57763671875e-05
+    },
+    {
+      "case": "R08_rand_s2027",
+      "passed": true,
+      "max_abs_err": 3.0517578125e-05
+    },
+    {
+      "case": "R06_tail_impulse",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R07_cancellation",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R05_all_zero",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R06_lifecycle",
+      "passed": true,
+      "max_abs_err": 0.0
+    }
+  ],
+  "hip_sources": {
+    "R05": "#include <hip/hip_runtime.h>\n#include <tl_templates/hcu/atomic.h>\n#include <tl_templates/hcu/gemm.h>\n#include <tl_templates/hcu/copy.h>\n#include <tl_templates/hcu/reduce.h>\n#include <tl_templates/hcu/scan.h>\n#include <tl_templates/hcu/threadblock_swizzle.h>\n#include <tl_templates/hcu/debug.h>\n#include <tl_templates/hcu/barrier.h>\n\nextern \"C\" __global__ void __launch_bounds__(128) main_kernel(float* __restrict__ X, float* __restrict__ Y) {\n  float partial[1];\n  float total[1];\n  extern __shared__ __align__(1024) float workspace[];\n  partial[0] = 0.000000e+00f;\n  for (int tile = 0; tile < 33; ++tile) {\n    if (((tile * 128) + ((int)threadIdx.x)) < 4097) {\n      partial[0] = (partial[0] + X[((tile * 128) + ((int)threadIdx.x))]);\n    }\n  }\n  total[0] = 0.000000e+00f;\n  total[0] = (total[0] + partial[0]);\n  total[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(total[0], (&(workspace[0])));\n  tl::hcu_buffer_store<float, 1, false>(tl::bit_cast<tl::thread_buffer<float, 1>>(total[0]), reinterpret_cast<float*>(Y), 0, true, 1);\n}\n\n",
+    "R06": "#include <hip/hip_runtime.h>\n#include <tl_templates/hcu/atomic.h>\n#include <tl_templates/hcu/gemm.h>\n#include <tl_templates/hcu/copy.h>\n#include <tl_templates/hcu/reduce.h>\n#include <tl_templates/hcu/scan.h>\n#include <tl_templates/hcu/threadblock_swizzle.h>\n#include <tl_templates/hcu/debug.h>\n#include <tl_templates/hcu/barrier.h>\n\nextern \"C\" __global__ void __launch_bounds__(128) main_kernel(float* __restrict__ X, float* __restrict__ Y) {\n  float partial[1];\n  float total[1];\n  extern __shared__ __align__(1024) float workspace[];\n  partial[0] = 0.000000e+00f;\n  for (int tile = 0; tile < 33; ++tile) {\n    if (((tile * 128) + ((int)threadIdx.x)) < 4097) {\n      partial[0] = (partial[0] + X[(((((int)blockIdx.x) * 4097) + (tile * 128)) + ((int)threadIdx.x))]);\n    }\n  }\n  total[0] = 0.000000e+00f;\n  total[0] = (total[0] + partial[0]);\n  total[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(total[0], (&(workspace[0])));\n  tl::hcu_buffer_store<float, 1, false>(tl::bit_cast<tl::thread_buffer<float, 1>>(total[0]), reinterpret_cast<float*>(Y), ((int)blockIdx.x), true, 128);\n}\n\n",
+    "R07": "#include <hip/hip_runtime.h>\n#include <tl_templates/hcu/atomic.h>\n#include <tl_templates/hcu/gemm.h>\n#include <tl_templates/hcu/copy.h>\n#include <tl_templates/hcu/reduce.h>\n#include <tl_templates/hcu/scan.h>\n#include <tl_templates/hcu/threadblock_swizzle.h>\n#include <tl_templates/hcu/debug.h>\n#include <tl_templates/hcu/barrier.h>\n\nextern \"C\" __global__ void __launch_bounds__(128) main_kernel(float* __restrict__ X, float* __restrict__ Y) {\n  float acc[1];\n  float partial[1];\n  float total[1];\n  extern __shared__ __align__(1024) float workspace[];\n  acc[0] = 0.000000e+00f;\n  for (int tile = 0; tile < 128; ++tile) {\n    acc[0] = (acc[0] + X[(((((int)blockIdx.x) * 16384) + (tile * 128)) + ((int)threadIdx.x))]);\n  }\n  partial[0] = acc[0];\n  total[0] = 0.000000e+00f;\n  total[0] = (total[0] + partial[0]);\n  total[0] = tl::AllReduce<tl::SumOp, 128, 32, 0>::run(total[0], (&(workspace[0])));\n  total[0] = tl::AllReduce<tl::SumOp, 32, 1, 0>::run(total[0]);\n  tl::hcu_buffer_store<float, 1, false>(tl::bit_cast<tl::thread_buffer<float, 1>>(total[0]), reinterpret_cast<float*>(Y), ((int)blockIdx.x), true, 4);\n}\n\n"
+  }
+}

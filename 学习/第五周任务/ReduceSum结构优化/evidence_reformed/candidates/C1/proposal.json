@@ -1,0 +1,12 @@
+{
+  "parent_evidence_ids": [
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "pmc_reduce_R07",
+    "parent_source_reduce_sum_fp32"
+  ],
+  "bottleneck_hypothesis": "pmc_reduce_R07 shows grid=512 threads total (grid=[4,1,1] x block 128) = 4/80 CU = 5% fill, only 8 wave64s, VGPR=24, LDS=512B, scratch=0, L2 hit 2.57%, kernel 4.69us => 55.9 GB/s effective vs ~1843 GB/s machine BW (1.8GHz x 4096-bit). R07 is neither BW- nor LDS- nor resource-bound: it is memory-level-parallelism bound, with 128 serial scalar global loads per thread and only 2 waves/CU to hide latency. monday_hardware_snapshot gives wavefront_size=64 and 2560 threads/CU, so in-flight requests can only rise via (a) more independent loads per thread and (b) more waves per block. monday_parent_baselines shows the same 4.5us kernel-vs-wall gap on every shape, so the fix must stay single-launch (no second merge kernel, no temp buffer).",
+  "expected_metric_change": "Raises bytes-in-flight per thread 4x (128 -> 32 global load instructions per thread) and waves/block 2 -> 8 on the underfilled shapes. R07 kernel should drop from 4.69us (pmc_reduce_R07) toward the ~1.5-2.5us range, moving full-call wall from 9.19us toward ~7us (target >=1.15x vs parent on R07). R05 kernel 5.35us -> lower. R06 keeps the exact parent device path so it must stay within the A/A gate (aa_d=0.0158, gate_g=0.047 in monday_parent_baselines).",
+  "falsification": "compiled_hip_audit must show global_vec_loads > 0 and allreduce_count == 1 with launch_count == 1; if the audit still reports global_vec_loads == 0 the candidate is the parent's device graph and is void. If R07 kernel time drops but the 3-window full-call wall does not cross g=max(3%,3d), the vector-load mechanism is confirmed unconverted (Week-4 R08 pattern) and this route stops. If R07 degrades, the 16B-alignment gate is wrong for n=16384. Any R05/R06 regression beyond gate blocks promotion.",
+  "mechanism_family": "vectorized_load_aligned"
+}
