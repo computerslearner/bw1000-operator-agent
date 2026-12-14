@@ -1,0 +1,51 @@
+{
+  "producer": "agent.generation_evidence:v1",
+  "validation_profile": "contract_boundaries_v2",
+  "candidate": "9eeb77f0bfc599d33acc31f46eb68d7ae57f98f7bb9d90dd7e103d9b90fade83",
+  "manifest_sha256": "24e6582dd6e6ae642d8a132fbdac803ae9b7aeb494fbe7ec97c56b05c9b5ab96",
+  "task": "softmax_v1",
+  "task_hash": "fa295cd082048345aa668d558a4e3b481bccff46c280ffb02d59ebb959829474",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "pci": "0000:86:00.0",
+  "source_hashes": {
+    "generated.py": "c61eb2b54f8cbe00d3d9232f1cab155a24b6fea0888205a5cf6975c0280cdc32"
+  },
+  "shapes": [
+    "128x1024",
+    "129x4097",
+    "16x256",
+    "1x128",
+    "32x8192",
+    "4096x256",
+    "512x4096",
+    "7x1003"
+  ],
+  "references": {
+    "evaluation": {
+      "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/reports/evaluations/20261212_200756_258091_cbb3e6/report.json",
+      "sha256": "cf62f28148a504b1e68da9ef8547098ae79901cbc3e3ed41ad0db2888aeafb89"
+    },
+    "package": {
+      "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_optimization/device_packages/30480a6a7d86acf1df92e287dc5ba38b11f21bbe7788aa84e2ba47080b7172b0/9eeb77f0bfc599d33acc31f46eb68d7ae57f98f7bb9d90dd7e103d9b90fade83.json",
+      "sha256": "24e4438fafe495d1d91a26b2375bffc82f895d6efa6f62ecc88c35b4876d47d3"
+    },
+    "extra": {
+      "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_200230_603609_8b4edf/independent-validation/validation-1/additional-inputs/report.json",
+      "sha256": "ce9d6a6d2fbb6bd04cba45120908f28a42ab1f98d42f380f0256eb2f8adde542"
+    },
+    "direct_source": {
+      "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_200230_603609_8b4edf/independent-validation/validation-1/direct-source/report.json",
+      "sha256": "ff5e46af259f7ea05f669781d28ef185af58ce843d5cc16aa8b8522d6600b5f5"
+    }
+  },
+  "extra_passed": true,
+  "visible_passed": true,
+  "hidden_passed": true,
+  "visible_failure": null,
+  "passed": true,
+  "status": "provisional_pass",
+  "hidden_feedback": "never send hidden examples or outcomes to repair selector"
+}

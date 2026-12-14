@@ -1,0 +1,621 @@
+{
+  "status": "completed",
+  "task": "softmax_v1",
+  "shape_id": "D04",
+  "shape": [
+    512,
+    4096
+  ],
+  "method_sha256": "547dd44940faa47da33bd1282395105c8e85800e532f6e8e96c87f0a6abb48c7",
+  "records": {
+    "C3": {
+      "candidate_id": "a2c11eaff216af5e2855e7717a13ea5424b16643ddcaf2fbcb06644fc76be3e1",
+      "calls": [
+        {
+          "binary": 0,
+          "symbol": "softmax_fp16_kernel",
+          "args": [
+            0,
+            1
+          ],
+          "grid": [
+            512,
+            1,
+            1
+          ],
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "shared": 1024
+        }
+      ],
+      "binaries": [
+        {
+          "sha256": "9785c666884c95b3da9a319d99a83d34cc687b8994dc66949495d3ec826afbfd",
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/learning/harness-improvement/diagnostics/softmax-regression/C3/binary-0.hsaco",
+          "notes": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/learning/harness-improvement/diagnostics/softmax-regression/C3/binary-0-notes.txt",
+          "returncode": 0
+        }
+      ],
+      "profiles": [
+        {
+          "status": "analyzed",
+          "kernel_timing": {
+            "samples_us": [
+              12.64,
+              13.12,
+              12.96,
+              12.96,
+              14.4,
+              12.64,
+              14.24,
+              12.64,
+              14.72,
+              12.96,
+              13.92,
+              12.8,
+              13.28,
+              14.24,
+              12.8,
+              14.4,
+              12.64,
+              13.12,
+              13.6,
+              13.12
+            ],
+            "median_us": 13.12,
+            "p90_us": 14.4
+          },
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "softmax_fp16_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  12.64,
+                  13.12,
+                  12.96,
+                  12.96,
+                  14.4,
+                  12.64,
+                  14.24,
+                  12.64,
+                  14.72,
+                  12.96,
+                  13.92,
+                  12.8,
+                  13.28,
+                  14.24,
+                  12.8,
+                  14.4,
+                  12.64,
+                  13.12,
+                  13.6,
+                  13.12
+                ],
+                "median_us": 13.12,
+                "p90_us": 14.4
+              }
+            }
+          ],
+          "launch_configurations": [
+            {
+              "kernel": "softmax_fp16_kernel",
+              "grid_blocks": [
+                512,
+                1,
+                1
+              ],
+              "block_threads": [
+                256,
+                1,
+                1
+              ],
+              "total_blocks": 512,
+              "threads_per_block": 256,
+              "dynamic_shared_bytes": 1024,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "device_pci_bus_id": "0000:86:00.0"
+        },
+        {
+          "status": "analyzed",
+          "kernel_timing": {
+            "samples_us": [
+              12.8,
+              12.96,
+              12.8,
+              14.72,
+              12.64,
+              14.4,
+              12.8,
+              13.92,
+              12.64,
+              13.6,
+              14.88,
+              12.8,
+              14.88,
+              13.12,
+              13.6,
+              12.64,
+              13.76,
+              14.72,
+              12.8,
+              12.8
+            ],
+            "median_us": 13.04,
+            "p90_us": 14.72
+          },
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "softmax_fp16_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  12.8,
+                  12.96,
+                  12.8,
+                  14.72,
+                  12.64,
+                  14.4,
+                  12.8,
+                  13.92,
+                  12.64,
+                  13.6,
+                  14.88,
+                  12.8,
+                  14.88,
+                  13.12,
+                  13.6,
+                  12.64,
+                  13.76,
+                  14.72,
+                  12.8,
+                  12.8
+                ],
+                "median_us": 13.04,
+                "p90_us": 14.72
+              }
+            }
+          ],
+          "launch_configurations": [
+            {
+              "kernel": "softmax_fp16_kernel",
+              "grid_blocks": [
+                512,
+                1,
+                1
+              ],
+              "block_threads": [
+                256,
+                1,
+                1
+              ],
+              "total_blocks": 512,
+              "threads_per_block": 256,
+              "dynamic_shared_bytes": 1024,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "device_pci_bus_id": "0000:86:00.0"
+        },
+        {
+          "status": "analyzed",
+          "kernel_timing": {
+            "samples_us": [
+              12.8,
+              12.8,
+              12.96,
+              13.12,
+              13.12,
+              14.24,
+              12.96,
+              12.96,
+              12.96,
+              12.96,
+              14.4,
+              12.8,
+              14.72,
+              12.64,
+              12.96,
+              12.8,
+              14.72,
+              12.96,
+              14.72,
+              12.8
+            ],
+            "median_us": 12.96,
+            "p90_us": 14.72
+          },
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "softmax_fp16_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  12.8,
+                  12.8,
+                  12.96,
+                  13.12,
+                  13.12,
+                  14.24,
+                  12.96,
+                  12.96,
+                  12.96,
+                  12.96,
+                  14.4,
+                  12.8,
+                  14.72,
+                  12.64,
+                  12.96,
+                  12.8,
+                  14.72,
+                  12.96,
+                  14.72,
+                  12.8
+                ],
+                "median_us": 12.96,
+                "p90_us": 14.72
+              }
+            }
+          ],
+          "launch_configurations": [
+            {
+              "kernel": "softmax_fp16_kernel",
+              "grid_blocks": [
+                512,
+                1,
+                1
+              ],
+              "block_threads": [
+                256,
+                1,
+                1
+              ],
+              "total_blocks": 512,
+              "threads_per_block": 256,
+              "dynamic_shared_bytes": 1024,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "device_pci_bus_id": "0000:86:00.0"
+        }
+      ]
+    },
+    "C4": {
+      "candidate_id": "82008288299e9d2d89e4fe4c133c6dd2a8b43f9d4dea4c04b956a1d902716f06",
+      "calls": [
+        {
+          "binary": 0,
+          "symbol": "softmax_fp16_kernel",
+          "args": [
+            0,
+            1
+          ],
+          "grid": [
+            512,
+            1,
+            1
+          ],
+          "block": [
+            512,
+            1,
+            1
+          ],
+          "shared": 2048
+        }
+      ],
+      "binaries": [
+        {
+          "sha256": "85c1458822d471c08421bbf5fb488326da4cedd2efd14086dac64536d05465eb",
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/learning/harness-improvement/diagnostics/softmax-regression/C4/binary-0.hsaco",
+          "notes": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/learning/harness-improvement/diagnostics/softmax-regression/C4/binary-0-notes.txt",
+          "returncode": 0
+        }
+      ],
+      "profiles": [
+        {
+          "status": "analyzed",
+          "kernel_timing": {
+            "samples_us": [
+              53.12,
+              52.96,
+              53.12,
+              53.279,
+              53.12,
+              53.28,
+              52.96,
+              53.28,
+              53.28,
+              53.12,
+              53.28,
+              53.12,
+              53.44,
+              53.12,
+              53.44,
+              53.12,
+              52.96,
+              53.28,
+              53.12,
+              53.44
+            ],
+            "median_us": 53.12,
+            "p90_us": 53.44
+          },
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "softmax_fp16_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  53.12,
+                  52.96,
+                  53.12,
+                  53.279,
+                  53.12,
+                  53.28,
+                  52.96,
+                  53.28,
+                  53.28,
+                  53.12,
+                  53.28,
+                  53.12,
+                  53.44,
+                  53.12,
+                  53.44,
+                  53.12,
+                  52.96,
+                  53.28,
+                  53.12,
+                  53.44
+                ],
+                "median_us": 53.12,
+                "p90_us": 53.44
+              }
+            }
+          ],
+          "launch_configurations": [
+            {
+              "kernel": "softmax_fp16_kernel",
+              "grid_blocks": [
+                512,
+                1,
+                1
+              ],
+              "block_threads": [
+                512,
+                1,
+                1
+              ],
+              "total_blocks": 512,
+              "threads_per_block": 512,
+              "dynamic_shared_bytes": 2048,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "device_pci_bus_id": "0000:86:00.0"
+        },
+        {
+          "status": "analyzed",
+          "kernel_timing": {
+            "samples_us": [
+              53.12,
+              53.12,
+              53.12,
+              52.96,
+              53.28,
+              53.6,
+              53.44,
+              53.279,
+              53.44,
+              53.12,
+              53.28,
+              53.12,
+              53.28,
+              53.12,
+              15.36,
+              53.12,
+              53.28,
+              53.12,
+              53.6,
+              53.28
+            ],
+            "median_us": 53.1995,
+            "p90_us": 53.44
+          },
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "softmax_fp16_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  53.12,
+                  53.12,
+                  53.12,
+                  52.96,
+                  53.28,
+                  53.6,
+                  53.44,
+                  53.279,
+                  53.44,
+                  53.12,
+                  53.28,
+                  53.12,
+                  53.28,
+                  53.12,
+                  15.36,
+                  53.12,
+                  53.28,
+                  53.12,
+                  53.6,
+                  53.28
+                ],
+                "median_us": 53.1995,
+                "p90_us": 53.44
+              }
+            }
+          ],
+          "launch_configurations": [
+            {
+              "kernel": "softmax_fp16_kernel",
+              "grid_blocks": [
+                512,
+                1,
+                1
+              ],
+              "block_threads": [
+                512,
+                1,
+                1
+              ],
+              "total_blocks": 512,
+              "threads_per_block": 512,
+              "dynamic_shared_bytes": 2048,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "device_pci_bus_id": "0000:86:00.0"
+        },
+        {
+          "status": "analyzed",
+          "kernel_timing": {
+            "samples_us": [
+              53.12,
+              53.28,
+              53.28,
+              53.28,
+              52.959,
+              53.28,
+              53.28,
+              53.12,
+              53.44,
+              53.44,
+              53.28,
+              53.12,
+              52.96,
+              53.28,
+              53.28,
+              53.28,
+              53.28,
+              53.28,
+              53.44,
+              53.28
+            ],
+            "median_us": 53.28,
+            "p90_us": 53.44
+          },
+          "observed_launch_sequence": [
+            {
+              "position": 0,
+              "kernel": "softmax_fp16_kernel",
+              "launches": 20,
+              "timing": {
+                "samples_us": [
+                  53.12,
+                  53.28,
+                  53.28,
+                  53.28,
+                  52.959,
+                  53.28,
+                  53.28,
+                  53.12,
+                  53.44,
+                  53.44,
+                  53.28,
+                  53.12,
+                  52.96,
+                  53.28,
+                  53.28,
+                  53.28,
+                  53.28,
+                  53.28,
+                  53.44,
+                  53.28
+                ],
+                "median_us": 53.28,
+                "p90_us": 53.44
+              }
+            }
+          ],
+          "launch_configurations": [
+            {
+              "kernel": "softmax_fp16_kernel",
+              "grid_blocks": [
+                512,
+                1,
+                1
+              ],
+              "block_threads": [
+                512,
+                1,
+                1
+              ],
+              "total_blocks": 512,
+              "threads_per_block": 512,
+              "dynamic_shared_bytes": 2048,
+              "calls": 20
+            }
+          ],
+          "hardware_counters": {
+            "status": "not_collected",
+            "memory_bandwidth": null,
+            "occupancy": null,
+            "vgpr_per_thread": null,
+            "static_lds_bytes": null,
+            "compute_memory_time_split": null
+          },
+          "device_pci_bus_id": "0000:86:00.0"
+        }
+      ]
+    }
+  },
+  "note": "Binary resource metadata and kernel timing are diagnostics; occupancy is not measured."
+}

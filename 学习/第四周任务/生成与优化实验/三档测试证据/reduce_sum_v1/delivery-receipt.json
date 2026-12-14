@@ -1,0 +1,70 @@
+{
+  "producer": "agent.generation_evidence:v1",
+  "task": "reduce_sum_v1",
+  "candidate": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+  "manifest_sha256": "6f189d8fc874a31bd814adfbaa1bfff4b6f6b66c4620e8ae7ae9a72d0cd88eac",
+  "independent_validation": {
+    "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/independent-validation/validation-1/report.json",
+    "sha256": "ebb650aa30eef32543ea787bdc55ec8ad9d689c9ac601e0f3b919c68cb02016a"
+  },
+  "correctness_deliverable": true,
+  "independent_generated_deliverable": true,
+  "model_lineage": {
+    "origin": "physical_model_receipts",
+    "policy": "contract_source_v6",
+    "chain": [
+      {
+        "candidate": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+        "parent": "af63153262bce09f18ac82ea5962be9f75917c2454a58e5cca63262041cfd7f3",
+        "kind": "point_patch",
+        "request": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/request.json",
+          "sha256": "5cf5ad8ec826e3712843852b3e9e8f2df1e5343f15c8f6fe1e68d62ecc21a00d"
+        },
+        "response": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/response.json",
+          "sha256": "8906111a7ee95fde35aa4ce82c25eeebf326784c1e289e0c9a52fffea5ed2942"
+        },
+        "receipt": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/request-state.json",
+          "sha256": "eeec854c1e37bd585827bd069fe935e0976a94f389407b87aa584059402e4ad8"
+        },
+        "response_id": "chatcmpl-a9c1b52f7a966d88",
+        "source_hashes": {
+          "generated.py": "2f52fab5f52f6646e5ecb2feccee0ba737871344cf38e2e2e85c2096ede7565a"
+        },
+        "no_complete_kernel_example": true
+      },
+      {
+        "candidate": "af63153262bce09f18ac82ea5962be9f75917c2454a58e5cca63262041cfd7f3",
+        "parent": null,
+        "kind": "source",
+        "request": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/request.json",
+          "sha256": "206edd4a36572ddf223c63ec7978c08b380f31ef205e56ed245de5e3aedf8f3d"
+        },
+        "response": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/response.json",
+          "sha256": "1a75b67c6632326af432f6c787e7590edd1d690e1fdfeb47c9a83e18b897832b"
+        },
+        "receipt": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/request-state.json",
+          "sha256": "784c20c5cdd676522de71422ce9e8d8c3b3dbc68b88eb48561ee7b46ea281d69"
+        },
+        "response_id": "chatcmpl-b97e5919c28156f3",
+        "source_hashes": {
+          "generated.py": "8e327cc956b684071f27d1836f393f6766756c8bf74dd8d778bd7bdce6605781"
+        },
+        "no_complete_kernel_example": true
+      }
+    ],
+    "shared_first": null,
+    "source_bytes_match": true,
+    "manual_target_source": false
+  },
+  "timing_required_for_correctness": false,
+  "direct_source": {
+    "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/independent-validation/validation-1/direct-source/report.json",
+    "sha256": "eef36b9079cf0cf82bc2629612187608625a8bd7736feb27da5e049304b929c4"
+  }
+}

@@ -1,0 +1,42 @@
+--- a/generated.py
++++ b/generated.py
+@@ -37,28 +37,28 @@
+         output: T.Tensor((M, 1), "float32"),
+     ):
+         with T.Kernel(M, 1, threads=threads) as (bx, by):
+-            shared = T.alloc_shared((1, tile_n), "float32")
+-            partial = T.alloc_fragment((1, 1), "float32")
+-            acc = T.alloc_fragment((1, 1), "float32")
++            vals = T.alloc_fragment((tile_n,), "float32")
++            partial = T.alloc_fragment((1,), "float32")
++            acc = T.alloc_fragment((1,), "float32")
+ 
+             T.clear(acc)
+ 
+             for chunk in T.serial(num_chunks):
+                 col = chunk * tile_n
+ 
+-                T.fill(shared, 0.0)
++                T.fill(vals, 0.0)
+ 
+-                for i, j in T.Parallel(1, tile_n):
++                for j in T.Parallel(tile_n):
+                     if col + j < N:
+-                        shared[i, j] = T.Cast("float32", x[bx, col + j])
++                        vals[j] = T.Cast("float32", x[bx, col + j])
+ 
+-                T.reduce_sum(shared, partial, dim=1, clear=True)
++                T.reduce_sum(vals, partial, dim=0, clear=True)
+ 
+-                for i, j in T.Parallel(1, 1):
+-                    acc[i, j] = acc[i, j] + partial[i, j]
++                for i in T.Parallel(1):
++                    acc[i] = acc[i] + partial[i]
+ 
+-            for i, j in T.Parallel(1, 1):
+-                output[bx, 0] = acc[i, j]
++            for i in T.Parallel(1):
++                output[bx, 0] = acc[i]
+ 
+     compiled = tilelang.compile(
+         reduce_sum_fp16,

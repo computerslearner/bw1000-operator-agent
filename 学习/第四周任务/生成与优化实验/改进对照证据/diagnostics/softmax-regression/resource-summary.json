@@ -1,0 +1,37 @@
+{
+  "interpretation": "Static instruction counts are not dynamic execution or measured occupancy. No compiler-reported spills; runtime LDS is recorded in the launch graph.",
+  "candidates": {
+    "C3": {
+      "returncode": 0,
+      "resource_metadata": {
+        "group_segment_fixed_size": 0,
+        "max_flat_workgroup_size": 256,
+        "private_segment_fixed_size": 0,
+        "sgpr_count": 16,
+        "sgpr_spill_count": 0,
+        "vgpr_count": 37,
+        "vgpr_spill_count": 0,
+        "wavefront_size": 64
+      },
+      "disassembly": "learning/harness-improvement/diagnostics/softmax-regression/C3/binary-0-disassembly.txt",
+      "disassembly_available": false,
+      "disassembly_note": "Installed dccobjdump emitted only the ELF header for this device object; no ISA counts inferred."
+    },
+    "C4": {
+      "returncode": 0,
+      "resource_metadata": {
+        "group_segment_fixed_size": 0,
+        "max_flat_workgroup_size": 512,
+        "private_segment_fixed_size": 0,
+        "sgpr_count": 16,
+        "sgpr_spill_count": 0,
+        "vgpr_count": 29,
+        "vgpr_spill_count": 0,
+        "wavefront_size": 64
+      },
+      "disassembly": "learning/harness-improvement/diagnostics/softmax-regression/C4/binary-0-disassembly.txt",
+      "disassembly_available": false,
+      "disassembly_note": "Installed dccobjdump emitted only the ELF header for this device object; no ISA counts inferred."
+    }
+  }
+}

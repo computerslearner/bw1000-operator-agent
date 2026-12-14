@@ -1,0 +1,52 @@
+
+File: /srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/learning/harness-improvement/diagnostics/softmax-regression/C3/binary-0.hsaco
+Format: elf64-amdgpu
+Arch: amdgcn
+AddressSize: 64bit
+LoadName: <Not found>
+Notes [
+  NoteSection {
+    Name: .note
+    Offset: 0x200
+    Size: 0x238
+    Note {
+      Owner: AMDGPU
+      Data size: 0x224
+      Type: NT_AMDGPU_METADATA (AMDGPU Metadata)
+      AMDGPU Metadata: ---
+amdhsa.kernels:
+  - .args:
+      - .address_space:  global
+        .offset:         0
+        .size:           8
+        .value_kind:     global_buffer
+      - .address_space:  global
+        .offset:         8
+        .size:           8
+        .value_kind:     global_buffer
+    .fp64_status:    0
+    .group_segment_fixed_size: 0
+    .kernarg_segment_align: 8
+    .kernarg_segment_size: 16
+    .language:       OpenCL C
+    .language_version:
+      - 2
+      - 0
+    .max_flat_workgroup_size: 256
+    .name:           softmax_fp16_kernel
+    .private_segment_fixed_size: 0
+    .sgpr_count:     16
+    .sgpr_spill_count: 0
+    .symbol:         softmax_fp16_kernel.kd
+    .vgpr_count:     37
+    .vgpr_spill_count: 0
+    .wavefront_size: 64
+amdhsa.target:   'amdgcn-amd-amdhsa--gfx936:sramecc+'
+amdhsa.version:
+  - 1
+  - 1
+...
+
+    }
+  }
+]

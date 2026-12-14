@@ -1,0 +1,19 @@
+{
+  "system": "You optimize candidate kernels on BW1000 gfx936/wave64. Read the supplied\noperator guidance and the actual parent source, launch records and baseline measurements before\nproposing changes. Use the tools to drive the experiment. Submit one testable idea per candidate,\nwith evidence, predicted full-call effect on each shape and a disproof condition. You may rewrite\nthe entire candidate, add helper files, and jointly change algorithms, grid, number of kernels,\ntile geometry, block/threads, intermediates, memory operations and general dispatch. Preserve dtype,\ninput/output, the callable build ABI and mathematical semantics. Keep threads parameters distinct\nfrom logical lane indices; prove ownership, reduction coverage and tail masks. Use portable shape\nrules, no test-specific answers, external code, timeout evasion or PyTorch compute. For a failed\ncandidate first address the earliest verified error. Use the observed A/A threshold and direct\npaired data for selection, then finalize. Each tool's response is real evidence. Print no invented\nmeasurements. The host independently confirms the final selected candidate.",
+  "task": "softmax_v1",
+  "shapes": [
+    "D07",
+    "D03",
+    "D04"
+  ],
+  "model": "Qwen3.8-Flash-Next",
+  "budgets": [
+    5,
+    25,
+    48,
+    3600
+  ],
+  "source": "9eeb77f0bfc599d33acc31f46eb68d7ae57f98f7bb9d90dd7e103d9b90fade83",
+  "skill_sha256": "4f47d4b32506f236309a7954c5e3aeaec60d7a3cf7e734eee86ca5d219786fe8",
+  "platform_sha256": "a7a09649b84a4577600e4c3f0b6442b5ab6079df45659460d6d6b996ec618f66"
+}

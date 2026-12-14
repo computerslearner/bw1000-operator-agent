@@ -1,0 +1,2043 @@
+{
+  "protocol": {
+    "schema": "learning-harness-abc-v1",
+    "status": "frozen",
+    "independent_searches_per_task_arm": 1,
+    "strategy_superiority_claim": false,
+    "tasks": [
+      "reduce_sum_v1",
+      "softmax_v1"
+    ],
+    "generation_ids": {
+      "reduce_sum_v1": "20261212_183621_552677_3d90b1",
+      "softmax_v1": "20261212_200230_603609_8b4edf"
+    },
+    "search_order": [
+      [
+        "reduce_sum_v1",
+        "A"
+      ],
+      [
+        "softmax_v1",
+        "C"
+      ],
+      [
+        "reduce_sum_v1",
+        "B"
+      ],
+      [
+        "softmax_v1",
+        "A"
+      ],
+      [
+        "reduce_sum_v1",
+        "C"
+      ],
+      [
+        "softmax_v1",
+        "B"
+      ]
+    ],
+    "arms": {
+      "A": "old prompting and evidence retrieval strategy under common submission limits",
+      "B": "improved optimization instruction and initial evidence context",
+      "C": "B plus placeholder checks, observed change/equivalence feedback and search-state summaries"
+    },
+    "targets": {
+      "D07": [
+        7,
+        1003
+      ],
+      "D03": [
+        128,
+        1024
+      ],
+      "D04": [
+        512,
+        4096
+      ]
+    },
+    "budgets": {
+      "submission_attempts": 5,
+      "model_requests": 25,
+      "tool_calls": 48,
+      "search_seconds": 3600
+    },
+    "common_capabilities": "same callable tools and complete frozen public evidence available in all arms",
+    "timing_backend": "isolated-device ctypes; normal output allocation; same source and torch references",
+    "private_final_inputs_sha256": "2534e7735babcf27994f67df451a324c2e780f8c621b31a68148998627897624",
+    "private_holdout_sha256": "12921eb3d3b7b8bfa7fb9fba7c49fdf5ae118951a4f093999273dc7242b4c119",
+    "pci": "0000:86:00.0",
+    "do_not_resend_unknown_requests": true,
+    "no_production_publication": true
+  },
+  "batch": {
+    "status": "paused_by_user",
+    "tasks": {
+      "reduce_sum_v1-A": {
+        "task_key": "reduce_sum_v1",
+        "arm": "A",
+        "generation_id": "20261212_183621_552677_3d90b1",
+        "status": "paused_by_user",
+        "unresolved_request_count": 1
+      }
+    }
+  },
+  "tasks": {
+    "reduce_sum_v1-A": {
+      "task_key": "reduce_sum_v1",
+      "arm": "A",
+      "status": "paused_by_user",
+      "source_generation_reused": true,
+      "generation": {
+        "id": "20261212_183621_552677_3d90b1",
+        "plan": {
+          "block": 256,
+          "threads": 128
+        },
+        "stage": "completed",
+        "status": "provisional_pass",
+        "model_calls": 2,
+        "attempts": [
+          {
+            "index": 1,
+            "directory": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1",
+            "kind": "source",
+            "prompt_sha256": "85b480d865f5eb737855674884637c74f1f1fcf31827173befc278656ef5e5fb",
+            "status": "failed",
+            "started": 1797073358.300547,
+            "stage": "evaluate",
+            "seconds": 301.37922191619873,
+            "usage": {
+              "total_tokens": 7828,
+              "completion_tokens": 4916,
+              "prompt_tokens": 2912,
+              "reasoning_tokens": 4095
+            },
+            "request_sha256": "206edd4a36572ddf223c63ec7978c08b380f31ef205e56ed245de5e3aedf8f3d",
+            "response_sha256": "1a75b67c6632326af432f6c787e7590edd1d690e1fdfeb47c9a83e18b897832b",
+            "candidate": "af63153262bce09f18ac82ea5962be9f75917c2454a58e5cca63262041cfd7f3",
+            "error": "RuntimeError: container failed, exit 1: /srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/evaluation-1/compile/process.log",
+            "failure_kind": "evaluate"
+          },
+          {
+            "index": 2,
+            "directory": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1",
+            "kind": "point_patch",
+            "prompt_sha256": "75b7643e8efbf64f4ed791c86ea572948daf0ec6fe2d95fc26058bbb542dd11a",
+            "status": "provisional_pass",
+            "started": 1797073831.7829046,
+            "stage": "completed",
+            "seconds": 300.3355984687805,
+            "usage": {
+              "total_tokens": 10410,
+              "completion_tokens": 4550,
+              "prompt_tokens": 5860,
+              "reasoning_tokens": 4095
+            },
+            "request_sha256": "5cf5ad8ec826e3712843852b3e9e8f2df1e5343f15c8f6fe1e68d62ecc21a00d",
+            "response_sha256": "8906111a7ee95fde35aa4ce82c25eeebf326784c1e289e0c9a52fffea5ed2942",
+            "evaluation": {
+              "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/reports/evaluations/20261212_191450_964984_894468/report.json",
+              "sha256": "efbea34e55a13740de399a8d97916beffae6ec1873959e7f173668e277b03f9d"
+            },
+            "candidate": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+            "independent_validation": {
+              "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/independent-validation/validation-1/report.json",
+              "sha256": "ebb650aa30eef32543ea787bdc55ec8ad9d689c9ac601e0f3b919c68cb02016a"
+            }
+          }
+        ],
+        "parent_candidate": "af63153262bce09f18ac82ea5962be9f75917c2454a58e5cca63262041cfd7f3",
+        "candidate": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+        "manifest_sha256": "6f189d8fc874a31bd814adfbaa1bfff4b6f6b66c4620e8ae7ae9a72d0cd88eac",
+        "evaluation": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/reports/evaluations/20261212_191450_964984_894468/report.json",
+        "evaluation_sha256": "efbea34e55a13740de399a8d97916beffae6ec1873959e7f173668e277b03f9d",
+        "independent_validation": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/independent-validation/validation-1/report.json",
+          "sha256": "ebb650aa30eef32543ea787bdc55ec8ad9d689c9ac601e0f3b919c68cb02016a"
+        },
+        "validation_pci": "0000:86:00.0",
+        "deliverable": true,
+        "delivery_receipt": {
+          "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/independent-validation/validation-1/delivery.json",
+          "sha256": "084585ba9cceaf87f2430f66f8d1b5ee55ae93c7676018d966564a3e36dbfdd8"
+        },
+        "responses": [
+          {
+            "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/repair-1/response.json",
+            "usage": {
+              "prompt_tokens": 5860,
+              "total_tokens": 10410,
+              "completion_tokens": 4550,
+              "prompt_tokens_details": null,
+              "completion_tokens_details": {
+                "reasoning_tokens": 4095
+              }
+            }
+          },
+          {
+            "path": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_183621_552677_3d90b1/response.json",
+            "usage": {
+              "prompt_tokens": 2912,
+              "total_tokens": 7828,
+              "completion_tokens": 4916,
+              "prompt_tokens_details": null,
+              "completion_tokens_details": {
+                "reasoning_tokens": 4095
+              }
+            }
+          }
+        ]
+      },
+      "candidates": {
+        "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49": {
+          "plan": {
+            "block": 256,
+            "threads": 128
+          },
+          "passed": true,
+          "cases": 19,
+          "graph_sha256": {
+            "1x128": "936fc2ae741a36d04524f33c902f409e5fcd30f565bb573151dadb957bd0333c",
+            "16x256": "4b328ca9afeeaf640ace90709d8af183e78d567f37410d5976a673cc6292e470",
+            "128x1024": "883865b585f37af8970df55c1d7a444f4b86c5d10e5c55c2533763ea359b244d",
+            "512x4096": "85f11efacc432c3b6603756b93a00ae44da16783d7e6edb808a71ca0d202f5e7",
+            "4096x256": "002186895812c65a0128dd76698bf8f36a5976631a42e61f150c4a96e8e31653",
+            "32x8192": "cf70085b676f0cdf56427d174ccbfa211c7b9f87d5d907bc9e9427fa749134cd",
+            "7x1003": "99489421d93b7c35d2670a3fc4545e76bfa65c7fc80933c893ed6958185b9603",
+            "129x4097": "92dcedcded85e650b9e567e209205f32084c2e0fe31a5f9d4533516c3b16aec2"
+          },
+          "timing_contract": {
+            "schema": "learning-timing-contract-v1",
+            "execution_backend": "isolated-device",
+            "launch_binding": null,
+            "launch_backends": [
+              "ctypes"
+            ],
+            "timed_path": "trusted exported-device launcher with fresh normal output and required workspace allocation",
+            "candidate_python_wrapper_timed": false,
+            "outside_timer": [
+              "input creation",
+              "compilation",
+              "source validation",
+              "hipprof"
+            ],
+            "sampling": "weekly-v2.0: 3 rounds; wall 5 groups x 50 invocations/round; synchronize before and after each group",
+            "primary_metric": "median of wall group mean microseconds",
+            "diagnostic_only": "separate Event singles and hipprof traces; no additive decomposition with wall",
+            "reference": "torch.sum(x, dim=-1, keepdim=True, dtype=torch.float32)",
+            "editable_effective_scope": [
+              "exported kernels",
+              "launch grid/block/arguments/order",
+              "workspace",
+              "general shape dispatch"
+            ],
+            "launcher_change_policy": "a different trusted launcher is a separate experiment; re-evaluate and retime every implementation"
+          },
+          "execution_identity": "13705a6e35424f894c88891693027fdf86625b792c63d7655c43940eef4e52b9",
+          "proposal": {},
+          "failures": [],
+          "checks": [
+            {
+              "shape_id": "D01",
+              "pattern": "uniform",
+              "case_id": "D01-uniform-s2026",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D01",
+              "pattern": "uniform",
+              "case_id": "D01-uniform-s2027",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D02",
+              "pattern": "uniform",
+              "case_id": "D02-uniform-s2026",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D02",
+              "pattern": "uniform",
+              "case_id": "D02-uniform-s2027",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D03",
+              "pattern": "uniform",
+              "case_id": "D03-uniform-s2026",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-06,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D03",
+              "pattern": "uniform",
+              "case_id": "D03-uniform-s2027",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-06,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D04",
+              "pattern": "uniform",
+              "case_id": "D04-uniform-s2026",
+              "status": "provisional_pass",
+              "max_abs_error": 2.288818359375e-05,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D04",
+              "pattern": "uniform",
+              "case_id": "D04-uniform-s2027",
+              "status": "provisional_pass",
+              "max_abs_error": 1.52587890625e-05,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D05",
+              "pattern": "uniform",
+              "case_id": "D05-uniform-s2026",
+              "status": "provisional_pass",
+              "max_abs_error": 1.9073486328125e-06,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D05",
+              "pattern": "uniform",
+              "case_id": "D05-uniform-s2027",
+              "status": "provisional_pass",
+              "max_abs_error": 1.9073486328125e-06,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D06",
+              "pattern": "uniform",
+              "case_id": "D06-uniform-s2026",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-05,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D06",
+              "pattern": "uniform",
+              "case_id": "D06-uniform-s2027",
+              "status": "provisional_pass",
+              "max_abs_error": 3.0517578125e-05,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D07",
+              "pattern": "uniform",
+              "case_id": "D07-uniform-s2026",
+              "status": "provisional_pass",
+              "max_abs_error": 9.5367431640625e-07,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D07",
+              "pattern": "uniform",
+              "case_id": "D07-uniform-s2027",
+              "status": "provisional_pass",
+              "max_abs_error": 9.5367431640625e-07,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D08",
+              "pattern": "uniform",
+              "case_id": "D08-uniform-s2026",
+              "status": "provisional_pass",
+              "max_abs_error": 3.0517578125e-05,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D08",
+              "pattern": "uniform",
+              "case_id": "D08-uniform-s2027",
+              "status": "provisional_pass",
+              "max_abs_error": 1.52587890625e-05,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D07",
+              "pattern": "tail_probe",
+              "case_id": "D07-tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D02",
+              "pattern": "zeros",
+              "case_id": "D02-zeros",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            },
+            {
+              "shape_id": "D01",
+              "pattern": "lifecycle",
+              "case_id": "D01-lifecycle",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0,
+              "same_input_addresses": true,
+              "old_output_unchanged": true,
+              "tolerance_version": "ReduceSum-FP16-dev-v1"
+            }
+          ],
+          "tolerance_record": {
+            "state": "provisional",
+            "version": "ReduceSum-FP16-dev-v1",
+            "atol": 1e-05,
+            "rtol": 1e-06
+          },
+          "execution_backend": "isolated-device",
+          "launch_binding": null,
+          "launch_backends": [
+            "ctypes"
+          ],
+          "launches": {
+            "1x128": {
+              "calls": [
+                {
+                  "binary": 0,
+                  "symbol": "reduce_sum_fp16_kernel",
+                  "args": [
+                    1,
+                    0
+                  ],
+                  "grid": [
+                    1,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace": []
+            },
+            "16x256": {
+              "calls": [
+                {
+                  "binary": 0,
+                  "symbol": "reduce_sum_fp16_kernel",
+                  "args": [
+                    1,
+                    0
+                  ],
+                  "grid": [
+                    16,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace": []
+            },
+            "128x1024": {
+              "calls": [
+                {
+                  "binary": 0,
+                  "symbol": "reduce_sum_fp16_kernel",
+                  "args": [
+                    1,
+                    0
+                  ],
+                  "grid": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace": []
+            },
+            "512x4096": {
+              "calls": [
+                {
+                  "binary": 0,
+                  "symbol": "reduce_sum_fp16_kernel",
+                  "args": [
+                    1,
+                    0
+                  ],
+                  "grid": [
+                    512,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace": []
+            },
+            "4096x256": {
+              "calls": [
+                {
+                  "binary": 0,
+                  "symbol": "reduce_sum_fp16_kernel",
+                  "args": [
+                    1,
+                    0
+                  ],
+                  "grid": [
+                    4096,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace": []
+            },
+            "32x8192": {
+              "calls": [
+                {
+                  "binary": 0,
+                  "symbol": "reduce_sum_fp16_kernel",
+                  "args": [
+                    1,
+                    0
+                  ],
+                  "grid": [
+                    32,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace": []
+            },
+            "7x1003": {
+              "calls": [
+                {
+                  "binary": 0,
+                  "symbol": "reduce_sum_fp16_kernel",
+                  "args": [
+                    1,
+                    0
+                  ],
+                  "grid": [
+                    7,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace": []
+            },
+            "129x4097": {
+              "calls": [
+                {
+                  "binary": 0,
+                  "symbol": "reduce_sum_fp16_kernel",
+                  "args": [
+                    1,
+                    0
+                  ],
+                  "grid": [
+                    129,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace": []
+            }
+          },
+          "profiles": {
+            "D07": {
+              "status": "analyzed",
+              "normal_benchmark": false,
+              "profiled_calls": 20,
+              "kernel_calls": 20,
+              "observed_launch_sequence": [
+                {
+                  "position": 0,
+                  "kernel": "reduce_sum_fp16_kernel",
+                  "launches": 20,
+                  "timing": {
+                    "samples_us": [
+                      8.16,
+                      6.56,
+                      6.4,
+                      6.56,
+                      6.56,
+                      6.72,
+                      6.56,
+                      6.56,
+                      6.4,
+                      6.4,
+                      6.56,
+                      6.72,
+                      6.56,
+                      6.56,
+                      6.56,
+                      6.56,
+                      6.4,
+                      6.56,
+                      6.56,
+                      6.56
+                    ],
+                    "median_us": 6.56,
+                    "p90_us": 6.72
+                  }
+                }
+              ],
+              "kernel_timing": {
+                "samples_us": [
+                  8.16,
+                  6.56,
+                  6.4,
+                  6.56,
+                  6.56,
+                  6.72,
+                  6.56,
+                  6.56,
+                  6.4,
+                  6.4,
+                  6.56,
+                  6.72,
+                  6.56,
+                  6.56,
+                  6.56,
+                  6.56,
+                  6.4,
+                  6.56,
+                  6.56,
+                  6.56
+                ],
+                "median_us": 6.56,
+                "p90_us": 6.72
+              },
+              "launch_configurations": [
+                {
+                  "kernel": "reduce_sum_fp16_kernel",
+                  "grid_blocks": [
+                    7,
+                    1,
+                    1
+                  ],
+                  "block_threads": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "total_blocks": 7,
+                  "threads_per_block": 128,
+                  "dynamic_shared_bytes": 512,
+                  "calls": 20
+                }
+              ],
+              "hardware_counters": {
+                "status": "not_collected",
+                "memory_bandwidth": null,
+                "occupancy": null,
+                "vgpr_per_thread": null,
+                "static_lds_bytes": null,
+                "compute_memory_time_split": null
+              },
+              "limits": [
+                "Launch positions follow observed kernel start order across the gated window.",
+                "Trace durations include profiler perturbation and are not normal benchmark samples.",
+                "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+                "Dynamic shared memory in launch arguments is not total LDS allocation.",
+                "Grid size alone does not prove the performance bottleneck."
+              ],
+              "shape_id": "D07",
+              "shape": [
+                7,
+                1003
+              ],
+              "device_pci_bus_id": "0000:86:00.0"
+            },
+            "D03": {
+              "status": "analyzed",
+              "normal_benchmark": false,
+              "profiled_calls": 20,
+              "kernel_calls": 20,
+              "observed_launch_sequence": [
+                {
+                  "position": 0,
+                  "kernel": "reduce_sum_fp16_kernel",
+                  "launches": 20,
+                  "timing": {
+                    "samples_us": [
+                      4.16,
+                      3.84,
+                      4.0,
+                      4.16,
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.16,
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.16,
+                      4.0,
+                      4.0,
+                      3.84,
+                      4.16,
+                      4.0,
+                      4.0
+                    ],
+                    "median_us": 4.0,
+                    "p90_us": 4.16
+                  }
+                }
+              ],
+              "kernel_timing": {
+                "samples_us": [
+                  4.16,
+                  3.84,
+                  4.0,
+                  4.16,
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.16,
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.16,
+                  4.0,
+                  4.0,
+                  3.84,
+                  4.16,
+                  4.0,
+                  4.0
+                ],
+                "median_us": 4.0,
+                "p90_us": 4.16
+              },
+              "launch_configurations": [
+                {
+                  "kernel": "reduce_sum_fp16_kernel",
+                  "grid_blocks": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "block_threads": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "total_blocks": 128,
+                  "threads_per_block": 128,
+                  "dynamic_shared_bytes": 512,
+                  "calls": 20
+                }
+              ],
+              "hardware_counters": {
+                "status": "not_collected",
+                "memory_bandwidth": null,
+                "occupancy": null,
+                "vgpr_per_thread": null,
+                "static_lds_bytes": null,
+                "compute_memory_time_split": null
+              },
+              "limits": [
+                "Launch positions follow observed kernel start order across the gated window.",
+                "Trace durations include profiler perturbation and are not normal benchmark samples.",
+                "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+                "Dynamic shared memory in launch arguments is not total LDS allocation.",
+                "Grid size alone does not prove the performance bottleneck."
+              ],
+              "shape_id": "D03",
+              "shape": [
+                128,
+                1024
+              ],
+              "device_pci_bus_id": "0000:86:00.0"
+            },
+            "D04": {
+              "status": "analyzed",
+              "normal_benchmark": false,
+              "profiled_calls": 20,
+              "kernel_calls": 20,
+              "observed_launch_sequence": [
+                {
+                  "position": 0,
+                  "kernel": "reduce_sum_fp16_kernel",
+                  "launches": 20,
+                  "timing": {
+                    "samples_us": [
+                      26.08,
+                      22.08,
+                      21.92,
+                      22.08,
+                      21.76,
+                      21.92,
+                      21.92,
+                      21.92,
+                      22.24,
+                      21.44,
+                      22.24,
+                      21.92,
+                      21.92,
+                      22.56,
+                      21.76,
+                      22.08,
+                      21.6,
+                      21.76,
+                      22.24,
+                      21.44
+                    ],
+                    "median_us": 21.92,
+                    "p90_us": 22.24
+                  }
+                }
+              ],
+              "kernel_timing": {
+                "samples_us": [
+                  26.08,
+                  22.08,
+                  21.92,
+                  22.08,
+                  21.76,
+                  21.92,
+                  21.92,
+                  21.92,
+                  22.24,
+                  21.44,
+                  22.24,
+                  21.92,
+                  21.92,
+                  22.56,
+                  21.76,
+                  22.08,
+                  21.6,
+                  21.76,
+                  22.24,
+                  21.44
+                ],
+                "median_us": 21.92,
+                "p90_us": 22.24
+              },
+              "launch_configurations": [
+                {
+                  "kernel": "reduce_sum_fp16_kernel",
+                  "grid_blocks": [
+                    512,
+                    1,
+                    1
+                  ],
+                  "block_threads": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "total_blocks": 512,
+                  "threads_per_block": 128,
+                  "dynamic_shared_bytes": 512,
+                  "calls": 20
+                }
+              ],
+              "hardware_counters": {
+                "status": "not_collected",
+                "memory_bandwidth": null,
+                "occupancy": null,
+                "vgpr_per_thread": null,
+                "static_lds_bytes": null,
+                "compute_memory_time_split": null
+              },
+              "limits": [
+                "Launch positions follow observed kernel start order across the gated window.",
+                "Trace durations include profiler perturbation and are not normal benchmark samples.",
+                "CPU API intervals can overlap GPU activity; their sums are not additive fractions.",
+                "Dynamic shared memory in launch arguments is not total LDS allocation.",
+                "Grid size alone does not prove the performance bottleneck."
+              ],
+              "shape_id": "D04",
+              "shape": [
+                512,
+                4096
+              ],
+              "device_pci_bus_id": "0000:86:00.0"
+            }
+          }
+        }
+      },
+      "measurements": [
+        {
+          "ref": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+          "candidate": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+          "kind": null,
+          "label": "aa-source",
+          "report": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/reports/comparisons/20261212_214303_107485_63166c/report.json",
+          "rows": {
+            "D03": {
+              "speedup": 0.9970881370800688,
+              "reference": {
+                "samples_us": [
+                  13.04132,
+                  12.83492,
+                  12.86632,
+                  12.896120000000002,
+                  12.684339999999999,
+                  12.74374,
+                  12.77692,
+                  12.32934,
+                  12.24472,
+                  12.252339999999998,
+                  12.34894,
+                  12.322539999999998,
+                  12.24992,
+                  12.457339999999999,
+                  12.272739999999999
+                ],
+                "median_us": 12.457339999999999,
+                "p90_us": 12.896120000000002,
+                "relative_iqr": 0.0408016478638299
+              },
+              "candidate": {
+                "samples_us": [
+                  12.94172,
+                  12.81872,
+                  12.92412,
+                  12.96972,
+                  12.712940000000001,
+                  12.949919999999999,
+                  12.493720000000001,
+                  12.39394,
+                  12.37794,
+                  12.407119999999999,
+                  12.60254,
+                  12.295139999999998,
+                  12.240540000000001,
+                  12.22554,
+                  12.26072
+                ],
+                "median_us": 12.493720000000001,
+                "p90_us": 12.949919999999999,
+                "relative_iqr": 0.04281190870293244
+              }
+            },
+            "D04": {
+              "speedup": 1.0011387548445745,
+              "reference": {
+                "samples_us": [
+                  20.55556,
+                  20.63234,
+                  20.54416,
+                  20.63056,
+                  20.54176,
+                  20.57216,
+                  20.578359999999996,
+                  20.51096,
+                  20.57636,
+                  20.53736,
+                  22.59512,
+                  20.60276,
+                  20.53096,
+                  20.495160000000002,
+                  20.61496
+                ],
+                "median_us": 20.57216,
+                "p90_us": 20.63234,
+                "relative_iqr": 0.0033686302264807565
+              },
+              "candidate": {
+                "samples_us": [
+                  20.54876,
+                  20.52616,
+                  20.55096,
+                  20.633539999999996,
+                  20.48016,
+                  20.54016,
+                  20.501559999999998,
+                  20.529960000000003,
+                  20.47696,
+                  20.582359999999998,
+                  24.445059999999998,
+                  20.58416,
+                  20.474980000000002,
+                  20.606559999999998,
+                  20.61256
+                ],
+                "median_us": 20.54876,
+                "p90_us": 20.633539999999996,
+                "relative_iqr": 0.003966176061231838
+              }
+            },
+            "D07": {
+              "speedup": 0.9964704187087238,
+              "reference": {
+                "samples_us": [
+                  12.300540000000002,
+                  12.365540000000001,
+                  12.273140000000001,
+                  12.353140000000002,
+                  12.42992,
+                  12.64172,
+                  12.598320000000001,
+                  12.44834,
+                  12.28474,
+                  12.30914,
+                  12.23654,
+                  12.28234,
+                  12.750119999999999,
+                  12.27474,
+                  12.24434
+                ],
+                "median_us": 12.30914,
+                "p90_us": 12.64172,
+                "relative_iqr": 0.013046402916856834
+              },
+              "candidate": {
+                "samples_us": [
+                  12.553320000000001,
+                  12.402940000000001,
+                  12.48952,
+                  12.340139999999998,
+                  12.352739999999999,
+                  12.36214,
+                  12.32174,
+                  12.445319999999999,
+                  12.416120000000001,
+                  12.28654,
+                  12.415740000000001,
+                  12.23614,
+                  12.30674,
+                  12.338140000000001,
+                  12.339939999999999
+                ],
+                "median_us": 12.352739999999999,
+                "p90_us": 12.48952,
+                "relative_iqr": 0.0069612086063497395
+              }
+            }
+          },
+          "fresh_input_hashes": {},
+          "checks": [
+            {
+              "shape_id": "D03",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-06,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-06,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 2.288818359375e-05,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 2.288818359375e-05,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 9.5367431640625e-07,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 9.5367431640625e-07,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            }
+          ],
+          "device": {
+            "logical_device": 0,
+            "pci_bus_id": "0000:86:00.0",
+            "assigned_pci_bus_id": "0000:86:00.0",
+            "name": "BW1000_H"
+          },
+          "cost_seconds": 0.3004487156867981,
+          "raw_timing": "reduce_sum_v1-A/timing/001-aa-source.csv"
+        },
+        {
+          "ref": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+          "candidate": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+          "kind": "pytorch-self",
+          "label": "aa-pytorch",
+          "report": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/reports/comparisons/20261212_214306_638794_cf26b0/report.json",
+          "rows": {
+            "D03": {
+              "speedup": 1.0009290869020355,
+              "reference": {
+                "samples_us": [
+                  9.736,
+                  9.2836,
+                  9.2558,
+                  9.24642,
+                  9.265,
+                  9.1362,
+                  9.1026,
+                  9.29622,
+                  9.3246,
+                  9.264800000000001,
+                  9.2436,
+                  9.28682,
+                  9.281,
+                  9.305399999999999,
+                  9.2616
+                ],
+                "median_us": 9.265,
+                "p90_us": 9.3246,
+                "relative_iqr": 0.0043615758229897045
+              },
+              "candidate": {
+                "samples_us": [
+                  9.13262,
+                  9.2952,
+                  9.2748,
+                  9.27362,
+                  9.2438,
+                  9.3408,
+                  9.2378,
+                  9.2474,
+                  9.287,
+                  9.2204,
+                  9.255,
+                  9.3018,
+                  9.3568,
+                  9.2246,
+                  9.2564
+                ],
+                "median_us": 9.2564,
+                "p90_us": 9.3408,
+                "relative_iqr": 0.005434078043299773
+              }
+            },
+            "D04": {
+              "speedup": 0.9977276095440399,
+              "reference": {
+                "samples_us": [
+                  14.0775,
+                  14.143099999999999,
+                  14.1929,
+                  14.1341,
+                  14.135299999999999,
+                  14.29748,
+                  14.1379,
+                  14.0645,
+                  14.14128,
+                  16.13866,
+                  14.3477,
+                  14.1885,
+                  14.134300000000001,
+                  14.106300000000001,
+                  14.1001
+                ],
+                "median_us": 14.1379,
+                "p90_us": 14.3477,
+                "relative_iqr": 0.004986596312040623
+              },
+              "candidate": {
+                "samples_us": [
+                  14.16708,
+                  14.328679999999999,
+                  14.1259,
+                  16.46366,
+                  14.1083,
+                  14.251900000000001,
+                  14.1229,
+                  14.128499999999999,
+                  14.1281,
+                  14.31188,
+                  14.202300000000001,
+                  14.32908,
+                  14.295679999999999,
+                  14.118699999999999,
+                  14.1701
+                ],
+                "median_us": 14.1701,
+                "p90_us": 14.32908,
+                "relative_iqr": 0.01247556474548527
+              }
+            },
+            "D07": {
+              "speedup": 1.0012188849153243,
+              "reference": {
+                "samples_us": [
+                  8.20482,
+                  8.19562,
+                  8.23282,
+                  8.228819999999999,
+                  8.185839999999999,
+                  8.23822,
+                  8.21982,
+                  8.20084,
+                  8.20162,
+                  8.22162,
+                  8.200420000000001,
+                  8.214220000000001,
+                  8.21744,
+                  8.20964,
+                  8.23082
+                ],
+                "median_us": 8.214220000000001,
+                "p90_us": 8.23282,
+                "relative_iqr": 0.002920545103491419
+              },
+              "candidate": {
+                "samples_us": [
+                  8.20422,
+                  8.23842,
+                  8.169220000000001,
+                  8.19624,
+                  8.23284,
+                  8.22662,
+                  8.20284,
+                  8.220839999999999,
+                  8.20862,
+                  8.18682,
+                  8.22862,
+                  8.18642,
+                  8.23182,
+                  8.18744,
+                  8.204039999999999
+                ],
+                "median_us": 8.20422,
+                "p90_us": 8.23284,
+                "relative_iqr": 0.004361170227029604
+              }
+            }
+          },
+          "fresh_input_hashes": {},
+          "checks": [
+            {
+              "shape_id": "D03",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-06,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-06,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "pytorch",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 2.288818359375e-05,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 2.288818359375e-05,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "pytorch",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 9.5367431640625e-07,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 9.5367431640625e-07,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "pytorch",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            }
+          ],
+          "device": {
+            "logical_device": 0,
+            "pci_bus_id": "0000:86:00.0",
+            "assigned_pci_bus_id": "0000:86:00.0",
+            "name": "BW1000_H"
+          },
+          "cost_seconds": 0.27720395382493734,
+          "raw_timing": "reduce_sum_v1-A/timing/002-aa-pytorch.csv"
+        },
+        {
+          "ref": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+          "candidate": "df91cf57779359d1b5aab16f789d5eb12230a1545a800e0bc1679b80df2c5b49",
+          "kind": "pytorch",
+          "label": "parent-pytorch",
+          "report": "/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/reports/comparisons/20261212_214310_215253_4d9e9a/report.json",
+          "rows": {
+            "D03": {
+              "speedup": 0.7038515075477696,
+              "reference": {
+                "samples_us": [
+                  9.154020000000001,
+                  9.11802,
+                  9.14662,
+                  9.1,
+                  9.1168,
+                  9.132,
+                  9.14862,
+                  9.122,
+                  9.0812,
+                  9.138200000000001,
+                  9.112,
+                  9.1412,
+                  9.1,
+                  9.1064,
+                  9.1474
+                ],
+                "median_us": 9.122,
+                "p90_us": 9.14862,
+                "relative_iqr": 0.003805086603814809
+              },
+              "candidate": {
+                "samples_us": [
+                  12.90714,
+                  12.92412,
+                  13.02832,
+                  12.95132,
+                  12.96012,
+                  13.22432,
+                  12.83052,
+                  12.94092,
+                  13.19092,
+                  12.972719999999999,
+                  13.3901,
+                  12.996120000000001,
+                  13.048119999999999,
+                  12.823920000000001,
+                  12.629539999999999
+                ],
+                "median_us": 12.96012,
+                "p90_us": 13.22432,
+                "relative_iqr": 0.009459017354777492
+              }
+            },
+            "D04": {
+              "speedup": 0.6889667993967052,
+              "reference": {
+                "samples_us": [
+                  14.185699999999999,
+                  14.0129,
+                  14.223099999999999,
+                  14.3051,
+                  14.3211,
+                  14.106900000000001,
+                  14.2065,
+                  14.245899999999999,
+                  14.1297,
+                  14.44828,
+                  14.1339,
+                  14.253499999999999,
+                  14.26868,
+                  14.2157,
+                  14.1853
+                ],
+                "median_us": 14.2157,
+                "p90_us": 14.3211,
+                "relative_iqr": 0.007139289658616762
+              },
+              "candidate": {
+                "samples_us": [
+                  20.62076,
+                  20.638560000000002,
+                  20.569560000000003,
+                  20.633359999999996,
+                  20.63016,
+                  20.64114,
+                  20.624560000000002,
+                  20.47556,
+                  29.83176,
+                  20.65116,
+                  20.512559999999997,
+                  20.714940000000002,
+                  20.63676,
+                  20.71056,
+                  20.617559999999997
+                ],
+                "median_us": 20.633359999999996,
+                "p90_us": 20.714940000000002,
+                "relative_iqr": 0.0013080758538598586
+              }
+            },
+            "D07": {
+              "speedup": 0.6666929972900952,
+              "reference": {
+                "samples_us": [
+                  8.27122,
+                  8.29082,
+                  8.30722,
+                  8.32122,
+                  8.29022,
+                  8.25082,
+                  8.27044,
+                  8.262419999999999,
+                  8.27462,
+                  8.26702,
+                  8.32442,
+                  8.34662,
+                  8.23662,
+                  8.24962,
+                  8.26922
+                ],
+                "median_us": 8.27122,
+                "p90_us": 8.32442,
+                "relative_iqr": 0.004146909403932942
+              },
+              "candidate": {
+                "samples_us": [
+                  12.36134,
+                  12.56472,
+                  12.39514,
+                  12.409320000000001,
+                  12.370940000000001,
+                  12.432739999999999,
+                  12.52614,
+                  12.27174,
+                  12.505719999999998,
+                  12.411340000000001,
+                  12.35074,
+                  12.35452,
+                  12.44294,
+                  12.40634,
+                  12.35774
+                ],
+                "median_us": 12.40634,
+                "p90_us": 12.52614,
+                "relative_iqr": 0.00631128922792705
+              }
+            }
+          },
+          "fresh_input_hashes": {},
+          "checks": [
+            {
+              "shape_id": "D03",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-06,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 3.814697265625e-06,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "pytorch",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D03",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 2.288818359375e-05,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 2.288818359375e-05,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "pytorch",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D04",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "reference",
+              "status": "provisional_pass",
+              "max_abs_error": 9.5367431640625e-07,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "candidate",
+              "status": "provisional_pass",
+              "max_abs_error": 9.5367431640625e-07,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "pytorch",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "tail",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "constant",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-0",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            },
+            {
+              "shape_id": "D07",
+              "implementation": "source-1",
+              "case": "cancellation",
+              "status": "provisional_pass",
+              "max_abs_error": 0.0,
+              "bad_element_count": 0
+            }
+          ],
+          "device": {
+            "logical_device": 0,
+            "pci_bus_id": "0000:86:00.0",
+            "assigned_pci_bus_id": "0000:86:00.0",
+            "name": "BW1000_H"
+          },
+          "cost_seconds": 0.2929961048066616,
+          "raw_timing": "reduce_sum_v1-A/timing/003-parent-pytorch.csv"
+        }
+      ],
+      "physical_optimization_requests": 7,
+      "saved_optimization_responses": 6,
+      "search_analysis": {
+        "proposal_trace": [],
+        "metrics": {
+          "registered_candidates": 0,
+          "submission_attempts": 0,
+          "correct_candidates": 0,
+          "distinct_correct_device_graphs_excluding_G0": 0,
+          "evidence_read_tools": 6,
+          "first_proposal_request": null,
+          "first_distinct_correct_candidate_request": null,
+          "adopted_gain_targets": 0,
+          "note": "One independent search per arm/task; device graphs are exact exported identities, not semantic equivalence."
+        }
+      }
+    }
+  }
+}
