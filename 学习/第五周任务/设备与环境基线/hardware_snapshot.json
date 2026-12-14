@@ -1,0 +1,98 @@
+{
+  "schema_version": "hcu-hardware-v1",
+  "identity": {
+    "product": "BW1000_H",
+    "arch": "gfx936:sramecc+:xnack-",
+    "arch_family": "gfx936",
+    "wavefront_size": 64,
+    "compute_units": 80,
+    "pci_bus_id": "0000:86:00.0"
+  },
+  "limits": {
+    "max_threads_per_block": 1024,
+    "max_threads_per_compute_unit": 2560,
+    "max_block_dimensions": [
+      1024,
+      1024,
+      1024
+    ],
+    "max_grid_dimensions": [
+      2147483647,
+      2147483647,
+      2147483647
+    ],
+    "lds_bytes_per_block": 65536,
+    "lds_bytes_per_compute_unit": 65536,
+    "registers_per_block": 196608,
+    "device_memory_bytes": 68702699520
+  },
+  "memory": {
+    "device_clock_khz": 1600000,
+    "memory_clock_khz": 1800000,
+    "memory_bus_width_bits": 4096,
+    "theoretical_bandwidth_bytes_per_second": 1843200000000,
+    "bandwidth_source": "static_hipDeviceProp_upper_bound"
+  },
+  "software": {
+    "hip": "6.3.25405",
+    "torch": "2.5.1",
+    "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+    "hipcc": "dcc version: 25.08.0-0\nclang version 17.0.0\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /opt/dtk-25.04.2/llvm/bin",
+    "hipprof": "Full path: /opt/dtk-25.04.2/hip/bin/hipprof\nUsage:\n  hipprof [options] <app command line>\n\nOptions:\n  -h                          - this help.\n  -o <output file>            - for the output filepath and filename.\n  -d <data directory>         - to change the temporary directory [/tmp].\n  --output-type <type code>   - set 0 (default) then export json file and set 1 export html.\n\ntracing options:\n  --hiptx-trace               - to enable hipTX application code annotation trace, \"Markers and Ranges\" JSON trace section.\n  --hip-trace                 - to trace HIP, generates API execution stats and JSON file chrome-tracing compatible.\n  --libc-trace                - to trace libc, generates API execution stats and JSON file chrome-tracing compatible.\n  --libc-trace-level          - limit the api level of the traced libc,default level 1. 1:track of all libc apis,0:track of common libc apis\n  --hsa-trace                 - to trace hsa, generates API execution stats and JSON file chrome-tracing compatible.\n  --omp-trace                 - to trace openMP, generates API execution stats and JSON file chrome-tracing compatible.\n  --rccl-trace                - to trace RCCL, generates API execution stats and JSON file chrome-tracing compatible.\n  --cl-trace                  - to trace OpenCL, generates API execution stats and JSON file chrome-tracing compatible.\n  --barrier                   - export barrier info into JSON file.\n  --stats                     - print and export statistics only without JSON file.\n  --segment-size              - number of hipAPI entries used for the segment of the json file, at least 5000.\n  --trace-args                - Tracking collection parameters (not collected by default since version 25.04.2).\n  --devices                   - only the OPS and COPY of the specified device are output.\n  --print-trace               - print performance analysis process data on the terminal.\n  --mask-trace <config file>  - specify APIs for analysis and reduce the amount of data to analyze.\n  --kernel-stack              - export csv file [<result_pid>.stack.csv] save the stack information of the kernel.\n  --trace-off                 - to disable tracing on start.\n  --mpi-trace                 - to trace mpi application.\n  --db <db file name>         - re export json file by exist db file.\n  --db-merge <db file path>   - merge mutipe db files and export new combined json.\n  --merge-type                - select merge type, 0 is default original time, 1 is time alignment.\n  --index-range <start:end>   - to export partial data by index range, start and end are separated by ':'.\n  --group-stream              - to export json time line group by stream.\n  --buffer-size               - auto flush memory to database when api record count is larger than buffer-size, default is 100000.\n\nleak-check options:\n  --leak-check                - check host and device leak memory, output .leakcheck.html file [<result_pid>.leakcheck.html] and .leakcheck.html file [<result_pid>.mem.html].\n  --check-minsize <size>      - less than this size, no stack information is generated, default is 1024.\n  --memory-usage              - based on leak-check, and generates memory use chart webpage. output .mem.html file [<result_pid>.mem.html].\n  --time-range <start:end>    - to export leak memory info by time range(Unit second), start and end are separated by ':'.\n  --record-memfreeinfo        - record memory free information, default no record.\n  --show-limit <limit_num>    - limit the quantity of leak function stacks.\n\nsession options:\n  --session <session name>    - dynamic control of the performance analysis process through the session.\n  --start                     - use instruction to control tracing --session <session name> <--start>.\n  --stop                      - use instruction to control tracing --session <session name> <--stop>.\n  --flush                     - use instruction to control tracing --session <session name> <--flush>.\n\npmc options:\n  --pmc                       - to open pmc performence profile.\n  --pmc-read                  - to open pmc read focus profile.\n  --pmc-write                 - to open pmc write focus profile.\n  --pmc-type                  - select pmc export type 0(default) is full name of performence, 1 is simplified name, 2 is basic data, 3 is csv table.\n  --pmc-off                   - to disable pmc on start.\n  --kernel-name <kernel>      - filter the kernel name for profiling.",
+    "tilelang_git": "28bb2c7e214323efdebefea7d4772970db48c6c0",
+    "project_git": "1deb7f63c0d1a948bea990a620f4de89386114f8"
+  },
+  "kernel_static": {
+    "threads_per_block": null,
+    "grid": null,
+    "dynamic_lds_bytes": null,
+    "vgpr_per_thread": null,
+    "sgpr_per_wave": null,
+    "mmac_opcode": null,
+    "mmac_static_count": null,
+    "device_package_sha256": null
+  },
+  "kernel_dynamic": {
+    "mmac_instructions": null,
+    "occupancy": null,
+    "dram_bytes": null,
+    "physical_register_liveness": null,
+    "lds_transactions": null,
+    "stall_reason": null
+  },
+  "field_status": {
+    "identity": "measured",
+    "limits": "measured",
+    "software": "measured",
+    "kernel_static": {
+      "threads_per_block": "unknown",
+      "grid": "unknown",
+      "dynamic_lds_bytes": "unknown",
+      "vgpr_per_thread": "unknown",
+      "sgpr_per_wave": "unknown",
+      "mmac_opcode": "unknown",
+      "mmac_static_count": "unknown",
+      "device_package_sha256": "unknown"
+    },
+    "kernel_dynamic": {
+      "mmac_instructions": "unknown",
+      "occupancy": "unknown",
+      "dram_bytes": "unknown",
+      "physical_register_liveness": "unknown",
+      "lds_transactions": "unknown",
+      "stall_reason": "unknown"
+    }
+  },
+  "binding": {
+    "candidate_id": null,
+    "shape_id": null,
+    "profile_sha256": null,
+    "device_package_sha256": null
+  },
+  "provenance": {
+    "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/env_capture/hardware_probe/hardware.json",
+    "source_sha256": "d5ca8692f071da6122950f64d7b3c4b62822117d4a3ebbf5dfe6697fbdb1f077",
+    "property_source": "DTK hipDeviceProp_t; byte, kHz and bit units in field names",
+    "captured_unix": 1797223470.3228512
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "schema_version": "week5-env-v1",
+  "captured_at": "2026-12-14T12:44:32+0800",
+  "host": "VM-1-28-ubuntu",
+  "os": "Linux-5.4.119-19-0009.56-x86_64-with-glibc2.35",
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "visibility": {
+    "HIP_VISIBLE_DEVICES": "4",
+    "ROCR_VISIBLE_DEVICES": null,
+    "CUDA_VISIBLE_DEVICES": null
+  },
+  "device": {
+    "pci_bus_id": "0000:86:00.0",
+    "name": "BW1000_H",
+    "arch": "gfx936:sramecc+:xnack-",
+    "compute_units": 80,
+    "wavefront_size": 64,
+    "max_threads_per_block": 1024,
+    "max_threads_per_compute_unit": 2560,
+    "shared_memory_per_block_bytes": 65536,
+    "shared_memory_per_compute_unit_bytes": 65536,
+    "registers_per_block": 196608,
+    "device_memory_bytes": 68702699520,
+    "device_clock_khz": 1600000,
+    "memory_clock_khz": 1800000,
+    "memory_bus_width_bits": 4096
+  },
+  "driver": {
+    "status": "available",
+    "source": "hy-smi",
+    "value": "================================= System Management Interface ==================================\n================================================================================================\nDriver Version: 6.3.22-V1.2.0\n================================================================================================\n======================================== End of SMI Log ========================================",
+    "attempts": [
+      {
+        "command": [
+          "hy-smi",
+          "--showdriverversion"
+        ],
+        "status": "ok",
+        "returncode": 0,
+        "stdout": "================================= System Management Interface ==================================\n================================================================================================\nDriver Version: 6.3.22-V1.2.0\n================================================================================================\n======================================== End of SMI Log ========================================",
+        "stderr": "",
+        "probe": "hy-smi"
+      }
+    ]
+  },
+  "toolchain": {
+    "dtk_path": "/opt/dtk-25.04.2",
+    "hip_version": "6.3.25405",
+    "dcc_hipcc_version": "dcc version: 25.08.0-0\nclang version 17.0.0\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /opt/dtk-25.04.2/llvm/bin",
+    "hipprof_version": "Full path: /opt/dtk-25.04.2/hip/bin/hipprof\nUsage:\n  hipprof [options] <app command line>\n\nOptions:\n  -h                          - this help.\n  -o <output file>            - for the output filepath and filename.\n  -d <data directory>         - to change the temporary directory [/tmp].\n  --output-type <type code>   - set 0 (default) then export json file and set 1 export html.\n\ntracing options:\n  --hiptx-trace               - to enable hipTX application code annotation trace, \"Markers and Ranges\" JSON trace section.\n  --hip-trace                 - to trace HIP, generates API execution stats and JSON file chrome-tracing compatible.\n  --libc-trace                - to trace libc, generates API execution stats and JSON file chrome-tracing compatible.\n  --libc-trace-level          - limit the api level of the traced libc,default level 1. 1:track of all libc apis,0:track of common libc apis\n  --hsa-trace                 - to trace hsa, generates API execution stats and JSON file chrome-tracing compatible.\n  --omp-trace                 - to trace openMP, generates API execution stats and JSON file chrome-tracing compatible.\n  --rccl-trace                - to trace RCCL, generates API execution stats and JSON file chrome-tracing compatible.\n  --cl-trace                  - to trace OpenCL, generates API execution stats and JSON file chrome-tracing compatible.\n  --barrier                   - export barrier info into JSON file.\n  --stats                     - print and export statistics only without JSON file.\n  --segment-size              - number of hipAPI entries used for the segment of the json file, at least 5000.\n  --trace-args                - Tracking collection parameters (not collected by default since version 25.04.2).\n  --devices                   - only the OPS and COPY of the specified device are output.\n  --print-trace               - print performance analysis process data on the terminal.\n  --mask-trace <config file>  - specify APIs for analysis and reduce the amount of data to analyze.\n  --kernel-stack              - export csv file [<result_pid>.stack.csv] save the stack information of the kernel.\n  --trace-off                 - to disable tracing on start.\n  --mpi-trace                 - to trace mpi application.\n  --db <db file name>         - re export json file by exist db file.\n  --db-merge <db file path>   - merge mutipe db files and export new combined json.\n  --merge-type                - select merge type, 0 is default original time, 1 is time alignment.\n  --index-range <start:end>   - to export partial data by index range, start and end are separated by ':'.\n  --group-stream              - to export json time line group by stream.\n  --buffer-size               - auto flush memory to database when api record count is larger than buffer-size, default is 100000.\n\nleak-check options:\n  --leak-check                - check host and device leak memory, output .leakcheck.html file [<result_pid>.leakcheck.html] and .leakcheck.html file [<result_pid>.mem.html].\n  --check-minsize <size>      - less than this size, no stack information is generated, default is 1024.\n  --memory-usage              - based on leak-check, and generates memory use chart webpage. output .mem.html file [<result_pid>.mem.html].\n  --time-range <start:end>    - to export leak memory info by time range(Unit second), start and end are separated by ':'.\n  --record-memfreeinfo        - record memory free information, default no record.\n  --show-limit <limit_num>    - limit the quantity of leak function stacks.\n\nsession options:\n  --session <session name>    - dynamic control of the performance analysis process through the session.\n  --start                     - use instruction to control tracing --session <session name> <--start>.\n  --stop                      - use instruction to control tracing --session <session name> <--stop>.\n  --flush                     - use instruction to control tracing --session <session name> <--flush>.\n\npmc options:\n  --pmc                       - to open pmc performence profile.\n  --pmc-read                  - to open pmc read focus profile.\n  --pmc-write                 - to open pmc write focus profile.\n  --pmc-type                  - select pmc export type 0(default) is full name of performence, 1 is simplified name, 2 is basic data, 3 is csv table.\n  --pmc-off                   - to disable pmc on start.\n  --kernel-name <kernel>      - filter the kernel name for profiling.",
+    "compile_flags": {
+      "hipcc_probe_flags": [
+        "--offload-arch=gfx936"
+      ],
+      "tilelang_cmake_args": "-DUSE_CUDA=OFF -DUSE_ROCM=/opt/dtk -DUSE_HCU=ON; Release"
+    },
+    "pytorch_version": "2.5.1",
+    "tilelang_git_commit": "28bb2c7e214323efdebefea7d4772970db48c6c0"
+  },
+  "source": {
+    "root": "/srv/shaowenjie-storage/hlk",
+    "head": "1deb7f63c0d1a948bea990a620f4de89386114f8",
+    "branch": "feature/dcu-engineering-core",
+    "dirty": true
+  },
+  "skills": {
+    "bw1000-operator-optimization": {
+      "present": true,
+      "files": {
+        "SKILL.md": "26a31efc7c6ad910639c984027cc7ae80a2e97a07890e09c6484c8ddb3c33165",
+        "references/elementwise.md": "7bbbfc0acaefdd80d09a0c819272292d1b4b0f209c7daa1ec5eed965c0fbcbc1",
+        "references/layernorm.md": "cce54ad9ac4aa6e754570b7e612e7c4e27ed4dc3a33e5cb0424aa26262e6baff",
+        "references/matmul-bias-silu.md": "f2bcd37f75b4dfc3584f84467d0ce912cd103f10c368242c102343d9590223bc",
+        "references/matmul.md": "293f2a6caeef0f261b472ca4d85ef20e912c7016ec2efb4d9740478e0763afe8",
+        "references/qwen2-rmsnorm-bf16.md": "fafd7d3245a7f62f531f379823fef745a072a5bad2cd4c97e06500c19bae8142",
+        "references/reduce-sum.md": "be4868d0d7b231d57cebee2cfe626566f2573175b35661a283d4d8bd69373509",
+        "references/residual-rmsnorm.md": "ccef78aa0ef2b4a2ee90f8e5bc176d020fd1bc3c69677b5f4986f5ad23c1d25b",
+        "references/rmsnorm.md": "caf5f8a027a574fa592ef6ea5565859c4f44548bbbd5bb075d967db490513982",
+        "references/softmax.md": "4f47d4b32506f236309a7954c5e3aeaec60d7a3cf7e734eee86ca5d219786fe8"
+      },
+      "bundle_sha256": "81d59ed67c8b57b81397822e9155eff75099316d1a80082dca95199ae7ea4cfd"
+    },
+    "bw1000-operator-profile": {
+      "present": false,
+      "files": {},
+      "bundle_sha256": null
+    }
+  },
+  "hardware_probe": {
+    "hardware_json": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/env_capture/hardware_probe/hardware.json",
+    "hardware_json_sha256": "d5ca8692f071da6122950f64d7b3c4b62822117d4a3ebbf5dfe6697fbdb1f077",
+    "hardware_snapshot_json": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/env_capture/hardware_snapshot.json",
+    "hardware_snapshot_sha256": "6867944c249d9ce1d6b0e776b379ccfc1bc7c16e7d5b11ea50099103baf10809"
+  },
+  "ceiling_check": {
+    "limits_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/scripts/limits.json",
+    "limits_sha256": "3cf897727483bf5e4e978b2dba897a4a06d56059b0eae9be130a06224606b52f",
+    "present": true,
+    "current_pci": "0000:86:00.0",
+    "reference_pci": "0000:9e:00.0",
+    "pci_match": false,
+    "pci_mismatch": true,
+    "limits_reuse_allowed": false,
+    "run": "bw1000-01",
+    "scope": "week3 E20/J20 device limits, scalar FP32, effective copy bytes",
+    "scalar_fp32_fma_tflops": 15.300698716577163,
+    "effective_copy_gbps": 1326.0016824907893,
+    "cache_bytes": 8388608,
+    "dram_counter_bytes": null,
+    "note": "physical PCI differs from reference limits; do not reuse old-card ceilings as same-card measurements"
+  },
+  "dynamic_counters": {
+    "measured_dram_bytes": null,
+    "measured_occupancy": null,
+    "physical_register_liveness": null,
+    "field_status": {
+      "measured_dram_bytes": "unknown",
+      "measured_occupancy": "unknown",
+      "physical_register_liveness": "unknown"
+    },
+    "note": "Dynamic hardware counters remain null/unknown unless validated by calibrated profiler measurements. Static VGPR/SGPR counts do not prove actual occupancy, and min-bytes/kernel-time is effective bandwidth only."
+  },
+  "load_window": {
+    "pci_bus_id": "0000:86:00.0",
+    "samples": [
+      {
+        "unix_time": 1797223470.323027,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 14327808,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1797223470.5234182,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 14327808,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1797223470.7239141,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 14327808,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1797223470.9243739,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 14327808,
+        "vram_total_bytes": 68702699520
+      },
+      {
+        "unix_time": 1797223471.1248286,
+        "gpu_busy_percent": 0,
+        "mem_busy_percent": 100,
+        "vram_used_bytes": 14327808,
+        "vram_total_bytes": 68702699520
+      }
+    ],
+    "source": "host_pci_sysfs"
+  }
+}

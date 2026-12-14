@@ -1,0 +1,33 @@
+{
+  "schema_version": "week5-monday-ceiling-audit-v1",
+  "audited_at": "2026-12-14T12:45:00+0800",
+  "current_capture": {
+    "pci_bus_id": "0000:86:00.0",
+    "runtime_index": 4,
+    "name": "BW1000_H",
+    "arch": "gfx936:sramecc+:xnack-",
+    "driver": "6.3.22-V1.2.0",
+    "dtk_path": "/opt/dtk-25.04.2",
+    "hip_version": "6.3.25405",
+    "dcc_version": "25.08.0-0 (clang 17.0.0)",
+    "pytorch_version": "2.5.1",
+    "tilelang_git_commit": "28bb2c7e214323efdebefea7d4772970db48c6c0"
+  },
+  "reference_ceiling": {
+    "run": "bw1000-01",
+    "source": "学习/第三周任务/设备上限证据/bw1000-01/limits.json",
+    "pci_bus_id": "0000:9e:00.0",
+    "scope": "week3 E20/J20 device limits, scalar FP32, effective copy bytes",
+    "scalar_fp32_fma_tflops": 15.300698716577163,
+    "effective_copy_gbps": 1326.0016824907893,
+    "l2_cache_bytes": 8388608,
+    "dram_counter_bytes": null
+  },
+  "audit_verdict": {
+    "software_stack_match": true,
+    "pci_match": false,
+    "same_card_reuse_allowed": false,
+    "reason": "HCU7 (0000:9e:00.0) had 65.25/68.70 GB VRAM occupied during Monday 8-card scan, so Monday baseline bound idle HCU4 (0000:86:00.0, 0% busy, 14 MB used). Third-week bw1000-01 ceilings are retained as same-model historical reference only and must not be claimed as same-PCI measurements until re-measured on 0000:86:00.0.",
+    "dtype_and_roofline_boundary": "15.30 TFLOP/s is scalar FP32 FMA only and cannot serve as the MMAC FP16 matrix compute roof. 1326.00 GB/s is effective cross-cache copy bandwidth (512 MiB / 1 GiB) with dram_counter_bytes=null."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "device_count": 1,
+  "pci_bus_id": "0000:86:00.0",
+  "device_name": "BW1000_H",
+  "arch": "gfx936:sramecc+:xnack-",
+  "torch_version": "2.5.1",
+  "hip_version": "6.3.25405",
+  "reduce_sum_fp32_128x4097": {
+    "single_call_us": 2342.539,
+    "max_abs_err_vs_cpu": 3.0517578125e-05
+  },
+  "matmul_fp16_256x256x256": {
+    "single_call_us": 3676926.218,
+    "max_abs_err_vs_fp32_acc": 0.000244140625
+  },
+  "status": "passed"
+}

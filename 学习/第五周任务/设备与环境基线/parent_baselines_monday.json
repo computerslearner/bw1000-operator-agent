@@ -1,0 +1,731 @@
+{
+  "schema_version": "week5-monday-parent-baselines-v1",
+  "captured_at": "2026-12-14T12:46:41+0800",
+  "pci_bus_id": "0000:86:00.0",
+  "device_name": "BW1000_H",
+  "records": [
+    {
+      "task_key": "op02_f32_weekly_v2",
+      "parent_label": "reduce_sum_fp32_b256_t128",
+      "pci_bus_id": "0000:86:00.0",
+      "shape_id": "R05",
+      "dims": [
+        1,
+        4097
+      ],
+      "contract": {
+        "dtype": "float32",
+        "numeric_profile": "F32-v1",
+        "reference_expr": "torch.sum(x, dim=-1, keepdim=True)",
+        "source_sha256": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7"
+      },
+      "correctness": {
+        "passed": true,
+        "max_abs_err": 1.52587890625e-05,
+        "atol": 0.001
+      },
+      "aa_control": {
+        "aa_d": 0.005487055633235816,
+        "gate_g": 0.03
+      },
+      "timing": {
+        "parent_wall": {
+          "samples_us": [
+            9.486,
+            9.57058,
+            9.2752,
+            9.443,
+            9.3302
+          ],
+          "median_us": 9.443,
+          "p90_us": 9.57058,
+          "allocation_included": true
+        },
+        "pytorch_wall": {
+          "samples_us": [
+            8.37282,
+            8.10284,
+            7.91144,
+            7.853619999999999,
+            7.835839999999999
+          ],
+          "median_us": 7.91144,
+          "p90_us": 8.37282,
+          "allocation_included": true
+        },
+        "pytorch_over_parent_ratio": 0.8378100180027533,
+        "boundary_note": "Uninstrumented full-call wall with normal output allocation; hipprof kernel time is recorded separately."
+      },
+      "hipprof": {
+        "kernel_us": 5.35,
+        "launch_count": 25,
+        "grid": [
+          1,
+          1,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "kernel_name": "main_kernel",
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_reduce_R05"
+      },
+      "static_resources": {
+        "vgpr": null,
+        "sgpr": null,
+        "lds_bytes": null,
+        "spill_bytes": null,
+        "v_mmac_static_count": 0,
+        "note": "Static register count does not prove active wave occupancy."
+      },
+      "derived": {
+        "min_necessary_bytes": 16392,
+        "effective_bandwidth_gbps": 3.06392523364486,
+        "effective_bandwidth_note": "min_necessary_bytes / hipprof_kernel_us; effective bandwidth only, not measured DRAM traffic."
+      },
+      "dynamic_counters": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "wait_stall_cycles": null,
+        "field_status": {
+          "measured_dram_bytes": "unknown",
+          "measured_occupancy": "unknown",
+          "wait_stall_cycles": "unknown"
+        },
+        "raw_log_path": null,
+        "probe_returncode": null,
+        "probe_note": "PMC probe not run or unavailable"
+      }
+    },
+    {
+      "task_key": "op02_f32_weekly_v2",
+      "parent_label": "reduce_sum_fp32_b256_t128",
+      "pci_bus_id": "0000:86:00.0",
+      "shape_id": "R06",
+      "dims": [
+        128,
+        4097
+      ],
+      "contract": {
+        "dtype": "float32",
+        "numeric_profile": "F32-v1",
+        "reference_expr": "torch.sum(x, dim=-1, keepdim=True)",
+        "source_sha256": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7"
+      },
+      "correctness": {
+        "passed": true,
+        "max_abs_err": 1.811981201171875e-05,
+        "atol": 0.001
+      },
+      "aa_control": {
+        "aa_d": 0.0157741448585218,
+        "gate_g": 0.0473224345755654
+      },
+      "timing": {
+        "parent_wall": {
+          "samples_us": [
+            9.2582,
+            9.564,
+            9.2514,
+            9.50298,
+            9.2696
+          ],
+          "median_us": 9.2696,
+          "p90_us": 9.564,
+          "allocation_included": true
+        },
+        "pytorch_wall": {
+          "samples_us": [
+            12.10694,
+            11.93594,
+            11.99094,
+            11.962539999999999,
+            12.06094
+          ],
+          "median_us": 11.99094,
+          "p90_us": 12.10694,
+          "allocation_included": true
+        },
+        "pytorch_over_parent_ratio": 1.2935768533701562,
+        "boundary_note": "Uninstrumented full-call wall with normal output allocation; hipprof kernel time is recorded separately."
+      },
+      "hipprof": {
+        "kernel_us": 5.702,
+        "launch_count": 25,
+        "grid": [
+          128,
+          1,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "kernel_name": "main_kernel",
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_reduce_R06"
+      },
+      "static_resources": {
+        "vgpr": null,
+        "sgpr": null,
+        "lds_bytes": null,
+        "spill_bytes": null,
+        "v_mmac_static_count": 0,
+        "note": "Static register count does not prove active wave occupancy."
+      },
+      "derived": {
+        "min_necessary_bytes": 2098176,
+        "effective_bandwidth_gbps": 367.97193967029114,
+        "effective_bandwidth_note": "min_necessary_bytes / hipprof_kernel_us; effective bandwidth only, not measured DRAM traffic."
+      },
+      "dynamic_counters": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "wait_stall_cycles": null,
+        "field_status": {
+          "measured_dram_bytes": "unknown",
+          "measured_occupancy": "unknown",
+          "wait_stall_cycles": "unknown"
+        },
+        "raw_log_path": null,
+        "probe_returncode": null,
+        "probe_note": "PMC probe not run or unavailable"
+      }
+    },
+    {
+      "task_key": "op02_f32_weekly_v2",
+      "parent_label": "reduce_sum_fp32_b256_t128",
+      "pci_bus_id": "0000:86:00.0",
+      "shape_id": "R07",
+      "dims": [
+        4,
+        16384
+      ],
+      "contract": {
+        "dtype": "float32",
+        "numeric_profile": "F32-v1",
+        "reference_expr": "torch.sum(x, dim=-1, keepdim=True)",
+        "source_sha256": "7403f8e6a239cca374e96ab737044857232c027032f1e662b19ef0eb64dbe4f7"
+      },
+      "correctness": {
+        "passed": true,
+        "max_abs_err": 6.866455078125e-05,
+        "atol": 0.001
+      },
+      "aa_control": {
+        "aa_d": 0.009259679052486147,
+        "gate_g": 0.03
+      },
+      "timing": {
+        "parent_wall": {
+          "samples_us": [
+            9.187999999999999,
+            9.5528,
+            9.15542,
+            9.51698,
+            9.174199999999999
+          ],
+          "median_us": 9.187999999999999,
+          "p90_us": 9.5528,
+          "allocation_included": true
+        },
+        "pytorch_wall": {
+          "samples_us": [
+            10.718160000000001,
+            10.564580000000001,
+            10.572180000000001,
+            10.51258,
+            10.63078
+          ],
+          "median_us": 10.572180000000001,
+          "p90_us": 10.718160000000001,
+          "allocation_included": true
+        },
+        "pytorch_over_parent_ratio": 1.1506508489333918,
+        "boundary_note": "Uninstrumented full-call wall with normal output allocation; hipprof kernel time is recorded separately."
+      },
+      "hipprof": {
+        "kernel_us": 4.691,
+        "launch_count": 25,
+        "grid": [
+          4,
+          1,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "kernel_name": "main_kernel",
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_reduce_R07"
+      },
+      "static_resources": {
+        "vgpr": null,
+        "sgpr": null,
+        "lds_bytes": null,
+        "spill_bytes": null,
+        "v_mmac_static_count": 0,
+        "note": "Static register count does not prove active wave occupancy."
+      },
+      "derived": {
+        "min_necessary_bytes": 262160,
+        "effective_bandwidth_gbps": 55.88573864847581,
+        "effective_bandwidth_note": "min_necessary_bytes / hipprof_kernel_us; effective bandwidth only, not measured DRAM traffic."
+      },
+      "dynamic_counters": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "wait_stall_cycles": null,
+        "field_status": {
+          "measured_dram_bytes": "unknown",
+          "measured_occupancy": "unknown",
+          "wait_stall_cycles": "unknown"
+        },
+        "raw_log_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_reduce_R07_pmc/hipprof.log",
+        "probe_returncode": 0,
+        "probe_note": "Loading tilelang libs from dev root: /srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/build",
+        "pmc_raw_fields": {
+          "kernel_name": "main_kernel",
+          "kernel dispatch index": "25",
+          "gpu id": "4",
+          "dispatch queue id": "0",
+          "dispatch queue index": "28",
+          "process id": "3152885",
+          "thread id": "3152885",
+          "grid size": "512",
+          "work group size": "128",
+          "shared memory size": "512",
+          "scratch size": "0",
+          "vgpr count": "24",
+          "sgpr count": "16",
+          "fbarrier count": "0",
+          "signal handle": "0x0",
+          "kernel time": "0.000007(s)",
+          "processed ALU instructions": "0.0480080530(%)",
+          "performance": "7.936000(Gflops)",
+          "shared memory operation": "64",
+          "shared memory bank conflict": "0.0000000000(%)",
+          "L1 cache unit is active": "1.6081729839(%)",
+          "L1 cache unit is stalled": "0.0493631190(%)",
+          "L2 cache write unit is stalled": "0.0000000000(%)",
+          "L2 cache hit rate": "2.569543(%)"
+        },
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_reduce_R07_pmc/trace.txt"
+      }
+    },
+    {
+      "task_key": "matmul_mmac_fp16",
+      "parent_label": "mmac64_t64x64x32_th128",
+      "pci_bus_id": "0000:86:00.0",
+      "shape_id": "M1024",
+      "dims": [
+        1024,
+        1024,
+        1024
+      ],
+      "contract": {
+        "dtype": "float16_in_fp32_acc_fp16_out",
+        "numeric_profile": "MMAC-F16-ACC32",
+        "reference_expr": "correctness=(a.float()@b.float()).half(); timing=torch.mm(a,b)",
+        "source_sha256": "5b05860bee5dfbc85a225b6cc5d923f1376c810adcf2e3a0686ed8f70a568213"
+      },
+      "correctness": {
+        "passed": true,
+        "max_abs_err": 0.00048828125,
+        "atol": 0.005
+      },
+      "aa_control": {
+        "aa_d": 0.0006520442032378337,
+        "gate_g": 0.03
+      },
+      "timing": {
+        "parent_wall": {
+          "samples_us": [
+            44.89624,
+            44.86324,
+            44.69684,
+            45.00422,
+            44.73384
+          ],
+          "median_us": 44.86324,
+          "p90_us": 45.00422,
+          "allocation_included": true
+        },
+        "pytorch_wall": {
+          "samples_us": [
+            16.68524,
+            16.27766,
+            16.467840000000002,
+            16.35406,
+            16.47784
+          ],
+          "median_us": 16.467840000000002,
+          "p90_us": 16.68524,
+          "allocation_included": true
+        },
+        "pytorch_over_parent_ratio": 0.36706755909738137,
+        "boundary_note": "Uninstrumented full-call wall with normal output allocation; hipprof kernel time is recorded separately."
+      },
+      "hipprof": {
+        "kernel_us": 47.462,
+        "launch_count": 25,
+        "grid": [
+          16,
+          16,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "kernel_name": "gemm_kernel",
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_mmac64_1024"
+      },
+      "static_resources": {
+        "vgpr": null,
+        "sgpr": null,
+        "lds_bytes": null,
+        "spill_bytes": null,
+        "v_mmac_static_count": 0,
+        "note": "Static register count does not prove active wave occupancy."
+      },
+      "derived": {
+        "min_necessary_bytes": 6291456,
+        "effective_bandwidth_gbps": 132.55775146432936,
+        "effective_bandwidth_note": "min_necessary_bytes / hipprof_kernel_us; effective bandwidth only, not measured DRAM traffic."
+      },
+      "dynamic_counters": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "wait_stall_cycles": null,
+        "field_status": {
+          "measured_dram_bytes": "unknown",
+          "measured_occupancy": "unknown",
+          "wait_stall_cycles": "unknown"
+        },
+        "raw_log_path": null,
+        "probe_returncode": null,
+        "probe_note": "PMC probe not run or unavailable"
+      }
+    },
+    {
+      "task_key": "matmul_mmac_fp16",
+      "parent_label": "mmac128_t128x128x32_th256_swz",
+      "pci_bus_id": "0000:86:00.0",
+      "shape_id": "M1024",
+      "dims": [
+        1024,
+        1024,
+        1024
+      ],
+      "contract": {
+        "dtype": "float16_in_fp32_acc_fp16_out",
+        "numeric_profile": "MMAC-F16-ACC32",
+        "reference_expr": "correctness=(a.float()@b.float()).half(); timing=torch.mm(a,b)",
+        "source_sha256": "5b05860bee5dfbc85a225b6cc5d923f1376c810adcf2e3a0686ed8f70a568213"
+      },
+      "correctness": {
+        "passed": true,
+        "max_abs_err": 0.0009765625,
+        "atol": 0.005
+      },
+      "aa_control": {
+        "aa_d": 0.0002113722166878773,
+        "gate_g": 0.03
+      },
+      "timing": {
+        "parent_wall": {
+          "samples_us": [
+            51.0805,
+            51.359480000000005,
+            51.07852,
+            51.2883,
+            51.1621
+          ],
+          "median_us": 51.1621,
+          "p90_us": 51.359480000000005,
+          "allocation_included": true
+        },
+        "pytorch_wall": {
+          "samples_us": [
+            16.41764,
+            16.25026,
+            16.53806,
+            16.292260000000002,
+            16.55026
+          ],
+          "median_us": 16.41764,
+          "p90_us": 16.55026,
+          "allocation_included": true
+        },
+        "pytorch_over_parent_ratio": 0.3208945684403103,
+        "boundary_note": "Uninstrumented full-call wall with normal output allocation; hipprof kernel time is recorded separately."
+      },
+      "hipprof": {
+        "kernel_us": 55.123,
+        "launch_count": 25,
+        "grid": [
+          8,
+          8,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "kernel_name": "gemm_kernel",
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_mmac128_1024"
+      },
+      "static_resources": {
+        "vgpr": null,
+        "sgpr": null,
+        "lds_bytes": null,
+        "spill_bytes": null,
+        "v_mmac_static_count": 0,
+        "note": "Static register count does not prove active wave occupancy."
+      },
+      "derived": {
+        "min_necessary_bytes": 6291456,
+        "effective_bandwidth_gbps": 114.13486203581084,
+        "effective_bandwidth_note": "min_necessary_bytes / hipprof_kernel_us; effective bandwidth only, not measured DRAM traffic."
+      },
+      "dynamic_counters": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "wait_stall_cycles": null,
+        "field_status": {
+          "measured_dram_bytes": "unknown",
+          "measured_occupancy": "unknown",
+          "wait_stall_cycles": "unknown"
+        },
+        "raw_log_path": null,
+        "probe_returncode": null,
+        "probe_note": "PMC probe not run or unavailable"
+      }
+    },
+    {
+      "task_key": "matmul_mmac_fp16",
+      "parent_label": "mmac64_t64x64x32_th128",
+      "pci_bus_id": "0000:86:00.0",
+      "shape_id": "M2048",
+      "dims": [
+        2048,
+        2048,
+        2048
+      ],
+      "contract": {
+        "dtype": "float16_in_fp32_acc_fp16_out",
+        "numeric_profile": "MMAC-F16-ACC32",
+        "reference_expr": "correctness=(a.float()@b.float()).half(); timing=torch.mm(a,b)",
+        "source_sha256": "5b05860bee5dfbc85a225b6cc5d923f1376c810adcf2e3a0686ed8f70a568213"
+      },
+      "correctness": {
+        "passed": true,
+        "max_abs_err": 0.0009765625,
+        "atol": 0.005
+      },
+      "aa_control": {
+        "aa_d": 0.000496696698080834,
+        "gate_g": 0.03
+      },
+      "timing": {
+        "parent_wall": {
+          "samples_us": [
+            234.95676,
+            235.02736000000002,
+            234.32638,
+            235.17234,
+            234.63036
+          ],
+          "median_us": 234.95676,
+          "p90_us": 235.17234,
+          "allocation_included": true
+        },
+        "pytorch_wall": {
+          "samples_us": [
+            58.34536,
+            57.96336,
+            58.32634,
+            57.91196,
+            58.29996
+          ],
+          "median_us": 58.29996,
+          "p90_us": 58.34536,
+          "allocation_included": true
+        },
+        "pytorch_over_parent_ratio": 0.2481305921991774,
+        "boundary_note": "Uninstrumented full-call wall with normal output allocation; hipprof kernel time is recorded separately."
+      },
+      "hipprof": {
+        "kernel_us": 238.092,
+        "launch_count": 25,
+        "grid": [
+          32,
+          32,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "kernel_name": "gemm_kernel",
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_mmac64_2048"
+      },
+      "static_resources": {
+        "vgpr": null,
+        "sgpr": null,
+        "lds_bytes": null,
+        "spill_bytes": null,
+        "v_mmac_static_count": 0,
+        "note": "Static register count does not prove active wave occupancy."
+      },
+      "derived": {
+        "min_necessary_bytes": 25165824,
+        "effective_bandwidth_gbps": 105.69789829141676,
+        "effective_bandwidth_note": "min_necessary_bytes / hipprof_kernel_us; effective bandwidth only, not measured DRAM traffic."
+      },
+      "dynamic_counters": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "wait_stall_cycles": null,
+        "field_status": {
+          "measured_dram_bytes": "unknown",
+          "measured_occupancy": "unknown",
+          "wait_stall_cycles": "unknown"
+        },
+        "raw_log_path": null,
+        "probe_returncode": null,
+        "probe_note": "PMC probe not run or unavailable"
+      }
+    },
+    {
+      "task_key": "matmul_mmac_fp16",
+      "parent_label": "mmac128_t128x128x32_th256_swz",
+      "pci_bus_id": "0000:86:00.0",
+      "shape_id": "M2048",
+      "dims": [
+        2048,
+        2048,
+        2048
+      ],
+      "contract": {
+        "dtype": "float16_in_fp32_acc_fp16_out",
+        "numeric_profile": "MMAC-F16-ACC32",
+        "reference_expr": "correctness=(a.float()@b.float()).half(); timing=torch.mm(a,b)",
+        "source_sha256": "5b05860bee5dfbc85a225b6cc5d923f1376c810adcf2e3a0686ed8f70a568213"
+      },
+      "correctness": {
+        "passed": true,
+        "max_abs_err": 0.0009765625,
+        "atol": 0.005
+      },
+      "aa_control": {
+        "aa_d": 0.000809677997623659,
+        "gate_g": 0.03
+      },
+      "timing": {
+        "parent_wall": {
+          "samples_us": [
+            183.97784,
+            183.82466,
+            183.82006,
+            183.62326000000002,
+            183.76784
+          ],
+          "median_us": 183.82006,
+          "p90_us": 183.97784,
+          "allocation_included": true
+        },
+        "pytorch_wall": {
+          "samples_us": [
+            58.33214,
+            57.96374,
+            58.296139999999994,
+            57.98914,
+            58.444340000000004
+          ],
+          "median_us": 58.296139999999994,
+          "p90_us": 58.444340000000004,
+          "allocation_included": true
+        },
+        "pytorch_over_parent_ratio": 0.31713698711664,
+        "boundary_note": "Uninstrumented full-call wall with normal output allocation; hipprof kernel time is recorded separately."
+      },
+      "hipprof": {
+        "kernel_us": 189.471,
+        "launch_count": 25,
+        "grid": [
+          16,
+          16,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "kernel_name": "gemm_kernel",
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_mmac128_2048"
+      },
+      "static_resources": {
+        "vgpr": null,
+        "sgpr": null,
+        "lds_bytes": null,
+        "spill_bytes": null,
+        "v_mmac_static_count": 0,
+        "note": "Static register count does not prove active wave occupancy."
+      },
+      "derived": {
+        "min_necessary_bytes": 25165824,
+        "effective_bandwidth_gbps": 132.82150830470098,
+        "effective_bandwidth_note": "min_necessary_bytes / hipprof_kernel_us; effective bandwidth only, not measured DRAM traffic."
+      },
+      "dynamic_counters": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "wait_stall_cycles": null,
+        "field_status": {
+          "measured_dram_bytes": "unknown",
+          "measured_occupancy": "unknown",
+          "wait_stall_cycles": "unknown"
+        },
+        "raw_log_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_mmac128_2048_pmc/hipprof.log",
+        "probe_returncode": 0,
+        "probe_note": "Loading tilelang libs from dev root: /srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/build",
+        "pmc_raw_fields": {
+          "kernel_name": "gemm_kernel",
+          "kernel dispatch index": "26",
+          "gpu id": "4",
+          "dispatch queue id": "0",
+          "dispatch queue index": "31",
+          "process id": "3155548",
+          "thread id": "3155548",
+          "grid size": "65536",
+          "work group size": "256",
+          "shared memory size": "16384",
+          "scratch size": "0",
+          "vgpr count": "136",
+          "sgpr count": "32",
+          "fbarrier count": "0",
+          "signal handle": "0x0",
+          "kernel time": "0.000181(s)",
+          "processed ALU instructions": "23.4868530796(%)",
+          "performance": "2444.389864(Gflops)",
+          "shared memory operation": "2621440",
+          "shared memory bank conflict": "8.5741666857(%)",
+          "L1 cache unit is active": "52.8890435243(%)",
+          "L1 cache unit is stalled": "14.5190147087(%)",
+          "L2 cache write unit is stalled": "0.1897055312(%)",
+          "L2 cache hit rate": "90.738203(%)"
+        },
+        "raw_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-hardware-baseline/parent_baselines/hipprof_mmac128_2048_pmc/trace.txt"
+      }
+    }
+  ]
+}
