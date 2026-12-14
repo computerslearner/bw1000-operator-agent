@@ -211,7 +211,9 @@ def model_lineage(state):
      if receipt.get("usage",{}).get("source_channel")!=validate(choice["message"]["content"],config):raise ValueError("bounded source channel receipt changed")
     body,transport_receipt=source_text(choice['message']['content'],config.get('generation_transport'))
     if config.get('generation_transport') and receipt.get('usage',{}).get('source_transport')!=transport_receipt:raise ValueError('source transport normalization receipt mismatch')
-    bundle=source_bundle(body)
+    # A corrected child can descend from a model source rejected by ABI preflight.
+    # Reconstruct the parent's exact bytes while checking the current delivery in full.
+    bundle=source_bundle(body, archived_parent=current!=state["candidate"])
    files={x['path']:x['content'].encode() for x in bundle['files']}
    if files!=candidate.files or files!={x['path']:x['content'].encode() for x in normalized['files']}:continue
    proof={'candidate':current,'parent':candidate.manifest.get('parent_id'),'kind':attempt.get('kind','source'),'request':ref(folder/'request.json'),'response':ref(folder/'response.json'),'receipt':ref(folder/'request-state.json'),'response_id':raw['id'],'source_hashes':candidate.manifest['files'],'no_complete_kernel_example':True};break

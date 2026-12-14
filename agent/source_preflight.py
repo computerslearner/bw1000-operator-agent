@@ -66,7 +66,7 @@ def check_returned_kernel(build):
                          "Use explicit positional parameters or unpack the last item of *args.")
 
 
-def validate_sources(files, entry, shape_arity=None):
+def validate_sources(files, entry, shape_arity=None, *, archived_parent=False):
     validate_entry(entry, files)
     trees={}
     dispatch_audits=[]
@@ -106,8 +106,9 @@ def validate_sources(files, entry, shape_arity=None):
                 return find_build(str(module))
         raise ValueError("entry must define or relatively import build")
     build=find_build(entry)
-    check_returned_kernel(build)
-    for tree in trees.values():
+    if not archived_parent:
+        check_returned_kernel(build)
+    for tree in (() if archived_parent else trees.values()):
         aliases = {a.asname for n in tree.body if isinstance(n, ast.Import)
                    for a in n.names if a.name == "tilelang.language" and a.asname}
         for call in ast.walk(tree):

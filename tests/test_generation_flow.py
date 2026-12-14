@@ -12,6 +12,16 @@ from runner.process import save
 
 
 class GenerationFlowTests(unittest.TestCase):
+    def test_archived_parent_reconstruction_does_not_grant_delivery(self):
+        from agent.generation_contract import source_bundle
+        src = ("def build(n, block, threads):\n"
+               "    def kernel(*inputs, output):\n        return None\n    return kernel\n")
+        with self.assertRaisesRegex(ValueError, "keyword-only"):
+            source_bundle(src)
+        self.assertEqual(source_bundle(src, archived_parent=True)["files"][0]["content"], src)
+        with self.assertRaises(ValueError):
+            source_bundle("import os\n"+src, archived_parent=True)
+
     def test_tilelang_cast_order(self):
         from agent.source_preflight import validate_sources
         def check(expr):
