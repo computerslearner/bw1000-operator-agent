@@ -1,0 +1,220 @@
+"""Isolated per-shape ReduceSum search from a quality-checked v2 model baseline."""
+import argparse
+import json
+import time
+from pathlib import Path
+
+from agent.source_scoring import bound, pair, receipt, stage
+from optimization.candidates import CandidateStore
+from optimization.device_worker import compile_package
+from optimization.isolation import IMAGE
+from optimization.jobs import device_slot
+from optimization.reduce_variants import TALL, materialize
+from optimization.shape_gates import assess_windows, update
+from runner.contract import ROOT
+from runner.device import verify_assigned_device
+from runner.process import save
+from runner.reduce_quality import validate_quality, verify_package
+
+
+def read(path):
+    return json.loads(Path(path).read_bytes())
+
+
+def profile_index(baseline):
+    profiles = {}
+    dims = {r["shape_id"]: r["shape"] for r in baseline["timing"]["shapes"]}
+    for path in sorted((ROOT / "reports/profiles").glob("*/feedback.json")):
+        f = read(path)
+        if f["source_candidate_id"] != baseline["source_candidate_id"]:
+            continue
+        k = f["shape_id"]
+        if (f["device"] != baseline["device"] or f["shape"] != dims[k]
+                or any(f[key] != baseline[key] for key in ("source_hash", "task_hash", "environment_id"))):
+            raise ValueError("incompatible profile")
+        profiles[k] = receipt(path)
+    if set(profiles) != set(dims) or len(dims) != 10:
+        raise ValueError("expected ten baseline profiles")
+    return profiles
+
+
+def check_baseline(record):
+    base = read(bound(record["timed"]))
+    pkg = read(bound(record["package"]))
+    quality = record["quality"]
+    main = read(bound(record["check"]))
+    supplemental = read(bound({"path": quality["report"], "sha256": quality["sha256"]}))
+    bound(record["shape_spec"])
+    generation = read(bound(record["generation"]))
+    validation = read(bound(record["validation"]))
+    delivery = read(bound(record["delivery"]))
+    if (generation["origin"] != "model" or generation["status"] != "provisional_pass"
+            or generation["delivery_receipt"] != record["delivery"]
+            or generation["independent_validation"] != record["validation"]
+            or generation["candidate"] != validation["candidate"]
+            or generation["candidate"] != delivery["candidate"]
+            or not delivery["independent_generated_deliverable"]
+            or not validation["passed"] or validation["pci"] != record["pci"]
+            or list(validation["source_hashes"].values()) != [record["source_sha256"]]):
+        raise ValueError("incompatible generation or source receipt")
+    if (not validate_quality(supplemental, record["package"]["sha256"], record["pci"], pkg["cases"])
+            or not quality["passed"] or quality["image"] != IMAGE or quality["candidate"] != record["candidate"]
+            or base["device"]["pci_bus_id"] != record["pci"]):
+        raise ValueError("invalid quality receipt")
+    for r in (main, base):
+        if (r["source_candidate_id"] != record["candidate"] or r["source_hash"] != record["source_sha256"]
+                or r["device_packages"][record["candidate"]] != record["package"]["sha256"]
+                or r["status"] != "provisional_pass" or r["inputs"] != base["inputs"]
+                or len(r["correctness"]["cases"]) != 26 or r["scoring_image"] != IMAGE
+                or r["device"] != base["device"] or r["task_key"] != "reduce_sum_v1"):
+            raise ValueError("invalid main evaluation")
+    return base, pkg
+
+
+def collect_profiles(start, work):
+    """Gather one real profile per baseline shape in an admitted process."""
+    m = read(start)
+    base, _ = check_baseline(m)
+    if verify_assigned_device()["pci_bus_id"] != m["pci"]:
+        raise ValueError("profile PCI changed")
+    state = {"started": time.time(), "spec": {"baseline": m["timed"],
+             "limits": {"wall": 1200}, "cpu_affinity": [16]}}
+    for row in base["timing"]["shapes"]:
+        key = row["shape_id"]
+        with device_slot(wait_seconds=60) as slot:
+            path, _ = stage(state, work, key, "runner.profile",
+                            ["--baseline-report", str(bound(m["timed"])), "--shape-id", key,
+                             "--implementation", "candidate"], [m["candidate"]], slot)
+        facts = read(path.parent / "feedback.json")
+        if facts["shape_id"] != key or facts["source_candidate_id"] != m["candidate"]:
+            raise ValueError("profile does not cover the requested candidate and shape")
+    save(work / "index.json", profile_index(base))
+
+
+def validate_graph(source, child, choices):
+    keys = {f"{TALL[s][0]}x{TALL[s][1]}": s for s in choices}
+    if set(source) != set(child) or {k for k in source if source[k] != child[k]} != set(keys):
+        raise ValueError("unexpected changed device graphs")
+    result = {}
+    for key, shape in keys.items():
+        rows, lanes = choices[shape]
+        call, = child[key]["graph"]["calls"]
+        if call["grid"] != [TALL[shape][0] // rows, 1, 1] or call["block"] != [rows*lanes, 1, 1]:
+            raise ValueError("unexpected row launch")
+        result[shape] = call
+    return result
+
+
+def compare(state, work, base, child, targets, slot):
+    runs = []
+    for name in ("control-1", "control-2", "screen", "confirm-1", "confirm-2"):
+        right = base if name.startswith("control") else child
+        ref, summary = pair(state, work, name, base, right, slot)
+        report = read(bound(ref))
+        baseline = read(bound(state["spec"]["baseline"]))
+        if (report["cpu_affinity"] != [16] or report["scoring_image"] != IMAGE
+                or any(report[k] != baseline[k] for k in ("device", "inputs", "task_hash", "timing_protocol_id"))
+                or [r["source_candidate_id"] for r in report["input_reports"]] != [base, right]):
+            raise ValueError("pair provenance mismatch")
+        runs.append({"label": name, "report": ref, "summary": summary})
+    result = assess_windows(runs, targets)
+    save(work / "windows.json", {"base": base, "child": child, "runs": runs, "decision": result})
+    return result
+
+
+def evaluate(state, work, original, choices, slot):
+    work.mkdir(parents=True, exist_ok=True)
+    baseline = read(bound(state["spec"]["baseline"]))
+    store = CandidateStore()
+    candidate = materialize(store, store.load(baseline["source_candidate_id"]), baseline["shape_spec"], choices)
+    cid = candidate.id
+    pkg = compile_package(work / "compile", candidate, baseline, 240, slot)
+    changes = validate_graph(original["cases"], read(pkg)["cases"], choices)
+    save(work / "changes.json", {"candidate": cid, "choices": choices, "launches": changes, "package": receipt(pkg)})
+    args = ["--task", "reduce_sum_v1", "--scope", "all", "--candidate-id", cid]
+    for key, value in baseline["plan"].items():
+        args.extend(["--"+key, str(value)])
+    quality = verify_package(work / "supplement", pkg, baseline["device"]["pci_bus_id"], slot)
+    for label in ("check", "timed"):
+        path, data = stage(state, work, label, "runner.evaluate",
+                           args + (["--check-only"] if label == "check" else []), [cid], slot)
+        if (data["device_packages"][cid] != quality["package"] or data["source_candidate_id"] != cid
+                or data["inputs"] != baseline["inputs"] or data["device"] != baseline["device"]
+                or data["scoring_image"] != IMAGE or data["task_hash"] != baseline["task_hash"]):
+            raise ValueError("candidate evaluation mismatch")
+        if data["status"] != "provisional_pass" or not quality["passed"] or len(data["correctness"]["cases"]) != 26:
+            return None
+    state["candidates"][cid] = {"evaluation": receipt(path)}
+    return cid
+
+
+def search(start, out, grid, *, model_order=False):
+    m = read(start)
+    base, package = check_baseline(m)
+    if verify_assigned_device()["pci_bus_id"] != m["pci"]:
+        raise ValueError("baseline PCI changed")
+    g0 = m["candidate"]
+    profiles = profile_index(base)
+    out.mkdir(parents=True, exist_ok=True)
+    pool = {"g0": g0, "best": {k: g0 for k in profiles}}
+    state = {"started": time.time(), "spec": {"baseline": m["timed"], "cpu_affinity": [16],
+             "limits": {"wall": 5400}}, "candidates": {g0: {"evaluation": m["timed"]}}}
+    config = ROOT / "configs/source_optimization.json"
+    plan = {"baseline": receipt(start), "profiles": profiles, "grid": [list(x) for x in grid],
+            "image": IMAGE, "targets": sorted(TALL), "model_order": model_order,
+            "config": receipt(config), "model_limit": len(grid)-1 if model_order else 0}
+    if (out / "plan.json").exists():
+        if (read(out / "plan.json") != plan or any(out.glob("rows-*")) or (out / "result.json").exists()):
+            raise ValueError("changed plan or device work already started")
+        state["started"] = (out / "plan.json").stat().st_mtime
+    else:
+        save(out / "plan.json", plan)
+    facts = {}
+    for r in base["timing"]["shapes"]:
+        k = r["shape_id"]
+        if k in TALL:
+            profile = read(bound(profiles[k]))
+            facts[k] = {"shape": TALL[k], "device": profile["device"]["name"],
+                        "wall_us": r["candidate"]["wall_group_mean_us"]["median_us"],
+                        "evidence": profiles[k]["sha256"],
+                        "observations": {o["name"]: o["value"] for o in profile["observations"]}}
+    history, remaining = [], list(grid)
+    deadline = time.monotonic() + 5400 - (time.time() - state["started"])
+    while remaining:
+        rows, lanes = remaining[0]
+        if model_order and len(remaining) > 1:
+            from agent.reduce_planner import order_one
+            rows, lanes = order_one(out / f"turn-{len(history)+1}", read(config), remaining, facts,
+                                    history, {k: pool["best"][k] for k in TALL}, deadline)
+        remaining.remove((rows, lanes))
+        event = {"rows": rows, "lanes": lanes}
+        history.append(event)
+        w = out / f"rows-{rows}-lanes-{lanes}"
+        with device_slot(wait_seconds=60) as slot:
+            cid = evaluate(state, w, package, dict.fromkeys(TALL, (rows, lanes)), slot)
+            if cid is None:
+                event["status"] = "quality_failed"
+                print("quality rejection", rows, lanes, flush=True)
+                continue
+            result = compare(state, w / "g0", g0, cid, TALL, slot)
+            current = {pool["best"][s] for s in TALL if result["shapes"][s]["status"] == "gain"} - {g0}
+            others = {v: compare(state, w / v, v, cid, TALL, slot) for v in sorted(current)}
+            pool = update(pool, cid, result, others)
+            event.update(candidate=cid, measured=result, versus_current=others)
+            save(w / "pool.json", pool)
+            print(rows, lanes, cid[:12], result["shapes"], flush=True)
+    save(out / "result.json", {"pool": pool, "state": state, "history": history, "formal_performance_eligible": False})
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("start", type=Path)
+    cli.add_argument("out", type=Path)
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--model-order", action="store_true")
+    mode.add_argument("--profiles-only", action="store_true")
+    args = cli.parse_args()
+    if args.profiles_only:
+        collect_profiles(args.start.resolve(), args.out.resolve())
+    else:
+        search(args.start.resolve(), args.out.resolve(), [(2, 128), (2, 64), (4, 64)], model_order=args.model_order)
