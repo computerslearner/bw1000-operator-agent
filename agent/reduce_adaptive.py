@@ -12,6 +12,7 @@ from agent.reduce_search import check_baseline, compare, evaluate, read, validat
 from agent.source_scoring import bound, receipt, stage
 from optimization.jobs import device_slot
 from optimization.reduce_variants import ADAPTIVE, WIDE
+from optimization.reduce_program import PROGRAMS
 from runner.contract import ROOT
 from runner.device import verify_assigned_device
 from runner.process import save
@@ -22,6 +23,49 @@ pack4 约束连续读取，unroll 展开列循环，wave64 每行用一个 wave 
 行分组已无收益。每行原为两 wave、每轮1024列、FP32 累加。长行对归约次序敏感。
 只选 available 的组合编号，返回 choice、evidence（形状编号）、reason（一句可证伪预测）。"""
 LIMIT = 3
+PROGRAM_SYSTEM = """在 BW1000_H (80 CU, Wave64) 上逐形状选择下次 ReduceSum 试验。
+目标是最小化完整调用 wall_us。kernel_us 单独采集。speedup>1 表示比父版快。
+每行一块，FP16 读，FP32 累加，连续两组独立加载。v 是每线程每组元素数，t 是块线程数。
+ordered 顺序累加两组，dual 用奇偶独立部分和，tree 先两两相加。wave 内 shuffle，跨 wave 通过 LDS 合并。
+prefetch 保留父版 128 线程、1024 列分片及归约顺序，提前加载下一片。
+L04 历史 pack4 超差，归约顺序敏感。l2_hit_pct 是父核 PMC 中位数。
+probe_scalar_over_vector 是同卡读控制组的时间比，不能推断实际带宽饱和或直接作为收益。
+根据历史验证或反驳 hypothesis。只返回 available 组合名 choice、形状 evidence 和一句可证伪预测 reason。"""
+
+
+def program_menu(history, selected, diagnostics):
+    """Expose three distinct arithmetic choices per shape, rotate mapping after feedback."""
+    choices = {}
+    for key in TARGETS:
+        if key in selected:
+            continue
+        tried = [e for e in history if key in e["mapping"]]
+        focus = diagnostics[key]["focus"]
+        widths = (8,2) if focus == "try_vector_load" else (2,8)
+        blocks = (64,128,256) if focus == "try_wave" else (128,64,256)
+        used = {e["mapping"][key] for e in tried}
+        rejected = {PROGRAMS[e["mapping"][key]][0] for e in tried
+                    if e["feedback"][key]["status"] == "quality_failed"}
+        choices[key] = []
+        if rejected and "prefetch" not in used:
+            choices[key].append("prefetch")
+        for offset,order in enumerate(("ordered","dual","tree")):
+            if order in rejected:
+                continue
+            # Prefer a new load width after a flat window, then change the wave count.
+            visit = [(w,t) for t in blocks for w in widths]
+            shift = (len(tried) + (0,2,1)[offset]) % len(visit)
+            for w,t in visit[shift:] + visit[:shift]:
+                name = f"{order}_v{w}_t{t}"
+                if name not in used:
+                    choices[key].append(name)
+                    break
+        if not choices[key]:
+            del choices[key]
+    if not choices:
+        return {}
+    return {"|".join(f"{k}={v}" for k,v in zip(choices,values)):dict(zip(choices, values))
+            for values in product(*choices.values())}
 
 
 def menu(history, selected):
@@ -70,9 +114,22 @@ def failed_targets(work, mapping):
     check = read(bound({"path":main["report"], "sha256":main["report_sha256"]}))
     quality = read(work / "supplement/quality.json")
     data = read(bound({"path":quality["report"], "sha256":quality["sha256"]}))
+    return rejected_shapes(check, data, mapping)
+
+
+def rejected_shapes(check, data, mapping):
+    cases = check["correctness"]["cases"]
     failures = {c["shape"] for c in data["checks"] if not c["passed"]}
     names = {"%dx%d" % WIDE[k]: k for k in mapping}
-    if (check["status"] != "provisional_pass" or len(check["correctness"]["cases"]) != 26
+    for case in cases:
+        if case["status"] == "provisional_pass":
+            continue
+        if (case["status"] != "numeric_fail" or case["shape_id"] not in mapping
+                or (case["M"],case["N"]) != WIDE[case["shape_id"]]):
+            raise ValueError("unattributed primary failure")
+        failures.add("%dx%d" % (case["M"],case["N"]))
+    expected = "numeric_fail" if any(c["status"] == "numeric_fail" for c in cases) else "provisional_pass"
+    if (check["status"] != expected or len(cases) != 26
             or len(data["checks"]) != 170 or not failures or not failures <= names.keys()):
         raise ValueError("invalid or out-of-scope failure")
     return {names[k] for k in failures}
@@ -137,7 +194,28 @@ class Duplicate(Exception):
     pass
 
 
-def run(root, out):
+def prior_failure(folder, start, prior):
+    changes = read(folder / "changes.json")
+    model = read(folder / "proposal.json")["mapping"]
+    check = read(folder / "check.stage.json")["result"]
+    report = read(bound({"path":check["report"],"sha256":check["report_sha256"]}))
+    quality = read(folder / "supplement/quality.json")
+    source = read(folder.parent / "plan.json")
+    if (read(bound(source["start"])) != start or source["parent"] != prior["candidate"]
+            or changes["wide"] != {**prior["wide"],**model} or changes["choices"] != prior["branches"]
+            or quality["candidate"] != report["source_candidate_id"] or changes["candidate"] != quality["candidate"]
+            or quality["package"] != changes["package"]["sha256"] or quality["pci"] != start["pci"]
+            or report["device_packages"][quality["candidate"]] != quality["package"]
+            or report["inputs"] != read(bound(start["timed"]))["inputs"]
+            or not set(model.values()) <= PROGRAMS.keys() or failed_targets(folder,model) != set(model)):
+        raise ValueError("incompatible rejection history")
+    bound(changes["package"])
+    return {"mapping":model, "status":"rejected", "source":"history",
+            "feedback":{k:{"status":"quality_failed"} for k in model},
+            "evidence":[receipt(folder / name) for name in ("changes.json","check.stage.json","supplement/quality.json")]}
+
+
+def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, failed=None):
     start = read(root / "start/baseline.json")
     base, original = check_baseline(start)
     prior = read(root / "transfer/result.json")
@@ -147,7 +225,7 @@ def run(root, out):
     pkg = read(bound(changes["package"]))
     report = read(bound(state["candidates"][parent]["evaluation"]))
     hardware = read(ROOT / "hardware/hardware.json")["hip_properties"]
-    if (verify_assigned_device() != base["device"] or hardware["pci_bus_id"] != start["pci"]
+    if ((not propose_only and verify_assigned_device() != base["device"]) or hardware["pci_bus_id"] != start["pci"]
             or changes["candidate"] != parent or changes["choices"] != prior["branches"]
             or changes["wide"] != prior["wide"] or state["spec"]["baseline"] != start["timed"]
             or report["device_packages"][parent] != changes["package"]["sha256"]
@@ -174,23 +252,54 @@ def run(root, out):
             "holdout":[[7,129],[67,513],[130,1023],[517,4095],[2051,4096],[1021,8191]],
             "sources":[receipt(ROOT / path) for path in ("agent/reduce_adaptive.py",
                        "agent/reduce_search.py","optimization/reduce_variants.py","agent/reduce_planner.py")]}
-    save(out / "plan.json", plan)
+    if probes:
+        from analysis.reduce_diagnosis import diagnose
+        if hardware["wavefront_size"] != 64 or not hardware["arch"].startswith("gfx936:"):
+            raise ValueError("programs require gfx936 Wave64")
+        diagnosis = diagnose(probes, start, base["scoring_image"], out)
+        plan.update(diagnosis=diagnosis, menu=PROGRAMS, fixed=fixed)
+        plan["sources"].extend(receipt(ROOT / path) for path in
+                               ("analysis/reduce_diagnosis.py","optimization/reduce_program.py",
+                                "optimization/reduce_probe.py","runner/native/reduce_probe.hip"))
     history, selected = [], {}
+    if failed:
+        if not probes:
+            raise ValueError("prior failure requires program mode")
+        history.append(prior_failure(failed, start, prior))
+        plan["previous_failure"] = history[0]
+    save(out / "plan.json", plan)
     seen = {k:[case_for(pkg, k)] for k in TARGETS}
     state["started"] = time.time()
     state["spec"]["limits"]["wall"] = 2700
     deadline = time.monotonic() + 2700
     for turn in range(1, LIMIT+1):
-        options = menu(history, selected)
+        options = (program_menu(history, selected, diagnosis["shapes"]) if probes
+                   else menu(history, selected))
         if not options:
             break
         work = out / str(turn)
         work.mkdir()
         payload = compact(facts, history, options)
-        mapping = (choose(work / "model", config, options, payload, SYSTEM, deadline)
-                   if len(options) > 1 else next(iter(options.values())))
-        event = {"mapping":mapping, "feedback":{}, "source":"model" if len(options)>1 else "controller"}
+        if probes:
+            for k, row in payload["targets"].items():
+                row.update(diagnosis["shapes"][k]["prompt"])
+        use_model = len(options) > 1 and not fixed
+        save(work / "options.json", payload)
+        model_dir = work / "model"
+        if first and turn == 1:
+            if (not use_model or not (first / "decision.json").exists()
+                    or read(first.parent.parent / "plan.json") != read(out / "plan.json")):
+                raise ValueError("cannot replay a proposal for another plan")
+            model_dir = first
+        mapping = (choose(model_dir, config, options, payload, PROGRAM_SYSTEM if probes else SYSTEM, deadline)
+                   if use_model else next(iter(options.values())))
+        event = {"mapping":mapping, "feedback":{}, "source":"model" if use_model else "controller"}
+        if use_model:
+            event["decision"] = receipt(model_dir / "decision.json")
         save(work / "proposal.json", event)
+        if propose_only:
+            print(mapping, flush=True)
+            return
         with device_slot(wait_seconds=60) as slot:
             attempt(state, work, prior, original, pkg, hardware, event, seen, slot)
         event["status"] = "measured" if "candidate" in event else "rejected"
@@ -207,5 +316,12 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root", type=Path)
     cli.add_argument("out", type=Path)
+    cli.add_argument("--probes", type=Path, help="bound wide-row diagnostic folder")
+    cli.add_argument("--fixed", action="store_true", help="use first legal proposal without model calls")
+    cli.add_argument("--propose-only",action="store_true", help="plan from existing evidence without running kernels")
+    cli.add_argument("--first",type=Path, help="reuse a checked first model decision directory")
+    cli.add_argument("--failed",type=Path, help="verified previously rejected program trial")
     args = cli.parse_args()
-    run(args.root.resolve(), args.out.resolve())
+    run(args.root.resolve(), args.out.resolve(), probes=args.probes and args.probes.resolve(), fixed=args.fixed,
+        propose_only=args.propose_only, first=args.first and args.first.resolve(),
+        failed=args.failed and args.failed.resolve())

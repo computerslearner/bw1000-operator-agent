@@ -10,6 +10,7 @@ from optimization.device_worker import compile_package
 from optimization.isolation import IMAGE
 from optimization.jobs import device_slot
 from optimization.reduce_variants import ADAPTIVE, MENU, ROW_GROUPS, TALL, WIDE, materialize
+from optimization.reduce_program import PROGRAMS
 from optimization.shape_gates import assess_windows, update
 from runner.contract import ROOT
 from runner.device import verify_assigned_device
@@ -134,6 +135,8 @@ def validate_graph(source, child, choices, wide=None):
             rows, lanes = ROW_GROUPS[wide[shape]], 128
         elif wide.get(shape) in ADAPTIVE:
             rows, lanes = 1, ADAPTIVE[wide[shape]]
+        elif wide.get(shape) in PROGRAMS:
+            rows, lanes = 1, PROGRAMS[wide[shape]][2]
         else:
             rows, lanes = (1, MENU[wide[shape]][2]) if shape in wide else choices[shape]
         m, _ = WIDE[shape] if shape in wide else TALL[shape]

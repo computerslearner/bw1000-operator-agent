@@ -30,8 +30,8 @@ def confirm(root, *, adaptive=None):
     previous = prior["previous"]
     selected = trial["selected"]
     for key, value in selected.items():
-        if not any(h["status"] == "measured" and h["mapping"][key] == value
-                   and h["shapes"][key]["status"] == "gain" for h in trial["history"]):
+        if not any(h["status"] == "measured" and h["mapping"].get(key) == value
+                   and h["shapes"].get(key, {}).get("status") == "gain" for h in trial["history"]):
             raise ValueError("missing branch evidence")
     with device_slot(wait_seconds=60) as slot:
         cid = evaluate(state, out / "build", original, prior["branches"], slot,

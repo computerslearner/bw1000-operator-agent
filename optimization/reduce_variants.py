@@ -4,6 +4,7 @@ import difflib
 import hashlib
 
 from optimization.candidates import encode_unified_diff
+from optimization.reduce_program import PROGRAMS, emit
 
 AUDITED = "ed02df60c14b2803fd5eabb53b708577edeebcc33ba5d8c9d69b6770e649c0dc"
 TALL = {"M03": (1024, 256), "L03": (4096, 1024)}
@@ -174,6 +175,10 @@ def specialize_inline(source, choices, wide):
         if "_adaptive_" + name in source:
             raise ValueError("adaptive helper name collision")
         helpers += adaptive_kernel(name)
+    for name in sorted(set(wide.values()) & PROGRAMS.keys()):
+        if "_program_" + name in source:
+            raise ValueError("program helper name collision")
+        helpers += emit(name)
     branches = []
     for key, pair in sorted(choices.items()):
         branches.append((TALL[key], f"_group_rows(M, N, {pair[0]}, {pair[1]})"))
@@ -184,6 +189,8 @@ def specialize_inline(source, choices, wide):
             value = f"_wide_group(M, N, {ROW_GROUPS[mechanism]}, 128)"
         elif mechanism in ADAPTIVE and key in ("L02", "L04"):
             value = f"_adaptive_{mechanism}(M, N)"
+        elif mechanism in PROGRAMS and key in ("L02", "L04"):
+            value = f"_program_{mechanism}(M, N)"
         else:
             raise ValueError("unsupported inline specialization")
         branches.append((WIDE[key], value))
