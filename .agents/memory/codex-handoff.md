@@ -1,4 +1,8 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
+## 2026-12-14 ReduceSum 新生成起点
+
+[完整复测](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-新生成起点完整复测)在原 shape-search 的 results/reduce-endpoint 完成。149bef8 新 G0 4e06e6ccdb85、新组合 2ade38c6f859，与 3fb029cf23a2 十项持平，保留旧版。首次终验 M03 波动超限，独立同卡重测三项获益、双达标 1/10。L02/L04 两轮行分组正确但无收益，尚未证明 Agent 增量。作业结束。
+
 ## 2026-12-14 ReduceSum 三分支
 
 [同提案预算对照](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-三分支与模型对照)已在原 shape-search 的 results/launch-study/wide 完成。两组选中 3fb029cf23a2，新增 L01 pack2，保留 M03/L03。G0 获益 3/10，双达标 1/10。作业已结束。6689ec1 增加编译资源及修复旁支判定，独立目录验证。旧计划绑定旧源码，下一次实验另行冻结。
