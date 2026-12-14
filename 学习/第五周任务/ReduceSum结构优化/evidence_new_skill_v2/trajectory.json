@@ -1,0 +1,799 @@
+[
+  {
+    "step": 1,
+    "assistant_content": null,
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-8c370ef87afc6e4e",
+        "type": "function",
+        "function": {
+          "name": "inspect_hardware_and_parent",
+          "arguments": "{}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 1,
+    "tool_name": "inspect_hardware_and_parent",
+    "tool_result_summary": {
+      "keys": [
+        "pci_bus_id",
+        "registered_evidence_ids",
+        "budgets",
+        "hardware",
+        "monday_reduce_baselines",
+        "pmc_reduce_R07",
+        "parent_source",
+        "skill_bundle_sha256",
+        "tilelang_cheatsheet",
+        "skill_guidance"
+      ]
+    }
+  },
+  {
+    "step": 2,
+    "assistant_content": null,
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-ba82245ff4ee17d1",
+        "type": "function",
+        "function": {
+          "name": "submit_structural_candidate",
+          "arguments": "{\"parent_evidence_ids\": [\"monday_environment\", \"monday_hardware_snapshot\", \"monday_parent_baselines\", \"parent_source_reduce_sum_fp32\", \"pmc_reduce_R07\"], \"bottleneck_hypothesis\": \"R07 (4x16384) is parallelism-bound, not bandwidth-bound: parent grid=[4,1,1] activates only 4 of 80 CUs (5%, monday_parent_baselines) with 512 threads total, so the 64-iteration serial column-tile loop runs at 55.9 GB/s effective vs ~1843 GB/s theoretical DRAM (device_clock/mem_clock/bus_width in monday_hardware_snapshot). pmc_reduce_R07 confirms the kernel is not resource limited (VGPR=24, LDS=512B, scratch=0, bank conflict 0%, L1 active 1.6%, L2 hit 2.57%) and ALU utilization is 0.048% — the CU is idle waiting on long-row scalar load latency. Fix: raise active-block count on the long-row geometry by splitting each row into S column segments (4*S blocks ~= 80 CU) and merging the S partials in a second tiny kernel. Short-row geometries (R05 1x4097, R06 128x4097) already have >=1 block per CU or short rows, so they keep the exact parent single-kernel mapping to avoid paying an extra launch + partial allocation.\", \"expected_metric_change\": \"R07: hipprof kernel time drops from 4.691 us toward 1.5-2.5 us as active blocks go 4 -> 64; full-call wall (which includes partial-buffer allocation + 2 launches) targeted to drop >3% (gate_g=0.03, aa_d=0.0093) from the 9.188 us parent median, i.e. below ~8.9 us, and stay below the 10.572 us PyTorch reference. R05 and R06 compile to the identical parent device graph, so their wall medians should stay within the A/A band (aa_d 0.0055 / 0.0158) with zero regression.\", \"falsification\": \"Rejected if (a) R07 full-call wall does not beat the parent median by >= max(3%, 3*aa_d) across the three independent paired windows, or (b) hipprof shows kernel time did not fall (meaning the long row was not latency/parallelism bound but already issue-bound), or (c) R05 or R06 regresses beyond its A/A gate, proving the geometry guard leaked the two-phase path onto short rows, or (d) profiling shows the extra launch + partial allocation on the uninstrumented ~4.5 us wall floor cancels the kernel gain — in that case the multi-block route is recorded as launch/allocation-dominated and the single-kernel register+wave64 route is tested instead.\", \"mechanism_family\": \"hybrid_structural\", \"candidate_source\": \"\\\"\\\"\\\"HCU FP32 row-sum: hybrid structural candidate.\\n\\nLong-row / few-row geometries (rows small, cols long) use a split-K column\\ndecomposition: 4*S blocks read disjoint column segments of one row (phase 1,\\nregister-accumulated over the segment, one T.reduce_sum per block) and S blocks\\nmerge the S partials (phase 2).  Every other geometry keeps the frozen parent\\nsingle-kernel mapping (one block per row, serial column-tile loop) so short-row\\nshapes never pay the extra launch or the partial-buffer allocation.\\n\\nParallel-mapping change: blocks per row 1 -> 4*S (R07 4x16384: grid 4 -> 64 on\\n80 CUs).  Reduction-hierarchy change: single flat 64-iteration serial tile loop\\n-> per-segment register accumulation + block tree reduce + cross-block merge.\\nNo test dimensions are hardcoded; the split count S is derived from n and the\\nrecorded 80 CUs.  threads/block launch defaults are unchanged (128).\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n\\ndef build(m, n, *, block=256, threads=128):\\n    if any(type(value) is not int or value <= 0 for value in (m, n, block, threads)):\\n        raise ValueError(\\\"shape, block and threads must be positive integers\\\")\\n    if threads > 1024:\\n        raise ValueError(\\\"threads exceeds the recorded HCU target limit\\\")\\n\\n    # ---- parallel-mapping decision from generic device/geometry limits ----\\n    # 80 compute units (monday_hardware_snapshot); one block per row leaves\\n    # m/80 of the device busy.  Only split when rows are scarce AND the row is\\n    # long enough that a segment still holds several full column tiles.\\n    num_cu = 80\\n    split_rows = m <= (num_cu // 4)\\n    split_tiles = T.ceildiv(n, block) >= 32\\n    use_split = bool(split_rows and split_tiles)\\n\\n    seg_tiles = 1\\n    if use_split:\\n        seg_tiles = max(1, int(T.ceildiv(n, block * 4)))\\n        n_split = int(T.ceildiv(n, block * seg_tiles))\\n        n_split = max(1, min(n_split, num_cu // max(m, 1)))\\n        seg_tiles = int(T.ceildiv(n, block * n_split))\\n    else:\\n        n_split = 1\\n\\n    @T.prim_func\\n    def main(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\"),\\n             P: T.Tensor((m, n_split), \\\"float32\\\")):\\n        if use_split:\\n            with T.Kernel(m * n_split, threads=threads) as bz:\\n                row = bz // n_split\\n                seg = bz % n_split\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(seg_tiles):\\n                    for lane in T.Parallel(block):\\n                        column = (seg * seg_tiles + tile) * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                if seg == 0:\\n                    Y[row, 0] = 0.0\\n                T.sync_threads()\\n                P[row, seg] = total[0]\\n            with T.Kernel(m, threads=threads) as row:\\n                red = T.alloc_fragment((n_split,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                for lane in T.Parallel(n_split):\\n                    red[lane] = P[row, lane]\\n                T.reduce_sum(red, total, dim=0)\\n                Y[row, 0] = total[0]\\n        else:\\n            with T.Kernel(m, threads=threads) as row:\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(T.ceildiv(n, block)):\\n                    for lane in T.Parallel(block):\\n                        column = tile * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                Y[row, 0] = total[0]\\n\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n    return tilelang.compile(main, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 2,
+    "tool_name": "submit_structural_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C1",
+      "status": "compile_or_correctness_failed",
+      "error_tail": "Loading tilelang libs from dev root: /srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/build\nTraceback (most recent call last):\n  File \"/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/harness_v5/week5_reducesum_runner.py\", line 954, in main\n    res = _run_correctness_gate(args.worker_gate)\n  File \"/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/harness_v5/week5_reducesum_runner.py\", line 232, in _run_correctness_gate\n    _check_one(f\"{shape_id}_rand_s{seed}\", x, fn)\n  File \"/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/harness_v5/week5_reducesum_runner.py\", line 199, in _check_one\n    fn(x, y)\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/jit/kernel.py\", line 203, in __call__\n    return self.torch_function(*args, **kwds)\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/jit/adapter/tvm_ffi.py\", line 274, in func\n    raise ValueError(f\"Kernel expected {expected_inputs} inputs, but {len(inputs)} are provided.\")\nValueError: Kernel expected 3 inputs, but 2 are provided.\n"
+    }
+  },
+  {
+    "step": 3,
+    "assistant_content": "The interface requires the compiled callable to accept exactly `(X, Y)`. I'll restructure: short-row geometries return the parent 2-arg kernel directly (byte-identical path, zero regression risk), while the long-row geometry returns a `(X, Y)` wrapper that honestly allocates the partial buffer inside the call and feeds a 3-tensor two-kernel graph. I'm also fixing my split-count algebra (it produced S=4/16 blocks instead of S=16/64 blocks).",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-a3f07813268d995f",
+        "type": "function",
+        "function": {
+          "name": "submit_structural_candidate",
+          "arguments": "{\"bottleneck_hypothesis\": \"R07 (4x16384) is parallelism/latency-bound, not bandwidth-bound: parent grid=[4,1,1] activates only 4 of 80 CUs (5%; monday_parent_baselines) with 512 threads total, so its 64-iteration serial column-tile loop delivers only 55.9 GB/s effective against ~1843 GB/s theoretical DRAM (mem_clock 1800 MHz x 4096-bit bus in monday_hardware_snapshot). pmc_reduce_R07 shows the kernel is not resource limited (VGPR=24, LDS=512B, scratch=0, bank conflict 0%, L1 active 1.6%, L2 hit 2.57%, ALU 0.048%) — the CUs idle on long-row scalar load latency. Fix: raise active blocks on the long-row geometry to one wave (S=ceil-derived so m*S ~= 80 blocks; R07 -> 64 blocks) with disjoint per-segment register accumulation plus a cross-block merge kernel. Short-row geometries (R05 1x4097, R06 128x4097) return the frozen parent 2-arg single-kernel device graph unchanged, so they never pay an extra launch or partial allocation.\", \"expected_metric_change\": \"R07: active blocks 4 -> 64 (8% -> ~80% of 80 CUs), hipprof kernel time from 4.691 us toward 1.5-2.5 us; full-call wall (honestly including partial allocation + both launches) targeted below ~8.9 us vs the 9.188 us parent median (gate g = max(3%, 3*aa_d=0.0093)) and well under the 10.572 us PyTorch reference. R05/R06 compile to the identical parent graph and are launched through the same direct-kernel path, so their 9.443/9.270 us medians must hold within the A/A band (aa_d 0.0055/0.0158) with zero regression.\", \"mechanism_family\": \"hybrid_structural\", \"candidate_source\": \"\\\"\\\"\\\"HCU FP32 row-sum: hybrid structural candidate (v2, 2-arg callable contract).\\n\\nStructural changes, applied only to scarce-row / long-column geometries:\\n  * parallel mapping: blocks per row 1 -> S, with S derived from the recorded\\n    80 CUs so the long-row grid fills about one wave (R07 4x16384: 4 -> 64\\n    blocks); each block owns a disjoint column segment of one row.\\n  * reduction hierarchy: one flat 64-iteration serial tile loop -> per-segment\\n    register accumulation + one in-block tree reduce, then a cross-block merge\\n    over the S partials (single T.reduce_sum per kernel, per skill rule 4).\\nEvery other geometry returns the frozen parent single-kernel device graph and is\\nreturned as the compiled 2-arg callable itself, so short-row shapes keep the\\nidentical launch sequence and allocation profile. No test dimensions are\\nhardcoded; S comes from n, block and the 80-CU snapshot field.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n\\ndef build(m, n, *, block=256, threads=128):\\n    if any(type(value) is not int or value <= 0 for value in (m, n, block, threads)):\\n        raise ValueError(\\\"shape, block and threads must be positive integers\\\")\\n    if threads > 1024:\\n        raise ValueError(\\\"threads exceeds the recorded HCU target limit\\\")\\n\\n    # ---- parallel-mapping decision from generic device limits (no test dims) --\\n    num_cu = 80  # monday_hardware_snapshot.compute_units\\n    rows_per_wave = max(1, num_cu // max(m, 1))\\n    seg_tiles = max(1, int(T.ceildiv(n, block * rows_per_wave)))\\n    n_split = int(T.ceildiv(n, block * seg_tiles)) if n > block else 1\\n    # only split scarce-row geometries whose rows hold several column tiles\\n    use_split = bool(m <= (num_cu // 4) and n > 4 * block and n_split >= 2)\\n\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n\\n    if not use_split:\\n        # ---- frozen parent path: one block per row, serial column-tile loop ----\\n        @T.prim_func\\n        def main_parent(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n            with T.Kernel(m, threads=threads) as row:\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(T.ceildiv(n, block)):\\n                    for lane in T.Parallel(block):\\n                        column = tile * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                Y[row, 0] = total[0]\\n\\n        return tilelang.compile(main_parent, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    # ---- long-row path: split-K column decomposition + cross-block merge ----\\n    @T.prim_func\\n    def main_split(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\"),\\n                   P: T.Tensor((m, n_split), \\\"float32\\\")):\\n        with T.Kernel(m * n_split, threads=threads) as bz:\\n            row = bz // n_split\\n            seg = bz % n_split\\n            partial = T.alloc_fragment((block,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(partial)\\n            for tile in T.serial(seg_tiles):\\n                for lane in T.Parallel(block):\\n                    column = (seg * seg_tiles + tile) * block + lane\\n                    if column < n:\\n                        partial[lane] += X[row, column]\\n            T.reduce_sum(partial, total, dim=0)\\n            T.sync_threads()\\n            P[row, seg] = total[0]\\n        with T.Kernel(m, threads=threads) as row:\\n            red = T.alloc_fragment((n_split,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            for lane in T.Parallel(n_split):\\n                red[lane] = P[row, lane]\\n            T.reduce_sum(red, total, dim=0)\\n            Y[row, 0] = total[0]\\n\\n    kernel = tilelang.compile(main_split, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    def fn(X, Y):\\n        # full-call wall honestly includes the cross-block partial workspace\\n        # allocation plus both kernel launches.\\n        P = torch.empty((m, n_split), dtype=torch.float32, device=X.device)\\n        kernel(X, Y, P)\\n\\n    return fn\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 3,
+    "tool_name": "submit_structural_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C2",
+      "status": "preflight_rejected",
+      "errors": [
+        "parent_evidence_ids must be a non-empty list of registered evidence IDs",
+        "missing or too-short required field 'falsification'"
+      ]
+    }
+  },
+  {
+    "step": 4,
+    "assistant_content": "Submission was rejected for missing fields — resubmitting the same candidate with the complete field set.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-a4cba009c316f5fc",
+        "type": "function",
+        "function": {
+          "name": "submit_structural_candidate",
+          "arguments": "{\"parent_evidence_ids\": [\"monday_environment\", \"monday_hardware_snapshot\", \"monday_parent_baselines\", \"parent_source_reduce_sum_fp32\", \"pmc_reduce_R07\"], \"bottleneck_hypothesis\": \"R07 (4x16384) is parallelism/latency-bound, not bandwidth-bound: parent grid=[4,1,1] activates only 4 of 80 CUs (5%; monday_parent_baselines) with 512 threads total, so its 64-iteration serial column-tile loop delivers only 55.9 GB/s effective against ~1843 GB/s theoretical DRAM (mem_clock 1800 MHz x 4096-bit bus, monday_hardware_snapshot). pmc_reduce_R07 shows the kernel is not resource limited (VGPR=24, LDS=512B, scratch=0, bank conflict 0%, L1 active 1.6%, L2 hit 2.57%, ALU 0.048%) — CUs idle on long-row scalar load latency. Fix: raise active blocks on the long-row geometry toward one wave (S derived from the 80-CU field so m*S ~= 80; R07 -> 64 blocks), each block owning a disjoint column segment with register accumulation, then a cross-block merge kernel over the S partials. Short-row geometries (R05 1x4097, R06 128x4097) return the frozen parent 2-arg single-kernel device graph, so they never pay an extra launch or partial allocation.\", \"expected_metric_change\": \"R07: active blocks 4 -> 64 (5% -> ~80% of 80 CUs), hipprof kernel time from 4.691 us toward 1.5-2.5 us; full-call wall (honestly including partial allocation + both launches) targeted below ~8.9 us vs the 9.188 us parent median (gate g = max(3%, 3*aa_d=0.0093)) and under the 10.572 us PyTorch reference. R05/R06 compile to the identical parent graph launched through the same direct-kernel path, so their 9.443/9.270 us medians must hold within the A/A band (aa_d 0.0055/0.0158) with zero regression.\", \"falsification\": \"Rejected if (a) R07 full-call wall fails to beat the parent median by >= max(3%, 3*aa_d) across the three independent paired windows; or (b) hipprof kernel time does not drop, disproving the parallelism-bound hypothesis (then the 64-iteration loop was issue-bound, not latency-bound); or (c) R05 or R06 regresses beyond its A/A gate, proving the geometry guard leaked the two-phase path onto short rows; or (d) profiling shows kernel time drops but wall stays flat, meaning the partial-buffer allocation plus the second launch consume the ~4.5 us uninstrumented wall floor — then the multi-block route is recorded as launch/allocation-dominated and the single-kernel register+wave64 route is tested with the remaining budget instead.\", \"mechanism_family\": \"hybrid_structural\", \"candidate_source\": \"\\\"\\\"\\\"HCU FP32 row-sum: hybrid structural candidate (2-arg callable contract).\\n\\nStructural changes, applied only to scarce-row / long-column geometries:\\n  * parallel mapping: blocks per row 1 -> S, with S derived from the recorded\\n    80 CUs so the long-row grid fills about one wave (R07 4x16384: 4 -> 64\\n    blocks); each block owns a disjoint column segment of one row.\\n  * reduction hierarchy: one flat 64-iteration serial tile loop -> per-segment\\n    register accumulation + one in-block tree reduce, then a cross-block merge\\n    over the S partials (single T.reduce_sum per kernel, per skill rule 4).\\nEvery other geometry returns the frozen parent single-kernel device graph as the\\ncompiled 2-arg callable itself, so short-row shapes keep the identical launch\\nsequence and allocation profile. No test dimensions are hardcoded; S comes from\\nn, block and the 80-CU snapshot field.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n\\ndef build(m, n, *, block=256, threads=128):\\n    if any(type(value) is not int or value <= 0 for value in (m, n, block, threads)):\\n        raise ValueError(\\\"shape, block and threads must be positive integers\\\")\\n    if threads > 1024:\\n        raise ValueError(\\\"threads exceeds the recorded HCU target limit\\\")\\n\\n    # ---- parallel-mapping decision from generic device limits (no test dims) --\\n    num_cu = 80  # monday_hardware_snapshot.compute_units\\n    rows_per_wave = max(1, num_cu // max(m, 1))\\n    seg_tiles = max(1, int(T.ceildiv(n, block * rows_per_wave)))\\n    n_split = int(T.ceildiv(n, block * seg_tiles)) if n > block else 1\\n    # only split scarce-row geometries whose rows hold several column tiles\\n    use_split = bool(m <= (num_cu // 4) and n > 4 * block and n_split >= 2)\\n\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n\\n    if not use_split:\\n        # ---- frozen parent path: one block per row, serial column-tile loop ----\\n        @T.prim_func\\n        def main_parent(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n            with T.Kernel(m, threads=threads) as row:\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(T.ceildiv(n, block)):\\n                    for lane in T.Parallel(block):\\n                        column = tile * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                Y[row, 0] = total[0]\\n\\n        return tilelang.compile(main_parent, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    # ---- long-row path: split-K column decomposition + cross-block merge ----\\n    @T.prim_func\\n    def main_split(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\"),\\n                   P: T.Tensor((m, n_split), \\\"float32\\\")):\\n        with T.Kernel(m * n_split, threads=threads) as bz:\\n            row = bz // n_split\\n            seg = bz % n_split\\n            partial = T.alloc_fragment((block,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(partial)\\n            for tile in T.serial(seg_tiles):\\n                for lane in T.Parallel(block):\\n                    column = (seg * seg_tiles + tile) * block + lane\\n                    if column < n:\\n                        partial[lane] += X[row, column]\\n            T.reduce_sum(partial, total, dim=0)\\n            T.sync_threads()\\n            P[row, seg] = total[0]\\n        with T.Kernel(m, threads=threads) as row:\\n            red = T.alloc_fragment((n_split,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            for lane in T.Parallel(n_split):\\n                red[lane] = P[row, lane]\\n            T.reduce_sum(red, total, dim=0)\\n            Y[row, 0] = total[0]\\n\\n    kernel = tilelang.compile(main_split, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    def fn(X, Y):\\n        # full-call wall honestly includes the cross-block partial workspace\\n        # allocation plus both kernel launches.\\n        P = torch.empty((m, n_split), dtype=torch.float32, device=X.device)\\n        kernel(X, Y, P)\\n\\n    return fn\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 4,
+    "tool_name": "submit_structural_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C3",
+      "status": "compile_or_correctness_failed",
+      "error_tail": "ing(1, thread=\"threadIdx.y\"):\n            for tz in T.thread_binding(1, thread=\"threadIdx.z\"):\n                with T.sblock(\"tilelang_root\"):\n                    T.reads()\n                    T.writes()\n                    partial = T.sblock_alloc_buffer((256,), scope=\"local.fragment\")\n                    total = T.sblock_alloc_buffer((1,), scope=\"local.fragment\")\n                    row: T.int32 = bx // 17\n                    seg: T.int32 = bx % 17\n                    T.fill(T.region(partial[0], 2, 256), 0)\n                    for tile in range(1):\n                        for lane in T.parallel(256):\n                            column: T.int32 = (seg + tile) * 256 + lane\n                            if column < 4097:\n                                X = T.Buffer((1, 4097), strides=(4097, 1))\n                                partial[lane] = partial[lane] + X[row, column]\n                    T.reduce(T.region(partial[0], 1, 256), T.region(total[0], 2, 1), \"sum\", 0, T.bool(True))\n                    T.tvm_storage_sync(\"shared\")\n                    P = T.Buffer((1, 17), strides=(17, 1))\n                    P[row, seg] = total[0],), name=\"main_split\", args=(X_handle, Y_handle, P_handle), is_private=False, ret_type=None, buffer_map={X_handle: X, Y_handle: Y, P_handle: P}, attrs={}, env_threads={}, root_alloc_buffers=()), tl.KernelLaunchFrame(stmts=(), frames=(script.ir_builder.tirx.ForFrame(stmts=(), vars=(bx,), doms=(I.Range(0, 1),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(tx,), doms=(I.Range(0, 128),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(ty,), doms=(I.Range(0, 1),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(tz,), doms=(I.Range(0, 1),)), script.ir_builder.tirx.SSBlockFrame(stmts=(), name=\"tilelang_root\", iter_vars=(), reads=(), writes=(), init=None, alloc_buffers=(red, total), match_buffers=(), annotations={}, iter_values=(), predicate=None, no_realize=False))), script.ir_builder.tirx.ForFrame(stmts=(), vars=(lane,), doms=(I.Range(0, 17),))].\n"
+    }
+  },
+  {
+    "step": 5,
+    "assistant_content": "Diagnosis of C3: my guard let **R05 (1×4097)** into the split path (m=1 ≤ 20, n=4097 > 4·block), and it produced a **non-power-of-2 split count S=17**, which broke the merge kernel's parallel-layout inference. Two fixes: (1) tighten the geometry guard to the skill's trigger (scarce rows AND cols ≥ 32 tiles), so R05/R06 keep the frozen parent graph; (2) force S to a power of two so the merge kernel's `T.Parallel(S)` + single `T.reduce_sum` builds cleanly.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-ad12993f5e64ef58",
+        "type": "function",
+        "function": {
+          "name": "submit_structural_candidate",
+          "arguments": "{\"bottleneck_hypothesis\": \"R07 (4x16384) is parallelism/latency-bound, not bandwidth-bound: parent grid=[4,1,1] activates only 4 of 80 CUs (5%; monday_parent_baselines) with 512 threads total, giving 55.9 GB/s effective versus ~1843 GB/s theoretical DRAM (mem_clock 1800 MHz x 4096-bit bus, monday_hardware_snapshot). pmc_reduce_R07 shows no resource limit (VGPR=24, LDS=512B, scratch=0, bank conflict 0%, L1 active 1.6%, L2 hit 2.57%, ALU 0.048%), so CUs idle on the 64-iteration serial scalar load chain. Fix: give each row S disjoint column-segment blocks (S = power-of-two split count derived from the 80-CU field; R07 -> 16 splits, 64 blocks, 4 tiles each) accumulating in registers with one in-block tree reduce, then a tiny merge kernel over the S partials. R05 (1x4097) and R06 (128x4097) fall outside the scarce-row/long-column guard and return the frozen parent 2-arg single-kernel graph, so they never pay an extra launch or allocation.\", \"expected_metric_change\": \"R07: active blocks 4 -> 64 (5% -> ~80% of 80 CUs), per-block serial iterations 64 -> 4; hipprof kernel time from 4.691 us toward 1.5-2.5 us. Full-call wall, honestly including the partial-workspace allocation and both launches, targeted below ~8.9 us versus the 9.188 us parent median (gate g = max(3%, 3*aa_d=0.0093)) and under the 10.572 us PyTorch reference. R05/R06 compile to the identical parent graph on the same direct-kernel path, so their 9.443/9.270 us medians must hold within the A/A band (aa_d 0.0055/0.0158) with zero regression.\", \"mechanism_family\": \"hybrid_structural\", \"falsification\": \"Rejected if (a) R07 full-call wall fails to beat the parent median by >= max(3%, 3*aa_d) over the three independent paired windows; or (b) hipprof kernel time does not drop, disproving the parallelism-bound hypothesis (the serial loop was issue-bound, not latency-bound); or (c) R05 or R06 regresses beyond its A/A gate, proving the geometry guard leaked the two-phase path onto short rows; or (d) kernel time drops but wall stays flat, meaning the partial allocation plus second launch eat the gain against the ~4.5 us uninstrumented wall floor — then the multi-block route is logged as launch/allocation-dominated and the remaining budget goes to the single-kernel register+wave64 route.\", \"candidate_source\": \"\\\"\\\"\\\"HCU FP32 row-sum: hybrid structural candidate (scarce-row split-K).\\n\\nStructural changes, gated to scarce-row / long-column geometries only:\\n  * parallel mapping: blocks per row 1 -> S, where S is a power-of-two split\\n    count derived from the recorded 80 CUs and the column-tile count, so the\\n    long-row grid fills about one wave (R07 4x16384: 4 -> 64 blocks, 4 tiles\\n    per segment instead of 64 serial tiles); each block owns a disjoint column\\n    segment of one row.\\n  * reduction hierarchy: one flat 64-iteration serial tile loop -> per-segment\\n    register accumulation + one in-block tree reduce, then a cross-block merge\\n    over the S partials (exactly one T.reduce_sum per kernel, skill rule 4).\\nAll other geometries return the frozen parent single-kernel device graph as the\\ncompiled 2-arg callable itself, keeping the parent launch sequence and\\nallocation profile. No test dimensions are hardcoded: the guard and S use only\\nm, n, block and the 80-CU snapshot field.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n\\ndef build(m, n, *, block=256, threads=128):\\n    if any(type(value) is not int or value <= 0 for value in (m, n, block, threads)):\\n        raise ValueError(\\\"shape, block and threads must be positive integers\\\")\\n    if threads > 1024:\\n        raise ValueError(\\\"threads exceeds the recorded HCU target limit\\\")\\n\\n    num_cu = 80  # monday_hardware_snapshot.compute_units\\n    tiles = -(-n // block)\\n\\n    # ---- parallel-mapping decision (generic device/geometry limits only) ----\\n    # Split only when rows are too few to fill the device (<= 1/5 of the CUs)\\n    # AND every row still carries >= 32 column tiles, so a segment keeps\\n    # several tiles of work. Short-row shapes keep the parent single kernel and\\n    # therefore never pay a second launch or a partial-workspace allocation.\\n    use_split = bool(m * 5 <= num_cu and tiles >= 32)\\n\\n    n_split = 1\\n    seg_tiles = tiles\\n    if use_split:\\n        target = max(1, num_cu // max(m, 1))\\n        while n_split * 2 <= target:\\n            n_split *= 2\\n        while n_split > 1 and n < n_split * block:\\n            n_split //= 2\\n        seg_tiles = -(-n // (block * n_split))\\n\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n\\n    if not use_split:\\n        # ---- frozen parent path: one block per row, serial column-tile loop ----\\n        @T.prim_func\\n        def main_parent(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n            with T.Kernel(m, threads=threads) as row:\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(tiles):\\n                    for lane in T.Parallel(block):\\n                        column = tile * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                Y[row, 0] = total[0]\\n\\n        return tilelang.compile(main_parent, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    # ---- long-row path: split-K column decomposition + cross-block merge ----\\n    @T.prim_func\\n    def main_split(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\"),\\n                   P: T.Tensor((m, n_split), \\\"float32\\\")):\\n        with T.Kernel(m * n_split, threads=threads) as bz:\\n            row = bz // n_split\\n            seg = bz % n_split\\n            partial = T.alloc_fragment((block,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(partial)\\n            for tile in T.serial(seg_tiles):\\n                for lane in T.Parallel(block):\\n                    column = (seg * seg_tiles + tile) * block + lane\\n                    if column < n:\\n                        partial[lane] += X[row, column]\\n            T.reduce_sum(partial, total, dim=0)\\n            T.sync_threads()\\n            P[row, seg] = total[0]\\n        with T.Kernel(m, threads=threads) as row:\\n            red = T.alloc_fragment((n_split,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            for lane in T.Parallel(n_split):\\n                red[lane] = P[row, lane]\\n            T.reduce_sum(red, total, dim=0)\\n            Y[row, 0] = total[0]\\n\\n    kernel = tilelang.compile(main_split, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    def fn(X, Y):\\n        # full-call wall honestly includes the cross-block partial workspace\\n        # allocation plus both kernel launches.\\n        P = torch.empty((m, n_split), dtype=torch.float32, device=X.device)\\n        kernel(X, Y, P)\\n\\n    return fn\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 5,
+    "tool_name": "submit_structural_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C4",
+      "status": "preflight_rejected",
+      "errors": [
+        "parent_evidence_ids must be a non-empty list of registered evidence IDs"
+      ]
+    }
+  },
+  {
+    "step": 6,
+    "assistant_content": "Preflight rejected only for the omitted evidence list. Resubmitting with all required fields present.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-af0c640f345157c2",
+        "type": "function",
+        "function": {
+          "name": "submit_structural_candidate",
+          "arguments": "{\"parent_evidence_ids\": [\"monday_environment\", \"monday_hardware_snapshot\", \"monday_parent_baselines\", \"parent_source_reduce_sum_fp32\", \"pmc_reduce_R07\"], \"bottleneck_hypothesis\": \"R07 (4x16384) is parallelism/latency-bound, not bandwidth-bound: parent grid=[4,1,1] activates only 4 of 80 CUs (5%; monday_parent_baselines) with 512 threads total, giving 55.9 GB/s effective versus ~1843 GB/s theoretical DRAM (mem_clock 1800 MHz x 4096-bit bus, monday_hardware_snapshot). pmc_reduce_R07 shows no resource limit (VGPR=24, LDS=512B, scratch=0, bank conflict 0%, L1 active 1.6%, L2 hit 2.57%, ALU 0.048%), so CUs idle on the 64-iteration serial scalar load chain. Fix: give each row S disjoint column-segment blocks (S = power-of-two split count derived from the 80-CU field and tile count; R07 -> 16 splits, 64 blocks, 4 tiles each) accumulating in registers with one in-block tree reduce, then a tiny merge kernel over the S partials. R05 (1x4097) and R06 (128x4097) fall outside the scarce-row/long-column guard and return the frozen parent 2-arg single-kernel graph, so they never pay an extra launch or allocation.\", \"expected_metric_change\": \"R07: active blocks 4 -> 64 (5% -> ~80% of 80 CUs), per-block serial iterations 64 -> 4; hipprof kernel time from 4.691 us toward 1.5-2.5 us. Full-call wall, honestly including the partial-workspace allocation and both launches, targeted below ~8.9 us versus the 9.188 us parent median (gate g = max(3%, 3*aa_d=0.0093)) and under the 10.572 us PyTorch reference. R05/R06 compile to the identical parent graph on the same direct-kernel path, so their 9.443/9.270 us medians must hold within the A/A band (aa_d 0.0055/0.0158) with zero regression.\", \"falsification\": \"Rejected if (a) R07 full-call wall fails to beat the parent median by >= max(3%, 3*aa_d) over the three independent paired windows; or (b) hipprof kernel time does not drop, disproving the parallelism-bound hypothesis (serial loop was issue-bound, not latency-bound); or (c) R05 or R06 regresses beyond its A/A gate, proving the geometry guard leaked the two-phase path onto short rows; or (d) kernel time drops but wall stays flat, meaning the partial allocation plus second launch eat the gain against the ~4.5 us uninstrumented wall floor — then the multi-block route is logged as launch/allocation-dominated and the remaining budget goes to the single-kernel register+wave64 route.\", \"mechanism_family\": \"hybrid_structural\", \"candidate_source\": \"\\\"\\\"\\\"HCU FP32 row-sum: hybrid structural candidate (scarce-row split-K).\\n\\nStructural changes, gated to scarce-row / long-column geometries only:\\n  * parallel mapping: blocks per row 1 -> S, where S is a power-of-two split\\n    count derived from the recorded 80 CUs and the column-tile count, so the\\n    long-row grid fills about one wave (R07 4x16384: 4 -> 64 blocks, 4 tiles\\n    per segment instead of 64 serial tiles); each block owns a disjoint column\\n    segment of one row.\\n  * reduction hierarchy: one flat 64-iteration serial tile loop -> per-segment\\n    register accumulation + one in-block tree reduce, then a cross-block merge\\n    over the S partials (exactly one T.reduce_sum per kernel, skill rule 4).\\nAll other geometries return the frozen parent single-kernel device graph as the\\ncompiled 2-arg callable itself, keeping the parent launch sequence and\\nallocation profile. No test dimensions are hardcoded: the guard and S use only\\nm, n, block and the 80-CU snapshot field.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n\\ndef build(m, n, *, block=256, threads=128):\\n    if any(type(value) is not int or value <= 0 for value in (m, n, block, threads)):\\n        raise ValueError(\\\"shape, block and threads must be positive integers\\\")\\n    if threads > 1024:\\n        raise ValueError(\\\"threads exceeds the recorded HCU target limit\\\")\\n\\n    num_cu = 80  # monday_hardware_snapshot.compute_units\\n    tiles = -(-n // block)\\n\\n    # ---- parallel-mapping decision (generic device/geometry limits only) ----\\n    # Split only when rows are too few to fill the device (<= 1/5 of the CUs)\\n    # AND every row still carries >= 32 column tiles, so a segment keeps\\n    # several tiles of work. Short-row shapes keep the parent single kernel and\\n    # therefore never pay a second launch or a partial-workspace allocation.\\n    use_split = bool(m * 5 <= num_cu and tiles >= 32)\\n\\n    n_split = 1\\n    seg_tiles = tiles\\n    if use_split:\\n        target = max(1, num_cu // max(m, 1))\\n        while n_split * 2 <= target:\\n            n_split *= 2\\n        while n_split > 1 and n < n_split * block:\\n            n_split //= 2\\n        seg_tiles = -(-n // (block * n_split))\\n\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n\\n    if not use_split:\\n        # ---- frozen parent path: one block per row, serial column-tile loop ----\\n        @T.prim_func\\n        def main_parent(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n            with T.Kernel(m, threads=threads) as row:\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(tiles):\\n                    for lane in T.Parallel(block):\\n                        column = tile * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                Y[row, 0] = total[0]\\n\\n        return tilelang.compile(main_parent, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    # ---- long-row path: split-K column decomposition + cross-block merge ----\\n    @T.prim_func\\n    def main_split(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\"),\\n                   P: T.Tensor((m, n_split), \\\"float32\\\")):\\n        with T.Kernel(m * n_split, threads=threads) as bz:\\n            row = bz // n_split\\n            seg = bz % n_split\\n            partial = T.alloc_fragment((block,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(partial)\\n            for tile in T.serial(seg_tiles):\\n                for lane in T.Parallel(block):\\n                    column = (seg * seg_tiles + tile) * block + lane\\n                    if column < n:\\n                        partial[lane] += X[row, column]\\n            T.reduce_sum(partial, total, dim=0)\\n            T.sync_threads()\\n            P[row, seg] = total[0]\\n        with T.Kernel(m, threads=threads) as row:\\n            red = T.alloc_fragment((n_split,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            for lane in T.Parallel(n_split):\\n                red[lane] = P[row, lane]\\n            T.reduce_sum(red, total, dim=0)\\n            Y[row, 0] = total[0]\\n\\n    kernel = tilelang.compile(main_split, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    def fn(X, Y):\\n        # full-call wall honestly includes the cross-block partial workspace\\n        # allocation plus both kernel launches.\\n        P = torch.empty((m, n_split), dtype=torch.float32, device=X.device)\\n        kernel(X, Y, P)\\n\\n    return fn\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 6,
+    "tool_name": "submit_structural_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C5",
+      "status": "compile_or_correctness_failed",
+      "error_tail": "thread=\"threadIdx.y\"):\n            for tz in T.thread_binding(1, thread=\"threadIdx.z\"):\n                with T.sblock(\"tilelang_root\"):\n                    T.reads()\n                    T.writes()\n                    partial = T.sblock_alloc_buffer((256,), scope=\"local.fragment\")\n                    total = T.sblock_alloc_buffer((1,), scope=\"local.fragment\")\n                    row: T.int32 = bx // 16\n                    seg: T.int32 = bx % 16\n                    T.fill(T.region(partial[0], 2, 256), 0)\n                    for tile in range(4):\n                        for lane in T.parallel(256):\n                            column: T.int32 = (seg * 4 + tile) * 256 + lane\n                            if column < 16384:\n                                X = T.Buffer((4, 16384), strides=(16384, 1))\n                                partial[lane] = partial[lane] + X[row, column]\n                    T.reduce(T.region(partial[0], 1, 256), T.region(total[0], 2, 1), \"sum\", 0, T.bool(True))\n                    T.tvm_storage_sync(\"shared\")\n                    P = T.Buffer((4, 16), strides=(16, 1))\n                    P[row, seg] = total[0],), name=\"main_split\", args=(X_handle, Y_handle, P_handle), is_private=False, ret_type=None, buffer_map={X_handle: X, Y_handle: Y, P_handle: P}, attrs={}, env_threads={}, root_alloc_buffers=()), tl.KernelLaunchFrame(stmts=(), frames=(script.ir_builder.tirx.ForFrame(stmts=(), vars=(bx,), doms=(I.Range(0, 4),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(tx,), doms=(I.Range(0, 128),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(ty,), doms=(I.Range(0, 1),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(tz,), doms=(I.Range(0, 1),)), script.ir_builder.tirx.SSBlockFrame(stmts=(), name=\"tilelang_root\", iter_vars=(), reads=(), writes=(), init=None, alloc_buffers=(red, total), match_buffers=(), annotations={}, iter_values=(), predicate=None, no_realize=False))), script.ir_builder.tirx.ForFrame(stmts=(), vars=(lane,), doms=(I.Range(0, 16),))].\n"
+    }
+  },
+  {
+    "step": 7,
+    "assistant_content": "C5 confirms the geometry is now correct (grid 64, 4 tiles/segment, P=(4,16)), but the **second kernel's top-level `T.Parallel` loop escapes its `KernelLaunchFrame`** in this TileLang builder — the merge kernel's body mis-nests. Fix: mirror the parent's verified statement order inside the merge kernel (allocate → `T.clear` → `T.serial`-wrapped `T.Parallel` load → single `T.reduce_sum` → single store), which is the exact shape that compiles today.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-9a47c9e764c9fb84",
+        "type": "function",
+        "function": {
+          "name": "submit_structural_candidate",
+          "arguments": "{\"parent_evidence_ids\": [\"monday_environment\", \"monday_hardware_snapshot\", \"monday_parent_baselines\", \"parent_source_reduce_sum_fp32\", \"pmc_reduce_R07\"], \"bottleneck_hypothesis\": \"R07 (4x16384) is parallelism/latency-bound, not bandwidth-bound: parent grid=[4,1,1] activates only 4 of 80 CUs (5%; monday_parent_baselines) with 512 threads total, giving 55.9 GB/s effective versus ~1843 GB/s theoretical DRAM (mem_clock 1800 MHz x 4096-bit bus, monday_hardware_snapshot). pmc_reduce_R07 shows no resource limit (VGPR=24, LDS=512B, scratch=0, bank conflict 0%, L1 active 1.6%, L2 hit 2.57%, ALU 0.048%), so CUs idle on the 64-iteration serial scalar load chain. Fix: give each row S disjoint column-segment blocks (S = power-of-two split count derived from the 80-CU field and tile count; R07 -> 16 splits, 64 blocks, 4 tiles each) accumulating in registers with one in-block tree reduce, then a tiny merge kernel over the S partials. R05 (1x4097) and R06 (128x4097) fall outside the scarce-row/long-column guard and return the frozen parent 2-arg single-kernel graph, so they never pay an extra launch or allocation.\", \"expected_metric_change\": \"R07: active blocks 4 -> 64 (5% -> ~80% of 80 CUs), per-block serial iterations 64 -> 4; hipprof kernel time from 4.691 us toward 1.5-2.5 us. Full-call wall, honestly including the partial-workspace allocation and both launches, targeted below ~8.9 us versus the 9.188 us parent median (gate g = max(3%, 3*aa_d=0.0093)) and under the 10.572 us PyTorch reference. R05/R06 compile to the identical parent graph on the same direct-kernel path, so their 9.443/9.270 us medians must hold within the A/A band (aa_d 0.0055/0.0158) with zero regression.\", \"falsification\": \"Rejected if (a) R07 full-call wall fails to beat the parent median by >= max(3%, 3*aa_d) over the three independent paired windows; or (b) hipprof kernel time does not drop, disproving the parallelism-bound hypothesis (serial loop was issue-bound, not latency-bound); or (c) R05 or R06 regresses beyond its A/A gate, proving the geometry guard leaked the two-phase path onto short rows; or (d) kernel time drops but wall stays flat, meaning the partial allocation plus second launch eat the gain against the ~4.5 us uninstrumented wall floor — then the multi-block route is logged as launch/allocation-dominated and the remaining budget goes to the single-kernel register+wave64 route.\", \"mechanism_family\": \"hybrid_structural\", \"candidate_source\": \"\\\"\\\"\\\"HCU FP32 row-sum: hybrid structural candidate (scarce-row split-K).\\n\\nStructural changes, gated to scarce-row / long-column geometries only:\\n  * parallel mapping: blocks per row 1 -> S, where S is a power-of-two split\\n    count derived from the recorded 80 CUs and the column-tile count, so the\\n    long-row grid fills about one wave (R07 4x16384: 4 -> 64 blocks, 4 tiles\\n    per segment instead of 64 serial tiles); each block owns a disjoint column\\n    segment of one row.\\n  * reduction hierarchy: one flat 64-iteration serial tile loop -> per-segment\\n    register accumulation + one in-block tree reduce, then a cross-block merge\\n    over the S partials (exactly one T.reduce_sum per kernel, skill rule 4).\\nAll other geometries return the frozen parent single-kernel device graph as the\\ncompiled 2-arg callable itself, keeping the parent launch sequence and\\nallocation profile. No test dimensions are hardcoded: the guard and S use only\\nm, n, block and the 80-CU snapshot field. The merge kernel mirrors the parent's\\nverified statement order (clear -> serial-wrapped Parallel load -> one\\nT.reduce_sum -> single store) because this TileLang builder mis-nests a\\ntop-level T.Parallel in a second kernel body.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n\\ndef build(m, n, *, block=256, threads=128):\\n    if any(type(value) is not int or value <= 0 for value in (m, n, block, threads)):\\n        raise ValueError(\\\"shape, block and threads must be positive integers\\\")\\n    if threads > 1024:\\n        raise ValueError(\\\"threads exceeds the recorded HCU target limit\\\")\\n\\n    num_cu = 80  # monday_hardware_snapshot.compute_units\\n    tiles = -(-n // block)\\n\\n    # ---- parallel-mapping decision (generic device/geometry limits only) ----\\n    # Split only when rows are too few to fill the device (<= 1/5 of the CUs)\\n    # AND every row still carries >= 32 column tiles, so a segment keeps\\n    # several tiles of work. Short-row shapes keep the parent single kernel and\\n    # therefore never pay a second launch or a partial-workspace allocation.\\n    use_split = bool(m * 5 <= num_cu and tiles >= 32)\\n\\n    n_split = 1\\n    seg_tiles = tiles\\n    if use_split:\\n        target = max(1, num_cu // max(m, 1))\\n        while n_split * 2 <= target:\\n            n_split *= 2\\n        while n_split > 1 and n < n_split * block:\\n            n_split //= 2\\n        seg_tiles = -(-n // (block * n_split))\\n\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n\\n    if not use_split:\\n        # ---- frozen parent path: one block per row, serial column-tile loop ----\\n        @T.prim_func\\n        def main_parent(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n            with T.Kernel(m, threads=threads) as row:\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(tiles):\\n                    for lane in T.Parallel(block):\\n                        column = tile * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                Y[row, 0] = total[0]\\n\\n        return tilelang.compile(main_parent, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    # ---- long-row path: split-K column decomposition + cross-block merge ----\\n    @T.prim_func\\n    def main_split(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\"),\\n                   P: T.Tensor((m, n_split), \\\"float32\\\")):\\n        with T.Kernel(m * n_split, threads=threads) as bz:\\n            row = bz // n_split\\n            seg = bz % n_split\\n            partial = T.alloc_fragment((block,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(partial)\\n            for tile in T.serial(seg_tiles):\\n                for lane in T.Parallel(block):\\n                    column = (seg * seg_tiles + tile) * block + lane\\n                    if column < n:\\n                        partial[lane] += X[row, column]\\n            T.reduce_sum(partial, total, dim=0)\\n            T.sync_threads()\\n            P[row, seg] = total[0]\\n        with T.Kernel(m, threads=threads) as row:\\n            red = T.alloc_fragment((n_split,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(red)\\n            for tile in T.serial(1):\\n                for lane in T.Parallel(n_split):\\n                    red[lane] = P[row, lane]\\n            T.reduce_sum(red, total, dim=0)\\n            Y[row, 0] = total[0]\\n\\n    kernel = tilelang.compile(main_split, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    def fn(X, Y):\\n        # full-call wall honestly includes the cross-block partial workspace\\n        # allocation plus both kernel launches.\\n        P = torch.empty((m, n_split), dtype=torch.float32, device=X.device)\\n        kernel(X, Y, P)\\n\\n    return fn\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 7,
+    "tool_name": "submit_structural_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C6",
+      "status": "compile_or_correctness_failed",
+      "error_tail": "ds()\n                    T.writes()\n                    partial = T.sblock_alloc_buffer((256,), scope=\"local.fragment\")\n                    total = T.sblock_alloc_buffer((1,), scope=\"local.fragment\")\n                    row: T.int32 = bx // 16\n                    seg: T.int32 = bx % 16\n                    T.fill(T.region(partial[0], 2, 256), 0)\n                    for tile in range(4):\n                        for lane in T.parallel(256):\n                            column: T.int32 = (seg * 4 + tile) * 256 + lane\n                            if column < 16384:\n                                X = T.Buffer((4, 16384), strides=(16384, 1))\n                                partial[lane] = partial[lane] + X[row, column]\n                    T.reduce(T.region(partial[0], 1, 256), T.region(total[0], 2, 1), \"sum\", 0, T.bool(True))\n                    T.tvm_storage_sync(\"shared\")\n                    P = T.Buffer((4, 16), strides=(16, 1))\n                    P[row, seg] = total[0],), name=\"main_split\", args=(X_handle, Y_handle, P_handle), is_private=False, ret_type=None, buffer_map={X_handle: X, Y_handle: Y, P_handle: P}, attrs={}, env_threads={}, root_alloc_buffers=()), tl.KernelLaunchFrame(stmts=(), frames=(script.ir_builder.tirx.ForFrame(stmts=(), vars=(bx,), doms=(I.Range(0, 4),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(tx,), doms=(I.Range(0, 128),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(ty,), doms=(I.Range(0, 1),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(tz,), doms=(I.Range(0, 1),)), script.ir_builder.tirx.SSBlockFrame(stmts=(red = T.Buffer((16,), scope=\"local.fragment\")\nT.fill(T.region(red[0], 2, 16), 0),), name=\"tilelang_root\", iter_vars=(), reads=(), writes=(), init=None, alloc_buffers=(red, total), match_buffers=(), annotations={}, iter_values=(), predicate=None, no_realize=False))), script.ir_builder.tirx.ForFrame(stmts=(), vars=(tile,), doms=(I.Range(0, 1),)), script.ir_builder.tirx.ForFrame(stmts=(), vars=(lane,), doms=(I.Range(0, 16),))].\n"
+    }
+  },
+  {
+    "step": 8,
+    "assistant_content": "The multi-kernel `prim_func` itself is the blocker — the second kernel's loops escape its launch frame regardless of body shape. Restructuring to **two separately compiled single-kernel programs** (phase 1 split-reduce, phase 2 merge), both invoked from the `(X, Y)` wrapper so the wall still includes the workspace allocation and both launches.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-99290d3d17a9b428",
+        "type": "function",
+        "function": {
+          "name": "submit_structural_candidate",
+          "arguments": "{\"parent_evidence_ids\": [\"monday_environment\", \"monday_hardware_snapshot\", \"monday_parent_baselines\", \"parent_source_reduce_sum_fp32\", \"pmc_reduce_R07\"], \"bottleneck_hypothesis\": \"R07 (4x16384) is parallelism/latency-bound, not bandwidth-bound: parent grid=[4,1,1] activates only 4 of 80 CUs (5%; monday_parent_baselines) with 512 threads total, giving 55.9 GB/s effective versus ~1843 GB/s theoretical DRAM (mem_clock 1800 MHz x 4096-bit bus, monday_hardware_snapshot). pmc_reduce_R07 shows no resource limit (VGPR=24, LDS=512B, scratch=0, bank conflict 0%, L1 active 1.6%, L2 hit 2.57%, ALU 0.048%), so CUs idle on the 64-iteration serial scalar load chain. Fix: give each row S disjoint column-segment blocks (S = power-of-two split count derived from the 80-CU field and tile count; R07 -> 16 splits, 64 blocks, 4 tiles each) accumulating in registers with one in-block tree reduce, then a tiny merge kernel over the S partials, compiled as two single-kernel programs (this builder mis-nests loops in a second T.Kernel of one prim_func). R05 (1x4097) and R06 (128x4097) fall outside the scarce-row/long-column guard and return the frozen parent 2-arg single-kernel graph, so they never pay an extra launch or allocation.\", \"expected_metric_change\": \"R07: active blocks 4 -> 64 (5% -> ~80% of 80 CUs), per-block serial iterations 64 -> 4; hipprof kernel time from 4.691 us toward 1.5-2.5 us. Full-call wall, honestly including the partial-workspace allocation and both launches, targeted below ~8.9 us versus the 9.188 us parent median (gate g = max(3%, 3*aa_d=0.0093)) and under the 10.572 us PyTorch reference. R05/R06 compile to the identical parent graph on the same direct-kernel path, so their 9.443/9.270 us medians must hold within the A/A band (aa_d 0.0055/0.0158) with zero regression.\", \"falsification\": \"Rejected if (a) R07 full-call wall fails to beat the parent median by >= max(3%, 3*aa_d) over the three independent paired windows; or (b) hipprof kernel time does not drop, disproving the parallelism-bound hypothesis (serial loop was issue-bound, not latency-bound); or (c) R05 or R06 regresses beyond its A/A gate, proving the geometry guard leaked the two-phase path onto short rows; or (d) kernel time drops but wall stays flat, meaning the partial allocation plus second launch eat the gain against the ~4.5 us uninstrumented wall floor — then the multi-block route is logged as launch/allocation-dominated and the remaining budget goes to the single-kernel register+wave64 route.\", \"mechanism_family\": \"hybrid_structural\", \"candidate_source\": \"\\\"\\\"\\\"HCU FP32 row-sum: hybrid structural candidate (scarce-row split-K, 2 kernels).\\n\\nStructural changes, gated to scarce-row / long-column geometries only:\\n  * parallel mapping: blocks per row 1 -> S, where S is a power-of-two split\\n    count derived from the recorded 80 CUs and the column-tile count, so the\\n    long-row grid fills about one wave (R07 4x16384: 4 -> 64 blocks, 4 tiles\\n    per segment instead of 64 serial tiles); each block owns a disjoint column\\n    segment of one row.\\n  * reduction hierarchy: one flat 64-iteration serial tile loop -> per-segment\\n    register accumulation + one in-block tree reduce (kernel A), then a\\n    cross-block merge over the S partials (kernel B). Each kernel performs\\n    exactly one T.reduce_sum (skill rule 4) and is compiled as its own\\n    single-kernel program, because this TileLang builder mis-nests loops placed\\n    in a second T.Kernel body of one prim_func.\\nAll other geometries return the frozen parent single-kernel device graph as the\\ncompiled 2-arg callable itself, keeping the parent launch sequence and\\nallocation profile. No test dimensions are hardcoded: the guard and S use only\\nm, n, block and the 80-CU snapshot field.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n\\ndef build(m, n, *, block=256, threads=128):\\n    if any(type(value) is not int or value <= 0 for value in (m, n, block, threads)):\\n        raise ValueError(\\\"shape, block and threads must be positive integers\\\")\\n    if threads > 1024:\\n        raise ValueError(\\\"threads exceeds the recorded HCU target limit\\\")\\n\\n    num_cu = 80  # monday_hardware_snapshot.compute_units\\n    tiles = -(-n // block)\\n\\n    # ---- parallel-mapping decision (generic device/geometry limits only) ----\\n    # Split only when rows are too few to fill the device (<= 1/5 of the CUs)\\n    # AND every row still carries >= 32 column tiles, so a segment keeps\\n    # several tiles of work. Short-row shapes keep the parent single kernel and\\n    # therefore never pay a second launch or a partial-workspace allocation.\\n    use_split = bool(m * 5 <= num_cu and tiles >= 32)\\n\\n    n_split = 1\\n    seg_tiles = tiles\\n    if use_split:\\n        target = max(1, num_cu // max(m, 1))\\n        while n_split * 2 <= target:\\n            n_split *= 2\\n        while n_split > 1 and n < n_split * block:\\n            n_split //= 2\\n        seg_tiles = -(-n // (block * n_split))\\n\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n    target_hcu = {\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch}\\n\\n    if not use_split:\\n        # ---- frozen parent path: one block per row, serial column-tile loop ----\\n        @T.prim_func\\n        def main_parent(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n            with T.Kernel(m, threads=threads) as row:\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(tiles):\\n                    for lane in T.Parallel(block):\\n                        column = tile * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                Y[row, 0] = total[0]\\n\\n        return tilelang.compile(main_parent, target=target_hcu)\\n\\n    # ---- kernel A: one block per (row, segment); disjoint column segments ----\\n    @T.prim_func\\n    def main_part(X: T.Tensor((m, n), \\\"float32\\\"), P: T.Tensor((m, n_split), \\\"float32\\\")):\\n        with T.Kernel(m * n_split, threads=threads) as bz:\\n            row = bz // n_split\\n            seg = bz % n_split\\n            partial = T.alloc_fragment((block,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(partial)\\n            for tile in T.serial(seg_tiles):\\n                for lane in T.Parallel(block):\\n                    column = (seg * seg_tiles + tile) * block + lane\\n                    if column < n:\\n                        partial[lane] += X[row, column]\\n            T.reduce_sum(partial, total, dim=0)\\n            P[row, seg] = total[0]\\n\\n    # ---- kernel B: merge the S per-segment partials into the row sum ----\\n    @T.prim_func\\n    def main_merge(P: T.Tensor((m, n_split), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n        with T.Kernel(m, threads=threads) as row:\\n            red = T.alloc_fragment((n_split,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(red)\\n            for tile in T.serial(1):\\n                for lane in T.Parallel(n_split):\\n                    red[lane] = P[row, lane]\\n            T.reduce_sum(red, total, dim=0)\\n            Y[row, 0] = total[0]\\n\\n    part = tilelang.compile(main_part, target=target_hcu)\\n    merge = tilelang.compile(main_merge, target=target_hcu)\\n\\n    def fn(X, Y):\\n        # full-call wall honestly includes the cross-block partial workspace\\n        # allocation plus both kernel launches.\\n        P = torch.empty((m, n_split), dtype=torch.float32, device=X.device)\\n        part(X, P)\\n        merge(P, Y)\\n\\n    return fn\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 8,
+    "tool_name": "submit_structural_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C7",
+      "status": "correctness_passed",
+      "checks_passed": 20,
+      "max_abs_err": 3.814697265625e-05,
+      "fingerprint": {
+        "device_code_sha256": "e80d1fc1cb6a36cf1fece125e16070c8d1a699fb201764cda3a060589278d6fc",
+        "launch_sha256": "362b1fb74ac5de0c854bf727d7868db65c206823a8d8ca295dc15e1b0e73f2ea",
+        "source_sha256": "6969a603d0cd2827f8c0597ebde5d2d6b1363578cdd2a0ac9ca87292b38f1845",
+        "combined_device_key": "97940101b9fb5a711884cf1144dcd6db955781f8dabdd76bc63f0dddbaf7bda2"
+      },
+      "hip_audit": {
+        "R05": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        },
+        "R06": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        },
+        "R07": {
+          "allreduce_count": 0,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        }
+      },
+      "valid_candidates_used": 1,
+      "valid_candidates_budget": 2
+    }
+  },
+  {
+    "step": 9,
+    "assistant_content": "C7 passed all 20 correctness checks (max_abs_err 3.8e-5). Running the 3-window paired benchmark and R07 profiling in parallel.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-aef2104ab99adee7",
+        "type": "function",
+        "function": {
+          "name": "run_paired_benchmark",
+          "arguments": "{\"candidate_id\": \"C7\"}"
+        }
+      },
+      {
+        "id": "chatcmpl-tool-9f9180a65eff04de",
+        "type": "function",
+        "function": {
+          "name": "profile_candidate",
+          "arguments": "{\"candidate_id\": \"C7\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 9,
+    "tool_name": "run_paired_benchmark",
+    "tool_result_summary": {
+      "candidate_id": "C7",
+      "aa_gate_g": 0.0382,
+      "per_shape": {
+        "R05": {
+          "window_classes": [
+            "tie",
+            "tie",
+            "tie"
+          ],
+          "three_window_verdict": "tie",
+          "parent_over_cand_range": [
+            0.993,
+            1.003
+          ],
+          "pytorch_over_cand_range": [
+            0.8088,
+            0.837
+          ],
+          "parent_median_us_screen": 9.382,
+          "cand_median_us_screen": 9.448,
+          "cand_p90_us_screen": 10.277
+        },
+        "R06": {
+          "window_classes": [
+            "tie",
+            "tie",
+            "tie"
+          ],
+          "three_window_verdict": "tie",
+          "parent_over_cand_range": [
+            1.0083,
+            1.0101
+          ],
+          "pytorch_over_cand_range": [
+            1.1987,
+            1.2327
+          ],
+          "parent_median_us_screen": 9.483,
+          "cand_median_us_screen": 9.388,
+          "cand_p90_us_screen": 9.503
+        },
+        "R07": {
+          "window_classes": [
+            "regression",
+            "regression",
+            "regression"
+          ],
+          "three_window_verdict": "regression",
+          "parent_over_cand_range": [
+            0.5163,
+            0.5223
+          ],
+          "pytorch_over_cand_range": [
+            0.5606,
+            0.5781
+          ],
+          "parent_median_us_screen": 9.255,
+          "cand_median_us_screen": 17.821,
+          "cand_p90_us_screen": 17.971
+        }
+      },
+      "promotion_eligible": false
+    }
+  },
+  {
+    "step": 9,
+    "tool_name": "profile_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C7",
+      "shape_id": "R07",
+      "sum_kernel_avg_us": 28032.683999999994,
+      "total_profiled_launches": 926,
+      "kernel_breakdown": [
+        {
+          "kernel_name": "hipMalloc",
+          "avg_us": 26507.541,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipModuleGetFunction",
+          "avg_us": 411.546,
+          "calls": 2
+        },
+        {
+          "kernel_name": "hipLaunchKernel",
+          "avg_us": 622.727,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipModuleLoadData",
+          "avg_us": 272.448,
+          "calls": 2
+        },
+        {
+          "kernel_name": "hipModuleUnload",
+          "avg_us": 107.603,
+          "calls": 2
+        },
+        {
+          "kernel_name": "hipModuleLaunchKernel",
+          "avg_us": 1.855,
+          "calls": 50
+        },
+        {
+          "kernel_name": "hipDeviceSynchronize",
+          "avg_us": 32.264,
+          "calls": 2
+        },
+        {
+          "kernel_name": "hipSetDevice",
+          "avg_us": 0.104,
+          "calls": 155
+        },
+        {
+          "kernel_name": "hipGetDevice",
+          "avg_us": 0.063,
+          "calls": 224
+        },
+        {
+          "kernel_name": "hipModuleLoad",
+          "avg_us": 3.65,
+          "calls": 3
+        },
+        {
+          "kernel_name": "hipDevicePrimaryCtxGetState",
+          "avg_us": 0.84,
+          "calls": 6
+        },
+        {
+          "kernel_name": "hipGetDeviceProperties",
+          "avg_us": 2.17,
+          "calls": 2
+        },
+        {
+          "kernel_name": "__hipPopCallConfiguration",
+          "avg_us": 4.32,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipGetDeviceCount",
+          "avg_us": 0.616,
+          "calls": 5
+        },
+        {
+          "kernel_name": "hipStreamIsCapturing",
+          "avg_us": 0.563,
+          "calls": 3
+        },
+        {
+          "kernel_name": "__hipPushCallConfiguration",
+          "avg_us": 1.18,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipGetLastError",
+          "avg_us": 0.295,
+          "calls": 2
+        },
+        {
+          "kernel_name": "hipDeviceGetStreamPriorityRange",
+          "avg_us": 0.41,
+          "calls": 1
+        },
+        {
+          "kernel_name": "Total",
+          "avg_us": 62.489,
+          "calls": 463
+        }
+      ],
+      "pmc_kernels": [
+        {
+          "kernel_name": "main_part_kernel",
+          "kernel dispatch index": "1",
+          "gpu id": "4",
+          "dispatch queue id": "0",
+          "dispatch queue index": "3",
+          "process id": "4113504",
+          "thread id": "4113504",
+          "grid size": "8192",
+          "work group size": "128",
+          "shared memory size": "512",
+          "scratch size": "0",
+          "vgpr count": "20",
+          "sgpr count": "16",
+          "fbarrier count": "0",
+          "signal handle": "0x0",
+          "kernel time": "0.000004(s)",
+          "processed ALU instructions": "0.3898709986(%)",
+          "performance": "64.275692(Gflops)",
+          "shared memory operation": "1024",
+          "shared memory bank conflict": "0.0000000000(%)",
+          "L1 cache unit is active": "5.3129479216(%)",
+          "L1 cache unit is stalled": "0.4956999522(%)",
+          "L2 cache write unit is stalled": "0.0000000000(%)",
+          "L2 cache hit rate": "12.772718(%)"
+        },
+        {
+          "kernel_name": "main_merge_kernel",
+          "kernel dispatch index": "2",
+          "gpu id": "4",
+          "dispatch queue id": "0",
+          "dispatch queue index": "4",
+          "process id": "4113504",
+          "thread id": "4113504",
+          "grid size": "512",
+          "work group size": "128",
+          "shared memory size": "0",
+          "scratch size": "0",
+          "vgpr count": "8",
+          "sgpr count": "16",
+          "fbarrier count": "0",
+          "signal handle": "0x0",
+          "kernel time": "0.000004(s)",
+          "processed ALU instructions": "0.0168918919(%)",
+          "performance": "2.901333(Gflops)",
+          "shared memory operation": "32",
+          "shared memory bank conflict": "0.0000000000(%)",
+          "L1 cache unit is active": "0.2186009539(%)",
+          "L1 cache unit is stalled": "0.1068163752(%)",
+          "L2 cache write unit is stalled": "0.0000000000(%)",
+          "L2 cache hit rate": "65.573770(%)"
+        }
+      ],
+      "dynamic_unknown": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "physical_register_liveness": null
+      },
+      "raw_dir": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_new_skill_v2/profiles/C7"
+    }
+  },
+  {
+    "step": 10,
+    "assistant_content": "**C7 result is decisive and negative on the target shape:**\n\n| Shape | Verdict | Parent | Candidate |\n|---|---|---|---|\n| R05 | tie | 9.382 µs | 9.448 µs |\n| R06 | tie | 9.483 µs | 9.388 µs |\n| **R07** | **regression ×3** | **9.255 µs** | **17.821 µs (1.92× slower)** |\n\nThe profile explains it: `main_part_kernel` stayed at ~4 µs (16× more blocks bought nothing) and `main_merge_kernel` added **another ~4 µs** — per-launch dispatch on BW1000 has a ~4 µs floor, so the parent's 4.691 µs was already near that floor, not parallelism-bound. Plus a second FFI call and a `torch.empty` on the CPU side. Falsification conditions (b) and (d) both fired.\n\nWith one valid candidate left, I'm switching to the untested single-kernel route: one launch, zero allocation, dual independent register accumulator streams merged in-register into one 1D fragment before a single `T.reduce_sum`.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-b6e5910ee033d661",
+        "type": "function",
+        "function": {
+          "name": "submit_structural_candidate",
+          "arguments": "{\"parent_evidence_ids\": [\"monday_environment\", \"monday_hardware_snapshot\", \"monday_parent_baselines\", \"parent_source_reduce_sum_fp32\", \"pmc_reduce_R07\"], \"bottleneck_hypothesis\": \"C7 falsified the CU-underutilization theory for R07: giving the row 16x more blocks (4 -> 64) left main_part_kernel at ~4 us and the extra merge kernel cost another ~4 us (profile_candidate R07), so per-dispatch latency, not CU count, dominates the 4.691 us parent kernel. The remaining addressable cost inside a single launch is the dependency structure of the parent's load chain: pmc_reduce_R07 shows ALU 0.048%, L1 active 1.6%, L2 hit 2.57%, scratch 0, bank conflict 0% - each thread runs one dependent accumulator stream through 64 serial tile iterations, so issued loads are serialized by a single accumulator chain. Fix (single kernel, one launch, zero allocation): each thread keeps two independent register accumulator streams over interleaved column tiles, halving the serial trip count and doubling outstanding loads per thread, then merges them in-register into ONE 1D partial fragment before exactly one T.reduce_sum (skill rule 4, the exact mistake that failed week-5 C3). Odd tile counts (R05 17, R06 17) take the frozen parent graph unchanged.\", \"expected_metric_change\": \"R07: serial tile iterations 64 -> 32 with 2 independent load streams per thread; hipprof main_kernel time below the 4.691 us parent, launch count unchanged at 1 per call and no workspace allocation, so the whole kernel saving converts to full-call wall: targeted under ~8.9 us vs the 9.255 us parent median (gate g = max(3%, 3*aa_d); measured aa_gate_g = 0.0382). R05/R06 compile to the byte-identical parent device graph and keep the direct compiled-callable path, so their 9.382/9.483 us medians must stay inside the A/A band with zero regression.\", \"falsification\": \"Rejected if (a) R07 full-call wall does not beat the parent median by >= max(3%, 3*aa_d) across the three independent paired windows - that would mean the ~4 us per-dispatch floor plus CPU-side call overhead leave no headroom for any in-kernel restructuring and the parent should be retained; or (b) hipprof shows main_kernel time unchanged or higher, disproving the single-accumulator-chain latency theory (loads were already pipelined by the compiler); or (c) R05 or R06 regresses beyond its A/A gate, proving the even-tile guard leaked the dual-accumulator graph onto short rows; or (d) the compiled HIP audit reports more than one AllReduce or any register spill (scratch > 0), meaning the in-register merge did not collapse into a single block reduction.\", \"mechanism_family\": \"register_wave_shuffle\", \"candidate_source\": \"\\\"\\\"\\\"HCU FP32 row-sum: single-kernel dual register accumulator streams.\\n\\nEvidence that drove this route: C7 (split-K, 4 -> 64 blocks on R07) left the\\nsplit kernel at ~4 us and its merge kernel added another ~4 us, so per-dispatch\\nlatency dominates and extra launches only inflate the full-call wall. This\\ncandidate therefore keeps the parent's parallel mapping exactly (grid = m\\nblocks, threads=128, one launch, no workspace allocation) and restructures only\\nthe in-thread data flow and reduction hierarchy:\\n\\n  * data movement: each thread issues TWO independent load/accumulate streams\\n    over interleaved column tiles (acc_a over even tiles, acc_b over odd\\n    tiles), halving the serial trip count and doubling outstanding loads per\\n    thread instead of walking one 64-iteration dependent accumulator chain.\\n  * reduction hierarchy: the two register streams are merged IN-REGISTER into a\\n    single 1D partial fragment, then exactly ONE T.reduce_sum runs for the whole\\n    kernel (skill rule 4; week-5 C3 failed by calling reduce twice).\\n  * tail: every load keeps an explicit `if column < n` scalar guard.\\n\\nGeometries whose column-tile count is odd (R05 1x4097 and R06 128x4097 -> 17\\ntiles) get the frozen parent single-kernel graph and the compiled callable is\\nreturned directly, so their device graph, launch sequence and allocation profile\\nstay byte-identical to the parent. No test dimensions are hardcoded; the branch\\nuses only n, block and the tile count.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n\\ndef build(m, n, *, block=256, threads=128):\\n    if any(type(value) is not int or value <= 0 for value in (m, n, block, threads)):\\n        raise ValueError(\\\"shape, block and threads must be positive integers\\\")\\n    if threads > 1024:\\n        raise ValueError(\\\"threads exceeds the recorded HCU target limit\\\")\\n\\n    tiles = -(-n // block)\\n    # Pairing only pays when there are at least two tiles to interleave; odd\\n    # tile counts keep the frozen parent graph (also covers R05/R06 at 17 tiles).\\n    use_dual = bool(tiles >= 2 and tiles % 2 == 0)\\n\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n    target_hcu = {\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch}\\n\\n    if not use_dual:\\n        # ---- frozen parent path: one block per row, serial column-tile loop ----\\n        @T.prim_func\\n        def main_parent(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n            with T.Kernel(m, threads=threads) as row:\\n                partial = T.alloc_fragment((block,), \\\"float32\\\")\\n                total = T.alloc_fragment((1,), \\\"float32\\\")\\n                T.clear(partial)\\n                for tile in T.serial(tiles):\\n                    for lane in T.Parallel(block):\\n                        column = tile * block + lane\\n                        if column < n:\\n                            partial[lane] += X[row, column]\\n                T.reduce_sum(partial, total, dim=0)\\n                Y[row, 0] = total[0]\\n\\n        return tilelang.compile(main_parent, target=target_hcu)\\n\\n    # ---- long-row path: two independent register streams, one block reduce ----\\n    @T.prim_func\\n    def main_dual(X: T.Tensor((m, n), \\\"float32\\\"), Y: T.Tensor((m, 1), \\\"float32\\\")):\\n        with T.Kernel(m, threads=threads) as row:\\n            acc_a = T.alloc_fragment((block,), \\\"float32\\\")\\n            acc_b = T.alloc_fragment((block,), \\\"float32\\\")\\n            partial = T.alloc_fragment((block,), \\\"float32\\\")\\n            total = T.alloc_fragment((1,), \\\"float32\\\")\\n            T.clear(acc_a)\\n            T.clear(acc_b)\\n            for tile in T.serial(tiles // 2):\\n                for lane in T.Parallel(block):\\n                    column_a = (2 * tile) * block + lane\\n                    if column_a < n:\\n                        acc_a[lane] += X[row, column_a]\\n                for lane in T.Parallel(block):\\n                    column_b = (2 * tile + 1) * block + lane\\n                    if column_b < n:\\n                        acc_b[lane] += X[row, column_b]\\n            # merge the two register streams in-thread: one 1D fragment, then a\\n            # single block-wide reduction (never two AllReduces).\\n            for lane in T.Parallel(block):\\n                partial[lane] = acc_a[lane] + acc_b[lane]\\n            T.reduce_sum(partial, total, dim=0)\\n            Y[row, 0] = total[0]\\n\\n    return tilelang.compile(main_dual, target=target_hcu)\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 10,
+    "tool_name": "submit_structural_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C8",
+      "status": "correctness_passed",
+      "checks_passed": 20,
+      "max_abs_err": 3.814697265625e-05,
+      "fingerprint": {
+        "device_code_sha256": "bf50be9b4f420ed6776713f19d01673c4fbb72076b33d51cd949ecc47d668a53",
+        "launch_sha256": "362b1fb74ac5de0c854bf727d7868db65c206823a8d8ca295dc15e1b0e73f2ea",
+        "source_sha256": "10b496ec160dbac77eff605024f1cd9fe6fe93609ff6296ed34372e001952754",
+        "combined_device_key": "c976b9aaefdd9a627c0419355f25b3cca5996815260ffd4b2b498861caa13994"
+      },
+      "hip_audit": {
+        "R05": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        },
+        "R06": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        },
+        "R07": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": []
+        }
+      },
+      "valid_candidates_used": 2,
+      "valid_candidates_budget": 2
+    }
+  },
+  {
+    "step": 11,
+    "assistant_content": "C8 passed 20/20 with the critical audit confirmation: **R07 `allreduce_count = 1`, `syncthreads_count = 0`** — the two register streams collapsed in-register into a single block reduction. Running paired benchmark and profile.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-87e9fa703b6882e0",
+        "type": "function",
+        "function": {
+          "name": "run_paired_benchmark",
+          "arguments": "{\"candidate_id\": \"C8\"}"
+        }
+      },
+      {
+        "id": "chatcmpl-tool-a5b25f2c484d53de",
+        "type": "function",
+        "function": {
+          "name": "profile_candidate",
+          "arguments": "{\"candidate_id\": \"C8\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 11,
+    "tool_name": "run_paired_benchmark",
+    "tool_result_summary": {
+      "candidate_id": "C8",
+      "aa_gate_g": 0.0382,
+      "per_shape": {
+        "R05": {
+          "window_classes": [
+            "tie",
+            "tie",
+            "tie"
+          ],
+          "three_window_verdict": "tie",
+          "parent_over_cand_range": [
+            0.9933,
+            1.0041
+          ],
+          "pytorch_over_cand_range": [
+            0.8284,
+            0.8368
+          ],
+          "parent_median_us_screen": 9.524,
+          "cand_median_us_screen": 9.485,
+          "cand_p90_us_screen": 9.563
+        },
+        "R06": {
+          "window_classes": [
+            "tie",
+            "tie",
+            "tie"
+          ],
+          "three_window_verdict": "tie",
+          "parent_over_cand_range": [
+            1.0024,
+            1.0099
+          ],
+          "pytorch_over_cand_range": [
+            1.1892,
+            1.2134
+          ],
+          "parent_median_us_screen": 9.435,
+          "cand_median_us_screen": 9.413,
+          "cand_p90_us_screen": 9.594
+        },
+        "R07": {
+          "window_classes": [
+            "tie",
+            "tie",
+            "tie"
+          ],
+          "three_window_verdict": "tie",
+          "parent_over_cand_range": [
+            0.9926,
+            1.0159
+          ],
+          "pytorch_over_cand_range": [
+            1.0805,
+            1.1008
+          ],
+          "parent_median_us_screen": 9.353,
+          "cand_median_us_screen": 9.316,
+          "cand_p90_us_screen": 9.438
+        }
+      },
+      "promotion_eligible": false
+    }
+  },
+  {
+    "step": 11,
+    "tool_name": "profile_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C8",
+      "shape_id": "R07",
+      "sum_kernel_avg_us": 24553.31100000001,
+      "total_profiled_launches": 518,
+      "kernel_breakdown": [
+        {
+          "kernel_name": "hipMalloc",
+          "avg_us": 22698.752,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipLaunchKernel",
+          "avg_us": 580.518,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipModuleLoadData",
+          "avg_us": 522.949,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipModuleGetFunction",
+          "avg_us": 456.34,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipModuleUnload",
+          "avg_us": 160.077,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipModuleLaunchKernel",
+          "avg_us": 2.092,
+          "calls": 25
+        },
+        {
+          "kernel_name": "hipDeviceSynchronize",
+          "avg_us": 23.399,
+          "calls": 2
+        },
+        {
+          "kernel_name": "hipModuleLoad",
+          "avg_us": 3.676,
+          "calls": 3
+        },
+        {
+          "kernel_name": "hipSetDevice",
+          "avg_us": 0.123,
+          "calls": 79
+        },
+        {
+          "kernel_name": "hipGetDevice",
+          "avg_us": 0.072,
+          "calls": 124
+        },
+        {
+          "kernel_name": "__hipPopCallConfiguration",
+          "avg_us": 5.32,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipDevicePrimaryCtxGetState",
+          "avg_us": 0.686,
+          "calls": 6
+        },
+        {
+          "kernel_name": "hipGetDeviceProperties",
+          "avg_us": 1.66,
+          "calls": 2
+        },
+        {
+          "kernel_name": "hipGetDeviceCount",
+          "avg_us": 0.432,
+          "calls": 5
+        },
+        {
+          "kernel_name": "hipStreamIsCapturing",
+          "avg_us": 0.61,
+          "calls": 3
+        },
+        {
+          "kernel_name": "__hipPushCallConfiguration",
+          "avg_us": 0.99,
+          "calls": 1
+        },
+        {
+          "kernel_name": "hipGetLastError",
+          "avg_us": 0.365,
+          "calls": 2
+        },
+        {
+          "kernel_name": "hipDeviceGetStreamPriorityRange",
+          "avg_us": 0.4,
+          "calls": 1
+        },
+        {
+          "kernel_name": "Total",
+          "avg_us": 94.85,
+          "calls": 259
+        }
+      ],
+      "pmc_kernels": [
+        {
+          "kernel_name": "main_dual_kernel",
+          "kernel dispatch index": "1",
+          "gpu id": "4",
+          "dispatch queue id": "0",
+          "dispatch queue index": "3",
+          "process id": "4129479",
+          "thread id": "4129479",
+          "grid size": "512",
+          "work group size": "128",
+          "shared memory size": "512",
+          "scratch size": "0",
+          "vgpr count": "24",
+          "sgpr count": "16",
+          "fbarrier count": "0",
+          "signal handle": "0x0",
+          "kernel time": "0.000007(s)",
+          "processed ALU instructions": "0.0473119921(%)",
+          "performance": "7.936000(Gflops)",
+          "shared memory operation": "64",
+          "shared memory bank conflict": "0.0000000000(%)",
+          "L1 cache unit is active": "4.9043267580(%)",
+          "L1 cache unit is stalled": "0.1383112671(%)",
+          "L2 cache write unit is stalled": "0.0000000000(%)",
+          "L2 cache hit rate": "2.566518(%)"
+        }
+      ],
+      "dynamic_unknown": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "physical_register_liveness": null
+      },
+      "raw_dir": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_new_skill_v2/profiles/C8"
+    }
+  },
+  {
+    "step": 12,
+    "assistant_content": "Both structural routes are now empirically exhausted. Final evidence:\n\n**C8 (dual register accumulator streams, single launch):**\n- Three-window verdict: **tie on all three shapes** — R05 0.9933–1.0041, R06 1.0024–1.0099, R07 0.9926–1.0159, against gate g = 0.0382. Zero regressions, but no confirmed gain.\n- Profile: `main_dual_kernel` VGPR 24, scratch 0, LDS 512 B, bank conflict 0%, `allreduce_count=1`. **L1 active rose 1.61% → 4.90%** (the doubled load-level parallelism was really issued), yet kernel time and 7.936 Gflops are *identical* to the parent — the extra MLP was absorbed without shortening the kernel.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-bb0ac8d74a04c11d",
+        "type": "function",
+        "function": {
+          "name": "finalize_decision",
+          "arguments": "{\"action\": \"retain_parent\", \"selected_candidate_id\": \"C8\", \"stop_reason\": \"RETAIN PARENT (reduce_sum_fp32_b256_t128). Both allowed structural candidates were built, validated on HCU4 (0000:86:00.0) and measured; neither reached the 3-window full-call gate (aa_gate_g=0.0382), and no candidate is promotion-eligible.\\n\\nROUTE 1 - C7 hybrid_structural (scarce-row split-K, R07 grid 4 -> 64 blocks, power-of-two S=16 derived from the 80-CU snapshot, plus a cross-block merge kernel; R05/R06 kept the frozen parent graph). Correctness 20/20 (max_abs_err 3.8e-5). Result: R05 tie (0.993-1.003), R06 tie (1.008-1.010), but R07 REGRESSED in 3/3 windows: parent 9.255 us -> candidate 17.821 us (parent/cand 0.5163-0.5223), i.e. 1.92x slower. profile_candidate explains it and falsifies the CU-underutilization hypothesis: main_part_kernel (grid 8192 threads = 64 blocks x 128, VGPR 20, scratch 0) still cost ~4 us, and main_merge_kernel added ANOTHER ~4 us, so per-dispatch latency, not CU count, dominates the parent's 4.691 us kernel; on the CPU side the second FFI entry plus the torch.empty partial workspace added further cost. Falsification conditions (b) and (d) both fired -> multi-block split is launch/allocation-dominated on this shape and is closed.\\n\\nROUTE 2 - C8 register_wave_shuffle (single kernel, one launch, zero allocation: two independent register accumulator streams over interleaved column tiles, halving R07 serial tile iterations 64 -> 32, merged IN-REGISTER into one 1D fragment before exactly one T.reduce_sum; odd-tile geometries R05/R06 (17 tiles) return the byte-identical parent graph). Correctness 20/20 (max_abs_err 3.8e-5); hip_audit confirms R07 allreduce_count=1, syncthreads_count=0, no spill. Result: tie everywhere (R05 0.9933-1.0041, R06 1.0024-1.0099, R07 0.9926-1.0159). Profile: main_dual_kernel VGPR 24, scratch 0, LDS 512 B, bank conflict 0%, and L1 active rose 1.61% -> 4.90%, proving the doubled load-level parallelism was actually issued, yet kernel time and performance (7.936 Gflops) are unchanged versus the parent. Falsification condition (b) fired: the load stream was already latency-saturated, so in-thread restructuring has no headroom.\\n\\nEXPLICIT LAUNCH/ALLOCATION ACCOUNTING (per rule 5): the R07 kernel is 4.691 us of a 9.188-9.353 us full-call wall, so ~4.5-4.7 us of every call is launch + output-allocation + CPU-side overhead. C7 proves this floor is asymmetric and punishing: it did not reduce the main kernel time at all (~4 us for 4 blocks and ~4 us again for 64 blocks) and each extra launch cost ~4 us of GPU dispatch (hipModuleLaunchKernel ~1.9-2.1 us CPU each) plus a workspace allocation, doubling the wall. Conversely C8 kept exactly one launch and zero allocation, so its entire (zero) kernel-time change passed through to the wall unchanged - it matched the parent within noise rather than being cancelled. Net: at 262 KB of traffic the R07 kernel already sits at the per-dispatch latency floor, leaving under 3% of wall addressable by in-kernel data-movement or reduction-hierarchy changes, while any added stage costs more than the whole remaining margin.\\n\\nSTATE: parent retained with zero regressions; parent keeps its measured advantage over torch.sum on the target R07 (pytorch/cand 1.0805-1.1008) and on R06 (1.1892-1.2134). R05 remains slower than torch (0.8284-0.8368) but is a 1x4097 single-row shape where any split or extra workspace only adds the same launch/allocation cost that C7 measured. measured_dram_bytes and occupancy stayed unknown in both profiles, so no DRAM-bandwidth-bound claim is made. Budget exhausted (2/2 valid structural candidates). The next avenue is outside kernel restructuring: shrinking the fixed launch/output-allocation floor of the call path itself.\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 12,
+    "tool_name": "finalize_decision",
+    "tool_result_summary": {
+      "status": "finalized",
+      "action": "retain_parent",
+      "selected_candidate_id": "C8",
+      "stop_reason": "RETAIN PARENT (reduce_sum_fp32_b256_t128). Both allowed structural candidates were built, validated on HCU4 (0000:86:00.0) and measured; neither reached the 3-window full-call gate (aa_gate_g=0.0382), and no candidate is promotion-eligible.\n\nROUTE 1 - C7 hybrid_structural (scarce-row split-K, R07 grid 4 -> 64 blocks, power-of-two S=16 derived from the 80-CU snapshot, plus a cross-block merge kernel; R05/R06 kept the frozen parent graph). Correctness 20/20 (max_abs_err 3.8e-5). Result: R05 tie (0.993-1.003), R06 tie (1.008-1.010), but R07 REGRESSED in 3/3 windows: parent 9.255 us -> candidate 17.821 us (parent/cand 0.5163-0.5223), i.e. 1.92x slower. profile_candidate explains it and falsifies the CU-underutilization hypothesis: main_part_kernel (grid 8192 threads = 64 blocks x 128, VGPR 20, scratch 0) still cost ~4 us, and main_merge_kernel added ANOTHER ~4 us, so per-dispatch latency, not CU count, dominates the parent's 4.691 us kernel; on the CPU side the second FFI entry plus the torch.empty partial workspace added further cost. Falsification conditions (b) and (d) both fired -> multi-block split is launch/allocation-dominated on this shape and is closed.\n\nROUTE 2 - C8 register_wave_shuffle (single kernel, one launch, zero allocation: two independent register accumulator streams over interleaved column tiles, halving R07 serial tile iterations 64 -> 32, merged IN-REGISTER into one 1D fragment before exactly one T.reduce_sum; odd-tile geometries R05/R06 (17 tiles) return the byte-identical parent graph). Correctness 20/20 (max_abs_err 3.8e-5); hip_audit confirms R07 allreduce_count=1, syncthreads_count=0, no spill. Result: tie everywhere (R05 0.9933-1.0041, R06 1.0024-1.0099, R07 0.9926-1.0159). Profile: main_dual_kernel VGPR 24, scratch 0, LDS 512 B, bank conflict 0%, and L1 active rose 1.61% -> 4.90%, proving the doubled load-level parallelism was actually issued, yet kernel time and performance (7.936 Gflops) are unchanged versus the parent. Falsification condition (b) fired: the load stream was already latency-saturated, so in-thread restructuring has no headroom.\n\nEXPLICIT LAUNCH/ALLOCATION ACCOUNTING (per rule 5): the R07 kernel is 4.691 us of a 9.188-9.353 us full-call wall, so ~4.5-4.7 us of every call is launch + output-allocation + CPU-side overhead. C7 proves this floor is asymmetric and punishing: it did not reduce the main kernel time at all (~4 us for 4 blocks and ~4 us again for 64 blocks) and each extra launch cost ~4 us of GPU dispatch (hipModuleLaunchKernel ~1.9-2.1 us CPU each) plus a workspace allocation, doubling the wall. Conversely C8 kept exactly one launch and zero allocation, so its entire (zero) kernel-time change passed through to the wall unchanged - it matched the parent within noise rather than being cancelled. Net: at 262 KB of traffic the R07 kernel already sits at the per-dispatch latency floor, leaving under 3% of wall addressable by in-kernel data-movement or reduction-hierarchy changes, while any added stage costs more than the whole remaining margin.\n\nSTATE: parent retained with zero regressions; parent keeps its measured advantage over torch.sum on the target R07 (pytorch/cand 1.0805-1.1008) and on R06 (1.1892-1.2134). R05 remains slower than torch (0.8284-0.8368) but is a 1x4097 single-row shape where any split or extra workspace only adds the same launch/allocation cost that C7 measured. measured_dram_bytes and occupancy stayed unknown in both profiles, so no DRAM-bandwidth-bound claim is made. Budget exhausted (2/2 valid structural candidates). The next avenue is outside kernel restructuring: shrinking the fixed launch/output-allocation floor of the call path itself."
+    }
+  }
+]

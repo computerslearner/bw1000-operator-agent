@@ -1,0 +1,198 @@
+{
+  "model": "Qwen3.8-Flash-Next",
+  "pci_bus_id": "0000:86:00.0",
+  "skill_bundle_sha256": "87a4038551351955a9ba15ef5961e2c4102d24e94e8f53f36b87d6b066e3947d",
+  "model_calls": [
+    {
+      "step": 1,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 1506,
+      "completion_tokens": 34,
+      "total_tokens": 1540,
+      "elapsed_sec": 1.825,
+      "response_id": "chatcmpl-a700ad9bd3a69a93"
+    },
+    {
+      "step": 2,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 10894,
+      "completion_tokens": 3867,
+      "total_tokens": 14761,
+      "elapsed_sec": 194.94,
+      "response_id": "chatcmpl-bbc484a8b9a3728d"
+    },
+    {
+      "step": 3,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 15161,
+      "completion_tokens": 3393,
+      "total_tokens": 18554,
+      "elapsed_sec": 174.461,
+      "response_id": "chatcmpl-94e3307ef1715920"
+    },
+    {
+      "step": 4,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 18618,
+      "completion_tokens": 1977,
+      "total_tokens": 20595,
+      "elapsed_sec": 66.252,
+      "response_id": "chatcmpl-9e7ae39fe00be670"
+    },
+    {
+      "step": 5,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 21226,
+      "completion_tokens": 4194,
+      "total_tokens": 25420,
+      "elapsed_sec": 156.346,
+      "response_id": "chatcmpl-89182d56a38f5d84"
+    },
+    {
+      "step": 6,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 25472,
+      "completion_tokens": 2142,
+      "total_tokens": 27614,
+      "elapsed_sec": 110.694,
+      "response_id": "chatcmpl-a834b5bc58bdd1c6"
+    },
+    {
+      "step": 7,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 28247,
+      "completion_tokens": 4287,
+      "total_tokens": 32534,
+      "elapsed_sec": 184.236,
+      "response_id": "chatcmpl-89760b182c2eb4ab"
+    },
+    {
+      "step": 8,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 33188,
+      "completion_tokens": 3042,
+      "total_tokens": 36230,
+      "elapsed_sec": 157.809,
+      "response_id": "chatcmpl-bea3ebd58e752a6f"
+    },
+    {
+      "step": 9,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 36720,
+      "completion_tokens": 431,
+      "total_tokens": 37151,
+      "elapsed_sec": 29.7,
+      "response_id": "chatcmpl-99ccf73f8c06942f"
+    },
+    {
+      "step": 10,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 38842,
+      "completion_tokens": 4223,
+      "total_tokens": 43065,
+      "elapsed_sec": 192.151,
+      "response_id": "chatcmpl-97f2fd6b423b6bfb"
+    },
+    {
+      "step": 11,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 43555,
+      "completion_tokens": 188,
+      "total_tokens": 43743,
+      "elapsed_sec": 9.062,
+      "response_id": "chatcmpl-8d26d941ac36359f"
+    },
+    {
+      "step": 12,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 45109,
+      "completion_tokens": 2405,
+      "total_tokens": 47514,
+      "elapsed_sec": 116.525,
+      "response_id": "chatcmpl-b741c9df99231022"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "inspect_hardware_and_parent",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "submit_structural_candidate",
+      "elapsed_sec": 3.585
+    },
+    {
+      "tool": "submit_structural_candidate",
+      "elapsed_sec": 0.011
+    },
+    {
+      "tool": "submit_structural_candidate",
+      "elapsed_sec": 7.358
+    },
+    {
+      "tool": "submit_structural_candidate",
+      "elapsed_sec": 0.011
+    },
+    {
+      "tool": "submit_structural_candidate",
+      "elapsed_sec": 5.071
+    },
+    {
+      "tool": "submit_structural_candidate",
+      "elapsed_sec": 2.657
+    },
+    {
+      "tool": "submit_structural_candidate",
+      "elapsed_sec": 6.22
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 18.547
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 6.492
+    },
+    {
+      "tool": "submit_structural_candidate",
+      "elapsed_sec": 7.969
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 15.956
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 6.391
+    },
+    {
+      "tool": "finalize_decision",
+      "elapsed_sec": 0.0
+    }
+  ],
+  "anomalies": []
+}

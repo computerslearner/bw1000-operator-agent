@@ -61,3 +61,24 @@
 
 - **调用成本**：`7` 次模型请求、`7` 次工具调用、`113,869` total tokens、模型请求累计墙钟 `621.35 s`、`0` 次格式/截断/传输异常；有效结构候选消耗 `1/2`。
 - **最终裁决**：**保留父版（`retain_parent`）**。父版在 R06（`1.29×`）与 R07（`1.15×`）上已快于同卡 `torch.sum`，R05（`0.84×`）受启动底噪限制非核内结构可解；本轮交付了 1 份通过 20/20 正确性检查的真实结构候选（`C3`）、完整反证与发射开销拆解，满足第五周任务单 §二.2 与 §四.3 的验收标准。
+
+---
+
+## 六、Round 2（升级底座复跑）：双结构路线实测闭环（`evidence_new_skill_v2/`）
+
+针对 Round 1 暴露的三个短板（`C3` 做了 2–3 次 `tl::AllReduce` 却未反馈给模型、模型只用 `1/2` 候选预算就靠纸面估算放弃多块拆分、缺少 TileLang 语法速查卡），我们在完成 **P1–P5 底座升级**（提交 `8127a76`、`f699d6f`）后，在同一物理卡 **HCU4（`0000:86:00.0`）** 上重新执行了完整自主优化会话（[run_summary.json](evidence_new_skill_v2/run_summary.json) · [trajectory.json](evidence_new_skill_v2/trajectory.json) · [model_ledger.json](evidence_new_skill_v2/model_ledger.json) · [skill_manifest.json](evidence_new_skill_v2/skill_manifest.json)，Skill bundle SHA-256 `87a40385…`）。
+
+- **调用与门禁**：`12` 次模型请求、`14` 次工具调用、`348,721` tokens、模型墙钟 `1394.0 s`、`0` 次异常、`0` 人工介入；用满 **`2/2` 有效结构候选**（`C7`、`C8`），同卡 A/A `d = 0.01274`、门槛 `g = 3.82%`。其中 `C2/C4` 缺少证据字段在 10 ms 内被预检拦截；`C7` 经过 `C1/C3/C5/C6` 调试跑通两阶段拆分核，`C8` 单核双流单次归约**首稿一次通过 20/20 正确性检查**。
+
+### 双路线实测结果对比
+
+| 候选与结构路线 | 正确性与 `hip_audit` | R05 (`1×4097`) 父/候 | R06 (`128×4097`) 父/候 | R07 (`4×16384`) 父/候 & PyTorch/候 | PMC 硬件拆解 |
+|---|---|---:|---:|---|---|
+| **`C7` (`hybrid_structural`)**<br>R07 两阶段 16 块拆分（grid `4→64` + `merge` 核）；R05/R06 保留父版图 | 20/20（误差 `3.8e-5`）；[C7 diff](evidence_new_skill_v2/candidates/C7/proposal.diff) | `0.993–1.003×`<br>持平 | `1.008–1.010×`<br>持平 | **退化 `0.516–0.522×`**（`9.26 → 17.82 µs`，慢 `1.92×`）；PyTorch/C7 `0.561–0.578×` | [C7 PMC](evidence_new_skill_v2/profiles/C7/pmc_trace.txt)：64 块 `main_part_kernel` 仍耗 `~4 µs`，`main_merge_kernel` 再加 `~4 µs`，叠加第二次 FFI 启动与临时缓冲分配——**实测证伪 R07 的“CU 利用率不足”假设** |
+| **`C8` (`register_wave_shuffle`)**<br>单核零分配：双独立寄存器累加流，线程内合并后仅 **1 次** `T.reduce_sum`；R05/R06 保留父版图 | 20/20（误差 `3.8e-5`）；**`allreduce_count = 1`, `syncthreads = 0`, 零告警**；[C8 diff](evidence_new_skill_v2/candidates/C8/proposal.diff) | `0.993–1.004×`<br>持平 | `1.002–1.010×`<br>持平 | **持平 `0.993–1.016×`**（`9.35 → 9.32 µs`）；PyTorch/C8 `1.081–1.101×` | [C8 PMC](evidence_new_skill_v2/profiles/C8/pmc_trace.txt)：`VGPR=24, LDS=512B, scratch=0`，`L1 active` 从 `1.61%` 升至 **`4.90%`**（翻 3 倍），证明双流并行加载确实落地，但核时间与 `7.94 Gflops` 未突破单次派发延迟底噪 |
+
+- **Round 1 vs Round 2 的核心进步**：
+  1. **告别纸面猜想**：Round 1 只测了 1 个候选就提前停止；Round 2 实机跑通并测完了**两阶段 64 块拆分（`C7`）**和**单核双流单次归约（`C8`）**两条完全不同的结构路线。
+  2. **彻底修掉“假优化”**：`C8` 在 `hip_audit` 下严格做到 `allreduce_count = 1`、`R05/R06` 零副作用，且 `L1 active` 实测提升 3 倍。
+  3. **给出不可辩驳的最终硬件结论**：在 `256 KB` 的 `R07 (4×16384)` 上，单次 GPU 派发底噪（`~4 µs`）+ 宿主启动/输出分配底噪（`~4.5 µs`）已占满 `9.2 µs` 墙钟，**任何核内结构重构都已无 >3% 空间，新增阶段只会把耗时翻倍至 `17.8 µs`**；父版已快于 PyTorch `1.08–1.10×`，后续唯一有效方向是优化宿主调用路径（如 `prepared` 启动器）。
+

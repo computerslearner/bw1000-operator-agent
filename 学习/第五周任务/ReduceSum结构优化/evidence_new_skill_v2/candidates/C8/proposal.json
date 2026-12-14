@@ -1,0 +1,13 @@
+{
+  "parent_evidence_ids": [
+    "monday_environment",
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "parent_source_reduce_sum_fp32",
+    "pmc_reduce_R07"
+  ],
+  "bottleneck_hypothesis": "C7 falsified the CU-underutilization theory for R07: giving the row 16x more blocks (4 -> 64) left main_part_kernel at ~4 us and the extra merge kernel cost another ~4 us (profile_candidate R07), so per-dispatch latency, not CU count, dominates the 4.691 us parent kernel. The remaining addressable cost inside a single launch is the dependency structure of the parent's load chain: pmc_reduce_R07 shows ALU 0.048%, L1 active 1.6%, L2 hit 2.57%, scratch 0, bank conflict 0% - each thread runs one dependent accumulator stream through 64 serial tile iterations, so issued loads are serialized by a single accumulator chain. Fix (single kernel, one launch, zero allocation): each thread keeps two independent register accumulator streams over interleaved column tiles, halving the serial trip count and doubling outstanding loads per thread, then merges them in-register into ONE 1D partial fragment before exactly one T.reduce_sum (skill rule 4, the exact mistake that failed week-5 C3). Odd tile counts (R05 17, R06 17) take the frozen parent graph unchanged.",
+  "expected_metric_change": "R07: serial tile iterations 64 -> 32 with 2 independent load streams per thread; hipprof main_kernel time below the 4.691 us parent, launch count unchanged at 1 per call and no workspace allocation, so the whole kernel saving converts to full-call wall: targeted under ~8.9 us vs the 9.255 us parent median (gate g = max(3%, 3*aa_d); measured aa_gate_g = 0.0382). R05/R06 compile to the byte-identical parent device graph and keep the direct compiled-callable path, so their 9.382/9.483 us medians must stay inside the A/A band with zero regression.",
+  "falsification": "Rejected if (a) R07 full-call wall does not beat the parent median by >= max(3%, 3*aa_d) across the three independent paired windows - that would mean the ~4 us per-dispatch floor plus CPU-side call overhead leave no headroom for any in-kernel restructuring and the parent should be retained; or (b) hipprof shows main_kernel time unchanged or higher, disproving the single-accumulator-chain latency theory (loads were already pipelined by the compiler); or (c) R05 or R06 regresses beyond its A/A gate, proving the even-tile guard leaked the dual-accumulator graph onto short rows; or (d) the compiled HIP audit reports more than one AllReduce or any register spill (scratch > 0), meaning the in-register merge did not collapse into a single block reduction.",
+  "mechanism_family": "register_wave_shuffle"
+}

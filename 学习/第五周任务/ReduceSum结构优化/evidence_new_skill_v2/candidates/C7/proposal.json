@@ -1,0 +1,13 @@
+{
+  "parent_evidence_ids": [
+    "monday_environment",
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "parent_source_reduce_sum_fp32",
+    "pmc_reduce_R07"
+  ],
+  "bottleneck_hypothesis": "R07 (4x16384) is parallelism/latency-bound, not bandwidth-bound: parent grid=[4,1,1] activates only 4 of 80 CUs (5%; monday_parent_baselines) with 512 threads total, giving 55.9 GB/s effective versus ~1843 GB/s theoretical DRAM (mem_clock 1800 MHz x 4096-bit bus, monday_hardware_snapshot). pmc_reduce_R07 shows no resource limit (VGPR=24, LDS=512B, scratch=0, bank conflict 0%, L1 active 1.6%, L2 hit 2.57%, ALU 0.048%), so CUs idle on the 64-iteration serial scalar load chain. Fix: give each row S disjoint column-segment blocks (S = power-of-two split count derived from the 80-CU field and tile count; R07 -> 16 splits, 64 blocks, 4 tiles each) accumulating in registers with one in-block tree reduce, then a tiny merge kernel over the S partials, compiled as two single-kernel programs (this builder mis-nests loops in a second T.Kernel of one prim_func). R05 (1x4097) and R06 (128x4097) fall outside the scarce-row/long-column guard and return the frozen parent 2-arg single-kernel graph, so they never pay an extra launch or allocation.",
+  "expected_metric_change": "R07: active blocks 4 -> 64 (5% -> ~80% of 80 CUs), per-block serial iterations 64 -> 4; hipprof kernel time from 4.691 us toward 1.5-2.5 us. Full-call wall, honestly including the partial-workspace allocation and both launches, targeted below ~8.9 us versus the 9.188 us parent median (gate g = max(3%, 3*aa_d=0.0093)) and under the 10.572 us PyTorch reference. R05/R06 compile to the identical parent graph on the same direct-kernel path, so their 9.443/9.270 us medians must hold within the A/A band (aa_d 0.0055/0.0158) with zero regression.",
+  "falsification": "Rejected if (a) R07 full-call wall fails to beat the parent median by >= max(3%, 3*aa_d) over the three independent paired windows; or (b) hipprof kernel time does not drop, disproving the parallelism-bound hypothesis (serial loop was issue-bound, not latency-bound); or (c) R05 or R06 regresses beyond its A/A gate, proving the geometry guard leaked the two-phase path onto short rows; or (d) kernel time drops but wall stays flat, meaning the partial allocation plus second launch eat the gain against the ~4.5 us uninstrumented wall floor — then the multi-block route is logged as launch/allocation-dominated and the remaining budget goes to the single-kernel register+wave64 route.",
+  "mechanism_family": "hybrid_structural"
+}
