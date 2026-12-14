@@ -138,7 +138,13 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
                 "with masked tiles and T.Parallel over the fragment. After all tiles, "
                 "T.reduce_sum(src, dst, dim=0) writes a length-one FP32 destination buffer. "
                 "A length-one source cannot combine independent threads. Keep a single "
-                "writer for the caller's (M,1) output. Also handle odd width 1003.\n"
+                "writer for the caller's (M,1) output. Also handle odd width 1003. "
+                "A 256-element fragment accumulated 32 terms per lane at width 8192 "
+                "and missed a near-zero CPU FP32 reference by 1.09673e-5. For long rows "
+                "(N >= 4096) bound the serial chain to at most eight inputs by using "
+                "a 1024-element distributed FP32 fragment and matching tile stride. "
+                "Choose this tile at build time. Keep the supplied block for shorter rows "
+                "and the supplied threads for the launch. Never branch on values or seeds.\n"
             )
         if adapter.key == "matmul_bias_silu_v1":
             text += ("TileLang loop variables from T.serial and T.Parallel are IR values. "
