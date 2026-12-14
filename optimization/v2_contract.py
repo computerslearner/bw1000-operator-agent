@@ -24,6 +24,38 @@ def build_rows(task_key: str, *, seeds: Sequence[int] = (2026, 2027), spec: Mapp
     return rows
 
 
+def special_cases(task_key, spec):
+    shapes = {s["shape_id"]: s for s in task_shapes(task_key, spec=spec)}
+    probes = [("S02", "zeros")]
+    if task_key == "reduce_sum_v1":
+        probes.extend([("M04", "tail_probe"), ("M04", "cancel_tail"),
+                       ("L03", "row_tags"), ("L04", "ones")])
+    cases = []
+    for key, pattern in probes:
+        shape = shapes[key]
+        cases.append({**shape, **dict(zip(shape["axes"], shape["values"])),
+                      "seed": None, "pattern": pattern, "case_id": f"{key}-{pattern}"})
+    return cases
+
+
+def reduce_probe(row):
+    """Exact FP16 witnesses with analytically known FP32 sums."""
+    import torch
+    x = torch.ones((row["M"], row["N"]), dtype=torch.float16)
+    if row["pattern"] == "cancel_tail":
+        x[:, 1::2] = -1
+        x[:, -1] = 0.75
+    elif row["pattern"] == "row_tags":
+        # Encode each row exactly, including indices above the FP16 integer limit.
+        ids = torch.arange(row["M"])
+        x.zero_()
+        x[:, 0] = ids % 64
+        x[:, -1] = (ids // 64) * 64
+    elif row["pattern"] != "ones":
+        raise ValueError("unknown reduction witness")
+    return (x,)
+
+
 def contract_manifest(task_key: str, *, seeds: Sequence[int] = (2026, 2027), spec: Mapping[str, Any] | None = None) -> dict[str, Any]:
     spec = load_shape_spec() if spec is None else spec
     rows = build_rows(task_key, seeds=seeds, spec=spec)
@@ -36,10 +68,7 @@ def contract_manifest(task_key: str, *, seeds: Sequence[int] = (2026, 2027), spe
         "performance_shape_count": len(task_shapes(task_key, spec=spec)),
         "uniform_case_count": len(rows),
         "rows": rows,
-        "specials": [
-            {**shape, **dict(zip(shape["axes"], shape["values"])), "seed": None, "pattern": "zeros", "case_id": f"{shape['shape_id']}-zeros"}
-            for shape in task_shapes(task_key, spec=spec) if shape["shape_id"] == "S02"
-        ],
+        "specials": special_cases(task_key, spec),
         "lifecycle_shape_id": "S01",
         "status": "contract_draft_requires_bw1000_input_freeze",
     }

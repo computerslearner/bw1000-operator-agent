@@ -9,7 +9,7 @@ from pathlib import Path
 import torch
 from runner.contract import ROOT, hash_files
 from optimization.shape_registry import load_shape_spec, shape_set_digest, task_shapes
-from optimization.v2_contract import contract_manifest
+from optimization.v2_contract import contract_manifest, reduce_probe
 
 
 @dataclass(frozen=True)
@@ -143,6 +143,9 @@ def prepare_inputs(task, rows, directory, *, shape_spec=None):
             if row.get("input_transform") == "negate_first":
                 inputs = task.reference.make_inputs({**row, "pattern": "uniform"})
                 inputs[0].neg_()
+            elif (shape_spec is not None and task.key == "reduce_sum_v1"
+                  and row["pattern"] in {"row_tags", "cancel_tail", "ones"}):
+                inputs = reduce_probe(row)
             else:
                 inputs = task.reference.make_inputs(row)
             with file.open("xb") as stream:
@@ -174,6 +177,9 @@ def development_inputs(task, rows, *, engineering=None, shape_spec=None):
     suffix = ""
     if shape_spec is not None:
         suffix = "-" + shape_set_digest(load_shape_spec(shape_spec))[:16]
+        if task.key == "reduce_sum_v1":
+            from runner.task_registry import get_task_adapter
+            suffix += "-" + get_task_adapter(task.key).contract_hash(shape_spec)[:16]
     dataset = ROOT / "results/inputs" / f"{task.spec_version}-{task.task_id.lower()}-{task.numeric_profile.lower()}{suffix}"
     if engineering is not None:
         dataset = ROOT / "results/inputs" / ("engineering-" + task.key + "-" + engineering["sha256"][:16])
