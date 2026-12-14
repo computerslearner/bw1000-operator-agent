@@ -1,6 +1,7 @@
 """Container-backed correctness checks for reviewed HCU source candidates."""
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -9,7 +10,29 @@ from runner.contract import ROOT, evaluation_task, report_run_id
 from runner.observation import digest
 from runner.process import run_command, save
 
-IMAGE = "sha256:1d458166e8ae521516dd9a025f100685cf5d2809eeb419539a11d8b66f340242"
+DEFAULT_IMAGE = "sha256:1d458166e8ae521516dd9a025f100685cf5d2809eeb419539a11d8b66f340242"
+
+
+def scoring_image(environ=None):
+    image = (os.environ if environ is None else environ).get("HLK_SCORING_IMAGE", DEFAULT_IMAGE)
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
+        raise ValueError("HLK_SCORING_IMAGE must be an immutable Docker image ID")
+    return image
+
+
+IMAGE = scoring_image()
+
+
+def bind_runtime(bind, names):
+    """Preserve absolute editable-install and venv paths in isolated checkouts."""
+    for name in names:
+        path = ROOT / name
+        resolved = path.resolve()
+        bind(resolved, path)
+        if resolved != path:
+            bind(resolved, resolved)
+
+
 def selected_devices():
     from runner.device import assigned_pci_bus_id
     drm=Path("/sys/bus/pci/devices")/assigned_pci_bus_id()/"drm"
@@ -67,10 +90,8 @@ def container_base(work, *, memory="2g"):
 
 def container_command(work, candidate, spec, run_id, plan):
     command, bind = container_base(work)
-    for name in ("runner", "tasks", "kernels", "optimization", "env", "schemas", "runtime", ".venv",
-                 "third_party"):
-        path = ROOT / name
-        bind(path, path)
+    bind_runtime(bind, ("runner", "tasks", "kernels", "optimization", "env", "schemas", "runtime", ".venv",
+                        "third_party"))
     if not spec.is_relative_to(ROOT / "tasks"):
         bind(spec, spec)
     bind(candidate.directory, candidate.directory)

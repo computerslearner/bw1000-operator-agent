@@ -9,7 +9,7 @@ from pathlib import Path
 from agent.source_campaign import location
 from agent.source_scoring import bound, noise_gate, pair, qualifies, receipt
 from optimization.jobs import device_slot
-from optimization.isolation import IMAGE
+from optimization.isolation import DEFAULT_IMAGE, IMAGE
 from runner.contract import ROOT
 from runner.observation import evaluation_report, observation_task
 from runner.process import save
@@ -18,6 +18,8 @@ from runner.process import save
 def freeze(campaign, child, *, cpu_affinity=None):
     origin = location(campaign) / "campaign.json"
     state = json.loads(origin.read_bytes())
+    if state["spec"].get("scoring_image", DEFAULT_IMAGE) != IMAGE:
+        raise ValueError("qualification image differs from the frozen campaign")
     base = state["baseline"]
     if child == base or not state["candidates"].get(child, {}).get("valid"):
         raise ValueError("select a distinct candidate that passed correctness")
@@ -48,7 +50,9 @@ def freeze(campaign, child, *, cpu_affinity=None):
     for directory in ("runner","optimization","agent"):
         for path in sorted((ROOT/directory).glob("*.py")):
             code[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    target = state["spec"].get("target_speedup")
     return {"schema":1,"scope":"development","task":state["task"],"origin":receipt(origin),"baseline":base,
+            **({"target_speedup":target} if target is not None else {}),
             "child":child,"candidates":reports,"task_hash":baseline["task_hash"],"tolerance":baseline["tolerance_record"],
             "shapes":[r["shape_id"] for r in rows],"timing_protocol":baseline["timing_protocol_id"],
             "device":baseline["device"],"image":IMAGE,"cpu_affinity":sorted(cpus),
@@ -56,14 +60,14 @@ def freeze(campaign, child, *, cpu_affinity=None):
             "wall_seconds":1800,"source_sha256":code,"formal_performance_eligible":False}
 
 
-def decision(gates, screen, confirmations, policy):
+def decision(gates, screen, confirmations, policy, *, target_speedup=None):
     min_gain = max(g["min_gain"] for g in gates)
     gate = {"stable":all(g["stable"] for g in gates),"min_gain":min_gain}
     if not gate["stable"]:
         return "unstable_self_control"
-    if not qualifies(screen,gate,policy):
+    if not qualifies(screen,gate,policy,target_speedup=target_speedup):
         return "screen_failed"
-    if any(not qualifies(result,gate,policy) for result in confirmations):
+    if any(not qualifies(result,gate,policy,target_speedup=target_speedup) for result in confirmations):
         return "confirmation_failed"
     if len(confirmations) < max(2,policy["confirmation_runs"]):
         return "needs_confirmation"
@@ -76,8 +80,10 @@ def idle_sample(sample, maximum):
                               for r in rows for k in ("gpu_busy_percent", "mem_busy_percent"))
 
 
-def run(campaign, child, trial=None, *, cpu_affinity=None, window=None, max_start_busy=None):
+def run(campaign, child, trial=None, *, cpu_affinity=None, window=None, max_start_busy=None, complete_windows=False):
     manifest = freeze(campaign, child, cpu_affinity=cpu_affinity)
+    if complete_windows:
+        manifest["complete_windows"] = True
     if window is not None:
         opens, closes = window
         if not (type(opens) is int and type(closes) is int and opens < closes):
@@ -156,10 +162,12 @@ def run(campaign, child, trial=None, *, cpu_affinity=None, window=None, max_star
             gates = [noise_gate(measure(f"control-{i+1}",base,slot),policy) for i in range(manifest["controls"])]
             screen = measure("screen",child,slot)
             confirmations = []
-            status = decision(gates,screen,confirmations,policy)
-            while status == "needs_confirmation":
+            target = manifest.get("target_speedup")
+            status = decision(gates,screen,confirmations,policy,target_speedup=target)
+            while (status == "needs_confirmation"
+                   or (complete_windows and len(confirmations) < manifest["confirmations"])):
                 confirmations.append(measure(f"confirm-{len(confirmations)+1}",child,slot))
-                status = decision(gates,screen,confirmations,policy)
+                status = decision(gates,screen,confirmations,policy,target_speedup=target)
         if window and time.time() > closes:
             status = "window_expired"
         previous.update(status=status,gates=gates,selected=child if status=="confirmed_development" else base)
@@ -175,6 +183,8 @@ if __name__ == "__main__":
     cli.add_argument("--cpu", type=int, nargs="+")
     cli.add_argument("--window-unix", type=int, nargs=2, metavar=("OPEN", "CLOSE"))
     cli.add_argument("--max-start-busy", type=int)
+    cli.add_argument("--complete-windows", action="store_true",
+                     help="collect every independent window even when the initial screen fails")
     args = cli.parse_args()
-    path,result = run(args.campaign,args.candidate,args.trial,cpu_affinity=args.cpu,window=args.window_unix,max_start_busy=args.max_start_busy)
+    path,result = run(args.campaign,args.candidate,args.trial,cpu_affinity=args.cpu,window=args.window_unix,max_start_busy=args.max_start_busy,complete_windows=args.complete_windows)
     print(json.dumps({"report":str(path),"status":result["status"],"selected":result["selected"]}))

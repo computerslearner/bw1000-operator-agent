@@ -8,11 +8,29 @@ from unittest.mock import patch
 
 from agent import source_campaign as campaign
 from agent import source_scoring as scoring
+from optimization.isolation import IMAGE
 from runner.device_package import checked_graph
 from runner.process import save
 
 
 class CampaignTests(unittest.TestCase):
+    def test_image_switch_is_rejected_before_resuming_or_qualifying(self):
+        from optimization import qualification as q
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "trial"
+            folder.mkdir()
+            for spec in ({}, {"scoring_image":"sha256:" + "a" * 64}):
+                save(folder / "campaign.json", {"spec":spec})
+                with patch.object(campaign, "CAMPAIGNS", root), \
+                     patch("optimization.isolation.IMAGE", "sha256:" + "b" * 64):
+                    with self.assertRaisesRegex(ValueError, "scoring image"):
+                        campaign.resume("trial")
+                with patch.object(q, "location", return_value=folder), \
+                     patch.object(q, "IMAGE", "sha256:" + "b" * 64):
+                    with self.assertRaisesRegex(ValueError, "qualification image"):
+                        q.freeze("trial", "child")
+
     def test_target_compares_all_registered_graphs(self):
         target = {"shape_id": "D05", "key": "128x2048x512"}
         base = {"128x2048x512": "a", "tail": "b"}
@@ -113,8 +131,53 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(decision(gates,good,[good],policy),"needs_confirmation")
         self.assertEqual(decision(gates,good,[good,marginal],policy),"confirmation_failed")
         self.assertEqual(decision(gates,good,[good,good],policy),"confirmed_development")
+        targeted = {**good, "shapes":{"S01":{"speedup":1.0},"L04":{"speedup":2.0}},
+                    "geomean_speedup":1.414}
+        self.assertEqual(decision(gates,targeted,[targeted,targeted],policy,target_speedup=1.5),
+                         "screen_failed")
+        all_good = {**targeted,"shapes":{"S01":{"speedup":1.6},"L04":{"speedup":2.0}},
+                    "geomean_speedup":1.789}
+        self.assertEqual(decision(gates,all_good,[all_good,targeted],policy,target_speedup=1.5),
+                         "confirmation_failed")
+        self.assertEqual(decision(gates,all_good,[all_good,all_good],policy,target_speedup=1.5),
+                         "confirmed_development")
         gates[0]["stable"] = False
         self.assertEqual(decision(gates,good,[good,good],policy),"unstable_self_control")
+
+    def test_full_qualification_keeps_failure_after_collecting_all_windows(self):
+        from optimization import qualification as q
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = root / "source.json"
+            save(report, {})
+            image = q.IMAGE
+            device = {"pci_bus_id":"0000:86:00.0"}
+            policy = {"confirmation_runs":2,"max_relative_iqr":.1,"max_shape_regression":.1,
+                      "min_gain_floor":.03}
+            manifest = {
+                "baseline":"a","child":"b","candidates":{"a":{"evaluation":q.receipt(report)}},
+                "cpu_affinity":[16],"protocol":policy,"wall_seconds":1800,
+                "device":device,"image":image,"task_hash":"task","timing_protocol":"timing",
+                "shapes":["S01","L04"],"controls":2,"confirmations":2,"target_speedup":1.5,
+            }
+            labels = []
+            def pair(state, folder, label, base, child, slot):
+                labels.append(label)
+                p = root / (label + ".json")
+                save(p, {"cpu_affinity":[16],"scoring_image":image,"task_hash":"task",
+                         "timing_protocol_id":"timing","full_shape_ids":["S01","L04"],
+                         "device":device,"input_reports":[{"source_candidate_id":base},
+                                                         {"source_candidate_id":child}]})
+                gain = 1.0 if base == child or label == "screen" else 2.0
+                summary = {"shapes":{k:{"speedup":gain} for k in ("S01","L04")},
+                           "geomean_speedup":gain,"worst_time_regression":0,"max_relative_iqr":.01}
+                return q.receipt(p), summary
+            with patch.object(q, "ROOT", root), patch.object(q, "freeze", return_value=manifest), \
+                 patch.object(q, "pair", side_effect=pair):
+                _, result = q.run("campaign", "b", complete_windows=True)
+            self.assertEqual(labels, ["control-1","control-2","screen","confirm-1","confirm-2"])
+            self.assertEqual(result["status"], "screen_failed")
+            self.assertEqual(result["selected"], "a")
 
     def test_source_and_measurements_bind_to_parent_and_shape(self):
         view = {"allowed_actions":["patch","profile"],"shape_ids":["S2"],
@@ -175,7 +238,7 @@ class CampaignTests(unittest.TestCase):
             folder = Path(tmp)/"test"
             folder.mkdir()
             save(folder/"campaign.json",{"id":"test","status":"ready","started":time.time(),
-                 "spec":{"limits":{"wall":20,"model":1,"patch":1}},"used":{"model":0,"patch":0},
+                 "spec":{"limits":{"wall":20,"model":1,"patch":1},"scoring_image":IMAGE},"used":{"model":0,"patch":0},
                  "turns":[],"pending":None,"history":[]})
             item = {"kind":"patch","duplicate_of":"seen"}
             with patch.object(campaign,"CAMPAIGNS",Path(tmp)),patch.object(campaign,"ask",return_value=item), \
@@ -201,7 +264,7 @@ class CampaignTests(unittest.TestCase):
                 config = folder/"config.json"
                 model = {"name":"fixture","max_tokens":30,"temperature":0,"timeout_seconds":1}
                 save(config,{"model":model})
-                state = {"id":"recover","spec":{"limits":campaign.LIMITS,"config":campaign.ref(config)},
+                state = {"id":"recover","spec":{"limits":campaign.LIMITS,"config":campaign.ref(config),"scoring_image":IMAGE},
                          "status":"ready","started":time.time(),"used":{"model":1},"turns":[{"number":1}],
                          "pending":"model","history":[]}
                 save(folder/"campaign.json",state)

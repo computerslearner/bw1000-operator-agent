@@ -9,6 +9,24 @@ from optimization.jobs import device_slot, run_stage
 
 
 class SourceWorkflowTests(unittest.TestCase):
+    def test_image_requires_immutable_identity_and_runtime_keeps_editable_paths(self):
+        from optimization.isolation import DEFAULT_IMAGE, scoring_image, bind_runtime
+        self.assertEqual(scoring_image({}), DEFAULT_IMAGE)
+        identity = "sha256:" + "a" * 64
+        self.assertEqual(scoring_image({"HLK_SCORING_IMAGE": identity}), identity)
+        for bad in ("latest", "runtime:latest", "", "sha256:" + "A" * 64):
+            with self.assertRaises(ValueError):
+                scoring_image({"HLK_SCORING_IMAGE": bad})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "actual").mkdir()
+            (root / ".venv").symlink_to(root / "actual", target_is_directory=True)
+            bound = []
+            with patch("optimization.isolation.ROOT", root):
+                bind_runtime(lambda src, dst: bound.append((src, dst)), [".venv"])
+            self.assertEqual(bound, [(root / "actual", root / ".venv"),
+                                     (root / "actual", root / "actual")])
+
     def setUp(self):
         self.code = {"kernel.py": b"def build(n):\n    return n\n"}
         self.proposal = {"action": "patch", "reason": "test", "hypothesis": "test",

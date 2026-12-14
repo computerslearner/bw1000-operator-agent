@@ -8,7 +8,7 @@ from pathlib import Path
 
 from optimization.jobs import publish_report
 from optimization.candidates import CandidateStore
-from optimization.isolation import IMAGE, ENTRYPOINT, container_base
+from optimization.isolation import IMAGE, ENTRYPOINT, bind_runtime, container_base
 from runner.contract import ROOT, evaluation_task
 from runner.environment import pci_load_window
 from runner.device_package import PACKAGES, checked_graph, prepared_launch_binding
@@ -42,8 +42,7 @@ def container(work, *, memory="2g"):
     work.mkdir(parents=True,exist_ok=True)
     command,bind = container_base(work, memory=memory)
     command[:] = [argument for argument in command if argument != "--rm"]
-    for name in RUNTIME:
-        bind(ROOT/name,ROOT/name)
+    bind_runtime(bind, RUNTIME)
     return command,bind
 
 def geometry(baseline):

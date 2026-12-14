@@ -169,6 +169,9 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
     if hardware_snapshot is None:
         hardware_snapshot = os.environ.get(HARDWARE_PATH_ENV)
     base_path, base, _ = evaluation_report(baseline)
+    from optimization.isolation import IMAGE
+    if base.get("scoring_image", IMAGE) != IMAGE:
+        raise ValueError("baseline scoring image differs from the selected image")
     task, rows = observation_task(base, full=True)
     if shape_spec_version is None and base.get("shape_set_version") == "thesis-dev-v2-shapes":
         shape_spec_version = "thesis-dev-v2-shapes"
@@ -194,7 +197,7 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
     parent = CandidateStore().load(base["source_candidate_id"], task_key=task.key, task_hash=base["task_hash"])
     if parent.manifest_sha256 != base["source_manifest_sha256"]:
         raise ValueError("baseline manifest mismatch")
-    spec = {"baseline": ref(base_path), "mode": mode, "session": session, "focus": focus,
+    spec = {"baseline": ref(base_path), "mode": mode, "session": session, "focus": focus, "scoring_image": IMAGE,
             "limits": budgets, "config": ref(config_path), "profile": None}
     if shape_spec_binding is not None:
         spec["shape_spec"] = shape_spec_binding
@@ -299,6 +302,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
             # campaign keeps its original context and is marked legacy.
             if "hardware_snapshot" not in state["spec"]:
                 spec.pop("hardware_snapshot", None)
+            if "scoring_image" not in state["spec"]:
+                spec.pop("scoring_image", None)
             if bound_spec != spec or operator_skill != (bound_prior is not None):
                 raise ValueError("campaign ID already bound to different inputs")
             return state
@@ -861,6 +866,9 @@ def resume(task_id, *, model_turn=nullcontext, checkpoint=None, device_turn=null
     path = folder / "campaign.json"
     with device_slot(folder/".lock"):
         s = record(path)
+        from optimization.isolation import DEFAULT_IMAGE, IMAGE
+        if s["spec"].get("scoring_image", DEFAULT_IMAGE) != IMAGE:
+            raise ValueError("campaign scoring image differs from its frozen image")
         while s["status"] == "ready":
             if checkpoint:
                 checkpoint()
