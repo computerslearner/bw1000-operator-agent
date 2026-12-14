@@ -10,8 +10,6 @@ Strict separation:
 - hipprof kernel timing and PMC probing run in separate subprocesses.
 - Missing or uncalibrated dynamic counters stay null/unknown.
 """
-from __future__ import annotations
-
 import argparse
 import csv
 import hashlib
