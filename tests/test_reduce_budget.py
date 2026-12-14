@@ -1,7 +1,9 @@
 import ast
 import unittest
 
-from agent.reduce_budget import LIMIT, SOURCES, inherited_choices, recoverable_shapes, validate_plan
+from agent.reduce_budget import (LIMIT, SOURCES, inherited_choices, recoverable_shapes,
+                                 require_baseline_gain, validate_plan)
+from analysis.reduce_resources import FIELDS, parse_notes
 from agent.source_scoring import receipt
 from runner.contract import ROOT
 from agent.reduce_holdout import select
@@ -10,6 +12,25 @@ from optimization.reduce_variants import MENU, WIDE, specialize_wide
 
 
 class WideSearchTests(unittest.TestCase):
+    def test_baseline_veto_only_changes_provisional_gains(self):
+        states = ["gain", "flat", "loss", "unstable", "gain"]
+        first = {"shapes": {i: {"status": value} for i, value in enumerate(states)}}
+        second = {"shapes": {0: {"status": "flat"}, 4: {"status": "gain"}}}
+        require_baseline_gain(first, second)
+        self.assertEqual([r["status"] for r in first["shapes"].values()],
+                         ["unconfirmed", "flat", "loss", "unstable", "gain"])
+
+    def test_kernel_metadata_binding(self):
+        fields = "".join(f"    .{key}: {i}\n" for i, key in enumerate(FIELDS))
+        note = "amdhsa.kernels:\n  - .args:\n    .name: sum\n" + fields
+        target = "amdhsa.target: 'amdgcn-amd-amdhsa--gfx936:sramecc+'\n"
+        self.assertEqual(parse_notes(note + target, "sum", "gfx936")["sgpr_count"], 1)
+        for invalid in (note + note + target, note + target.replace("936", "900"),
+                        note.replace(".name: sum", ".name: other") + target,
+                        note.replace(".sgpr_count:", ".unknown:") + target):
+            with self.assertRaises(ValueError):
+                parse_notes(invalid, "sum", "gfx936")
+
     def test_inherit_all_confirmed_branches(self):
         choices = {"M03":[2,128], "L03":[2,128]}
         changes = {"choices":choices, "candidate":"best"}

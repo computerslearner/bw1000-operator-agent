@@ -3,6 +3,7 @@ import argparse
 import time
 from pathlib import Path
 
+from analysis.reduce_resources import compiled_resources
 from agent.reduce_planner import choose
 from agent.reduce_search import check_baseline, compare, evaluate, profile_index, read, shape_facts
 from agent.source_scoring import bound, receipt
@@ -19,13 +20,15 @@ G0 与继承版本在目标上均为一行一块128线程、每轮1024列 FP32 �
 读取FP16、累加FP32。禁止把累计间隔当成单次开销。已知L04对归约次序敏感，错误分支最多自动回退一次。
 pack2 试连续两元素向量读，dual 试奇偶两组 tile 独立累加。每案只变一个轴。
 使用目标自身 Profile 和完整调用时延。估计不能当作实测带宽或占用率。
+compiled 是已编译设备包中的静态资源，按同形状比较寄存器数、溢出和每块 wave。
+网格平均 wave 数不代表驻留数。线程和 LDS 只提供上界。不要把某个资源减少直接当成加速。
 dual_target_us 是两个基准都达 1.5 倍的完整调用目标，required_logical_GBps 是对应的最低逻辑吞吐。
 启动路径固定。若核时间已低于目标而 wall 超标，先说明固定调用开销风险。不同计时不可直接相减。
 返回 choice、evidence (一个目标编号)、reason (预测与可证伪的条件)。"""
 LIMIT = 3
 SOURCES = ("agent/reduce_budget.py", "agent/reduce_search.py", "agent/reduce_planner.py",
            "optimization/reduce_variants.py", "optimization/shape_gates.py",
-           "agent/reduce_holdout.py", "runner/reduce_quality.py")
+           "agent/reduce_holdout.py", "runner/reduce_quality.py", "analysis/reduce_resources.py")
 
 
 def validate_plan(plan):
@@ -55,6 +58,18 @@ def inherited_choices(changes, winner):
                                if v["status"] == "gain"}):
         raise ValueError("unconfirmed inherited branches")
     return choices
+
+
+def resource_facts(package, hardware, targets):
+    return {k: compiled_resources(package["cases"][f"{WIDE[k][0]}x{WIDE[k][1]}"], hardware)
+            for k in targets}
+
+
+def require_baseline_gain(screen, cumulative):
+    """A G0 check may veto a gain. Keep independent flat, loss and unstable results."""
+    for key, row in screen["shapes"].items():
+        if row["status"] == "gain" and cumulative["shapes"][key]["status"] != "gain":
+            row["status"] = "unconfirmed"
 
 
 def context(plan):
@@ -112,10 +127,16 @@ def run(out, method):
     validate_plan(plan)
     start, original, inherited, prior, evaluation, facts, choices = context(plan)
     hardware = read(bound(plan["hardware"]))["hip_properties"]
+    if hardware["pci_bus_id"] != start["pci"]:
+        raise ValueError("resource evidence belongs to a different PCI device")
+    resources = resource_facts(inherited, hardware, WIDE)
+    for key, data in resources.items():
+        facts[key]["compiled"] = data
     config = read(bound(plan["config"]))
     g0 = start["candidate"]
     folder = out / method
     folder.mkdir()
+    save(folder / "targets.json", facts)
     state = {"started": time.time(), "spec": {"baseline": start["timed"], "cpu_affinity":[16],
              "limits":{"wall":5400}}, "candidates":{g0:{"evaluation":start["timed"]},prior:{"evaluation":evaluation}}}
     history = []
@@ -164,16 +185,18 @@ def run(out, method):
                 if cid is None:
                     event["status"] = "quality_failed"
                 else:
+                    active = work / "retry" if "rollback" in event else work
+                    changes = read(active / "changes.json")
+                    if changes["candidate"] != cid:
+                        raise ValueError("compiled evidence belongs to a different candidate")
+                    event["compiled"] = resource_facts(read(bound(changes["package"])), hardware, targets)
                     screen = compare(state, work / "inherited", prior, cid, targets, slot)
                     event.update(status="measured", candidate=cid, shapes=screen["shapes"])
                     challengers = {pool["best"][s] for s in targets if screen["shapes"][s]["status"] == "gain"}
                     if challengers:
                         cumulative = compare(state, work / "g0", g0, cid, targets, slot)
                         rivals = {c:compare(state,work/c,c,cid,targets,slot) for c in sorted(challengers-{prior})}
-                        for k, row in screen["shapes"].items():
-                            if cumulative["shapes"][k]["status"] != "gain":
-                                row = {**row, "status":"unconfirmed"}
-                                screen["shapes"][k] = row
+                        require_baseline_gain(screen, cumulative)
                         pool = update(pool,cid,screen,rivals)
         save(work / "checkpoint.json", {"history":history, "pool":pool})
         print(method, choice, event["status"], pool["best"], flush=True)
