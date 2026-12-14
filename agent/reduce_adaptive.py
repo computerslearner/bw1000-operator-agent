@@ -163,6 +163,12 @@ def attempt(state, work, prior, original, parent_package, hardware, event, seen,
         else:
             if cid is not None:
                 break
+            parity = folder / "parity/parity.json"
+            if parity.is_file() and not read(parity)["passed"]:
+                if set(active) != {"L04"}:
+                    raise ValueError("unexpected parity scope")
+                feedback["L04"] = {"status":"order_changed"}
+                return
             rejected, reason = failed_targets(folder, active), "quality_failed"
         for k in rejected:
             feedback[k] = {"status":reason}
@@ -215,7 +221,7 @@ def prior_failure(folder, start, prior):
             "evidence":[receipt(folder / name) for name in ("changes.json","check.stage.json","supplement/quality.json")]}
 
 
-def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, failed=None):
+def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, failed=None, schedules=False):
     start = read(root / "start/baseline.json")
     base, original = check_baseline(start)
     prior = read(root / "transfer/result.json")
@@ -262,6 +268,11 @@ def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, 
                                ("analysis/reduce_diagnosis.py","optimization/reduce_program.py",
                                 "optimization/reduce_probe.py","runner/native/reduce_probe.hip"))
     history, selected = [], {}
+    if schedules:
+        from agent.reduce_stream import configure, propose
+        if not probes or failed or first:
+            raise ValueError("stream trials require probes and a fresh history")
+        configure(plan, start)
     if failed:
         if not probes:
             raise ValueError("prior failure requires program mode")
@@ -273,26 +284,35 @@ def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, 
     state["spec"]["limits"]["wall"] = 2700
     deadline = time.monotonic() + 2700
     for turn in range(1, LIMIT+1):
-        options = (program_menu(history, selected, diagnosis["shapes"]) if probes
-                   else menu(history, selected))
-        if not options:
-            break
+        if schedules:
+            if selected:
+                break
+            options = None
+        else:
+            options = (program_menu(history, selected, diagnosis["shapes"]) if probes
+                       else menu(history, selected))
+            if not options:
+                break
         work = out / str(turn)
         work.mkdir()
-        payload = compact(facts, history, options)
-        if probes:
-            for k, row in payload["targets"].items():
-                row.update(diagnosis["shapes"][k]["prompt"])
-        use_model = len(options) > 1 and not fixed
-        save(work / "options.json", payload)
         model_dir = work / "model"
-        if first and turn == 1:
-            if (not use_model or not (first / "decision.json").exists()
-                    or read(first.parent.parent / "plan.json") != read(out / "plan.json")):
-                raise ValueError("cannot replay a proposal for another plan")
-            model_dir = first
-        mapping = (choose(model_dir, config, options, payload, PROGRAM_SYSTEM if probes else SYSTEM, deadline)
-                   if use_model else next(iter(options.values())))
+        if schedules:
+            use_model = not fixed
+            mapping = propose(work, config, plan, history, deadline)
+        else:
+            payload = compact(facts, history, options)
+            if probes:
+                for k, row in payload["targets"].items():
+                    row.update(diagnosis["shapes"][k]["prompt"])
+            use_model = len(options) > 1 and not fixed
+            save(work / "options.json", payload)
+            if first and turn == 1:
+                if (not use_model or not (first / "decision.json").exists()
+                        or read(first.parent.parent / "plan.json") != read(out / "plan.json")):
+                    raise ValueError("cannot replay a proposal for another plan")
+                model_dir = first
+            mapping = (choose(model_dir, config, options, payload, PROGRAM_SYSTEM if probes else SYSTEM, deadline)
+                       if use_model else next(iter(options.values())))
         event = {"mapping":mapping, "feedback":{}, "source":"model" if use_model else "controller"}
         if use_model:
             event["decision"] = receipt(model_dir / "decision.json")
@@ -300,8 +320,11 @@ def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, 
         if propose_only:
             print(mapping, flush=True)
             return
-        with device_slot(wait_seconds=60) as slot:
-            attempt(state, work, prior, original, pkg, hardware, event, seen, slot)
+        if mapping:
+            with device_slot(wait_seconds=60) as slot:
+                attempt(state, work, prior, original, pkg, hardware, event, seen, slot)
+        else:
+            event["feedback"]["L04"] = {"status":"invalid_schedule"}
         event["status"] = "measured" if "candidate" in event else "rejected"
         history.append(event)
         for key, row in event.get("shapes", {}).items():
@@ -318,10 +341,11 @@ if __name__ == "__main__":
     cli.add_argument("out", type=Path)
     cli.add_argument("--probes", type=Path, help="bound wide-row diagnostic folder")
     cli.add_argument("--fixed", action="store_true", help="use first legal proposal without model calls")
+    cli.add_argument("--schedules", action="store_true", help="L04 order-preserving TileLang snippets")
     cli.add_argument("--propose-only",action="store_true", help="plan from existing evidence without running kernels")
     cli.add_argument("--first",type=Path, help="reuse a checked first model decision directory")
     cli.add_argument("--failed",type=Path, help="verified previously rejected program trial")
     args = cli.parse_args()
     run(args.root.resolve(), args.out.resolve(), probes=args.probes and args.probes.resolve(), fixed=args.fixed,
         propose_only=args.propose_only, first=args.first and args.first.resolve(),
-        failed=args.failed and args.failed.resolve())
+        failed=args.failed and args.failed.resolve(), schedules=args.schedules)

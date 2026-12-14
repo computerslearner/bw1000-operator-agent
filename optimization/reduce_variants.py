@@ -5,6 +5,7 @@ import hashlib
 
 from optimization.candidates import encode_unified_diff
 from optimization.reduce_program import PROGRAMS, emit
+from optimization import reduce_schedule
 
 AUDITED = "ed02df60c14b2803fd5eabb53b708577edeebcc33ba5d8c9d69b6770e649c0dc"
 TALL = {"M03": (1024, 256), "L03": (4096, 1024)}
@@ -191,6 +192,12 @@ def specialize_inline(source, choices, wide):
             value = f"_adaptive_{mechanism}(M, N)"
         elif mechanism in PROGRAMS and key in ("L02", "L04"):
             value = f"_program_{mechanism}(M, N)"
+        elif mechanism.startswith("stream_") and key == "L04":
+            if ("_stream_l04" in source or hashlib.sha256(source.encode()).hexdigest()
+                    != reduce_schedule.PARENT_SHA):
+                raise ValueError("unverified L04 reduction order")
+            helpers += reduce_schedule.emit(mechanism)
+            value = "_stream_l04(M, N)"
         else:
             raise ValueError("unsupported inline specialization")
         branches.append((WIDE[key], value))

@@ -11,6 +11,7 @@ from optimization.isolation import IMAGE
 from optimization.jobs import device_slot
 from optimization.reduce_variants import ADAPTIVE, MENU, ROW_GROUPS, TALL, WIDE, materialize
 from optimization.reduce_program import PROGRAMS
+from optimization import reduce_schedule
 from optimization.shape_gates import assess_windows, update
 from runner.contract import ROOT
 from runner.device import verify_assigned_device
@@ -137,6 +138,9 @@ def validate_graph(source, child, choices, wide=None):
             rows, lanes = 1, ADAPTIVE[wide[shape]]
         elif wide.get(shape) in PROGRAMS:
             rows, lanes = 1, PROGRAMS[wide[shape]][2]
+        elif shape == "L04" and wide[shape].startswith("stream_"):
+            layout, _ = reduce_schedule.decode(wide[shape])
+            rows, lanes = 1, reduce_schedule.THREADS[layout]
         else:
             rows, lanes = (1, MENU[wide[shape]][2]) if shape in wide else choices[shape]
         m, _ = WIDE[shape] if shape in wide else TALL[shape]
@@ -180,6 +184,13 @@ def evaluate(state, work, original, choices, slot, *, wide=None, inherited=None,
         validate_graph(inherited["cases"], cases, {}, wide)
     save(work / "changes.json", {"candidate": cid, "choices": choices, "wide": wide,
                                   "launches": changes, "package": receipt(pkg)})
+    if wide and wide.get("L04", "").startswith("stream_"):
+        from analysis.device_resources import bound_package
+        from optimization.reduce_parity import verify
+        _, parent_pkg, _ = bound_package(baseline)
+        parity = verify(work / "parity", parent_pkg, pkg, baseline, slot)
+        if not parity["passed"]:
+            return None
     args = ["--task", "reduce_sum_v1", "--scope", "all", "--candidate-id", cid]
     for key, value in baseline["plan"].items():
         args.extend(["--"+key, str(value)])
