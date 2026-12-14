@@ -222,11 +222,9 @@ def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, An
     }
     threads = selected["threads"]
     row_group = selected["rows_per_block"]
-    if family in {"rmsnorm", "qwen2-rmsnorm-bf16", "residual-rmsnorm", "softmax"} and width <= 256 and rows >= 2048:
-        row_group = max(row_group, 4)
-        selected = {**selected, "rows_per_block": row_group, "source": "prediction"}
     blocks = _ceildiv(rows, row_group)
-    tail = (rows % row_group != 0) or width % threads != 0
+    lanes = threads // row_group
+    tail = (rows % row_group != 0) or width % lanes != 0
     cls = _shape_class(blocks, cu, tail=tail)
     if family == "reduce-sum":
         bottleneck = "wave_reduction_or_memory_supply" if width >= 1024 else "launch_overhead_or_wave_occupancy"
@@ -250,8 +248,9 @@ def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, An
         "rows_per_block_prediction": row_group,
         "grid_blocks": blocks,
         "blocks_per_cu": round(blocks / cu, 4),
-        "logical_bytes_per_call": rows * bytes_per_row,
-        "tail": {"rows": rows % row_group, "width": width % threads},
+        "logical_bytes_per_call": rows * (bytes_per_row + (4 if family == "reduce-sum" else 0)),
+        "lanes_per_row": lanes,
+        "tail": {"rows": rows % row_group, "width": width % lanes},
         "tail_strategy": dispatch["tail_strategy"],
         "bottleneck": {"kind": bottleneck, "source": "prediction",
                         "unknown_dynamic": sorted(k for k, v in dynamic.items() if v is None)},

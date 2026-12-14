@@ -65,6 +65,16 @@ class CampaignTests(unittest.TestCase):
                 self.assertEqual(paired.call_count, 4 if ok else 0)
                 self.assertEqual(state["best"], "b" if ok else "a")
                 self.assertEqual(state["candidates"]["b"]["outcome"], "confirmed" if ok else "target_scope_mismatch")
+                if ok:
+                    state["spec"].update(shape_spec={"version": "thesis-dev-v2-shapes"}, target_speedup=1.5)
+                    state.update(best="a", shape_ids=["D05", "other"], used={"pair": 0})
+                    with patch.object(scoring.CandidateStore,"load",return_value=bundle), \
+                         patch.object(scoring,"device_change",return_value=change), \
+                         patch.object(scoring,"stage",return_value=(report,passed)), \
+                         patch.object(scoring,"pair",side_effect=fake_pair):
+                        scoring.assess(state, work, {"child":"b","candidate_id":"a","manifest":"m"}, 0, lambda:None)
+                    self.assertEqual(state["best"], "a")
+                    self.assertEqual(state["candidates"]["b"]["outcome"], "confirmed_target_only")
 
     def test_restart_uses_the_bound_skill_and_checks_other_inputs(self):
         from contextlib import ExitStack
@@ -267,7 +277,7 @@ class ScoringExecutionPlanTests(unittest.TestCase):
     def test_requested_plan_drives_package_compilation_without_changing_bound_baseline(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            baseline={"plan":{"block":256,"threads":128}}
+            baseline={"plan":{"block":256,"threads":128},"shape_spec":"configs/thesis_dev_v2_shapes.json"}
             source=root/"baseline.json";save(source,baseline)
             package=root/"package.json";save(package,{})
             result=root/"report.json";save(result,{"status":"provisional_pass"})
@@ -278,10 +288,11 @@ class ScoringExecutionPlanTests(unittest.TestCase):
                 return package
             with patch.object(scoring.CandidateStore,"load",return_value=object()),patch.object(
                     scoring,"compile_package",side_effect=compile),patch.object(
-                    scoring,"score",return_value=(result,{"status":"provisional_pass"})):
+                    scoring,"score",return_value=(result,{"status":"provisional_pass"})) as score:
                 scoring.stage(state,root/"work","evaluation","runner.evaluate",
                               ["--block","128","--threads","64"],["candidate"],0)
             self.assertEqual(seen,[{"block":128,"threads":64}])
+            self.assertEqual(score.call_args.args[2][-2:], ["--shape-spec", baseline["shape_spec"]])
             self.assertEqual(json.loads(source.read_bytes()),baseline)
 
 

@@ -421,12 +421,23 @@ def context(s):
     guidance_shapes = []
     for row in shape_rows:
         guidance_shapes.append({"shape_id": row.get("shape_id") or row.get("case_id"), **row})
-    payload["hardware_context"]["hardware_plan"] = build_hardware_plan(
-        hardware, task.key, guidance_shapes, target_speedup=1.5 if hardware is not None else None)
+    parent_bindings = {}
+    profiles = {}
     if spec.get("shape_spec"):
         payload["stage_card"] = build_stage_card(
             spec.get("active_stage", "algorithm_structure"), task.key, s["shape_ids"],
             hardware_evidence_ids=[hardware_evidence] if hardware_evidence else [])
+        route = payload["hardware_context"]["route"]
+        card = payload["stage_card"]
+        axes = route["operator_constraints"].get("allowed_axes", route["single_change_axes"])
+        if card["stage"] == "algorithm_structure":
+            axes = ["algorithm_family", *axes]
+            if route["selected_route"] == "resource_pressure":
+                axes.append("reduction_structure")
+        if card["stage"] == "dispatch_validation":
+            axes = card["allowed_changes"]
+        route["single_change_axes"] = [axis for axis in card["allowed_changes"] if axis in axes]
+        card["allowed_changes"] = route["single_change_axes"]
         payload["role_prompts"] = build_role_prompts(payload["stage_card"])
         payload["shape_registry"] = spec["shape_spec"]
     if hardware is not None:
@@ -448,14 +459,21 @@ def context(s):
                 "kernel_dynamic": evaluation_data.get("kernel_dynamic") if isinstance(evaluation_data.get("kernel_dynamic"), dict) else None,
             }
         payload["hardware_context"]["candidate_bindings"] = bindings
-        payload["hardware_context"]["hardware_plan"] = build_hardware_plan(
-            hardware, task.key, guidance_shapes, parent_bindings=bindings,
-            target_speedup=1.5)
+        parent_bindings = {row["shape_id"]: {"candidate_id": parent.id, **bindings[parent.id]}
+                           for row in guidance_shapes}
+        if facts and mode in ("F2", "F3"):
+            profiles[facts["shape_id"]] = {"candidate_id": parent.id,
+                                           "metadata_sha256": spec["profile"]["sha256"]}
+    payload["hardware_context"]["hardware_plan"] = build_hardware_plan(
+        hardware, task.key, guidance_shapes, parent_bindings=parent_bindings, profiles=profiles,
+        target_speedup=spec.get("target_speedup"))
     if spec.get("frozen_library") is not None:
         payload["external_library_comparison"] = spec["frozen_library"]
     payload.update(feedback_mode=mode, allowed_actions=allowed(s), shape_ids=s["shape_ids"],
                    baseline_id=parent.id, files_parent_id=parent.id, candidates={}, history=[],
                    remaining={k:spec["limits"][k]-v for k,v in s["used"].items()})
+    if spec.get("shape_spec") and not payload["stage_card"]["allowed_changes"]:
+        payload["allowed_actions"] = [a for a in payload["allowed_actions"] if a not in ("patch", "repair")]
     if mode == "F0":
         payload["remaining"].pop("pair",None)
     owners = {identifier:[parent.id] for identifier in ids}
@@ -611,6 +629,11 @@ def validate(decision, payload):
         if _contains_measurement_claim(prediction):
             raise ValueError("resource_prediction cannot claim measured values")
         _validate_hardware_plan(decision.get("hardware_plan"), payload, route, shape_ids)
+        if payload.get("shape_registry"):
+            if set(shape_ids) != set(decision.get("affected_shapes", [])):
+                raise ValueError("shape_ids must match affected_shapes")
+            if any(row["mechanism"] != mechanism for row in decision["hardware_plan"]["shape_policy"]):
+                raise ValueError("all shape policies must use the selected mechanism")
     if kind in ("patch", "repair") and payload.get("shape_registry"):
         from optimization.stage_protocol import validate_stage_decision
         validate_stage_decision(decision, payload["stage_card"])
@@ -637,7 +660,7 @@ def decision_schema(payload):
             required.extend(("hypothesis","expected_observation","falsification","edits"))
             if payload.get("shape_registry"):
                 fields.update(
-                    stage={"enum": STAGES},
+                    stage={"enum": [payload["stage_card"]["stage"]]},
                     role={"enum": ["profile", "plan", "code", "debug"]},
                     affected_shapes={"type": "array", "items": {"enum": payload["shape_ids"]}, "minItems": 1},
                     unchanged_shapes={"type": "array", "items": {"enum": payload["shape_ids"]}},

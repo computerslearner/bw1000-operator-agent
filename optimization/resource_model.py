@@ -159,7 +159,8 @@ def row_resource_candidates(shape: Mapping[str, Any], snapshot: Mapping[str, Any
     cu = _positive(identity.get("compute_units"), 80)
     max_threads = _positive(limits.get("max_threads_per_block"), 1024)
     candidates = []
-    for threads, rows_per_block, vector_width in ((64, 1, 1), (128, 1, 2), (256, 2, 4), (512, 4, 4)):
+    for threads, rows_per_block, vector_width in ((64, 1, 1), (128, 1, 2), (256, 2, 2),
+                                                  (512, 4, 2), (256, 1, 2)):
         if threads > max_threads:
             continue
         blocks = _ceildiv(rows, rows_per_block)
@@ -170,6 +171,8 @@ def row_resource_candidates(shape: Mapping[str, Any], snapshot: Mapping[str, Any
         waste_ratio = padded / useful if useful else 1.0
         candidates.append({
             "threads": threads, "waves_per_block": _ceildiv(threads, wave),
+            "lanes_per_row": threads // rows_per_block,
+            "max_columns_per_lane": _ceildiv(width, threads // rows_per_block),
             "rows_per_block": rows_per_block, "vector_width": vector_width,
             "grid_blocks": blocks, "blocks_per_cu": round(blocks / cu, 4),
             "tail": {"rows": rows % rows_per_block, "width": width % vector_width},
@@ -203,8 +206,12 @@ def row_dispatch_plan(shape: Mapping[str, Any], snapshot: Mapping[str, Any] | No
     """Return a predictive row-operator dispatch plan for the Agent."""
     family = row_shape_family(shape)
     candidates = row_resource_candidates(shape, snapshot)
+    by_mapping = {(c["threads"], c["rows_per_block"]): c for c in candidates}
+    def rank(*keys):
+        return [by_mapping[key] for key in keys if key in by_mapping] or candidates[:1]
+
     if family == "small_decode":
-        preferred = [candidates[0], candidates[1]]
+        preferred = rank((64, 1), (128, 1))
         fallback = "parent_or_library_small"
         reason = "limit launch and row-group overhead for decode-sized work"
     elif family == "irregular_tail":
@@ -212,15 +219,15 @@ def row_dispatch_plan(shape: Mapping[str, Any], snapshot: Mapping[str, Any] | No
         fallback = "parent_tail_safe"
         reason = "keep a scalar or masked residual path for row and vector tails"
     elif family == "wide_rows":
-        preferred = [candidates[2], candidates[1], candidates[3]]
+        preferred = rank((256, 1), (128, 1), (256, 2))
         fallback = "parent_wide_row_safe"
         reason = "give each wave enough contiguous columns while limiting row staging"
     elif family == "tall_batch":
-        preferred = [candidates[2], candidates[3], candidates[1]]
+        preferred = rank((256, 2), (512, 4), (128, 1))
         fallback = "parent_tall_row_safe"
         reason = "group rows only when launch parallelism amortizes reduction setup"
     else:
-        preferred = [candidates[1], candidates[2], candidates[0]]
+        preferred = rank((128, 1), (256, 2), (64, 1))
         fallback = "parent_balanced_row_safe"
         reason = "balance row ownership, vector width and wave occupancy"
     return {

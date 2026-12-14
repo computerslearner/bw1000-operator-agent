@@ -31,6 +31,8 @@ def test_stage_card_requires_shape_scope_and_locked_axis():
         "stop_if": ["L01 regresses"],
     }
     validate_stage_decision(decision, card)
+    with pytest.raises(ValueError, match="partition"):
+        validate_stage_decision({**decision, "unchanged_shapes": []}, card)
     assert "BM" in card["allowed_changes"]
 
 

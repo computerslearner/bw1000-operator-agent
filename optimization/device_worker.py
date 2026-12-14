@@ -176,6 +176,13 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
         command.extend(["--cpuset-cpus",",".join(map(str,sorted(set(cpu_affinity))))])
     for name in ("agent","schemas","tasks/task_catalog.json","tasks/"+baseline["task_key"]):
         bind(ROOT/name,ROOT/name)
+    if baseline.get("shape_spec") is not None:
+        from runner.task_registry import get_task_adapter
+        adapter = get_task_adapter(baseline["task_key"])
+        shape_path = adapter._shape_spec_path(baseline["shape_spec"])
+        if adapter.contract_hash(shape_path) != baseline["task_hash"]:
+            raise ValueError("v2 scoring contract changed")
+        bind(shape_path, shape_path)
     if baseline.get("engineering_context") is not None:
         from runner.engineering import dependencies
         from runner.task_registry import get_task_adapter

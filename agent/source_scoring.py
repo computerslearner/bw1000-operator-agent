@@ -54,8 +54,10 @@ def stage(state, work, label, module, args, ids, slot):
                 for cid,package in zip(dict.fromkeys(ids),packages):
                     verify(folder/("numeric-probe-"+cid),package,binding,CandidateStore().load(cid),slot)
         scoring_args = args
+        if module == "runner.evaluate" and baseline.get("shape_spec") is not None:
+            scoring_args = [*args, "--shape-spec", baseline["shape_spec"]]
         if module == "runner.evaluate" and baseline.get("engineering_context") is not None:
-            scoring_args = [*args, "--engineering-context", baseline["engineering_context"]["path"]]
+            scoring_args = [*scoring_args, "--engineering-context", baseline["engineering_context"]["path"]]
         path, result = score(folder/"score",module,scoring_args,run_id,packages,baseline,seconds(),slot,cpu_affinity=state["spec"].get("cpu_affinity"))
         return published(path, result)
     def published(path, result):
@@ -251,6 +253,9 @@ def assess(s,work,item,slot,checkpoint):
         visible["outcome"] = data["outcome"]
         return event
     protocol = json.loads(bound(s["spec"]["config"]).read_bytes())["protocol"]
+    # Single-target pairs only contain the targeted shape. Never represent
+    # that gate as a ten-shape qualification.
+    gate_shapes = [scope["target"]["shape_id"]] if scope else s.get("shape_ids")
     def measure(label,other,trial):
         records = item.setdefault("pair_operations",{})
         if label not in records:
@@ -299,10 +304,10 @@ def assess(s,work,item,slot,checkpoint):
         visible["paired_timing"] = comparison
         visible["screen_gate"] = gate_feedback(comparison,s["calibration"],protocol,
                                                 target_speedup=s["spec"].get("target_speedup"),
-                                                shape_ids=s.get("shape_ids"))
+                                                shape_ids=gate_shapes)
     data["outcome"] = "keep_baseline"
     if not qualifies(comparison,s["calibration"],protocol,
-                     target_speedup=s["spec"].get("target_speedup"), shape_ids=s.get("shape_ids")):
+                     target_speedup=s["spec"].get("target_speedup"), shape_ids=gate_shapes):
         return event
     for i in range(max(2,protocol["confirmation_runs"])):
         check = measure(f"confirm-{i+1}",base,cid)
@@ -310,14 +315,20 @@ def assess(s,work,item,slot,checkpoint):
             data["outcome"] = "pending_confirmation"
             return event
         if not qualifies(check,s["calibration"],protocol,
-                         target_speedup=s["spec"].get("target_speedup"), shape_ids=s.get("shape_ids")):
+                         target_speedup=s["spec"].get("target_speedup"), shape_ids=gate_shapes):
             return event
     if s["best"] != base:
         check = measure("incumbent",s["best"],cid)
         if check is None or not qualifies(check,s["calibration"],protocol,
-                                          target_speedup=s["spec"].get("target_speedup"), shape_ids=s.get("shape_ids")):
+                                          target_speedup=s["spec"].get("target_speedup"), shape_ids=gate_shapes):
             data["outcome"] = "retain_incumbent"
             return event
+    if item.get("candidate_scope") == "diagnostic_only":
+        data["outcome"] = "diagnostic_only"
+        return event
+    if scope and s["spec"].get("shape_spec"):
+        data["outcome"] = "confirmed_target_only"
+        return event
     s["best"] = cid
     data["outcome"] = "confirmed"
     return event

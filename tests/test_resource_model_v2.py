@@ -25,6 +25,17 @@ def test_row_candidates_expose_wave_and_tail_prediction():
     assert any(row["tail"]["rows"] for row in rows)
 
 
+def test_grouping_preserves_per_row_work_and_respects_device_cap():
+    shape = {"values": [4096, 1024]}
+    grouped = row_dispatch_plan(shape, SNAPSHOT)["preferred_candidates"][0]
+    assert (grouped["grid_blocks"], grouped["threads"], grouped["lanes_per_row"]) == (2048, 256, 128)
+    assert grouped["vector_width"] == 2 and grouped["max_columns_per_lane"] == 8
+    capped = {"limits": {"max_threads_per_block": 128}}
+    for dims in ([4096, 1024], [512, 4096], [1, 128], [257, 1003]):
+        choices = row_dispatch_plan({"values": dims}, capped)["preferred_candidates"]
+        assert choices and all(c["threads"] <= 128 for c in choices)
+
+
 def test_summary_keeps_dynamic_fields_unknown():
     summary = resource_summary({"shape_id": "S01", "family": "matmul", "dtype": "float16", "values": [16, 16, 16]}, SNAPSHOT)
     assert summary["unknown_fields"]

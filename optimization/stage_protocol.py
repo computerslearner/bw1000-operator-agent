@@ -67,9 +67,12 @@ def validate_stage_decision(decision: Mapping[str, Any], card: Mapping[str, Any]
     registered = set(card["shape_ids"])
     for key in ("affected_shapes", "unchanged_shapes", "risk_shapes"):
         values = decision[key]
-        if not isinstance(values, list) or not set(values).issubset(registered):
+        if (not isinstance(values, list) or len(values) != len(set(values))
+                or not set(values).issubset(registered)):
             raise ValueError(f"{key} must reference registered shapes")
     if set(decision["affected_shapes"]).intersection(decision["unchanged_shapes"]):
         raise ValueError("affected and unchanged shapes overlap")
+    if not decision["affected_shapes"] or set(decision["affected_shapes"] + decision["unchanged_shapes"]) != registered:
+        raise ValueError("affected and unchanged shapes must partition the registered shapes")
     if not isinstance(decision["stop_if"], list) or not decision["stop_if"]:
         raise ValueError("stop_if must be a non-empty list")
