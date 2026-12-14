@@ -1,0 +1,113 @@
+{
+  "passed": true,
+  "checks_passed": 20,
+  "checks_total": 20,
+  "max_abs_err": 3.814697265625e-05,
+  "checks": [
+    {
+      "case": "R01_rand_s2026",
+      "passed": true,
+      "max_abs_err": 4.76837158203125e-07
+    },
+    {
+      "case": "R01_rand_s2027",
+      "passed": true,
+      "max_abs_err": 1.430511474609375e-06
+    },
+    {
+      "case": "R02_rand_s2026",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R02_rand_s2027",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R03_rand_s2026",
+      "passed": true,
+      "max_abs_err": 1.049041748046875e-05
+    },
+    {
+      "case": "R03_rand_s2027",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R04_rand_s2026",
+      "passed": true,
+      "max_abs_err": 3.814697265625e-06
+    },
+    {
+      "case": "R04_rand_s2027",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R05_rand_s2026",
+      "passed": true,
+      "max_abs_err": 3.814697265625e-06
+    },
+    {
+      "case": "R05_rand_s2027",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R06_rand_s2026",
+      "passed": true,
+      "max_abs_err": 2.288818359375e-05
+    },
+    {
+      "case": "R06_rand_s2027",
+      "passed": true,
+      "max_abs_err": 2.288818359375e-05
+    },
+    {
+      "case": "R07_rand_s2026",
+      "passed": true,
+      "max_abs_err": 1.52587890625e-05
+    },
+    {
+      "case": "R07_rand_s2027",
+      "passed": true,
+      "max_abs_err": 3.814697265625e-05
+    },
+    {
+      "case": "R08_rand_s2026",
+      "passed": true,
+      "max_abs_err": 3.0517578125e-05
+    },
+    {
+      "case": "R08_rand_s2027",
+      "passed": true,
+      "max_abs_err": 3.0517578125e-05
+    },
+    {
+      "case": "R06_tail_impulse",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R07_cancellation",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R05_all_zero",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R06_lifecycle",
+      "passed": true,
+      "max_abs_err": 0.0
+    }
+  ],
+  "hip_sources": {
+    "R05": "#include <hip/hip_runtime.h>\n#include <tl_templates/hcu/atomic.h>\n#include <tl_templates/hcu/gemm.h>\n#include <tl_templates/hcu/copy.h>\n#include <tl_templates/hcu/reduce.h>\n#include <tl_templates/hcu/scan.h>\n#include <tl_templates/hcu/threadblock_swizzle.h>\n#include <tl_templates/hcu/debug.h>\n#include <tl_templates/hcu/barrier.h>\n\nextern \"C\" __global__ void __launch_bounds__(128) main_kernel(float* __restrict__ X, float* __restrict__ Y) {\n  extern __shared__ __align__(1024) uchar buf_dyn_shmem[];\n  void* workspace = ((void*)((char*)buf_dyn_shmem + 0));\n  void* workspace_1 = ((void*)((char*)buf_dyn_shmem + 0));\n  void* workspace_2 = ((void*)((char*)buf_dyn_shmem + 0));\n  float pa[2];\n  float pb[2];\n  float total[1];\n  float rest[1];\n  float tail[2];\n  float tail_total[1];\n  float broadcast_var = 0.000000e+00f;\n  *(float2*)(pa + 0) = make_float2(broadcast_var, broadcast_var);\n  float broadcast_var_1 = 0.000000e+00f;\n  *(float2*)(pb + 0) = make_float2(broadcast_var_1, broadcast_var_1);\n  for (int tile = 0; tile < 8; ++tile) {\n    #pragma unroll\n    for (int i = 0; i < 2; ++i) {\n      pa[i] = (pa[i] + X[(((tile * 512) + (i * 256)) + (((int)threadIdx.x) * 2))]);\n      pb[i] = (pb[i] + X[((((tile * 512) + (i * 256)) + (((int)threadIdx.x) * 2)) + 1)]);\n    }\n  }\n  total[0] = 0.000000e+00f;\n  #pragma unroll\n  for (int rv = 0; rv < 2; ++rv) {\n    total[0] = (total[0] + pa[rv]);\n  }\n  total[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(total[0], (&(((float*)workspace_2)[0])));\n  rest[0] = 0.000000e+00f;\n  #pragma unroll\n  for (int rv_1 = 0; rv_1 < 2; ++rv_1) {\n    rest[0] = (rest[0] + pb[rv_1]);\n  }\n  __syncthreads();\n  rest[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(rest[0], (&(((float*)workspace_1)[0])));\n  total[0] = (total[0] + rest[0]);\n  float broadcast_var_2 = 0.000000e+00f;\n  *(float2*)(tail + 0) = make_float2(broadcast_var_2, broadcast_var_2);\n  #pragma unroll\n  for (int i_1 = 0; i_1 < 2; ++i_1) {\n    if (((i_1 * 128) + ((int)threadIdx.x)) < 1) {\n      tail[i_1] = X[(((i_1 * 128) + ((int)threadIdx.x)) + 4096)];\n    }\n  }\n  tail_total[0] = 0.000000e+00f;\n  #pragma unroll\n  for (int rv_2 = 0; rv_2 < 2; ++rv_2) {\n    tail_total[0] = (tail_total[0] + tail[rv_2]);\n  }\n  __syncthreads();\n  tail_total[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(tail_total[0], (&(((float*)workspace)[0])));\n  total[0] = (total[0] + tail_total[0]);\n  tl::hcu_buffer_store<float, 1, false>(tl::bit_cast<tl::thread_buffer<float, 1>>(total[0]), reinterpret_cast<float*>(Y), 0, true, 1);\n}\n\n",
+    "R06": "#include <hip/hip_runtime.h>\n#include <tl_templates/hcu/atomic.h>\n#include <tl_templates/hcu/gemm.h>\n#include <tl_templates/hcu/copy.h>\n#include <tl_templates/hcu/reduce.h>\n#include <tl_templates/hcu/scan.h>\n#include <tl_templates/hcu/threadblock_swizzle.h>\n#include <tl_templates/hcu/debug.h>\n#include <tl_templates/hcu/barrier.h>\n\nextern \"C\" __global__ void __launch_bounds__(128) main_kernel(float* __restrict__ X, float* __restrict__ Y) {\n  extern __shared__ __align__(1024) uchar buf_dyn_shmem[];\n  void* workspace = ((void*)((char*)buf_dyn_shmem + 0));\n  void* workspace_1 = ((void*)((char*)buf_dyn_shmem + 0));\n  void* workspace_2 = ((void*)((char*)buf_dyn_shmem + 0));\n  float pa[2];\n  float pb[2];\n  float total[1];\n  float rest[1];\n  float tail[2];\n  float tail_total[1];\n  float broadcast_var = 0.000000e+00f;\n  *(float2*)(pa + 0) = make_float2(broadcast_var, broadcast_var);\n  float broadcast_var_1 = 0.000000e+00f;\n  *(float2*)(pb + 0) = make_float2(broadcast_var_1, broadcast_var_1);\n  for (int tile = 0; tile < 8; ++tile) {\n    #pragma unroll\n    for (int i = 0; i < 2; ++i) {\n      pa[i] = (pa[i] + X[((((((int)blockIdx.x) * 4097) + (tile * 512)) + (i * 256)) + (((int)threadIdx.x) * 2))]);\n      pb[i] = (pb[i] + X[(((((((int)blockIdx.x) * 4097) + (tile * 512)) + (i * 256)) + (((int)threadIdx.x) * 2)) + 1)]);\n    }\n  }\n  total[0] = 0.000000e+00f;\n  #pragma unroll\n  for (int rv = 0; rv < 2; ++rv) {\n    total[0] = (total[0] + pa[rv]);\n  }\n  total[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(total[0], (&(((float*)workspace_2)[0])));\n  rest[0] = 0.000000e+00f;\n  #pragma unroll\n  for (int rv_1 = 0; rv_1 < 2; ++rv_1) {\n    rest[0] = (rest[0] + pb[rv_1]);\n  }\n  __syncthreads();\n  rest[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(rest[0], (&(((float*)workspace_1)[0])));\n  total[0] = (total[0] + rest[0]);\n  float broadcast_var_2 = 0.000000e+00f;\n  *(float2*)(tail + 0) = make_float2(broadcast_var_2, broadcast_var_2);\n  #pragma unroll\n  for (int i_1 = 0; i_1 < 2; ++i_1) {\n    if (((i_1 * 128) + ((int)threadIdx.x)) < 1) {\n      tail[i_1] = X[((((((int)blockIdx.x) * 4097) + (i_1 * 128)) + ((int)threadIdx.x)) + 4096)];\n    }\n  }\n  tail_total[0] = 0.000000e+00f;\n  #pragma unroll\n  for (int rv_2 = 0; rv_2 < 2; ++rv_2) {\n    tail_total[0] = (tail_total[0] + tail[rv_2]);\n  }\n  __syncthreads();\n  tail_total[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(tail_total[0], (&(((float*)workspace)[0])));\n  total[0] = (total[0] + tail_total[0]);\n  tl::hcu_buffer_store<float, 1, false>(tl::bit_cast<tl::thread_buffer<float, 1>>(total[0]), reinterpret_cast<float*>(Y), ((int)blockIdx.x), true, 128);\n}\n\n",
+    "R07": "#include <hip/hip_runtime.h>\n#include <tl_templates/hcu/atomic.h>\n#include <tl_templates/hcu/gemm.h>\n#include <tl_templates/hcu/copy.h>\n#include <tl_templates/hcu/reduce.h>\n#include <tl_templates/hcu/scan.h>\n#include <tl_templates/hcu/threadblock_swizzle.h>\n#include <tl_templates/hcu/debug.h>\n#include <tl_templates/hcu/barrier.h>\n\nextern \"C\" __global__ void __launch_bounds__(128) main_kernel(float* __restrict__ X, float* __restrict__ Y) {\n  extern __shared__ __align__(1024) uchar buf_dyn_shmem[];\n  void* workspace = ((void*)((char*)buf_dyn_shmem + 0));\n  void* workspace_1 = ((void*)((char*)buf_dyn_shmem + 0));\n  float pa[2];\n  float pb[2];\n  float total[1];\n  float rest[1];\n  float broadcast_var = 0.000000e+00f;\n  *(float2*)(pa + 0) = make_float2(broadcast_var, broadcast_var);\n  float broadcast_var_1 = 0.000000e+00f;\n  *(float2*)(pb + 0) = make_float2(broadcast_var_1, broadcast_var_1);\n  for (int tile = 0; tile < 32; ++tile) {\n    #pragma unroll\n    for (int i = 0; i < 2; ++i) {\n      pa[i] = (pa[i] + X[((((((int)blockIdx.x) * 16384) + (tile * 512)) + (i * 256)) + (((int)threadIdx.x) * 2))]);\n      pb[i] = (pb[i] + X[(((((((int)blockIdx.x) * 16384) + (tile * 512)) + (i * 256)) + (((int)threadIdx.x) * 2)) + 1)]);\n    }\n  }\n  total[0] = 0.000000e+00f;\n  #pragma unroll\n  for (int rv = 0; rv < 2; ++rv) {\n    total[0] = (total[0] + pa[rv]);\n  }\n  total[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(total[0], (&(((float*)workspace_1)[0])));\n  rest[0] = 0.000000e+00f;\n  #pragma unroll\n  for (int rv_1 = 0; rv_1 < 2; ++rv_1) {\n    rest[0] = (rest[0] + pb[rv_1]);\n  }\n  __syncthreads();\n  rest[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(rest[0], (&(((float*)workspace)[0])));\n  total[0] = (total[0] + rest[0]);\n  tl::hcu_buffer_store<float, 1, false>(tl::bit_cast<tl::thread_buffer<float, 1>>(total[0]), reinterpret_cast<float*>(Y), ((int)blockIdx.x), true, 4);\n}\n\n"
+  }
+}

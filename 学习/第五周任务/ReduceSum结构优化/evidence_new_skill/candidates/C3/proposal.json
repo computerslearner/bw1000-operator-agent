@@ -1,0 +1,13 @@
+{
+  "bottleneck_hypothesis": "R07 (4x16384) runs grid=[4,1,1] with 128 threads/block: only ~4/80 CUs (5%) active, and each thread serializes 128 dependent scalar float32 loads over the 64-tile loop (evidence pmc_reduce_R07: kernel 4.69-7.0 us, effective bandwidth 55.9 GB/s vs ~921 GB/s ceiling, L2 hit 2.57%, ALU 0.048%, L1 active 1.6%, VGPR=24, LDS=512B, scratch=0). The kernel is latency-bound on per-thread scalar load issue with too few resident warps to hide DRAM latency. Fix: keep the single-launch one-block-per-row mapping but restructure data movement so each thread issues aligned float2 (8B) loads with two independent accumulators over the 8-byte-aligned column span, halving the per-thread load-issue chain; rows whose span is not 8B-aligned and the odd remainder columns (e.g. n=4097) take the parent's exact scalar tile path with column < n guards, so no misaligned or out-of-range access is possible. Parallel mapping and reduction hierarchy are untouched; the change is purely vectorized data movement, verified safe against the write-hazard checker by keeping every fragment write lane-private at the same indices the parent uses.",
+  "expected_metric_change": "R07 hipprof kernel_us should drop from the parent 4.69 us baseline (target < 4.0 us) with launch_count unchanged at 1/call and scratch=0; R07 full-call wall should improve beyond gate g=max(3%, 3*aa_d)=3% vs the 9.19 us parent median (evidence monday_parent_baselines). R05/R06 (n=4097, odd) compile the parent-identical scalar path, so their wall should stay within A/A noise (aa_d 0.0055 / 0.0158, gate G 3% / 4.73%).",
+  "falsification": "Hypothesis is refuted if (a) R07 full-call wall fails to beat the parent by g=max(3%,3d) in the 3 paired windows even if kernel time drops - then the ~4.5 us launch/allocation floor dominates and the mechanism cannot pay off (skill rule: kernel-time drop != wall gain); (b) R05 or R06 regresses beyond gate G, meaning the dispatch leaked side effects; (c) profile_candidate shows scratch>0, a large VGPR jump, or kernel_us unchanged, meaning the backend did not coalesce the adjacent loads into wider transactions or latency was not the limiter; (d) correctness fails on non-uniform or tail-heavy inputs. Any of these stops this route and the parent is retained.",
+  "mechanism_family": "vectorized_load_aligned",
+  "parent_evidence_ids": [
+    "monday_environment",
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "parent_source_reduce_sum_fp32",
+    "pmc_reduce_R07"
+  ]
+}

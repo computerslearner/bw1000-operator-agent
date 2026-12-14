@@ -1,0 +1,13 @@
+{
+  "mechanism_family": "vectorized_load_aligned",
+  "bottleneck_hypothesis": "R07 (4x16384) runs grid=[4,1,1] with 128 threads/block, so only ~4/80 CUs (5%) are active and each thread must serialize 128 scalar float32 loads over the 64-tile loop (parent evidence pmc_reduce_R07: kernel 4.69-7.0 us, effective bandwidth only 55.9 GB/s vs ~921 GB/s DRAM ceiling, L2 hit 2.57%, ALU 0.048%, L1 active 1.6%, VGPR=24, LDS=512B, scratch=0). The kernel is latency-bound on per-thread scalar issue: too few in-flight loads per thread and too few resident warps to hide DRAM latency. Fix: keep the one-block-per-row mapping (no second launch, no workspace) but restructure the in-block data movement so each thread issues float4-vectorized loads over the aligned 16384-column span (4096 vec4 groups, 32 groups/thread -> 8 vector loads/thread instead of 128 scalar loads) with 4 independent register accumulators, and a dedicated scalar tail path guarded by column < n so odd-span shapes (R05/R06, n=4097) stay exactly address-aligned. This raises memory-level parallelism within the 512 resident threads without hardcoding any test dimension.",
+  "expected_metric_change": "R07 hipprof kernel_us should drop materially from the parent 4.69 us baseline (target < 3.5 us) with launch_count unchanged at 1 per call and scratch=0; full-call wall on R07 should improve toward the 9.19 us parent median by more than gate g=max(3%, 3*aa_d)=3% (evidence monday_parent_baselines). R05/R06 (n=4097) fall back to the parent's exact scalar tile loop, so their wall should stay within A/A noise (R06 must keep its 1.29x lead over torch, R05 must not regress past its 0.84x deficit).",
+  "falsification": "Hypothesis is refuted if (a) R07 full-call wall does not beat the parent by g=max(3%,3d) across the 3 paired windows even though kernel time drops - then the ~4.5 us launch/allocation floor dominates and the mechanism cannot pay off (skill rule: kernel-time drop != wall gain); (b) R05 or R06 regresses beyond gate G, meaning the vec/tail dispatch or register pressure leaked side effects; (c) profile_candidate shows scratch>0, a large VGPR jump, or unchanged kernel_us, meaning the compiler did not emit vectorized loads or latency was not the limiter; (d) correctness fails on non-uniform or tail-heavy inputs, meaning the tail guard or fragment mapping is broken. Any of these stops this route and the parent is retained.",
+  "parent_evidence_ids": [
+    "monday_environment",
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "parent_source_reduce_sum_fp32",
+    "pmc_reduce_R07"
+  ]
+}
