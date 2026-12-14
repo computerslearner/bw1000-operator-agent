@@ -1,4 +1,8 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
+## 2026-12-15 全量开发测试完成
+
+[十题结果](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十算子完整开发复测)已由 0cb220f 的复算脚本检查。十题 100 形状，PyTorch 达标 74，G0 稳定获益 5，双达标 2。独立 MMAC 七项获益单列。服务器 shape-search/results/all-v2 主队列、补测和独立比较均已结束。历史中断记录保留，勿重新派发。工程下一项是将 MMAC 固定规则接入模型可选动作，并解决 LayerNorm、ReduceSum 无有效候选问题。用户学习状态未知，可先解释同一 MatMul 对两个基准的差异。保留接手时的方向内容和两个未跟踪 reduce_replay 文件。
+
 ## 2026-12-14 十算子完整开发复测
 
 [批次说明](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十算子完整开发复测)对应 shape-search 的 results/all-v2。已提交 f018ee2、66b6c43、9648060、6b684bf。服务器有串行模型请求和设备准入队列，接手时先核对 generate.log、progress.json、queue.log 与实际进程，避免重复派发。results/reduce-crosswidth 的 CPU、静态和历史回放已归档，开发面板实测仍须准入。方向下用户内容及接手时已有的两个 reduce_replay 文件均保留。本人掌握情况未知，可先解释不同 FP32 归约树为何可能同时接近 FP64 却互相超差。
