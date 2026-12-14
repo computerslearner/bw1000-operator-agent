@@ -4,6 +4,7 @@
 
 | 材料 | 既有维护位置 | GitHub 范围 |
 |---|---|---|
+| Softmax FP16 v2 开发实测，2026-12-14 | 本地 `多算子优化平台/engineering_workflow/operator_skills/softmax_v2/`，服务器 `/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/softmax-v2/` | [逐形状结果与边界](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md)入库。原始包 `softmax-v2-evidence.tar.gz` SHA-256 为 `561c40ae142e32e845041ba8c76af357c1093d25a5c110dcdaf210cc89b87ac5`，摘要 `softmax-v2-summary.json` 为 `b1d4c3608f888216fd40b607432728cb7accf3a076c01d22e3167fe5dbb4b65d` |
 | ReduceSum FP16 v2 开发实测，2026-12-14 | 本地 `多算子优化平台/engineering_workflow/operator_skills/reduce_sum_v2/`，服务器 `/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/` | [结论和计时边界](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md)入库。原始包 `reduce-sum-v2-evidence.tar.gz` SHA-256 为 `976ecf2f54c67b641d451cddeeb24bae84011a7d3983c93661f59252f8ba0da3`，摘要 `reduce-sum-v2-summary.json` 为 `fa0d326c12b3a4453500ee66f994991fa65f1fcf52dd98d03c2009c8d8ada703` |
 | BW1000 核心源码 | `/srv/shaowenjie-storage/hlk/{agent,optimization,runner,kernels,tasks,...}` | 当前源码及历史已导入仓库根目录；身份见 `docs/repository-source-manifest.json` |
 | 工程实验、候选及设备包 | 服务器 `results/engineering/`、`reports/` | 原始材料留在服务器；已部署配置可能依赖这些材料，克隆后须按具体任务恢复 |
