@@ -1,5 +1,31 @@
 # 完整工程任务清单
 
+## 生成 G0 后的优化改造
+
+2026-12-14 计划，详细指标见 [实施方案](../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#生成-g0-后的优化改造方案)。各项按依赖执行，括号内为预计涉及文件数，含测试。检查点由执行者复核证据并记录尚未达到的目标。
+
+- [ ] **R01 冻结基线及质量资格**（无依赖，3–5）。在 `agent/generation_evidence.py`、`runner/weekly.py` 及验收测试绑定 G0 来源。复现 L04 反例，原 168/170 不得判通过。用换源码、换设备、换输入负例验证拒绝交接。
+- [ ] **R02 重放旧验收**（无依赖，2–3）。在 `tests/test_source_campaign.py` 等加入只读回放。旧判定逐项一致，识别 Softmax L01 局部收益、越界改动和 ReduceSum L02 波动，全程零模型请求。
+- [ ] **R03 逐形状筛选**（R02，3–5）。调整 `agent/source_scoring.py`、`agent/source_campaign.py`、`optimization/qualification.py` 的新策略。以两次 A/A 和三次 A/B 的模拟数据验证持平、缺测、方向冲突及相对当前最佳的提升。局部确认不得直接更新发布版。
+- [ ] **检查点一**。回放无历史改写，质量失败、作用域不符与性能失败可区分。R01 缺合格 G0 时单列阻塞，后续开发仅限诊断。
+
+- [ ] **R04 逐形状证据绑定**（R01，3–5）。联调 `runner/profile.py`、`optimization/profile_ingest.py` 与 `optimization/hardware_guidance.py`。M03/L03 请求各有自身证据，错误使用 L04 时拒绝，缺失计数器显示 unknown。
+- [ ] **R05 实现双行变换**（R02，2–4）。在 `optimization/source_transforms.py` 和 `tests/test_source_transforms.py` 测试单二维并行域、尾掩码及唯一写者。模板不匹配、错误父哈希和重复图必须拒绝或去重。
+- [ ] **R06 无模型对照**（R03–R05，3–5）。复用 `optimization/search_protocol.py`、`runner/compare.py`，完成 M03/L03 同卡网格核验、十形状质量检查和独立配对。核对模型请求数为零，报告成本与反证。
+- [ ] **检查点二**。至少一个正确且实际不同的设备图进入计时。若没有稳定收益，记录原因并先试方案中的下一个轴。未证明收益前不扩大全量模型实验。
+
+- [ ] **R07 受约束策略输出**（R04–R05，3–5）。在 `agent/source_campaign.py`、`agent/role_prompts.py` 复核决策 ID、父版、单轴、参数和作用范围。回放无证据与越界请求，输出 Token 统计，确认无隐藏样本进入提示。
+- [ ] **R08 修复与费用分账**（R07，3–5）。在 `agent/source_repair_feedback.py`、`agent/source_campaign.py` 回放 base、acc、嵌套并行与数值失败。复核一次同因修复后换分支，超时与未知回执不重发，重启不重复计费。
+- [ ] **R09 跨阶段迭代**（R03、R06–R08，3–5）。联调 `optimization/stage_protocol.py`、`agent/source_campaign.py` 与搜索记录。验证当前最佳版会传入下一轮、G0 不变、无收益能切换机制、无提案额度不再采无用 Profile。
+- [ ] **检查点三**。一次真实模型先导能从 G0 到不同设备图再回传测量。核对策略来源、失败计数、预算停止和安全回退，收益单独判定。
+
+- [ ] **R10 组合验收**（R09，3–5）。验证 `optimization/dispatch_policy.py`、`optimization/runtime_dispatch.py` 和 `optimization/qualification.py` 的真实入口。十形状逐个核对运行分支、端到端开销、未知形状回退和留出隔离，拒绝拼接成绩。
+- [ ] **R11 Softmax 迁移**（R10，3–5）。扩展 `optimization/source_transforms.py` 和 `agent/operator_skills.py`，重放四类历史错误，验证稳定归约、行和、尾列与动态输入。按相同流程提交 G0 和组合的十形状独立对照。
+- [ ] **R12 消融实验**（R10–R11，3–5）。复用 `optimization/agent_evidence_study.py` 和 `optimization/study_runtime.py`。先验证 A–E 起点、候选池和预算绑定，再按冻结方案开展多起点配对。覆盖无收益、提前停止、零有效候选和整轮回退。
+- [ ] **检查点四**。完整证据能重建各形状选择及 Agent 对无模型基线的净贡献，所有未达目标项仍列出。未经独立验收不晋升，不改 P7/P8 状态。
+
+软件验证在隔离 Linux 检出使用 `python -m unittest discover -s tests -p 'test_source_campaign.py'`，按切片将模式换为 `test_source_transforms.py`、`test_dispatch_stage_protocol.py`、`test_hardware_guidance.py`、`test_source_repair_feedback.py`、`test_runtime_dispatch.py` 及新增测试。实卡检查另做八卡准入、容器编译、设备包评分及同卡独立确认，单测不代替实测。
+
 ## GitHub 仓库接入（2026-12-10）
 
 - [x] 明确毕设主线、配套学习及成果引用规则。
