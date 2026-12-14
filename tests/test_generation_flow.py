@@ -12,6 +12,16 @@ from runner.process import save
 
 
 class GenerationFlowTests(unittest.TestCase):
+    def test_tilelang_cast_order(self):
+        from agent.source_preflight import validate_sources
+        def check(expr):
+            src = "import tilelang.language as T\ndef build(n, block, threads):\n    return "+expr+"\n"
+            return validate_sources({"generated.py":src.encode()}, "generated.py", 1)
+        check("T.cast(0, 'float16')")
+        check("T.Cast('float16', n)")
+        with self.assertRaisesRegex(ValueError, "cast argument order"):
+            check("T.cast('float16', n)")
+
     def test_returned_kernel_cannot_require_keyword_output(self):
         from agent.source_preflight import validate_sources
         def check(arguments, extra=""):

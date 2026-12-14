@@ -107,6 +107,17 @@ def validate_sources(files, entry, shape_arity=None):
         raise ValueError("entry must define or relatively import build")
     build=find_build(entry)
     check_returned_kernel(build)
+    for tree in trees.values():
+        aliases = {a.asname for n in tree.body if isinstance(n, ast.Import)
+                   for a in n.names if a.name == "tilelang.language" and a.asname}
+        for call in ast.walk(tree):
+            if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                    and call.func.attr == "cast" and isinstance(call.func.value, ast.Name)
+                    and call.func.value.id in aliases and len(call.args) >= 2
+                    and isinstance(call.args[0], ast.Constant) and isinstance(call.args[0].value, str)):
+                raise ValueError(f"TileLang cast argument order at line {call.lineno}: "
+                                 "use T.cast(value, dtype) or T.Cast(dtype, value). "
+                                 "Correct all reversed calls and preserve the rounding points.")
     if any(has_implementation_ellipsis(tree) for tree in trees.values()):
         raise ValueError("source contains an omitted implementation")
     body=[n for n in build.body if not (isinstance(n,ast.Expr) and isinstance(n.value,ast.Constant)
