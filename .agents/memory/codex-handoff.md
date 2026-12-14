@@ -1,4 +1,8 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
+## 2026-12-14 十算子完整开发复测
+
+[批次说明](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十算子完整开发复测)对应 shape-search 的 results/all-v2。已提交 f018ee2、66b6c43、9648060、6b684bf。服务器有串行模型请求和设备准入队列，接手时先核对 generate.log、progress.json、queue.log 与实际进程，避免重复派发。results/reduce-crosswidth 的 CPU、静态和历史回放已归档，开发面板实测仍须准入。方向下用户内容及接手时已有的两个 reduce_replay 文件均保留。本人掌握情况未知，可先解释不同 FP32 归约树为何可能同时接近 FP64 却互相超差。
+
 ## 2026-12-14 ReduceSum 新源码与行数复测
 
 [新 G0 与扩展测试](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-新源码与扩展行数复测)在 shape-search 的 results/reduce-general 完成。19d6fa8 完成编译点适配与扩展门禁，G0 b1988329c563，补偿版 bdbc905694ef。四项稳定获益。4096 行原 G0 超差，不报加速。作业已结束，方向下原改动未动。工程下一步验证新列宽和独立输入。本人掌握情况未知，可先解释 G0 一致性与 FP32 参考误差的区别。
