@@ -5,6 +5,26 @@ from optimization.hardware_guidance import build_hardware_plan, shape_guidance, 
 
 
 class HardwareGuidanceTests(unittest.TestCase):
+    def test_all_v2_shapes_have_guidance(self):
+        from agent.operator_skills import operator_prior
+        from optimization.shape_registry import load_shape_spec
+        count = 0
+        for item in load_shape_spec()["tasks"]:
+            task = item["task_key"]
+            prior = operator_prior(task)
+            for row in item["shapes"]:
+                plan = shape_guidance(self.snapshot(), task, row)
+                self.assertNotEqual(plan["task_family"], "unknown")
+                self.assertTrue(prior["guidance"])
+                self.assertTrue(plan.get("resource_candidates") or plan.get("tile_candidates"))
+                if task == "swiglu_fp16_v1":
+                    t, i = row["values"]
+                    self.assertEqual(plan["elements"], t*i)
+                    tile = plan["threads"] * plan["vector_width_prediction"]
+                    self.assertEqual(plan["grid_blocks"], (t*i+tile-1)//tile)
+                count += 1
+        self.assertEqual(count, 100)
+
     def snapshot(self):
         return {
             "identity": {

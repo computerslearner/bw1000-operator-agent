@@ -24,6 +24,7 @@ _FAMILY_BY_TASK = {
     "add_relu_fp32_v1": "elementwise",
     "op01_f32_weekly_v2": "elementwise",
     "silu_fp16_dev_v1": "elementwise",
+    "swiglu_fp16_v1": "swiglu",
     "reduce_sum_v1": "reduce-sum",
     "op02_f32_weekly_v2": "reduce-sum",
     "softmax_v1": "softmax",
@@ -47,6 +48,7 @@ _DTYPE_BYTES = {
 
 _MECHANISM_MENU = {
     "elementwise": ["memory_supply", "parallelism", "launch_overhead", "tail_handling"],
+    "swiglu": ["memory_supply", "parallelism", "launch_overhead", "tail_handling"],
     "reduce-sum": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
     "softmax": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
     "rmsnorm": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
@@ -289,6 +291,12 @@ def _row_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, An
 def _elementwise_guidance(family: str, values: Mapping[str, int], shape: Mapping[str, Any],
                          identity: Mapping[str, Any], dynamic: Mapping[str, Any]) -> dict[str, Any]:
     n = _positive(values.get("N") or values.get("I") or values.get("length"), 1)
+    dims = {"N": n}
+    if family == "swiglu":
+        dims = {"T": values.get("T", values.get("M")), "I": values.get("I", values.get("N"))}
+        if not all(dims.values()):
+            raise ValueError("SwiGLU requires T and I")
+        n = dims["T"] * dims["I"]
     bucket = shape.get("bucket")
     threads = 64 if bucket == "small" else 256 if bucket == "large" else 128
     max_threads = _positive((identity.get("max_threads_per_block") or 1024), 1024)
@@ -305,17 +313,18 @@ def _elementwise_guidance(family: str, values: Mapping[str, int], shape: Mapping
                 })
     blocks = _ceildiv(n, threads * vector_width)
     cu = _positive(identity.get("compute_units"), 1)
-    tail = n % vector_width != 0
+    tail = n % (threads * vector_width) != 0
     return {
         "shape_class": _shape_class(blocks, cu, tail=tail),
         "shape_bucket": bucket,
-        "dimensions": {"N": n},
+        "dimensions": dims, "elements": n,
         "threads": threads,
         "vector_width_prediction": vector_width,
         "resource_candidates": candidates,
         "grid_blocks": blocks,
         "blocks_per_cu": round(blocks / cu, 4),
-        "tail": {"N": n % vector_width},
+        "tail": {"N": n % vector_width, "block_remainder": n % (threads * vector_width),
+                 "unaligned_x4": n % 4},
         "bottleneck": {"kind": "memory_supply_or_launch_overhead", "source": "prediction",
                         "unknown_dynamic": sorted(k for k, v in dynamic.items() if v is None)},
         "preferred_mechanisms": list(_MECHANISM_MENU.get(family, ["memory_supply", "tail_handling"])),
@@ -338,8 +347,8 @@ def shape_guidance(snapshot: Mapping[str, Any] | None, task_key: str, shape: Map
     values = _shape_values(shape)
     if family in {"matmul", "matmul-bias-silu"}:
         details = _matmul_guidance(family, values, shape, identity, limits, dynamic)
-    elif family == "elementwise":
-        details = _elementwise_guidance(family, values, shape, identity, dynamic)
+    elif family in {"elementwise", "swiglu"}:
+        details = _elementwise_guidance(family, values, shape, {**identity, **limits}, dynamic)
     else:
         details = _row_guidance(family, values, shape, identity, limits, dynamic)
     details["shape_id"] = shape.get("shape_id")

@@ -10,6 +10,7 @@ FAMILIES = {
     "add_relu_fp32_v1": "elementwise",
     "op01_f32_weekly_v2": "elementwise",
     "silu_fp16_dev_v1": "elementwise",
+    "swiglu_fp16_v1": "swiglu",
     "reduce_sum_v1": "reduce-sum",
     "op02_f32_weekly_v2": "reduce-sum",
     "softmax_v1": "softmax",
@@ -23,6 +24,12 @@ FAMILIES = {
 
 
 OPERATOR_CONSTRAINTS = {
+    "swiglu": {
+        "allowed_axes": ["threads", "vector_width", "fusion"],
+        "locked_semantics": ["gate_up_order", "fp32_activation_product", "single_fp16_rounding", "output_shape"],
+        "mechanism_order": ["memory_supply", "launch_overhead", "parallelism", "tail_handling"],
+        "failure_checks": ["tail_element", "activation_extremes", "inplace_alias", "row_stride"],
+    },
     "reduce-sum": {
         "allowed_axes": ["threads", "rows_per_block", "vector_width", "LDS_layout"],
         "locked_semantics": ["accumulation_dtype", "output_shape", "tail_mask"],
@@ -121,7 +128,7 @@ def hardware_route(task_key: str, snapshot: Mapping[str, Any] | None,
     registers_block = limits.get("registers_per_block")
     task_family = FAMILIES.get(task_key, "unknown")
 
-    if task_family == "matmul":
+    if task_family in {"matmul", "matmul-bias-silu"}:
         route = "isa_path" if arch == "gfx936" else "measurement"
         mechanisms = ["isa_path", "resource_pressure", "memory_supply", "parallelism",
                       "tail_handling", "measurement"]
