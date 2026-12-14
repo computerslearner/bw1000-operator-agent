@@ -2,7 +2,7 @@
 import time
 from agent.advisor import Advisor
 from agent.source_scoring import receipt
-from optimization.reduce_schedule import ADD, LOAD, PARENT_SHA, STATEMENTS, encode, fixed
+from optimization.reduce_schedule import ADD, LOAD, STATEMENTS, encode, fixed
 from optimization.study_runtime import model_slot
 from runner.contract import ROOT
 from runner.process import save
@@ -34,9 +34,18 @@ def slot_lines(slots):
     return [line for group, add in zip(groups,ADD) for line in (*group,add)]
 
 
-def configure(plan, start):
-    if start["source_sha256"] != PARENT_SHA or not start["launch_binding"]:
-        raise ValueError("unverified FP32 tree")
+def configure(plan, start, original=None):
+    if not original or not start.get("launch_binding"):
+        raise ValueError("unverified G0 package")
+    case = original["cases"]["2048x8192"]
+    graph = case["graph"]
+    if (case["io"] != [[[2048,8192],"float16"],[[2048,1],"float32"]]
+            or len(graph["calls"]) != 1 or graph["workspace"]
+            or original["plan"] != {"block":256,"threads":128}):
+        raise ValueError("incompatible L04 contract")
+    call = graph["calls"][0]
+    plan["order_check"] = {"g0_source":start["source_sha256"], "package":start["package"],
+                           "launch":call, "required":"G0 bitwise parity before timing"}
     plan.update(menu=list(LAYOUTS), fixed_batch=4, limit=len(LAYOUTS), target="L04")
     plan["sources"].extend(receipt(ROOT / path) for path in
                            ("agent/reduce_stream.py","optimization/reduce_schedule.py",

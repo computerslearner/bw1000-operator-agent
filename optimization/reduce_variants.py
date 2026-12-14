@@ -151,7 +151,7 @@ def _adaptive_{name}(M, N):
 
 
 def specialize_inline(source, choices, wide):
-    """Insert exact-shape overrides into a verified inline TileLang build function."""
+    """Original inline path, retained for replay of archived candidates."""
     tree = ast.parse(source)
     builds = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "build"]
     if len(builds) != 1:
@@ -164,6 +164,17 @@ def specialize_inline(source, choices, wide):
             or any(isinstance(n, ast.FunctionDef) and n.name in ("_group_rows", "_packed", "_wide_group")
                    for n in ast.walk(tree))):
         raise ValueError("unsupported inline build")
+    helpers, branches = inline_parts(source, choices, wide)
+    lines = source.splitlines(keepends=True)
+    offset = build.body[-1].lineno - 1
+    lines.insert(offset, "".join(
+        f"    if (M, N) == {shape} and block == 256 and threads == 128:\n"
+        f"        return tilelang.compile({value}, target=_target())\n" for shape, value in branches))
+    lines.insert(build.lineno - 1, helpers)
+    return "".join(lines)
+
+
+def inline_parts(source, choices, wide):
     dispatch(choices)
     if not set(wide) <= WIDE.keys():
         raise ValueError("unknown wide shape")
@@ -193,21 +204,72 @@ def specialize_inline(source, choices, wide):
         elif mechanism in PROGRAMS and key in ("L02", "L04"):
             value = f"_program_{mechanism}(M, N)"
         elif mechanism.startswith("stream_") and key == "L04":
-            if ("_stream_l04" in source or hashlib.sha256(source.encode()).hexdigest()
-                    != reduce_schedule.PARENT_SHA):
-                raise ValueError("unverified L04 reduction order")
+            if "_stream_l04" in source:
+                raise ValueError("L04 helper collision")
             helpers += reduce_schedule.emit(mechanism)
             value = "_stream_l04(M, N)"
         else:
             raise ValueError("unsupported inline specialization")
         branches.append((WIDE[key], value))
-    lines = source.splitlines(keepends=True)
-    offset = build.body[-1].lineno - 1
-    lines.insert(offset, "".join(
-        f"    if (M, N) == {shape} and block == 256 and threads == 128:\n"
-        f"        return tilelang.compile({value}, target=_target())\n" for shape, value in branches))
-    lines.insert(build.lineno - 1, helpers)
-    return "".join(lines)
+    return helpers, branches
+
+
+def route_compile(source, choices, wide):
+    """Wrap only the PrimFunc argument. Preserve target, wrappers and fallback."""
+    tree = ast.parse(source)
+    builds = [f for f in tree.body if isinstance(f,ast.FunctionDef) and f.name=="build"]
+    if len(builds) != 1 or builds[0].decorator_list:
+        raise ValueError("expected one plain build")
+    build = builds[0]
+    args = build.args
+    if (not args.vararg or args.args or args.posonlyargs or args.kwarg
+            or {a.arg for a in args.kwonlyargs} != {"block","threads"}):
+        raise ValueError("unsupported build ABI")
+    imports = {(a.name,a.asname) for n in tree.body if isinstance(n,ast.Import) for a in n.names}
+    if not {("tilelang",None),("tilelang.language","T")} <= imports:
+        raise ValueError("unexpected TileLang bindings")
+    calls = [call for call in ast.walk(build) if isinstance(call,ast.Call)
+             and ast.unparse(call.func) == "tilelang.compile"]
+    if len(calls) != 1 or not calls[0].args or isinstance(calls[0].args[0],ast.Starred):
+        raise ValueError("ambiguous compile site")
+    call = calls[0]
+    if not any(isinstance(stmt,(ast.Assign,ast.AnnAssign,ast.Return)) and stmt.value is call
+               for stmt in build.body):
+        raise ValueError("compile must be in build scope")
+    helpers, branches = inline_parts(source, choices, wide)
+    router = "\ndef _reduce_route(original, dims, block, threads):\n    M, N = dims\n"
+    for shape, value in branches:
+        predicate = f"(M, N) == {shape}"
+        if value == "_stream_l04(M, N)":
+            # The original 8-tile left fold exceeded the fixed CPU tolerance on
+            # the 4096-row expansion. Keep its replacement independently gated.
+            if wide["L04"].startswith("stream_fold_"):
+                helpers += reduce_schedule.emit(wide["L04"], balanced=True)
+                router += ("    if (M, N) == (4096, 8192) and block == 256 and threads == 128:\n"
+                           "        return _balanced_l04(M, N)\n")
+            predicate = "N == 8192 and 256 <= M < 4096"
+        router += (f"    if {predicate} and block == 256 and threads == 128:\n"
+                   f"        return {value}\n")
+    router += "    return original\n\n"
+    reserved = {f.name for f in ast.parse(helpers+router).body}
+    if any(getattr(n,"name",None) in reserved or getattr(n,"id",None) in reserved
+           or getattr(n,"arg",None) in reserved or getattr(n,"asname",None) in reserved
+           for n in ast.walk(tree)):
+        raise ValueError("dispatch helper collision")
+    # AST offsets count UTF-8 bytes. Keep all original lines outside this expression.
+    raw = source.encode()
+    offsets = [0]
+    for line in raw.splitlines(True):
+        offsets.append(offsets[-1]+len(line))
+    arg = call.args[0]
+    left = offsets[arg.lineno-1]+arg.col_offset
+    right = offsets[arg.end_lineno-1]+arg.end_col_offset
+    insert = offsets[build.lineno-1]
+    result = (raw[:insert] + (helpers+router).encode() + raw[insert:left] +
+              b"_reduce_route((" + raw[left:right] +
+              f"), {args.vararg.arg}, block, threads)".encode() + raw[right:]).decode()
+    ast.parse(result)
+    return result
 
 
 def materialize(store, parent, shape_spec, choices, *, wide=None, verified_hash=None):
@@ -218,7 +280,11 @@ def materialize(store, parent, shape_spec, choices, *, wide=None, verified_hash=
     if len(parent.files) != 1 or digest != (verified_hash or AUDITED):
         raise ValueError("unsupported generated parent")
     source = raw.decode()
-    if digest == AUDITED:
+    if verified_hash and digest not in (AUDITED, reduce_schedule.PARENT_SHA):
+        revised = route_compile(source, choices, wide or {})
+    elif digest == AUDITED and (wide or {}).get("L04","").startswith("stream_"):
+        revised = route_compile(source, choices, wide)
+    elif digest == AUDITED:
         revised = source.replace("def _make_kernel(", GROUPED + "def _make_kernel(", 1)
         anchor = "    if _is_power_of_two(block):"
         if revised.count(anchor) != 1:

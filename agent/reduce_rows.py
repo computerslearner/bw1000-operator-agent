@@ -59,6 +59,40 @@ def transfer(root, previous, arm):
          decisions=decision, branches=changes["choices"], wide=changes["wide"]))
 
 
+def recheck_transfer(root):
+    """One new A/A and A/B window after fresh admission, retaining the original."""
+    start = read(root/"start/baseline.json")
+    base, _ = check_baseline(start)
+    work = root/"transfer"
+    prior = read(work/"result.json")
+    state = prior["state"]
+    if (base["device"] != verify_assigned_device() or state["spec"]["baseline"] != start["timed"]
+            or not any(v["status"]=="unstable" for v in prior["decisions"]["shapes"].values())):
+        raise ValueError("no matching unstable transfer")
+    folder = work/"recheck"
+    folder.mkdir()
+    state["started"] = time.time()
+    with device_slot(wait_seconds=60) as slot:
+        prior["decisions"] = compare(state,folder,start["candidate"],prior["candidate"],
+                                     [r["shape_id"] for r in base["timing"]["shapes"]],slot)
+    save(folder/"result.json",dict(prior,initial=receipt(work/"result.json")))
+    validate_transfer(prior)
+
+
+def accepted_transfer(root):
+    path = root/"transfer/result.json"
+    prior = read(path)
+    retry = path.parent/"recheck/result.json"
+    if retry.exists():
+        revised = read(retry)
+        if (revised["initial"] != receipt(path) or any(prior[k]!=revised[k] for k in
+                ("candidate","previous","branches","wide"))):
+            raise ValueError("changed transfer binding")
+        prior = revised
+    validate_transfer(prior)
+    return prior
+
+
 def validate_transfer(prior):
     expected = set(prior["branches"]) | set(prior["wide"])
     rows = prior["decisions"]["shapes"]
@@ -142,9 +176,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--transfer-from", type=Path)
+    parser.add_argument("--recheck", action="store_true")
     parser.add_argument("--arm", default="agent", choices=("agent","fixed"))
     options = parser.parse_args()
-    if options.transfer_from:
+    if options.recheck:
+        recheck_transfer(options.root.resolve())
+    elif options.transfer_from:
         transfer(options.root.resolve(), options.transfer_from.resolve(), options.arm)
     else:
         run(options.root.resolve())

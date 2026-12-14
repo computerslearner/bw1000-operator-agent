@@ -36,6 +36,10 @@ def audit(out, cases, g0, cid, base, slot):
     original, candidate = map(read, packages)
     if original["cases"] != candidate["cases"]:
         raise ValueError("unknown dimensions did not use exact G0 fallback")
+    return dict(check_package(out,cases,cid,base,slot,packages[1]),fallback_equal=True)
+
+
+def check_package(out, cases, cid, base, slot, package):
     work = out / "worker"
     output = out / "output"
     output.mkdir(parents=True)
@@ -46,16 +50,16 @@ def audit(out, cases, g0, cid, base, slot):
         import json
         cmd.extend(["--env", "HLK_PREPARED_LAUNCH_BINDING=" + json.dumps(binding)])
     bind(ROOT / "runner/reduce_quality.py", "/quality.py")
-    bind(packages[1], "/package.json")
+    bind(package, "/package.json")
     bind(output, "/output", readonly=False)
     run_container(work, cmd, ["/quality.py", "/package.json", "/output/result.json"], 240, slot)
     data = read(output / "result.json")
     if data["device"] != base["device"]:
         raise ValueError("holdout mismatch")
-    passed = validate_quality(data, digest(packages[1]), base["device"]["pci_bus_id"],
+    passed = validate_quality(data, digest(package), base["device"]["pci_bus_id"],
                               cases, holdout=True, launch_binding=binding)
     return {"source": cid, "passed": passed, "checks": data["count"],
-            "fallback_equal": True, "report": receipt(output / "result.json")}
+            "report": receipt(output / "result.json")}
 
 
 def run(root):

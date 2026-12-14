@@ -7,7 +7,7 @@ import time
 
 from agent.reduce_budget import resource_facts
 from agent.reduce_planner import choose
-from agent.reduce_rows import TARGETS, validate_transfer
+from agent.reduce_rows import TARGETS, accepted_transfer
 from agent.reduce_search import check_baseline, compare, evaluate, read, validate_graph
 from agent.source_scoring import bound, receipt, stage
 from optimization.jobs import device_slot
@@ -226,8 +226,7 @@ def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, 
     schedules = schedules or load_slots
     start = read(root / "start/baseline.json")
     base, original = check_baseline(start)
-    prior = read(root / "transfer/result.json")
-    validate_transfer(prior)
+    prior = accepted_transfer(root)
     state, parent = prior["state"], prior["candidate"]
     changes = read(root / "transfer/package/changes.json")
     pkg = read(bound(changes["package"]))
@@ -274,7 +273,7 @@ def run(root, out, *, probes=None, fixed=False, propose_only=False, first=None, 
         from agent.reduce_stream import configure, propose
         if not probes or failed or first:
             raise ValueError("stream trials require probes and a fresh history")
-        configure(plan, start)
+        configure(plan, start, original)
         plan["load_slots"] = load_slots
     if failed:
         if not probes:
