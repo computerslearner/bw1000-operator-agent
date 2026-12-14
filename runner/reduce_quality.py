@@ -100,7 +100,7 @@ def worker(package_file, output):
     }, indent=2))
 
 
-def validate_quality(data, package_hash, pci, shapes):
+def validate_quality(data, package_hash, pci, shapes, *, holdout=False):
     """Reject incomplete, substituted or mismatched evidence before any timing."""
     patterns = ("random_91001", "random_91002", "zeros", "positive_constant",
                 "negative_constant", "first_only", "last_only", "alternating_cancel")
@@ -109,8 +109,9 @@ def validate_quality(data, package_hash, pci, shapes):
     expected.update((key, "random_91001", "thread_nondefault") for key in shapes)
     checks = data["checks"]
     actual = {(c["shape"], c["pattern"], c["stream"]) for c in checks}
-    if (len(expected) != 170 or actual != expected or len(checks) != 170
-            or data["count"] != 170 or data["kernel_calls"] != 340
+    count = 102 if holdout else 170
+    if (len(expected) != count or actual != expected or len(checks) != count
+            or data["count"] != count or data["kernel_calls"] != 2 * count
             or data["package_sha256"] != package_hash or data["device"]["pci_bus_id"] != pci):
         raise ValueError("quality evidence does not match package, PCI or cases")
     passed = all(c["passed"] is True and c["cpu32_bad"] == c["second_cpu32_bad"] == 0

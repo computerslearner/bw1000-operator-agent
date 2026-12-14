@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 
-from agent.reduce_budget import context, INHERIT
+from agent.reduce_budget import context, INHERIT, validate_plan
 from agent.reduce_search import read, evaluate, compare
 from agent.source_scoring import bound, receipt
 from optimization.candidates import CandidateStore
@@ -12,6 +12,7 @@ from optimization.reduce_variants import WIDE
 from runner.contract import ROOT
 from runner.observation import digest
 from runner.process import save
+from runner.reduce_quality import validate_quality
 
 
 def select(result, prior):
@@ -45,11 +46,11 @@ def audit(out, cases, g0, cid, base, slot):
     bind(output, "/output", readonly=False)
     run_container(work, cmd, ["/quality.py", "/package.json", "/output/result.json"], 240, slot)
     data = read(output / "result.json")
-    if (data["package_sha256"] != digest(packages[1]) or data["device"] != base["device"]
-            or data["count"] != 17*len(cases) or data["kernel_calls"] != 34*len(cases)
-            or {x["shape"] for x in data["checks"]} != set(cases)):
+    if data["device"] != base["device"]:
         raise ValueError("holdout mismatch")
-    return {"source": cid, "passed": data["passed"], "checks": data["count"],
+    passed = validate_quality(data, digest(packages[1]), base["device"]["pci_bus_id"],
+                              cases, holdout=True)
+    return {"source": cid, "passed": passed, "checks": data["count"],
             "fallback_equal": True, "report": receipt(output / "result.json")}
 
 
@@ -57,6 +58,7 @@ def run(root):
     import time
 
     plan = read(root / "plan.json")
+    validate_plan(plan)
     start, original, inherited, prior, _, _ = context(plan)
     base = read(bound(start["timed"]))
     results = {}
@@ -96,7 +98,11 @@ def run(root):
             raise ValueError("overlapping or incomplete holdout")
         reports = [audit(out / cid, cases, start["candidate"], cid, base, slot)
                    for cid in sorted(set(winners.values()))]
-    save(out / "result.json", {"selected":winners, "reports":reports, "formal_performance_eligible":False})
+    passed = all(r["passed"] for r in reports)
+    save(out / "result.json", {"selected":winners, "reports":reports, "passed":passed,
+                                "formal_performance_eligible":False})
+    if not passed:
+        raise ValueError("locked selection failed holdout quality")
     print([(r["source"][:12], r["passed"], r["checks"]) for r in reports])
 
 

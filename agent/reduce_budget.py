@@ -22,6 +22,17 @@ pack2 试连续两元素向量读，dual 试奇偶两组 tile 独立累加。每
 返回 choice、evidence (一个目标编号)、reason (预测与可证伪的条件)。"""
 INHERIT = {"L03": (2, 128)}
 LIMIT = 3
+SOURCES = ("agent/reduce_budget.py", "agent/reduce_search.py", "agent/reduce_planner.py",
+           "optimization/reduce_variants.py", "optimization/shape_gates.py",
+           "agent/reduce_holdout.py", "runner/reduce_quality.py")
+
+
+def validate_plan(plan):
+    if (plan["version"] != 3 or plan["order"] != list(MENU) or plan["budget"] != LIMIT
+            or plan["repair_per_proposal"] != 1
+            or plan["menu"] != {k: list(v) for k, v in MENU.items()}
+            or plan["sources"] != [receipt(ROOT / path) for path in SOURCES]):
+        raise ValueError("proposal space, budget or validation source changed")
 
 
 def recoverable_shapes(check, supplement):
@@ -71,15 +82,14 @@ def freeze(out):
     base, _ = check_baseline(read(start))
     previous = ROOT / "results/combined"
     out.mkdir(parents=True)
-    plan = {"version": 2, "image": IMAGE, "start": receipt(start), "profiles": profile_index(base),
+    plan = {"version": 3, "image": IMAGE, "start": receipt(start), "profiles": profile_index(base),
             "previous": receipt(previous / "result.json"),
             "package": read(previous / "dispatch/changes.json")["package"],
             "hardware": receipt(ROOT / "hardware/hardware.json"),
             "config": receipt(ROOT / "configs/source_optimization.json"),
             "menu": MENU, "order": list(MENU), "budget": LIMIT, "repair_per_proposal": 1,
             "holdout": [[31,257],[65,511],[513,4095],[2047,4097],[4097,1024],[1025,8191]],
-            "sources": [receipt(ROOT / p) for p in ("agent/reduce_budget.py","agent/reduce_search.py",
-                        "agent/reduce_planner.py","optimization/reduce_variants.py","optimization/shape_gates.py")]}
+            "sources": [receipt(ROOT / p) for p in SOURCES]}
     context(plan)
     save(out / "plan.json", plan)
 
@@ -87,11 +97,7 @@ def freeze(out):
 def run(out, method):
     plan_file = out / "plan.json"
     plan = read(plan_file)
-    for source in plan["sources"]:
-        bound(source)
-    if (plan["order"] != list(MENU) or plan["budget"] != LIMIT
-            or plan["menu"] != {k:list(v) for k,v in MENU.items()}):
-        raise ValueError("proposal space changed")
+    validate_plan(plan)
     start, original, inherited, prior, evaluation, facts = context(plan)
     hardware = read(bound(plan["hardware"]))["hip_properties"]
     config = read(bound(plan["config"]))
@@ -132,7 +138,7 @@ def run(out, method):
                         cid = evaluate(state, work/"retry", original, INHERIT, slot,
                                        wide=dict.fromkeys(targets, choice), inherited=inherited)
             except RuntimeError:
-                log = work / "compile/process.log"
+                log = (work / "retry" if "rollback" in event else work) / "compile/process.log"
                 if not log.exists() or not any(token in log.read_text(errors="replace")
                         for token in ("Tilelang Semantic Check", "LayoutInferenceError",
                                       "Compilation error", "tvm.error.InternalError")):

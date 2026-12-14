@@ -1,13 +1,25 @@
 import ast
 import unittest
 
-from agent.reduce_budget import LIMIT, recoverable_shapes
+from agent.reduce_budget import LIMIT, SOURCES, recoverable_shapes, validate_plan
+from agent.source_scoring import receipt
+from runner.contract import ROOT
 from agent.reduce_holdout import select
 from agent.reduce_search import validate_graph
 from optimization.reduce_variants import MENU, WIDE, specialize_wide
 
 
 class WideSearchTests(unittest.TestCase):
+    def test_plan_locks_validation_and_retry_limit(self):
+        plan = dict(version=3, order=list(MENU), budget=LIMIT, repair_per_proposal=1,
+                    menu={k: list(v) for k, v in MENU.items()},
+                    sources=[receipt(ROOT / path) for path in SOURCES])
+        validate_plan(plan)
+        for change in (dict(repair_per_proposal=2), dict(sources=plan["sources"][:-1]),
+                       dict(version=2), dict(order=list(reversed(MENU)))):
+            with self.assertRaises(ValueError):
+                validate_plan({**plan, **change})
+
     def test_budget_does_not_exhaust_menu(self):
         self.assertEqual(LIMIT, 3)
         self.assertGreater(len(MENU), LIMIT)

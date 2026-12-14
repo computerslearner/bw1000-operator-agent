@@ -72,6 +72,14 @@ class Gates(unittest.TestCase):
         data = {"count":170,"checks":cases,"kernel_calls":340,"device":{"pci_bus_id":"pci"},
                 "package_sha256":"sha","passed":True}
         self.assertTrue(validate_quality(data,"sha","pci",shapes))
+        subset = dict(data, checks=cases[:102], count=102, kernel_calls=204)
+        self.assertTrue(validate_quality(subset, "sha", "pci", shapes[:6], holdout=True))
+        with self.assertRaises(ValueError):
+            validate_quality(subset, "sha", "pci", shapes[:6])
+        # Keep all six shapes and the same count, but substitute one stream.
+        subset["checks"][-1] = subset["checks"][-2]
+        with self.assertRaises(ValueError):
+            validate_quality(subset, "sha", "pci", shapes[:6], holdout=True)
         for args in (("other","pci"),("sha","elsewhere")):
             with self.assertRaises(ValueError):
                 validate_quality(data,*args,shapes)
