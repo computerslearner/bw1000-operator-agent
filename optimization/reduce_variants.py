@@ -216,6 +216,26 @@ def inline_parts(source, choices, wide):
 
 def route_compile(source, choices, wide):
     """Wrap only the PrimFunc argument. Preserve target, wrappers and fallback."""
+    helpers, branches = inline_parts(source, choices, wide)
+    router = "\ndef _reduce_route(original, dims, block, threads):\n    M, N = dims\n"
+    for shape, value in branches:
+        predicate = f"(M, N) == {shape}"
+        if value == "_stream_l04(M, N)":
+            # The original 8-tile left fold exceeded the fixed CPU tolerance on
+            # the 4096-row expansion. Keep its replacement independently gated.
+            if wide["L04"].startswith("stream_fold_"):
+                helpers += reduce_schedule.emit(wide["L04"], balanced=True)
+                router += ("    if (M, N) == (4096, 8192) and block == 256 and threads == 128:\n"
+                           "        return _balanced_l04(M, N)\n")
+            predicate = "N == 8192 and 256 <= M < 4096"
+        router += (f"    if {predicate} and block == 256 and threads == 128:\n"
+                   f"        return {value}\n")
+    router += "    return original\n\n"
+    return wrap_compile(source, helpers, router)
+
+
+def wrap_compile(source, helpers, router):
+    """Inject trusted helpers without changing the generated ABI or compile options."""
     tree = ast.parse(source)
     builds = [f for f in tree.body if isinstance(f,ast.FunctionDef) and f.name=="build"]
     if len(builds) != 1 or builds[0].decorator_list:
@@ -236,21 +256,6 @@ def route_compile(source, choices, wide):
     if not any(isinstance(stmt,(ast.Assign,ast.AnnAssign,ast.Return)) and stmt.value is call
                for stmt in build.body):
         raise ValueError("compile must be in build scope")
-    helpers, branches = inline_parts(source, choices, wide)
-    router = "\ndef _reduce_route(original, dims, block, threads):\n    M, N = dims\n"
-    for shape, value in branches:
-        predicate = f"(M, N) == {shape}"
-        if value == "_stream_l04(M, N)":
-            # The original 8-tile left fold exceeded the fixed CPU tolerance on
-            # the 4096-row expansion. Keep its replacement independently gated.
-            if wide["L04"].startswith("stream_fold_"):
-                helpers += reduce_schedule.emit(wide["L04"], balanced=True)
-                router += ("    if (M, N) == (4096, 8192) and block == 256 and threads == 128:\n"
-                           "        return _balanced_l04(M, N)\n")
-            predicate = "N == 8192 and 256 <= M < 4096"
-        router += (f"    if {predicate} and block == 256 and threads == 128:\n"
-                   f"        return {value}\n")
-    router += "    return original\n\n"
     reserved = {f.name for f in ast.parse(helpers+router).body}
     if any(getattr(n,"name",None) in reserved or getattr(n,"id",None) in reserved
            or getattr(n,"arg",None) in reserved or getattr(n,"asname",None) in reserved

@@ -68,19 +68,7 @@ def emit(name, *, balanced=False):
                 val[0] += scratch[tx]""",
         "fold": """            val[0] = part[0] + part[1]""",
     }[layout]
-    distances = (32,16,8,4,2,1)
-    shuffle = "\n".join(f"            val[0] += T.shfl_xor(val[0], {d}, 64)"
-                        for d in distances)
-    if balanced:
-        # TwoSum captures the residual of each inter-lane FP32 addition.
-        shuffle = """            error = T.alloc_local((1,), "float32")
-            error[0] = 0.0
-""" + "\n".join(f"""            rhs{d} = T.shfl_xor(val[0], {d}, 64)
-            sum{d} = val[0] + rhs{d}
-            z{d} = sum{d} - val[0]
-            err{d} = (val[0] - (sum{d} - z{d})) + (rhs{d} - z{d})
-            error[0] = (error[0] + T.shfl_xor(error[0], {d}, 64)) + err{d}
-            val[0] = sum{d}""" for d in distances) + "\n            val[0] += error[0]"
+    shuffle = wave_sum(balanced)
     helper = "_balanced_l04" if balanced else "_stream_l04"
     return f"""
 def {helper}(M, N):
@@ -107,3 +95,20 @@ def {helper}(M, N):
     return stream
 
 """
+
+
+def wave_sum(balanced):
+    distances = (32,16,8,4,2,1)
+    shuffle = "\n".join(f"            val[0] += T.shfl_xor(val[0], {d}, 64)"
+                        for d in distances)
+    if balanced:
+        # TwoSum captures the residual of each inter-lane FP32 addition.
+        shuffle = """            error = T.alloc_local((1,), "float32")
+            error[0] = 0.0
+""" + "\n".join(f"""            rhs{d} = T.shfl_xor(val[0], {d}, 64)
+            sum{d} = val[0] + rhs{d}
+            z{d} = sum{d} - val[0]
+            err{d} = (val[0] - (sum{d} - z{d})) + (rhs{d} - z{d})
+            error[0] = (error[0] + T.shfl_xor(error[0], {d}, 64)) + err{d}
+            val[0] = sum{d}""" for d in distances) + "\n            val[0] += error[0]"
+    return shuffle
