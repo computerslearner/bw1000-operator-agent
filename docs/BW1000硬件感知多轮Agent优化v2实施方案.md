@@ -148,6 +148,51 @@ candidate_complete_call_wall <= parent_complete_call_wall / 1.5
 
 几何均值不能掩盖退化。未达到目标的形状登记为 `infeasible`，保存退化原因和父版回退。相对 PyTorch 或成熟库的结果单独报告。
 
+## ReduceSum 启动路径与双行组合实测
+
+2026-12-14，BW1000 PCI `0000:86:00.0`、CPU16，代码 `4ebabf7`、`f19be20`。复用原生成 G0 `b0cc7d0d5056`，将已有单核 C++ HIP 启动器接入 ReduceSum，默认仍为 ctypes。prepared 模式预存函数、启动配置和参数次序，每次重新获取张量指针及当前流，仍分配新输出。完整调用不包含编译、加载和 Python build。
+
+**同一优化在不同启动路径得到不同结论。** 旧路径下 M03 双行持平，L03 约 1.2×。新路径下两个分支均稳定获益。将两者合为一份源码 `fcfc318e8d8f`，每块两行，每行 128 线程，grid 分别从 1024、4096 减至 512、2048。其余八项设备图保持不变。固定候选没有新增模型请求，无法归因于 Agent 策略。
+
+### 最终组合独立复测
+
+表中为完整调用的三次范围。相对 G0 使用同为 prepared 的两次 A/A 及三次 A/B，PyTorch 另取三进程。相对 PyTorch 达 1.5× 为 10/10，相对同路径 G0 达 1.5× 为 1/10，双达标为 1/10。
+
+| 形状 | 对 prepared G0 | 对 PyTorch |
+|---|---:|---:|
+| S01 | 0.993–1.004 | 2.345–2.372 |
+| S02 | 0.991–1.000 | 2.185–2.202 |
+| M01 | 0.993–1.002 | 2.581–2.681 |
+| M02 | 0.984–1.014 | 3.198–3.297 |
+| M03 | 1.252–1.289 | 3.877–3.972 |
+| M04 | 0.999–1.002 | 2.607–2.620 |
+| L01 | 1.000–1.002 | 3.589–3.681 |
+| L02 | 0.999–1.001 | 1.794–1.797 |
+| L03 | 1.669–1.673 | 2.294–2.304 |
+| L04 | 0.999–1.001 | 1.510–1.513 |
+
+M03 与 PyTorch 比较的最大相对四分位距为 9.88%，接近 10% 门槛。L04 对 PyTorch 余量很小。G0 和组合经过 26 项主检查及 170 项附加检查。六个公开形状再次回归，图与 G0 一致，102 项检查、204 次调用通过。已见数据仅作回归。
+
+### 主机与网格效应
+
+1. 独立诊断对相同 G0 设备包使用全一输入，固定网格及输出分配，改变主机启动路径。两次自对照及三次配对中，S01–M04、L01 为 2.29–2.96×，L02–L04 持平。该简化包装诊断不计入内核收益。
+2. 复测只改 L03 的旧组合 `010515ec16a4`。相对各自 G0，ctypes 为 1.181–1.199×，prepared 为 1.666–1.671×。两种配置都换成空核后，prepared 下 4096 块×128 线程改到 2048 块×256 线程，耗时从 14.87–14.89 µs 降至 8.45–8.48 µs。块数、块大小与相应共享内存配置一起变化，无法归因于单个参数。
+3. Agent 输入增加启动路径、PyTorch 时间、双基准目标时间及所需逻辑吞吐。用基线报告与启动器过滤 Profile，防止混用。已实采新十形状 Profile 并回放两组输入。宽行阶段从已确认组合读取全部获益分支，冻结及回放同时保留 M03、L03。新路径宽行模型搜索尚未执行。
+
+### 开发复核
+
+在独立目录构建 `python scripts/build_hip_launch.py`。以下命令逐条通过八卡准入绑定同一卡，使用新 OUT。实际单候选复测用归档中的 temp/launch_followup.py 调用相同 search，限制为 (2,128)。通用入口默认测三个候选。
+
+```bash
+python -m agent.reduce_start "$RUN_ID" "$OUT/start" --prepared
+python -m agent.reduce_search "$OUT/start/baseline.json" "$OUT/profile" --profiles-only
+python -m agent.reduce_search "$OUT/start/baseline.json" "$OUT/search"
+python -m agent.reduce_confirm "$OUT/search" "$OUT/confirmed"
+python -m agent.reduce_budget "$OUT/wide" freeze --start "$OUT/start/baseline.json" --previous "$OUT/confirmed"
+```
+
+Linux 22 项与 Windows 分派协议 8 项通过。[证据索引](../流程/实施证据/README.md)中 reduce-launch 的 final 为新组合，kernel 与 evaluations 对应旧组合两路径复测，diagnostics 单列主机和空核对照。仅为开发实验，不改变 P7/P8。
+
 ## ReduceSum 宽行搜索与调用成本实测
 
 2026-12-14 在 BW1000（gfx936，80 CU，wave64）PCI `0000:86:00.0`、CPU16 继续验证。**两组均保留上一阶段的 L03 双行优化，宽行新增稳定获益 0 项。** 原生成 G0 为 `b0cc7d0d5056`，本轮直接对照为继承版本 `010515ec16a4`，下表未重复计入 [L03 上轮约 1.2× 的收益](#真实组合十形状成绩)。当前变换依赖已审核 G0 的源码哈希。
