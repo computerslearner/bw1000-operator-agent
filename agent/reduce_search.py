@@ -9,7 +9,7 @@ from optimization.candidates import CandidateStore
 from optimization.device_worker import compile_package
 from optimization.isolation import IMAGE
 from optimization.jobs import device_slot
-from optimization.reduce_variants import MENU, TALL, WIDE, materialize
+from optimization.reduce_variants import MENU, ROW_GROUPS, TALL, WIDE, materialize
 from optimization.shape_gates import assess_windows, update
 from runner.contract import ROOT
 from runner.device import verify_assigned_device
@@ -130,7 +130,10 @@ def validate_graph(source, child, choices, wide=None):
         raise ValueError("unexpected changed device graphs")
     result = {}
     for key, shape in keys.items():
-        rows, lanes = (1, MENU[wide[shape]][2]) if shape in wide else choices[shape]
+        if wide.get(shape) in ROW_GROUPS:
+            rows, lanes = ROW_GROUPS[wide[shape]], 128
+        else:
+            rows, lanes = (1, MENU[wide[shape]][2]) if shape in wide else choices[shape]
         m, _ = WIDE[shape] if shape in wide else TALL[shape]
         call, = child[key]["graph"]["calls"]
         if call["grid"] != [m // rows, 1, 1] or call["block"] != [rows*lanes, 1, 1]:
@@ -160,7 +163,8 @@ def evaluate(state, work, original, choices, slot, *, wide=None, inherited=None)
     work.mkdir(parents=True, exist_ok=True)
     baseline = read(bound(state["spec"]["baseline"]))
     store = CandidateStore()
-    candidate = materialize(store, store.load(baseline["source_candidate_id"]), baseline["shape_spec"], choices, wide=wide)
+    candidate = materialize(store, store.load(baseline["source_candidate_id"]), baseline["shape_spec"],
+                            choices, wide=wide, verified_hash=baseline["source_hash"])
     cid = candidate.id
     pkg = compile_package(work / "compile", candidate, baseline, 240, slot)
     cases = read(pkg)["cases"]

@@ -8,6 +8,7 @@ from optimization.candidates import encode_unified_diff
 AUDITED = "ed02df60c14b2803fd5eabb53b708577edeebcc33ba5d8c9d69b6770e649c0dc"
 TALL = {"M03": (1024, 256), "L03": (4096, 1024)}
 WIDE = {"L01": (512, 4096), "L02": (2048, 4096), "L04": (2048, 8192)}
+ROW_GROUPS = {"rows2": 2, "rows4": 4}
 # Each entry changes one axis of the long-row path. The separate L03 branch survives.
 MENU = {
     "tile512": ("tiling_resource", 512, 128),
@@ -122,20 +123,66 @@ def _group_rows(M, N, rows, lanes):
 '''
 
 
-def materialize(store, parent, shape_spec, choices, *, wide=None):
+def specialize_inline(source, choices, wide):
+    """Insert exact-shape overrides into a verified inline TileLang build function."""
+    tree = ast.parse(source)
+    builds = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "build"]
+    if len(builds) != 1:
+        raise ValueError("expected one inline build")
+    build = builds[0]
+    names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    if (ast.unparse(build.args) != "*shape_axes, block=256, threads=128"
+            or ast.unparse(build.body[-1]) != "return tilelang.compile(reduce_sum_fp16, target=_target())"
+            or not {"M", "N", "T", "block", "threads"} <= names
+            or any(isinstance(n, ast.FunctionDef) and n.name in ("_group_rows", "_packed", "_wide_group")
+                   for n in ast.walk(tree))):
+        raise ValueError("unsupported inline build")
+    dispatch(choices)
+    if not set(wide) <= WIDE.keys():
+        raise ValueError("unknown wide shape")
+    helpers = GROUPED
+    if "pack2" in wide.values():
+        helpers += PACKED
+    if set(wide.values()) & ROW_GROUPS.keys():
+        helpers += GROUPED.replace("_group_rows", "_wide_group").replace("256", "1024")
+    branches = []
+    for key, pair in sorted(choices.items()):
+        branches.append((TALL[key], f"_group_rows(M, N, {pair[0]}, {pair[1]})"))
+    for key, mechanism in sorted(wide.items()):
+        if mechanism == "pack2" and key == "L01":
+            value = "_packed(M, N)"
+        elif mechanism in ROW_GROUPS and key in ("L02", "L04"):
+            value = f"_wide_group(M, N, {ROW_GROUPS[mechanism]}, 128)"
+        else:
+            raise ValueError("unsupported inline specialization")
+        branches.append((WIDE[key], value))
+    lines = source.splitlines(keepends=True)
+    offset = build.body[-1].lineno - 1
+    lines.insert(offset, "".join(
+        f"    if (M, N) == {shape} and block == 256 and threads == 128:\n"
+        f"        return tilelang.compile({value}, target=_target())\n" for shape, value in branches))
+    lines.insert(build.lineno - 1, helpers)
+    return "".join(lines)
+
+
+def materialize(store, parent, shape_spec, choices, *, wide=None, verified_hash=None):
     """Always rebuild the combined dispatch from the verified original source."""
     entry = parent.manifest["entry"]
     raw = parent.files[entry]
-    if len(parent.files) != 1 or hashlib.sha256(raw).hexdigest() != AUDITED:
+    digest = hashlib.sha256(raw).hexdigest()
+    if len(parent.files) != 1 or digest != (verified_hash or AUDITED):
         raise ValueError("unsupported generated parent")
     source = raw.decode()
-    revised = source.replace("def _make_kernel(", GROUPED + "def _make_kernel(", 1)
-    anchor = "    if _is_power_of_two(block):"
-    if revised.count(anchor) != 1:
-        raise ValueError("unrecognized dispatch site")
-    revised = revised.replace(anchor, dispatch(choices) + anchor)
-    if wide:
-        revised = specialize_wide(revised, wide)
+    if digest == AUDITED:
+        revised = source.replace("def _make_kernel(", GROUPED + "def _make_kernel(", 1)
+        anchor = "    if _is_power_of_two(block):"
+        if revised.count(anchor) != 1:
+            raise ValueError("unrecognized dispatch site")
+        revised = revised.replace(anchor, dispatch(choices) + anchor)
+        if wide:
+            revised = specialize_wide(revised, wide)
+    else:
+        revised = specialize_inline(source, choices, wide or {})
     ast.parse(revised)
     diff = difflib.unified_diff(source.splitlines(True), revised.splitlines(True),
                                 fromfile="a/" + entry, tofile="b/" + entry)
