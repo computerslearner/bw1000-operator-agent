@@ -26,7 +26,7 @@ class StaticTests(unittest.TestCase):
                     fallback.append(shape["shape_id"])
                 else:
                     self.assertTrue(all(n % k == 0 for n, k in zip(dims, tile)))
-            self.assertEqual(fallback, ["S01", "M04"])
+            self.assertEqual(fallback, ["S01", "S02", "M04"])
             code = specialize("def build(*args, **kwargs):\n    return None\n", task)
             ast.parse(code)
             self.assertEqual("Bias" in code, task == "matmul_bias_silu_v1")

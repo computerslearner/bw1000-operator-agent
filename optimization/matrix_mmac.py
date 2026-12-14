@@ -7,6 +7,9 @@ from optimization.candidates import encode_unified_diff
 def tiles(m, n, k):
     if min(m, n) < 64 or m % 64 or n % 64 or k < 32 or k % 32:
         return None
+    # A single 64x64 output block with a short K lost to the generated path.
+    if m * n <= 64 * 64 and k <= 64:
+        return None
     if n >= 4*m and not n % 128:
         return 64, 128, 32
     if m >= 4*n and not m % 128:
