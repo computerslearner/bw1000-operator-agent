@@ -40,19 +40,25 @@ def worker_result(text,expected_package,expected_case):
     return data
 
 
-def probe(baseline_path,folder):
+def probe(baseline_path,folder,*,case=None,mode="pmc"):
     from analysis.device_resources import bound_package
+    if mode not in ("pmc", "pmc-read", "pmc-write"):
+        raise ValueError("unsupported PMC mode")
     folder=folder.resolve();folder.mkdir(parents=True,exist_ok=True)
     target=folder/"result.json"
     if target.exists():
         old=json.loads(target.read_bytes())
+        if old["command"][1] != "--"+mode or (case is not None and old["case"] != case):
+            raise ValueError("PMC case changed")
         if old["baseline_sha256"]!=digest(baseline_path):raise ValueError("PMC baseline changed")
         for item in old["artifacts"]:
             if digest(folder/item["file"])!=item["sha256"]:raise ValueError("PMC artifact changed")
         return old
     baseline=json.loads(baseline_path.read_bytes())
     candidate,package_path,package=bound_package(baseline)
-    case_key=min(package["cases"],key=lambda k:math.prod(package["cases"][k]["shape"]))
+    case_key=case if case is not None else min(package["cases"],key=lambda k:math.prod(package["cases"][k]["shape"]))
+    if case_key not in package["cases"]:
+        raise ValueError("unknown PMC case")
     symbols=sorted({c["symbol"] for c in package["cases"][case_key]["graph"]["calls"]})
     if len(symbols)!=1:raise ValueError("PMC probe needs an unambiguous exported kernel")
     out=folder/"output";out.mkdir(exist_ok=True)
@@ -62,7 +68,7 @@ def probe(baseline_path,folder):
         command+=["--cpuset-cpus","16"]
         bind(package_path,PACKAGES/package_path.name)
         bind(out,Path("/counter-output"),readonly=False)
-        argv=["/opt/dtk/bin/hipprof","--pmc","--kernel-name",symbols[0],"-o","/counter-output/standalone",
+        argv=["/opt/dtk/bin/hipprof","--"+mode,"--kernel-name",symbols[0],"-o","/counter-output/standalone",
               "-d","/counter-output/temp",sys.executable,"-m","optimization.hardware_probe","--worker",
               "--package",str(PACKAGES/package_path.name),"--case",case_key,"--calls","20"]
         script="import subprocess; raise SystemExit(subprocess.call("+repr(argv)+"))"
@@ -96,6 +102,7 @@ if __name__=="__main__":
     cli.add_argument("--worker",action="store_true")
     cli.add_argument("--package",type=Path)
     cli.add_argument("--case")
+    cli.add_argument("--mode",default="pmc")
     cli.add_argument("--calls",type=int,default=20)
     cli.add_argument("--baseline-report",type=Path)
     cli.add_argument("--folder",type=Path)
@@ -104,4 +111,4 @@ if __name__=="__main__":
     if args.worker:
         worker(args.package,args.case,args.calls)
     else:
-        print(json.dumps(probe(args.baseline_report,args.folder),ensure_ascii=False))
+        print(json.dumps(probe(args.baseline_report,args.folder,case=args.case,mode=args.mode),ensure_ascii=False))
