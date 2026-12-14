@@ -1,0 +1,494 @@
+[
+  {
+    "step": 1,
+    "assistant_content": null,
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-a307ecf800a8c03e",
+        "type": "function",
+        "function": {
+          "name": "inspect_hardware_and_parent",
+          "arguments": "{}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 1,
+    "tool_name": "inspect_hardware_and_parent",
+    "tool_result_summary": {
+      "keys": [
+        "pci_bus_id",
+        "registered_evidence_ids",
+        "budgets",
+        "hardware",
+        "monday_mmac_baselines",
+        "pmc_mmac128_2048",
+        "parent_source",
+        "mmac_cheatsheet",
+        "skill_bundle_sha256",
+        "skill_guidance"
+      ]
+    }
+  },
+  {
+    "step": 2,
+    "assistant_content": ")*((n+127)//128)\n    if blocks_128 >= 80: 128,128,32,256,True else 64,64,32,128,False\n    all_div = ...\n    if all_div:\n        @T.prim_func\n        def gemm(...):\n            with T.Kernel(n//tile_n, m//tile_m, threads=threads) as (bn, bm):\n                T.import_source(_GFX936_FP16_MMAC)\n                left = T.alloc_shared(...)\n                right = T.alloc_shared(...)\n                acc = T.alloc_fragment(...)\n                if swizzle: annotate\n                T.clear(acc)\n                for bk in T.Pipelined(k // tile_k, num_stages=2):\n                    T.copy(A[bm*tile_m, bk*tile_k], left)\n                    T.copy(B[bk*tile_k, bn*tile_n], right)\n                    T.gemm(left, right, acc)\n                epilogue same\n```\n\nOne concern: `T.Pipelined` with `num_stages=2` requires the loop trip count known; k//tile_k is fine. Also for the 1024³ 64-path, K//32 = 32 stages.\n\nAnother concern: TileLang's Pipelined may require `T.annotate_producer_consumer` or auto-detect; the quick-card says it's verified: `for bk in T.Pipelined(k // tile_k, num_stages=2):`. Good.\n\nAlso need to guard: if k // tile_k == 1, pipelining degenerate — not our shapes but keep generic. Fine.\n\nAlso the tail path: keep parent's guarded path exactly (so K%32!=0 correctness preserved). But note: for tail shapes, dispatch uses blocks_128 heuristic; e.g., 256×270×256 → blocks_128 = 2*2=4 <80 → 64 tile path. 1024×1040×1024 → blocks_128 = 8*8=64 <80 → 64 path. Fine, correctness preserved as parent.\n\nLet me submit candidate 1.\n\nEvidence IDs to reference: monday_environment, monday_hardware_snapshot, monday_parent_baselines, parent_source_mmac, pmc_mmac128_2048.\n\nNow write the fields:\n\n- reversal_explanation: as above with numbers.\n- bottleneck_hypothesis: MMAC128 2048³ kernel is ~98% of wall; PMC shows L1 stall 14.52%, ALU instr only 22.85% (i.e., 77% of issue slots not ALU — stalls), LDS bank conflict only 8.57% (so LDS conflicts are secondary), L2 hit 90.74% (data resident in L2, so the cost is long-latency global→LDS copies that are strictly serialized with MMAC in the parent's T.serial loop). Each K iteration does copy A(8KiB), copy B(8KiB), sync, then MMACs; no overlap → wavefronts idle waiting on global load latency. Same structure limits MMAC64 at 1024³.\n- expected_metric_change: 2048³ wall 183.8 → ~150-165 µs (≥10% faster), 1024³ 44.86 → ~40 µs; profile: LDS 16→32 KiB, scratch stays 0, L1 stall 14.5%→<10%, bank conflict roughly unchanged, kernel time down.\n- falsification: if scratch>0 or VGPR blows up, or if wall time in 3 windows shows no gain/regression on either shape → revert and test LDS layout (swizzle on 64 path) / tile_k as candidate 2.\n- mechanism_family: mmac_pipeline.\n\nLet's submit.\n\n\nI've reviewed the hardware snapshot, parent source, both baselines, and the MMAC128 2048³ PMC. Key reasoning before submitting:\n\n**Why the MMAC64 ↔ MMAC128 reversal happens (grid-occupancy vs. data-reuse crossover):**\n- At 1024³, `128×128` tiles produce only `8×8 = 64` blocks on an **80 CU** device → 16 CUs idle and a ragged 0.8-wave tail; `64×64` produces `16×16 = 256` blocks (3.2 blocks/CU), which both fills all CUs and gives 4× more independent load streams. Occupancy dominates → MMAC64 wins (44.86 vs 51.16 µs).\n- At 2048³, `128×128` yields `16×16 = 256` blocks (fills the machine), and each A/B LDS tile is now amortized over 2× the output area, so global bytes/FLOP roughly halves; `64×64` now issues 1024 blocks with 2× the redundant A/B traffic per FLOP. Reuse dominates → MMAC128 wins (183.82 vs 234.96 µs).\n\n**Bottleneck for Candidate 1:** the parent's K loop is `T.serial` with `copy → copy → gemm` strictly ordered, so global→LDS copies never overlap MMAC issue. PMC confirms this shape is *not* LDS-conflict-bound (8.57%) nor spill-bound (scratch=0, LDS only 16/64 KiB), but shows `L1 stall = 14.52%` with only `22.85%` ALU instruction share while L2 hit is 90.74% — i.e. long-latency L2→LDS loads with no overlap. A 2-stage K pipeline (double buffering) fits in LDS (16→32 KiB ≤ 64 KiB).",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-9b11308f86edecf9",
+        "type": "function",
+        "function": {
+          "name": "submit_mmac_candidate",
+          "arguments": "{\"parent_evidence_ids\": [\"monday_environment\", \"monday_hardware_snapshot\", \"monday_parent_baselines\", \"parent_source_mmac\", \"pmc_mmac128_2048\"], \"reversal_explanation\": \"The reversal is a grid-occupancy vs. data-reuse crossover against the fixed 80 CU of this card (monday_hardware_snapshot). With 128x128 output tiles, 1024^3 gives only ceildiv(1024,128)^2 = 8*8 = 64 blocks (confirmed by the parent hipprof grid [8,8,1] in monday_parent_baselines), i.e. fewer blocks than the 80 CUs available: 16 CUs sit idle and the whole launch is a single sub-wave, so the kernel time is set by the slowest block's serial K loop. 64x64 tiles give 16*16 = 256 blocks (3.2 blocks/CU, grid [16,16,1]), filling every CU and giving 4x more independent global-load streams to hide latency, so MMAC64 wins at 1024^3 (44.86 vs 51.16 us). At 2048^3 the occupancy argument disappears: 128x128 now gives 16*16 = 256 blocks, which already saturates 80 CUs (3.2 blocks/CU), so the binding constraint becomes bytes moved per FLOP. A 128x128 tile reuses each 128x32 A slab over 128 output columns and each 32x128 B slab over 128 output rows, roughly halving global A/B traffic per FLOP versus 64x64 tiles, which must re-fetch A/B for 4x as many blocks (1024 blocks, grid [32,32,1]) and pay 2x the global->LDS copy work per FLOP. Reuse therefore beats occupancy at 2048^3 (183.82 vs 234.96 us). The parent's CU-count dispatch (blocks_128 >= 80) encodes exactly this crossover, so I keep it unchanged and optimize the K-loop structure inside each branch instead.\", \"bottleneck_hypothesis\": \"Both parent branches are latency-bound on the global->LDS A/B copies because the parent K loop is `for bk in T.serial(k // tile_k)` with copy(A), copy(B), then T.gemm strictly ordered (parent_source_mmac): each iteration must wait for its own DRAM/L2 traffic before any v_mmac can issue, so the wavefronts stall instead of issuing MMACs. pmc_mmac128_2048 localizes the stall precisely: LDS bank conflict is only 8.57% (LDS layout is not the limiter), scratch=0 and LDS=16 KiB of the 64 KiB budget (no spill, and 48 KiB of LDS headroom unused), L2 hit rate is 90.74% (the operands are already resident close to the CU, so this is latency, not DRAM bandwidth), yet L1 cache unit is stalled 14.52% and processed ALU instructions are only 22.85% at 2444 GFLOPS. With 16 KiB of LDS in use out of 64 KiB per block, there is room to hold two K stages of left/right tiles simultaneously, so a 2-stage software pipeline (double buffering) can issue the bk+1 global->LDS copies while the MMACs consume stage bk, converting exposed L2 latency into overlap. Single factor: only the K-loop scheduling of the divisible path changes (T.serial -> T.Pipelined(num_stages=2)); tile shapes, thread counts, swizzle annotations, the >=80-CU dispatch and the guarded K-tail path stay identical to the parent.\", \"expected_metric_change\": \"mmac_call_count > 0 (v_mmac preserved; only loop scheduling changes, T.gemm tiles untouched). Profile on 2048^3: dynamic LDS 16 KiB -> ~32 KiB (still <= 64 KiB/block and <= 64 KiB/CU), scratch stays 0, L1 stall 14.52% -> below ~10%, processed ALU instructions 22.85% -> above ~28%, LDS bank conflict roughly unchanged (~8.6%, since layout is untouched), kernel time 189.47 us -> ~150-165 us. Full-call wall (with normal output allocation, 3 independent paired windows): 2048^3 183.82 us -> ~150-165 us (target >= 1.10x vs parent MMAC128) and 1024^3 44.86 us -> ~40-42 us (target >= 1.05x vs parent MMAC64), with zero regression on either shape; K%32!=0 shapes (270/530/1040) stay numerically identical to the parent because they take the unchanged guarded path.\", \"falsification\": \"Falsified in either direction: (a) compiled_hip_audit reports mmac_call_count == 0, or profile_candidate shows scratch/spill > 0, LDS exceeding 64 KiB/block, or a VGPR jump that drops active waves per CU (the 136-VGPR MMAC128 is already register-heavy, and 3-stage/deeper buffering is known to collapse to ~0.57x in prior depth06 evidence) -> revert immediately; (b) run_paired_benchmark shows the 3-window confirmed median for 2048^3 or 1024^3 not beating the faster parent for that shape by more than the A/A gate G=0.03, or any regression on either shape -> the L1-stall-14.52% signal was not caused by load/compute serialization (it would instead be layout or issue-bound), so I will not re-tune stages and will spend candidate 2 on the distinct untested mechanism family: LDS layout for the currently unswizzled MMAC64 1024^3 branch (parent sets swizzle=False there, so 1024^3 has zero bank-conflict mitigation) combined with tile_k=64 to halve per-K-element copy/sync round trips.\", \"falsification_note\": \"n/a\", \"mechanism_family\": \"mmac_pipeline\", \"candidate_source\": \"\\\"\\\"\\\"BW1000 FP16->FP32->FP16 MMAC candidate 1: 2-stage K-dimension software pipeline.\\n\\nSingle factor vs the Monday parent: on the divisible path the K loop changes from\\n`for bk in T.serial(k // tile_k)` (copy A -> copy B -> gemm strictly serialized, so the\\nglobal->LDS copies of a K tile are never overlapped with MMAC issue) to\\n`for bk in T.Pipelined(k // tile_k, num_stages=2)` (double-buffered left/right tiles, so the\\nbk+1 global->LDS copies are issued while the MMACs consume stage bk).\\n\\nEverything else is kept byte-comparable to the parent:\\n- same generic CU-based dispatch: 128x128x32/256 threads/swizzled when\\n  ceildiv(M,128)*ceildiv(N,128) >= 80 CUs, else 64x64x32/128 threads (no hardcoded 1024/2048);\\n- same tile_k = 32, same swizzle annotations, same epilogue FP32 -> FP16 rounding;\\n- the non-divisible / K % 32 != 0 guarded tail path is unchanged (zero-padded shared tiles),\\n  so 270 / 530 / 1040 K shapes keep the parent's exact numerics.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n_GFX936_FP16_MMAC = \\\"\\\"\\\"\\n#if defined(__gfx936__) && !__has_builtin(__builtin_hcu_mmac_f32_16x16x16_f16) && __has_builtin(__builtin_amdgcn_mmac_f32_16x16x16f16)\\n#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16\\n#endif\\n\\\"\\\"\\\"\\n\\n\\ndef build(m, k, n):\\n    if any(type(v) is not int or v <= 0 for v in (m, k, n)):\\n        raise ValueError(\\\"m, k, n must be positive integers\\\")\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n\\n    # Generic CU-occupancy heuristic: use 128x128 tile when it fills >= 80 CUs, else 64x64.\\n    blocks_128 = ((m + 127) // 128) * ((n + 127) // 128)\\n    if blocks_128 >= 80:\\n        tile_m, tile_n, tile_k, threads, swizzle = 128, 128, 32, 256, True\\n    else:\\n        tile_m, tile_n, tile_k, threads, swizzle = 64, 64, 32, 128, False\\n\\n    all_div = (m % tile_m == 0) and (n % tile_n == 0) and (k % tile_k == 0)\\n\\n    if all_div:\\n        @T.prim_func\\n        def gemm(A: T.Tensor((m, k), \\\"float16\\\"), B: T.Tensor((k, n), \\\"float16\\\"), C: T.Tensor((m, n), \\\"float16\\\")):\\n            with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):\\n                T.import_source(_GFX936_FP16_MMAC)\\n                left = T.alloc_shared((tile_m, tile_k), \\\"float16\\\")\\n                right = T.alloc_shared((tile_k, tile_n), \\\"float16\\\")\\n                acc = T.alloc_fragment((tile_m, tile_n), \\\"float32\\\")\\n                if swizzle:\\n                    T.annotate_layout({\\n                        left: tilelang.layout.make_swizzled_layout(left),\\n                        right: tilelang.layout.make_swizzled_layout(right),\\n                    })\\n                T.clear(acc)\\n                # SINGLE FACTOR: 2-stage software pipeline over K (double-buffered LDS tiles).\\n                for bk in T.Pipelined(k // tile_k, num_stages=2):\\n                    T.copy(A[bm * tile_m, bk * tile_k], left)\\n                    T.copy(B[bk * tile_k, bn * tile_n], right)\\n                    T.gemm(left, right, acc)\\n                for i, j in T.Parallel(tile_m, tile_n):\\n                    C[bm * tile_m + i, bn * tile_n + j] = T.Cast(\\\"float16\\\", acc[i, j])\\n\\n        return tilelang.compile(gemm, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    # Guarded path for non-divisible M/N/K (including K % 32 != 0): identical to parent.\\n    @T.prim_func\\n    def gemm_tail(A: T.Tensor((m, k), \\\"float16\\\"), B: T.Tensor((k, n), \\\"float16\\\"), C: T.Tensor((m, n), \\\"float16\\\")):\\n        with T.Kernel(T.ceildiv(n, tile_n), T.ceildiv(m, tile_m), threads=threads) as (bn, bm):\\n            T.import_source(_GFX936_FP16_MMAC)\\n            left = T.alloc_shared((tile_m, tile_k), \\\"float16\\\")\\n            right = T.alloc_shared((tile_k, tile_n), \\\"float16\\\")\\n            acc = T.alloc_fragment((tile_m, tile_n), \\\"float32\\\")\\n            T.clear(acc)\\n            for bk in T.serial(T.ceildiv(k, tile_k)):\\n                for i, kk in T.Parallel(tile_m, tile_k):\\n                    gm = bm * tile_m + i\\n                    gk = bk * tile_k + kk\\n                    left[i, kk] = T.if_then_else(gm < m and gk < k, A[gm, gk], T.Cast(\\\"float16\\\", 0.0))\\n                for kk, j in T.Parallel(tile_k, tile_n):\\n                    gk = bk * tile_k + kk\\n                    gn = bn * tile_n + j\\n                    right[kk, j] = T.if_then_else(gk < k and gn < n, B[gk, gn], T.Cast(\\\"float16\\\", 0.0))\\n                T.gemm(left, right, acc)\\n            for i, j in T.Parallel(tile_m, tile_n):\\n                gm = bm * tile_m + i\\n                gn = bn * tile_n + j\\n                if gm < m and gn < n:\\n                    C[gm, gn] = T.Cast(\\\"float16\\\", acc[i, j])\\n\\n    return tilelang.compile(gemm_tail, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 2,
+    "tool_name": "submit_mmac_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C1",
+      "status": "correctness_passed",
+      "checks_passed": 8,
+      "max_abs_err": 0.0009765625,
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M1024": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        },
+        "M2048": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        }
+      },
+      "fingerprint": {
+        "device_code_sha256": "bae4c3637931c087539eee663a257f9abc84ead92f553890d86d8c5c107d0290",
+        "launch_sha256": "50202dc118a519ee7761179c89a311e65dbc035e756bc9e664c1379075088e7c",
+        "source_sha256": "ac6a352d114cbfc6d2b256b69f2b092d25f2396aa9d79db80b6683635504654e",
+        "combined_device_key": "cab1736eaf1de8af718b14ff1ce325619b06a8c18ad835d53dbf79ad11a57efa"
+      },
+      "valid_candidates_used": 1,
+      "valid_candidates_budget": 2
+    }
+  },
+  {
+    "step": 3,
+    "assistant_content": "C1 is valid: correctness passed on all 8 checks and `mmac_call_count` is 6 on M1024/M2048 and 5 on the K-tail shapes (v_mmac preserved). Now measuring and profiling.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-a89270d8027d9520",
+        "type": "function",
+        "function": {
+          "name": "run_paired_benchmark",
+          "arguments": "{\"candidate_id\": \"C1\"}"
+        }
+      },
+      {
+        "id": "chatcmpl-tool-9b466007d9f69fc9",
+        "type": "function",
+        "function": {
+          "name": "profile_candidate",
+          "arguments": "{\"candidate_id\": \"C1\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 3,
+    "tool_name": "run_paired_benchmark",
+    "tool_result_summary": {
+      "candidate_id": "C1",
+      "aa_gate_g": 0.0308,
+      "per_shape": {
+        "M1024": {
+          "window_classes": [
+            "tie",
+            "tie",
+            "tie"
+          ],
+          "three_window_verdict": "tie",
+          "parent_over_cand_range": [
+            1.0157,
+            1.02
+          ],
+          "pytorch_over_cand_range": [
+            0.3775,
+            0.6498
+          ],
+          "parent_median_us_screen": 45.185,
+          "cand_median_us_screen": 44.408,
+          "cand_p90_us_screen": 44.532
+        },
+        "M2048": {
+          "window_classes": [
+            "regression",
+            "regression",
+            "regression"
+          ],
+          "three_window_verdict": "regression",
+          "parent_over_cand_range": [
+            0.5692,
+            0.5715
+          ],
+          "pytorch_over_cand_range": [
+            0.1755,
+            0.1764
+          ],
+          "parent_median_us_screen": 189.898,
+          "cand_median_us_screen": 333.641,
+          "cand_p90_us_screen": 333.847
+        }
+      },
+      "promotion_eligible": false
+    }
+  },
+  {
+    "step": 3,
+    "tool_name": "profile_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C1",
+      "shapes": {
+        "M2048": {
+          "pmc_rc": 0,
+          "pmc_kernels": [
+            {
+              "kernel_name": "gemm_kernel",
+              "kernel dispatch index": "4",
+              "gpu id": "4",
+              "dispatch queue id": "0",
+              "dispatch queue index": "8",
+              "process id": "3723422",
+              "thread id": "3723422",
+              "grid size": "65536",
+              "work group size": "256",
+              "shared memory size": "32768",
+              "scratch size": "0",
+              "vgpr count": "108",
+              "sgpr count": "32",
+              "fbarrier count": "0",
+              "signal handle": "0x0",
+              "kernel time": "0.000336(s)",
+              "processed ALU instructions": "16.6954920877(%)",
+              "performance": "1966.835458(Gflops)",
+              "shared memory operation": "2621440",
+              "shared memory bank conflict": "4.7129383591(%)",
+              "L1 cache unit is active": "30.2236786751(%)",
+              "L1 cache unit is stalled": "8.4239071809(%)",
+              "L2 cache write unit is stalled": "0.2479225921(%)",
+              "L2 cache hit rate": "89.680236(%)"
+            }
+          ],
+          "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/profiles/C1/M2048/pmc/trace.txt"
+        },
+        "M1024": {
+          "pmc_rc": 0,
+          "pmc_kernels": [
+            {
+              "kernel_name": "gemm_kernel",
+              "kernel dispatch index": "4",
+              "gpu id": "4",
+              "dispatch queue id": "0",
+              "dispatch queue index": "6",
+              "process id": "3723800",
+              "thread id": "3723800",
+              "grid size": "32768",
+              "work group size": "128",
+              "shared memory size": "16384",
+              "scratch size": "0",
+              "vgpr count": "104",
+              "sgpr count": "32",
+              "fbarrier count": "0",
+              "signal handle": "0x0",
+              "kernel time": "0.000046(s)",
+              "processed ALU instructions": "25.6202542773(%)",
+              "performance": "3664.164571(Gflops)",
+              "shared memory operation": "655360",
+              "shared memory bank conflict": "0.0000000000(%)",
+              "L1 cache unit is active": "54.3999923079(%)",
+              "L1 cache unit is stalled": "13.3051932354(%)",
+              "L2 cache write unit is stalled": "0.7043723833(%)",
+              "L2 cache hit rate": "90.067791(%)"
+            }
+          ],
+          "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/profiles/C1/M1024/pmc/trace.txt"
+        }
+      },
+      "dynamic_unknown": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "physical_register_liveness": null
+      }
+    }
+  },
+  {
+    "step": 4,
+    "assistant_content": "**C1 result — hypothesis falsified on the large shape (informative failure):**\n\n| Shape | Verdict | C1 vs parent | Profile change |\n|---|---|---|---|\n| 1024³ | tie (inside A/A gate G=0.0308) | 1.016–1.02× | LDS 8→16 KiB, bank conflict 0%, L1 stall 14.5→13.3% |\n| 2048³ | **regression ×3 windows** | **0.569×** (333.6 vs 189.9 µs) | LDS 16→**32 KiB**, VGPR 136→108, scratch 0, bank conflict 8.57→4.71%, L1 stall 14.5→**8.42%**, but **L1 active 52.9→30.2%**, ALU 22.9→16.7%, 2444→1967 GFLOPS |\n\nThe pipeline did exactly what I predicted for its *resources* (stall and conflicts down) yet the kernel got 1.77× slower. Root cause: LDS is the occupancy-limiting resource on this card (64 KiB/CU ÷ 16 KiB = 4 blocks/CU, tighter than the 2560-thread and 196608-register limits). Doubling LDS to 32 KiB drops capacity from 4 → 2 blocks/CU, so the 256-block grid at 2048³ now needs 2 dispatch waves instead of 3.2 blocks resident in one — L1 active collapsing 52.9%→30.2% is the direct fingerprint. **Latency hiding beats stall removal here.** So the correct lever is the *opposite* direction: cut LDS per block to buy more concurrent blocks, while keeping global traffic per FLOP at the MMAC128 level. That is Candidate 2 (rectangular 128×64 tile, same 256 threads, same tile_k=32, serial K, same swizzle).",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-91e338bb547e962e",
+        "type": "function",
+        "function": {
+          "name": "submit_mmac_candidate",
+          "arguments": "{\"bottleneck_hypothesis\": \"C1's profile identifies LDS capacity as the binding occupancy resource on this card: 64 KiB LDS/CU divided by the parent MMAC128's 16 KiB/block gives 4 blocks/CU, which is tighter than the 2560-threads/CU limit (10 blocks at 256 threads) and the 196608-register limit (~5 blocks at 136 VGPR). C1 doubled LDS to 32 KiB, capacity fell to 2 blocks/CU, and the 256-block 2048^3 grid stopped fitting in one dispatch round: L1 active dropped 52.89% -> 30.22% and ALU issue 22.85% -> 16.70% even though L1 stall fell 14.52% -> 8.42% and bank conflict 8.57% -> 4.71%, netting a 0.569x wall regression. So the parent is not primarily load-latency-serialized, it is exposed-latency-limited by too few concurrent blocks per CU (256 threads x 3.2 blocks = 819 of 2560 threads/CU = 32% occupancy). The lever is therefore the inverse of pipelining: halve LDS per block so more blocks/waves are resident per CU, while keeping global traffic per FLOP at the MMAC128 level. A rectangular 128x64x32 tile does exactly that: left 128x32 + right 32x64 = 12 KiB (vs 16 KiB) -> 5 blocks/CU instead of 4, and its A-slab reuse (64 columns) and B-slab reuse (128 rows) multiply out to exactly the same 256 output elements per shared tile as 128x128, so DRAM/L2 traffic per FLOP is unchanged. The 128x64 tile also doubles the block count to 512 at 2048^3 (6.4 per CU), which absorbs the ragged 3.2-blocks-per-CU remainder that both parents pay.\", \"candidate_source\": \"\\\"\\\"\\\"BW1000 FP16->FP32->FP16 MMAC candidate 2: LDS-budget-driven rectangular output tile dispatch.\\n\\nSingle factor vs the Monday parent: the large-shape branch's OUTPUT TILE GEOMETRY changes from\\n128x128x32 to 128x64x32. Nothing else moves -- same 256 threads, same tile_k = 32, same\\nT.serial K loop with copy/copy/gemm, same make_swizzled_layout annotations, same FP32 -> FP16\\nepilogue, same guarded K-tail path, same small-shape 64x64x32/128-thread branch, and the same\\ngeneric CU-based dispatch (no hardcoded 1024/2048).\\n\\nWhy this geometry: on this card LDS is the occupancy-limiting resource (64 KiB LDS per CU /\\n16 KiB per 128x128x32 block = 4 blocks/CU, tighter than 2560 threads/CU = 10 blocks at 256\\nthreads and 196608 registers/CU ~ 5 blocks at 136 VGPR). C1 proved that spending the LDS\\nheadroom on double buffering (16 -> 32 KiB) collapses L1 active from 52.9% to 30.2% and costs\\n0.569x wall. This candidate spends the same LDS budget in the opposite direction: a 128x64 tile\\nneeds left 128x32 + right 32x64 = 12 KiB, lifting capacity to 5 blocks/CU, while its A-slab\\nreuse (64 columns) x B-slab reuse (128 rows) keeps global bytes per FLOP identical to 128x128.\\nIt also doubles the grid to 512 blocks at 2048^3 (6.4 per CU), absorbing the ragged\\n3.2-blocks-per-CU remainder both parents pay, and shrinks the per-thread FP32 accumulator from\\n64 to 32 registers (136 VGPR -> ~104), which independently relaxes the register-file limit.\\n\\\"\\\"\\\"\\nimport torch\\nimport tilelang\\nimport tilelang.language as T\\n\\n_GFX936_FP16_MMAC = \\\"\\\"\\\"\\n#if defined(__gfx936__) && !__has_builtin(__builtin_hcu_mmac_f32_16x16x16_f16) && __has_builtin(__builtin_amdgcn_mmac_f32_16x16x16f16)\\n#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16\\n#endif\\n\\\"\\\"\\\"\\n\\n\\ndef build(m, k, n):\\n    if any(type(v) is not int or v <= 0 for v in (m, k, n)):\\n        raise ValueError(\\\"m, k, n must be positive integers\\\")\\n    arch = torch.cuda.get_device_properties(0).gcnArchName.split(\\\":\\\")[0]\\n\\n    # Generic CU-occupancy heuristic (unchanged from parent): the large branch is used only\\n    # when it fills >= 80 CUs.  Only the large branch's tile GEOMETRY differs in this candidate:\\n    # 128x64x32 instead of 128x128x32 (same 256 threads, same tile_k, same swizzle).\\n    blocks_large = ((m + 127) // 128) * ((n + 63) // 64)\\n    if blocks_large >= 80:\\n        tile_m, tile_n, tile_k, threads, swizzle = 128, 64, 32, 256, True\\n    else:\\n        tile_m, tile_n, tile_k, threads, swizzle = 64, 64, 32, 128, False\\n\\n    all_div = (m % tile_m == 0) and (n % tile_n == 0) and (k % tile_k == 0)\\n\\n    if all_div:\\n        @T.prim_func\\n        def gemm(A: T.Tensor((m, k), \\\"float16\\\"), B: T.Tensor((k, n), \\\"float16\\\"), C: T.Tensor((m, n), \\\"float16\\\")):\\n            with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):\\n                T.import_source(_GFX936_FP16_MMAC)\\n                left = T.alloc_shared((tile_m, tile_k), \\\"float16\\\")\\n                right = T.alloc_shared((tile_k, tile_n), \\\"float16\\\")\\n                acc = T.alloc_fragment((tile_m, tile_n), \\\"float32\\\")\\n                if swizzle:\\n                    T.annotate_layout({\\n                        left: tilelang.layout.make_swizzled_layout(left),\\n                        right: tilelang.layout.make_swizzled_layout(right),\\n                    })\\n                T.clear(acc)\\n                for bk in T.serial(k // tile_k):\\n                    T.copy(A[bm * tile_m, bk * tile_k], left)\\n                    T.copy(B[bk * tile_k, bn * tile_n], right)\\n                    T.gemm(left, right, acc)\\n                for i, j in T.Parallel(tile_m, tile_n):\\n                    C[bm * tile_m + i, bn * tile_n + j] = T.Cast(\\\"float16\\\", acc[i, j])\\n\\n        return tilelang.compile(gemm, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\\n    # Guarded path for non-divisible M/N/K (including K % 32 != 0): identical to parent.\\n    @T.prim_func\\n    def gemm_tail(A: T.Tensor((m, k), \\\"float16\\\"), B: T.Tensor((k, n), \\\"float16\\\"), C: T.Tensor((m, n), \\\"float16\\\")):\\n        with T.Kernel(T.ceildiv(n, tile_n), T.ceildiv(m, tile_m), threads=threads) as (bn, bm):\\n            T.import_source(_GFX936_FP16_MMAC)\\n            left = T.alloc_shared((tile_m, tile_k), \\\"float16\\\")\\n            right = T.alloc_shared((tile_k, tile_n), \\\"float16\\\")\\n            acc = T.alloc_fragment((tile_m, tile_n), \\\"float32\\\")\\n            T.clear(acc)\\n            for bk in T.serial(T.ceildiv(k, tile_k)):\\n                for i, kk in T.Parallel(tile_m, tile_k):\\n                    gm = bm * tile_m + i\\n                    gk = bk * tile_k + kk\\n                    left[i, kk] = T.if_then_else(gm < m and gk < k, A[gm, gk], T.Cast(\\\"float16\\\", 0.0))\\n                for kk, j in T.Parallel(tile_k, tile_n):\\n                    gk = bk * tile_k + kk\\n                    gn = bn * tile_n + j\\n                    right[kk, j] = T.if_then_else(gk < k and gn < n, B[gk, gn], T.Cast(\\\"float16\\\", 0.0))\\n                T.gemm(left, right, acc)\\n            for i, j in T.Parallel(tile_m, tile_n):\\n                gm = bm * tile_m + i\\n                gn = bn * tile_n + j\\n                if gm < m and gn < n:\\n                    C[gm, gn] = T.Cast(\\\"float16\\\", acc[i, j])\\n\\n    return tilelang.compile(gemm_tail, target={\\\"kind\\\": \\\"hcu\\\", \\\"mcpu\\\": arch})\\n\", \"expected_metric_change\": \"mmac_call_count > 0 on all shapes (v_mmac preserved; only tile geometry changes, T.gemm still emits v_mmac_f32_16x16x16_f16). Profile at 2048^3: dynamic LDS 16384 -> 12288 B, VGPR 136 -> ~104 (accumulator halves from 64 to 32 FP32 registers/thread), scratch stays 0, grid 16x16 -> 16x32 (256 -> 512 blocks), LDS capacity 4 -> 5 blocks/CU, L1 cache active 52.89% -> above ~60%, processed ALU instructions 22.85% -> above ~26%, LDS bank conflict near its 8.57% baseline, kernel time 189.47 us -> ~160-175 us. Full-call wall over 3 independent paired windows (normal output allocation included): 2048^3 183.82 us -> ~160-175 us (target >= 1.06x vs parent MMAC128, outside the A/A gate G=0.0308) and 1024^3 unchanged at ~44.9 us (the 64x64 branch is byte-identical to the parent, so it must come back a tie, never a regression); K%32!=0 shapes (270/530/1040) keep the parent's numerics because the guarded path is untouched.\", \"falsification\": \"Falsified if: (a) compiled_hip_audit reports mmac_call_count == 0 (silent scalar fallback) or profile_candidate shows scratch/spill > 0 or LDS above 64 KiB -> revert; (b) the 3-window confirmed median at 2048^3 does not beat parent MMAC128 by more than the A/A gate G=0.0308, or 1024^3 regresses. Interpretation in that case: since the 128x64 tile has IDENTICAL global bytes/FLOP and only strictly more resident LDS capacity (12 KiB vs 16 KiB) and strictly more blocks (512 vs 256), a null or negative result would prove the parent is neither occupancy- nor LDS-budget-limited, but MMA-issue/ALU-throughput-limited (only 22.85% ALU issue yet every latency/occupancy lever fails) - the same conclusion as C1's 0.569x, and it means no single-factor LDS-layout or tile knob left in my budget can close the 3.16x gap to torch.mm (58.30 us), so I would retain the parent rather than ship an unproven change. I will not stack a second mechanism onto this candidate.\", \"mechanism_family\": \"mmac_shape_dispatch\", \"parent_evidence_ids\": [\"monday_environment\", \"monday_hardware_snapshot\", \"monday_parent_baselines\", \"parent_source_mmac\", \"pmc_mmac128_2048\"], \"reversal_explanation\": \"The MMAC64/MMAC128 reversal is a crossover between two constraints measured on this card's fixed 80 CUs (monday_hardware_snapshot). At 1024^3 the 128x128 tile yields only 8x8 = 64 blocks (parent hipprof grid [8,8,1] in monday_parent_baselines) - fewer blocks than CUs - so 16 CUs are idle, the launch is one sub-wave whose duration is the slowest block's serial K loop, and only 64 independent global-load streams exist to hide latency; 64x64 gives 16x16 = 256 blocks (grid [16,16,1], 3.2 blocks/CU) filling all 80 CUs with 4x the concurrent streams, so occupancy wins: 44.86 vs 51.16 us. At 2048^3 the occupancy argument vanishes - 128x128 gives 16x16 = 256 blocks, already 3.2 per CU - and the binding term becomes bytes moved per FLOP: a 128x128 tile amortizes each 128x32 A slab over 128 output columns and each 32x128 B slab over 128 output rows, roughly halving global A/B traffic per FLOP relative to 64x64 tiles, which must re-fetch A and B for 4x as many blocks (1024 blocks, grid [32,32,1]) and pay 2x the global->LDS copy work per FLOP; reuse wins: 183.82 vs 234.96 us. The parent's `blocks_128 >= 80` heuristic is exactly this crossover, and C1's measurement sharpened it: the crossover is mediated by LDS per block (64 KiB/CU is the tightest resource), because spending that budget on double buffering dropped 2048^3 to 0.569x. Candidate 2 therefore keeps the CU-count dispatch and the reuse level (128x64 keeps A-reuse x B-reuse = 256 output elements per shared tile, identical bytes/FLOP to 128x128) and only reshapes the tile to free LDS.\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 4,
+    "tool_name": "submit_mmac_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C2",
+      "status": "correctness_passed",
+      "checks_passed": 8,
+      "max_abs_err": 0.0009765625,
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M1024": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M2048": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        }
+      },
+      "fingerprint": {
+        "device_code_sha256": "29a0564b0e10a050ed0fc0a9c510faee01cda338c3e5a6070851ae51c7baa0e5",
+        "launch_sha256": "50202dc118a519ee7761179c89a311e65dbc035e756bc9e664c1379075088e7c",
+        "source_sha256": "9d0feb7034d4d5bfde82cdb4402b244175cbcbb8d02cbcd885dd0b3ebcd7c675",
+        "combined_device_key": "773d85a6814d45dd9c196b709d7e5ebba5643b13c537910ab3c79274eaf5716e"
+      },
+      "valid_candidates_used": 2,
+      "valid_candidates_budget": 2
+    }
+  },
+  {
+    "step": 5,
+    "assistant_content": "C2 is valid (correctness 8/8, `mmac_call_count` = 5 everywhere, v_mmac preserved). Measuring and profiling.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-8d44d7d73b957569",
+        "type": "function",
+        "function": {
+          "name": "run_paired_benchmark",
+          "arguments": "{\"candidate_id\": \"C2\"}"
+        }
+      },
+      {
+        "id": "chatcmpl-tool-8366fb4d59b7c883",
+        "type": "function",
+        "function": {
+          "name": "profile_candidate",
+          "arguments": "{\"candidate_id\": \"C2\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 5,
+    "tool_name": "run_paired_benchmark",
+    "tool_result_summary": {
+      "candidate_id": "C2",
+      "aa_gate_g": 0.0308,
+      "per_shape": {
+        "M1024": {
+          "window_classes": [
+            "gain",
+            "gain",
+            "gain"
+          ],
+          "three_window_verdict": "gain",
+          "parent_over_cand_range": [
+            1.0614,
+            1.0624
+          ],
+          "pytorch_over_cand_range": [
+            0.3973,
+            0.3985
+          ],
+          "parent_median_us_screen": 45.247,
+          "cand_median_us_screen": 42.603,
+          "cand_p90_us_screen": 42.722
+        },
+        "M2048": {
+          "window_classes": [
+            "regression",
+            "regression",
+            "regression"
+          ],
+          "three_window_verdict": "regression",
+          "parent_over_cand_range": [
+            0.5359,
+            0.5385
+          ],
+          "pytorch_over_cand_range": [
+            0.1813,
+            0.2645
+          ],
+          "parent_median_us_screen": 189.583,
+          "cand_median_us_screen": 353.796,
+          "cand_p90_us_screen": 362.854
+        }
+      },
+      "promotion_eligible": false
+    }
+  },
+  {
+    "step": 5,
+    "tool_name": "profile_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C2",
+      "shapes": {
+        "M2048": {
+          "pmc_rc": 0,
+          "pmc_kernels": [
+            {
+              "kernel_name": "gemm_kernel",
+              "kernel dispatch index": "4",
+              "gpu id": "4",
+              "dispatch queue id": "0",
+              "dispatch queue index": "8",
+              "process id": "3743971",
+              "thread id": "3743971",
+              "grid size": "131072",
+              "work group size": "256",
+              "shared memory size": "12288",
+              "scratch size": "0",
+              "vgpr count": "64",
+              "sgpr count": "32",
+              "fbarrier count": "0",
+              "signal handle": "0x0",
+              "kernel time": "0.000301(s)",
+              "processed ALU instructions": "16.3167480953(%)",
+              "performance": "1725.704141(Gflops)",
+              "shared memory operation": "3014656",
+              "shared memory bank conflict": "11.5748874607(%)",
+              "L1 cache unit is active": "73.7613505154(%)",
+              "L1 cache unit is stalled": "10.5141703444(%)",
+              "L2 cache write unit is stalled": "0.0719721472(%)",
+              "L2 cache hit rate": "91.277205(%)"
+            }
+          ],
+          "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/profiles/C2/M2048/pmc/trace.txt"
+        },
+        "M1024": {
+          "pmc_rc": 0,
+          "pmc_kernels": [
+            {
+              "kernel_name": "gemm_kernel",
+              "kernel dispatch index": "4",
+              "gpu id": "4",
+              "dispatch queue id": "0",
+              "dispatch queue index": "6",
+              "process id": "3744090",
+              "thread id": "3744090",
+              "grid size": "32768",
+              "work group size": "256",
+              "shared memory size": "12288",
+              "scratch size": "0",
+              "vgpr count": "64",
+              "sgpr count": "32",
+              "fbarrier count": "0",
+              "signal handle": "0x0",
+              "kernel time": "0.000047(s)",
+              "processed ALU instructions": "10.3852143003(%)",
+              "performance": "1128.801103(Gflops)",
+              "shared memory operation": "376832",
+              "shared memory bank conflict": "7.0380274279(%)",
+              "L1 cache unit is active": "41.6305561820(%)",
+              "L1 cache unit is stalled": "15.1472072769(%)",
+              "L2 cache write unit is stalled": "0.6733464351(%)",
+              "L2 cache hit rate": "90.838483(%)"
+            }
+          ],
+          "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/profiles/C2/M1024/pmc/trace.txt"
+        }
+      },
+      "dynamic_unknown": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "physical_register_liveness": null
+      }
+    }
+  },
+  {
+    "step": 6,
+    "assistant_content": null,
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-8476e8344e6b6506",
+        "type": "function",
+        "function": {
+          "name": "finalize_decision",
+          "arguments": "{\"action\": \"retain_parent\", \"stop_reason\": \"Both valid candidates were spent and neither is promotion-eligible (each regressed 2048^3 in all 3 independent windows, so neither has \\\"zero regressions\\\").\\n\\nC1 (mmac_pipeline, T.serial -> T.Pipelined(num_stages=2)): 1024^3 tie (1.016-1.020x, inside A/A gate G=0.0308); 2048^3 REGRESSION 0.569x (333.6 vs 189.9 us). Profile confirmed the predicted resource move (LDS 16->32 KiB, bank conflict 8.57->4.71%, L1 stall 14.52->8.42%, VGPR 136->108, scratch 0) but L1 active collapsed 52.89->30.22% and ALU issue 22.85->16.70%: with 64 KiB LDS/CU, doubling LDS cut capacity from 4 to 2 blocks/CU, so the 256-block grid no longer fit in one dispatch round.\\n\\nC2 (mmac_shape_dispatch, large branch 128x128x32 -> 128x64x32, same 256 threads/tile_k/swizzle/serial K): 1024^3 GAIN in all 3 windows, 1.0614-1.0624x (42.60 vs 45.25 us) - the 128x64 tile (12 KiB LDS, 64 VGPR, 512 blocks, L1 active 41.6->73.8%) beats BOTH parents at 1024^3, beating the 44.86 us MMAC64 and 51.16 us MMAC128; 2048^3 REGRESSION 0.536-0.539x (353.8 vs 189.6 us) because halving tile_n doubles A's L2/DRAM re-reads (A re-read N/64 instead of N/128 times), raises LDS ops 2621440->3014656 and bank conflict 8.57->11.57%, and drops ALU issue to 16.32%.\\n\\nConclusion for the next session: on this card the 2048^3 MMAC128 is LDS-operand-reuse/MMA-issue limited, not load-latency limited - every lever that traded LDS or reuse for occupancy or overlap lost ~1.7x, while the 1024^3 shape is occupancy limited and wants an intermediate 128x64 tile (measured 1.062x). The promising untested candidate is a CU-count-dispatched 128x64 branch for the mid range with the 128x128 branch preserved above it, which composes two already-measured configurations; it was not submitted because the 2-candidate budget is exhausted and it has no 3-window paired evidence of its own. Parent retained unchanged: 1024^3 MMAC64 44.86 us, 2048^3 MMAC128 183.82 us, K%32!=0 (270/530/1040) correct with v_mmac intact.\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 6,
+    "tool_name": "finalize_decision",
+    "tool_result_summary": {
+      "status": "finalized",
+      "action": "retain_parent",
+      "selected_candidate_id": null,
+      "stop_reason": "Both valid candidates were spent and neither is promotion-eligible (each regressed 2048^3 in all 3 independent windows, so neither has \"zero regressions\").\n\nC1 (mmac_pipeline, T.serial -> T.Pipelined(num_stages=2)): 1024^3 tie (1.016-1.020x, inside A/A gate G=0.0308); 2048^3 REGRESSION 0.569x (333.6 vs 189.9 us). Profile confirmed the predicted resource move (LDS 16->32 KiB, bank conflict 8.57->4.71%, L1 stall 14.52->8.42%, VGPR 136->108, scratch 0) but L1 active collapsed 52.89->30.22% and ALU issue 22.85->16.70%: with 64 KiB LDS/CU, doubling LDS cut capacity from 4 to 2 blocks/CU, so the 256-block grid no longer fit in one dispatch round.\n\nC2 (mmac_shape_dispatch, large branch 128x128x32 -> 128x64x32, same 256 threads/tile_k/swizzle/serial K): 1024^3 GAIN in all 3 windows, 1.0614-1.0624x (42.60 vs 45.25 us) - the 128x64 tile (12 KiB LDS, 64 VGPR, 512 blocks, L1 active 41.6->73.8%) beats BOTH parents at 1024^3, beating the 44.86 us MMAC64 and 51.16 us MMAC128; 2048^3 REGRESSION 0.536-0.539x (353.8 vs 189.6 us) because halving tile_n doubles A's L2/DRAM re-reads (A re-read N/64 instead of N/128 times), raises LDS ops 2621440->3014656 and bank conflict 8.57->11.57%, and drops ALU issue to 16.32%.\n\nConclusion for the next session: on this card the 2048^3 MMAC128 is LDS-operand-reuse/MMA-issue limited, not load-latency limited - every lever that traded LDS or reuse for occupancy or overlap lost ~1.7x, while the 1024^3 shape is occupancy limited and wants an intermediate 128x64 tile (measured 1.062x). The promising untested candidate is a CU-count-dispatched 128x64 branch for the mid range with the 128x128 branch preserved above it, which composes two already-measured configurations; it was not submitted because the 2-candidate budget is exhausted and it has no 3-window paired evidence of its own. Parent retained unchanged: 1024^3 MMAC64 44.86 us, 2048^3 MMAC128 183.82 us, K%32!=0 (270/530/1040) correct with v_mmac intact."
+    }
+  }
+]

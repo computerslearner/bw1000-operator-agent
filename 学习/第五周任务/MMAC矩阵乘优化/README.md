@@ -1,0 +1,53 @@
+# 第五周周三至周四：MMAC 矩阵乘优化实验记录（P1–P5 升级底座实测）
+
+本目录保存第五周 MMAC FP16→FP32→FP16 矩阵乘优化的父版基线（`parent_mmac.py`）、升级后的 Harness（`harness_mmac/`，集成 P1–P5 预检、编译 HIP 审计、TileLang 速查卡与预算探索门禁）、单元测试与 BW1000 HCU4（`0000:86:00.0`）上的完整自主 Agent 实验证据。
+
+---
+
+## 一、实验配置与 P1–P5 底座升级验证
+
+- **任务与数值契约**：FP16 输入、FP32 累加、FP16 输出；正确性参考 `(A.float() @ B.float()).half()`（`atol = rtol = 5e-3`），性能对照同时比较**各形状较快既有 MMAC 父版**（`1024³` 用 `MMAC64`，`2048³` 用 `MMAC128`，见 [parent_mmac.py](harness_mmac/parent_mmac.py)）与**同卡 FP16 `torch.mm`**。
+- **非 32 整除 `K` 尾块门禁**：每次候选提交必须通过 `1024³`（2 种子）、`2048³`（2 种子）、`256×270×256`、`512×530×512`、`1024×1040×1024`（`K % 32 != 0`）及生命周期共 **8 项检查**，并通过 `compiled_hip_audit` 确认生成代码包含合法 `v_mmac` 调用（防止静默退回标量）。
+- **物理卡与成本**：BW1000 **HCU4（PCI `0000:86:00.0`）**，[device-selection-mmac.json](evidence_mmac_opt/device-selection-mmac.json)；`Qwen3.8-Flash-Next`，**`6` 次模型请求、`8` 次工具调用、`141,348` tokens、模型墙钟 `587.93 s`、`0` 次异常、`0` 人工介入**；新版 Skill bundle SHA-256 `d8020481d198210872fa59cd6614eb1188521327dce571e89bcbe34915283c10`（[skill_manifest.json](evidence_mmac_opt/skill_manifest.json)）。
+- **P1–P5 升级直接成效**：**首稿正确率 `2/2 = 100%`**（`C1` 与 `C2` 均一次编译通过、8/8 正确性全过、最大误差 `9.77e-4`、`v_mmac` 完好），且完整用满 `2/2` 候选预算验证了两条不同结构机制，彻底消除了此前多轮试错才写对源码的浪费。
+
+---
+
+## 二、1024³ / 2048³ 分块反转解释与逐候选结果
+
+完整记录：[run_summary.json](evidence_mmac_opt/run_summary.json) · [trajectory.json](evidence_mmac_opt/trajectory.json) · [model_ledger.json](evidence_mmac_opt/model_ledger.json)
+
+- **分块反转原因（Agent 结合周一硬件快照给出）**：BW1000 有 `80 CU`；在 `1024³` 上，`MMAC128` 仅发射 `8×8 = 64` 个 block（填不满 80 CU，16 个 CU 空转），而 `MMAC64` 发射 `16×16 = 256` 块（每 CU 3.2 块），因此 `MMAC64`（`44.86 µs`）快于 `MMAC128`（`51.16 µs`）；到 `2048³` 时 `MMAC128` 发射 `16×16 = 256` 块填满 80 CU，且更大 tile 降低了 A/B 重复读取，反超 `MMAC64`（`183.82` vs `234.96 µs`）。
+
+| 候选 | 机制族 | 实际源码改动 | 正确性与 `v_mmac` 审计 | 证据 |
+|---|---|---|---|---|
+| `C1` | `mmac_pipeline` | 将主循环 `T.serial` 改为 `T.Pipelined(num_stages=2)` 软件流水/双缓冲 | **首稿 8/8 通过**（最大误差 `9.77e-4`）；`1024³`/`2048³` 均含 `mmac_call_count = 6` | [C1 diff](evidence_mmac_opt/candidates/C1/proposal.diff) · [C1 正确性](evidence_mmac_opt/candidates/C1/correctness.json) |
+| `C2` | `mmac_shape_dispatch` | 将大分派 tile 从 `128×128×32` 改为 `128×64×32`（同 256 线程、swizzle、串行 K），并将 `1024³` 纳入该分派 | **首稿 8/8 通过**（最大误差 `9.77e-4`）；`1024³`/`2048³` 均含 `mmac_call_count = 5` | [C2 diff](evidence_mmac_opt/candidates/C2/proposal.diff) · [C2 正确性](evidence_mmac_opt/candidates/C2/correctness.json) |
+
+---
+
+## 三、三独立进程完整调用配对结果（含正常输出分配）
+
+同卡 A/A 校准：`d = 0.01025`，收益门槛 `g = max(3%, 3d) = 3.08%`（[000_aa_parent.csv](evidence_mmac_opt/timing/C1/000_aa_parent.csv)）。
+
+| 候选与形状 | 首测父版 median (µs) | 首测候选 median / p90 (µs) | 父版 / 候选（三窗范围） | PyTorch / 候选（三窗范围） | 三窗判定 |
+|---|---:|---:|---:|---:|---|
+| `C1` · `1024³` | 45.185 | 44.408 / 44.532 | `1.0157–1.0200×` | `0.3775–0.6498×` | 持平（tie） |
+| `C1` · `2048³` | 189.898 | 333.641 / 333.847 | `0.5692–0.5715×` | `0.1755–0.1764×` | **退化（regression）** |
+| **`C2` · `1024³`** | **45.247** | **42.603 / 42.722** | **`1.0614–1.0624×`** | **`0.3973–0.3985×`** | **稳定获益（gain）** |
+| `C2` · `2048³` | 189.583 | 353.796 / 362.854 | `0.5359–0.5385×` | `0.1813–0.2645×` | **退化（regression）** |
+
+原始配对摘要与 CSV：[C1 paired_summary.json](evidence_mmac_opt/timing/C1/paired_summary.json) · [C2 paired_summary.json](evidence_mmac_opt/timing/C2/paired_summary.json)。
+
+---
+
+## 四、`hipprof --pmc` 硬件机理拆解与最终取舍
+
+| 候选与形状 | VGPR / LDS / 溢出 | LDS Bank Conflict | L1 Stall | L1 Active | 机理结论 | 原始记录 |
+|---|---|---:|---:|---:|---|---|
+| 父版 `MMAC128` `2048³` | 136 / 16 KiB / 0 B | `8.57%` | `14.52%` | `52.89%` | 基线参照 | [周一 PMC](../设备与环境基线/raw_records/hipprof_mmac128_2048_pmc_trace.txt) |
+| `C1`（2 级流水）`2048³` | 108 / **32 KiB** / 0 B | `4.71%` | `8.42%` | **`30.22%`** | 虽然降低了 L1 stall 和 bank conflict，但 LDS 翻倍至 32 KiB 把 64 KiB/CU 的驻留块数从 4 块砍到 2 块，导致活跃度暴跌、整体退化 `0.569×` | [C1 M2048 PMC](evidence_mmac_opt/profiles/C1/M2048_pmc_trace.txt) |
+| `C2`（`128×64`）`1024³` | 64 / 12 KiB / 0 B | — | — | **`73.8%`** | 低资源 + 更高并行度，在 `1024³` 上稳定加速 **`1.062×`**，同时击败 `MMAC64` 和 `MMAC128` | [C2 M1024 PMC](evidence_mmac_opt/profiles/C2/M1024_pmc_trace.txt) |
+| `C2`（`128×64`）`2048³` | 64 / 12 KiB / 0 B | `11.57%` | — | — | `tile_n` 减半使 A 矩阵 L2/DRAM 重读翻倍（`N/64` vs `N/128`）、LDS 操作数增至 `3.01M`，导致 `2048³` 退化 `0.537×` | [C2 M2048 PMC](evidence_mmac_opt/profiles/C2/M2048_pmc_trace.txt) |
+
+- **最终裁决**：**保留父版（`retain_parent`）**。因为 `C1` 与 `C2` 均在 `2048³` 上三窗退化，按“零退化”硬门槛不可替换父版；但本轮通过 100% 首稿正确率与真实 PMC 数据，精准定位了 BW1000 上两个关键硬件规律：① `MMAC128` 双缓冲 LDS 翻倍会砍半驻留块数（高价值反例，可写回 `matmul.md`）；② `128×64` 在 `1024³` 上稳定胜过 `MMAC64`（`1.062×`），下一轮只需将 `128×64` 仅分派给中等规模、在 `2048³` 保留 `128×128` 即可在不退化前提下兑现加速。

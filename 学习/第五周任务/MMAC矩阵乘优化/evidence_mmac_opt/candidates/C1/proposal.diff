@@ -1,0 +1,44 @@
+--- a/parent_mmac.py
++++ b/C1.py
+@@ -1,9 +1,17 @@
+-"""BW1000 FP16->FP32->FP16 MMAC parent baseline with shape dispatch and K-tail guard.
++"""BW1000 FP16->FP32->FP16 MMAC candidate 1: 2-stage K-dimension software pipeline.
+ 
+-Matches the faster existing Week 4/Monday MMAC parent on each target shape:
+-- 1024^3 (ceildiv(M,128)*ceildiv(N,128)=64 < 80 CUs) -> MMAC64 (64x64x32, 128 threads)
+-- 2048^3 (ceildiv(M,128)*ceildiv(N,128)=256 >= 80 CUs) -> MMAC128 (128x128x32, 256 threads, swizzled LDS)
+-- Non-divisible K (K % 32 != 0) -> guarded tail K loop with zero-padded shared tiles.
++Single factor vs the Monday parent: on the divisible path the K loop changes from
++`for bk in T.serial(k // tile_k)` (copy A -> copy B -> gemm strictly serialized, so the
++global->LDS copies of a K tile are never overlapped with MMAC issue) to
++`for bk in T.Pipelined(k // tile_k, num_stages=2)` (double-buffered left/right tiles, so the
++bk+1 global->LDS copies are issued while the MMACs consume stage bk).
++
++Everything else is kept byte-comparable to the parent:
++- same generic CU-based dispatch: 128x128x32/256 threads/swizzled when
++  ceildiv(M,128)*ceildiv(N,128) >= 80 CUs, else 64x64x32/128 threads (no hardcoded 1024/2048);
++- same tile_k = 32, same swizzle annotations, same epilogue FP32 -> FP16 rounding;
++- the non-divisible / K % 32 != 0 guarded tail path is unchanged (zero-padded shared tiles),
++  so 270 / 530 / 1040 K shapes keep the parent's exact numerics.
+ """
+ import torch
+ import tilelang
+@@ -44,7 +52,8 @@
+                         right: tilelang.layout.make_swizzled_layout(right),
+                     })
+                 T.clear(acc)
+-                for bk in T.serial(k // tile_k):
++                # SINGLE FACTOR: 2-stage software pipeline over K (double-buffered LDS tiles).
++                for bk in T.Pipelined(k // tile_k, num_stages=2):
+                     T.copy(A[bm * tile_m, bk * tile_k], left)
+                     T.copy(B[bk * tile_k, bn * tile_n], right)
+                     T.gemm(left, right, acc)
+@@ -53,7 +62,7 @@
+ 
+         return tilelang.compile(gemm, target={"kind": "hcu", "mcpu": arch})
+ 
+-    # Guarded path for non-divisible M/N/K (including K % 32 != 0):
++    # Guarded path for non-divisible M/N/K (including K % 32 != 0): identical to parent.
+     @T.prim_func
+     def gemm_tail(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
+         with T.Kernel(T.ceildiv(n, tile_n), T.ceildiv(m, tile_m), threads=threads) as (bn, bm):

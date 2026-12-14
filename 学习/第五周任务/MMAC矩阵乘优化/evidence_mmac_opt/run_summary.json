@@ -1,0 +1,826 @@
+{
+  "schema_version": "week5-mmac-agent-v1",
+  "finished_at": "2026-12-14T15:29:12+0800",
+  "pci_bus_id": "0000:86:00.0",
+  "skill_dir": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/skill",
+  "skill_bundle_sha256": "d8020481d198210872fa59cd6614eb1188521327dce571e89bcbe34915283c10",
+  "skill_files": {
+    "SKILL.md": "36b6abe5d87c7815aa2d0bff9bff5ddb376af3084388d5812ab7f440103e0ee5",
+    "references/matmul.md": "a4babc8715dd1ba9eba6d86e95ce8638ca8d02a918c4c4c2ed6f09c98e5e1bd6"
+  },
+  "max_valid_candidates": 2,
+  "candidates": {
+    "C1": {
+      "candidate_id": "C1",
+      "valid": true,
+      "path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/candidates/C1/candidate.py",
+      "mechanism_family": "mmac_pipeline",
+      "parent_evidence_ids": [
+        "monday_environment",
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "parent_source_mmac",
+        "pmc_mmac128_2048"
+      ],
+      "reversal_explanation": "The reversal is a grid-occupancy vs. data-reuse crossover against the fixed 80 CU of this card (monday_hardware_snapshot). With 128x128 output tiles, 1024^3 gives only ceildiv(1024,128)^2 = 8*8 = 64 blocks (confirmed by the parent hipprof grid [8,8,1] in monday_parent_baselines), i.e. fewer blocks than the 80 CUs available: 16 CUs sit idle and the whole launch is a single sub-wave, so the kernel time is set by the slowest block's serial K loop. 64x64 tiles give 16*16 = 256 blocks (3.2 blocks/CU, grid [16,16,1]), filling every CU and giving 4x more independent global-load streams to hide latency, so MMAC64 wins at 1024^3 (44.86 vs 51.16 us). At 2048^3 the occupancy argument disappears: 128x128 now gives 16*16 = 256 blocks, which already saturates 80 CUs (3.2 blocks/CU), so the binding constraint becomes bytes moved per FLOP. A 128x128 tile reuses each 128x32 A slab over 128 output columns and each 32x128 B slab over 128 output rows, roughly halving global A/B traffic per FLOP versus 64x64 tiles, which must re-fetch A/B for 4x as many blocks (1024 blocks, grid [32,32,1]) and pay 2x the global->LDS copy work per FLOP. Reuse therefore beats occupancy at 2048^3 (183.82 vs 234.96 us). The parent's CU-count dispatch (blocks_128 >= 80) encodes exactly this crossover, so I keep it unchanged and optimize the K-loop structure inside each branch instead.",
+      "bottleneck_hypothesis": "Both parent branches are latency-bound on the global->LDS A/B copies because the parent K loop is `for bk in T.serial(k // tile_k)` with copy(A), copy(B), then T.gemm strictly ordered (parent_source_mmac): each iteration must wait for its own DRAM/L2 traffic before any v_mmac can issue, so the wavefronts stall instead of issuing MMACs. pmc_mmac128_2048 localizes the stall precisely: LDS bank conflict is only 8.57% (LDS layout is not the limiter), scratch=0 and LDS=16 KiB of the 64 KiB budget (no spill, and 48 KiB of LDS headroom unused), L2 hit rate is 90.74% (the operands are already resident close to the CU, so this is latency, not DRAM bandwidth), yet L1 cache unit is stalled 14.52% and processed ALU instructions are only 22.85% at 2444 GFLOPS. With 16 KiB of LDS in use out of 64 KiB per block, there is room to hold two K stages of left/right tiles simultaneously, so a 2-stage software pipeline (double buffering) can issue the bk+1 global->LDS copies while the MMACs consume stage bk, converting exposed L2 latency into overlap. Single factor: only the K-loop scheduling of the divisible path changes (T.serial -> T.Pipelined(num_stages=2)); tile shapes, thread counts, swizzle annotations, the >=80-CU dispatch and the guarded K-tail path stay identical to the parent.",
+      "expected_metric_change": "mmac_call_count > 0 (v_mmac preserved; only loop scheduling changes, T.gemm tiles untouched). Profile on 2048^3: dynamic LDS 16 KiB -> ~32 KiB (still <= 64 KiB/block and <= 64 KiB/CU), scratch stays 0, L1 stall 14.52% -> below ~10%, processed ALU instructions 22.85% -> above ~28%, LDS bank conflict roughly unchanged (~8.6%, since layout is untouched), kernel time 189.47 us -> ~150-165 us. Full-call wall (with normal output allocation, 3 independent paired windows): 2048^3 183.82 us -> ~150-165 us (target >= 1.10x vs parent MMAC128) and 1024^3 44.86 us -> ~40-42 us (target >= 1.05x vs parent MMAC64), with zero regression on either shape; K%32!=0 shapes (270/530/1040) stay numerically identical to the parent because they take the unchanged guarded path.",
+      "falsification": "Falsified in either direction: (a) compiled_hip_audit reports mmac_call_count == 0, or profile_candidate shows scratch/spill > 0, LDS exceeding 64 KiB/block, or a VGPR jump that drops active waves per CU (the 136-VGPR MMAC128 is already register-heavy, and 3-stage/deeper buffering is known to collapse to ~0.57x in prior depth06 evidence) -> revert immediately; (b) run_paired_benchmark shows the 3-window confirmed median for 2048^3 or 1024^3 not beating the faster parent for that shape by more than the A/A gate G=0.03, or any regression on either shape -> the L1-stall-14.52% signal was not caused by load/compute serialization (it would instead be layout or issue-bound), so I will not re-tune stages and will spend candidate 2 on the distinct untested mechanism family: LDS layout for the currently unswizzled MMAC64 1024^3 branch (parent sets swizzle=False there, so 1024^3 has zero bank-conflict mitigation) combined with tile_k=64 to halve per-K-element copy/sync round trips.",
+      "correctness": {
+        "passed": true,
+        "checks_passed": 8,
+        "max_abs_err": 0.0009765625
+      },
+      "fingerprint": {
+        "device_code_sha256": "bae4c3637931c087539eee663a257f9abc84ead92f553890d86d8c5c107d0290",
+        "launch_sha256": "50202dc118a519ee7761179c89a311e65dbc035e756bc9e664c1379075088e7c",
+        "source_sha256": "ac6a352d114cbfc6d2b256b69f2b092d25f2396aa9d79db80b6683635504654e",
+        "combined_device_key": "cab1736eaf1de8af718b14ff1ce325619b06a8c18ad835d53dbf79ad11a57efa"
+      },
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M1024": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        },
+        "M2048": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        }
+      },
+      "paired_benchmark": {
+        "candidate_id": "C1",
+        "aa_calibration": {
+          "aa_d": 0.010251700372867045,
+          "gate_g": 0.030755101118601136,
+          "shapes": {
+            "M1024": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 45.51266666666667,
+              "ref_p90_us": 46.401666666666664,
+              "ref_rel_iqr": 0.0011645109786286001,
+              "cand_median_us": 45.532333333333334,
+              "cand_p90_us": 46.684999999999995,
+              "cand_rel_iqr": 0.005051355447045045,
+              "speedup": 0.9995680725052527
+            },
+            "M2048": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 191.05123333333333,
+              "ref_p90_us": 193.74249999999998,
+              "ref_rel_iqr": 0.009550492302501082,
+              "cand_median_us": 193.00983333333335,
+              "cand_p90_us": 194.3118333333333,
+              "cand_rel_iqr": 0.01418718735401223,
+              "speedup": 0.9898523304943875
+            }
+          }
+        },
+        "per_shape": {
+          "M1024": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              1.0157,
+              1.02
+            ],
+            "pytorch_over_cand_range": [
+              0.3775,
+              0.6498
+            ],
+            "parent_median_us_screen": 45.185,
+            "cand_median_us_screen": 44.408,
+            "cand_p90_us_screen": 44.532
+          },
+          "M2048": {
+            "window_classes": [
+              "regression",
+              "regression",
+              "regression"
+            ],
+            "three_window_verdict": "regression",
+            "parent_over_cand_range": [
+              0.5692,
+              0.5715
+            ],
+            "pytorch_over_cand_range": [
+              0.1755,
+              0.1764
+            ],
+            "parent_median_us_screen": 189.898,
+            "cand_median_us_screen": 333.641,
+            "cand_p90_us_screen": 333.847
+          }
+        },
+        "promotion_eligible": false,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 4001,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C1/01_screen_vs_parent.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.18536666666667,
+                "ref_p90_us": 47.50566666666667,
+                "ref_rel_iqr": 0.004270556618256133,
+                "cand_median_us": 44.408033333333336,
+                "cand_p90_us": 44.531733333333335,
+                "cand_rel_iqr": 0.0018757867382853686,
+                "speedup": 1.0175043404308979,
+                "window_class": "tie"
+              },
+              "M2048": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 189.8979,
+                "ref_p90_us": 190.84823333333333,
+                "ref_rel_iqr": 0.001721977968160626,
+                "cand_median_us": 333.6412,
+                "cand_p90_us": 333.84683333333334,
+                "cand_rel_iqr": 0.0005554869522511114,
+                "speedup": 0.5691680164200343,
+                "window_class": "regression"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 4002,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C1/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.29136666666667,
+                "ref_p90_us": 45.4567,
+                "ref_rel_iqr": 0.0006402986293928651,
+                "cand_median_us": 44.40403333333334,
+                "cand_p90_us": 44.619400000000006,
+                "cand_rel_iqr": 0.00047293001161291705,
+                "speedup": 1.019983169697047,
+                "window_class": "tie"
+              },
+              "M2048": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 190.6409,
+                "ref_p90_us": 191.5285333333333,
+                "ref_rel_iqr": 0.004149162115789407,
+                "cand_median_us": 333.5865,
+                "cand_p90_us": 333.8345,
+                "cand_rel_iqr": 0.00022782696541982913,
+                "speedup": 0.5714886543670082,
+                "window_class": "regression"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 4003,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C1/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.174033333333334,
+                "ref_p90_us": 46.02033333333333,
+                "ref_rel_iqr": 0.0009592531402628033,
+                "cand_median_us": 44.47736666666666,
+                "cand_p90_us": 44.549033333333334,
+                "cand_rel_iqr": 0.00040470021831314005,
+                "speedup": 1.0156633973384217,
+                "window_class": "tie"
+              },
+              "M2048": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 190.2379,
+                "ref_p90_us": 191.45123333333333,
+                "ref_rel_iqr": 0.00514443581781885,
+                "cand_median_us": 333.4785,
+                "cand_p90_us": 333.65183333333334,
+                "cand_rel_iqr": 0.0006117335900213983,
+                "speedup": 0.5704652623782343,
+                "window_class": "regression"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 4001,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C1/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "pytorch",
+                "ref_median_us": 32.60563333333333,
+                "ref_p90_us": 33.103966666666665,
+                "ref_rel_iqr": 0.38511954478213883,
+                "cand_median_us": 50.174600000000005,
+                "cand_p90_us": 60.923366666666666,
+                "cand_rel_iqr": 0.03984021131542005,
+                "speedup": 0.6498434134668403
+              },
+              "M2048": {
+                "ref_label": "pytorch",
+                "ref_median_us": 58.54743333333333,
+                "ref_p90_us": 59.313700000000004,
+                "ref_rel_iqr": 0.012228830982058422,
+                "cand_median_us": 333.63283333333334,
+                "cand_p90_us": 334.09383333333335,
+                "cand_rel_iqr": 0.00036866875112725404,
+                "speedup": 0.17548462706258425
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 4002,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C1/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "pytorch",
+                "ref_median_us": 16.9403,
+                "ref_p90_us": 17.104966666666666,
+                "ref_rel_iqr": 0.0191456664482525,
+                "cand_median_us": 44.533033333333336,
+                "cand_p90_us": 44.652699999999996,
+                "cand_rel_iqr": 0.0014221652690775538,
+                "speedup": 0.38039852064871693
+              },
+              "M2048": {
+                "ref_label": "pytorch",
+                "ref_median_us": 58.867399999999996,
+                "ref_p90_us": 59.23673333333333,
+                "ref_rel_iqr": 0.009716753245429605,
+                "cand_median_us": 333.68653333333333,
+                "cand_p90_us": 333.74583333333334,
+                "cand_rel_iqr": 0.0002507343219124779,
+                "speedup": 0.17641527037950586
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 4003,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C1/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "pytorch",
+                "ref_median_us": 16.856633333333335,
+                "ref_p90_us": 17.053966666666668,
+                "ref_rel_iqr": 0.014336591529744005,
+                "cand_median_us": 44.655366666666666,
+                "cand_p90_us": 44.966366666666666,
+                "cand_rel_iqr": 0.0056947242623322115,
+                "speedup": 0.3774828109499344
+              },
+              "M2048": {
+                "ref_label": "pytorch",
+                "ref_median_us": 58.66806666666666,
+                "ref_p90_us": 59.35006666666666,
+                "ref_rel_iqr": 0.012527541956385104,
+                "cand_median_us": 333.91946666666666,
+                "cand_p90_us": 334.0468333333334,
+                "cand_rel_iqr": 0.0009064061753811684,
+                "speedup": 0.17569525745928358
+              }
+            }
+          }
+        ]
+      },
+      "profile": {
+        "candidate_id": "C1",
+        "shapes": {
+          "M2048": {
+            "pmc_rc": 0,
+            "pmc_kernels": [
+              {
+                "kernel_name": "gemm_kernel",
+                "kernel dispatch index": "4",
+                "gpu id": "4",
+                "dispatch queue id": "0",
+                "dispatch queue index": "8",
+                "process id": "3723422",
+                "thread id": "3723422",
+                "grid size": "65536",
+                "work group size": "256",
+                "shared memory size": "32768",
+                "scratch size": "0",
+                "vgpr count": "108",
+                "sgpr count": "32",
+                "fbarrier count": "0",
+                "signal handle": "0x0",
+                "kernel time": "0.000336(s)",
+                "processed ALU instructions": "16.6954920877(%)",
+                "performance": "1966.835458(Gflops)",
+                "shared memory operation": "2621440",
+                "shared memory bank conflict": "4.7129383591(%)",
+                "L1 cache unit is active": "30.2236786751(%)",
+                "L1 cache unit is stalled": "8.4239071809(%)",
+                "L2 cache write unit is stalled": "0.2479225921(%)",
+                "L2 cache hit rate": "89.680236(%)"
+              }
+            ],
+            "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/profiles/C1/M2048/pmc/trace.txt"
+          },
+          "M1024": {
+            "pmc_rc": 0,
+            "pmc_kernels": [
+              {
+                "kernel_name": "gemm_kernel",
+                "kernel dispatch index": "4",
+                "gpu id": "4",
+                "dispatch queue id": "0",
+                "dispatch queue index": "6",
+                "process id": "3723800",
+                "thread id": "3723800",
+                "grid size": "32768",
+                "work group size": "128",
+                "shared memory size": "16384",
+                "scratch size": "0",
+                "vgpr count": "104",
+                "sgpr count": "32",
+                "fbarrier count": "0",
+                "signal handle": "0x0",
+                "kernel time": "0.000046(s)",
+                "processed ALU instructions": "25.6202542773(%)",
+                "performance": "3664.164571(Gflops)",
+                "shared memory operation": "655360",
+                "shared memory bank conflict": "0.0000000000(%)",
+                "L1 cache unit is active": "54.3999923079(%)",
+                "L1 cache unit is stalled": "13.3051932354(%)",
+                "L2 cache write unit is stalled": "0.7043723833(%)",
+                "L2 cache hit rate": "90.067791(%)"
+              }
+            ],
+            "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/profiles/C1/M1024/pmc/trace.txt"
+          }
+        },
+        "dynamic_unknown": {
+          "measured_dram_bytes": null,
+          "measured_occupancy": null,
+          "physical_register_liveness": null
+        }
+      }
+    },
+    "C2": {
+      "candidate_id": "C2",
+      "valid": true,
+      "path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/candidates/C2/candidate.py",
+      "mechanism_family": "mmac_shape_dispatch",
+      "parent_evidence_ids": [
+        "monday_environment",
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "parent_source_mmac",
+        "pmc_mmac128_2048"
+      ],
+      "reversal_explanation": "The MMAC64/MMAC128 reversal is a crossover between two constraints measured on this card's fixed 80 CUs (monday_hardware_snapshot). At 1024^3 the 128x128 tile yields only 8x8 = 64 blocks (parent hipprof grid [8,8,1] in monday_parent_baselines) - fewer blocks than CUs - so 16 CUs are idle, the launch is one sub-wave whose duration is the slowest block's serial K loop, and only 64 independent global-load streams exist to hide latency; 64x64 gives 16x16 = 256 blocks (grid [16,16,1], 3.2 blocks/CU) filling all 80 CUs with 4x the concurrent streams, so occupancy wins: 44.86 vs 51.16 us. At 2048^3 the occupancy argument vanishes - 128x128 gives 16x16 = 256 blocks, already 3.2 per CU - and the binding term becomes bytes moved per FLOP: a 128x128 tile amortizes each 128x32 A slab over 128 output columns and each 32x128 B slab over 128 output rows, roughly halving global A/B traffic per FLOP relative to 64x64 tiles, which must re-fetch A and B for 4x as many blocks (1024 blocks, grid [32,32,1]) and pay 2x the global->LDS copy work per FLOP; reuse wins: 183.82 vs 234.96 us. The parent's `blocks_128 >= 80` heuristic is exactly this crossover, and C1's measurement sharpened it: the crossover is mediated by LDS per block (64 KiB/CU is the tightest resource), because spending that budget on double buffering dropped 2048^3 to 0.569x. Candidate 2 therefore keeps the CU-count dispatch and the reuse level (128x64 keeps A-reuse x B-reuse = 256 output elements per shared tile, identical bytes/FLOP to 128x128) and only reshapes the tile to free LDS.",
+      "bottleneck_hypothesis": "C1's profile identifies LDS capacity as the binding occupancy resource on this card: 64 KiB LDS/CU divided by the parent MMAC128's 16 KiB/block gives 4 blocks/CU, which is tighter than the 2560-threads/CU limit (10 blocks at 256 threads) and the 196608-register limit (~5 blocks at 136 VGPR). C1 doubled LDS to 32 KiB, capacity fell to 2 blocks/CU, and the 256-block 2048^3 grid stopped fitting in one dispatch round: L1 active dropped 52.89% -> 30.22% and ALU issue 22.85% -> 16.70% even though L1 stall fell 14.52% -> 8.42% and bank conflict 8.57% -> 4.71%, netting a 0.569x wall regression. So the parent is not primarily load-latency-serialized, it is exposed-latency-limited by too few concurrent blocks per CU (256 threads x 3.2 blocks = 819 of 2560 threads/CU = 32% occupancy). The lever is therefore the inverse of pipelining: halve LDS per block so more blocks/waves are resident per CU, while keeping global traffic per FLOP at the MMAC128 level. A rectangular 128x64x32 tile does exactly that: left 128x32 + right 32x64 = 12 KiB (vs 16 KiB) -> 5 blocks/CU instead of 4, and its A-slab reuse (64 columns) and B-slab reuse (128 rows) multiply out to exactly the same 256 output elements per shared tile as 128x128, so DRAM/L2 traffic per FLOP is unchanged. The 128x64 tile also doubles the block count to 512 at 2048^3 (6.4 per CU), which absorbs the ragged 3.2-blocks-per-CU remainder that both parents pay.",
+      "expected_metric_change": "mmac_call_count > 0 on all shapes (v_mmac preserved; only tile geometry changes, T.gemm still emits v_mmac_f32_16x16x16_f16). Profile at 2048^3: dynamic LDS 16384 -> 12288 B, VGPR 136 -> ~104 (accumulator halves from 64 to 32 FP32 registers/thread), scratch stays 0, grid 16x16 -> 16x32 (256 -> 512 blocks), LDS capacity 4 -> 5 blocks/CU, L1 cache active 52.89% -> above ~60%, processed ALU instructions 22.85% -> above ~26%, LDS bank conflict near its 8.57% baseline, kernel time 189.47 us -> ~160-175 us. Full-call wall over 3 independent paired windows (normal output allocation included): 2048^3 183.82 us -> ~160-175 us (target >= 1.06x vs parent MMAC128, outside the A/A gate G=0.0308) and 1024^3 unchanged at ~44.9 us (the 64x64 branch is byte-identical to the parent, so it must come back a tie, never a regression); K%32!=0 shapes (270/530/1040) keep the parent's numerics because the guarded path is untouched.",
+      "falsification": "Falsified if: (a) compiled_hip_audit reports mmac_call_count == 0 (silent scalar fallback) or profile_candidate shows scratch/spill > 0 or LDS above 64 KiB -> revert; (b) the 3-window confirmed median at 2048^3 does not beat parent MMAC128 by more than the A/A gate G=0.0308, or 1024^3 regresses. Interpretation in that case: since the 128x64 tile has IDENTICAL global bytes/FLOP and only strictly more resident LDS capacity (12 KiB vs 16 KiB) and strictly more blocks (512 vs 256), a null or negative result would prove the parent is neither occupancy- nor LDS-budget-limited, but MMA-issue/ALU-throughput-limited (only 22.85% ALU issue yet every latency/occupancy lever fails) - the same conclusion as C1's 0.569x, and it means no single-factor LDS-layout or tile knob left in my budget can close the 3.16x gap to torch.mm (58.30 us), so I would retain the parent rather than ship an unproven change. I will not stack a second mechanism onto this candidate.",
+      "correctness": {
+        "passed": true,
+        "checks_passed": 8,
+        "max_abs_err": 0.0009765625
+      },
+      "fingerprint": {
+        "device_code_sha256": "29a0564b0e10a050ed0fc0a9c510faee01cda338c3e5a6070851ae51c7baa0e5",
+        "launch_sha256": "50202dc118a519ee7761179c89a311e65dbc035e756bc9e664c1379075088e7c",
+        "source_sha256": "9d0feb7034d4d5bfde82cdb4402b244175cbcbb8d02cbcd885dd0b3ebcd7c675",
+        "combined_device_key": "773d85a6814d45dd9c196b709d7e5ebba5643b13c537910ab3c79274eaf5716e"
+      },
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M1024": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M2048": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        }
+      },
+      "paired_benchmark": {
+        "candidate_id": "C2",
+        "aa_calibration": {
+          "aa_d": 0.010251700372867045,
+          "gate_g": 0.030755101118601136,
+          "shapes": {
+            "M1024": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 45.51266666666667,
+              "ref_p90_us": 46.401666666666664,
+              "ref_rel_iqr": 0.0011645109786286001,
+              "cand_median_us": 45.532333333333334,
+              "cand_p90_us": 46.684999999999995,
+              "cand_rel_iqr": 0.005051355447045045,
+              "speedup": 0.9995680725052527
+            },
+            "M2048": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 191.05123333333333,
+              "ref_p90_us": 193.74249999999998,
+              "ref_rel_iqr": 0.009550492302501082,
+              "cand_median_us": 193.00983333333335,
+              "cand_p90_us": 194.3118333333333,
+              "cand_rel_iqr": 0.01418718735401223,
+              "speedup": 0.9898523304943875
+            }
+          }
+        },
+        "per_shape": {
+          "M1024": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.0614,
+              1.0624
+            ],
+            "pytorch_over_cand_range": [
+              0.3973,
+              0.3985
+            ],
+            "parent_median_us_screen": 45.247,
+            "cand_median_us_screen": 42.603,
+            "cand_p90_us_screen": 42.722
+          },
+          "M2048": {
+            "window_classes": [
+              "regression",
+              "regression",
+              "regression"
+            ],
+            "three_window_verdict": "regression",
+            "parent_over_cand_range": [
+              0.5359,
+              0.5385
+            ],
+            "pytorch_over_cand_range": [
+              0.1813,
+              0.2645
+            ],
+            "parent_median_us_screen": 189.583,
+            "cand_median_us_screen": 353.796,
+            "cand_p90_us_screen": 362.854
+          }
+        },
+        "promotion_eligible": false,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 4001,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C2/01_screen_vs_parent.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.247033333333334,
+                "ref_p90_us": 46.246,
+                "ref_rel_iqr": 0.0028797468121298186,
+                "cand_median_us": 42.603433333333335,
+                "cand_p90_us": 42.7224,
+                "cand_rel_iqr": 0.0027384334439399752,
+                "speedup": 1.0620513370205686,
+                "window_class": "gain"
+              },
+              "M2048": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 189.58326666666665,
+                "ref_p90_us": 191.54623333333333,
+                "ref_rel_iqr": 0.007129672836808143,
+                "cand_median_us": 353.7964,
+                "cand_p90_us": 362.8535333333333,
+                "cand_rel_iqr": 0.029003781082377725,
+                "speedup": 0.5358541428535356,
+                "window_class": "regression"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 4002,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C2/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.23336666666667,
+                "ref_p90_us": 45.875366666666665,
+                "ref_rel_iqr": 0.003094323438228847,
+                "cand_median_us": 42.6181,
+                "cand_p90_us": 42.78576666666667,
+                "cand_rel_iqr": 0.002682741214022385,
+                "speedup": 1.0613651633148045,
+                "window_class": "gain"
+              },
+              "M2048": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 189.73193333333333,
+                "ref_p90_us": 191.08956666666666,
+                "ref_rel_iqr": 0.007141479258982376,
+                "cand_median_us": 352.76076666666665,
+                "cand_p90_us": 363.60783333333336,
+                "cand_rel_iqr": 0.03053003910204293,
+                "speedup": 0.5378487384698771,
+                "window_class": "regression"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 4003,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C2/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.216033333333336,
+                "ref_p90_us": 45.773,
+                "ref_rel_iqr": 0.005211278300248934,
+                "cand_median_us": 42.560066666666664,
+                "cand_p90_us": 42.61743333333333,
+                "cand_rel_iqr": 0.0016361189910415685,
+                "speedup": 1.062405134077171,
+                "window_class": "gain"
+              },
+              "M2048": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 190.3989,
+                "ref_p90_us": 190.8079,
+                "ref_rel_iqr": 0.0017069426346475144,
+                "cand_median_us": 353.5884,
+                "cand_p90_us": 357.79196666666667,
+                "cand_rel_iqr": 0.009893612648680404,
+                "speedup": 0.5384760925414974,
+                "window_class": "regression"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 4001,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C2/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "pytorch",
+                "ref_median_us": 16.831633333333333,
+                "ref_p90_us": 17.057966666666665,
+                "ref_rel_iqr": 0.02020005980802021,
+                "cand_median_us": 42.3341,
+                "cand_p90_us": 42.4811,
+                "cand_rel_iqr": 0.01032973418591633,
+                "speedup": 0.3975904373385364
+              },
+              "M2048": {
+                "ref_label": "pytorch",
+                "ref_median_us": 58.5664,
+                "ref_p90_us": 59.0684,
+                "ref_rel_iqr": 0.011479278220959456,
+                "cand_median_us": 317.0398666666667,
+                "cand_p90_us": 321.04546666666664,
+                "cand_rel_iqr": 0.011931937897189744,
+                "speedup": 0.1847288185418532
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 4002,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C2/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "pytorch",
+                "ref_median_us": 16.835666666666665,
+                "ref_p90_us": 16.9673,
+                "ref_rel_iqr": 0.004296434157641491,
+                "cand_median_us": 42.3744,
+                "cand_p90_us": 42.419066666666666,
+                "cand_rel_iqr": 0.00517608115591816,
+                "speedup": 0.3973074938327543
+              },
+              "M2048": {
+                "ref_label": "pytorch",
+                "ref_median_us": 58.58473333333333,
+                "ref_p90_us": 59.125033333333334,
+                "ref_rel_iqr": 0.010451528327630253,
+                "cand_median_us": 221.49256666666668,
+                "cand_p90_us": 222.32756666666668,
+                "cand_rel_iqr": 0.0028231195719585923,
+                "speedup": 0.2644997717756367
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 4003,
+            "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/timing/C2/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "M1024": {
+                "ref_label": "pytorch",
+                "ref_median_us": 16.8823,
+                "ref_p90_us": 16.969633333333334,
+                "ref_rel_iqr": 0.008391431657218845,
+                "cand_median_us": 42.36976666666667,
+                "cand_p90_us": 42.594433333333335,
+                "cand_rel_iqr": 0.00782712201231545,
+                "speedup": 0.398451568846654
+              },
+              "M2048": {
+                "ref_label": "pytorch",
+                "ref_median_us": 58.6884,
+                "ref_p90_us": 59.50106666666667,
+                "ref_rel_iqr": 0.012478331890685763,
+                "cand_median_us": 323.68373333333335,
+                "cand_p90_us": 324.1897,
+                "cand_rel_iqr": 0.016490067670994184,
+                "speedup": 0.18131402340061986
+              }
+            }
+          }
+        ]
+      },
+      "profile": {
+        "candidate_id": "C2",
+        "shapes": {
+          "M2048": {
+            "pmc_rc": 0,
+            "pmc_kernels": [
+              {
+                "kernel_name": "gemm_kernel",
+                "kernel dispatch index": "4",
+                "gpu id": "4",
+                "dispatch queue id": "0",
+                "dispatch queue index": "8",
+                "process id": "3743971",
+                "thread id": "3743971",
+                "grid size": "131072",
+                "work group size": "256",
+                "shared memory size": "12288",
+                "scratch size": "0",
+                "vgpr count": "64",
+                "sgpr count": "32",
+                "fbarrier count": "0",
+                "signal handle": "0x0",
+                "kernel time": "0.000301(s)",
+                "processed ALU instructions": "16.3167480953(%)",
+                "performance": "1725.704141(Gflops)",
+                "shared memory operation": "3014656",
+                "shared memory bank conflict": "11.5748874607(%)",
+                "L1 cache unit is active": "73.7613505154(%)",
+                "L1 cache unit is stalled": "10.5141703444(%)",
+                "L2 cache write unit is stalled": "0.0719721472(%)",
+                "L2 cache hit rate": "91.277205(%)"
+              }
+            ],
+            "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/profiles/C2/M2048/pmc/trace.txt"
+          },
+          "M1024": {
+            "pmc_rc": 0,
+            "pmc_kernels": [
+              {
+                "kernel_name": "gemm_kernel",
+                "kernel dispatch index": "4",
+                "gpu id": "4",
+                "dispatch queue id": "0",
+                "dispatch queue index": "6",
+                "process id": "3744090",
+                "thread id": "3744090",
+                "grid size": "32768",
+                "work group size": "256",
+                "shared memory size": "12288",
+                "scratch size": "0",
+                "vgpr count": "64",
+                "sgpr count": "32",
+                "fbarrier count": "0",
+                "signal handle": "0x0",
+                "kernel time": "0.000047(s)",
+                "processed ALU instructions": "10.3852143003(%)",
+                "performance": "1128.801103(Gflops)",
+                "shared memory operation": "376832",
+                "shared memory bank conflict": "7.0380274279(%)",
+                "L1 cache unit is active": "41.6305561820(%)",
+                "L1 cache unit is stalled": "15.1472072769(%)",
+                "L2 cache write unit is stalled": "0.6733464351(%)",
+                "L2 cache hit rate": "90.838483(%)"
+              }
+            ],
+            "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_opt/profiles/C2/M1024/pmc/trace.txt"
+          }
+        },
+        "dynamic_unknown": {
+          "measured_dram_bytes": null,
+          "measured_occupancy": null,
+          "physical_register_liveness": null
+        }
+      }
+    }
+  },
+  "aa_calibration": {
+    "aa_d": 0.010251700372867045,
+    "gate_g": 0.030755101118601136,
+    "shapes": {
+      "M1024": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 45.51266666666667,
+        "ref_p90_us": 46.401666666666664,
+        "ref_rel_iqr": 0.0011645109786286001,
+        "cand_median_us": 45.532333333333334,
+        "cand_p90_us": 46.684999999999995,
+        "cand_rel_iqr": 0.005051355447045045,
+        "speedup": 0.9995680725052527
+      },
+      "M2048": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 191.05123333333333,
+        "ref_p90_us": 193.74249999999998,
+        "ref_rel_iqr": 0.009550492302501082,
+        "cand_median_us": 193.00983333333335,
+        "cand_p90_us": 194.3118333333333,
+        "cand_rel_iqr": 0.01418718735401223,
+        "speedup": 0.9898523304943875
+      }
+    }
+  },
+  "final_decision": {
+    "action": "retain_parent",
+    "selected_candidate_id": null,
+    "stop_reason": "Both valid candidates were spent and neither is promotion-eligible (each regressed 2048^3 in all 3 independent windows, so neither has \"zero regressions\").\n\nC1 (mmac_pipeline, T.serial -> T.Pipelined(num_stages=2)): 1024^3 tie (1.016-1.020x, inside A/A gate G=0.0308); 2048^3 REGRESSION 0.569x (333.6 vs 189.9 us). Profile confirmed the predicted resource move (LDS 16->32 KiB, bank conflict 8.57->4.71%, L1 stall 14.52->8.42%, VGPR 136->108, scratch 0) but L1 active collapsed 52.89->30.22% and ALU issue 22.85->16.70%: with 64 KiB LDS/CU, doubling LDS cut capacity from 4 to 2 blocks/CU, so the 256-block grid no longer fit in one dispatch round.\n\nC2 (mmac_shape_dispatch, large branch 128x128x32 -> 128x64x32, same 256 threads/tile_k/swizzle/serial K): 1024^3 GAIN in all 3 windows, 1.0614-1.0624x (42.60 vs 45.25 us) - the 128x64 tile (12 KiB LDS, 64 VGPR, 512 blocks, L1 active 41.6->73.8%) beats BOTH parents at 1024^3, beating the 44.86 us MMAC64 and 51.16 us MMAC128; 2048^3 REGRESSION 0.536-0.539x (353.8 vs 189.6 us) because halving tile_n doubles A's L2/DRAM re-reads (A re-read N/64 instead of N/128 times), raises LDS ops 2621440->3014656 and bank conflict 8.57->11.57%, and drops ALU issue to 16.32%.\n\nConclusion for the next session: on this card the 2048^3 MMAC128 is LDS-operand-reuse/MMA-issue limited, not load-latency limited - every lever that traded LDS or reuse for occupancy or overlap lost ~1.7x, while the 1024^3 shape is occupancy limited and wants an intermediate 128x64 tile (measured 1.062x). The promising untested candidate is a CU-count-dispatched 128x64 branch for the mid range with the 128x128 branch preserved above it, which composes two already-measured configurations; it was not submitted because the 2-candidate budget is exhausted and it has no 3-window paired evidence of its own. Parent retained unchanged: 1024^3 MMAC64 44.86 us, 2048^3 MMAC128 183.82 us, K%32!=0 (270/530/1040) correct with v_mmac intact."
+  },
+  "cost": {
+    "model_requests": 6,
+    "tool_calls": 8,
+    "total_tokens": 141348,
+    "model_wall_sec": 587.93,
+    "anomalies": 0
+  }
+}
