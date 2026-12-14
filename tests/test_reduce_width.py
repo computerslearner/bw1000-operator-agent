@@ -32,7 +32,7 @@ class WidthTests(unittest.TestCase):
             for m in (1, 319, 320, 513, 4096, 4097):
                 for n in (127, 128, 256, 1003, 2048, 2049, 4095, 4096, 6144, 8191, 8192, 10240, 16384, 16385):
                     route = predict([m, n], policy(family), 80)
-                    if m < 320 or m > 4096 or n < 128 or n > 16384:
+                    if m < 320 or m > 4096 or n < 128 or n > 16384 or (n > 4096 and n % 2048):
                         self.assertEqual(route["mechanism"], "fallback")
                         continue
                     rows = route["rows_per_block"]

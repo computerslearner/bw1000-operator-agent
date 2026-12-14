@@ -36,7 +36,9 @@ def _width_class(m, n, cu):
     if n <= 2048 and n % 256 == 0:
         return "short"
     if n % 2048:
-        return "tail"
+        # The masked family was validated up to 16 iterations. Extending to
+        # 32 lost more than half the throughput on the first long-tail panel.
+        return "tail" if (n + 255) // 256 <= 16 else "fallback"
     if n < 8192:
         return "wide"
     return "long"
