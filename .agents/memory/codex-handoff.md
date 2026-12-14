@@ -1,4 +1,8 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
+## 2026-12-14 ReduceSum 三分支
+
+[同提案预算对照](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-三分支与模型对照)已在原 shape-search 的 results/launch-study/wide 完成。两组选中 3fb029cf23a2，新增 L01 pack2，保留 M03/L03。G0 获益 3/10，双达标 1/10。作业已结束。6689ec1 增加编译资源及修复旁支判定，独立目录验证。旧计划绑定旧源码，下一次实验另行冻结。
+
 ## 2026-12-14 ReduceSum 双行组合与启动器
 
 4ebabf7、f19be20 接入 prepared 和多分支继承。原 shape-search 下 results/launch-study 的 start、confirmed、wide 对应新基线、组合和已冻结未执行的宽行计划。fcfc318e8d8f 对同路径 G0 的 M03 1.252–1.289×、L03 1.669–1.673×，其余持平。对 PyTorch 10/10、双目标 1/10。本轮无模型请求，旧留出仅作回归。见[数据](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-启动路径与双行组合实测)。作业已结束。
