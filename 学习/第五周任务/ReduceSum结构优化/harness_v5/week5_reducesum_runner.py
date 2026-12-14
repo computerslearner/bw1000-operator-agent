@@ -28,6 +28,8 @@ if str(HARNESS_DIR) not in sys.path:
     sys.path.insert(0, str(HARNESS_DIR))
 
 from structural_validator import audit_compiled_hip, compute_compiled_fingerprint, validate_week5_proposal
+from reduce_resource_estimator import estimate_reduce_resources
+from reduce_composer import compose_reduce_source
 
 TILELANG_HYGON_CHEATSHEET = """TileLang-Hygon (0.1.12 / gfx936) Verified Syntax Quick-Card:
 1. NEVER write `from __future__ import annotations` (breaks eager T.Tensor annotations).
@@ -61,6 +63,118 @@ TOOL_SCHEMAS = [
             "name": "inspect_hardware_and_parent",
             "description": "Read Monday BW1000 hardware snapshot, parent ReduceSum source, R05/R06/R07 wall+PyTorch+hipprof+PMC baselines, loaded Skill text, budgets, and registered evidence_ids.",
             "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "estimate_reduce_config",
+            "description": "Zero-GPU pre-launch hardware resource estimator for BW1000 (gfx936: 80 CU, wave64, 64 KiB LDS/block) FP32 ReduceSum. Evaluates a list of candidate (strategy, threads, unroll, split_k) configs across R05 (1x4097), R06 (128x4097), and R07 (4x16384), returning grid blocks, wave count, CU fill ratio, LDS bytes, cross-wave sync flag, and launch-overhead warnings BEFORE touching the GPU.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "configs": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string"},
+                                "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                                "threads": {"type": "integer"},
+                                "unroll": {"type": "integer"},
+                                "split_k": {"type": "integer"},
+                            },
+                            "required": ["strategy", "threads", "unroll"],
+                            "additionalProperties": False,
+                        },
+                    }
+                },
+                "required": ["configs"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "micro_sweep_reduce",
+            "description": "Fast deterministic hardware micro-sweep on HCU4 for a single target shape ('R05', 'R06', or 'R07'). Pre-filters infeasible configs via reduce_resource_estimator, compiles up to 8 configs, checks 1-seed correctness + compiled_hip_audit (allreduce_count, global_vec_loads), and runs fast paired timing vs parent, returning a ranked table WITHOUT consuming formal candidate budget (max 4 sweeps per session).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "shape_id": {"type": "string", "enum": ["R05", "R06", "R07"]},
+                    "configs": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string"},
+                                "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                                "threads": {"type": "integer"},
+                                "unroll": {"type": "integer"},
+                                "split_k": {"type": "integer"},
+                            },
+                            "required": ["strategy", "threads", "unroll"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["shape_id", "configs"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "compose_and_verify_reduce",
+            "description": "Auto-compose a clean, non-hardcoded unified build(m, n, *, block=256, threads=128) module dispatching between low_m_cfg (m < cu_threshold_rows, e.g. R05/R07) and high_m_cfg (m >= cu_threshold_rows, e.g. R06), with scalar tail guards and single-AllReduce discipline. Runs full 20-check correctness gate + compiled_hip_audit and registers a formal candidate ready for 3-window run_paired_benchmark.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "parent_evidence_ids": {"type": "array", "items": {"type": "string"}},
+                    "bottleneck_hypothesis": {"type": "string"},
+                    "expected_metric_change": {"type": "string"},
+                    "falsification": {"type": "string"},
+                    "mechanism_family": {
+                        "type": "string",
+                        "enum": ["multi_block_split", "register_wave_shuffle", "vectorized_load_aligned", "hybrid_structural"],
+                    },
+                    "low_m_cfg": {
+                        "type": "object",
+                        "properties": {
+                            "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                            "threads": {"type": "integer"},
+                            "unroll": {"type": "integer"},
+                            "split_k": {"type": "integer"},
+                        },
+                        "required": ["strategy", "threads", "unroll"],
+                        "additionalProperties": False,
+                    },
+                    "high_m_cfg": {
+                        "type": "object",
+                        "properties": {
+                            "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                            "threads": {"type": "integer"},
+                            "unroll": {"type": "integer"},
+                            "split_k": {"type": "integer"},
+                        },
+                        "required": ["strategy", "threads", "unroll"],
+                        "additionalProperties": False,
+                    },
+                    "cu_threshold_rows": {"type": "integer"},
+                },
+                "required": [
+                    "parent_evidence_ids",
+                    "bottleneck_hypothesis",
+                    "expected_metric_change",
+                    "falsification",
+                    "mechanism_family",
+                    "low_m_cfg",
+                    "high_m_cfg",
+                ],
+                "additionalProperties": False,
+            },
         },
     },
     {
@@ -140,13 +254,13 @@ TOOL_SCHEMAS = [
 
 SYSTEM_PROMPT = """You are an autonomous BW1000 (gfx936, 80 CU, wave64, 64 KiB LDS/block) GPU operator optimization agent.
 Task: Perform structural optimization of FP32 ReduceSum (row-wise sum, Y[m,1] = sum_j X[m,j]) targeting R07 (4x16384), while checking side effects on R05 (1x4097) and R06 (128x4097).
-Rules:
-1. First call inspect_hardware_and_parent to read the frozen hardware snapshot, parent source, Monday baselines, PMC trace, and loaded operator Skill.
-2. You MUST submit at least one structural optimization changing data movement, reduction hierarchy, or parallel mapping (e.g., multi-block split-K for long rows with single-kernel fallback for short rows; register accumulation + wave64 shuffle; or aligned vectorized load with scalar tail guard). Changing only threads/block defaults is rejected.
-3. Keep the exact module contract: def build(m, n, *, block=256, threads=128) returning a callable fn(X, Y) where X is float32 (m,n) and Y is float32 (m,1) on CUDA/HCU. Do NOT use `from __future__ import annotations` (TileLang eager builder rejects postponed annotations). Do NOT hardcode test dimensions (4097, 16384, etc.) or call torch.sum.
-4. For multi-stage kernels, allocate any temporary partial buffer inside the returned fn(X, Y) so full-call wall honestly includes allocation + all kernel launches.
-5. After a valid candidate passes correctness, call run_paired_benchmark (3 independent windows vs parent and PyTorch) and profile_candidate (R07 hipprof + PMC). If kernel time drops while full-call wall stays flat, explain the launch/allocation overhead explicitly in your final decision.
-6. End by calling finalize_decision. You have a budget of at most 2 valid structural candidates."""
+Recommended Architecture-Guided Workflow:
+1. First call `inspect_hardware_and_parent` to read the frozen hardware snapshot, parent source, Monday baselines, PMC trace, and loaded operator Skill.
+2. Call `estimate_reduce_config` to screen candidate (strategy, threads, unroll, split_k) configs across R05, R06, and R07 BEFORE touching the GPU. Note the regime split: R05 (m=1) and R07 (m=4) underfill 80 CUs, whereas R06 (m=128) fills all 80 CUs; single-wave64 (threads=64) avoids cross-wave LDS reduction barriers, while threads=512/1024 increases wave concurrency on low-row long-column shapes; two_stage_split adds a 2nd launch + temp buffer overhead.
+3. Call `micro_sweep_reduce` on R07, R06 (and R05) to measure up to 8 feasible configs per shape directly on HCU4 (across `reg_unroll`, `shared_vec`, and optionally `two_stage_split`) WITHOUT consuming formal candidate budget (max 4 sweeps).
+4. Pick the top measured winner for low-row shapes (`low_m_cfg`, m < cu_threshold_rows) and high-row shapes (`high_m_cfg`, m >= cu_threshold_rows), and call `compose_and_verify_reduce` to auto-generate a clean, non-hardcoded unified kernel and pass full 20-check correctness + compiled_hip_audit. (You may also use `submit_structural_candidate` for custom hand-written kernels.)
+5. After a valid candidate passes correctness, call `run_paired_benchmark` (3 independent windows vs parent and PyTorch) and `profile_candidate` (R07 hipprof + PMC). If promotion_eligible=True (3-window gain on >=1 shape and zero regressions), call `finalize_decision(action="archive_candidate", selected_candidate_id=...)`.
+6. You have a budget of at most 2 valid formal candidates (and up to 4 micro-sweeps). If Candidate 1 does not achieve promotion_eligible=True, test a second distinct structural mechanism before calling `finalize_decision(action="retain_parent")`."""
 
 
 def _save_json(path: Path, data: Any) -> None:
@@ -357,6 +471,95 @@ def _time_pair_worker(parent_path: Path, cand_path: Path, mode: str, csv_path: P
         w.writeheader()
         w.writerows(rows_csv)
     return {"mode": mode, "seed": seed, "csv": str(csv_path), "shapes": shapes_summary}
+
+
+def _sweep_worker(parent_path: Path, spec_path: Path) -> dict[str, Any]:
+    import torch
+
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    shape_id = str(spec["shape_id"])
+    m, n = int(spec["m"]), int(spec["n"])
+    entries = list(spec.get("entries") or [])
+
+    parent_mod = _load_module_from_path(parent_path, "sweep_parent_reduce")
+    p_fn = parent_mod.build(m, n)
+
+    torch.manual_seed(2026)
+    x = torch.randn((m, n), device="cuda", dtype=torch.float32)
+    ref = torch.sum(x, dim=-1, keepdim=True)
+
+    def call_parent():
+        y = torch.empty((m, 1), device="cuda", dtype=torch.float32)
+        p_fn(x, y)
+        return y
+
+    warmup, groups, iters = 5, 7, 40
+    results: list[dict[str, Any]] = []
+    for idx, entry in enumerate(entries):
+        label = str(entry.get("label") or f"cfg_{idx+1}")
+        cfg = entry["cfg"]
+        src_p = Path(entry["source_path"])
+        item: dict[str, Any] = {
+            "label": label,
+            "cfg": cfg,
+            "resource_estimate": entry.get("resource_estimate"),
+        }
+        try:
+            c_mod = _load_module_from_path(src_p, f"sweep_reduce_cand_{idx}")
+            c_fn = c_mod.build(m, n)
+            hip_src = c_fn.get_kernel_source() if hasattr(c_fn, "get_kernel_source") else ""
+            audit = audit_compiled_hip(hip_src, claimed_mechanism="hybrid_structural")
+
+            y_chk = torch.empty((m, 1), device="cuda", dtype=torch.float32)
+            c_fn(x, y_chk)
+            torch.cuda.synchronize()
+            max_err = float((y_chk - ref).abs().max().item())
+            if not math.isfinite(max_err) or max_err > 1e-2:
+                item.update({"status": "correctness_failed", "max_abs_err": max_err})
+                results.append(item)
+                continue
+
+            def call_cand():
+                y = torch.empty((m, 1), device="cuda", dtype=torch.float32)
+                c_fn(x, y)
+                return y
+
+            for _ in range(warmup):
+                call_parent()
+                call_cand()
+            torch.cuda.synchronize()
+
+            p_samples: list[float] = []
+            c_samples: list[float] = []
+            for g in range(groups):
+                order = [("p", call_parent, p_samples), ("c", call_cand, c_samples)] if g % 2 == 0 else [("c", call_cand, c_samples), ("p", call_parent, p_samples)]
+                for _, fn, bucket in order:
+                    torch.cuda.synchronize()
+                    t0 = time.perf_counter_ns()
+                    for _ in range(iters):
+                        fn()
+                    torch.cuda.synchronize()
+                    t1 = time.perf_counter_ns()
+                    bucket.append((t1 - t0) / 1000.0 / iters)
+
+            p_med = float(statistics.median(p_samples))
+            c_med = float(statistics.median(c_samples))
+            item.update({
+                "status": "ok",
+                "max_abs_err": round(max_err, 7),
+                "allreduce_count": int(audit.get("allreduce_count", 0)),
+                "global_vec_loads": int(audit.get("global_vec_loads", 0)),
+                "syncthreads_count": int(audit.get("syncthreads_count", 0)),
+                "parent_median_us": round(p_med, 3),
+                "cand_median_us": round(c_med, 3),
+                "speedup_vs_parent": round(p_med / c_med, 4),
+            })
+        except Exception as exc:
+            item.update({"status": "failed", "error": str(exc)[:300]})
+        results.append(item)
+
+    results.sort(key=lambda r: (r.get("status") == "ok", float(r.get("speedup_vs_parent") or 0.0)), reverse=True)
+    return {"shape_id": shape_id, "m": m, "n": n, "results": results}
 
 
 def _profile_r07_worker(cand_path: Path) -> int:
@@ -657,6 +860,8 @@ def run_session(
     candidates: dict[str, dict[str, Any]] = {}
     seen_device_keys: dict[str, str] = {}
     aa_cache: dict[str, Any] | None = None
+    sweep_count = 0
+    sweep_records: list[dict[str, Any]] = []
     finished = False
     final_decision: dict[str, Any] | None = None
 
@@ -689,15 +894,88 @@ def run_session(
             raise RuntimeError(f"timing worker failed ({mode}, rc={p.returncode}): {(p.stderr or p.stdout)[-500:]}")
         return json.loads(res_json.read_text(encoding="utf-8"))
 
+    def _register_and_verify_candidate(cand_src: str, proposal_meta: dict[str, Any]) -> dict[str, Any]:
+        valid_count = len([c for c in candidates.values() if c.get("valid")])
+        if valid_count >= max_candidates:
+            return {"status": "rejected_budget", "error": f"Already reached max_valid_candidates={max_candidates}"}
+        ok, errs, info = validate_week5_proposal(parent_source, cand_src, proposal_meta, registered_evidence_ids)
+        cid = f"C{len(candidates) + 1}"
+        c_dir = out / "candidates" / cid
+        c_dir.mkdir(parents=True, exist_ok=True)
+        cand_file = c_dir / "candidate.py"
+        cand_file.write_text(cand_src, encoding="utf-8")
+        diff_txt = "".join(difflib.unified_diff(
+            parent_source.splitlines(True), cand_src.splitlines(True),
+            fromfile="a/reduce_sum_fp32.py", tofile=f"b/{cid}.py"
+        ))
+        (c_dir / "proposal.diff").write_text(diff_txt, encoding="utf-8")
+        _save_json(c_dir / "proposal.json", {k: v for k, v in proposal_meta.items() if k != "candidate_source"})
+        if not ok:
+            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "preflight", "errors": errs}
+            return {"candidate_id": cid, "status": "preflight_rejected", "errors": errs}
+
+        gate_json = c_dir / "correctness.json"
+        cmd = [sys.executable, str(script_path), "--worker-gate", str(cand_file), "--out-json", str(gate_json)]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
+        if p.returncode != 0 or not gate_json.is_file():
+            err_tail = (p.stderr or p.stdout or "")[-2000:]
+            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "compile_or_correctness", "error": err_tail}
+            return {"candidate_id": cid, "status": "compile_or_correctness_failed", "error_tail": err_tail}
+
+        gate = json.loads(gate_json.read_text(encoding="utf-8"))
+        hip_blob = "\n".join(f"### {k}\n{v}" for k, v in sorted((gate.get("hip_sources") or {}).items()))
+        (c_dir / "compiled.hip").write_text(hip_blob, encoding="utf-8")
+        hip_audit = {
+            sid: audit_compiled_hip(hsrc, claimed_mechanism=proposal_meta.get("mechanism_family"))
+            for sid, hsrc in sorted((gate.get("hip_sources") or {}).items())
+        }
+        fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
+        dup_of = seen_device_keys.get(fp["combined_device_key"])
+        if dup_of and hip_blob and not hip_blob.startswith("### R05\nwrapper:"):
+            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
+            return {"candidate_id": cid, "status": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
+        seen_device_keys[fp["combined_device_key"]] = cid
+        candidates[cid] = {
+            "candidate_id": cid,
+            "valid": True,
+            "path": str(cand_file),
+            "mechanism_family": proposal_meta.get("mechanism_family"),
+            "parent_evidence_ids": proposal_meta.get("parent_evidence_ids"),
+            "bottleneck_hypothesis": proposal_meta.get("bottleneck_hypothesis"),
+            "expected_metric_change": proposal_meta.get("expected_metric_change"),
+            "falsification": proposal_meta.get("falsification"),
+            "composed_dispatch": proposal_meta.get("composed_dispatch"),
+            "correctness": {"passed": True, "checks_passed": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
+            "fingerprint": fp,
+            "hip_audit": hip_audit,
+            "paired_benchmark": None,
+            "profile": None,
+        }
+        return {
+            "candidate_id": cid,
+            "status": "correctness_passed",
+            "checks_passed": gate["checks_passed"],
+            "max_abs_err": gate["max_abs_err"],
+            "fingerprint": fp,
+            "hip_audit": hip_audit,
+            "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
+            "valid_candidates_budget": max_candidates,
+        }
+
     def _handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
-        nonlocal aa_cache, finished, final_decision
+        nonlocal aa_cache, finished, final_decision, sweep_count
         t0 = time.time()
         try:
             if name == "inspect_hardware_and_parent":
                 return {
                     "pci_bus_id": dev["pci_bus_id"],
                     "registered_evidence_ids": sorted(registered_evidence_ids),
-                    "budgets": {"max_valid_candidates": max_candidates, "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")])},
+                    "budgets": {
+                        "max_valid_candidates": max_candidates,
+                        "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")]),
+                        "max_micro_sweeps": 4,
+                        "used_micro_sweeps": sweep_count,
+                    },
                     "hardware": hw_env["device"],
                     "monday_reduce_baselines": reduce_baselines,
                     "pmc_reduce_R07": pmc_r07_summary,
@@ -707,74 +985,102 @@ def run_session(
                     "skill_guidance": skill_bundle["combined_text"],
                 }
 
-            if name == "submit_structural_candidate":
-                valid_count = len([c for c in candidates.values() if c.get("valid")])
-                if valid_count >= max_candidates:
-                    return {"status": "rejected_budget", "error": f"Already reached max_valid_candidates={max_candidates}"}
-                cand_src = args.get("candidate_source", "")
-                ok, errs, info = validate_week5_proposal(parent_source, cand_src, args, registered_evidence_ids)
-                cid = f"C{len(candidates) + 1}"
-                c_dir = out / "candidates" / cid
-                c_dir.mkdir(parents=True, exist_ok=True)
-                cand_file = c_dir / "candidate.py"
-                cand_file.write_text(cand_src, encoding="utf-8")
-                diff_txt = "".join(difflib.unified_diff(
-                    parent_source.splitlines(True), cand_src.splitlines(True),
-                    fromfile="a/reduce_sum_fp32.py", tofile=f"b/{cid}.py"
-                ))
-                (c_dir / "proposal.diff").write_text(diff_txt, encoding="utf-8")
-                _save_json(c_dir / "proposal.json", {k: v for k, v in args.items() if k != "candidate_source"})
-                if not ok:
-                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "preflight", "errors": errs}
-                    return {"candidate_id": cid, "status": "preflight_rejected", "errors": errs}
+            if name == "estimate_reduce_config":
+                cfgs = args.get("configs") or []
+                if not isinstance(cfgs, list) or not cfgs:
+                    return {"status": "error", "error": "configs must be a non-empty list"}
+                rows = []
+                for idx, cfg in enumerate(cfgs[:12]):
+                    label = str(cfg.get("label") or f"cfg_{idx+1}")
+                    per_shape = {}
+                    for sid, m, n in TARGET_SHAPES:
+                        per_shape[sid] = estimate_reduce_resources(
+                            m=m, n=n,
+                            strategy=str(cfg["strategy"]),
+                            threads=int(cfg["threads"]),
+                            unroll=int(cfg["unroll"]),
+                            split_k=int(cfg.get("split_k", 1)),
+                        )
+                    rows.append({"label": label, "cfg": cfg, "estimates": per_shape})
+                return {"status": "ok", "estimates": rows}
 
-                # Compile & 20-check correctness gate in isolated subprocess
-                gate_json = c_dir / "correctness.json"
-                cmd = [sys.executable, str(script_path), "--worker-gate", str(cand_file), "--out-json", str(gate_json)]
-                p = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
-                if p.returncode != 0 or not gate_json.is_file():
-                    err_tail = (p.stderr or p.stdout or "")[-2000:]
-                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "compile_or_correctness", "error": err_tail}
-                    return {"candidate_id": cid, "status": "compile_or_correctness_failed", "error_tail": err_tail}
+            if name == "micro_sweep_reduce":
+                if sweep_count >= 4:
+                    return {"status": "rejected_budget", "error": "Already reached max_micro_sweeps=4"}
+                shape_id = str(args.get("shape_id") or "")
+                shape_map = {sid: (m, n) for sid, m, n in TARGET_SHAPES}
+                if shape_id not in shape_map:
+                    return {"status": "error", "error": f"shape_id must be one of {sorted(shape_map)}"}
+                m, n = shape_map[shape_id]
+                cfgs = list(args.get("configs") or [])[:8]
+                if not cfgs:
+                    return {"status": "error", "error": "configs must be a non-empty list (<=8)"}
 
-                gate = json.loads(gate_json.read_text(encoding="utf-8"))
-                hip_blob = "\n".join(f"### {k}\n{v}" for k, v in sorted((gate.get("hip_sources") or {}).items()))
-                (c_dir / "compiled.hip").write_text(hip_blob, encoding="utf-8")
-                hip_audit = {
-                    sid: audit_compiled_hip(hsrc, claimed_mechanism=args.get("mechanism_family"))
-                    for sid, hsrc in sorted((gate.get("hip_sources") or {}).items())
-                }
-                fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
-                dup_of = seen_device_keys.get(fp["combined_device_key"])
-                if dup_of and hip_blob and not hip_blob.startswith("### R05\nwrapper:"):
-                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
-                    return {"candidate_id": cid, "status": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
-                seen_device_keys[fp["combined_device_key"]] = cid
-                candidates[cid] = {
-                    "candidate_id": cid,
-                    "valid": True,
-                    "path": str(cand_file),
-                    "mechanism_family": args.get("mechanism_family"),
+                sweep_count += 1
+                s_dir = out / "sweeps" / f"S{sweep_count}_{shape_id}"
+                s_dir.mkdir(parents=True, exist_ok=True)
+                entries = []
+                filtered_out = []
+                for idx, cfg in enumerate(cfgs):
+                    sk = int(cfg.get("split_k", 1))
+                    label = str(cfg.get("label") or f"{cfg['strategy']}_t{cfg['threads']}_u{cfg['unroll']}_sk{sk}")
+                    est = estimate_reduce_resources(
+                        m=m, n=n,
+                        strategy=str(cfg["strategy"]),
+                        threads=int(cfg["threads"]),
+                        unroll=int(cfg["unroll"]),
+                        split_k=sk,
+                    )
+                    if not est["feasible"]:
+                        filtered_out.append({"label": label, "cfg": cfg, "status": "filtered_infeasible", "warnings": est["warnings"]})
+                        continue
+                    src = compose_reduce_source(low_m_cfg=cfg, high_m_cfg=cfg)
+                    src_p = s_dir / f"cfg_{idx+1}.py"
+                    src_p.write_text(src, encoding="utf-8")
+                    entries.append({"label": label, "cfg": cfg, "source_path": str(src_p), "resource_estimate": est})
+
+                if not entries:
+                    return {"status": "all_filtered_infeasible", "shape_id": shape_id, "filtered_out": filtered_out}
+
+                spec_p = s_dir / "sweep_spec.json"
+                out_p = s_dir / "sweep_results.json"
+                _save_json(spec_p, {"shape_id": shape_id, "m": m, "n": n, "entries": entries})
+                cmd = [
+                    sys.executable, str(script_path),
+                    "--worker-sweep",
+                    "--parent-path", str(parent_path),
+                    "--sweep-spec", str(spec_p),
+                    "--out-json", str(out_p),
+                ]
+                p = subprocess.run(cmd, capture_output=True, text=True, timeout=480, check=False)
+                if p.returncode != 0 or not out_p.is_file():
+                    return {"status": "sweep_worker_failed", "error_tail": (p.stderr or p.stdout or "")[-1500:]}
+                res = json.loads(out_p.read_text(encoding="utf-8"))
+                res["filtered_out"] = filtered_out
+                res["sweep_id"] = f"S{sweep_count}_{shape_id}"
+                sweep_records.append(res)
+                return res
+
+            if name == "compose_and_verify_reduce":
+                low_cfg = args.get("low_m_cfg")
+                high_cfg = args.get("high_m_cfg")
+                cu_thr = int(args.get("cu_threshold_rows") or 80)
+                try:
+                    cand_src = compose_reduce_source(low_m_cfg=low_cfg, high_m_cfg=high_cfg, cu_threshold_rows=cu_thr)
+                except Exception as exc:
+                    return {"status": "compose_rejected", "error": str(exc)}
+                proposal_meta = {
                     "parent_evidence_ids": args.get("parent_evidence_ids"),
                     "bottleneck_hypothesis": args.get("bottleneck_hypothesis"),
                     "expected_metric_change": args.get("expected_metric_change"),
                     "falsification": args.get("falsification"),
-                    "correctness": {"passed": True, "checks_passed": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
-                    "fingerprint": fp,
-                    "hip_audit": hip_audit,
-                    "paired_benchmark": None,
-                    "profile": None,
+                    "mechanism_family": args.get("mechanism_family", "hybrid_structural"),
+                    "composed_dispatch": {"low_m_cfg": low_cfg, "high_m_cfg": high_cfg, "cu_threshold_rows": cu_thr},
                 }
-                return {
-                    "candidate_id": cid,
-                    "status": "correctness_passed",
-                    "checks_passed": gate["checks_passed"],
-                    "max_abs_err": gate["max_abs_err"],
-                    "fingerprint": fp,
-                    "hip_audit": hip_audit,
-                    "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
-                    "valid_candidates_budget": max_candidates,
-                }
+                return _register_and_verify_candidate(cand_src, proposal_meta)
+
+            if name == "submit_structural_candidate":
+                return _register_and_verify_candidate(args.get("candidate_source", ""), dict(args))
 
             if name == "run_paired_benchmark":
                 cid = args.get("candidate_id", "")
@@ -911,6 +1217,7 @@ def run_session(
         "skill_bundle_sha256": skill_bundle["bundle_sha256"],
         "skill_files": skill_bundle["files"],
         "max_valid_candidates": max_candidates,
+        "sweeps": sweep_records,
         "candidates": candidates,
         "aa_calibration": aa_cache,
         "final_decision": final_decision,
@@ -940,6 +1247,8 @@ def main(argv: list[str] | None = None) -> int:
     # Worker modes
     parser.add_argument("--worker-gate", type=Path, default=None)
     parser.add_argument("--worker-time", action="store_true")
+    parser.add_argument("--worker-sweep", action="store_true")
+    parser.add_argument("--sweep-spec", type=Path, default=None)
     parser.add_argument("--worker-profile", type=Path, default=None)
     parser.add_argument("--parent-path", type=Path, default=None)
     parser.add_argument("--cand-path", type=Path, default=None)
@@ -959,6 +1268,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     if args.worker_time:
         res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed)
+        _save_json(args.out_json, res)
+        return 0
+    if args.worker_sweep:
+        res = _sweep_worker(args.parent_path, args.sweep_spec)
         _save_json(args.out_json, res)
         return 0
     if args.worker_profile is not None:
