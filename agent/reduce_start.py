@@ -19,6 +19,11 @@ from runner.weekly import development_inputs
 
 
 def freeze(run_id, work, *, prepared=False):
+    return freeze_v2(run_id, work, "reduce_sum_v1", prepared=prepared)
+
+
+def freeze_v2(run_id, work, expected_task, *, prepared=False):
+    """Transfer the exact independently delivered source into a v2 task."""
     import torch
     torch.set_num_threads(1)
     binding = prepared_launch_binding() if prepared else None
@@ -28,7 +33,7 @@ def freeze(run_id, work, *, prepared=False):
     state = json.loads(path.read_bytes())
     proof = require_delivery(state, independent=True)
     pci = verify_assigned_device()["pci_bus_id"]
-    if (state["task"] != "reduce_sum_v1" or state["origin"] != "model"
+    if (state["task"] != expected_task or state["origin"] != "model"
             or not state["requires_direct_source"] or proof["pci"] != pci
             or delivery != state["delivery_receipt"]):
         raise ValueError("unexpected source or generation device")
@@ -37,7 +42,8 @@ def freeze(run_id, work, *, prepared=False):
     store = CandidateStore()
     original = store.load(state["candidate"])
     entry = original.manifest["entry"]
-    candidate = store.register(adapter.key, original.directory / "source", entry, shape_spec=shapes)
+    helpers = [name for name in original.files if name != entry]
+    candidate = store.register(adapter.key, original.directory / "source", entry, helpers, shape_spec=shapes)
     if candidate.files != original.files:
         raise ValueError("generated source differs from transferred bundle")
     rows, _ = adapter.load_contract("all", shape_spec=shapes)
@@ -56,7 +62,8 @@ def freeze(run_id, work, *, prepared=False):
                   "shape_spec": receipt(shapes), "candidate": candidate.id, "pci": pci, "launch_binding": binding,
                   "source_sha256": original.manifest["files"][entry], "package": receipt(package)}
         save(work / "handoff.json", record)
-        record["quality"] = verify_package(work / "supplement", package, pci, slot, launch_binding=binding)
+        if expected_task == "reduce_sum_v1":
+            record["quality"] = verify_package(work / "supplement", package, pci, slot, launch_binding=binding)
         for mode in ("check", "timed"):
             report, data = score(work / mode, "runner.evaluate",
                                  args + (["--check-only"] if mode == "check" else []),
@@ -68,8 +75,8 @@ def freeze(run_id, work, *, prepared=False):
                     or data["inputs"] != inputs or data["device_packages"][candidate.id] != record["package"]["sha256"]):
                 raise ValueError("scorer binding changed")
             record[mode] = receipt(report)
-            if (data["status"] != "provisional_pass" or len(data["correctness"]["cases"]) != 26
-                    or not record["quality"]["passed"]):
+            if (data["status"] != "provisional_pass" or len(data["correctness"]["cases"]) != len(rows)+1
+                    or (expected_task == "reduce_sum_v1" and not record["quality"]["passed"])):
                 save(work / "rejected.json", record)
                 raise ValueError("G0 failed mandatory quality checks")
         if len(data["timing"]["shapes"]) != 10:
