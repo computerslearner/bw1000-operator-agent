@@ -12,6 +12,12 @@ from runner.process import save
 
 
 class GenerationFlowTests(unittest.TestCase):
+    def test_bad_patch_is_a_recoverable_decision_error(self):
+        from agent.source_preflight import validate_sources
+        with self.assertRaisesRegex(ValueError, "invalid candidate generated.py:3:"):
+            validate_sources({"generated.py":b"def build(n,block,threads):\n    for i in range(n):\n    return n\n"},
+                             "generated.py")
+
     def test_archived_parent_reconstruction_does_not_grant_delivery(self):
         from agent.generation_contract import source_bundle
         src = ("def build(n, block, threads):\n"

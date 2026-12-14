@@ -73,7 +73,14 @@ def validate_sources(files, entry, shape_arity=None, *, archived_parent=False):
     for name,content in files.items():
         source_name(name)
         if name.endswith(".py"):
-            trees[name]=ast.parse(content.decode("utf-8"),filename=name)
+            try:
+                trees[name]=ast.parse(content.decode("utf-8"),filename=name)
+            except SyntaxError as error:
+                if shape_arity is not None:
+                    # Generation records SyntaxError verbatim. Campaign edits
+                    # use the unbound parser and expect a recoverable ValueError.
+                    raise
+                raise ValueError(f"invalid candidate {name}:{error.lineno}:{error.offset}: {error.msg}") from error
             if "_pick_tile" in content.decode("utf-8"):
                 audit = audit_matmul_source_dispatch(content.decode("utf-8"))
                 dispatch_audits.append({"file": name, **audit})
