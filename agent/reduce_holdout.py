@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 
-from agent.reduce_budget import context, INHERIT, validate_plan
+from agent.reduce_budget import context, validate_plan
 from agent.reduce_search import read, evaluate, compare
 from agent.source_scoring import bound, receipt
 from optimization.candidates import CandidateStore
@@ -63,7 +63,7 @@ def run(root):
 
     plan = read(root / "plan.json")
     validate_plan(plan)
-    start, original, inherited, prior, _, _ = context(plan)
+    start, original, inherited, prior, _, _, branches = context(plan)
     base = read(bound(start["timed"]))
     results = {}
     for arm in ("fixed", "agent"):
@@ -85,7 +85,7 @@ def run(root):
             state["started"] = time.time()
             state["spec"]["limits"]["wall"] = 1800
             work = out / arm
-            cid = evaluate(state, work, original, INHERIT, slot, wide=wide, inherited=inherited)
+            cid = evaluate(state, work, original, branches, slot, wide=wide, inherited=inherited)
             if not cid:
                 continue
             all_shapes = [r["shape_id"] for r in base["timing"]["shapes"]]
@@ -93,7 +93,7 @@ def run(root):
                       for c in (start["candidate"], prior)]
             if (all(r["status"] in ("flat", "gain") for check in checks for r in check.values())
                     and all(check[k]["status"] == "gain" for k in wide for check in checks)
-                    and checks[0]["L03"]["status"] == "gain"):
+                    and all(checks[0][k]["status"] == "gain" for k in branches)):
                 winners[arm] = cid
         save(out / "locked.json", winners)
         cases = {f"{m}x{n}": {"key":f"{m}x{n}", "shape":[m,n],

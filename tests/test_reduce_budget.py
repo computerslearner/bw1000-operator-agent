@@ -1,7 +1,7 @@
 import ast
 import unittest
 
-from agent.reduce_budget import LIMIT, SOURCES, recoverable_shapes, validate_plan
+from agent.reduce_budget import LIMIT, SOURCES, inherited_choices, recoverable_shapes, validate_plan
 from agent.source_scoring import receipt
 from runner.contract import ROOT
 from agent.reduce_holdout import select
@@ -10,6 +10,18 @@ from optimization.reduce_variants import MENU, WIDE, specialize_wide
 
 
 class WideSearchTests(unittest.TestCase):
+    def test_inherit_all_confirmed_branches(self):
+        choices = {"M03":[2,128], "L03":[2,128]}
+        changes = {"choices":choices, "candidate":"best"}
+        winner = {"candidate":"best", "decisions":{"shapes":{k:{"status":"gain"} for k in choices}}}
+        self.assertEqual(inherited_choices(changes, winner), choices)
+        for change in (dict(choices={"L03":[2,128]}), dict(candidate="unrelated")):
+            with self.assertRaises(ValueError):
+                inherited_choices({**changes, **change}, winner)
+        winner["decisions"]["shapes"]["M03"]["status"] = "flat"
+        with self.assertRaises(ValueError):
+            inherited_choices(changes, winner)
+
     def test_dual_target_does_not_use_cumulative_gap(self):
         base = dict(device={"name": "BW1000"}, source_candidate_id="g")
         row = dict(shape_id="L01", shape=[512, 4096],

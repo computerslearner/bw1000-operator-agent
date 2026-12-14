@@ -8,7 +8,7 @@ from agent.reduce_search import check_baseline, compare, evaluate, profile_index
 from agent.source_scoring import bound, receipt
 from optimization.isolation import IMAGE
 from optimization.jobs import device_slot
-from optimization.reduce_variants import MENU, WIDE
+from optimization.reduce_variants import MENU, WIDE, dispatch
 from optimization.shape_gates import update
 from runner.contract import ROOT
 from runner.device import verify_assigned_device
@@ -22,7 +22,6 @@ pack2 试连续两元素向量读，dual 试奇偶两组 tile 独立累加。每
 dual_target_us 是两个基准都达 1.5 倍的完整调用目标，required_logical_GBps 是对应的最低逻辑吞吐。
 启动路径固定。若核时间已低于目标而 wall 超标，先说明固定调用开销风险。不同计时不可直接相减。
 返回 choice、evidence (一个目标编号)、reason (预测与可证伪的条件)。"""
-INHERIT = {"L03": (2, 128)}
 LIMIT = 3
 SOURCES = ("agent/reduce_budget.py", "agent/reduce_search.py", "agent/reduce_planner.py",
            "optimization/reduce_variants.py", "optimization/shape_gates.py",
@@ -48,6 +47,16 @@ def recoverable_shapes(check, supplement):
     return sorted(set(WIDE) - {keys[k] for k in failed})
 
 
+def inherited_choices(changes, winner):
+    choices = changes["choices"]
+    dispatch(choices)
+    if (changes["candidate"] != winner["candidate"] or changes.get("wide")
+            or set(choices) != {k for k, v in winner["decisions"]["shapes"].items()
+                               if v["status"] == "gain"}):
+        raise ValueError("unconfirmed inherited branches")
+    return choices
+
+
 def context(plan):
     start = read(bound(plan["start"]))
     base, original = check_baseline(start)
@@ -64,7 +73,11 @@ def context(plan):
             or verify_assigned_device()["pci_bus_id"] != start["pci"]):
         raise ValueError("previous winner is not compatible")
     from agent.reduce_search import validate_graph
-    validate_graph(original["cases"], inherited["cases"], INHERIT)
+    changes = read(bound(plan["changes"]))
+    if changes["package"] != plan["package"]:
+        raise ValueError("different inherited package")
+    choices = inherited_choices(changes, old)
+    validate_graph(original["cases"], inherited["cases"], choices)
     facts = {}
     for r in base["timing"]["shapes"]:
         k = r["shape_id"]
@@ -74,7 +87,7 @@ def context(plan):
                     or profile["source_candidate_id"] != start["candidate"]):
                 raise ValueError("unbound shape")
             facts[k] = shape_facts(base, r, profile, plan["profiles"][k])
-    return start, original, inherited, prior, evaluation, facts
+    return start, original, inherited, prior, evaluation, facts, choices
 
 
 def freeze(out, *, start=ROOT / "results/start/baseline.json", previous=ROOT / "results/combined"):
@@ -82,6 +95,7 @@ def freeze(out, *, start=ROOT / "results/start/baseline.json", previous=ROOT / "
     out.mkdir(parents=True)
     plan = {"version": 3, "image": IMAGE, "start": receipt(start), "profiles": profile_index(base),
             "previous": receipt(previous / "result.json"),
+            "changes": receipt(previous / "dispatch/changes.json"),
             "package": read(previous / "dispatch/changes.json")["package"],
             "hardware": receipt(ROOT / "hardware/hardware.json"),
             "config": receipt(ROOT / "configs/source_optimization.json"),
@@ -96,7 +110,7 @@ def run(out, method):
     plan_file = out / "plan.json"
     plan = read(plan_file)
     validate_plan(plan)
-    start, original, inherited, prior, evaluation, facts = context(plan)
+    start, original, inherited, prior, evaluation, facts, choices = context(plan)
     hardware = read(bound(plan["hardware"]))["hip_properties"]
     config = read(bound(plan["config"]))
     g0 = start["candidate"]
@@ -124,7 +138,7 @@ def run(out, method):
         save(work / "proposal.json", event)
         with device_slot(wait_seconds=60) as slot:
             try:
-                cid = evaluate(state, work, original, INHERIT, slot,
+                cid = evaluate(state, work, original, choices, slot,
                                wide=dict.fromkeys(WIDE, choice), inherited=inherited)
                 targets = sorted(WIDE)
                 if cid is None:
@@ -133,7 +147,7 @@ def run(out, method):
                     targets = recoverable_shapes(check, read(work / "supplement/output/result.json"))
                     if targets:
                         event["rollback"] = sorted(WIDE.keys() - set(targets))
-                        cid = evaluate(state, work/"retry", original, INHERIT, slot,
+                        cid = evaluate(state, work/"retry", original, choices, slot,
                                        wide=dict.fromkeys(targets, choice), inherited=inherited)
             except RuntimeError:
                 log = (work / "retry" if "rollback" in event else work) / "compile/process.log"
