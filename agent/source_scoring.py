@@ -241,6 +241,11 @@ def assess(s,work,item,slot,checkpoint):
             failure = visible["evaluation_failure"]
             del failure["detail"]
             failure["failure_counts"] = failure_counts(report, s["shape_ids"])
+            if s["spec"].get("repair_feedback") == "v2":
+                from agent.source_repair_feedback import softmax_failure_examples
+                examples = softmax_failure_examples(report, s["shape_ids"])
+                if examples:
+                    failure["public_failure_examples"] = examples
         return event
     if scope and not scope["matches"]:
         if change["equivalent_to"]:
