@@ -12,6 +12,19 @@ from runner.process import save
 
 
 class GenerationFlowTests(unittest.TestCase):
+    def test_returned_kernel_cannot_require_keyword_output(self):
+        from agent.source_preflight import validate_sources
+        def check(arguments, extra=""):
+            text = ("def build(n, block=256, threads=128):\n"
+                    f"    def kernel({arguments}):\n        return None\n"
+                    + extra + "    return kernel\n")
+            return validate_sources({"generated.py": text.encode()}, "generated.py", 1)
+        with self.assertRaisesRegex(ValueError, "keyword-only.*output"):
+            check("*inputs, output")
+        check("x, output")
+        check("*args, stream=None")
+        check("*inputs, output", "    kernel = wrap(kernel)\n")
+
     def setUp(self):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -63,6 +76,21 @@ class GenerationFlowTests(unittest.TestCase):
             self.assertEqual(done["candidate"],paused["candidate"])
             self.assertEqual(done["status"],"provisional_pass")
             self.assertEqual((self.count,device.call_count),(1,1))
+
+    def test_preflight_recheck_allows_one_deferred_repair(self):
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
+        with patch.object(Advisor,"propose",side_effect=self.model), patch.object(
+                generation,"evaluate",side_effect=self.evaluate) as device:
+            first=generation.resume(state["id"],defer_device=True)
+            with patch("agent.source_preflight.validate_sources",side_effect=ValueError("bad ABI")):
+                bad=generation.resume(state["id"],defer_device=True)
+            self.assertEqual(bad["status"],"preflight_failed")
+            fixed=generation.repair(state["id"],defer_device=True)
+            self.assertNotEqual(first["candidate"],fixed["candidate"])
+            self.assertEqual(fixed["status"],"awaiting_device")
+            device.assert_not_called()
+            self.assertEqual(generation.resume(state["id"])["status"],"provisional_pass")
+            self.assertEqual((self.count,device.call_count),(2,1))
 
     def test_report_publication_crash_recovers_without_model_or_device_redispatch(self):
         state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)

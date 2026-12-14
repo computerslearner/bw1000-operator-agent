@@ -153,11 +153,22 @@ def execute(folder,state,*,defer_device=False):
     if state["status"] == "awaiting_device":
         if state["stage"] != "evaluate" or not state.get("candidate"):
             raise ValueError("invalid device checkpoint")
-        if defer_device:
-            return state
         candidate = CandidateStore().load(state["candidate"])
         if candidate.manifest_sha256 != state["manifest_sha256"]:
             raise ValueError("registered candidate changed")
+        if defer_device:
+            from agent.source_preflight import validate_sources
+            try:
+                validate_sources(candidate.files, candidate.manifest["entry"])
+            except ValueError as error:
+                state.update(status="preflight_failed", stage="register", failure_kind="register",
+                             error=str(error)[:1800])
+                state["attempts"][-1].update(status=state["status"], stage=state["stage"],
+                                             failure_kind="register", error=state["error"])
+                save(Path(state["attempt_directory"])/"preflight-recheck.json",
+                     dict(candidate=candidate.id, status=state["status"], error=state["error"]))
+                save(folder/"generation.json", state)
+            return state
         state.update(status="running", device_resumed_at=time.time())
     if state["status"]=="report_pending" and state["stage"]!="evaluate":
         raise ValueError("pending report outside evaluation")
@@ -282,12 +293,14 @@ def execute(folder,state,*,defer_device=False):
     return state
 
 
-def repair(folder,state,budget):
+def repair(folder,state,budget,*,defer_device=False):
     if state["status"] == "awaiting_device":
         return state
     if state["status"] in ("report_pending","provisional_pass","model_result_unknown","planning_failed","heldout_fail","validation_unknown","rechecking") or state["model_calls"]>=budget:
         return state
     if state["status"]=="running":
+        if defer_device:
+            return state
         return execute(folder,state)
     if state.get("origin")!="model" or not state["model_calls"]:
         raise ValueError("repair requires a dispatched model run")
@@ -417,6 +430,8 @@ def repair(folder,state,budget):
     save(work/"parent_state.json",state)
     allocate(folder,state,prompt,work,kind=mode)
     try:
+        if defer_device:
+            return execute(folder,state,defer_device=True)
         return execute(folder,state)
     except Exception:
         return read(folder/"generation.json")

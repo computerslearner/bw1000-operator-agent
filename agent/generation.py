@@ -332,7 +332,7 @@ def execute(folder, state):
     return state
 
 
-def repair(run_id, *, budget=3):
+def repair(run_id, *, budget=3, defer_device=False):
     if not 1 <= budget <= 3:
         raise ValueError("development repair budget is 1..3 including initial generation")
     folder = RUNS / report_run_id(run_id)
@@ -341,7 +341,11 @@ def repair(run_id, *, budget=3):
         state = read(path)
         if state.get("schema_version")==2:
             from agent.generation_flow import repair as resume_repair
+            if defer_device:
+                return resume_repair(folder,state,budget,defer_device=True)
             return resume_repair(folder,state,budget)
+        if defer_device:
+            raise ValueError("device deferral requires schema version 2")
         if state.get("origin") != "model" or state["model_calls"] == 0:
             raise ValueError("repair requires a dispatched model run")
         if state["status"] == "provisional_pass" or state["model_calls"] >= budget:

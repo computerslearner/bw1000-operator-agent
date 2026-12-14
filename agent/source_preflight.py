@@ -42,6 +42,30 @@ def build_signature(args):
     return Signature(parameters)
 
 
+def check_returned_kernel(build):
+    """Reject a plainly returned closure requiring kwargs the launcher cannot send."""
+    if not build.body or not isinstance(build.body[-1], ast.Return):
+        return
+    value = build.body[-1].value
+    if not isinstance(value, ast.Name):
+        return
+    definitions = [n for n in build.body if isinstance(n, ast.FunctionDef) and n.name == value.id]
+    if len(definitions) != 1 or definitions[0].decorator_list:
+        return
+    closure = definitions[0]
+    for statement in build.body[build.body.index(closure)+1:-1]:
+        if any((isinstance(n, ast.Name) and n.id == value.id and isinstance(n.ctx, ast.Store))
+               or (isinstance(n, (ast.ClassDef, ast.AsyncFunctionDef, ast.FunctionDef)) and n.name == value.id)
+               for n in ast.walk(statement)):
+            return
+    args = closure.args
+    required = [a.arg for a, default in zip(args.kwonlyargs, args.kw_defaults) if default is None]
+    if required:
+        raise ValueError(f"returned kernel at line {closure.lineno} requires keyword-only {required}. "
+                         "All inputs and the final output buffer are passed positionally. "
+                         "Use explicit positional parameters or unpack the last item of *args.")
+
+
 def validate_sources(files, entry, shape_arity=None):
     validate_entry(entry, files)
     trees={}
@@ -82,6 +106,7 @@ def validate_sources(files, entry, shape_arity=None):
                 return find_build(str(module))
         raise ValueError("entry must define or relatively import build")
     build=find_build(entry)
+    check_returned_kernel(build)
     if any(has_implementation_ellipsis(tree) for tree in trees.values()):
         raise ValueError("source contains an omitted implementation")
     body=[n for n in build.body if not (isinstance(n,ast.Expr) and isinstance(n.value,ast.Constant)
