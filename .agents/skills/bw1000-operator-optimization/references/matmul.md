@@ -13,6 +13,16 @@
 | 2. LDS 布局 / Padding / Swizzle 对照 | `1024³`、`2048³` | `MMAC128 2048³` 实测 `LDS bank conflict = 8.57%` | 固定计算 tile（如 `64×64×32` 或 `128×128×32`），单因素对比 `make_swizzled_layout`、显式 LDS padding 或 `T.copy` 向量宽度，核查 `bank conflict` 与完整调用 | 不可同时大改 tile、线程和布局导致无法归因 | `bank conflict` 未下降或完整调用持平/退化则回退 |
 | 3. 按 `grid / CU` 分派 + 非整除 `K` 尾块保护 | 全形状（含 `K % 32 != 0` 如 `256×270×256`、`1024×1040×1024`） | `1024³` 上 `MMAC128` 仅 64 块填不满 80 CU，而 `2048³` 上 256 块填满 | 按通用块数条件（如 `ceildiv(M,128)*ceildiv(N,128) >= 80` 选 `128×128`，否则选 `64×64`，严禁硬编码 `1024/2048`）分派；对 `K % tile_k != 0` 用 `T.ceildiv(k, tile_k)` + 越界补零/有界 `T.copy` 或合法尾块路径 | 忽略 `K` 尾块补零会直接导致数值错误；必须核查编译产物仍含 `v_mmac` 指令（防静默退回标量） | 任一形状（含 `K` 非 32 整除）误差超 `atol=rtol=5e-3` 或 `compiled_hip_audit` 报告 `mmac_call_count == 0` 立即拦截 |
 
+### 第五周 HCU4 实测反证与三段式架构闭环
+
+1. **双缓冲 LDS 驻留反证（必读）**：在 `128×128×32` 上直接开 `T.Pipelined(num_stages=2)` 会把单块 LDS 从 `16 KiB` 翻倍至 `32 KiB`，每 CU 最大驻留块数从 `4` 砍半为 `2`，实测 `2048³` 退化至 **`0.569×`**（`325.10 µs vs 185.15 µs`）。若想在 `128×128` 上开两级流水，**必须配合 `tile_k=16`（保持 LDS = 16 KiB、4 blocks/CU）**，或先用 `estimate_mmac_config` 预检 LDS 与驻留上限。
+2. **单模板覆盖陷阱（必读）**：`128×64×32`（`threads=256`, `swizzle=True`）在 `1024³` 上 3 窗口确认击败 `MMAC64` 达 **`1.0614–1.0624×`**（`42.60 µs vs 45.25 µs`），但若用一个模板强行覆盖 `2048³` 会导致 `2048³` 退化至 `0.537×`！因此必须**按形状分别寻优，再用 `compose_and_verify_dispatch` 合成为单一非硬编码分派内核**。
+3. **推荐工程工作流**：
+   - `estimate_mmac_config`（零 GPU 预筛 LDS / 驻留 / CU 填充）；
+   - `micro_sweep_mmac(shape_id="M1024", ...)` 与 `micro_sweep_mmac(shape_id="M2048", ...)`（同卡确定性微扫，选出各形状实测冠军）；
+   - `compose_and_verify_dispatch(mid_cfg=..., large_cfg=...)`（自动合成含 `K % tile_k != 0` 尾块守卫的统一源码并通过 8 项完整正确性 + `v_mmac` 审计）；
+   - `run_paired_benchmark`（3 独立配对窗口零回退验证）→ `profile_candidate` → `finalize_decision(action="archive_candidate")`。
+
 ---
 
 从 (M,K,N)、转置/连续布局、输入与累加 dtype 判定合法路径。估算 2MKN FLOP 及最低逻辑字节，用同卡同精度的成熟 GEMM 做参照。M 小时先检查权重读取、输入转换和启动；M 增大且存在跨输出复用时，可检验共享分块、线程内小块及加载映射。明确线程块、输出 tile 与 K tile，三者用途不同。

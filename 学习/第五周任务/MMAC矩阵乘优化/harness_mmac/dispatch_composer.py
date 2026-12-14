@@ -80,6 +80,28 @@ def build(m, k, n):
     all_div = (m % tile_m == 0) and (n % tile_n == 0) and (k % tile_k == 0)
 
     if all_div and num_stages >= 2:
+        if swizzle:
+            @T.prim_func
+            def gemm_pipe_sw(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
+                with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):
+                    T.import_source(_GFX936_FP16_MMAC)
+                    left = T.alloc_shared((tile_m, tile_k), "float16")
+                    right = T.alloc_shared((tile_k, tile_n), "float16")
+                    acc = T.alloc_fragment((tile_m, tile_n), "float32")
+                    T.annotate_layout({{
+                        left: tilelang.layout.make_swizzled_layout(left),
+                        right: tilelang.layout.make_swizzled_layout(right),
+                    }})
+                    T.clear(acc)
+                    for bk in T.Pipelined(k // tile_k, num_stages=num_stages):
+                        T.copy(A[bm * tile_m, bk * tile_k], left)
+                        T.copy(B[bk * tile_k, bn * tile_n], right)
+                        T.gemm(left, right, acc)
+                    for i, j in T.Parallel(tile_m, tile_n):
+                        C[bm * tile_m + i, bn * tile_n + j] = T.Cast("float16", acc[i, j])
+
+            return tilelang.compile(gemm_pipe_sw, target={{"kind": "hcu", "mcpu": arch}})
+
         @T.prim_func
         def gemm_pipe(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
             with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):
@@ -87,11 +109,6 @@ def build(m, k, n):
                 left = T.alloc_shared((tile_m, tile_k), "float16")
                 right = T.alloc_shared((tile_k, tile_n), "float16")
                 acc = T.alloc_fragment((tile_m, tile_n), "float32")
-                if swizzle:
-                    T.annotate_layout({{
-                        left: tilelang.layout.make_swizzled_layout(left),
-                        right: tilelang.layout.make_swizzled_layout(right),
-                    }})
                 T.clear(acc)
                 for bk in T.Pipelined(k // tile_k, num_stages=num_stages):
                     T.copy(A[bm * tile_m, bk * tile_k], left)
@@ -103,6 +120,28 @@ def build(m, k, n):
         return tilelang.compile(gemm_pipe, target={{"kind": "hcu", "mcpu": arch}})
 
     if all_div:
+        if swizzle:
+            @T.prim_func
+            def gemm_serial_sw(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
+                with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):
+                    T.import_source(_GFX936_FP16_MMAC)
+                    left = T.alloc_shared((tile_m, tile_k), "float16")
+                    right = T.alloc_shared((tile_k, tile_n), "float16")
+                    acc = T.alloc_fragment((tile_m, tile_n), "float32")
+                    T.annotate_layout({{
+                        left: tilelang.layout.make_swizzled_layout(left),
+                        right: tilelang.layout.make_swizzled_layout(right),
+                    }})
+                    T.clear(acc)
+                    for bk in T.serial(k // tile_k):
+                        T.copy(A[bm * tile_m, bk * tile_k], left)
+                        T.copy(B[bk * tile_k, bn * tile_n], right)
+                        T.gemm(left, right, acc)
+                    for i, j in T.Parallel(tile_m, tile_n):
+                        C[bm * tile_m + i, bn * tile_n + j] = T.Cast("float16", acc[i, j])
+
+            return tilelang.compile(gemm_serial_sw, target={{"kind": "hcu", "mcpu": arch}})
+
         @T.prim_func
         def gemm_serial(A: T.Tensor((m, k), "float16"), B: T.Tensor((k, n), "float16"), C: T.Tensor((m, n), "float16")):
             with T.Kernel(n // tile_n, m // tile_m, threads=threads) as (bn, bm):
@@ -110,11 +149,6 @@ def build(m, k, n):
                 left = T.alloc_shared((tile_m, tile_k), "float16")
                 right = T.alloc_shared((tile_k, tile_n), "float16")
                 acc = T.alloc_fragment((tile_m, tile_n), "float32")
-                if swizzle:
-                    T.annotate_layout({{
-                        left: tilelang.layout.make_swizzled_layout(left),
-                        right: tilelang.layout.make_swizzled_layout(right),
-                    }})
                 T.clear(acc)
                 for bk in T.serial(k // tile_k):
                     T.copy(A[bm * tile_m, bk * tile_k], left)

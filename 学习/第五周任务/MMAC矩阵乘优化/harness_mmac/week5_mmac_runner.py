@@ -39,6 +39,8 @@ from structural_validator import (
     audit_compiled_hip,
     compute_compiled_fingerprint,
 )
+from resource_estimator import estimate_mmac_resources
+from dispatch_composer import compose_mmac_source
 
 VALID_MMAC_MECHANISMS = {
     "mmac_pipeline",
@@ -75,6 +77,123 @@ TOOL_SCHEMAS = [
             "name": "inspect_hardware_and_parent",
             "description": "Read Monday BW1000 HCU4 hardware snapshot, parent_mmac.py source, 1024^3 & 2048^3 MMAC64/MMAC128/torch.mm baselines, MMAC128 2048^3 PMC counters (L1 stall 14.52%, LDS bank conflict 8.57%, VGPR 136), TileLang MMAC quick-card, and MatMul Skill.",
             "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "estimate_mmac_config",
+            "description": "Zero-GPU pre-launch hardware resource estimator for BW1000 (gfx936: 80 CU, 64 KiB LDS/block & per CU, 2560 threads/CU). Evaluates a list of candidate (tile_m, tile_n, tile_k, threads, num_stages, swizzle) configs on 1024^3 and 2048^3, returning LDS bytes, max blocks/CU by LDS & threads, grid blocks, CU fill ratio, feasibility, and residency/underfill warnings BEFORE spending GPU budget.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "configs": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string"},
+                                "tile_m": {"type": "integer"},
+                                "tile_n": {"type": "integer"},
+                                "tile_k": {"type": "integer"},
+                                "threads": {"type": "integer"},
+                                "num_stages": {"type": "integer"},
+                                "swizzle": {"type": "boolean"},
+                            },
+                            "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
+                            "additionalProperties": False,
+                        },
+                    }
+                },
+                "required": ["configs"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "micro_sweep_mmac",
+            "description": "Fast deterministic hardware micro-sweep on HCU4 for a single target shape ('M1024' or 'M2048'). Pre-filters infeasible configs via resource_estimator, compiles up to 8 configs, checks v_mmac presence & 1-seed correctness, and runs fast paired timing vs parent_mmac, returning a ranked table WITHOUT consuming formal candidate budget (max 4 sweeps per session).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "shape_id": {"type": "string", "enum": ["M1024", "M2048"]},
+                    "configs": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string"},
+                                "tile_m": {"type": "integer"},
+                                "tile_n": {"type": "integer"},
+                                "tile_k": {"type": "integer"},
+                                "threads": {"type": "integer"},
+                                "num_stages": {"type": "integer"},
+                                "swizzle": {"type": "boolean"},
+                            },
+                            "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["shape_id", "configs"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "compose_and_verify_dispatch",
+            "description": "Auto-compose a clean, non-hardcoded unified build(m, k, n) dispatching between the best measured mid_cfg (blocks_128 < cu_threshold_blocks_128) and large_cfg (blocks_128 >= cu_threshold_blocks_128), with K%tile_k!=0 tail guards and _GFX936_FP16_MMAC. Runs full 8-check correctness + v_mmac audit and registers a formal candidate ready for 3-window run_paired_benchmark.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "parent_evidence_ids": {"type": "array", "items": {"type": "string"}},
+                    "reversal_explanation": {"type": "string"},
+                    "bottleneck_hypothesis": {"type": "string"},
+                    "expected_metric_change": {"type": "string"},
+                    "falsification": {"type": "string"},
+                    "mid_cfg": {
+                        "type": "object",
+                        "properties": {
+                            "tile_m": {"type": "integer"},
+                            "tile_n": {"type": "integer"},
+                            "tile_k": {"type": "integer"},
+                            "threads": {"type": "integer"},
+                            "num_stages": {"type": "integer"},
+                            "swizzle": {"type": "boolean"},
+                        },
+                        "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
+                        "additionalProperties": False,
+                    },
+                    "large_cfg": {
+                        "type": "object",
+                        "properties": {
+                            "tile_m": {"type": "integer"},
+                            "tile_n": {"type": "integer"},
+                            "tile_k": {"type": "integer"},
+                            "threads": {"type": "integer"},
+                            "num_stages": {"type": "integer"},
+                            "swizzle": {"type": "boolean"},
+                        },
+                        "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
+                        "additionalProperties": False,
+                    },
+                    "cu_threshold_blocks_128": {"type": "integer"},
+                },
+                "required": [
+                    "parent_evidence_ids",
+                    "reversal_explanation",
+                    "bottleneck_hypothesis",
+                    "expected_metric_change",
+                    "falsification",
+                    "mid_cfg",
+                    "large_cfg",
+                ],
+                "additionalProperties": False,
+            },
         },
     },
     {
@@ -160,11 +279,13 @@ Monday HCU4 parent baselines:
 - 1024^3: MMAC64=44.86 us (faster than MMAC128=51.16 us), torch.mm=16.47 us.
 - 2048^3: MMAC128=183.82 us (faster than MMAC64=234.96 us), torch.mm=58.30 us.
 - MMAC128 2048^3 PMC: VGPR=136, LDS=16 KiB, scratch=0, L1 stall=14.52%, LDS bank conflict=8.57%, L2 hit=90.74%.
-Rules:
-1. Start by calling inspect_hardware_and_parent.
-2. In your proposal, explicitly explain why MMAC64 vs MMAC128 reverses between 1024^3 and 2048^3 (`reversal_explanation`), then make ONE clear single-factor optimization (e.g., K-dimension T.Pipelined(num_stages=2), LDS layout/swizzle/padding, or tile_k/output-tile tuning with CU-based dispatch).
-3. Check `hip_audit` returned by submit_mmac_candidate to verify `mmac_call_count > 0`, then run `run_paired_benchmark` and `profile_candidate`.
-4. You have a budget of 2 valid candidates. If Candidate 1 does not achieve 3-window confirmed promotion, you MUST test a second distinct optimization idea before calling finalize_decision."""
+Recommended Architecture-Guided Workflow:
+1. Call `inspect_hardware_and_parent`.
+2. Call `estimate_mmac_config` to screen candidate (tile_m, tile_n, tile_k, threads, num_stages, swizzle) configs BEFORE touching the GPU. Note: 128x128x32 with num_stages=2 doubles LDS from 16 KiB to 32 KiB (halving CU residency from 4 to 2 blocks/CU), whereas 128x128x16 with num_stages=2 keeps LDS at 16 KiB (4 blocks/CU), and 128x64x32 or 64x128x32 with swizzle fills all 80 CUs on 1024^3 (128 blocks).
+3. Call `micro_sweep_mmac(shape_id="M1024", configs=[...])` and `micro_sweep_mmac(shape_id="M2048", configs=[...])` to measure up to 8 feasible configs per shape directly on HCU4 without spending formal candidate budget.
+4. Pick the top measured winner for M1024 (`mid_cfg`) and top measured winner for M2048 (`large_cfg`), and call `compose_and_verify_dispatch` to auto-generate a clean, non-hardcoded unified kernel with K-tail guards and pass full 8-check correctness + v_mmac audit.
+5. Call `run_paired_benchmark` (3 independent paired windows vs parent & torch.mm) and `profile_candidate` (hipprof). If promotion_eligible=True (3-window confirmed gain on >=1 shape and zero regressions), call `finalize_decision(action="archive_candidate", selected_candidate_id=...)`.
+6. You have a budget of 2 valid formal candidates (and up to 4 micro-sweeps). Only call `retain_parent` if you exhausted all valid candidate budget with no promotion-eligible candidate."""
 
 
 def _save_json(path: Path, data: Any) -> None:
@@ -413,6 +534,98 @@ def _time_pair_worker(parent_path: Path, cand_path: Path, mode: str, csv_path: P
         w.writeheader()
         w.writerows(rows_csv)
     return {"mode": mode, "seed": seed, "csv": str(csv_path), "shapes": shapes_summary}
+
+
+def _sweep_worker(parent_path: Path, spec_path: Path) -> dict[str, Any]:
+    import torch
+
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    shape_id = str(spec["shape_id"])
+    m, k, n = int(spec["m"]), int(spec["k"]), int(spec["n"])
+    entries = list(spec.get("entries") or [])
+
+    parent_mod = _load_module_from_path(parent_path, "sweep_parent_mmac")
+    p_fn = parent_mod.build(m, k, n)
+
+    torch.manual_seed(2026)
+    a = torch.randn((m, k), device="cuda", dtype=torch.float16) * 0.1
+    b = torch.randn((k, n), device="cuda", dtype=torch.float16) * 0.1
+    ref = torch.mm(a.float(), b.float()).to(torch.float16)
+
+    def call_parent():
+        c = torch.empty((m, n), device="cuda", dtype=torch.float16)
+        p_fn(a, b, c)
+        return c
+
+    warmup, groups, iters = 3, 5, 10
+    results: list[dict[str, Any]] = []
+    for idx, entry in enumerate(entries):
+        label = str(entry.get("label") or f"cfg_{idx+1}")
+        cfg = entry["cfg"]
+        src_p = Path(entry["source_path"])
+        item: dict[str, Any] = {
+            "label": label,
+            "cfg": cfg,
+            "resource_estimate": entry.get("resource_estimate"),
+        }
+        try:
+            c_mod = _load_module_from_path(src_p, f"sweep_cand_{idx}")
+            c_fn = c_mod.build(m, k, n)
+            hip_src = c_fn.get_kernel_source() if hasattr(c_fn, "get_kernel_source") else ""
+            audit = audit_compiled_hip(hip_src, claimed_mechanism="mmac_shape_dispatch")
+            if audit.get("mmac_call_count", 0) == 0:
+                item.update({"status": "rejected_missing_mmac", "mmac_call_count": 0})
+                results.append(item)
+                continue
+
+            c_chk = torch.empty((m, n), device="cuda", dtype=torch.float16)
+            c_fn(a, b, c_chk)
+            torch.cuda.synchronize()
+            max_err = float((c_chk.float() - ref.float()).abs().max().item())
+            if not math.isfinite(max_err) or max_err > 0.1:
+                item.update({"status": "correctness_failed", "max_abs_err": max_err})
+                results.append(item)
+                continue
+
+            def call_cand():
+                c = torch.empty((m, n), device="cuda", dtype=torch.float16)
+                c_fn(a, b, c)
+                return c
+
+            for _ in range(warmup):
+                call_parent()
+                call_cand()
+            torch.cuda.synchronize()
+
+            p_samples: list[float] = []
+            c_samples: list[float] = []
+            for g in range(groups):
+                order = [("p", call_parent, p_samples), ("c", call_cand, c_samples)] if g % 2 == 0 else [("c", call_cand, c_samples), ("p", call_parent, p_samples)]
+                for _, fn, bucket in order:
+                    torch.cuda.synchronize()
+                    t0 = time.perf_counter_ns()
+                    for _ in range(iters):
+                        fn()
+                    torch.cuda.synchronize()
+                    t1 = time.perf_counter_ns()
+                    bucket.append((t1 - t0) / 1000.0 / iters)
+
+            p_med = float(statistics.median(p_samples))
+            c_med = float(statistics.median(c_samples))
+            item.update({
+                "status": "ok",
+                "max_abs_err": round(max_err, 6),
+                "mmac_call_count": int(audit.get("mmac_call_count", 0)),
+                "parent_median_us": round(p_med, 3),
+                "cand_median_us": round(c_med, 3),
+                "speedup_vs_parent": round(p_med / c_med, 4),
+            })
+        except Exception as exc:
+            item.update({"status": "failed", "error": str(exc)[:300]})
+        results.append(item)
+
+    results.sort(key=lambda r: (r.get("status") == "ok", float(r.get("speedup_vs_parent") or 0.0)), reverse=True)
+    return {"shape_id": shape_id, "m": m, "k": k, "n": n, "results": results}
 
 
 def _profile_worker(cand_path: Path, size: int) -> int:
@@ -666,6 +879,8 @@ def run_session(
     candidates: dict[str, dict[str, Any]] = {}
     seen_device_keys: dict[str, str] = {}
     aa_cache: dict[str, Any] | None = None
+    sweep_count = 0
+    sweep_records: list[dict[str, Any]] = []
     finished = False
     final_decision: dict[str, Any] | None = None
 
@@ -698,15 +913,89 @@ def run_session(
             raise RuntimeError(f"timing worker failed ({mode}, rc={p.returncode}): {(p.stderr or p.stdout)[-500:]}")
         return json.loads(res_json.read_text(encoding="utf-8"))
 
+    def _register_and_verify_candidate(cand_src: str, proposal_meta: dict[str, Any]) -> dict[str, Any]:
+        valid_count = len([c for c in candidates.values() if c.get("valid")])
+        if valid_count >= max_candidates:
+            return {"status": "rejected_budget", "error": f"Already reached max_valid_candidates={max_candidates}"}
+        ok, errs, _ = validate_mmac_proposal(parent_source, cand_src, proposal_meta, registered_evidence_ids)
+        cid = f"C{len(candidates) + 1}"
+        c_dir = out / "candidates" / cid
+        c_dir.mkdir(parents=True, exist_ok=True)
+        cand_file = c_dir / "candidate.py"
+        cand_file.write_text(cand_src, encoding="utf-8")
+        diff_txt = "".join(difflib.unified_diff(
+            parent_source.splitlines(True), cand_src.splitlines(True),
+            fromfile="a/parent_mmac.py", tofile=f"b/{cid}.py"
+        ))
+        (c_dir / "proposal.diff").write_text(diff_txt, encoding="utf-8")
+        _save_json(c_dir / "proposal.json", {k: v for k, v in proposal_meta.items() if k != "candidate_source"})
+        if not ok:
+            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "preflight", "errors": errs}
+            return {"candidate_id": cid, "status": "preflight_rejected", "errors": errs}
+
+        gate_json = c_dir / "correctness.json"
+        cmd = [sys.executable, str(script_path), "--worker-gate", str(cand_file), "--out-json", str(gate_json)]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=360, check=False)
+        if p.returncode != 0 or not gate_json.is_file():
+            err_tail = (p.stderr or p.stdout or "")[-2000:]
+            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "compile_or_correctness", "error": err_tail}
+            return {"candidate_id": cid, "status": "compile_or_correctness_failed", "error_tail": err_tail}
+
+        gate = json.loads(gate_json.read_text(encoding="utf-8"))
+        hip_blob = "\n".join(f"### {k}\n{v}" for k, v in sorted((gate.get("hip_sources") or {}).items()))
+        (c_dir / "compiled.hip").write_text(hip_blob, encoding="utf-8")
+        hip_audit = {
+            sid: audit_compiled_hip(hsrc, claimed_mechanism=proposal_meta.get("mechanism_family"))
+            for sid, hsrc in sorted((gate.get("hip_sources") or {}).items())
+        }
+        if hip_audit.get("M1024", {}).get("mmac_call_count", 0) == 0 or hip_audit.get("M2048", {}).get("mmac_call_count", 0) == 0:
+            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "missing_mmac", "hip_audit": hip_audit}
+            return {"candidate_id": cid, "status": "rejected_missing_mmac", "hip_audit": hip_audit}
+
+        fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
+        dup_of = seen_device_keys.get(fp["combined_device_key"])
+        if dup_of:
+            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
+            return {"candidate_id": cid, "status": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
+        seen_device_keys[fp["combined_device_key"]] = cid
+
+        candidates[cid] = {
+            "candidate_id": cid,
+            "valid": True,
+            "path": str(cand_file),
+            "mechanism_family": proposal_meta.get("mechanism_family"),
+            "parent_evidence_ids": proposal_meta.get("parent_evidence_ids"),
+            "reversal_explanation": proposal_meta.get("reversal_explanation"),
+            "bottleneck_hypothesis": proposal_meta.get("bottleneck_hypothesis"),
+            "expected_metric_change": proposal_meta.get("expected_metric_change"),
+            "falsification": proposal_meta.get("falsification"),
+            "composed_dispatch": proposal_meta.get("composed_dispatch"),
+            "correctness": {"passed": True, "checks_passed": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
+            "fingerprint": fp,
+            "hip_audit": hip_audit,
+            "paired_benchmark": None,
+            "profile": None,
+        }
+        return {
+            "candidate_id": cid,
+            "status": "correctness_passed",
+            "checks_passed": gate["checks_passed"],
+            "max_abs_err": gate["max_abs_err"],
+            "hip_audit": hip_audit,
+            "fingerprint": fp,
+            "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
+            "valid_candidates_budget": max_candidates,
+        }
+
     def _handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
-        nonlocal aa_cache, finished, final_decision
+        nonlocal aa_cache, finished, final_decision, sweep_count
         t0 = time.time()
         try:
             if name == "inspect_hardware_and_parent":
                 return {
                     "pci_bus_id": dev["pci_bus_id"],
                     "registered_evidence_ids": sorted(registered_evidence_ids),
-                    "budgets": {"max_valid_candidates": max_candidates, "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")])},
+                    "budgets": {"max_valid_candidates": max_candidates, "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")]), "max_micro_sweeps": 4, "used_micro_sweeps": sweep_count},
                     "hardware": hw_env["device"],
                     "monday_mmac_baselines": mmac_baselines,
                     "pmc_mmac128_2048": pmc_mmac_summary,
@@ -716,79 +1005,106 @@ def run_session(
                     "skill_guidance": skill_bundle["combined_text"],
                 }
 
-            if name == "submit_mmac_candidate":
-                valid_count = len([c for c in candidates.values() if c.get("valid")])
-                if valid_count >= max_candidates:
-                    return {"status": "rejected_budget", "error": f"Already reached max_valid_candidates={max_candidates}"}
-                cand_src = args.get("candidate_source", "")
-                ok, errs, _ = validate_mmac_proposal(parent_source, cand_src, args, registered_evidence_ids)
-                cid = f"C{len(candidates) + 1}"
-                c_dir = out / "candidates" / cid
-                c_dir.mkdir(parents=True, exist_ok=True)
-                cand_file = c_dir / "candidate.py"
-                cand_file.write_text(cand_src, encoding="utf-8")
-                diff_txt = "".join(difflib.unified_diff(
-                    parent_source.splitlines(True), cand_src.splitlines(True),
-                    fromfile="a/parent_mmac.py", tofile=f"b/{cid}.py"
-                ))
-                (c_dir / "proposal.diff").write_text(diff_txt, encoding="utf-8")
-                _save_json(c_dir / "proposal.json", {k: v for k, v in args.items() if k != "candidate_source"})
-                if not ok:
-                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "preflight", "errors": errs}
-                    return {"candidate_id": cid, "status": "preflight_rejected", "errors": errs}
+            if name == "estimate_mmac_config":
+                cfgs = args.get("configs") or []
+                if not isinstance(cfgs, list) or not cfgs:
+                    return {"status": "error", "error": "configs must be a non-empty list"}
+                rows = []
+                for idx, cfg in enumerate(cfgs[:12]):
+                    label = str(cfg.get("label") or f"cfg_{idx+1}")
+                    est_1024 = estimate_mmac_resources(
+                        m=1024, k=1024, n=1024,
+                        tile_m=int(cfg["tile_m"]), tile_n=int(cfg["tile_n"]), tile_k=int(cfg["tile_k"]),
+                        threads=int(cfg["threads"]), num_stages=int(cfg["num_stages"]),
+                    )
+                    est_2048 = estimate_mmac_resources(
+                        m=2048, k=2048, n=2048,
+                        tile_m=int(cfg["tile_m"]), tile_n=int(cfg["tile_n"]), tile_k=int(cfg["tile_k"]),
+                        threads=int(cfg["threads"]), num_stages=int(cfg["num_stages"]),
+                    )
+                    rows.append({
+                        "label": label,
+                        "cfg": cfg,
+                        "M1024": est_1024,
+                        "M2048": est_2048,
+                    })
+                return {"status": "ok", "estimates": rows}
 
-                gate_json = c_dir / "correctness.json"
-                cmd = [sys.executable, str(script_path), "--worker-gate", str(cand_file), "--out-json", str(gate_json)]
-                p = subprocess.run(cmd, capture_output=True, text=True, timeout=360, check=False)
-                if p.returncode != 0 or not gate_json.is_file():
-                    err_tail = (p.stderr or p.stdout or "")[-2000:]
-                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "compile_or_correctness", "error": err_tail}
-                    return {"candidate_id": cid, "status": "compile_or_correctness_failed", "error_tail": err_tail}
+            if name == "micro_sweep_mmac":
+                if sweep_count >= 4:
+                    return {"status": "rejected_budget", "error": "Already reached max_micro_sweeps=4"}
+                shape_id = str(args.get("shape_id") or "")
+                shape_map = {sid: (m, k, n) for sid, m, k, n in TARGET_SHAPES}
+                if shape_id not in shape_map:
+                    return {"status": "error", "error": f"shape_id must be one of {sorted(shape_map)}"}
+                m, k, n = shape_map[shape_id]
+                cfgs = list(args.get("configs") or [])[:8]
+                if not cfgs:
+                    return {"status": "error", "error": "configs must be a non-empty list (<=8)"}
 
-                gate = json.loads(gate_json.read_text(encoding="utf-8"))
-                hip_blob = "\n".join(f"### {k}\n{v}" for k, v in sorted((gate.get("hip_sources") or {}).items()))
-                (c_dir / "compiled.hip").write_text(hip_blob, encoding="utf-8")
-                hip_audit = {
-                    sid: audit_compiled_hip(hsrc, claimed_mechanism=args.get("mechanism_family"))
-                    for sid, hsrc in sorted((gate.get("hip_sources") or {}).items())
-                }
-                if hip_audit.get("M1024", {}).get("mmac_call_count", 0) == 0 or hip_audit.get("M2048", {}).get("mmac_call_count", 0) == 0:
-                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "missing_mmac", "hip_audit": hip_audit}
-                    return {"candidate_id": cid, "status": "rejected_missing_mmac", "hip_audit": hip_audit}
+                sweep_count += 1
+                s_dir = out / "sweeps" / f"S{sweep_count}_{shape_id}"
+                s_dir.mkdir(parents=True, exist_ok=True)
+                entries = []
+                filtered_out = []
+                for idx, cfg in enumerate(cfgs):
+                    label = str(cfg.get("label") or f"{cfg['tile_m']}x{cfg['tile_n']}x{cfg['tile_k']}_t{cfg['threads']}_st{cfg['num_stages']}_sw{int(bool(cfg['swizzle']))}")
+                    est = estimate_mmac_resources(
+                        m=m, k=k, n=n,
+                        tile_m=int(cfg["tile_m"]), tile_n=int(cfg["tile_n"]), tile_k=int(cfg["tile_k"]),
+                        threads=int(cfg["threads"]), num_stages=int(cfg["num_stages"]),
+                    )
+                    if not est["feasible"]:
+                        filtered_out.append({"label": label, "cfg": cfg, "status": "filtered_infeasible", "warnings": est["warnings"]})
+                        continue
+                    src = compose_mmac_source(mid_cfg=cfg, large_cfg=cfg)
+                    src_p = s_dir / f"cfg_{idx+1}.py"
+                    src_p.write_text(src, encoding="utf-8")
+                    entries.append({"label": label, "cfg": cfg, "source_path": str(src_p), "resource_estimate": est})
 
-                fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
-                dup_of = seen_device_keys.get(fp["combined_device_key"])
-                if dup_of:
-                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
-                    return {"candidate_id": cid, "status": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
-                seen_device_keys[fp["combined_device_key"]] = cid
+                if not entries:
+                    return {"status": "all_filtered_infeasible", "shape_id": shape_id, "filtered_out": filtered_out}
 
-                candidates[cid] = {
-                    "candidate_id": cid,
-                    "valid": True,
-                    "path": str(cand_file),
-                    "mechanism_family": args.get("mechanism_family"),
+                spec_p = s_dir / "sweep_spec.json"
+                out_p = s_dir / "sweep_results.json"
+                _save_json(spec_p, {"shape_id": shape_id, "m": m, "k": k, "n": n, "entries": entries})
+                cmd = [
+                    sys.executable, str(script_path),
+                    "--worker-sweep",
+                    "--parent-path", str(parent_path),
+                    "--sweep-spec", str(spec_p),
+                    "--out-json", str(out_p),
+                ]
+                p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=False)
+                if p.returncode != 0 or not out_p.is_file():
+                    return {"status": "sweep_worker_failed", "error_tail": (p.stderr or p.stdout or "")[-1500:]}
+                res = json.loads(out_p.read_text(encoding="utf-8"))
+                res["filtered_out"] = filtered_out
+                res["sweep_id"] = f"S{sweep_count}_{shape_id}"
+                sweep_records.append(res)
+                return res
+
+            if name == "compose_and_verify_dispatch":
+                mid_cfg = args.get("mid_cfg")
+                large_cfg = args.get("large_cfg")
+                cu_thr = int(args.get("cu_threshold_blocks_128") or 80)
+                try:
+                    cand_src = compose_mmac_source(mid_cfg=mid_cfg, large_cfg=large_cfg, cu_threshold_blocks_128=cu_thr)
+                except Exception as exc:
+                    return {"status": "compose_rejected", "error": str(exc)}
+                proposal_meta = {
                     "parent_evidence_ids": args.get("parent_evidence_ids"),
                     "reversal_explanation": args.get("reversal_explanation"),
                     "bottleneck_hypothesis": args.get("bottleneck_hypothesis"),
                     "expected_metric_change": args.get("expected_metric_change"),
                     "falsification": args.get("falsification"),
-                    "correctness": {"passed": True, "checks_passed": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
-                    "fingerprint": fp,
-                    "hip_audit": hip_audit,
-                    "paired_benchmark": None,
-                    "profile": None,
+                    "mechanism_family": "mmac_shape_dispatch",
+                    "composed_dispatch": {"mid_cfg": mid_cfg, "large_cfg": large_cfg, "cu_threshold_blocks_128": cu_thr},
                 }
-                return {
-                    "candidate_id": cid,
-                    "status": "correctness_passed",
-                    "checks_passed": gate["checks_passed"],
-                    "max_abs_err": gate["max_abs_err"],
-                    "hip_audit": hip_audit,
-                    "fingerprint": fp,
-                    "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
-                    "valid_candidates_budget": max_candidates,
-                }
+                return _register_and_verify_candidate(cand_src, proposal_meta)
+
+            if name == "submit_mmac_candidate":
+                return _register_and_verify_candidate(args.get("candidate_source", ""), dict(args))
 
             if name == "run_paired_benchmark":
                 cid = args.get("candidate_id", "")
@@ -925,6 +1241,7 @@ def run_session(
         "skill_bundle_sha256": skill_bundle["bundle_sha256"],
         "skill_files": skill_bundle["files"],
         "max_valid_candidates": max_candidates,
+        "sweeps": sweep_records,
         "candidates": candidates,
         "aa_calibration": aa_cache,
         "final_decision": final_decision,
@@ -953,6 +1270,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-check", action="store_true")
     parser.add_argument("--worker-gate", type=Path, default=None)
     parser.add_argument("--worker-time", action="store_true")
+    parser.add_argument("--worker-sweep", action="store_true")
+    parser.add_argument("--sweep-spec", type=Path, default=None)
     parser.add_argument("--worker-profile", type=Path, default=None)
     parser.add_argument("--profile-size", type=int, default=2048)
     parser.add_argument("--parent-path", type=Path, default=None)
@@ -973,6 +1292,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     if args.worker_time:
         res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed)
+        _save_json(args.out_json, res)
+        return 0
+    if args.worker_sweep:
+        res = _sweep_worker(args.parent_path, args.sweep_spec)
         _save_json(args.out_json, res)
         return 0
     if args.worker_profile is not None:
