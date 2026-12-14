@@ -1,0 +1,961 @@
+"""Week 5 ReduceSum structural optimization Tool-Calling Harness (v5).
+
+Supports parameterized --skill-dir so Tuesday (new Skill) and Friday (old Skill)
+run with identical model, tools, parent source, visible hardware evidence, and budget.
+"""
+import argparse
+import csv
+import difflib
+import hashlib
+import importlib.util
+import json
+import math
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+import traceback
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Mapping
+from urllib.parse import urlsplit, urlunsplit
+
+HARNESS_DIR = Path(__file__).resolve().parent
+if str(HARNESS_DIR) not in sys.path:
+    sys.path.insert(0, str(HARNESS_DIR))
+
+from structural_validator import compute_compiled_fingerprint, validate_week5_proposal
+
+TARGET_SHAPES = [
+    ("R05", 1, 4097),
+    ("R06", 128, 4097),
+    ("R07", 4, 16384),
+]
+
+GATE_SHAPES = [
+    ("R01", 1, 33),
+    ("R02", 16, 1003),
+    ("R03", 64, 1024),
+    ("R04", 256, 256),
+    ("R05", 1, 4097),
+    ("R06", 128, 4097),
+    ("R07", 4, 16384),
+    ("R08", 32, 8192),
+]
+
+TOOL_SCHEMAS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "inspect_hardware_and_parent",
+            "description": "Read Monday BW1000 hardware snapshot, parent ReduceSum source, R05/R06/R07 wall+PyTorch+hipprof+PMC baselines, loaded Skill text, budgets, and registered evidence_ids.",
+            "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "submit_structural_candidate",
+            "description": "Submit a complete Python module defining build(m, n, *, block=256, threads=128) with a structural optimization (data movement, reduction hierarchy, or parallel mapping). Pre-validates evidence IDs, rejects thread/block-only changes, checks variable shadowing/same-slot writes/tail guards, compiles on HCU, runs 20 correctness checks, and checks compiled HIP fingerprint deduplication.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "parent_evidence_ids": {"type": "array", "items": {"type": "string"}},
+                    "bottleneck_hypothesis": {"type": "string"},
+                    "expected_metric_change": {"type": "string"},
+                    "falsification": {"type": "string"},
+                    "mechanism_family": {
+                        "type": "string",
+                        "enum": ["multi_block_split", "register_wave_shuffle", "vectorized_load_aligned", "hybrid_structural"],
+                    },
+                    "candidate_source": {"type": "string"},
+                },
+                "required": [
+                    "parent_evidence_ids",
+                    "bottleneck_hypothesis",
+                    "expected_metric_change",
+                    "falsification",
+                    "mechanism_family",
+                    "candidate_source",
+                ],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_paired_benchmark",
+            "description": "Run same-card A/A calibration and 3 independent paired processes (screen, confirm-1, confirm-2) measuring full-call wall (with normal output allocation) against both parent and PyTorch on R05, R06, and R07.",
+            "parameters": {
+                "type": "object",
+                "properties": {"candidate_id": {"type": "string"}},
+                "required": ["candidate_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "profile_candidate",
+            "description": "Run independent hipprof --hip-trace --stats and --pmc on R07 (4x16384) for a valid candidate_id to compare kernel time, launch count, VGPR/LDS/spill, and L1/L2 counters against full-call wall.",
+            "parameters": {
+                "type": "object",
+                "properties": {"candidate_id": {"type": "string"}},
+                "required": ["candidate_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "finalize_decision",
+            "description": "Finish the session by either archiving a 3-window confirmed gain candidate (zero regressions) or retaining the parent with an evidence-backed stop_reason.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["archive_candidate", "retain_parent"]},
+                    "selected_candidate_id": {"type": "string"},
+                    "stop_reason": {"type": "string"},
+                },
+                "required": ["action", "stop_reason"],
+                "additionalProperties": False,
+            },
+        },
+    },
+]
+
+SYSTEM_PROMPT = """You are an autonomous BW1000 (gfx936, 80 CU, wave64, 64 KiB LDS/block) GPU operator optimization agent.
+Task: Perform structural optimization of FP32 ReduceSum (row-wise sum, Y[m,1] = sum_j X[m,j]) targeting R07 (4x16384), while checking side effects on R05 (1x4097) and R06 (128x4097).
+Rules:
+1. First call inspect_hardware_and_parent to read the frozen hardware snapshot, parent source, Monday baselines, PMC trace, and loaded operator Skill.
+2. You MUST submit at least one structural optimization changing data movement, reduction hierarchy, or parallel mapping (e.g., multi-block split-K for long rows with single-kernel fallback for short rows; register accumulation + wave64 shuffle; or aligned vectorized load with scalar tail guard). Changing only threads/block defaults is rejected.
+3. Keep the exact module contract: def build(m, n, *, block=256, threads=128) returning a callable fn(X, Y) where X is float32 (m,n) and Y is float32 (m,1) on CUDA/HCU. Do NOT use `from __future__ import annotations` (TileLang eager builder rejects postponed annotations). Do NOT hardcode test dimensions (4097, 16384, etc.) or call torch.sum.
+4. For multi-stage kernels, allocate any temporary partial buffer inside the returned fn(X, Y) so full-call wall honestly includes allocation + all kernel launches.
+5. After a valid candidate passes correctness, call run_paired_benchmark (3 independent windows vs parent and PyTorch) and profile_candidate (R07 hipprof + PMC). If kernel time drops while full-call wall stays flat, explain the launch/allocation overhead explicitly in your final decision.
+6. End by calling finalize_decision. You have a budget of at most 2 valid structural candidates."""
+
+
+def _save_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _load_module_from_path(path: Path, mod_name: str):
+    spec = importlib.util.spec_from_file_location(mod_name, str(path))
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load module from {path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _nearest_rank_p90(values: list[float]) -> float:
+    ordered = sorted(values)
+    idx = max(0, math.ceil(0.9 * len(ordered)) - 1)
+    return float(ordered[idx])
+
+
+def _classify_window(speedup: float, min_gain: float, rel_iqr: float, max_iqr: float = 0.10) -> str:
+    if rel_iqr > max_iqr:
+        return "unstable"
+    if speedup >= 1.0 + min_gain:
+        return "gain"
+    if speedup <= 1.0 / (1.0 + min_gain):
+        return "regression"
+    return "tie"
+
+
+def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
+    import torch
+
+    mod = _load_module_from_path(candidate_path, f"cand_{candidate_path.stem}_{int(time.time()*1000)}")
+    checks: list[dict[str, Any]] = []
+    hip_sources: dict[str, str] = {}
+    atol, rtol = 1e-3, 1e-5
+
+    def _check_one(name: str, x: "torch.Tensor", fn) -> None:
+        x_orig = x.clone()
+        y = torch.empty((x.shape[0], 1), device=x.device, dtype=torch.float32)
+        fn(x, y)
+        torch.cuda.synchronize()
+        ref = torch.sum(x_orig, dim=-1, keepdim=True)
+        if tuple(y.shape) != tuple(ref.shape) or y.dtype != torch.float32 or not y.is_contiguous():
+            raise AssertionError(f"{name}: invalid output shape/dtype/contiguity")
+        if not torch.isfinite(y).all():
+            raise AssertionError(f"{name}: non-finite output")
+        if not torch.equal(x, x_orig):
+            raise AssertionError(f"{name}: input tensor mutated")
+        if y.data_ptr() == x.data_ptr():
+            raise AssertionError(f"{name}: output aliases input")
+        err = (y - ref).abs()
+        tol = atol + rtol * ref.abs()
+        max_abs = float(err.max().item())
+        if bool((err > tol).any().item()):
+            raise AssertionError(f"{name}: max_abs_err={max_abs:.6g} exceeds atol={atol}, rtol={rtol}")
+        checks.append({"case": name, "passed": True, "max_abs_err": max_abs})
+
+    built: dict[tuple[int, int], Any] = {}
+    for shape_id, m, n in GATE_SHAPES:
+        fn = mod.build(m, n)
+        built[(m, n)] = fn
+        if shape_id in ("R05", "R06", "R07"):
+            if hasattr(fn, "get_kernel_source"):
+                try:
+                    hip_sources[shape_id] = str(fn.get_kernel_source() or "")
+                except Exception:
+                    hip_sources[shape_id] = ""
+            else:
+                hip_sources[shape_id] = f"wrapper:{type(fn).__name__}"
+        for seed in (2026, 2027):
+            torch.manual_seed(seed)
+            x = torch.randn((m, n), device="cuda", dtype=torch.float32)
+            _check_one(f"{shape_id}_rand_s{seed}", x, fn)
+
+    # Tail impulse on R06 (128x4097)
+    x_tail = torch.zeros((128, 4097), device="cuda", dtype=torch.float32)
+    x_tail[:, -1] = 7.5
+    _check_one("R06_tail_impulse", x_tail, built[(128, 4097)])
+
+    # Cancellation on R07 (4x16384)
+    x_cancel = torch.zeros((4, 16384), device="cuda", dtype=torch.float32)
+    x_cancel[:, 0::2] = 100.0
+    x_cancel[:, 1::2] = -100.0
+    x_cancel[:, -1] += 3.25
+    _check_one("R07_cancellation", x_cancel, built[(4, 16384)])
+
+    # All-zero on R05 (1x4097)
+    _check_one("R05_all_zero", torch.zeros((1, 4097), device="cuda", dtype=torch.float32), built[(1, 4097)])
+
+    # Lifecycle check on R06: mutate input and verify fresh output & old output intact
+    fn_r06 = built[(128, 4097)]
+    x_life = torch.ones((128, 4097), device="cuda", dtype=torch.float32)
+    y1 = torch.empty((128, 1), device="cuda", dtype=torch.float32)
+    fn_r06(x_life, y1)
+    y1_snap = y1.clone()
+    x_life.fill_(2.0)
+    y2 = torch.empty((128, 1), device="cuda", dtype=torch.float32)
+    fn_r06(x_life, y2)
+    torch.cuda.synchronize()
+    if not torch.equal(y1, y1_snap):
+        raise AssertionError("lifecycle: old output overwritten")
+    if float((y2 - 8194.0).abs().max().item()) > 1e-2:
+        raise AssertionError("lifecycle: updated input not reflected")
+    checks.append({"case": "R06_lifecycle", "passed": True, "max_abs_err": float((y2 - 8194.0).abs().max().item())})
+
+    return {
+        "passed": True,
+        "checks_passed": len(checks),
+        "checks_total": len(checks),
+        "max_abs_err": max(c["max_abs_err"] for c in checks),
+        "checks": checks,
+        "hip_sources": hip_sources,
+    }
+
+
+def _time_pair_worker(parent_path: Path, cand_path: Path, mode: str, csv_path: Path, seed: int) -> dict[str, Any]:
+    """Run one independent paired timing window in the current process."""
+    import torch
+
+    p_mod = _load_module_from_path(parent_path, "parent_mod")
+    c_mod = _load_module_from_path(cand_path, "cand_mod")
+
+    rows_csv: list[dict[str, Any]] = []
+    shapes_summary: dict[str, Any] = {}
+    warmup, groups, iters = 20, 5, 50
+
+    for shape_id, m, n in TARGET_SHAPES:
+        torch.manual_seed(seed)
+        x = torch.randn((m, n), device="cuda", dtype=torch.float32)
+        p_fn = p_mod.build(m, n)
+        c_fn = c_mod.build(m, n) if mode != "aa" else p_fn
+
+        def call_parent():
+            y = torch.empty((m, 1), device="cuda", dtype=torch.float32)
+            p_fn(x, y)
+            return y
+
+        def call_cand():
+            y = torch.empty((m, 1), device="cuda", dtype=torch.float32)
+            c_fn(x, y)
+            return y
+
+        def call_torch():
+            return torch.sum(x, dim=-1, keepdim=True)
+
+        ref_fn = call_parent if mode in ("aa", "vs_parent") else call_torch
+        ref_label = "parent" if mode in ("aa", "vs_parent") else "pytorch"
+
+        for _ in range(warmup):
+            ref_fn()
+            call_cand()
+        torch.cuda.synchronize()
+
+        ref_samples: list[float] = []
+        cand_samples: list[float] = []
+        for g in range(groups):
+            order = [("ref", ref_fn, ref_samples), ("cand", call_cand, cand_samples)] if g % 2 == 0 else [("cand", call_cand, cand_samples), ("ref", ref_fn, ref_samples)]
+            for role, fn, bucket in order:
+                torch.cuda.synchronize()
+                t0 = time.perf_counter_ns()
+                for _ in range(iters):
+                    fn()
+                torch.cuda.synchronize()
+                t1 = time.perf_counter_ns()
+                us = (t1 - t0) / 1000.0 / iters
+                bucket.append(us)
+                rows_csv.append({
+                    "mode": mode,
+                    "shape_id": shape_id,
+                    "m": m,
+                    "n": n,
+                    "group": g,
+                    "role": role,
+                    "label": ref_label if role == "ref" else "candidate",
+                    "mean_us": round(us, 6),
+                })
+
+        r_med = float(statistics.median(ref_samples))
+        c_med = float(statistics.median(cand_samples))
+        r_q = statistics.quantiles(ref_samples, n=4, method="inclusive")
+        c_q = statistics.quantiles(cand_samples, n=4, method="inclusive")
+        r_iqr = (r_q[2] - r_q[0]) / r_med
+        c_iqr = (c_q[2] - c_q[0]) / c_med
+        shapes_summary[shape_id] = {
+            "ref_label": ref_label,
+            "ref_median_us": r_med,
+            "ref_p90_us": _nearest_rank_p90(ref_samples),
+            "ref_rel_iqr": r_iqr,
+            "cand_median_us": c_med,
+            "cand_p90_us": _nearest_rank_p90(cand_samples),
+            "cand_rel_iqr": c_iqr,
+            "speedup": r_med / c_med,
+        }
+
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with csv_path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["mode", "shape_id", "m", "n", "group", "role", "label", "mean_us"])
+        w.writeheader()
+        w.writerows(rows_csv)
+    return {"mode": mode, "seed": seed, "csv": str(csv_path), "shapes": shapes_summary}
+
+
+def _profile_r07_worker(cand_path: Path) -> int:
+    import torch
+
+    mod = _load_module_from_path(cand_path, "prof_cand")
+    torch.manual_seed(2026)
+    x = torch.randn((4, 16384), device="cuda", dtype=torch.float32)
+    fn = mod.build(4, 16384)
+    for _ in range(5):
+        y = torch.empty((4, 1), device="cuda", dtype=torch.float32)
+        fn(x, y)
+    torch.cuda.synchronize()
+    for _ in range(20):
+        y = torch.empty((4, 1), device="cuda", dtype=torch.float32)
+        fn(x, y)
+    torch.cuda.synchronize()
+    return 0
+
+
+def _parse_pmc_trace(path: Path) -> list[dict[str, str]]:
+    if not path.is_file():
+        return []
+    blocks = path.read_text(encoding="utf-8", errors="ignore").split("kernel-name:")
+    parsed: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for b in blocks[1:]:
+        first = b.splitlines()[0].strip().strip('"')
+        if "distribution" in first or "Philox" in first:
+            continue
+        fields = {"kernel_name": first}
+        for line in b.splitlines()[1:]:
+            m = re.match(r"^\s*([A-Za-z0-9 _-]+?)\s{2,}(.+?)\s*$", line)
+            if m:
+                fields[m.group(1).strip()] = m.group(2).strip()
+        if first not in seen:
+            seen.add(first)
+            parsed.append(fields)
+    return parsed
+
+
+def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path, cid: str) -> dict[str, Any]:
+    prof_dir = out_dir / "profiles" / cid
+    prof_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1) hip-trace --stats
+    cmd_stats = [
+        "/opt/dtk/bin/hipprof", "--hip-trace", "--stats",
+        "-d", str(prof_dir / "stats"),
+        "-o", str(prof_dir / "stats" / "trace"),
+        sys.executable, str(script_path), "--worker-profile", str(cand_path),
+    ]
+    r_stats = subprocess.run(cmd_stats, capture_output=True, text=True, timeout=180, check=False)
+    (prof_dir / "hipprof_stats.log").write_text(
+        f"RC={r_stats.returncode}\nSTDOUT:\n{r_stats.stdout}\nSTDERR:\n{r_stats.stderr}\n", encoding="utf-8"
+    )
+    kernel_us = None
+    total_launches = 0
+    kernel_breakdown: list[dict[str, Any]] = []
+    for csv_p in sorted((prof_dir / "stats").rglob("*.csv")):
+        try:
+            with csv_p.open("r", encoding="utf-8", errors="ignore") as f:
+                rows = list(csv.DictReader(f))
+        except Exception:
+            continue
+        if not rows:
+            continue
+        cols = set(rows[0].keys())
+        if "Name" in cols and ("AverageNs" in cols or "AvgNs" in cols):
+            avg_k = "AverageNs" if "AverageNs" in cols else "AvgNs"
+            calls_k = "Calls" if "Calls" in cols else None
+            for row in rows:
+                kname = row.get("Name", "")
+                if "distribution" in kname or "Philox" in kname:
+                    continue
+                try:
+                    avg_us = float(row[avg_k]) / 1000.0
+                    calls = int(float(row[calls_k])) if calls_k and row.get(calls_k) else 0
+                    kernel_breakdown.append({"kernel_name": kname, "avg_us": avg_us, "calls": calls})
+                except Exception:
+                    pass
+            if kernel_breakdown:
+                kernel_us = sum(k["avg_us"] for k in kernel_breakdown)
+                total_launches = sum(k["calls"] for k in kernel_breakdown)
+                break
+
+    # 2) --pmc
+    cmd_pmc = [
+        "/opt/dtk/bin/hipprof", "--pmc",
+        "-d", str(prof_dir / "pmc"),
+        "-o", str(prof_dir / "pmc" / "trace"),
+        sys.executable, str(script_path), "--worker-profile", str(cand_path),
+    ]
+    r_pmc = subprocess.run(cmd_pmc, capture_output=True, text=True, timeout=180, check=False)
+    (prof_dir / "hipprof_pmc.log").write_text(
+        f"RC={r_pmc.returncode}\nSTDOUT:\n{r_pmc.stdout}\nSTDERR:\n{r_pmc.stderr}\n", encoding="utf-8"
+    )
+    pmc_kernels = _parse_pmc_trace(prof_dir / "pmc" / "trace.txt")
+
+    return {
+        "candidate_id": cid,
+        "shape_id": "R07",
+        "sum_kernel_avg_us": kernel_us,
+        "total_profiled_launches": total_launches,
+        "kernel_breakdown": kernel_breakdown,
+        "pmc_kernels": pmc_kernels,
+        "dynamic_unknown": {
+            "measured_dram_bytes": None,
+            "measured_occupancy": None,
+            "physical_register_liveness": None,
+        },
+        "raw_dir": str(prof_dir),
+    }
+
+
+def _call_model(
+    *,
+    model_cfg: dict[str, Any],
+    messages: list[dict[str, Any]],
+    ledger: dict[str, Any],
+    step: int,
+) -> dict[str, Any]:
+    base_url = model_cfg["base_url"].rstrip("/")
+    url = base_url + "/chat/completions"
+    cur_max_tokens = int(model_cfg.get("max_tokens", 8192))
+    enable_thinking = bool(model_cfg.get("enable_thinking", True))
+    base_thinking = int(model_cfg.get("thinking_token_budget", 2048))
+    timeout = int(model_cfg.get("timeout_seconds", 600))
+
+    # Optional shared admission check
+    def _check_admission():
+        try:
+            from agent import generation
+            from agent.generation_verified import occupancy
+            from optimization.jobs import device_slot
+            parsed = urlsplit(base_url)
+            endpoint = urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
+            key = hashlib.sha256(endpoint.encode("utf-8")).hexdigest()
+            lock_dir = generation.RUNS / ".admission"
+            lock_dir.mkdir(parents=True, exist_ok=True)
+            with device_slot(lock_dir / f"{key}.lock", wait_seconds=30):
+                return occupancy(endpoint)
+        except Exception:
+            return {"waiting": 0}
+
+    for attempt in range(1, 5):
+        occ = _check_admission()
+        if int(occ.get("waiting", 0) or 0) > 0:
+            ledger["anomalies"].append({"step": step, "type": "admission_wait", "waiting": occ.get("waiting")})
+            time.sleep(min(10, 2 * attempt))
+            continue
+
+        req_body: dict[str, Any] = {
+            "model": model_cfg["name"],
+            "messages": messages,
+            "max_tokens": cur_max_tokens,
+            "temperature": float(model_cfg.get("temperature", 0.3)),
+            "stream": False,
+            "chat_template_kwargs": {"enable_thinking": enable_thinking},
+            "tools": TOOL_SCHEMAS,
+            "tool_choice": "auto",
+        }
+        if enable_thinking:
+            t_budget = min(max(base_thinking, cur_max_tokens // 4), cur_max_tokens - 2048)
+            if t_budget > 0:
+                req_body["thinking_token_budget"] = t_budget
+
+        headers = {"Content-Type": "application/json"}
+        if os.environ.get("HLK_MODEL_API_KEY"):
+            headers["Authorization"] = "Bearer " + os.environ["HLK_MODEL_API_KEY"]
+
+        t0 = time.time()
+        try:
+            req = urllib.request.Request(url, data=json.dumps(req_body, ensure_ascii=False).encode("utf-8"), headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = json.loads(resp.read(4 * 1024 * 1024))
+        except Exception as exc:
+            ledger["anomalies"].append({"step": step, "attempt": attempt, "type": "transport_error", "error": str(exc)})
+            if attempt < 4:
+                time.sleep(min(8, 2 * attempt))
+                continue
+            raise
+        elapsed = time.time() - t0
+        choice = (raw.get("choices") or [{}])[0]
+        finish = str(choice.get("finish_reason") or "unknown")
+        usage = raw.get("usage") or {}
+        ledger["model_calls"].append({
+            "step": step,
+            "attempt": attempt,
+            "max_tokens": cur_max_tokens,
+            "finish_reason": finish,
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+            "total_tokens": usage.get("total_tokens"),
+            "elapsed_sec": round(elapsed, 3),
+            "response_id": raw.get("id"),
+        })
+        if finish == "length" and cur_max_tokens < 32768 and attempt < 4:
+            ledger["anomalies"].append({"step": step, "attempt": attempt, "type": "length_truncation", "old_max": cur_max_tokens})
+            cur_max_tokens = min(32768, cur_max_tokens * 2)
+            continue
+        return choice.get("message") or {}
+    raise RuntimeError("Exhausted model retries")
+
+
+def _load_skill_bundle(skill_dir: Path) -> dict[str, Any]:
+    skill_md = skill_dir / "SKILL.md"
+    reduce_md = skill_dir / "references" / "reduce-sum.md"
+    files = {}
+    hasher = hashlib.sha256()
+    for p in (skill_md, reduce_md):
+        if p.is_file():
+            rel = p.relative_to(skill_dir).as_posix()
+            h = _sha256_file(p)
+            files[rel] = {"sha256": h, "text": p.read_text(encoding="utf-8")}
+            hasher.update(f"{rel}:{h}\n".encode("utf-8"))
+    return {
+        "skill_dir": str(skill_dir),
+        "files": {k: v["sha256"] for k, v in files.items()},
+        "bundle_sha256": hasher.hexdigest(),
+        "combined_text": "\n\n---\n\n".join(v["text"] for v in files.values()),
+    }
+
+
+def run_session(
+    *,
+    out_dir: Path,
+    skill_dir: Path,
+    hardware_dir: Path,
+    repo_root: Path,
+    max_candidates: int = 2,
+    max_turns: int = 20,
+    self_check: bool = False,
+) -> dict[str, Any]:
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from runner.device import verify_assigned_device
+
+    out = out_dir.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    dev = verify_assigned_device()
+    parent_path = repo_root / "kernels/hcu/reduce_sum_fp32.py"
+    parent_source = parent_path.read_text(encoding="utf-8")
+    script_path = Path(__file__).resolve()
+
+    skill_bundle = _load_skill_bundle(skill_dir)
+    _save_json(out / "skill_manifest.json", {
+        "skill_dir": skill_bundle["skill_dir"],
+        "files": skill_bundle["files"],
+        "bundle_sha256": skill_bundle["bundle_sha256"],
+    })
+
+    hw_env = json.loads((hardware_dir / "environment.json").read_text(encoding="utf-8"))
+    hw_snap = json.loads((hardware_dir / "hardware_snapshot.json").read_text(encoding="utf-8"))
+    mon_base = json.loads((hardware_dir / "parent_baselines_monday.json").read_text(encoding="utf-8"))
+    pmc_r07_path = hardware_dir / "raw_records" / "hipprof_reduce_R07_pmc_trace.txt"
+    pmc_r07_summary = _parse_pmc_trace(pmc_r07_path)
+
+    reduce_baselines = [r for r in mon_base["records"] if r["task_key"] == "op02_f32_weekly_v2"]
+    registered_evidence_ids = {
+        "monday_environment",
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "pmc_reduce_R07",
+        "parent_source_reduce_sum_fp32",
+    }
+
+    if self_check:
+        gate = _run_correctness_gate(parent_path)
+        aa = _time_pair_worker(parent_path, parent_path, "aa", out / "self_check_aa.csv", 2026)
+        res = {
+            "mode": "self_check",
+            "pci_bus_id": dev["pci_bus_id"],
+            "skill_bundle_sha256": skill_bundle["bundle_sha256"],
+            "parent_correctness": {"passed": gate["passed"], "checks": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
+            "aa_shapes": aa["shapes"],
+        }
+        _save_json(out / "self_check.json", res)
+        return res
+
+    model_cfg = {
+        "name": os.environ.get("HLK_MODEL_NAME", "Qwen3.8-Flash-Next"),
+        "base_url": os.environ.get("HLK_MODEL_BASE_URL", "http://62.234.219.72:8003/v1"),
+        "max_tokens": 8192,
+        "temperature": 0.3,
+        "enable_thinking": True,
+        "thinking_token_budget": 2048,
+        "timeout_seconds": 600,
+    }
+    ledger: dict[str, Any] = {
+        "model": model_cfg["name"],
+        "pci_bus_id": dev["pci_bus_id"],
+        "skill_bundle_sha256": skill_bundle["bundle_sha256"],
+        "model_calls": [],
+        "tool_calls": [],
+        "anomalies": [],
+    }
+    candidates: dict[str, dict[str, Any]] = {}
+    seen_device_keys: dict[str, str] = {}
+    aa_cache: dict[str, Any] | None = None
+    finished = False
+    final_decision: dict[str, Any] | None = None
+
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": (
+                "Begin the Week 5 ReduceSum structural optimization session on BW1000 HCU4 (0000:86:00.0). "
+                "Target shape: R07 (4x16384), side-effect shapes: R05 (1x4097) and R06 (128x4097), FP32 op02_f32_weekly_v2. "
+                f"Budget: at most {max_candidates} valid structural candidates. Start by calling inspect_hardware_and_parent."
+            ),
+        },
+    ]
+
+    def _run_subprocess_timing(cand_p: Path, mode: str, csv_p: Path, seed: int) -> dict[str, Any]:
+        res_json = csv_p.with_suffix(".json")
+        cmd = [
+            sys.executable, str(script_path),
+            "--worker-time",
+            "--parent-path", str(parent_path),
+            "--cand-path", str(cand_p),
+            "--mode", mode,
+            "--csv", str(csv_p),
+            "--out-json", str(res_json),
+            "--seed", str(seed),
+        ]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
+        if p.returncode != 0 or not res_json.is_file():
+            raise RuntimeError(f"timing worker failed ({mode}, rc={p.returncode}): {(p.stderr or p.stdout)[-500:]}")
+        return json.loads(res_json.read_text(encoding="utf-8"))
+
+    def _handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        nonlocal aa_cache, finished, final_decision
+        t0 = time.time()
+        try:
+            if name == "inspect_hardware_and_parent":
+                return {
+                    "pci_bus_id": dev["pci_bus_id"],
+                    "registered_evidence_ids": sorted(registered_evidence_ids),
+                    "budgets": {"max_valid_candidates": max_candidates, "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")])},
+                    "hardware": hw_env["device"],
+                    "monday_reduce_baselines": reduce_baselines,
+                    "pmc_reduce_R07": pmc_r07_summary,
+                    "parent_source": parent_source,
+                    "skill_bundle_sha256": skill_bundle["bundle_sha256"],
+                    "skill_guidance": skill_bundle["combined_text"],
+                }
+
+            if name == "submit_structural_candidate":
+                valid_count = len([c for c in candidates.values() if c.get("valid")])
+                if valid_count >= max_candidates:
+                    return {"status": "rejected_budget", "error": f"Already reached max_valid_candidates={max_candidates}"}
+                cand_src = args.get("candidate_source", "")
+                ok, errs, info = validate_week5_proposal(parent_source, cand_src, args, registered_evidence_ids)
+                cid = f"C{len(candidates) + 1}"
+                c_dir = out / "candidates" / cid
+                c_dir.mkdir(parents=True, exist_ok=True)
+                cand_file = c_dir / "candidate.py"
+                cand_file.write_text(cand_src, encoding="utf-8")
+                diff_txt = "".join(difflib.unified_diff(
+                    parent_source.splitlines(True), cand_src.splitlines(True),
+                    fromfile="a/reduce_sum_fp32.py", tofile=f"b/{cid}.py"
+                ))
+                (c_dir / "proposal.diff").write_text(diff_txt, encoding="utf-8")
+                _save_json(c_dir / "proposal.json", {k: v for k, v in args.items() if k != "candidate_source"})
+                if not ok:
+                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "preflight", "errors": errs}
+                    return {"candidate_id": cid, "status": "preflight_rejected", "errors": errs}
+
+                # Compile & 20-check correctness gate in isolated subprocess
+                gate_json = c_dir / "correctness.json"
+                cmd = [sys.executable, str(script_path), "--worker-gate", str(cand_file), "--out-json", str(gate_json)]
+                p = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
+                if p.returncode != 0 or not gate_json.is_file():
+                    err_tail = (p.stderr or p.stdout or "")[-2000:]
+                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "compile_or_correctness", "error": err_tail}
+                    return {"candidate_id": cid, "status": "compile_or_correctness_failed", "error_tail": err_tail}
+
+                gate = json.loads(gate_json.read_text(encoding="utf-8"))
+                hip_blob = "\n".join(f"### {k}\n{v}" for k, v in sorted((gate.get("hip_sources") or {}).items()))
+                (c_dir / "compiled.hip").write_text(hip_blob, encoding="utf-8")
+                fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
+                dup_of = seen_device_keys.get(fp["combined_device_key"])
+                if dup_of and hip_blob and not hip_blob.startswith("### R05\nwrapper:"):
+                    candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
+                    return {"candidate_id": cid, "status": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
+                seen_device_keys[fp["combined_device_key"]] = cid
+                candidates[cid] = {
+                    "candidate_id": cid,
+                    "valid": True,
+                    "path": str(cand_file),
+                    "mechanism_family": args.get("mechanism_family"),
+                    "parent_evidence_ids": args.get("parent_evidence_ids"),
+                    "bottleneck_hypothesis": args.get("bottleneck_hypothesis"),
+                    "expected_metric_change": args.get("expected_metric_change"),
+                    "falsification": args.get("falsification"),
+                    "correctness": {"passed": True, "checks_passed": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
+                    "fingerprint": fp,
+                    "paired_benchmark": None,
+                    "profile": None,
+                }
+                return {
+                    "candidate_id": cid,
+                    "status": "correctness_passed",
+                    "checks_passed": gate["checks_passed"],
+                    "max_abs_err": gate["max_abs_err"],
+                    "fingerprint": fp,
+                    "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
+                    "valid_candidates_budget": max_candidates,
+                }
+
+            if name == "run_paired_benchmark":
+                cid = args.get("candidate_id", "")
+                cand = candidates.get(cid)
+                if not cand or not cand.get("valid"):
+                    return {"status": "error", "error": f"candidate {cid!r} not found or did not pass correctness"}
+                cand_p = Path(cand["path"])
+                t_dir = out / "timing" / cid
+                t_dir.mkdir(parents=True, exist_ok=True)
+                if aa_cache is None:
+                    aa_res = _run_subprocess_timing(parent_path, "aa", t_dir / "000_aa_parent.csv", 2026)
+                    aa_d = max(max(s["speedup"], 1.0 / s["speedup"]) - 1.0 for s in aa_res["shapes"].values())
+                    aa_cache = {"aa_d": aa_d, "gate_g": max(0.03, 3.0 * aa_d), "shapes": aa_res["shapes"]}
+                gate_g = aa_cache["gate_g"]
+
+                windows_parent = []
+                windows_torch = []
+                for idx, (wname, seed) in enumerate((("screen", 3001), ("confirm-1", 3002), ("confirm-2", 3003)), start=1):
+                    wp = _run_subprocess_timing(cand_p, "vs_parent", t_dir / f"{idx:02d}_{wname}_vs_parent.csv", seed)
+                    wt = _run_subprocess_timing(cand_p, "vs_pytorch", t_dir / f"{idx:02d}_{wname}_vs_pytorch.csv", seed)
+                    for sid, sdata in wp["shapes"].items():
+                        sdata["window_class"] = _classify_window(sdata["speedup"], gate_g, max(sdata["ref_rel_iqr"], sdata["cand_rel_iqr"]))
+                    windows_parent.append({"window": wname, **wp})
+                    windows_torch.append({"window": wname, **wt})
+
+                per_shape_verdict = {}
+                for sid, _, _ in TARGET_SHAPES:
+                    p_classes = [w["shapes"][sid]["window_class"] for w in windows_parent]
+                    p_spds = [w["shapes"][sid]["speedup"] for w in windows_parent]
+                    t_spds = [w["shapes"][sid]["speedup"] for w in windows_torch]
+                    p_meds = [w["shapes"][sid]["cand_median_us"] for w in windows_parent]
+                    p_p90s = [w["shapes"][sid]["cand_p90_us"] for w in windows_parent]
+                    ref_meds = [w["shapes"][sid]["ref_median_us"] for w in windows_parent]
+                    consistent = p_classes[0] if len(set(p_classes)) == 1 else "mixed"
+                    per_shape_verdict[sid] = {
+                        "window_classes": p_classes,
+                        "three_window_verdict": consistent,
+                        "parent_over_cand_range": [round(min(p_spds), 4), round(max(p_spds), 4)],
+                        "pytorch_over_cand_range": [round(min(t_spds), 4), round(max(t_spds), 4)],
+                        "parent_median_us_screen": round(ref_meds[0], 3),
+                        "cand_median_us_screen": round(p_meds[0], 3),
+                        "cand_p90_us_screen": round(p_p90s[0], 3),
+                    }
+                any_gain = any(v["three_window_verdict"] == "gain" for v in per_shape_verdict.values())
+                any_reg = any(v["three_window_verdict"] == "regression" or "regression" in v["window_classes"] for v in per_shape_verdict.values())
+                eligible = any_gain and not any_reg
+                result = {
+                    "candidate_id": cid,
+                    "aa_calibration": aa_cache,
+                    "per_shape": per_shape_verdict,
+                    "promotion_eligible": eligible,
+                    "windows_parent": windows_parent,
+                    "windows_torch": windows_torch,
+                }
+                cand["paired_benchmark"] = result
+                _save_json(t_dir / "paired_summary.json", result)
+                return {
+                    "candidate_id": cid,
+                    "aa_gate_g": round(gate_g, 4),
+                    "per_shape": per_shape_verdict,
+                    "promotion_eligible": eligible,
+                }
+
+            if name == "profile_candidate":
+                cid = args.get("candidate_id", "")
+                cand = candidates.get(cid)
+                if not cand or not cand.get("valid"):
+                    return {"status": "error", "error": f"candidate {cid!r} not found or invalid"}
+                prof = _run_hipprof_for_candidate(script_path, Path(cand["path"]), out, cid)
+                cand["profile"] = prof
+                return prof
+
+            if name == "finalize_decision":
+                action = args.get("action")
+                sel = args.get("selected_candidate_id")
+                stop_reason = args.get("stop_reason", "")
+                if action == "archive_candidate":
+                    cand = candidates.get(sel or "")
+                    if not cand or not cand.get("paired_benchmark") or not cand["paired_benchmark"].get("promotion_eligible"):
+                        return {
+                            "status": "rejected",
+                            "error": "archive_candidate requires a candidate with promotion_eligible=True (3-window gain on >=1 shape and zero regressions). Use retain_parent instead.",
+                        }
+                finished = True
+                final_decision = {"action": action, "selected_candidate_id": sel, "stop_reason": stop_reason}
+                return {"status": "finalized", **final_decision}
+
+            return {"status": "error", "error": f"unknown tool: {name}"}
+        finally:
+            ledger["tool_calls"].append({"tool": name, "elapsed_sec": round(time.time() - t0, 3)})
+
+    trajectory: list[dict[str, Any]] = []
+    for step in range(1, max_turns + 1):
+        msg = _call_model(model_cfg=model_cfg, messages=messages, ledger=ledger, step=step)
+        messages.append(msg)
+        trajectory.append({"step": step, "assistant_content": msg.get("content"), "tool_calls": msg.get("tool_calls")})
+        tcalls = msg.get("tool_calls") or []
+        if not tcalls:
+            if finished:
+                break
+            messages.append({"role": "user", "content": "Please continue using the registered tools or call finalize_decision to finish."})
+            continue
+        for tc in tcalls:
+            fn_name = tc["function"]["name"]
+            raw_args = tc["function"].get("arguments") or "{}"
+            try:
+                parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+            except json.JSONDecodeError as exc:
+                res = {"status": "format_error", "error": f"Invalid JSON arguments: {exc}"}
+            else:
+                res = _handle_tool(fn_name, parsed_args)
+            messages.append({"role": "tool", "tool_call_id": tc["id"], "name": fn_name, "content": json.dumps(res, ensure_ascii=False)})
+            trajectory.append({"step": step, "tool_name": fn_name, "tool_result_summary": res if fn_name != "inspect_hardware_and_parent" else {"keys": list(res.keys())}})
+        if finished:
+            break
+
+    total_tokens = sum(int(c.get("total_tokens") or 0) for c in ledger["model_calls"])
+    total_model_sec = round(sum(float(c.get("elapsed_sec") or 0.0) for c in ledger["model_calls"]), 2)
+    summary = {
+        "schema_version": "week5-reducesum-agent-v1",
+        "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "pci_bus_id": dev["pci_bus_id"],
+        "skill_dir": skill_bundle["skill_dir"],
+        "skill_bundle_sha256": skill_bundle["bundle_sha256"],
+        "skill_files": skill_bundle["files"],
+        "max_valid_candidates": max_candidates,
+        "candidates": candidates,
+        "aa_calibration": aa_cache,
+        "final_decision": final_decision,
+        "cost": {
+            "model_requests": len(ledger["model_calls"]),
+            "tool_calls": len(ledger["tool_calls"]),
+            "total_tokens": total_tokens,
+            "model_wall_sec": total_model_sec,
+            "anomalies": len(ledger["anomalies"]),
+        },
+    }
+    _save_json(out / "model_ledger.json", ledger)
+    _save_json(out / "trajectory.json", trajectory)
+    _save_json(out / "run_summary.json", summary)
+    return summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--skill-dir", type=Path, default=None)
+    parser.add_argument("--hardware-dir", type=Path, default=None)
+    parser.add_argument("--repo-root", type=Path, default=Path("/srv/shaowenjie-storage/hlk"))
+    parser.add_argument("--max-candidates", type=int, default=2)
+    parser.add_argument("--max-turns", type=int, default=20)
+    parser.add_argument("--self-check", action="store_true")
+    # Worker modes
+    parser.add_argument("--worker-gate", type=Path, default=None)
+    parser.add_argument("--worker-time", action="store_true")
+    parser.add_argument("--worker-profile", type=Path, default=None)
+    parser.add_argument("--parent-path", type=Path, default=None)
+    parser.add_argument("--cand-path", type=Path, default=None)
+    parser.add_argument("--mode", type=str, default=None)
+    parser.add_argument("--csv", type=Path, default=None)
+    parser.add_argument("--out-json", type=Path, default=None)
+    parser.add_argument("--seed", type=int, default=2026)
+    args = parser.parse_args(argv)
+
+    if args.worker_gate is not None:
+        try:
+            res = _run_correctness_gate(args.worker_gate)
+            _save_json(args.out_json, res)
+            return 0
+        except Exception:
+            traceback.print_exc()
+            return 1
+    if args.worker_time:
+        res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed)
+        _save_json(args.out_json, res)
+        return 0
+    if args.worker_profile is not None:
+        return _profile_r07_worker(args.worker_profile)
+
+    summary = run_session(
+        out_dir=args.out,
+        skill_dir=args.skill_dir,
+        hardware_dir=args.hardware_dir,
+        repo_root=args.repo_root,
+        max_candidates=args.max_candidates,
+        max_turns=args.max_turns,
+        self_check=args.self_check,
+    )
+    print(json.dumps({
+        "out": str(args.out),
+        "pci_bus_id": summary.get("pci_bus_id"),
+        "final_decision": summary.get("final_decision"),
+        "cost": summary.get("cost"),
+    }, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
