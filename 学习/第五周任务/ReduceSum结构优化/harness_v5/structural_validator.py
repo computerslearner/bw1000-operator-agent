@@ -139,6 +139,16 @@ def _check_ast_safety(tree: ast.AST, *, require_tail_guard: bool = True) -> list
                     if isinstance(t, ast.Name):
                         loop_vars.append(t.id)
                 loop_set = set(loop_vars)
+                # Track local aliases derived from parallel loop variables (e.g., gm = bm * tile_m + i)
+                var_deps: dict[str, set[str]] = {v: {v} for v in loop_vars}
+                for stmt in ast.walk(node):
+                    if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+                        rhs_names = {n.id for n in ast.walk(stmt.value) if isinstance(n, ast.Name)}
+                        deps: set[str] = set()
+                        for rn in rhs_names:
+                            deps |= var_deps.get(rn, set())
+                        if deps:
+                            var_deps[stmt.targets[0].id] = deps
                 for stmt in ast.walk(node):
                     target = None
                     if isinstance(stmt, ast.AugAssign):
@@ -147,13 +157,15 @@ def _check_ast_safety(tree: ast.AST, *, require_tail_guard: bool = True) -> list
                         target = stmt.targets[0]
                     if isinstance(target, ast.Subscript):
                         slice_names = {n.id for n in ast.walk(target.slice) if isinstance(n, ast.Name)}
+                        covered: set[str] = set()
+                        for sn in slice_names:
+                            covered |= var_deps.get(sn, set())
                         if isinstance(target.slice, ast.Constant):
                             errors.append(
                                 f"multi_lane_same_slot_write at line {stmt.lineno}: T.Parallel lanes write constant slot [{target.slice.value}]"
                             )
-                        elif loop_set and not loop_set.issubset(slice_names):
-                            missing = sorted(loop_set - slice_names)
-                            # Allow writing to output tensor indexed by row/col when outer parallel is 1D lane writing Y[row, 0] outside parallel? Inside T.Parallel, every loop var must appear.
+                        elif loop_set and not loop_set.issubset(covered):
+                            missing = sorted(loop_set - covered)
                             errors.append(
                                 f"parallel_missing_loop_var at line {stmt.lineno}: subscript inside T.Parallel({', '.join(loop_vars)}) omits loop variable(s) {missing}, causing multi-lane race/overwrite"
                             )
