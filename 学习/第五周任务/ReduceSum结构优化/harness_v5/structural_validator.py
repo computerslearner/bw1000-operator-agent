@@ -5,6 +5,7 @@ import ast
 import copy
 import hashlib
 import json
+import re
 from typing import Any, Mapping
 
 VALID_MECHANISM_FAMILIES = {
@@ -12,6 +13,10 @@ VALID_MECHANISM_FAMILIES = {
     "register_wave_shuffle",
     "vectorized_load_aligned",
     "hybrid_structural",
+    "mmac_pipeline",
+    "mmac_lds_layout",
+    "mmac_shape_dispatch",
+    "mmac_k_tail",
 }
 
 TEST_SHAPE_CONSTANTS = {33, 64, 128, 256, 1003, 1024, 4097, 16384}
@@ -65,9 +70,17 @@ def _is_thread_or_block_only_change(parent_tree: ast.AST, cand_tree: ast.AST) ->
     return p_dump == c_dump
 
 
-def _check_ast_safety(tree: ast.AST) -> list[str]:
+def _check_ast_safety(tree: ast.AST, *, require_tail_guard: bool = True) -> list[str]:
     errors: list[str] = []
     shape_params = {"m", "n", "M", "N"}
+
+    # 0) Forbid `from __future__ import annotations` (breaks TileLang eager T.Tensor annotations)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+            if any(alias.name == "annotations" for alias in node.names):
+                errors.append(
+                    f"future_annotations_forbidden at line {node.lineno}: remove 'from __future__ import annotations' because TileLang eager builder rejects postponed T.Tensor annotations"
+                )
 
     # 1) Disallowed library fallback & exact test-shape hardcoding
     for node in ast.walk(tree):
@@ -116,15 +129,16 @@ def _check_ast_safety(tree: ast.AST) -> list[str]:
                                                 f"parameter_shadowing at line {stmt.lineno}: '{tgt.id}' shadows launch/shape parameter"
                                             )
 
-    # 3) Multi-lane write to same constant slot inside T.Parallel
+    # 3) Multi-lane same-slot write & missing parallel loop var inside T.Parallel
     for node in ast.walk(tree):
         if isinstance(node, ast.For) and isinstance(node.iter, ast.Call):
             fn = node.iter.func
             if isinstance(fn, ast.Attribute) and fn.attr == "Parallel":
-                loop_vars: set[str] = set()
+                loop_vars: list[str] = []
                 for t in ast.walk(node.target):
                     if isinstance(t, ast.Name):
-                        loop_vars.add(t.id)
+                        loop_vars.append(t.id)
+                loop_set = set(loop_vars)
                 for stmt in ast.walk(node):
                     target = None
                     if isinstance(stmt, ast.AugAssign):
@@ -133,28 +147,57 @@ def _check_ast_safety(tree: ast.AST) -> list[str]:
                         target = stmt.targets[0]
                     if isinstance(target, ast.Subscript):
                         slice_names = {n.id for n in ast.walk(target.slice) if isinstance(n, ast.Name)}
-                        if not (slice_names & loop_vars):
-                            if isinstance(target.slice, ast.Constant):
-                                errors.append(
-                                    f"multi_lane_same_slot_write at line {stmt.lineno}: T.Parallel lanes write constant slot [{target.slice.value}]"
-                                )
+                        if isinstance(target.slice, ast.Constant):
+                            errors.append(
+                                f"multi_lane_same_slot_write at line {stmt.lineno}: T.Parallel lanes write constant slot [{target.slice.value}]"
+                            )
+                        elif loop_set and not loop_set.issubset(slice_names):
+                            missing = sorted(loop_set - slice_names)
+                            # Allow writing to output tensor indexed by row/col when outer parallel is 1D lane writing Y[row, 0] outside parallel? Inside T.Parallel, every loop var must appear.
+                            errors.append(
+                                f"parallel_missing_loop_var at line {stmt.lineno}: subscript inside T.Parallel({', '.join(loop_vars)}) omits loop variable(s) {missing}, causing multi-lane race/overwrite"
+                            )
 
-    # 4) Tail column guard check (must retain at least one `< n` or `<= n - 1` guard)
-    has_tail_guard = False
+    # 4) T.reduce_sum static 2D -> 1D(1,) shape mismatch check
+    buf_shapes: dict[str, tuple[int, tuple[int | None, ...]]] = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.Compare):
-            ops = node.ops
-            comps = node.comparators
-            for op, comp in zip(ops, comps):
-                if isinstance(op, (ast.Lt, ast.LtE)):
-                    comp_names = {x.id for x in ast.walk(comp) if isinstance(x, ast.Name)}
-                    if comp_names & {"n", "N", "cols"}:
-                        has_tail_guard = True
-                        break
-            if has_tail_guard:
-                break
-    if not has_tail_guard:
-        errors.append("missing_tail_guard: candidate must include explicit column upper-bound check (< n) for non-divisible widths like 4097")
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            val = node.value
+            if isinstance(val, ast.Call) and isinstance(val.func, ast.Attribute) and val.func.attr in ("alloc_fragment", "alloc_shared"):
+                if val.args and isinstance(val.args[0], ast.Tuple):
+                    dims = tuple(
+                        e.value if isinstance(e, ast.Constant) and isinstance(e.value, int) else None
+                        for e in val.args[0].elts
+                    )
+                    buf_shapes[node.targets[0].id] = (len(dims), dims)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "reduce_sum":
+            if len(node.args) >= 2 and isinstance(node.args[0], ast.Name) and isinstance(node.args[1], ast.Name):
+                src_info = buf_shapes.get(node.args[0].id)
+                dst_info = buf_shapes.get(node.args[1].id)
+                if src_info and dst_info:
+                    src_ndim, src_dims = src_info
+                    dst_ndim, dst_dims = dst_info
+                    if src_ndim == 2 and dst_ndim == 1 and dst_dims == (1,) and (src_dims[0] != 1 and src_dims[1] != 1):
+                        errors.append(
+                            f"reduce_sum_shape_mismatch at line {node.lineno}: T.reduce_sum({node.args[0].id}, {node.args[1].id}) reduces 2D buffer into (1,); reduce along one dim into a 1D intermediate first, or keep a 1D fragment"
+                        )
+
+    # 5) Tail column guard check (for ReduceSum)
+    if require_tail_guard:
+        has_tail_guard = False
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Compare):
+                for op, comp in zip(node.ops, node.comparators):
+                    if isinstance(op, (ast.Lt, ast.LtE)):
+                        comp_names = {x.id for x in ast.walk(comp) if isinstance(x, ast.Name)}
+                        if comp_names & {"n", "N", "cols"}:
+                            has_tail_guard = True
+                            break
+                if has_tail_guard:
+                    break
+        if not has_tail_guard:
+            errors.append("missing_tail_guard: candidate must include explicit column upper-bound check (< n) for non-divisible widths like 4097")
 
     return errors
 
@@ -234,4 +277,45 @@ def compute_compiled_fingerprint(
         "launch_sha256": launch_sha,
         "source_sha256": src_sha,
         "combined_device_key": combined,
+    }
+
+
+def audit_compiled_hip(hip_source: str, *, claimed_mechanism: str | None = None) -> dict[str, Any]:
+    """Audit generated HIP source for real vector loads, AllReduce/sync counts, and MMAC calls."""
+    text = hip_source or ""
+    allreduce_count = len(re.findall(r"tl::AllReduce\b", text))
+    syncthreads_count = len(re.findall(r"\b__syncthreads\s*\(", text))
+    mmac_call_count = len(re.findall(r"(?:__builtin_(?:hcu|amdgcn)_mmac_[A-Za-z0-9_]+|\bv_mmac_[A-Za-z0-9_]+|tl::gemm\w*)", text))
+
+    # Count genuine global vector loads (reading X/A/B via float2/float4/int2/int4 pointer cast),
+    # explicitly excluding local fragment clears like `*(float2*)(pa + 0) = make_float2(...)`.
+    global_vec_load_count = 0
+    for line in text.splitlines():
+        if "make_float2" in line or "make_float4" in line:
+            continue
+        if re.search(r"=\s*\*?\s*\(\s*(?:const\s+)?(?:float|half|int)[24]\s*\*\s*\)\s*\(?\s*(?:X|A|B)\b", line):
+            global_vec_load_count += 1
+        elif re.search(r"reinterpret_cast\s*<\s*(?:const\s+)?(?:float|half|int)[24]\s*\*\s*>\s*\(\s*(?:X|A|B)\b", line):
+            global_vec_load_count += 1
+
+    mismatches: list[str] = []
+    if claimed_mechanism == "vectorized_load_aligned" and global_vec_load_count == 0:
+        mismatches.append(
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+        )
+    if allreduce_count > 1 and (claimed_mechanism or "").startswith(("vectorized", "register", "multi_block", "hybrid")):
+        mismatches.append(
+            f"multiple_allreduce: compiled HIP invokes tl::AllReduce {allreduce_count} times; merge accumulators in-register first so only 1 reduce_sum runs"
+        )
+    if (claimed_mechanism or "").startswith("mmac_") and mmac_call_count == 0:
+        mismatches.append(
+            "missing_mmac_instruction: compiled HIP contains 0 MMAC calls (possible silent scalar fallback)"
+        )
+
+    return {
+        "allreduce_count": allreduce_count,
+        "syncthreads_count": syncthreads_count,
+        "global_vec_load_count": global_vec_load_count,
+        "mmac_call_count": mmac_call_count,
+        "claim_mismatches": mismatches,
     }

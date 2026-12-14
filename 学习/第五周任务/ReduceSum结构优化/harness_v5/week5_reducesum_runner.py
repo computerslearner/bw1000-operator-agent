@@ -27,7 +27,15 @@ HARNESS_DIR = Path(__file__).resolve().parent
 if str(HARNESS_DIR) not in sys.path:
     sys.path.insert(0, str(HARNESS_DIR))
 
-from structural_validator import compute_compiled_fingerprint, validate_week5_proposal
+from structural_validator import audit_compiled_hip, compute_compiled_fingerprint, validate_week5_proposal
+
+TILELANG_HYGON_CHEATSHEET = """TileLang-Hygon (0.1.12 / gfx936) Verified Syntax Quick-Card:
+1. NEVER write `from __future__ import annotations` (breaks eager T.Tensor annotations).
+2. Inside `for lane in T.Parallel(block):` (or `for i, j in T.Parallel(M, N):`), EVERY fragment subscript written MUST include ALL parallel loop variables (never omit `lane` or write constant slot `[0]`).
+3. `T.reduce_sum(src, dst, dim=0)`: 1D `src(block,)` -> `dst(1,)`. For 2D `src(A, B)`, reducing `dim=0` outputs `(B,)`, NOT `(1,)`!
+4. Single-reduce rule: merge multiple per-thread accumulators into ONE 1D `partial[lane]` BEFORE calling `T.reduce_sum(partial, total, dim=0)` ONCE (never invoke 2-3 separate AllReduces).
+5. Always guard non-divisible columns (like 4097) with explicit `if column < n:`.
+6. For MMAC FP16 on gfx936: include `_GFX936_FP16_MMAC` macro (`__builtin_hcu_mmac_f32_16x16x16_f16 -> __builtin_amdgcn_mmac_f32_16x16x16f16`), use `T.copy` + `T.gemm(left, right, acc)` + `T.Pipelined(k_tiles, num_stages=2)` + `T.annotate_layout({buf: tilelang.layout.make_swizzled_layout(buf)})`."""
 
 TARGET_SHAPES = [
     ("R05", 1, 4097),
@@ -695,6 +703,7 @@ def run_session(
                     "pmc_reduce_R07": pmc_r07_summary,
                     "parent_source": parent_source,
                     "skill_bundle_sha256": skill_bundle["bundle_sha256"],
+                    "tilelang_cheatsheet": TILELANG_HYGON_CHEATSHEET,
                     "skill_guidance": skill_bundle["combined_text"],
                 }
 
@@ -731,6 +740,10 @@ def run_session(
                 gate = json.loads(gate_json.read_text(encoding="utf-8"))
                 hip_blob = "\n".join(f"### {k}\n{v}" for k, v in sorted((gate.get("hip_sources") or {}).items()))
                 (c_dir / "compiled.hip").write_text(hip_blob, encoding="utf-8")
+                hip_audit = {
+                    sid: audit_compiled_hip(hsrc, claimed_mechanism=args.get("mechanism_family"))
+                    for sid, hsrc in sorted((gate.get("hip_sources") or {}).items())
+                }
                 fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
                 dup_of = seen_device_keys.get(fp["combined_device_key"])
                 if dup_of and hip_blob and not hip_blob.startswith("### R05\nwrapper:"):
@@ -748,6 +761,7 @@ def run_session(
                     "falsification": args.get("falsification"),
                     "correctness": {"passed": True, "checks_passed": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
                     "fingerprint": fp,
+                    "hip_audit": hip_audit,
                     "paired_benchmark": None,
                     "profile": None,
                 }
@@ -757,6 +771,7 @@ def run_session(
                     "checks_passed": gate["checks_passed"],
                     "max_abs_err": gate["max_abs_err"],
                     "fingerprint": fp,
+                    "hip_audit": hip_audit,
                     "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
                     "valid_candidates_budget": max_candidates,
                 }
@@ -836,6 +851,16 @@ def run_session(
                 action = args.get("action")
                 sel = args.get("selected_candidate_id")
                 stop_reason = args.get("stop_reason", "")
+                valid_cands = [c for c in candidates.values() if c.get("valid")]
+                if action == "retain_parent" and len(valid_cands) < max_candidates:
+                    tried = sorted({str(c.get("mechanism_family")) for c in valid_cands})
+                    return {
+                        "status": "rejected_unused_budget",
+                        "error": (
+                            f"You have only tested {len(valid_cands)}/{max_candidates} valid candidates (tried={tried}). "
+                            "Do not stop based on paper estimates alone; submit a second valid candidate testing a distinct structural mechanism before retaining parent."
+                        ),
+                    }
                 if action == "archive_candidate":
                     cand = candidates.get(sel or "")
                     if not cand or not cand.get("paired_benchmark") or not cand["paired_benchmark"].get("promotion_eligible"):

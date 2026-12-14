@@ -167,6 +167,84 @@ def build(m, n, *, block=256, threads=128):
         self.assertEqual(fp1["device_code_sha256"], fp2["device_code_sha256"])
         self.assertNotEqual(fp1["source_sha256"], fp2["source_sha256"])
 
+    def test_parallel_write_missing_lane_var_catches_c2_style_bug(self):
+        import structural_validator as sv
+
+        c2_bug = '''import torch
+import tilelang
+import tilelang.language as T
+def build(m, n, *, block=256, threads=128):
+    @T.prim_func
+    def main(X: T.Tensor((m, n), "float32"), Y: T.Tensor((m, 1), "float32")):
+        with T.Kernel(m, threads=threads) as row:
+            acc = T.alloc_fragment((4, 4), "float32")
+            total = T.alloc_fragment((1,), "float32")
+            for vt in T.serial(4):
+                for lane, k in T.Parallel(threads, 4):
+                    col = vt * threads * 4 + lane * 4 + k
+                    if col < n:
+                        acc[vt, k] += X[row, col]
+            Y[row, 0] = total[0]
+    return tilelang.compile(main, target={"kind": "hcu", "mcpu": "gfx936"})
+'''
+        ok, errs, _ = sv.validate_week5_proposal(PARENT_SOURCE, c2_bug, VALID_PROPOSAL, REGISTERED_EVIDENCE)
+        self.assertFalse(ok)
+        self.assertTrue(any("parallel_missing_loop_var" in e for e in errs), f"got errs={errs}")
+
+    def test_2d_reduce_sum_to_1d_unit_buffer_catches_c1_style_bug(self):
+        import structural_validator as sv
+
+        c1_bug = '''import torch
+import tilelang
+import tilelang.language as T
+def build(m, n, *, block=256, threads=128):
+    @T.prim_func
+    def main(X: T.Tensor((m, n), "float32"), Y: T.Tensor((m, 1), "float32")):
+        with T.Kernel(m, threads=threads) as row:
+            acc = T.alloc_fragment((4, 4), "float32")
+            total = T.alloc_fragment((1,), "float32")
+            for lane, k in T.Parallel(4, 4):
+                if lane < n:
+                    acc[lane, k] += X[row, lane]
+            T.reduce_sum(acc, total, dim=0)
+            Y[row, 0] = total[0]
+    return tilelang.compile(main, target={"kind": "hcu", "mcpu": "gfx936"})
+'''
+        ok, errs, _ = sv.validate_week5_proposal(PARENT_SOURCE, c1_bug, VALID_PROPOSAL, REGISTERED_EVIDENCE)
+        self.assertFalse(ok)
+        self.assertTrue(any("reduce_sum_shape_mismatch" in e for e in errs), f"got errs={errs}")
+
+    def test_future_annotations_is_rejected_for_tilelang(self):
+        import structural_validator as sv
+
+        bad_future = "from __future__ import annotations\n" + PARENT_SOURCE.replace("block=256", "block=512")
+        ok, errs, _ = sv.validate_week5_proposal(PARENT_SOURCE, bad_future, VALID_PROPOSAL, REGISTERED_EVIDENCE)
+        self.assertFalse(ok)
+        self.assertTrue(any("future_annotations_forbidden" in e for e in errs), f"got errs={errs}")
+
+    def test_audit_compiled_hip_detects_fake_vectorization_extra_allreduce_and_mmac(self):
+        import structural_validator as sv
+
+        fake_vec_hip = """
+### R07
+  *(float2*)(pa + 0) = make_float2(broadcast_var, broadcast_var);
+  pa[0] = pa[0] + X[idx];
+  total[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(total[0], workspace_1);
+  __syncthreads();
+  rest[0] = tl::AllReduce<tl::SumOp, 128, 1, 0>::run(rest[0], workspace);
+"""
+        audit = sv.audit_compiled_hip(fake_vec_hip, claimed_mechanism="vectorized_load_aligned")
+        self.assertEqual(audit["allreduce_count"], 2)
+        self.assertEqual(audit["syncthreads_count"], 1)
+        self.assertEqual(audit["global_vec_load_count"], 0)
+        self.assertTrue(any("no_global_vector_load" in w for w in audit["claim_mismatches"]))
+        self.assertTrue(any("multiple_allreduce" in w for w in audit["claim_mismatches"]))
+
+        mmac_hip = "  __builtin_hcu_mmac_f32_16x16x16_f16(a, b, c);\n  __syncthreads();\n"
+        mmac_audit = sv.audit_compiled_hip(mmac_hip, claimed_mechanism="mmac_pipeline")
+        self.assertEqual(mmac_audit["mmac_call_count"], 1)
+        self.assertEqual(mmac_audit["claim_mismatches"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
