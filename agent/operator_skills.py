@@ -30,7 +30,7 @@ OPERATOR_CONSTRAINTS = {
         "failure_checks": ["cancellation", "tail_column", "one_row", "output_lifecycle"],
     },
     "softmax": {
-        "allowed_axes": ["threads", "rows_per_block", "vector_width", "LDS_layout", "pipeline_depth", "exponential_storage"],
+        "allowed_axes": ["threads", "rows_per_block", "vector_width", "LDS_layout", "pipeline_depth", "exponential_storage", "reduction_structure"],
         "locked_semantics": ["stable_max_sum_order", "accumulation_dtype", "tail_mask", "output_shape"],
         "mechanism_order": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
         "failure_checks": ["large_logits", "cancellation", "tail_column", "row_sum"],

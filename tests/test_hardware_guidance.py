@@ -85,6 +85,10 @@ class HardwareGuidanceTests(unittest.TestCase):
                                       ("memory_pipeline", "reduce_sum_v1", False)):
             card = build_stage_card(stage, task, ["L04"])
             self.assertEqual("exponential_storage" in card["allowed_changes"], expected)
+        route = hardware_route("softmax_v1", self.snapshot())
+        card = build_stage_card("algorithm_structure", "softmax_v1", ["L04"])
+        self.assertIn("reduction_structure",
+                      set(card["allowed_changes"]) & set(route["operator_constraints"]["allowed_axes"]))
 
     def test_operator_route_freezes_semantics_and_failure_checks(self):
         route = hardware_route("residual_rmsnorm_v1", self.snapshot(),
