@@ -2,6 +2,25 @@ from runner.task_registry import get_task_adapter
 from optimization.shape_registry import load_shape_spec
 
 
+def test_softmax_v2_peak_and_row_invariants():
+    import torch
+    from optimization.v2_contract import softmax_probe
+    from runner.weekly import softmax_row_check
+    adapter = get_task_adapter("softmax_v1")
+    rows, _ = adapter.load_contract("all", shape_spec="configs/thesis_dev_v2_shapes.json")
+    assert {r["shape_id"] for r in rows if r["pattern"] == "alternating_peak"} == {"L01", "L02", "L04"}
+    assert any(r["shape_id"] == "M04" and r["pattern"] == "tail_probe" for r in rows)
+    for n in (1003, 4096, 8192):
+        x, = softmax_probe({"M": 3, "N": n, "pattern": "alternating_peak"})
+        output = adapter.task.reference.reference(x)
+        assert output.argmax(1).tolist() == [n - 1, 0, n - 1]
+        assert softmax_row_check(output)["passed"]
+        assert not softmax_row_check(output * .99)["passed"]
+    assert not softmax_row_check(torch.tensor([[-.25, 1.25]]))["passed"]
+    bad = softmax_row_check(torch.tensor([[float("nan")]]))
+    assert not bad["passed"] and bad["max_row_error"] is None
+
+
 def test_reduction_witnesses_detect_missing_columns_and_cross_row_writes(tmp_path):
     import torch
     from runner.weekly import prepare_inputs
@@ -52,5 +71,5 @@ def test_all_registered_v2_tasks_expose_the_same_ten_shape_protocol():
         rows, policy = get_task_adapter(row["task_key"]).load_contract(
             "all", shape_spec="configs/thesis_dev_v2_shapes.json")
         assert len({item["shape_id"] for item in rows}) == 10
-        assert len(rows) == (25 if row["task_key"] == "reduce_sum_v1" else 21)
+        assert len(rows) == (25 if row["task_key"] in {"reduce_sum_v1", "softmax_v1"} else 21)
         assert policy["shape_set_version"] == "thesis-dev-v2-shapes"

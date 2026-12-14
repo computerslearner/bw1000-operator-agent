@@ -9,7 +9,7 @@ from pathlib import Path
 import torch
 from runner.contract import ROOT, hash_files
 from optimization.shape_registry import load_shape_spec, shape_set_digest, task_shapes
-from optimization.v2_contract import contract_manifest, reduce_probe
+from optimization.v2_contract import contract_manifest, reduce_probe, softmax_probe
 
 
 @dataclass(frozen=True)
@@ -146,6 +146,8 @@ def prepare_inputs(task, rows, directory, *, shape_spec=None):
             elif (shape_spec is not None and task.key == "reduce_sum_v1"
                   and row["pattern"] in {"row_tags", "cancel_tail", "ones"}):
                 inputs = reduce_probe(row)
+            elif shape_spec is not None and task.key == "softmax_v1" and row["pattern"] == "alternating_peak":
+                inputs = softmax_probe(row)
             else:
                 inputs = task.reference.make_inputs(row)
             with file.open("xb") as stream:
@@ -177,7 +179,7 @@ def development_inputs(task, rows, *, engineering=None, shape_spec=None):
     suffix = ""
     if shape_spec is not None:
         suffix = "-" + shape_set_digest(load_shape_spec(shape_spec))[:16]
-        if task.key == "reduce_sum_v1":
+        if task.key in {"reduce_sum_v1", "softmax_v1"}:
             from runner.task_registry import get_task_adapter
             suffix += "-" + get_task_adapter(task.key).contract_hash(shape_spec)[:16]
     dataset = ROOT / "results/inputs" / f"{task.spec_version}-{task.task_id.lower()}-{task.numeric_profile.lower()}{suffix}"
@@ -293,6 +295,18 @@ def check_residual_rounding(function, device):
     actual = function(x,residual,gamma)[0,0].item()
     return {"passed":actual==expected,"observed":actual if math.isfinite(actual) else None,
             "expected":expected,"case":"single_active_lane_fp16_residual_v1"}
+
+
+def softmax_row_check(output):
+    # Separate dev invariant. Sum rounded FP16 probabilities in FP32.
+    import math
+    error = (output.float().sum(dim=-1) - 1).abs()
+    maximum = error.max().item()
+    negative = bool((output < 0).any())
+    limit = torch.finfo(torch.float16).eps
+    return {"passed": not negative and maximum <= limit, "rows": output.shape[0],
+            "max_row_error": maximum if math.isfinite(maximum) else None,
+            "limit": limit, "negative": negative}
 
 
 def check_call(task, function, inputs, *, atol, rtol):
@@ -509,7 +523,19 @@ def run_request(task, request_path):
         checks = []
         for row in rows:
             inputs = load(row)
-            checked = check_call(task, lambda *values: invoke(row, *values, poison=True), inputs, **tolerance)
+            row_check = {}
+            def checked_invoke(*values):
+                output = invoke(row, *values, poison=True)
+                if (shape_spec is not None and task.key == "softmax_v1"
+                        and isinstance(output, torch.Tensor) and output.shape == values[0].shape
+                        and output.dtype == values[0].dtype and output.device == values[0].device):
+                    row_check.update(softmax_row_check(output))
+                return output
+            checked = check_call(task, checked_invoke, inputs, **tolerance)
+            if row_check:
+                checked["softmax_rows"] = row_check
+                if not row_check["passed"] and checked["status"] == "provisional_pass":
+                    checked.update(status="numeric_fail", reason="softmax_probability_invariant")
             checks.append({**row, **checked, "tolerance_version": policy["tolerance"]["version"]})
         inputs = load(lifecycle)
         life = check_lifecycle(task, lambda *values: invoke(lifecycle, *values), inputs, **tolerance)

@@ -57,7 +57,7 @@ class TaskAdapter:
         if self.key not in {row["task_key"] for row in spec["tasks"]}:
             raise ValueError("shape specification has no entry for this task")
         binding = base + "\n" + shape_set_digest(spec)
-        if self.key == "reduce_sum_v1":
+        if self.key in {"reduce_sum_v1", "softmax_v1"}:
             from optimization.v2_contract import special_cases
             binding += "\n" + json.dumps(special_cases(self.key, spec), sort_keys=True)
         return hashlib.sha256(binding.encode("ascii")).hexdigest()

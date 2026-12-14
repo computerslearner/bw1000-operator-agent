@@ -30,12 +30,26 @@ def special_cases(task_key, spec):
     if task_key == "reduce_sum_v1":
         probes.extend([("M04", "tail_probe"), ("M04", "cancel_tail"),
                        ("L03", "row_tags"), ("L04", "ones")])
+    if task_key == "softmax_v1":
+        probes.extend([("M04", "tail_probe"), ("L01", "alternating_peak"),
+                       ("L02", "alternating_peak"), ("L04", "alternating_peak")])
     cases = []
     for key, pattern in probes:
         shape = shapes[key]
         cases.append({**shape, **dict(zip(shape["axes"], shape["values"])),
                       "seed": None, "pattern": pattern, "case_id": f"{key}-{pattern}"})
     return cases
+
+
+def softmax_probe(row):
+    """Peak at opposite ends of adjacent rows, within the FP16 dev domain."""
+    import torch
+    if row["pattern"] != "alternating_peak":
+        raise ValueError("unknown softmax witness")
+    x = torch.full((row["M"], row["N"]), -1, dtype=torch.float16)
+    x[::2, -1] = 1
+    x[1::2, 0] = 1
+    return (x,)
 
 
 def reduce_probe(row):
