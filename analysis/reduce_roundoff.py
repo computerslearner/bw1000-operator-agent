@@ -37,6 +37,27 @@ def reduce_order(x, order, compensate):
     return (value+error if compensate else value)[:, 0]
 
 
+def full_compensation(x):
+    """CPU simulation of FP32 TwoSum at every level, including local partials."""
+    value = x.float()
+    error = value.new_zeros(value.shape)
+    while value.shape[1] > 1:
+        a, b = value[:, 0::2], value[:, 1::2]
+        width = b.shape[1]
+        unmatched = a[:, width:]
+        a = a[:, :width]
+        result = a+b
+        z = result-a
+        lost = (a-(result-z))+(b-z)
+        residual = (error[:, :2*width:2]+error[:, 1::2])+lost
+        if unmatched.shape[1]:
+            import torch
+            result = torch.cat((result, unmatched), 1)
+            residual = torch.cat((residual, error[:, -1:]), 1)
+        value, error = result, residual
+    return (value+error)[:, 0]
+
+
 def diagnose(x):
     import torch
     cpu = x.sum(-1, dtype=torch.float32)
@@ -52,7 +73,18 @@ def diagnose(x):
                 witness = dict(row=i, simulated=value[i].item(), cpu32=cpu[i].item(), fp64=exact[i].item())
             outcomes[order + ("+TwoSum" if compensate else "")] = dict(
                 bad=bad.numel(), witness=witness, max_abs_vs_fp64=float((value.double()-exact).abs().max()))
-    return dict(input_sha256=hashlib.sha256(x.numpy().tobytes()).hexdigest(), outcomes=outcomes)
+    def failures(value, reference):
+        return ~torch.isclose(value.double(), reference.double(), rtol=1e-6, atol=1e-5)
+    full = full_compensation(x)
+    diff = failures(full, cpu)
+    ref_bad = failures(cpu, exact)
+    full_bad = failures(full, exact)
+    attribution = dict(rows=x.shape[0], cpu32_vs_fp64=int(ref_bad.sum()),
+                       full_vs_fp64=int(full_bad.sum()), full_vs_cpu32=int(diff.sum()),
+                       full_matches_fp64_only=int((diff & ref_bad & ~full_bad).sum()),
+                       full_max_abs_vs_fp64=float((full.double()-exact).abs().max()))
+    return dict(input_sha256=hashlib.sha256(x.numpy().tobytes()).hexdigest(), outcomes=outcomes,
+                attribution=attribution)
 
 
 def study(folder):
