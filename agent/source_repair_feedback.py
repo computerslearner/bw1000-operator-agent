@@ -112,6 +112,10 @@ def grid_binding_hints(files):
 
 
 COMPILER_SIGNATURES = (
+    ("warp_reduce_max() takes 1 positional argument", "wave_reduce_arity",
+     "Pinned TileLang uses T.warp_reduce_max(value). Pass one scalar value. Wave width comes from the device target."),
+    ("warp_reduce_sum() takes 1 positional argument", "wave_reduce_arity",
+     "Pinned TileLang uses T.warp_reduce_sum(value). Pass one scalar value. Wave width comes from the device target."),
     ("[Tilelang Semantic Check] Nested parallel loops are not allowed", "nested_parallel_loops",
      "Flatten the nested parallel indices into one T.Parallel iteration space. Recover row and column "
      "from that index. For row sums, give each element its own squared slot and reduce the column axis "

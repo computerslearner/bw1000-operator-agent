@@ -12,6 +12,21 @@ from runner.process import save
 
 
 class RepairFeedbackTests(unittest.TestCase):
+    def test_pinned_wave_primitive_arity_is_actionable_without_raw_trace(self):
+        from agent.source_repair_feedback import compiler_failure
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "compiler.log"
+            for op in ("max", "sum"):
+                log.write_text('File "/candidate/generated.py", line 57\n'
+                               f'TypeError: warp_reduce_{op}() takes 1 positional argument but 2 were given\n'
+                               'private compiler context')
+                feedback = compiler_failure(log, {"generated.py":"digest"}, version="v2")
+                self.assertEqual(feedback["category"], "wave_reduce_arity")
+                self.assertIn(f"T.warp_reduce_{op}(value)", feedback["cause"])
+                self.assertEqual(feedback["source"], {"file":"generated.py","line":57})
+                self.assertNotIn("private", json.dumps(feedback))
+                self.assertEqual(compiler_failure(log, {"generated.py":"digest"})["category"], "TypeError")
+
     def test_softmax_public_examples_are_bounded_and_exclude_input_material(self):
         from agent.source_repair_feedback import softmax_failure_examples
         ids = ["S01", "S02", "M04", "L04"]
