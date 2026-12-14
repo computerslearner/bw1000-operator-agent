@@ -47,7 +47,9 @@ hardware_context.hardware_plan 是按形状生成的冻结规划。先从 shape_
 single_change、dispatch_predicate、fallback、stop_if 和逐形状 expected_observation。不要把一个形状的收益泛化到全部形状。
 若请求包含 stage_card，必须按当前 stage 和 role 输出 affected_shapes、unchanged_shapes、risk_shapes、candidate_scope、stop_if，
 并保持 locked_decisions 不变。阶段之间只交接已接受源码、数值契约、资源摘要、风险和证据 ID。
-target_speedup 若为 1.5，指相对当前父版的完整调用 wall 时间逐形状至少 1.5 倍，不能用 geomean 或 kernel-only 时间替代。
+回答中的 shape_ids 只列本轮实际修改的形状，必须与 affected_shapes 相同。输入的 shape_ids 是全部登记形状，不能原样复制为回答的修改范围。
+hardware_plan.shape_policy 内各 shape_ids 的并集必须恰好等于回答的 shape_ids。其余形状只列入 unchanged_shapes，保持父版回退。
+target_speedup 若为 1.5，指相对 campaign 起始基线的完整调用 wall 时间逐形状至少 1.5 倍，不能用 geomean 或 kernel-only 时间替代。
 相对 PyTorch/库的结果必须单独报告。若某形状达不到目标，明确写 infeasible 并保留回退路径。
 不要返回 Markdown，不要捏造测量。"""
 
