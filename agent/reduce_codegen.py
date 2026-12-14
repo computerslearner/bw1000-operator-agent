@@ -37,7 +37,18 @@ def worker():
         return SimpleNamespace(adapter=artifact, prim_func=prim, get_kernel_source=lambda: artifact.kernel_source)
 
     tilelang.compile = lower_only
-    graphs = export(json.loads(Path("/request.json").read_bytes()))
+    request = json.loads(Path("/request.json").read_bytes())
+    arch = request.pop("offline_arch", None)
+    if arch is not None:
+        import torch
+        if arch.split(":")[0] != "gfx936":
+            raise ValueError("unexpected offline architecture")
+        def target_properties(index):
+            if index != 0:
+                raise ValueError("only one offline target")
+            return SimpleNamespace(gcnArchName=arch)
+        torch.cuda.get_device_properties = target_properties
+    graphs = export(request)
     print("STATIC="+json.dumps(dict(graphs=graphs, hip=sources)))
 
 
