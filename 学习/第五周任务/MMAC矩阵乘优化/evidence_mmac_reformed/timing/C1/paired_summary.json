@@ -1,0 +1,248 @@
+{
+  "candidate_id": "C1",
+  "aa_calibration": {
+    "aa_d": 0.0013196103684514071,
+    "gate_g": 0.03,
+    "shapes": {
+      "M1024": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 45.27503333333333,
+        "ref_p90_us": 46.003,
+        "ref_rel_iqr": 0.004108960714919431,
+        "cand_median_us": 45.21536666666667,
+        "cand_p90_us": 45.299033333333334,
+        "cand_rel_iqr": 0.0006266306218904042,
+        "speedup": 1.0013196103684514
+      },
+      "M2048": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 189.36293333333333,
+        "ref_p90_us": 190.61856666666665,
+        "ref_rel_iqr": 0.007692283319086937,
+        "cand_median_us": 189.35726666666667,
+        "cand_p90_us": 189.5896,
+        "cand_rel_iqr": 0.0017497788131711515,
+        "speedup": 1.0000299257945915
+      }
+    }
+  },
+  "per_shape": {
+    "M1024": {
+      "window_classes": [
+        "gain",
+        "gain",
+        "gain"
+      ],
+      "three_window_verdict": "gain",
+      "parent_over_cand_range": [
+        1.0678,
+        1.0729
+      ],
+      "pytorch_over_cand_range": [
+        0.3964,
+        0.3984
+      ],
+      "parent_median_us_screen": 45.246,
+      "cand_median_us_screen": 42.288,
+      "cand_p90_us_screen": 42.56
+    },
+    "M2048": {
+      "window_classes": [
+        "gain",
+        "gain",
+        "gain"
+      ],
+      "three_window_verdict": "gain",
+      "parent_over_cand_range": [
+        1.1477,
+        1.1481
+      ],
+      "pytorch_over_cand_range": [
+        0.3534,
+        0.354
+      ],
+      "parent_median_us_screen": 190.089,
+      "cand_median_us_screen": 165.569,
+      "cand_p90_us_screen": 165.838
+    }
+  },
+  "promotion_eligible": true,
+  "windows_parent": [
+    {
+      "window": "screen",
+      "mode": "vs_parent",
+      "seed": 4001,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_reformed/timing/C1/01_screen_vs_parent.csv",
+      "shapes": {
+        "M1024": {
+          "ref_label": "parent_mmac",
+          "ref_median_us": 45.24570000000001,
+          "ref_p90_us": 45.93536666666667,
+          "ref_rel_iqr": 0.0007219838938652037,
+          "cand_median_us": 42.28776666666667,
+          "cand_p90_us": 42.55976666666666,
+          "cand_rel_iqr": 0.0020880743288248962,
+          "speedup": 1.069947731140527,
+          "window_class": "gain"
+        },
+        "M2048": {
+          "ref_label": "parent_mmac",
+          "ref_median_us": 190.08926666666667,
+          "ref_p90_us": 192.2352,
+          "ref_rel_iqr": 0.006721228166836595,
+          "cand_median_us": 165.5694333333333,
+          "cand_p90_us": 165.83776666666665,
+          "cand_rel_iqr": 0.0030518918246381856,
+          "speedup": 1.1480939617880355,
+          "window_class": "gain"
+        }
+      }
+    },
+    {
+      "window": "confirm-1",
+      "mode": "vs_parent",
+      "seed": 4002,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_reformed/timing/C1/02_confirm-1_vs_parent.csv",
+      "shapes": {
+        "M1024": {
+          "ref_label": "parent_mmac",
+          "ref_median_us": 45.262033333333335,
+          "ref_p90_us": 45.34803333333333,
+          "ref_rel_iqr": 0.0010310333679222092,
+          "cand_median_us": 42.389433333333336,
+          "cand_p90_us": 42.4984,
+          "cand_rel_iqr": 0.005575288810182898,
+          "speedup": 1.067766888446256,
+          "window_class": "gain"
+        },
+        "M2048": {
+          "ref_label": "parent_mmac",
+          "ref_median_us": 190.30823333333333,
+          "ref_p90_us": 191.4369,
+          "ref_rel_iqr": 0.006091696505686161,
+          "cand_median_us": 165.81513333333334,
+          "cand_p90_us": 165.95076666666668,
+          "cand_rel_iqr": 0.0013728139811926884,
+          "speedup": 1.1477132967758874,
+          "window_class": "gain"
+        }
+      }
+    },
+    {
+      "window": "confirm-2",
+      "mode": "vs_parent",
+      "seed": 4003,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_reformed/timing/C1/03_confirm-2_vs_parent.csv",
+      "shapes": {
+        "M1024": {
+          "ref_label": "parent_mmac",
+          "ref_median_us": 45.2387,
+          "ref_p90_us": 47.0883,
+          "ref_rel_iqr": 0.0024750195444755803,
+          "cand_median_us": 42.16576666666666,
+          "cand_p90_us": 42.447433333333336,
+          "cand_rel_iqr": 0.006759037544674955,
+          "speedup": 1.0728774448150278,
+          "window_class": "gain"
+        },
+        "M2048": {
+          "ref_label": "parent_mmac",
+          "ref_median_us": 190.04626666666667,
+          "ref_p90_us": 190.87623333333335,
+          "ref_rel_iqr": 0.004570816790578104,
+          "cand_median_us": 165.5781,
+          "cand_p90_us": 166.03843333333333,
+          "cand_rel_iqr": 0.0013788055304412947,
+          "speedup": 1.147774172228493,
+          "window_class": "gain"
+        }
+      }
+    }
+  ],
+  "windows_torch": [
+    {
+      "window": "screen",
+      "mode": "vs_pytorch",
+      "seed": 4001,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_reformed/timing/C1/01_screen_vs_pytorch.csv",
+      "shapes": {
+        "M1024": {
+          "ref_label": "pytorch",
+          "ref_median_us": 16.889966666666666,
+          "ref_p90_us": 17.090633333333336,
+          "ref_rel_iqr": 0.02115457105697852,
+          "cand_median_us": 42.39443333333334,
+          "cand_p90_us": 42.656733333333335,
+          "cand_rel_iqr": 0.00574760994564528,
+          "speedup": 0.39840057617627467
+        },
+        "M2048": {
+          "ref_label": "pytorch",
+          "ref_median_us": 58.51043333333334,
+          "ref_p90_us": 58.95406666666667,
+          "ref_rel_iqr": 0.008249241018553387,
+          "cand_median_us": 165.54976666666667,
+          "cand_p90_us": 165.9531,
+          "cand_rel_iqr": 0.0030927255912772175,
+          "speedup": 0.3534310830600184
+        }
+      }
+    },
+    {
+      "window": "confirm-1",
+      "mode": "vs_pytorch",
+      "seed": 4002,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_reformed/timing/C1/02_confirm-1_vs_pytorch.csv",
+      "shapes": {
+        "M1024": {
+          "ref_label": "pytorch",
+          "ref_median_us": 16.8113,
+          "ref_p90_us": 17.110966666666666,
+          "ref_rel_iqr": 0.01475198229762131,
+          "cand_median_us": 42.4134,
+          "cand_p90_us": 42.561733333333336,
+          "cand_rel_iqr": 0.005044789304009377,
+          "speedup": 0.3963676573912961
+        },
+        "M2048": {
+          "ref_label": "pytorch",
+          "ref_median_us": 58.5424,
+          "ref_p90_us": 58.84173333333333,
+          "ref_rel_iqr": 0.005676797215921076,
+          "cand_median_us": 165.59276666666668,
+          "cand_p90_us": 166.62443333333334,
+          "cand_rel_iqr": 0.0013205085648870618,
+          "speedup": 0.3535323503462208
+        }
+      }
+    },
+    {
+      "window": "confirm-2",
+      "mode": "vs_pytorch",
+      "seed": 4003,
+      "csv": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_reformed/timing/C1/03_confirm-2_vs_pytorch.csv",
+      "shapes": {
+        "M1024": {
+          "ref_label": "pytorch",
+          "ref_median_us": 16.8493,
+          "ref_p90_us": 17.02896666666667,
+          "ref_rel_iqr": 0.012146894331910796,
+          "cand_median_us": 42.3911,
+          "cand_p90_us": 42.54243333333333,
+          "cand_rel_iqr": 0.005292777650654698,
+          "speedup": 0.3974725826883473
+        },
+        "M2048": {
+          "ref_label": "pytorch",
+          "ref_median_us": 58.550066666666666,
+          "ref_p90_us": 58.9634,
+          "ref_rel_iqr": 0.01009449462625153,
+          "cand_median_us": 165.41109999999998,
+          "cand_p90_us": 165.77276666666666,
+          "cand_rel_iqr": 0.0014890173634054238,
+          "speedup": 0.35396697480801875
+        }
+      }
+    }
+  ]
+}

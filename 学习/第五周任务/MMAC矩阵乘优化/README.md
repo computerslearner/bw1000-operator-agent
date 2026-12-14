@@ -51,3 +51,45 @@
 | `C2`（`128×64`）`2048³` | 64 / 12 KiB / 0 B | `11.57%` | — | — | `tile_n` 减半使 A 矩阵 L2/DRAM 重读翻倍（`N/64` vs `N/128`）、LDS 操作数增至 `3.01M`，导致 `2048³` 退化 `0.537×` | [C2 M2048 PMC](evidence_mmac_opt/profiles/C2/M2048_pmc_trace.txt) |
 
 - **最终裁决**：**保留父版（`retain_parent`）**。因为 `C1` 与 `C2` 均在 `2048³` 上三窗退化，按“零退化”硬门槛不可替换父版；但本轮通过 100% 首稿正确率与真实 PMC 数据，精准定位了 BW1000 上两个关键硬件规律：① `MMAC128` 双缓冲 LDS 翻倍会砍半驻留块数（高价值反例，可写回 `matmul.md`）；② `128×64` 在 `1024³` 上稳定胜过 `MMAC64`（`1.062×`），下一轮只需将 `128×64` 仅分派给中等规模、在 `2048³` 保留 `128×128` 即可在不退化前提下兑现加速。
+
+---
+
+## 五、三项架构改革后的自主优化复测（双形状零回退确认晋升）
+
+针对 Round 1“首稿全对但因单模板覆盖和手工猜参导致 0 晋升”的根因，在 `harness_mmac/` 落地三项架构改革并更新 `matmul.md`：
+1. **编译前硬件资源预估器**（[resource_estimator.py](harness_mmac/resource_estimator.py) / `estimate_mmac_config`）：零 GPU 开销预筛 LDS 字节、每 CU 驻留块数、grid 块数与 80 CU 填充率，编译前直接拦截超限或驻留砍半风险；
+2. **确定性微扫工具**（`micro_sweep_mmac`）：由 LLM 提出配置批次，经预估器过滤后在 HCU4 上批量完成 `v_mmac` 审计 + 单种子正确性 + 快速同卡配对排序，不消耗正式候选预算；
+3. **按形状最优自动分派合成器**（[dispatch_composer.py](harness_mmac/dispatch_composer.py) / `compose_and_verify_dispatch`）：将微扫选出的 `mid_cfg` 与 `large_cfg` 合成为单一无硬编码 `build(m, k, n)`（自带 `K % tile_k != 0` 尾块守卫与 `_GFX936_FP16_MMAC`），再送入 8 项完整正确性门禁与 3 独立进程配对验证。
+
+### 5.1 改革后实机运行概况与微扫探索轨迹
+
+- **物理卡与成本**：BW1000 **HCU4（PCI `0000:86:00.0`）**，[device-selection.json](evidence_mmac_reformed/device-selection.json)；`Qwen3.8-Flash-Next`，**`7` 次模型请求、`10` 次工具调用、`236,216` tokens、模型墙钟 `660.39 s`、`0` 次异常、`0` 人工介入**；更新后 Skill bundle SHA-256 `b46559860e09f34c5a01a8c91efbe96d3794279c177908e8d2396e4d8014e99e`（[skill_manifest.json](evidence_mmac_reformed/skill_manifest.json)）。
+- **4 轮确定性微扫发现**（原始记录见 [sweeps/](evidence_mmac_reformed/sweeps/)）：
+  - `S1_M1024` / `S4_M1024`：`64×64×32 / threads=128 / swizzle=True` 两轮独立微扫均列第一（`1.0613×`、`1.0697×`），而不加 `swizzle` 的同配置仅 `0.9896× / 1.0004×`，精准验证 `swizzle` 为唯一因果；
+  - `S2_M2048`：批量证伪 `num_stages=2` 软件流水变体（`tile_k=32 s2 = 0.5556×`，`128×128×16 s2 = 0.4469×`，`tile_k=64 = 0.5787×`）；
+  - `S3_M2048`：Agent 依据 `S2` 负结果自主转向大输出 tile 复用，发掘 **`128×256×32 / threads=256 / swizzle=True`**（微扫 `1.1112×`，显著优于 `128×128×32` 基线）。
+- **自动合成的统一候选 `C1`**（[candidate.py](evidence_mmac_reformed/candidates/C1/candidate.py) · [proposal.diff](evidence_mmac_reformed/candidates/C1/proposal.diff)）：
+  - `mid_cfg`：`64×64×32, threads=128, stages=1, swizzle=True`（`blocks_128 < 160`）
+  - `large_cfg`：`128×256×32, threads=256, stages=1, swizzle=True`（`blocks_128 >= 160`，Agent 自主将阈值从 `80` 调至 `160`，因为 `tile_n=256` 需要约 2 倍 `blocks_128` 才能填满 80 CU）
+  - **正确性与指令审计**：`1024³`、`2048³`、`K=270/530/1040` 及生命周期 **8/8 一次通过**，`max_abs_err = 9.77e-4`（`< 5e-3`），全部 5 形状 `mmac_call_count = 5`、`allreduce_count = 0`（[correctness.json](evidence_mmac_reformed/candidates/C1/correctness.json)）。
+
+### 5.2 三独立进程完整调用配对与架构改革前后对比
+
+同卡 A/A 校准：`d = 0.00132`（`0.132%`），收益门槛 `g = 3.00%`（[000_aa_parent.csv](evidence_mmac_reformed/timing/C1/000_aa_parent.csv)）。
+
+| 轮次 / 候选与形状 | 首测父版 median (µs) | 首测候选 median / p90 (µs) | 父版 / 候选（三窗范围） | PyTorch / 候选（三窗范围） | 三窗判定与最终裁决 |
+|---|---:|---:|---:|---:|---|
+| 改革前最优（Round 1 `C2` · `1024³`） | 45.247 | 42.603 / 42.722 | `1.0614–1.0624×` | `0.3973–0.3985×` | gain（但 `2048³` `0.537×` 退化 → `retain_parent`） |
+| **改革后 `C1` · `1024³`** | **45.246** | **42.288 / 42.560** | **`1.0678–1.0729×`** | **`0.3964–0.3984×`** | **稳定获益（3/3 gain）** |
+| **改革后 `C1` · `2048³`** | **190.089** | **165.569 / 165.838** | **`1.1477–1.1481×`** | **`0.3534–0.3540×`** | **稳定获益（3/3 gain）→ `archive_candidate`** |
+
+原始配对摘要与 `hipprof` 记录：[paired_summary.json](evidence_mmac_reformed/timing/C1/paired_summary.json) · [run_summary.json](evidence_mmac_reformed/run_summary.json) · [M1024 PMC](evidence_mmac_reformed/profiles/C1/M1024/pmc/trace.txt) · [M2048 PMC](evidence_mmac_reformed/profiles/C1/M2048/pmc/trace.txt)。
+
+### 5.3 `hipprof --pmc` 机理核验与科学诚实边界
+
+- **`1024³` 分支**：`VGPR = 88`、`LDS = 8 KiB`（8 blocks/CU）、`scratch = 0`、`LDS bank conflict = 3.74%`，单纯通过 swizzled LDS 布局兑现 **`+6.8% ~ +7.3%`** 加速。
+- **`2048³` 分支**：`128×256×32` 将 A 矩阵跨 N 维重读减半（`16 → 8`），`LDS bank conflict` 从父版 **`8.57%` 降至 `4.77%`**，`VGPR = 224`（`< 255` 上限，`scratch = 0`），兑现 **`+14.8%`** 实机加速。
+- **诚实保留的边界与反证**：
+  1. Agent 主动报告其初始“降低 L1 stall”的预测被 `hipprof` **证伪**（`L1 stall` 实际从 `14.52% → 18.64%`，`L2 hit` `90.74% → 88.91%`），`2048³` 增益真实源于 A 重读减半与 LDS bank conflict 减半；
+  2. 同卡 `torch.mm` 仍显著快于自研内核（`PyTorch / C1 ≈ 0.354×` on `2048³`、`0.397×` on `1024³`），与厂商闭源汇编库的差距仍待后续多级寄存器分块/指令调度研究缩小；
+  3. `VGPR = 224` 接近上限，且分派阈值 `160` 仅在 `blocks_128 = 64` 与 `256` 实测，中间区间 `[80, 160)` 待后续多形状验证；`measured_dram_bytes` 与 `measured_occupancy` 仍严格保持未观测/仅计有效带宽。

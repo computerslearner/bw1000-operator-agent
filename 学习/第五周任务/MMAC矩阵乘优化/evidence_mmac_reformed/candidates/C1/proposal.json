@@ -1,0 +1,33 @@
+{
+  "parent_evidence_ids": [
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "monday_environment",
+    "parent_source_mmac",
+    "pmc_mmac128_2048"
+  ],
+  "reversal_explanation": "The parent's single 128x128x32/th256/swizzle branch wins on 2048^3 (183.82us vs MMAC64 234.96us) but loses on 1024^3 (51.16us vs MMAC64 44.86us, monday_parent_baselines) because at 1024^3 it emits only 8x8=64 blocks for 80 CUs (estimate_mmac_config: underfills_80_cu, 16 idle CUs), while at 2048^3 it emits 256 blocks at 4 blocks/CU and halves A/B re-reads (32->16). My own HCU4 micro-sweeps show the reversal continues in the OTHER direction for an even wider tile: 128x256x32/th256/swizzle is the M2048 champion (168.46us = 1.1112x parent, 128 blocks, waves 0.8, a_rereads 16->8) but is unusable on 1024^3 where it would give 8x4=32 blocks (~40% CU fill); conversely 64x64x32/th128/swizzle is the M1024 champion (44.36us = 1.0697x, 256 blocks) yet is the WORST large-shape config measured (2048^3 MMAC64 234.96us, monday_parent_baselines). So neither template can cover both shapes and the branch condition must be a CU-fill count, not a shape constant. The threshold is raised from the parent's 80 to 160 blocks_128 because the large branch now uses tile_n=256, i.e. it needs roughly 2x the 128x128 block count to still reach 80 CUs: 1024^3 -> 64 < 160 -> mid branch; 2048^3 -> 256 >= 160 -> large branch.",
+  "bottleneck_hypothesis": "Two distinct, measured病灶, one per branch, both in data movement rather than in the MMAC issue rate. (1) 2048^3 (pmc_mmac128_2048): kernel time 181us of 183.8us wall (>98% in-kernel), L1 cache unit stalled 14.52% with L2 hit 90.74%, LDS bank conflict 8.57%, scratch=0, VGPR=136, LDS 16 KiB -> 4 blocks/CU. The stall is serial A/B staging wait, and the re-read census shows the 128x128 tile re-reads A 16x and B 16x per tile pass. Widening the output tile to 128x256 halves A re-reads (16->8) and cuts LDS staging round-trips per FLOP at the cost of residency 4->2 blocks/CU; the measured 1.1112x says the re-read/L1-stall saving dominates the residency loss, whereas every attempt to fix the same stall by ADDING stages or shrinking tile_k loses (num_stages=2 at tile_k=32 -> 0.5556x with LDS 32 KiB / 2 blocks/CU; 128x128x16 s2 -> 0.4469x; s1 -> 0.4055x; tile_k=64 -> 0.5787x). (2) 1024^3: the parent mid branch runs UNswizzled (parent_source_mmac sets swizzle=False below the CU threshold) while carrying the same 8.57% LDS bank-conflict exposure, so adding make_swizzled_layout to both operands is a pure LDS-layout fix that needs no extra LDS (8 KiB, 8 blocks/CU unchanged) and no extra registers.",
+  "expected_metric_change": "Predicted full-call wall (same-card paired, allocation included): 1024^3 44.86us -> ~44.4us (~1.06-1.07x, from the two independent sweep repeats 1.0613x/1.0697x); 2048^3 183.82us -> ~168.5us (~1.09-1.11x, sweep 1.1112x). Kernel time should drop on 2048^3 from 189.47us with L1 stall falling below 14.52% and LDS bank conflict below 8.57% on both shapes; grid on 2048^3 changes from (16,16,1)/256 blocks to (8,16,1)/128 blocks at block=256, and on 1024^3 stays (16,16,1)/256 blocks at block=128. LDS rises 16 KiB -> 24 KiB on the large branch (residency 4 -> 2 blocks/CU, still 128 blocks over 80 CUs); mid branch LDS stays 8 KiB. v_mmac must remain present in every compiled branch (sweep mmac_call_count=5 for all num_stages=1 configs).",
+  "falsification": "Falsified and reverted if any of: (a) 3-window paired run shows regression on EITHER target shape (zero-regression gate) or fails to beat the faster per-shape parent; (b) profile_candidate reports scratch/spill > 0 or VGPR at the 255 arch cap on the 128x256 branch, which would mean the 1.1112x was bought with an unbounded accumulator (128x256 fp32 over 256 threads) and the gain is not architecturally sound - in that case the reserved 2nd candidate switches the large branch to the measured 1.0419x 256x128x32/th512/swizzle (64 fp32 accumulator per thread); (c) any K%32!=0 shape (270/530/1040) or the lifecycle check exceeds atol=rtol=5e-3, or compiled_hip_audit reports mmac_call_count==0 (silent scalar fallback); (d) the gain does not reproduce after formal recompile (kernel-time drop without wall drop, per the R08 lesson); (e) an intermediate shape with blocks_128 in [80,160) regresses versus the parent's 128x128 branch, which would mean the threshold move from 80 to 160 over-generalized beyond the two registered shapes.",
+  "mechanism_family": "mmac_shape_dispatch",
+  "composed_dispatch": {
+    "mid_cfg": {
+      "tile_m": 64,
+      "tile_n": 64,
+      "tile_k": 32,
+      "threads": 128,
+      "num_stages": 1,
+      "swizzle": true
+    },
+    "large_cfg": {
+      "tile_m": 128,
+      "tile_n": 256,
+      "tile_k": 32,
+      "threads": 256,
+      "num_stages": 1,
+      "swizzle": true
+    },
+    "cu_threshold_blocks_128": 160
+  }
+}

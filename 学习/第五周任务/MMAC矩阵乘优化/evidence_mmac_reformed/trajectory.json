@@ -1,0 +1,2762 @@
+[
+  {
+    "step": 1,
+    "assistant_content": null,
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-aa9ddc05d3fe913b",
+        "type": "function",
+        "function": {
+          "name": "inspect_hardware_and_parent",
+          "arguments": "{}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 1,
+    "tool_name": "inspect_hardware_and_parent",
+    "tool_result_summary": {
+      "keys": [
+        "pci_bus_id",
+        "registered_evidence_ids",
+        "budgets",
+        "hardware",
+        "monday_mmac_baselines",
+        "pmc_mmac128_2048",
+        "parent_source",
+        "mmac_cheatsheet",
+        "skill_bundle_sha256",
+        "skill_guidance"
+      ]
+    }
+  },
+  {
+    "step": 2,
+    "assistant_content": "Parent evidence loaded. Key病灶 on 2048³ MMAC128: L1 stall 14.52%, LDS bank conflict 8.57%, VGPR 136, LDS 16 KiB (4 blocks/CU), and kernel time ≈ 98% of wall (so kernel-side wins translate to wall). On 1024³, MMAC128 only launches 64 blocks (< 80 CU) → underfill, which is why MMAC64 wins there.\n\nLet me zero-GPU screen a broad config space for both shapes first.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-9e461020b258f3a2",
+        "type": "function",
+        "function": {
+          "name": "estimate_mmac_config",
+          "arguments": "{\"configs\": [{\"label\": \"par64_64x64x32_th128\", \"tile_m\": 64, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 128, \"num_stages\": 1, \"swizzle\": false}, {\"label\": \"par128_128x128x32_th256_swz\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x64x32_th256_swz\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"64x128x32_th256_swz\", \"tile_m\": 64, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x64x32_th128_swz\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 128, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x64x16_th256_swz_s2\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"128x64x32_th256_swz_s2\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"64x64x32_th128_swz\", \"tile_m\": 64, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 128, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x128x16_th256_swz_s2\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"128x128x16_th256_swz_s1\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x128x32_th256_swz_s2\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"128x128x32_th512_swz\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 512, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x256x32_th512_swz\", \"tile_m\": 128, \"tile_n\": 256, \"tile_k\": 32, \"threads\": 512, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"256x128x32_th512_swz\", \"tile_m\": 256, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 512, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x128x64_th256_swz\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 64, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x128x16_th512_swz_s2\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 16, \"threads\": 512, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"64x64x32_th256_swz\", \"tile_m\": 64, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x64x32_th256_noswz\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": false}]}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 2,
+    "tool_name": "estimate_mmac_config",
+    "tool_result_summary": {
+      "status": "ok",
+      "estimates": [
+        {
+          "label": "par64_64x64x32_th128",
+          "cfg": {
+            "label": "par64_64x64x32_th128",
+            "tile_m": 64,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": false
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              32,
+              32,
+              1
+            ],
+            "grid_blocks": 1024,
+            "estimated_waves": 1.6,
+            "a_rereads": 32,
+            "b_rereads": 32,
+            "warnings": []
+          }
+        },
+        {
+          "label": "par128_128x128x32_th256_swz",
+          "cfg": {
+            "label": "par128_128x128x32_th256_swz",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.2,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          }
+        },
+        {
+          "label": "128x64x32_th256_swz",
+          "cfg": {
+            "label": "128x64x32_th256_swz",
+            "tile_m": 128,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              32,
+              16,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 1.28,
+            "a_rereads": 32,
+            "b_rereads": 16,
+            "warnings": []
+          }
+        },
+        {
+          "label": "64x128x32_th256_swz",
+          "cfg": {
+            "label": "64x128x32_th256_swz",
+            "tile_m": 64,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              32,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 1.28,
+            "a_rereads": 16,
+            "b_rereads": 32,
+            "warnings": []
+          }
+        },
+        {
+          "label": "128x64x32_th128_swz",
+          "cfg": {
+            "label": "128x64x32_th128_swz",
+            "tile_m": 128,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              32,
+              16,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 1.28,
+            "a_rereads": 32,
+            "b_rereads": 16,
+            "warnings": []
+          }
+        },
+        {
+          "label": "128x64x16_th256_swz_s2",
+          "cfg": {
+            "label": "128x64x16_th256_swz_s2",
+            "tile_m": 128,
+            "tile_n": 64,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              32,
+              16,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 1.28,
+            "a_rereads": 32,
+            "b_rereads": 16,
+            "warnings": []
+          }
+        },
+        {
+          "label": "128x64x32_th256_swz_s2",
+          "cfg": {
+            "label": "128x64x32_th256_swz_s2",
+            "tile_m": 128,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": [
+              "lds_halves_residency: num_stages=2 raises LDS to 24576 B, capping residency at 2 blocks/CU (consider tile_k=16 to keep LDS<=16 KiB)"
+            ]
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              32,
+              16,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 3.2,
+            "a_rereads": 32,
+            "b_rereads": 16,
+            "warnings": [
+              "lds_halves_residency: num_stages=2 raises LDS to 24576 B, capping residency at 2 blocks/CU (consider tile_k=16 to keep LDS<=16 KiB)"
+            ]
+          }
+        },
+        {
+          "label": "64x64x32_th128_swz",
+          "cfg": {
+            "label": "64x64x32_th128_swz",
+            "tile_m": 64,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              32,
+              32,
+              1
+            ],
+            "grid_blocks": 1024,
+            "estimated_waves": 1.6,
+            "a_rereads": 32,
+            "b_rereads": 32,
+            "warnings": []
+          }
+        },
+        {
+          "label": "128x128x16_th256_swz_s2",
+          "cfg": {
+            "label": "128x128x16_th256_swz_s2",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.2,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          }
+        },
+        {
+          "label": "128x128x16_th256_swz_s1",
+          "cfg": {
+            "label": "128x128x16_th256_swz_s1",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.1,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          }
+        },
+        {
+          "label": "128x128x32_th256_swz_s2",
+          "cfg": {
+            "label": "128x128x32_th256_swz_s2",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 32768,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.4,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "lds_halves_residency: num_stages=2 raises LDS to 32768 B, capping residency at 2 blocks/CU (consider tile_k=16 to keep LDS<=16 KiB)",
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 32768,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 1.6,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": [
+              "lds_halves_residency: num_stages=2 raises LDS to 32768 B, capping residency at 2 blocks/CU (consider tile_k=16 to keep LDS<=16 KiB)"
+            ]
+          }
+        },
+        {
+          "label": "128x128x32_th512_swz",
+          "cfg": {
+            "label": "128x128x32_th512_swz",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "M1024": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.2,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "M2048": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": 3,
+    "assistant_content": "Screening is decisive: on 1024³ the only warning-free high-fill configs are 128×64×32 / 64×128×32 (128 blocks, 5 blocks/CU), while 128×128 underfills (64 blocks). On 2048³, `128x128x16 + num_stages=2` keeps LDS at 16 KiB (4 blocks/CU) so it can attack the 14.52% L1 stall **without** the known residency-halving trap. Now measuring both shapes on HCU4.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-b4e2f5109346f979",
+        "type": "function",
+        "function": {
+          "name": "micro_sweep_mmac",
+          "arguments": "{\"shape_id\": \"M1024\", \"configs\": [{\"label\": \"par64_64x64x32_th128\", \"tile_m\": 64, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 128, \"num_stages\": 1, \"swizzle\": false}, {\"label\": \"128x64x32_th256_swz\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"64x128x32_th256_swz\", \"tile_m\": 64, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x64x32_th128_swz\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 128, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x64x16_th256_swz_s2\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"64x128x16_th256_swz_s2\", \"tile_m\": 64, \"tile_n\": 128, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"64x64x16_th128_swz_s2\", \"tile_m\": 64, \"tile_n\": 64, \"tile_k\": 16, \"threads\": 128, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"64x64x32_th128_swz\", \"tile_m\": 64, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 128, \"num_stages\": 1, \"swizzle\": true}]}"
+        }
+      },
+      {
+        "id": "chatcmpl-tool-9f0e3f8d22b70e67",
+        "type": "function",
+        "function": {
+          "name": "micro_sweep_mmac",
+          "arguments": "{\"shape_id\": \"M2048\", \"configs\": [{\"label\": \"par128_128x128x32_th256_swz\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x128x16_th256_swz_s2\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"128x128x16_th256_swz_s1\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"128x128x32_th256_swz_s2\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"128x64x16_th256_swz_s2\", \"tile_m\": 128, \"tile_n\": 64, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"64x128x16_th256_swz_s2\", \"tile_m\": 64, \"tile_n\": 128, \"tile_k\": 16, \"threads\": 256, \"num_stages\": 2, \"swizzle\": true}, {\"label\": \"128x128x32_th512_swz\", \"tile_m\": 128, \"tile_n\": 128, \"tile_k\": 32, \"threads\": 512, \"num_stages\": 1, \"swizzle\": true}, {\"label\": \"64x64x16_th128_swz_s2\", \"tile_m\": 64, \"tile_n\": 64, \"tile_k\": 16, \"threads\": 128, \"num_stages\": 2, \"swizzle\": true}]}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 3,
+    "tool_name": "micro_sweep_mmac",
+    "tool_result_summary": {
+      "shape_id": "M1024",
+      "m": 1024,
+      "k": 1024,
+      "n": 1024,
+      "results": [
+        {
+          "label": "64x64x32_th128_swz",
+          "cfg": {
+            "label": "64x64x32_th128_swz",
+            "tile_m": 64,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.69,
+          "cand_median_us": 44.936,
+          "speedup_vs_parent": 1.0613
+        },
+        {
+          "label": "128x64x32_th256_swz",
+          "cfg": {
+            "label": "128x64x32_th256_swz",
+            "tile_m": 128,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.721,
+          "cand_median_us": 45.12,
+          "speedup_vs_parent": 1.0576
+        },
+        {
+          "label": "par64_64x64x32_th128",
+          "cfg": {
+            "label": "par64_64x64x32_th128",
+            "tile_m": 64,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": false
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.476,
+          "cand_median_us": 47.976,
+          "speedup_vs_parent": 0.9896
+        },
+        {
+          "label": "128x64x32_th128_swz",
+          "cfg": {
+            "label": "128x64x32_th128_swz",
+            "tile_m": 128,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.44,
+          "cand_median_us": 49.043,
+          "speedup_vs_parent": 0.9673
+        },
+        {
+          "label": "64x128x16_th256_swz_s2",
+          "cfg": {
+            "label": "64x128x16_th256_swz_s2",
+            "tile_m": 64,
+            "tile_n": 128,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 47.582,
+          "cand_median_us": 59.394,
+          "speedup_vs_parent": 0.8011
+        },
+        {
+          "label": "128x64x16_th256_swz_s2",
+          "cfg": {
+            "label": "128x64x16_th256_swz_s2",
+            "tile_m": 128,
+            "tile_n": 64,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 47.533,
+          "cand_median_us": 60.951,
+          "speedup_vs_parent": 0.7799
+        },
+        {
+          "label": "64x128x32_th256_swz",
+          "cfg": {
+            "label": "64x128x32_th256_swz",
+            "tile_m": 64,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.384,
+          "cand_median_us": 68.968,
+          "speedup_vs_parent": 0.687
+        },
+        {
+          "label": "64x64x16_th128_swz_s2",
+          "cfg": {
+            "label": "64x64x16_th128_swz_s2",
+            "tile_m": 64,
+            "tile_n": 64,
+            "tile_k": 16,
+            "threads": 128,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 47.748,
+          "cand_median_us": 80.067,
+          "speedup_vs_parent": 0.5963
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S1_M1024"
+    }
+  },
+  {
+    "step": 3,
+    "tool_name": "micro_sweep_mmac",
+    "tool_result_summary": {
+      "shape_id": "M2048",
+      "m": 2048,
+      "k": 2048,
+      "n": 2048,
+      "results": [
+        {
+          "label": "par128_128x128x32_th256_swz",
+          "cfg": {
+            "label": "par128_128x128x32_th256_swz",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.208,
+          "cand_median_us": 186.582,
+          "speedup_vs_parent": 1.0034
+        },
+        {
+          "label": "128x128x32_th512_swz",
+          "cfg": {
+            "label": "128x128x32_th512_swz",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.096,
+          "cand_median_us": 222.046,
+          "speedup_vs_parent": 0.8426
+        },
+        {
+          "label": "64x128x16_th256_swz_s2",
+          "cfg": {
+            "label": "64x128x16_th256_swz_s2",
+            "tile_m": 64,
+            "tile_n": 128,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              32,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 1.28,
+            "a_rereads": 16,
+            "b_rereads": 32,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 186.718,
+          "cand_median_us": 235.619,
+          "speedup_vs_parent": 0.7925
+        },
+        {
+          "label": "128x64x16_th256_swz_s2",
+          "cfg": {
+            "label": "128x64x16_th256_swz_s2",
+            "tile_m": 128,
+            "tile_n": 64,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              32,
+              16,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 1.28,
+            "a_rereads": 32,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 186.95,
+          "cand_median_us": 287.726,
+          "speedup_vs_parent": 0.6498
+        },
+        {
+          "label": "64x64x16_th128_swz_s2",
+          "cfg": {
+            "label": "64x64x16_th128_swz_s2",
+            "tile_m": 64,
+            "tile_n": 64,
+            "tile_k": 16,
+            "threads": 128,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              32,
+              32,
+              1
+            ],
+            "grid_blocks": 1024,
+            "estimated_waves": 1.6,
+            "a_rereads": 32,
+            "b_rereads": 32,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 187.106,
+          "cand_median_us": 314.725,
+          "speedup_vs_parent": 0.5945
+        },
+        {
+          "label": "128x128x32_th256_swz_s2",
+          "cfg": {
+            "label": "128x128x32_th256_swz_s2",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 32768,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 1.6,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": [
+              "lds_halves_residency: num_stages=2 raises LDS to 32768 B, capping residency at 2 blocks/CU (consider tile_k=16 to keep LDS<=16 KiB)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 186.912,
+          "cand_median_us": 336.387,
+          "speedup_vs_parent": 0.5556
+        },
+        {
+          "label": "128x128x16_th256_swz_s2",
+          "cfg": {
+            "label": "128x128x16_th256_swz_s2",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 2,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 186.593,
+          "cand_median_us": 417.557,
+          "speedup_vs_parent": 0.4469
+        },
+        {
+          "label": "128x128x16_th256_swz_s1",
+          "cfg": {
+            "label": "128x128x16_th256_swz_s1",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 16,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 16,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.102,
+          "cand_median_us": 461.372,
+          "speedup_vs_parent": 0.4055
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S2_M2048"
+    }
+  },
+  {
+    "step": 4,
+    "assistant_content": "Strong signal already. Two findings:\n\n**M1024:** `64x64x32_th128 + swizzle` = **1.0613×** (44.94 µs) — a *pure LDS-layout* change vs the unswizzled parent, matching `128x64x32_th256_swz` (1.0576×). Note the sharp asymmetry: `128x64` wins (1.058×) but `64x128` collapses (0.687×) → M-major blocking is what matters. All `num_stages=2` variants lose badly (0.60–0.80×).\n\n**M2048:** nothing beat the parent yet; `tile_k=16` is catastrophic (0.41–0.45×) → doubling K-loop iterations/syncs is the dominant cost. That implies testing the **opposite** direction (tile_k=64, larger M-tiles), not more pipelining.\n\nUsing sweep #3 on M2048 along the untested M-major / larger-K-tile axis, and sweep #4 to break the M1024 tie.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-bb7af1e4efeb3d59",
+        "type": "function",
+        "function": {
+          "name": "micro_sweep_mmac",
+          "arguments": "{\"configs\": [{\"label\": \"par128_128x128x32_th256_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 256, \"tile_k\": 32, \"tile_m\": 128, \"tile_n\": 128}, {\"label\": \"128x128x64_th256_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 256, \"tile_k\": 64, \"tile_m\": 128, \"tile_n\": 128}, {\"label\": \"128x128x64_th512_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 512, \"tile_k\": 64, \"tile_m\": 128, \"tile_n\": 128}, {\"label\": \"256x64x32_th256_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 256, \"tile_k\": 32, \"tile_m\": 256, \"tile_n\": 64}, {\"label\": \"256x128x32_th512_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 512, \"tile_k\": 32, \"tile_m\": 256, \"tile_n\": 128}, {\"label\": \"128x256x32_th256_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 256, \"tile_k\": 32, \"tile_m\": 128, \"tile_n\": 256}, {\"label\": \"128x128x32_th256_noswz\", \"num_stages\": 1, \"swizzle\": false, \"threads\": 256, \"tile_k\": 32, \"tile_m\": 128, \"tile_n\": 128}, {\"label\": \"256x64x32_th512_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 512, \"tile_k\": 32, \"tile_m\": 256, \"tile_n\": 64}], \"shape_id\": \"M2048\"}"
+        }
+      },
+      {
+        "id": "chatcmpl-tool-a130fc56bb81a5a7",
+        "type": "function",
+        "function": {
+          "name": "micro_sweep_mmac",
+          "arguments": "{\"configs\": [{\"label\": \"par64_64x64x32_th128\", \"num_stages\": 1, \"swizzle\": false, \"threads\": 128, \"tile_k\": 32, \"tile_m\": 64, \"tile_n\": 64}, {\"label\": \"64x64x32_th128_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 128, \"tile_k\": 32, \"tile_m\": 64, \"tile_n\": 64}, {\"label\": \"128x64x32_th256_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 256, \"tile_k\": 32, \"tile_m\": 128, \"tile_n\": 64}, {\"label\": \"64x64x32_th256_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 256, \"tile_k\": 32, \"tile_m\": 64, \"tile_n\": 64}, {\"label\": \"64x64x32_th128_noswz_repl\", \"num_stages\": 1, \"swizzle\": false, \"threads\": 128, \"tile_k\": 32, \"tile_m\": 64, \"tile_n\": 64}, {\"label\": \"64x64x64_th128_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 128, \"tile_k\": 64, \"tile_m\": 64, \"tile_n\": 64}, {\"label\": \"128x32x32_th128_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 128, \"tile_k\": 32, \"tile_m\": 128, \"tile_n\": 32}, {\"label\": \"128x64x64_th256_swz\", \"num_stages\": 1, \"swizzle\": true, \"threads\": 256, \"tile_k\": 64, \"tile_m\": 128, \"tile_n\": 64}], \"shape_id\": \"M1024\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 4,
+    "tool_name": "micro_sweep_mmac",
+    "tool_result_summary": {
+      "shape_id": "M2048",
+      "m": 2048,
+      "k": 2048,
+      "n": 2048,
+      "results": [
+        {
+          "label": "128x256x32_th256_swz",
+          "cfg": {
+            "label": "128x256x32_th256_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 256,
+            "tile_k": 32,
+            "tile_m": 128,
+            "tile_n": 256
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 256,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.8,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.188,
+          "cand_median_us": 168.459,
+          "speedup_vs_parent": 1.1112
+        },
+        {
+          "label": "256x128x32_th512_swz",
+          "cfg": {
+            "label": "256x128x32_th512_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 512,
+            "tile_k": 32,
+            "tile_m": 256,
+            "tile_n": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 256,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.184,
+          "cand_median_us": 179.658,
+          "speedup_vs_parent": 1.0419
+        },
+        {
+          "label": "par128_128x128x32_th256_swz",
+          "cfg": {
+            "label": "par128_128x128x32_th256_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 256,
+            "tile_k": 32,
+            "tile_m": 128,
+            "tile_n": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.096,
+          "cand_median_us": 187.021,
+          "speedup_vs_parent": 1.0004
+        },
+        {
+          "label": "128x128x32_th256_noswz",
+          "cfg": {
+            "label": "128x128x32_th256_noswz",
+            "num_stages": 1,
+            "swizzle": false,
+            "threads": 256,
+            "tile_k": 32,
+            "tile_m": 128,
+            "tile_n": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.395,
+          "cand_median_us": 192.803,
+          "speedup_vs_parent": 0.972
+        },
+        {
+          "label": "256x64x32_th512_swz",
+          "cfg": {
+            "label": "256x64x32_th512_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 512,
+            "tile_k": 32,
+            "tile_m": 256,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 256,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 20480,
+            "max_blocks_by_lds": 3,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 3,
+            "grid": [
+              32,
+              8,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 1.07,
+            "a_rereads": 32,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.071,
+          "cand_median_us": 247.881,
+          "speedup_vs_parent": 0.7547
+        },
+        {
+          "label": "128x128x64_th512_swz",
+          "cfg": {
+            "label": "128x128x64_th512_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 512,
+            "tile_k": 64,
+            "tile_m": 128,
+            "tile_n": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 64,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 32768,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 1.6,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.644,
+          "cand_median_us": 280.387,
+          "speedup_vs_parent": 0.6692
+        },
+        {
+          "label": "128x128x64_th256_swz",
+          "cfg": {
+            "label": "128x128x64_th256_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 256,
+            "tile_k": 64,
+            "tile_m": 128,
+            "tile_n": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 64,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 32768,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 1.6,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.225,
+          "cand_median_us": 323.55,
+          "speedup_vs_parent": 0.5787
+        },
+        {
+          "label": "256x64x32_th256_swz",
+          "cfg": {
+            "label": "256x64x32_th256_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 256,
+            "tile_k": 32,
+            "tile_m": 256,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 256,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 20480,
+            "max_blocks_by_lds": 3,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 3,
+            "grid": [
+              32,
+              8,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 1.07,
+            "a_rereads": 32,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.767,
+          "cand_median_us": 421.212,
+          "speedup_vs_parent": 0.4458
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S3_M2048"
+    }
+  },
+  {
+    "step": 4,
+    "tool_name": "micro_sweep_mmac",
+    "tool_result_summary": {
+      "shape_id": "M1024",
+      "m": 1024,
+      "k": 1024,
+      "n": 1024,
+      "results": [
+        {
+          "label": "64x64x32_th128_swz",
+          "cfg": {
+            "label": "64x64x32_th128_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 128,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.449,
+          "cand_median_us": 44.356,
+          "speedup_vs_parent": 1.0697
+        },
+        {
+          "label": "128x64x32_th256_swz",
+          "cfg": {
+            "label": "128x64x32_th256_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 256,
+            "tile_k": 32,
+            "tile_m": 128,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.171,
+          "cand_median_us": 44.635,
+          "speedup_vs_parent": 1.0568
+        },
+        {
+          "label": "128x64x64_th256_swz",
+          "cfg": {
+            "label": "128x64x64_th256_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 256,
+            "tile_k": 64,
+            "tile_m": 128,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 64,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.329,
+          "cand_median_us": 46.248,
+          "speedup_vs_parent": 1.0234
+        },
+        {
+          "label": "64x64x32_th128_noswz_repl",
+          "cfg": {
+            "label": "64x64x32_th128_noswz_repl",
+            "num_stages": 1,
+            "swizzle": false,
+            "threads": 128,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.318,
+          "cand_median_us": 47.297,
+          "speedup_vs_parent": 1.0004
+        },
+        {
+          "label": "par64_64x64x32_th128",
+          "cfg": {
+            "label": "par64_64x64x32_th128",
+            "num_stages": 1,
+            "swizzle": false,
+            "threads": 128,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.378,
+          "cand_median_us": 47.49,
+          "speedup_vs_parent": 0.9976
+        },
+        {
+          "label": "64x64x32_th256_swz",
+          "cfg": {
+            "label": "64x64x32_th256_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 256,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.619,
+          "cand_median_us": 59.863,
+          "speedup_vs_parent": 0.7955
+        },
+        {
+          "label": "64x64x64_th128_swz",
+          "cfg": {
+            "label": "64x64x64_th128_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 128,
+            "tile_k": 64,
+            "tile_m": 64,
+            "tile_n": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 64,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.506,
+          "cand_median_us": 82.521,
+          "speedup_vs_parent": 0.5757
+        },
+        {
+          "label": "128x32x32_th128_swz",
+          "cfg": {
+            "label": "128x32x32_th128_swz",
+            "num_stages": 1,
+            "swizzle": true,
+            "threads": 128,
+            "tile_k": 32,
+            "tile_m": 128,
+            "tile_n": 32
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 32,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 10240,
+            "max_blocks_by_lds": 6,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 6,
+            "grid": [
+              32,
+              8,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.53,
+            "a_rereads": 32,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.446,
+          "cand_median_us": 92.411,
+          "speedup_vs_parent": 0.5134
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S4_M1024"
+    }
+  },
+  {
+    "step": 5,
+    "assistant_content": "Both shapes now have clear measured winners, and the two sweeps cross-validate:\n\n**M1024:** `64x64x32_th128 + swizzle` → 44.36 µs, **1.0697×** (repeat: 1.0613×). The unswizzled duplicate config measured 1.0004×/0.9976× → the gain is causally the **swizzled LDS layout** (attacks the 8.57% bank-conflict term), not tile/thread drift.\n\n**M2048:** `128x256x32_th256_swz` → 168.46 µs, **1.1112×**. This is the *opposite* direction from the failed experiments: it cuts A/B global re-reads (a_rereads 16→8) instead of adding pipeline stages. Runner-up `256x128x32_th512_swz` = 1.0419×.\n\nCrucially, `128x256` **collapses on 1024³** (only 8×4=32 blocks → 40% CU fill) but wins on 2048³ (128 blocks) — a genuine reversal requiring per-shape dispatch with a threshold high enough that the wide tile still fills 80 CUs.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-a0fdf7ccf8d97f81",
+        "type": "function",
+        "function": {
+          "name": "compose_and_verify_dispatch",
+          "arguments": "{\"parent_evidence_ids\": [\"monday_hardware_snapshot\", \"monday_parent_baselines\", \"monday_environment\", \"parent_source_mmac\", \"pmc_mmac128_2048\"], \"mid_cfg\": {\"tile_m\": 64, \"tile_n\": 64, \"tile_k\": 32, \"threads\": 128, \"num_stages\": 1, \"swizzle\": true}, \"large_cfg\": {\"tile_m\": 128, \"tile_n\": 256, \"tile_k\": 32, \"threads\": 256, \"num_stages\": 1, \"swizzle\": true}, \"cu_threshold_blocks_128\": 160, \"reversal_explanation\": \"The parent's single 128x128x32/th256/swizzle branch wins on 2048^3 (183.82us vs MMAC64 234.96us) but loses on 1024^3 (51.16us vs MMAC64 44.86us, monday_parent_baselines) because at 1024^3 it emits only 8x8=64 blocks for 80 CUs (estimate_mmac_config: underfills_80_cu, 16 idle CUs), while at 2048^3 it emits 256 blocks at 4 blocks/CU and halves A/B re-reads (32->16). My own HCU4 micro-sweeps show the reversal continues in the OTHER direction for an even wider tile: 128x256x32/th256/swizzle is the M2048 champion (168.46us = 1.1112x parent, 128 blocks, waves 0.8, a_rereads 16->8) but is unusable on 1024^3 where it would give 8x4=32 blocks (~40% CU fill); conversely 64x64x32/th128/swizzle is the M1024 champion (44.36us = 1.0697x, 256 blocks) yet is the WORST large-shape config measured (2048^3 MMAC64 234.96us, monday_parent_baselines). So neither template can cover both shapes and the branch condition must be a CU-fill count, not a shape constant. The threshold is raised from the parent's 80 to 160 blocks_128 because the large branch now uses tile_n=256, i.e. it needs roughly 2x the 128x128 block count to still reach 80 CUs: 1024^3 -> 64 < 160 -> mid branch; 2048^3 -> 256 >= 160 -> large branch.\", \"bottleneck_hypothesis\": \"Two distinct, measured病灶, one per branch, both in data movement rather than in the MMAC issue rate. (1) 2048^3 (pmc_mmac128_2048): kernel time 181us of 183.8us wall (>98% in-kernel), L1 cache unit stalled 14.52% with L2 hit 90.74%, LDS bank conflict 8.57%, scratch=0, VGPR=136, LDS 16 KiB -> 4 blocks/CU. The stall is serial A/B staging wait, and the re-read census shows the 128x128 tile re-reads A 16x and B 16x per tile pass. Widening the output tile to 128x256 halves A re-reads (16->8) and cuts LDS staging round-trips per FLOP at the cost of residency 4->2 blocks/CU; the measured 1.1112x says the re-read/L1-stall saving dominates the residency loss, whereas every attempt to fix the same stall by ADDING stages or shrinking tile_k loses (num_stages=2 at tile_k=32 -> 0.5556x with LDS 32 KiB / 2 blocks/CU; 128x128x16 s2 -> 0.4469x; s1 -> 0.4055x; tile_k=64 -> 0.5787x). (2) 1024^3: the parent mid branch runs UNswizzled (parent_source_mmac sets swizzle=False below the CU threshold) while carrying the same 8.57% LDS bank-conflict exposure, so adding make_swizzled_layout to both operands is a pure LDS-layout fix that needs no extra LDS (8 KiB, 8 blocks/CU unchanged) and no extra registers.\", \"expected_metric_change\": \"Predicted full-call wall (same-card paired, allocation included): 1024^3 44.86us -> ~44.4us (~1.06-1.07x, from the two independent sweep repeats 1.0613x/1.0697x); 2048^3 183.82us -> ~168.5us (~1.09-1.11x, sweep 1.1112x). Kernel time should drop on 2048^3 from 189.47us with L1 stall falling below 14.52% and LDS bank conflict below 8.57% on both shapes; grid on 2048^3 changes from (16,16,1)/256 blocks to (8,16,1)/128 blocks at block=256, and on 1024^3 stays (16,16,1)/256 blocks at block=128. LDS rises 16 KiB -> 24 KiB on the large branch (residency 4 -> 2 blocks/CU, still 128 blocks over 80 CUs); mid branch LDS stays 8 KiB. v_mmac must remain present in every compiled branch (sweep mmac_call_count=5 for all num_stages=1 configs).\", \"falsification\": \"Falsified and reverted if any of: (a) 3-window paired run shows regression on EITHER target shape (zero-regression gate) or fails to beat the faster per-shape parent; (b) profile_candidate reports scratch/spill > 0 or VGPR at the 255 arch cap on the 128x256 branch, which would mean the 1.1112x was bought with an unbounded accumulator (128x256 fp32 over 256 threads) and the gain is not architecturally sound - in that case the reserved 2nd candidate switches the large branch to the measured 1.0419x 256x128x32/th512/swizzle (64 fp32 accumulator per thread); (c) any K%32!=0 shape (270/530/1040) or the lifecycle check exceeds atol=rtol=5e-3, or compiled_hip_audit reports mmac_call_count==0 (silent scalar fallback); (d) the gain does not reproduce after formal recompile (kernel-time drop without wall drop, per the R08 lesson); (e) an intermediate shape with blocks_128 in [80,160) regresses versus the parent's 128x128 branch, which would mean the threshold move from 80 to 160 over-generalized beyond the two registered shapes.\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 5,
+    "tool_name": "compose_and_verify_dispatch",
+    "tool_result_summary": {
+      "candidate_id": "C1",
+      "status": "correctness_passed",
+      "checks_passed": 8,
+      "max_abs_err": 0.0009765625,
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M1024": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M2048": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        }
+      },
+      "fingerprint": {
+        "device_code_sha256": "2fcd854b1c8ed990426dade8c981261222fea0958f87f86263e0cf8ac1a1a9ab",
+        "launch_sha256": "50202dc118a519ee7761179c89a311e65dbc035e756bc9e664c1379075088e7c",
+        "source_sha256": "d2cb4920d6aee50f050349ef5d1f4fc54aa8494d526bf738ed9ab0a3875ed8fe",
+        "combined_device_key": "bde28ecb491d5418dfe9d10d4e8fbada270e2d25d897d524a5a5e0e7c1cc42fe"
+      },
+      "valid_candidates_used": 1,
+      "valid_candidates_budget": 2
+    }
+  },
+  {
+    "step": 6,
+    "assistant_content": "C1 passed all 8 correctness checks with `mmac_call_count=5` on **every** path including K=270/530/1040 (no scalar fallback). Now the formal 3-window paired benchmark and independent hipprof profile.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-ad34aebeb621ef77",
+        "type": "function",
+        "function": {
+          "name": "run_paired_benchmark",
+          "arguments": "{\"candidate_id\": \"C1\"}"
+        }
+      },
+      {
+        "id": "chatcmpl-tool-94f352583c2b7bd0",
+        "type": "function",
+        "function": {
+          "name": "profile_candidate",
+          "arguments": "{\"candidate_id\": \"C1\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 6,
+    "tool_name": "run_paired_benchmark",
+    "tool_result_summary": {
+      "candidate_id": "C1",
+      "aa_gate_g": 0.03,
+      "per_shape": {
+        "M1024": {
+          "window_classes": [
+            "gain",
+            "gain",
+            "gain"
+          ],
+          "three_window_verdict": "gain",
+          "parent_over_cand_range": [
+            1.0678,
+            1.0729
+          ],
+          "pytorch_over_cand_range": [
+            0.3964,
+            0.3984
+          ],
+          "parent_median_us_screen": 45.246,
+          "cand_median_us_screen": 42.288,
+          "cand_p90_us_screen": 42.56
+        },
+        "M2048": {
+          "window_classes": [
+            "gain",
+            "gain",
+            "gain"
+          ],
+          "three_window_verdict": "gain",
+          "parent_over_cand_range": [
+            1.1477,
+            1.1481
+          ],
+          "pytorch_over_cand_range": [
+            0.3534,
+            0.354
+          ],
+          "parent_median_us_screen": 190.089,
+          "cand_median_us_screen": 165.569,
+          "cand_p90_us_screen": 165.838
+        }
+      },
+      "promotion_eligible": true
+    }
+  },
+  {
+    "step": 6,
+    "tool_name": "profile_candidate",
+    "tool_result_summary": {
+      "candidate_id": "C1",
+      "shapes": {
+        "M2048": {
+          "pmc_rc": 0,
+          "pmc_kernels": [
+            {
+              "kernel_name": "gemm_serial_sw_kernel",
+              "kernel dispatch index": "4",
+              "gpu id": "4",
+              "dispatch queue id": "0",
+              "dispatch queue index": "8",
+              "process id": "445373",
+              "thread id": "445373",
+              "grid size": "32768",
+              "work group size": "256",
+              "shared memory size": "24576",
+              "scratch size": "0",
+              "vgpr count": "224",
+              "sgpr count": "32",
+              "fbarrier count": "0",
+              "signal handle": "0x0",
+              "kernel time": "0.000176(s)",
+              "processed ALU instructions": "25.6113683352(%)",
+              "performance": "2643.668585(Gflops)",
+              "shared memory operation": "2424832",
+              "shared memory bank conflict": "4.7709734719(%)",
+              "L1 cache unit is active": "55.3939714918(%)",
+              "L1 cache unit is stalled": "18.6415745756(%)",
+              "L2 cache write unit is stalled": "0.6926851286(%)",
+              "L2 cache hit rate": "88.905152(%)"
+            }
+          ],
+          "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_reformed/profiles/C1/M2048/pmc/trace.txt"
+        },
+        "M1024": {
+          "pmc_rc": 0,
+          "pmc_kernels": [
+            {
+              "kernel_name": "gemm_serial_sw_kernel",
+              "kernel dispatch index": "4",
+              "gpu id": "4",
+              "dispatch queue id": "0",
+              "dispatch queue index": "6",
+              "process id": "445504",
+              "thread id": "445504",
+              "grid size": "32768",
+              "work group size": "128",
+              "shared memory size": "8192",
+              "scratch size": "0",
+              "vgpr count": "88",
+              "sgpr count": "32",
+              "fbarrier count": "0",
+              "signal handle": "0x0",
+              "kernel time": "0.000049(s)",
+              "processed ALU instructions": "13.3289232068(%)",
+              "performance": "1594.709333(Gflops)",
+              "shared memory operation": "622592",
+              "shared memory bank conflict": "3.7373541522(%)",
+              "L1 cache unit is active": "44.7146914242(%)",
+              "L1 cache unit is stalled": "14.0735312568(%)",
+              "L2 cache write unit is stalled": "0.6501134847(%)",
+              "L2 cache hit rate": "90.818477(%)"
+            }
+          ],
+          "pmc_trace_path": "/srv/shaowenjie-storage/hlk-learning/week5-mmac-agent/run_mmac_reformed/profiles/C1/M1024/pmc/trace.txt"
+        }
+      },
+      "dynamic_unknown": {
+        "measured_dram_bytes": null,
+        "measured_occupancy": null,
+        "physical_register_liveness": null
+      }
+    }
+  },
+  {
+    "step": 7,
+    "assistant_content": "Promotion-eligible with **zero regressions on both shapes**. Profile confirms the mechanism is sound:\n\n| | Parent (MMAC128/64) | C1 | Δ |\n|---|---|---|---|\n| 1024³ wall | 45.25 µs | **42.29 µs** | **1.068–1.073×** (3/3 windows) |\n| 2048³ wall | 190.09 µs | **165.57 µs** | **1.148×** (3/3 windows) |\n| 2048³ LDS bank conflict | 8.57% | **4.77%** | −44% |\n| 2048³ LDS / VGPR / scratch | 16 KiB / 136 / 0 | 24 KiB / 224 / **0** | no spill (224 < 255 cap) |\n| 2048³ perf | 2444 GFLOPS | 2644 GFLOPS | +8% |\n\nFalsifier (b) did **not** fire: scratch=0, so the wide tile bought no register spill. One prediction was **wrong and I'm recording it as such**: L1 stall did not fall (14.52% → 18.64%) and L2 hit dipped (90.74% → 88.91%) — the 2048³ win came from halved A re-reads + halved LDS bank conflicts, not from relieving L1 staging stalls. torch.mm still leads (0.35–0.40× of our wall), so the gap to the library remains open.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-b5a5b1c77f4bc7df",
+        "type": "function",
+        "function": {
+          "name": "finalize_decision",
+          "arguments": "{\"action\": \"archive_candidate\", \"selected_candidate_id\": \"C1\", \"stop_reason\": \"C1 archived on a 3-window confirmed, zero-regression gain on BOTH registered shapes (M1024 1.0678-1.0729x, 42.29us vs parent 45.25us; M2048 1.1477-1.1481x, 165.57us vs parent 190.09us; A/A gate g=0.03, promotion_eligible=true), so remaining candidate budget (1 of 2) is intentionally left unused. Mechanism: CU-fill-driven shape dispatch with per-branch swizzled LDS, threshold moved 80 -> 160 blocks_128 because the large branch uses tile_n=256 and needs ~2x the block count to fill 80 CUs. mid_cfg=64x64x32/th128/swizzle (LDS stays 8 KiB, 8 blocks/CU, 256 blocks) is a pure LDS-layout change - the unswizzled duplicate config measured 1.0004x/0.9976x while the swizzled one measured 1.0613x/1.0697x across two independent sweeps, isolating swizzle as the causal factor (M1024 bank conflict 3.74%, VGPR 88, scratch 0). large_cfg=128x256x32/th256/swizzle halves A re-reads 16->8 and LDS bank conflict 8.57%->4.77% at residency 4->2 blocks/CU (VGPR 224 < 255 cap, scratch=0, 2644 vs 2444 GFLOPS). Both branches are genuinely shape-reversed and neither template covers both: 128x256 yields only 32 blocks on 1024^3, and 64x64 is the worst 2048^3 config (234.96us). Measured evidence rejected the pipelining route outright: num_stages=2 at tile_k=32 = 0.5556x, 128x128x16 s2 = 0.4469x, s1 = 0.4055x, tile_k=64 = 0.5787x on 2048^3. K-tail integrity held: K=270/530/1040 plus 1024^3/2048^3 all passed 8/8 checks at max_abs_err 9.77e-4 (atol 5e-3) with mmac_call_count=5 and allreduce_count=0, so no silent scalar fallback. Honest caveats carried forward: (1) the predicted L1-stall relief was FALSIFIED - L1 stall rose 14.52% -> 18.64% and L2 hit fell 90.74% -> 88.91%, so the 2048^3 gain came from reduced A re-reads and LDS bank conflicts, not from L1 staging; (2) torch.mm is still 0.354x (2048^3) and 0.396x (1024^3) of our wall, so the library gap is unresolved; (3) VGPR 224 on the large branch leaves little headroom - any further widening (e.g. 128x512 or num_stages>1 there) is expected to spill; (4) the threshold change 80 -> 160 is validated only at blocks_128 = 64 and 256, leaving shapes in [80,160) unprobed, and measured_dram_bytes/occupancy remain unknown so bandwidth figures stay 'effective bandwidth only'.\"}"
+        }
+      }
+    ]
+  },
+  {
+    "step": 7,
+    "tool_name": "finalize_decision",
+    "tool_result_summary": {
+      "status": "finalized",
+      "action": "archive_candidate",
+      "selected_candidate_id": "C1",
+      "stop_reason": "C1 archived on a 3-window confirmed, zero-regression gain on BOTH registered shapes (M1024 1.0678-1.0729x, 42.29us vs parent 45.25us; M2048 1.1477-1.1481x, 165.57us vs parent 190.09us; A/A gate g=0.03, promotion_eligible=true), so remaining candidate budget (1 of 2) is intentionally left unused. Mechanism: CU-fill-driven shape dispatch with per-branch swizzled LDS, threshold moved 80 -> 160 blocks_128 because the large branch uses tile_n=256 and needs ~2x the block count to fill 80 CUs. mid_cfg=64x64x32/th128/swizzle (LDS stays 8 KiB, 8 blocks/CU, 256 blocks) is a pure LDS-layout change - the unswizzled duplicate config measured 1.0004x/0.9976x while the swizzled one measured 1.0613x/1.0697x across two independent sweeps, isolating swizzle as the causal factor (M1024 bank conflict 3.74%, VGPR 88, scratch 0). large_cfg=128x256x32/th256/swizzle halves A re-reads 16->8 and LDS bank conflict 8.57%->4.77% at residency 4->2 blocks/CU (VGPR 224 < 255 cap, scratch=0, 2644 vs 2444 GFLOPS). Both branches are genuinely shape-reversed and neither template covers both: 128x256 yields only 32 blocks on 1024^3, and 64x64 is the worst 2048^3 config (234.96us). Measured evidence rejected the pipelining route outright: num_stages=2 at tile_k=32 = 0.5556x, 128x128x16 s2 = 0.4469x, s1 = 0.4055x, tile_k=64 = 0.5787x on 2048^3. K-tail integrity held: K=270/530/1040 plus 1024^3/2048^3 all passed 8/8 checks at max_abs_err 9.77e-4 (atol 5e-3) with mmac_call_count=5 and allreduce_count=0, so no silent scalar fallback. Honest caveats carried forward: (1) the predicted L1-stall relief was FALSIFIED - L1 stall rose 14.52% -> 18.64% and L2 hit fell 90.74% -> 88.91%, so the 2048^3 gain came from reduced A re-reads and LDS bank conflicts, not from L1 staging; (2) torch.mm is still 0.354x (2048^3) and 0.396x (1024^3) of our wall, so the library gap is unresolved; (3) VGPR 224 on the large branch leaves little headroom - any further widening (e.g. 128x512 or num_stages>1 there) is expected to spill; (4) the threshold change 80 -> 160 is validated only at blocks_128 = 64 and 256, leaving shapes in [80,160) unprobed, and measured_dram_bytes/occupancy remain unknown so bandwidth figures stay 'effective bandwidth only'."
+    }
+  }
+]
