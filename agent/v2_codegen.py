@@ -35,7 +35,7 @@ def geometry(adapter, spec):
     return cases
 
 
-def compile_only(root, task, start):
+def compile_only(root, task, start, *, mmac=False):
     read = generation.read
     state = read(generation.RUNS/start["run"]/"generation.json")
     if state["status"] != "awaiting_device":
@@ -46,7 +46,10 @@ def compile_only(root, task, start):
     candidate = CandidateStore().load(state["candidate"], task_key=task, task_hash=adapter.contract_hash())
     if candidate.manifest_sha256 != state["manifest_sha256"]:
         raise ValueError("source mismatch")
-    work = root/"offline"/task/candidate.id
+    if mmac:
+        from optimization.matrix_mmac import materialize
+        candidate = materialize(CandidateStore(), candidate, task)
+    work = root/("mmac-rule" if mmac else "offline")/task/candidate.id
     if work.exists():
         if (work/"result.json").exists():
             return
@@ -75,6 +78,7 @@ def compile_only(root, task, start):
         checked_graph(graph, len(cases[key]["io"]))
         launches[key] = len(graph["calls"])
     save(work/"result.json", dict(plan=receipt(root/"plan.json"), log=receipt(log), request=receipt(request),
+                                 parent=state["candidate"], origin="rule" if mmac else "model",
                                  task=task, run=start["run"], candidate=candidate.id, launches=launches,
                                  compiler=receipt(Path(reduce_codegen.__file__).resolve()), offline_arch=arch,
                                  device_executed=False, formal_performance_eligible=False))
@@ -84,12 +88,15 @@ def compile_only(root, task, start):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
+    parser.add_argument("--mmac", action="store_true")
     args = parser.parse_args()
     root = args.root.resolve()
     failures = []
     for task, start in generation.read(root/"plan.json")["starts"].items():
+        if args.mmac and not task.startswith("matmul"):
+            continue
         try:
-            compile_only(root, task, start)
+            compile_only(root, task, start, mmac=args.mmac)
         except Exception as error:
             print(task, type(error).__name__, str(error)[-300:], flush=True)
             failures.append(task)
