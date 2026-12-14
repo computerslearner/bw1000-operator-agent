@@ -1,4 +1,8 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
+## 2026-12-14 ReduceSum V3
+
+[硬件诊断和组合实测](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-v3-硬件诊断与组合搜索)在原 shape-search 的 results/reduce-v3 完成，4d762de、fc3f41f 已推送。两臂同轮找到 L02 dual_v2_t256，专项约 1.03×，整组未过，保留 3fb029cf23a2。未推进其他算子，所有本轮作业已结束。方向下原修改未动。工程下一步分离 L04 归约次序和加载策略。本人学习状态未知，可先用 L02 解释专项与整组噪声门槛。
+
 ## 2026-12-14 ReduceSum 精简反馈
 
 [三轮机制切换](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-精简反馈与机制切换)在原 shape-search 的 results/reduce-adaptive 完成。b8147ad 限三个反馈指标，沿用 4e06e6ccdb85 和 2ade38c6f859。两次模型与一次控制器，五分支持平，L04 pack4 拒绝。无新增收益。首次旧版对照不稳定，重新准入后持平。作业全部结束。
