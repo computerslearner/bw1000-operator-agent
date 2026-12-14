@@ -7,6 +7,15 @@ from optimization.shape_registry import task_shapes
 
 
 class StaticTests(unittest.TestCase):
+    def test_matrix_memory_bound_and_legacy_cap(self):
+        from optimization.device_worker import scoring_memory
+        for key in ("matmul_v1", "matmul_bias_silu_v1"):
+            matrix = dict(task_key=key, shape_spec="v2")
+            self.assertEqual(scoring_memory(matrix), "16g")
+            self.assertEqual(scoring_memory(dict(matrix, scorer_memory="4g")), "4g")
+            self.assertEqual(scoring_memory(dict(task_key=key)), "4g")
+        self.assertEqual(scoring_memory(dict(task_key="reduce_sum_v1", shape_spec="v2")), "4g")
+
     def test_full_tiles_only(self):
         for task in ("matmul_v1", "matmul_bias_silu_v1"):
             fallback = []

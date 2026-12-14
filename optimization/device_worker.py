@@ -153,9 +153,16 @@ def verify_prepared_execution(kind, report, packages):
             raise ValueError("observed launch backend differs from the bound scoring mode")
 
 
+def scoring_memory(baseline):
+    # Keep a prior trial's recorded cap for all its stages. Two large matrix
+    # v2 trials exhausted the 4 GiB host cgroup during scoring and profiling.
+    matrix = baseline.get("task_key") in ("matmul_v1", "matmul_bias_silu_v1")
+    return baseline.get("scorer_memory", "16g" if matrix and baseline.get("shape_spec") else "4g")
+
+
 def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=None,launch_binding=None):
     kind = {"runner.evaluate":"evaluations","runner.compare":"comparisons","runner.profile":"profiles"}[module]
-    scorer_memory = baseline.get("scorer_memory", "4g")
+    scorer_memory = scoring_memory(baseline)
     command,bind = container(work, memory=scorer_memory)
     inherited = baseline.get("launch_binding")
     if launch_binding is None:
