@@ -129,6 +129,17 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
         text=payload['platform_api']['text']
         text=text[:text.find('End every complete generated module')] if 'End every complete generated module' in text else text
         text+=chr(10)+'Generic compile interface: tilelang.compile(prim_func, target={"kind":"hcu","mcpu":arch}); arch is torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]. No operator body is supplied.'+chr(10)
+        if adapter.key == "reduce_sum_v1":
+            text += (
+                "ReduceSum FP16 public transfer check: on 2048x8192, a single serial FP32 "
+                "accumulator per row failed both uniform cases (max absolute error 6.10e-5). "
+                "Avoid a long serial dependency. Use a distributed FP32 fragment of block "
+                "partial sums, initialized once per row. Cover every column exactly once "
+                "with masked tiles and T.Parallel over the fragment. After all tiles, "
+                "T.reduce_sum(src, dst, dim=0) writes a length-one FP32 destination buffer. "
+                "A length-one source cannot combine independent threads. Keep a single "
+                "writer for the caller's (M,1) output. Also handle odd width 1003.\n"
+            )
         if adapter.key == "matmul_bias_silu_v1":
             text += ("TileLang loop variables from T.serial and T.Parallel are IR values. "
                      "Index a Python list or tuple only with a host integer. For a dynamic group, "

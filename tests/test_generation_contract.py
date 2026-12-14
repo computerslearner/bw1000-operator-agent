@@ -3,6 +3,17 @@ from agent import generation
 from runner.task_registry import get_task_adapter
 
 class ContractGenerationTests(unittest.TestCase):
+ def test_reduce_sum_public_transfer_guidance_is_scoped_and_hashed(self):
+  def api(task,policy='contract_source_v6'):
+   return generation.context(get_task_adapter(task),include_contract=True,policy=policy)['platform_api']
+  item=api('reduce_sum_v1')
+  self.assertEqual(item['sha256'],hashlib.sha256(item['text'].encode()).hexdigest())
+  self.assertIn('2048x8192',item['text'])
+  self.assertIn('length-one source',item['text'])
+  self.assertNotIn('def build(',item['text'])
+  self.assertNotIn('2048x8192',api('softmax_v1')['text'])
+  self.assertNotIn('2048x8192',api('reduce_sum_v1','complete_module_v3')['text'])
+
  def test_context_contains_no_full_kernel_example_and_keeps_legacy(self):
   a=get_task_adapter('rmsnorm_v1')
   old=generation.context(a,include_contract=True,policy='complete_module_v3')
