@@ -9,7 +9,7 @@ from optimization.candidates import CandidateStore
 from optimization.device_worker import compile_package
 from optimization.isolation import IMAGE
 from optimization.jobs import device_slot
-from optimization.reduce_variants import TALL, materialize
+from optimization.reduce_variants import MENU, TALL, WIDE, materialize
 from optimization.shape_gates import assess_windows, update
 from runner.contract import ROOT
 from runner.device import verify_assigned_device
@@ -91,15 +91,18 @@ def collect_profiles(start, work):
     save(work / "index.json", profile_index(base))
 
 
-def validate_graph(source, child, choices):
+def validate_graph(source, child, choices, wide=None):
     keys = {f"{TALL[s][0]}x{TALL[s][1]}": s for s in choices}
+    wide = wide or {}
+    keys.update({f"{WIDE[s][0]}x{WIDE[s][1]}": s for s in wide})
     if set(source) != set(child) or {k for k in source if source[k] != child[k]} != set(keys):
         raise ValueError("unexpected changed device graphs")
     result = {}
     for key, shape in keys.items():
-        rows, lanes = choices[shape]
+        rows, lanes = (1, MENU[wide[shape]][2]) if shape in wide else choices[shape]
+        m, _ = WIDE[shape] if shape in wide else TALL[shape]
         call, = child[key]["graph"]["calls"]
-        if call["grid"] != [TALL[shape][0] // rows, 1, 1] or call["block"] != [rows*lanes, 1, 1]:
+        if call["grid"] != [m // rows, 1, 1] or call["block"] != [rows*lanes, 1, 1]:
             raise ValueError("unexpected row launch")
         result[shape] = call
     return result
@@ -122,15 +125,19 @@ def compare(state, work, base, child, targets, slot):
     return result
 
 
-def evaluate(state, work, original, choices, slot):
+def evaluate(state, work, original, choices, slot, *, wide=None, inherited=None):
     work.mkdir(parents=True, exist_ok=True)
     baseline = read(bound(state["spec"]["baseline"]))
     store = CandidateStore()
-    candidate = materialize(store, store.load(baseline["source_candidate_id"]), baseline["shape_spec"], choices)
+    candidate = materialize(store, store.load(baseline["source_candidate_id"]), baseline["shape_spec"], choices, wide=wide)
     cid = candidate.id
     pkg = compile_package(work / "compile", candidate, baseline, 240, slot)
-    changes = validate_graph(original["cases"], read(pkg)["cases"], choices)
-    save(work / "changes.json", {"candidate": cid, "choices": choices, "launches": changes, "package": receipt(pkg)})
+    cases = read(pkg)["cases"]
+    changes = validate_graph(original["cases"], cases, choices, wide)
+    if inherited is not None:
+        validate_graph(inherited["cases"], cases, {}, wide)
+    save(work / "changes.json", {"candidate": cid, "choices": choices, "wide": wide,
+                                  "launches": changes, "package": receipt(pkg)})
     args = ["--task", "reduce_sum_v1", "--scope", "all", "--candidate-id", cid]
     for key, value in baseline["plan"].items():
         args.extend(["--"+key, str(value)])

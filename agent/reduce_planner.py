@@ -17,12 +17,17 @@ def order_one(folder, config, choices, facts, history, best, deadline):
     menu = {f"r{rows}t{threads}": (rows, threads) for rows, threads in choices}
     payload = {"targets": facts, "available": menu, "measured": history, "best": best,
                "stage": "parallel_mapping", "role": "plan", "objective": "full call wall"}
+    return choose(folder, config, menu, payload, SYSTEM, deadline)
+
+
+def choose(folder, config, menu, payload, system, deadline):
+    facts = payload["targets"]
     schema = {"type": "object", "properties": {"choice": {"enum": list(menu)},
               "reason": {"type": "string"}, "evidence": {"enum": list(facts)}},
               "required": ["choice", "reason", "evidence"], "additionalProperties": False}
     folder.mkdir(parents=True, exist_ok=True)
     model = {**config["model"], "max_tokens": 1800, "thinking_token_budget": 1024}
-    advisor = Advisor(model, system=SYSTEM, response_schema=schema)
+    advisor = Advisor(model, system=system, response_schema=schema)
     if (folder / "request.json").exists():
         import json
         from runner.observation import digest

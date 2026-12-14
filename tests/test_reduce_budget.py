@@ -1,0 +1,57 @@
+import ast
+import unittest
+
+from agent.reduce_budget import LIMIT, recoverable_shapes
+from agent.reduce_holdout import select
+from agent.reduce_search import validate_graph
+from optimization.reduce_variants import MENU, WIDE, specialize_wide
+
+
+class WideSearchTests(unittest.TestCase):
+    def test_budget_does_not_exhaust_menu(self):
+        self.assertEqual(LIMIT, 3)
+        self.assertGreater(len(MENU), LIMIT)
+        self.assertEqual(len({axis for axis, _, _ in MENU.values()}), 4)
+
+    def test_static_dispatch_guards(self):
+        scaffold = "def _make_kernel(M,N,block,threads):\n    num_tiles = _ceil_div(N, tile_width)\n"
+        for choice in MENU:
+            code = specialize_wide(scaffold, {"L01":choice, "L02":choice})
+            ast.parse(code)
+            self.assertEqual(code.count("block == 256 and threads == 128"), 2)
+            self.assertNotIn("(2048, 8192)", code)
+            self.assertIn("(512, 4096)", code)
+        for invalid in ({}, {"M04":"dual"}, {"L01":"unknown"}):
+            with self.assertRaises(ValueError):
+                specialize_wide(scaffold, invalid)
+
+    def test_recovery_only_after_complete_main_checks(self):
+        main = {"status":"provisional_pass", "correctness":{"cases":[{}]*26}}
+        report = {"checks":[{"passed":True, "shape":"512x4096"} for _ in range(170)]}
+        self.assertEqual(recoverable_shapes(main, report), [])
+        report["checks"][0] = {"passed":False, "shape":"2048x8192"}
+        self.assertEqual(recoverable_shapes(main, report), ["L01","L02"])
+        self.assertEqual(recoverable_shapes(dict(main, status="failed"), report), [])
+        report["checks"][1] = {"passed":False, "shape":"4096x1024"}
+        self.assertEqual(recoverable_shapes(main, report), [])
+
+    def test_inherited_graph_is_locked(self):
+        before = {"4096x1024":{}, "2048x4096":{}}
+        after = {**before,"2048x4096":{"graph":{"calls":[{"grid":[2048,1,1],"block":[256,1,1]}]}}}
+        validate_graph(before, after, {}, {"L02":"wave4"})
+        with self.assertRaises(ValueError):
+            validate_graph(before, after, {}, {"L02":"wave1"})
+        after["4096x1024"] = {"unintended":True}
+        with self.assertRaises(ValueError):
+            validate_graph(before, after, {}, {"L02":"wave4"})
+
+    def test_never_promote_reverted_branch(self):
+        result = {"pool":{"g0":"prior","best":dict.fromkeys(WIDE, "prior")},
+                  "history":[{"choice":"dual","candidate":"c","status":"measured",
+                              "shapes":{"L02":{"status":"gain"}},"rollback":["L04"]}]}
+        self.assertEqual(select(result, "prior"), {})
+        result["pool"]["best"]["L02"] = "c"
+        self.assertEqual(select(result,"prior"), {"L02":"dual"})
+        result["pool"]["best"]["L04"] = "c"
+        with self.assertRaises(ValueError):
+            select(result,"prior")
