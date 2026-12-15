@@ -2,7 +2,7 @@ import unittest
 from agent.matrix_diagnostic import roots
 from agent.matrix_fringe import FRINGE
 from agent.matrix_paths import DIRECT, MANUAL
-from optimization.matrix_exploration import (feedback_view, next_parent, partition,
+from optimization.matrix_exploration import (feedback_view, next_parent, normalize_zero, partition, repair_hint,
                                              single_launch, structural)
 
 DIMS = (257,1025,513)
@@ -16,6 +16,20 @@ def trial(parent="A",opponent="A",candidate="B",speed=.93):
 
 
 class Explore(unittest.TestCase):
+    def test_observed_regression(self):
+        loop = FRINGE.replace("T.serial(steps)","T.Pipelined(steps,num_stages=2)")
+        body = partition(DIMS,CFG,loop,loop)
+        stats = dict(vs_base=.69633,iqr=.003)
+        self.assertIn("T.copy",repair_hint(body,{"lds":0},stats,35.52/51.28))
+        self.assertIsNone(repair_hint(body,{"lds":0},stats,None))
+        self.assertIsNone(repair_hint(body,{"lds":0},stats,1.1))
+
+    def test_cast_is_narrow(self):
+        self.assertEqual(normalize_zero("T.cast(0,'float16')"),"T.Cast('float16', 0)")
+        for value in ("T.cast(x,'float16')","T.cast(0,'float32')","T.cast(1,'float16')"):
+            with self.assertRaises(ValueError):
+                normalize_zero(value)
+
     def test_temporary_loss(self):
         first = trial()
         self.assertEqual(next_parent("A",[first],"feedback"),("B","A"))

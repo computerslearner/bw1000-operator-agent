@@ -10,9 +10,10 @@ from agent.matrix_agent import request, hardware
 from agent.matrix_sweep import PLAIN, bind, build, freeze, frozen, screen, source
 from agent.source_scoring import receipt, bound
 from agent.v2_suite import CONFIG
-from optimization.matrix_actions import materialize, fingerprint, strategy
+from optimization.matrix_actions import materialize, fingerprint
 from optimization.matrix_branch import launch, resolve
-from optimization.matrix_exploration import next_parent, feedback_view, structural, single_launch
+from optimization.matrix_exploration import (next_parent, feedback_view, structural,
+                                             single_launch, normalize_zero, repair_hint)
 from optimization.matrix_proposal import extract, check_intent, compiler_error
 from optimization.device_worker import CACHE
 from runner.contract import ROOT
@@ -24,6 +25,7 @@ SYSTEM = """在BW1000 gfx936上优化普通FP16矩阵乘。launch固定填SOURCE
 T.alloc_fragment、T.alloc_shared、T.copy、T.min、T.if_then_else、T.gemm(a,b,acc)。用一句hypothesis给出假设及反证。
 必须改变实际的数据访问或计算分工。主区整块读取，边缘必须合法。可考虑把A与B的边缘分开处理，或让相邻K块复用搬运。
 已验证本配置共享内存到fragment的T.copy触发未声明matrix_load，改用显式索引。不可重复已试核体。
+每个分支的每个K块必须执行一次T.gemm(a,b,acc)，逐元素乘法缺少K归约且会越界。零写作T.Cast("float16",0)。
 编译或数值错误时只修一次。若新源码随附了repair，优先直接修正其瓶颈。"""
 
 
@@ -47,7 +49,7 @@ def inspect_pair(t,work,opponent,candidate,graphs):
     return records, (x/y if x and y and min(x,y)>0 else None)
 
 
-def run(release,out,arm):
+def run(release,out,arm,first=None):
     t,entry = frozen(release,PLAIN)
     key = t.target = "M04"
     dims = t.dims[key]
@@ -63,6 +65,7 @@ def run(release,out,arm):
                     "optimization/body_edit.py","optimization/matrix_proposal.py")
     freeze(out/"plan.json",dict(device=device,arm=arm,release=receipt(release),base=base,
            g0=t.g0,rounds=3,profile_budget=2,config=receipt(CONFIG),key=key,
+           replay_first=receipt(first) if first else None,model_limit=2 if first else 3,
            code=[receipt(ROOT/p) for p in frozen_files],formal_performance_eligible=False))
     if (out/"result.json").exists():
         return
@@ -85,12 +88,32 @@ def run(release,out,arm):
         row = dict(parent=parent,opponent=leader,parent_graph=graphs[parent][key],
                    fragment=hashlib.sha256(info["body"].encode()).hexdigest(),config=cfg,
                    source_author="model",config_author="fixed")
+        origin = work
+        if first and i==1:
+            from analysis.body_audit import dispatch
+            origin = first.parent
+            dispatch(origin)
+            old = read(first)
+            original = read(origin.parent/"plan.json")
+            if (origin.name!="turn-1" or original["release"]!=receipt(release)
+                    or original["key"]!=key or original["arm"]!=arm or original["config"]!=receipt(CONFIG)
+                    or any(old[k]!=row[k] for k in ("parent","fragment","parent_graph","config"))
+                    or old.get("error")!="unknown TileLang intrinsic cast"):
+                raise ValueError("expected original M04 cast failure")
+            import json
+            reply = read(bound(old["response"]))["choices"][0]["message"]["content"]
+            if json.loads(reply)!=old["proposal"]:
+                raise ValueError("changed original response")
+        row["model_calls"] = int(origin==work)
         try:
-            prop = request(work,payload,{},system=SYSTEM)
+            prop = request(work,payload,{},system=SYSTEM) if origin==work else old["proposal"]
             row["proposal"] = prop
             if prop["launch"]!="SOURCE":
                 raise ValueError("source experiment requires SOURCE")
-            body = extract(info["code"],prop["body"])
+            raw = prop["body"]
+            normalized = raw if isinstance(raw,str) and raw.lstrip().startswith("def ") else normalize_zero(raw)
+            row["normalized_zero"] = "T.cast" in raw and "T.cast" not in normalized
+            body = extract(info["code"],normalized)
             check_intent(prop["hypothesis"],info["body"],body)
             sig,body = materialize(key,dims,cfg,body,seen)
             row.update(signature=sig,structural=structural(info["body"],body,cfg))
@@ -98,9 +121,12 @@ def run(release,out,arm):
             candidate = build(t,base,{key:(cfg,body)})
             row.update(candidate=candidate)
         except (ValueError,SyntaxError,TypeError,KeyError) as exc:
-            if not (work/"response.json").exists():
+            if not (origin/"response.json").exists():
                 raise
-            row.update(error=str(exc)[:250])
+            message = str(exc)
+            if message=="retain matrix multiply":
+                message = "missing T.gemm(a,b,acc) inside each K loop. Elementwise a[u,v]*b[u,v] drops the K reduction."
+            row.update(error=message[:250])
         else:
             try:
                 result = screen(t,work,candidate,leader,graphs[leader],[key])
@@ -122,13 +148,10 @@ def run(release,out,arm):
                 if (arm!="blind" and i<3 and not any("profiles" in r for r in history)):
                     records,ratio = inspect_pair(t,work,leader,candidate,graphs)
                     row.update(profiles=records,observation=dict(kernel_speedup=ratio))
-                if stats["vs_base"]<1.03 and row["structural"]:
-                    mechanism = strategy(body)
-                    if detail["lds"] and mechanism["shared"]:
-                        row["repair"] = "已实际使用LDS。尝试只暂存一个复用的操作数，另一侧直接加载，检验能否减少搬运。"
-                    elif not mechanism["interior_branch"]:
-                        row["repair"] = "内区与边缘共用加载路径。保持当前访存设计，把条件移至K循环外，单独处理边缘。"
-        row.update(request=receipt(work/"request.json"),response=receipt(work/"response.json"))
+                if arm=="feedback" and row["structural"] and i<3:
+                    ratio = row.get("observation",{}).get("kernel_speedup")
+                    row["repair"] = repair_hint(body,detail,stats,ratio)
+        row.update(request=receipt(origin/"request.json"),response=receipt(origin/"response.json"))
         history.append(row)
         _,winner = next_parent(base,history,arm)
         row["incumbent"] = winner
@@ -150,5 +173,6 @@ if __name__ == "__main__":
     cli.add_argument("release",type=Path)
     cli.add_argument("arm",choices=("feedback","blind","greedy"))
     cli.add_argument("out",type=Path)
+    cli.add_argument("--first",type=Path,help="Replay the original rejected cast before two new requests")
     args = cli.parse_args()
-    run(args.release.resolve(),args.out.resolve(),args.arm)
+    run(args.release.resolve(),args.out.resolve(),args.arm,args.first.resolve() if args.first else None)

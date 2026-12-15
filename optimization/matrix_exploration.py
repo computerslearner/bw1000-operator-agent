@@ -7,6 +7,26 @@ from optimization.matrix_actions import fingerprint, strategy
 from optimization.body_edit import validate
 
 
+def normalize_zero(body):
+    """Adapt only T.cast(0, 'float16') to the accepted dtype-first spelling."""
+    if not isinstance(body,str) or not body.isascii() or len(body)>6000:
+        raise ValueError("expected a short ASCII loop")
+    code = textwrap.dedent(body).strip()
+    if "T.cast" not in code:
+        return code
+    tree = ast.parse(code)
+    for call in ast.walk(tree):
+        if not isinstance(call,ast.Call) or ast.unparse(call.func)!="T.cast":
+            continue
+        if (call.keywords or len(call.args)!=2 or not all(isinstance(x,ast.Constant) for x in call.args)
+                or type(call.args[0].value) is not int or call.args[0].value!=0
+                or call.args[1].value!="float16"):
+            raise ValueError("use T.Cast('float16', value), dtype first")
+        call.func.attr = "Cast"
+        call.args.reverse()
+    return ast.unparse(tree)
+
+
 def partition(dims, cfg, interior, fringe):
     """Construct a disjoint full-tile and one-element fringe partition.
 
@@ -44,6 +64,21 @@ def single_launch(graph,dims,cfg):
             or not 0 <= call["shared"] <= 65536):
         raise ValueError("execution geometry differs from proposal")
     return dict(grid=call["grid"],block=call["block"],lds=call["shared"])
+
+
+def repair_hint(body,detail,stats,ratio):
+    """Name a single falsifiable intervention, supported by this candidate only."""
+    if stats["vs_base"]>=1.03 or stats["iqr"]>.10:
+        return None
+    mechanism = strategy(body)
+    if (ratio and 0<ratio<.97 and abs(ratio-stats["vs_base"])<.05
+            and mechanism["loop"]=="pipeline" and not mechanism["copies"]):
+        return "核时退化与完整调用一致。保留边缘分支和流水，把主区逐元素读取改为连续切片T.copy，检验核时能否恢复。"
+    if detail["lds"] and mechanism["shared"]:
+        return "已实际使用LDS。尝试只暂存一个复用的操作数，另一侧直接加载，检验能否减少搬运。"
+    if not mechanism["interior_branch"]:
+        return "内区与边缘共用加载路径。保持当前访存设计，把条件移至K循环外，单独处理边缘。"
+    return None
 
 
 def next_parent(root, history, arm):
