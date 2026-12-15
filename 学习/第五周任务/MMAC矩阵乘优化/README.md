@@ -155,3 +155,34 @@
 - **ISA 级彻底清零三项告警**：对比 TileLang `C2`（`VGPR=132`、`lds_r_wide=0.111` 32/36 窄读、`gstore_wide=0.0` 64 标量写），修复版 HIP-Direct `128×256×32 (w2x4, db0)` 在 `gfx936` 真实汇编中取得 **`VGPR = 120`（`<=128`）、`SGPR = 19`、`scratch = 0`、`lds_r_wide = 1.000`（0 条 `ds_read_u16`）、`gstore_wide = 1.000`（100% 128-bit `global_store_dwordx4`）**。
 - **双后端黄金互补边界**：TileLang `C2` 统治小/中/奇 K 与超宽浅 M 形状（7/10 三窗确认胜出）；HIP-Direct `128×256×32` 统治大计算密集方阵与深 K 矩阵（`L1_sq 142.80 µs / 1.324×`、`L3_tall 90.88 µs / 1.253×`、`L4_large_rect 254.49 µs / 1.267×` 且领先 `torch.mm` **`1.527×`**），为后续“单模块内 TileLang + HIP-Direct 混合分派”奠定了直接实证基础。
 
+---
+
+## 八、混合双后端融合 MMAC 深度优化实测（`evidence_hybrid_dual_backend/`，10/10 全线加速）
+
+针对第七节暴露的两项剩余微架构机会，在 [hip_direct_backend.py](../opt_engine/hip_direct_backend.py) 落地了 **`A_lds` 零读冲突步长（`A_STRIDE_H4 = BK/4 + 1`、`gcd(9,16)=1`，`2048³` 单项再提速 `+10.2%`）** 与 **单缓冲 LDS + 寄存器级软件预取（`REG_PF`，不翻倍 LDS，攻克 `L2_wide` 浅 M 流式瓶颈）**，并在 [dispatch_composer.py](harness_mmac/dispatch_composer.py) 新增零硬编码混合双后端生成器 `compose_hybrid_mmac_source`（按纯硬件网格规则分派：大 2D 密集 `grid_m>=2 && grid_n>=2 && blocks>=80` 走 HIP-Direct `128×256×32`，大 1D 超宽流式 `grid_m==1 && blocks_128>=80` 走 HIP-Direct `128×128×32 REG_PF`，小/中/窄/奇 K 走 TileLang `C2` 64×64 swizzled + 快 `gemm_k_tail`）。
+
+在 **BW1000 HCU4（`0000:86:00.0`）** 上按完整同卡协议完成验收（[hybrid_summary.json](evidence_hybrid_dual_backend/hybrid_summary.json) · [device-selection.json](evidence_hybrid_dual_backend/device-selection.json) · [H1 candidate.py](evidence_hybrid_dual_backend/candidates/H1/candidate.py) · [correctness.json](evidence_hybrid_dual_backend/candidates/H1/correctness.json)）：
+
+- **门禁与校准**：**`14/14` 全量正确性一次通过**（含 `K270/K530/K1040` 非 32 整除尾块与生命周期，`max_abs_err = 1.953e-3 < 5e-3`）；抗噪声 A/A 一次通过（`attempts = 1`、`aa_d = 0.00611`、`max_rel_iqr = 0.0174`、门槛 `g = 3.00%`），最终 **`promotion_eligible = True`**。
+- **`2048³` 真实 ISA + 三联 PMC 跨越**：
+  - `kernel_us`：`180.0 → 129.0 µs`（**`1.40×` 核时加速**）、`ALU` 活跃率 **`37.26%`**；
+  - 寄存器驻留阶跃：**`VGPR 136 (4w/CU) → 124 (8w/CU)`**、`SGPR = 32`、`AGPR = 0`、`scratch = 0`、`LDS = 25,600 B`；
+  - 访存彻底对齐：**`L1 stall` 由 `14.52% → 0.343%`（降幅 42×）**、**`L2 read amplification` 由 `1.392× → 1.000×`（精确 `16,388 KB = 16 MiB`）**、**`L2 write amplification = 1.000×`（精确 `8,192 KB = 8 MiB`）**；ISA 宽指令比 `global_load = 1.00`、`lds_read = 1.00`、`global_store = 1.00`。
+  - 诚实记录残余机会：`hipprof` 观测到 `lds_bank_conflict_pct = 13.69%`（主要来自 `A_lds` 写侧与 `C_epi` 16-bit 写侧，为后续进一步冲击 `<100 µs` 留下明确靶点）。
+
+### 10 形状分层三独立进程配对结果（10/10 全线加速、0 持平、0 退化）
+
+| 分档 | 形状 ID `(M×K×N)` | 父版 (µs) | **混合双后端 H1 (µs)** | **父版 / H1（3 窗范围）** | **PyTorch / H1（3 窗）** | 实测算力 | 三窗状态与命中后端 |
+|---|---|---:|---:|---:|---:|---:|---|
+| 小 | `S1_sq (256³)` | 21.59 | **11.96** | **`1.805–1.823×`** | `0.580–0.593×` | 2.8 TF | mixed (`2 gain + 1 unstable`，全窗 >1.8×) · TileLang `64×64` swz |
+| 小 | `S2_narrow (64×1024×512)` | 30.55 | **27.30** | **`1.116–1.120×`** | `0.282–0.288×` | 2.5 TF | **3/3 gain** · TileLang `64×64` swz |
+| 中 | `M1_sq (1024³)` | 45.65 | **42.84** | **`1.066–1.069×`** | `0.398–0.399×` | 50.1 TF | **3/3 gain** · TileLang `64×64` swz |
+| 中 | `M2_wide (128×2048×4096)` | 72.97 | **65.99** | **`1.106–1.109×`** | `0.337–0.341×` | 32.5 TF | **3/3 gain** · TileLang `64×64` swz |
+| 中 | `M3_tall (4096×1024×256)` | 47.18 | **44.39** | **`1.062–1.064×`** | **`1.222–1.227×`** | 48.4 TF | **3/3 gain** · TileLang `64×64` swz |
+| 中 | `M4_oddK (512×1040×512)` | 32.87 | **27.80** | **`1.182–1.183×`** | `0.404–0.405×` | 19.6 TF | **3/3 gain** · TileLang 快 `gemm_k_tail` |
+| 大 | `L1_sq (2048³)` | 190.85 | **133.38** | **`1.423–1.431×`** | `0.457–0.460×` | **`128.8 TF`** | **3/3 gain** · HIP-Direct `128×256×32` |
+| 大 | `L2_wide (128×3584×18944)` | 182.86 | **157.80** | **`1.156–1.160×`** | `0.712–0.714×` | **`110.1 TF`** | **3/3 gain** · HIP-Direct `128×128×32 (REG_PF)` |
+| 大 | `L3_tall (8192×1024×512)` | 116.53 | **86.20** | **`1.352–1.359×`** | `0.463–0.468×` | **`99.7 TF`** | **3/3 gain** · HIP-Direct `128×256×32` |
+| 大 | `L4_large_rect (2048×4096×2048)` | 325.71 | **231.77** | **`1.402–1.405×`** | **`1.678–1.686×`** | **`148.2 TF`** | **3/3 gain** · HIP-Direct `128×256×32` |
+
+
