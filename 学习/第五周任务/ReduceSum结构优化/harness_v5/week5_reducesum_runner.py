@@ -44,11 +44,30 @@ TILELANG_HYGON_CHEATSHEET = """TileLang-Hygon (0.1.12 / gfx936) Verified Syntax 
 5. Always guard non-divisible columns (like 4097) with explicit `if column < n:`.
 6. For MMAC FP16 on gfx936: include `_GFX936_FP16_MMAC` macro (`__builtin_hcu_mmac_f32_16x16x16_f16 -> __builtin_amdgcn_mmac_f32_16x16x16f16`), use `T.copy` + `T.gemm(left, right, acc)` + `T.Pipelined(k_tiles, num_stages=2)` + `T.annotate_layout({buf: tilelang.layout.make_swizzled_layout(buf)})`."""
 
-TARGET_SHAPES = [
-    ("R05", 1, 4097),
-    ("R06", 128, 4097),
-    ("R07", 4, 16384),
-]
+SHAPE_SUITES = {
+    "v1": [
+        ("R05", 1, 4097),
+        ("R06", 128, 4097),
+        ("R07", 4, 16384),
+    ],
+    "layered10": [
+        # 2 Small (square + narrow-odd)
+        ("S1_sq", 256, 256),
+        ("S2_narrow", 1, 4097),
+        # 4 Medium (square + wide + med-odd + tall-narrow)
+        ("M1_sq", 1024, 1024),
+        ("M2_wide", 4, 16384),
+        ("M3_med_odd", 128, 4097),
+        ("M4_tall", 8192, 128),
+        # 4 Large (square + wide + tall-narrow + large-odd)
+        ("L1_sq", 4096, 4096),
+        ("L2_wide", 256, 32768),
+        ("L3_tall", 32768, 256),
+        ("L4_odd", 1024, 16387),
+    ],
+}
+
+TARGET_SHAPES = list(SHAPE_SUITES["layered10"])
 
 GATE_SHAPES = [
     ("R01", 1, 33),
@@ -59,7 +78,18 @@ GATE_SHAPES = [
     ("R06", 128, 4097),
     ("R07", 4, 16384),
     ("R08", 32, 8192),
+    ("M4_tall", 8192, 128),
+    ("L1_sq", 4096, 4096),
+    ("L2_wide", 256, 32768),
+    ("L3_tall", 32768, 256),
+    ("L4_odd", 1024, 16387),
 ]
+
+
+def _get_target_shapes(suite: str) -> list[tuple[str, int, int]]:
+    if suite not in SHAPE_SUITES:
+        raise ValueError(f"Unknown shape_suite {suite!r}; expected one of {sorted(SHAPE_SUITES)}")
+    return list(SHAPE_SUITES[suite])
 
 TOOL_SCHEMAS = [
     {
@@ -103,11 +133,11 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "micro_sweep_reduce",
-            "description": "Fast deterministic hardware micro-sweep on HCU4 for a single target shape ('R05', 'R06', or 'R07'). Pre-filters infeasible configs via reduce_resource_estimator, compiles up to 8 configs, checks 1-seed correctness + compiled_hip_audit (allreduce_count, global_vec_loads), and runs fast paired timing vs parent, returning a ranked table WITHOUT consuming formal candidate budget (max 4 sweeps per session).",
+            "description": "Fast deterministic hardware micro-sweep on HCU4 for any target shape_id in the active shape suite (e.g., S1_sq, S2_narrow, M1_sq, M2_wide, M3_med_odd, M4_tall, L1_sq, L2_wide, L3_tall, L4_odd). Pre-filters infeasible configs, compiles up to 8 configs, checks 1-seed correctness + compiled_hip_audit, and runs fast paired timing vs parent WITHOUT consuming formal candidate budget (max 6 sweeps per session).",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "shape_id": {"type": "string", "enum": ["R05", "R06", "R07"]},
+                    "shape_id": {"type": "string"},
                     "configs": {
                         "type": "array",
                         "items": {
@@ -163,6 +193,28 @@ TOOL_SCHEMAS = [
                             "threads": {"type": "integer"},
                             "unroll": {"type": "integer"},
                             "split_k": {"type": "integer"},
+                        },
+                        "required": ["strategy", "threads", "unroll"],
+                        "additionalProperties": False,
+                    },
+                    "short_col_cfg": {
+                        "type": "object",
+                        "description": "Optional config for short-column tall-narrow shapes (n <= 512, e.g. M4_tall 8192x128, L3_tall 32768x256); single-wave64 threads=64 avoids cross-wave barriers.",
+                        "properties": {
+                            "strategy": {"type": "string", "enum": ["hip_direct_vec4", "reg_unroll"]},
+                            "threads": {"type": "integer"},
+                            "unroll": {"type": "integer"},
+                        },
+                        "required": ["strategy", "threads", "unroll"],
+                        "additionalProperties": False,
+                    },
+                    "high_m_long_cfg": {
+                        "type": "object",
+                        "description": "Optional config for large high-row wide-column shapes (m >= cu_threshold_rows and n >= 8192, e.g. L2_wide 256x32768, L4_odd 1024x16387).",
+                        "properties": {
+                            "strategy": {"type": "string", "enum": ["hip_direct_vec4", "reg_unroll"]},
+                            "threads": {"type": "integer"},
+                            "unroll": {"type": "integer"},
                         },
                         "required": ["strategy", "threads", "unroll"],
                         "additionalProperties": False,
@@ -393,7 +445,9 @@ def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
     }
 
 
-def _time_pair_worker(parent_path: Path, cand_path: Path, mode: str, csv_path: Path, seed: int) -> dict[str, Any]:
+def _time_pair_worker(
+    parent_path: Path, cand_path: Path, mode: str, csv_path: Path, seed: int, shape_suite: str = "layered10"
+) -> dict[str, Any]:
     """Run one independent paired timing window in the current process."""
     import torch
 
@@ -402,9 +456,11 @@ def _time_pair_worker(parent_path: Path, cand_path: Path, mode: str, csv_path: P
 
     rows_csv: list[dict[str, Any]] = []
     shapes_summary: dict[str, Any] = {}
-    warmup, groups, iters = 20, 5, 50
+    shapes = _get_target_shapes(shape_suite)
 
-    for shape_id, m, n in TARGET_SHAPES:
+    for shape_id, m, n in shapes:
+        big = (m * n) >= 4_000_000
+        warmup, groups, iters = (8, 5, 15) if big else (15, 5, 40)
         torch.manual_seed(seed)
         x = torch.randn((m, n), device="cuda", dtype=torch.float32)
         p_fn = p_mod.build(m, n)
@@ -801,7 +857,9 @@ def run_session(
     max_candidates: int = 2,
     max_turns: int = 20,
     self_check: bool = False,
+    shape_suite: str = "layered10",
 ) -> dict[str, Any]:
+    active_shapes = _get_target_shapes(shape_suite)
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
     from runner.device import verify_assigned_device
@@ -873,14 +931,16 @@ def run_session(
     finished = False
     final_decision: dict[str, Any] | None = None
 
+    shapes_desc = ", ".join(f"{sid}({m}x{n})" for sid, m, n in active_shapes)
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {
             "role": "user",
             "content": (
-                "Begin the Week 5 ReduceSum structural optimization session on BW1000 HCU4 (0000:86:00.0). "
-                "Target shape: R07 (4x16384), side-effect shapes: R05 (1x4097) and R06 (128x4097), FP32 op02_f32_weekly_v2. "
-                f"Budget: at most {max_candidates} valid structural candidates. Start by calling inspect_hardware_and_parent."
+                f"Begin the Week 5 ReduceSum structural optimization session on BW1000 HCU4 (0000:86:00.0) using shape_suite='{shape_suite}'. "
+                f"Active benchmark shapes ({len(active_shapes)} total — 2 small, 4 medium, 4 large, mixing square and tall/wide narrow): {shapes_desc}. "
+                f"Budget: at most {max_candidates} valid structural candidates and 6 micro-sweeps. "
+                "Start by calling inspect_hardware_and_parent."
             ),
         },
     ]
@@ -890,6 +950,7 @@ def run_session(
         cmd = [
             sys.executable, str(script_path),
             "--worker-time",
+            "--shape-suite", shape_suite,
             "--parent-path", str(parent_path),
             "--cand-path", str(cand_p),
             "--mode", mode,
@@ -897,7 +958,7 @@ def run_session(
             "--out-json", str(res_json),
             "--seed", str(seed),
         ]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=480, check=False)
         if p.returncode != 0 or not res_json.is_file():
             raise RuntimeError(f"timing worker failed ({mode}, rc={p.returncode}): {(p.stderr or p.stdout)[-500:]}")
         return json.loads(res_json.read_text(encoding="utf-8"))
@@ -989,11 +1050,13 @@ def run_session(
                 )
                 return {
                     "pci_bus_id": dev["pci_bus_id"],
+                    "shape_suite": shape_suite,
+                    "active_shapes": [{"shape_id": sid, "m": m, "n": n} for sid, m, n in active_shapes],
                     "registered_evidence_ids": sorted(registered_evidence_ids),
                     "budgets": {
                         "max_valid_candidates": max_candidates,
                         "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")]),
-                        "max_micro_sweeps": 4,
+                        "max_micro_sweeps": 6,
                         "used_micro_sweeps": sweep_count,
                     },
                     "hardware": hw_env["device"],
@@ -1014,7 +1077,7 @@ def run_session(
                 for idx, cfg in enumerate(cfgs[:12]):
                     label = str(cfg.get("label") or f"cfg_{idx+1}")
                     per_shape = {}
-                    for sid, m, n in TARGET_SHAPES:
+                    for sid, m, n in active_shapes:
                         per_shape[sid] = estimate_reduce_resources(
                             m=m, n=n,
                             strategy=str(cfg["strategy"]),
@@ -1026,10 +1089,10 @@ def run_session(
                 return {"status": "ok", "estimates": rows}
 
             if name == "micro_sweep_reduce":
-                if sweep_count >= 4:
-                    return {"status": "rejected_budget", "error": "Already reached max_micro_sweeps=4"}
+                if sweep_count >= 6:
+                    return {"status": "rejected_budget", "error": "Already reached max_micro_sweeps=6"}
                 shape_id = str(args.get("shape_id") or "")
-                shape_map = {sid: (m, n) for sid, m, n in TARGET_SHAPES}
+                shape_map = {sid: (m, n) for sid, m, n in active_shapes}
                 if shape_id not in shape_map:
                     return {"status": "error", "error": f"shape_id must be one of {sorted(shape_map)}"}
                 m, n = shape_map[shape_id]
@@ -1092,16 +1155,27 @@ def run_session(
             if name == "compose_and_verify_reduce":
                 low_cfg = args.get("low_m_cfg")
                 high_cfg = args.get("high_m_cfg")
+                short_col_cfg = args.get("short_col_cfg")
+                high_m_long_cfg = args.get("high_m_long_cfg")
                 cu_thr = int(args.get("cu_threshold_rows") or 80)
                 try:
                     if str((low_cfg or {}).get("strategy")) == "hip_direct_vec4" or str((high_cfg or {}).get("strategy")) == "hip_direct_vec4":
                         l_hcfg = {"threads": int(low_cfg["threads"]), "unroll_vec4": min(4, int(low_cfg.get("unroll", 1))), "use_vec4": True}
                         h_hcfg = {"threads": int(high_cfg["threads"]), "unroll_vec4": min(4, int(high_cfg.get("unroll", 1))), "use_vec4": True}
+                        hl_hcfg = (
+                            {"threads": int(high_m_long_cfg["threads"]), "unroll_vec4": min(4, int(high_m_long_cfg.get("unroll", 1))), "use_vec4": True}
+                            if high_m_long_cfg else h_hcfg
+                        )
+                        sc_hcfg = (
+                            {"threads": int(short_col_cfg["threads"]), "unroll_vec4": min(4, int(short_col_cfg.get("unroll", 1))), "use_vec4": True}
+                            if short_col_cfg else {"threads": 64, "unroll_vec4": 1, "use_vec4": True}
+                        )
                         cand_src = compose_hip_reduce_module_source(
                             low_m_short_cfg=l_hcfg,
                             low_m_long_cfg=l_hcfg,
                             high_m_short_cfg=h_hcfg,
-                            high_m_long_cfg=h_hcfg,
+                            high_m_long_cfg=hl_hcfg,
+                            short_col_cfg=sc_hcfg,
                             cu_threshold_rows=cu_thr,
                         )
                     else:
@@ -1153,7 +1227,7 @@ def run_session(
                     windows_torch.append({"window": wname, **wt})
 
                 per_shape_verdict = {}
-                for sid, _, _ in TARGET_SHAPES:
+                for sid, _, _ in active_shapes:
                     p_classes = [w["shapes"][sid]["window_class"] for w in windows_parent]
                     p_spds = [w["shapes"][sid]["speedup"] for w in windows_parent]
                     t_spds = [w["shapes"][sid]["speedup"] for w in windows_torch]
@@ -1256,7 +1330,9 @@ def run_session(
     total_tokens = sum(int(c.get("total_tokens") or 0) for c in ledger["model_calls"])
     total_model_sec = round(sum(float(c.get("elapsed_sec") or 0.0) for c in ledger["model_calls"]), 2)
     summary = {
-        "schema_version": "week5-reducesum-agent-v1",
+        "schema_version": "week5-reducesum-agent-v2",
+        "shape_suite": shape_suite,
+        "active_shapes": [{"shape_id": sid, "m": m, "n": n} for sid, m, n in active_shapes],
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "pci_bus_id": dev["pci_bus_id"],
         "skill_dir": skill_bundle["skill_dir"],
@@ -1288,7 +1364,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hardware-dir", type=Path, default=None)
     parser.add_argument("--repo-root", type=Path, default=Path("/srv/shaowenjie-storage/hlk"))
     parser.add_argument("--max-candidates", type=int, default=2)
-    parser.add_argument("--max-turns", type=int, default=20)
+    parser.add_argument("--max-turns", type=int, default=24)
+    parser.add_argument("--shape-suite", type=str, default="layered10", choices=sorted(SHAPE_SUITES))
     parser.add_argument("--self-check", action="store_true")
     # Worker modes
     parser.add_argument("--worker-gate", type=Path, default=None)
@@ -1313,7 +1390,7 @@ def main(argv: list[str] | None = None) -> int:
             traceback.print_exc()
             return 1
     if args.worker_time:
-        res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed)
+        res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed, args.shape_suite)
         _save_json(args.out_json, res)
         return 0
     if args.worker_sweep:
@@ -1331,6 +1408,7 @@ def main(argv: list[str] | None = None) -> int:
         max_candidates=args.max_candidates,
         max_turns=args.max_turns,
         self_check=args.self_check,
+        shape_suite=args.shape_suite,
     )
     print(json.dumps({
         "out": str(args.out),

@@ -38,19 +38,22 @@ def generate_hip_reduce_source(
     low_m_long_cfg: Mapping[str, Any],
     high_m_short_cfg: Mapping[str, Any],
     high_m_long_cfg: Mapping[str, Any],
+    short_col_cfg: Mapping[str, Any] | None = None,
     cu_threshold_rows: int = 80,
+    short_col_threshold: int = 512,
     long_col_threshold: int = 8192,
 ) -> str:
     """Generate native HIP C++ source for FP32 row-wise ReduceSum on gfx936.
 
     Key hardware features:
-    - 16-byte alignment peeling per row so EVERY row (even when n=4097 makes
+    - 16-byte alignment peeling per row so EVERY row (even when n=4097/16387 makes
       row 1,2,3 start at non-16B-aligned addresses) executes legal 128-bit
       `float4` global loads across the bulk of the row, plus scalar tail guard.
     - Hardware wave64 `__shfl_xor` reduction: ZERO LDS & ZERO `__syncthreads()`
-      when `BLOCK_THREADS == 64`; minimal 16-float shared array when > 64.
-    - Pure C++ shape dispatch inside the bound entry point (zero Python overhead).
+      when `BLOCK_THREADS == 64` (ideal for tall-narrow shapes like 8192x128 / 32768x256!).
+    - Pure C++ 5-regime shape dispatch inside the bound entry point (zero Python overhead).
     """
+    c_sc = validate_hip_reduce_cfg(short_col_cfg or {"threads": 64, "unroll_vec4": 1, "use_vec4": True}, "short_col_cfg")
     c_ls = validate_hip_reduce_cfg(low_m_short_cfg, "low_m_short_cfg")
     c_ll = validate_hip_reduce_cfg(low_m_long_cfg, "low_m_long_cfg")
     c_hs = validate_hip_reduce_cfg(high_m_short_cfg, "high_m_short_cfg")
@@ -198,7 +201,9 @@ void hip_reduce_sum_fp32(torch::Tensor X, torch::Tensor Y) {{
     float* y_ptr = Y.data_ptr<float>();
     hipStream_t stream = at::cuda::getCurrentCUDAStream();
 
-    if (m < {int(cu_threshold_rows)}) {{
+    if (n <= {int(short_col_threshold)}) {{
+        launch_cfg<{c_sc["threads"]}, {c_sc["unroll_vec4"]}, {str(c_sc["use_vec4"]).lower()}>(x_ptr, y_ptr, m, n, stream);
+    }} else if (m < {int(cu_threshold_rows)}) {{
         if (n >= {int(long_col_threshold)}) {{
             launch_cfg<{c_ll["threads"]}, {c_ll["unroll_vec4"]}, {str(c_ll["use_vec4"]).lower()}>(x_ptr, y_ptr, m, n, stream);
         }} else {{
@@ -273,7 +278,9 @@ def compose_hip_reduce_module_source(
     low_m_long_cfg: Mapping[str, Any],
     high_m_short_cfg: Mapping[str, Any],
     high_m_long_cfg: Mapping[str, Any],
+    short_col_cfg: Mapping[str, Any] | None = None,
     cu_threshold_rows: int = 80,
+    short_col_threshold: int = 512,
     long_col_threshold: int = 8192,
 ) -> str:
     """Emit a standalone zero-wrapper candidate.py module backed by native HIP C++."""
@@ -282,7 +289,9 @@ def compose_hip_reduce_module_source(
         low_m_long_cfg=low_m_long_cfg,
         high_m_short_cfg=high_m_short_cfg,
         high_m_long_cfg=high_m_long_cfg,
+        short_col_cfg=short_col_cfg,
         cu_threshold_rows=cu_threshold_rows,
+        short_col_threshold=short_col_threshold,
         long_col_threshold=long_col_threshold,
     )
     return f'''"""Auto-composed zero-wrapper HIP-Direct FP32 ReduceSum kernel (BW1000 gfx936).

@@ -52,16 +52,41 @@ VALID_MMAC_MECHANISMS = {
     "mmac_k_tail",
 }
 
-TARGET_SHAPES = [
-    ("M1024", 1024, 1024, 1024),
-    ("M2048", 2048, 2048, 2048),
-]
+SHAPE_SUITES = {
+    "v1": [
+        ("M1024", 1024, 1024, 1024),
+        ("M2048", 2048, 2048, 2048),
+    ],
+    "layered10": [
+        # 2 Small (square + narrow)
+        ("S1_sq", 256, 256, 256),
+        ("S2_narrow", 64, 1024, 512),
+        # 4 Medium (square + wide prefill + tall narrow + non-32 K)
+        ("M1_sq", 1024, 1024, 1024),
+        ("M2_wide", 128, 2048, 4096),
+        ("M3_tall", 4096, 1024, 256),
+        ("M4_oddK", 512, 1040, 512),
+        # 4 Large (square + LLM wide proj + tall narrow + deep-K large)
+        ("L1_sq", 2048, 2048, 2048),
+        ("L2_wide", 128, 3584, 18944),
+        ("L3_tall", 8192, 1024, 512),
+        ("L4_large_rect", 2048, 4096, 2048),
+    ],
+}
+
+TARGET_SHAPES = list(SHAPE_SUITES["layered10"])
 
 K_TAIL_SHAPES = [
     ("K270", 256, 270, 256),
     ("K530", 512, 530, 512),
     ("K1040", 1024, 1040, 1024),
 ]
+
+
+def _get_target_shapes(suite: str) -> list[tuple[str, int, int, int]]:
+    if suite not in SHAPE_SUITES:
+        raise ValueError(f"Unknown shape_suite {suite!r}; expected one of {sorted(SHAPE_SUITES)}")
+    return list(SHAPE_SUITES[suite])
 
 MMAC_CHEATSHEET = """TileLang-Hygon (0.1.12 / gfx936) Verified MMAC Quick-Card:
 1. NEVER write `from __future__ import annotations`.
@@ -121,11 +146,11 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "micro_sweep_mmac",
-            "description": "Fast deterministic hardware micro-sweep on HCU4 for a single target shape ('M1024' or 'M2048'). Pre-filters infeasible configs via resource_estimator, compiles up to 8 configs, checks v_mmac presence & 1-seed correctness, and runs fast paired timing vs parent_mmac, returning a ranked table WITHOUT consuming formal candidate budget (max 4 sweeps per session).",
+            "description": "Fast deterministic hardware micro-sweep on HCU4 for any target shape_id in the active shape suite (e.g., S1_sq, S2_narrow, M1_sq, M2_wide, M3_tall, M4_oddK, L1_sq, L2_wide, L3_tall, L4_large_rect). Pre-filters infeasible configs via resource_estimator, compiles up to 8 configs, checks v_mmac presence & 1-seed correctness, and runs fast paired timing vs parent_mmac, returning a ranked table WITHOUT consuming formal candidate budget (max 6 sweeps per session).",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "shape_id": {"type": "string", "enum": ["M1024", "M2048"]},
+                    "shape_id": {"type": "string"},
                     "configs": {
                         "type": "array",
                         "items": {
@@ -392,13 +417,14 @@ def validate_mmac_proposal(
     return (len(errors) == 0), errors, info
 
 
-def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
+def _run_correctness_gate(candidate_path: Path, shape_suite: str = "layered10") -> dict[str, Any]:
     import torch
 
     mod = _load_module_from_path(candidate_path, f"mmac_cand_{int(time.time()*1000)}")
     checks: list[dict[str, Any]] = []
     hip_sources: dict[str, str] = {}
     atol, rtol = 5e-3, 5e-3
+    active_shapes = _get_target_shapes(shape_suite)
 
     def _check_one(name: str, m: int, k: int, n: int, fn, seed: int) -> None:
         torch.manual_seed(seed)
@@ -422,14 +448,15 @@ def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
             raise AssertionError(f"{name}: max_abs_err={max_abs:.6g} exceeds atol={atol}, rtol={rtol}")
         checks.append({"case": name, "dims": [m, k, n], "passed": True, "max_abs_err": max_abs})
 
-    for sid, m, k, n in TARGET_SHAPES:
+    for sid, m, k, n in active_shapes:
         fn = mod.build(m, k, n)
         if hasattr(fn, "get_kernel_source"):
             try:
                 hip_sources[sid] = str(fn.get_kernel_source() or "")
             except Exception:
                 hip_sources[sid] = ""
-        for seed in (2026, 2027):
+        seeds = (2026,) if len(active_shapes) > 4 else (2026, 2027)
+        for seed in seeds:
             _check_one(f"{sid}_s{seed}", m, k, n, fn, seed)
 
     for sid, m, k, n in K_TAIL_SHAPES:
@@ -470,7 +497,9 @@ def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
     }
 
 
-def _time_pair_worker(parent_path: Path, cand_path: Path, mode: str, csv_path: Path, seed: int) -> dict[str, Any]:
+def _time_pair_worker(
+    parent_path: Path, cand_path: Path, mode: str, csv_path: Path, seed: int, shape_suite: str = "layered10"
+) -> dict[str, Any]:
     import torch
 
     p_mod = _load_module_from_path(parent_path, "parent_mmac_mod")
@@ -478,9 +507,11 @@ def _time_pair_worker(parent_path: Path, cand_path: Path, mode: str, csv_path: P
 
     rows_csv: list[dict[str, Any]] = []
     shapes_summary: dict[str, Any] = {}
-    warmup, groups, iters = 15, 5, 30
+    shapes = _get_target_shapes(shape_suite)
 
-    for shape_id, m, k, n in TARGET_SHAPES:
+    for shape_id, m, k, n in shapes:
+        flops = 2 * m * k * n
+        warmup, groups, iters = (4, 5, 10) if flops >= 8_000_000_000 else (8, 5, 20)
         torch.manual_seed(seed)
         a = torch.randn((m, k), device="cuda", dtype=torch.float16) * 0.1
         b = torch.randn((k, n), device="cuda", dtype=torch.float16) * 0.1
@@ -828,9 +859,11 @@ def run_session(
     hardware_dir: Path,
     repo_root: Path,
     max_candidates: int = 2,
-    max_turns: int = 20,
+    max_turns: int = 24,
     self_check: bool = False,
+    shape_suite: str = "layered10",
 ) -> dict[str, Any]:
+    active_shapes = _get_target_shapes(shape_suite)
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
     from runner.device import verify_assigned_device
@@ -903,14 +936,15 @@ def run_session(
     finished = False
     final_decision: dict[str, Any] | None = None
 
+    shapes_desc = ", ".join(f"{sid}({m}x{k}x{n})" for sid, m, k, n in active_shapes)
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {
             "role": "user",
             "content": (
-                "Begin the Week 5 MMAC FP16->FP32->FP16 optimization session on BW1000 HCU4 (0000:86:00.0). "
-                "Target shapes: 1024^3 (parent=MMAC64, 44.86 us) and 2048^3 (parent=MMAC128, 183.82 us), plus K%32!=0 tail checks (270, 530, 1040). "
-                f"Budget: at most {max_candidates} valid candidates. Start by calling inspect_hardware_and_parent."
+                f"Begin the Week 5 MMAC FP16->FP32->FP16 optimization session on BW1000 HCU4 (0000:86:00.0) using shape_suite='{shape_suite}'. "
+                f"Active benchmark shapes ({len(active_shapes)} total — 2 small, 4 medium, 4 large, mixing square and wide/tall narrow): {shapes_desc}, plus K%32!=0 tail checks (270, 530, 1040). "
+                f"Budget: at most {max_candidates} valid candidates and 6 micro-sweeps. Start by calling inspect_hardware_and_parent."
             ),
         },
     ]
@@ -920,6 +954,7 @@ def run_session(
         cmd = [
             sys.executable, str(script_path),
             "--worker-time",
+            "--shape-suite", shape_suite,
             "--parent-path", str(parent_path),
             "--cand-path", str(cand_p),
             "--mode", mode,
@@ -927,7 +962,7 @@ def run_session(
             "--out-json", str(res_json),
             "--seed", str(seed),
         ]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=360, check=False)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=False)
         if p.returncode != 0 or not res_json.is_file():
             raise RuntimeError(f"timing worker failed ({mode}, rc={p.returncode}): {(p.stderr or p.stdout)[-500:]}")
         return json.loads(res_json.read_text(encoding="utf-8"))
@@ -953,8 +988,8 @@ def run_session(
             return {"candidate_id": cid, "status": "preflight_rejected", "errors": errs}
 
         gate_json = c_dir / "correctness.json"
-        cmd = [sys.executable, str(script_path), "--worker-gate", str(cand_file), "--out-json", str(gate_json)]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=360, check=False)
+        cmd = [sys.executable, str(script_path), "--worker-gate", str(cand_file), "--shape-suite", shape_suite, "--out-json", str(gate_json)]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=480, check=False)
         if p.returncode != 0 or not gate_json.is_file():
             err_tail = (p.stderr or p.stdout or "")[-2000:]
             candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "compile_or_correctness", "error": err_tail}
@@ -967,11 +1002,12 @@ def run_session(
             sid: audit_compiled_hip(hsrc, claimed_mechanism=proposal_meta.get("mechanism_family"))
             for sid, hsrc in sorted((gate.get("hip_sources") or {}).items())
         }
-        if hip_audit.get("M1024", {}).get("mmac_call_count", 0) == 0 or hip_audit.get("M2048", {}).get("mmac_call_count", 0) == 0:
-            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "missing_mmac", "hip_audit": hip_audit}
-            return {"candidate_id": cid, "status": "rejected_missing_mmac", "hip_audit": hip_audit}
+        missing_mmac_shapes = [sid for sid, _, _, _ in active_shapes if hip_audit.get(sid, {}).get("mmac_call_count", 0) == 0]
+        if missing_mmac_shapes:
+            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "missing_mmac", "missing_shapes": missing_mmac_shapes, "hip_audit": hip_audit}
+            return {"candidate_id": cid, "status": "rejected_missing_mmac", "missing_shapes": missing_mmac_shapes, "hip_audit": hip_audit}
 
-        fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
+        fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in active_shapes]}, cand_src)
         dup_of = seen_device_keys.get(fp["combined_device_key"])
         if dup_of:
             candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
@@ -1027,8 +1063,10 @@ def run_session(
                 )
                 return {
                     "pci_bus_id": dev["pci_bus_id"],
+                    "shape_suite": shape_suite,
+                    "active_shapes": [{"shape_id": sid, "m": m, "k": k, "n": n} for sid, m, k, n in active_shapes],
                     "registered_evidence_ids": sorted(registered_evidence_ids),
-                    "budgets": {"max_valid_candidates": max_candidates, "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")]), "max_micro_sweeps": 4, "used_micro_sweeps": sweep_count},
+                    "budgets": {"max_valid_candidates": max_candidates, "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")]), "max_micro_sweeps": 6, "used_micro_sweeps": sweep_count},
                     "hardware": hw_env["device"],
                     "monday_mmac_baselines": mmac_baselines,
                     "pmc_mmac128_2048": pmc_mmac_summary,
@@ -1065,10 +1103,10 @@ def run_session(
                 return {"status": "ok", "estimates": rows}
 
             if name == "micro_sweep_mmac":
-                if sweep_count >= 4:
-                    return {"status": "rejected_budget", "error": "Already reached max_micro_sweeps=4"}
+                if sweep_count >= 6:
+                    return {"status": "rejected_budget", "error": "Already reached max_micro_sweeps=6"}
                 shape_id = str(args.get("shape_id") or "")
-                shape_map = {sid: (m, k, n) for sid, m, k, n in TARGET_SHAPES}
+                shape_map = {sid: (m, k, n) for sid, m, k, n in active_shapes}
                 if shape_id not in shape_map:
                     return {"status": "error", "error": f"shape_id must be one of {sorted(shape_map)}"}
                 m, k, n = shape_map[shape_id]
@@ -1172,7 +1210,7 @@ def run_session(
                     windows_torch.append({"window": wname, **wt})
 
                 per_shape_verdict = {}
-                for sid, _, _, _ in TARGET_SHAPES:
+                for sid, _, _, _ in active_shapes:
                     p_classes = [w["shapes"][sid]["window_class"] for w in windows_parent]
                     p_spds = [w["shapes"][sid]["speedup"] for w in windows_parent]
                     t_spds = [w["shapes"][sid]["speedup"] for w in windows_torch]
@@ -1275,7 +1313,9 @@ def run_session(
     total_tokens = sum(int(c.get("total_tokens") or 0) for c in ledger["model_calls"])
     total_model_sec = round(sum(float(c.get("elapsed_sec") or 0.0) for c in ledger["model_calls"]), 2)
     summary = {
-        "schema_version": "week5-mmac-agent-v1",
+        "schema_version": "week5-mmac-agent-v2",
+        "shape_suite": shape_suite,
+        "active_shapes": [{"shape_id": sid, "m": m, "k": k, "n": n} for sid, m, k, n in active_shapes],
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "pci_bus_id": dev["pci_bus_id"],
         "skill_dir": skill_bundle["skill_dir"],
@@ -1307,7 +1347,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hardware-dir", type=Path, default=None)
     parser.add_argument("--repo-root", type=Path, default=Path("/srv/shaowenjie-storage/hlk"))
     parser.add_argument("--max-candidates", type=int, default=2)
-    parser.add_argument("--max-turns", type=int, default=20)
+    parser.add_argument("--max-turns", type=int, default=24)
+    parser.add_argument("--shape-suite", type=str, default="layered10", choices=sorted(SHAPE_SUITES))
     parser.add_argument("--self-check", action="store_true")
     parser.add_argument("--worker-gate", type=Path, default=None)
     parser.add_argument("--worker-time", action="store_true")
@@ -1325,14 +1366,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.worker_gate is not None:
         try:
-            res = _run_correctness_gate(args.worker_gate)
+            res = _run_correctness_gate(args.worker_gate, args.shape_suite)
             _save_json(args.out_json, res)
             return 0
         except Exception:
             traceback.print_exc()
             return 1
     if args.worker_time:
-        res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed)
+        res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed, args.shape_suite)
         _save_json(args.out_json, res)
         return 0
     if args.worker_sweep:
@@ -1350,6 +1391,7 @@ def main(argv: list[str] | None = None) -> int:
         max_candidates=args.max_candidates,
         max_turns=args.max_turns,
         self_check=args.self_check,
+        shape_suite=args.shape_suite,
     )
     print(json.dumps({
         "out": str(args.out),

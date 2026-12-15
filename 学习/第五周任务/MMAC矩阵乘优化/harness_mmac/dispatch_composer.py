@@ -161,12 +161,17 @@ _GFX936_FP16_MMAC = """
 
 {large_fn}
 
+_LARGE_TILE_M = {large["tile_m"]}
+_LARGE_TILE_N = {large["tile_n"]}
+_CU_THRESHOLD = {cu_threshold_blocks_128}
+
+
 def build(m, k, n):
     if any(type(v) is not int or v <= 0 for v in (m, k, n)):
         raise ValueError("m, k, n must be positive integers")
     arch = torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]
     blocks_128 = ((m + 127) // 128) * ((n + 127) // 128)
-    if blocks_128 >= {cu_threshold_blocks_128}:
+    if blocks_128 >= _CU_THRESHOLD and m >= _LARGE_TILE_M and n >= _LARGE_TILE_N:
         return _build_large(m, k, n, arch)
     return _build_mid(m, k, n, arch)
 '''
