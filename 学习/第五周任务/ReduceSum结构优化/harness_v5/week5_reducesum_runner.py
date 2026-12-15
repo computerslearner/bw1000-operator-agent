@@ -33,8 +33,11 @@ from structural_validator import audit_compiled_hip, compute_compiled_fingerprin
 from reduce_resource_estimator import estimate_reduce_resources
 from reduce_composer import compose_reduce_source
 from opt_engine.aa_guard import AAUnsafeError, run_aa_with_stability_gate
-from opt_engine.bottleneck_analyzer import analyze_kernel_bottleneck
+from opt_engine.bottleneck_analyzer import analyze_kernel_bottleneck, diff_parent_vs_candidate
+from opt_engine.gfx936_microarch import get_compact_microarch_card
 from opt_engine.hip_direct_backend import compose_hip_reduce_module_source
+from opt_engine.isa_analyzer import compile_and_analyze_hip_isa
+from opt_engine.pmc_collector import collect_triple_pmc
 
 TILELANG_HYGON_CHEATSHEET = """TileLang-Hygon (0.1.12 / gfx936) Verified Syntax Quick-Card:
 1. NEVER write `from __future__ import annotations` (breaks eager T.Tensor annotations).
@@ -665,7 +668,7 @@ def _parse_pmc_trace(path: Path) -> list[dict[str, str]]:
     return parsed
 
 
-def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path, cid: str) -> dict[str, Any]:
+def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path, cid: str, cand_isa: dict[str, Any] | None = None) -> dict[str, Any]:
     prof_dir = out_dir / "profiles" / cid
     prof_dir.mkdir(parents=True, exist_ok=True)
 
@@ -710,18 +713,25 @@ def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path
                 total_launches = sum(k["calls"] for k in kernel_breakdown)
                 break
 
-    # 2) --pmc
-    cmd_pmc = [
-        "/opt/dtk/bin/hipprof", "--pmc",
-        "-d", str(prof_dir / "pmc"),
-        "-o", str(prof_dir / "pmc" / "trace"),
-        sys.executable, str(script_path), "--worker-profile", str(cand_path),
-    ]
-    r_pmc = subprocess.run(cmd_pmc, capture_output=True, text=True, timeout=180, check=False)
-    (prof_dir / "hipprof_pmc.log").write_text(
-        f"RC={r_pmc.returncode}\nSTDOUT:\n{r_pmc.stdout}\nSTDERR:\n{r_pmc.stderr}\n", encoding="utf-8"
+    # 2) Triple-PMC (--pmc, --pmc-read, --pmc-write) compacted to 9 high-signal metrics (drops PID/handle/setup noise)
+    triple = collect_triple_pmc(
+        worker_cmd=[sys.executable, str(script_path), "--worker-profile", str(cand_path)],
+        out_dir=prof_dir,
+        logical_input_bytes=4 * 16384 * 4,
+        logical_output_bytes=4 * 1 * 4,
     )
-    pmc_kernels = _parse_pmc_trace(prof_dir / "pmc" / "trace.txt")
+    cand_k = (triple.get("kernels") or [{}])[0]
+    parent_ref = {
+        "wall_us": 9.35, "kernel_us": 4.69, "grid_blocks": 4, "workgroup_size": 128,
+        "vgpr": 24, "sgpr": 16, "lds_bytes": 512, "scratch_bytes": 0,
+        "alu_pct": 0.048, "lds_bank_conflict_pct": 0.0, "l1_stall_pct": 0.05, "l2_hit_pct": 2.57,
+    }
+    diff_card = diff_parent_vs_candidate(
+        operator_kind="reduce_sum",
+        parent_metrics=parent_ref,
+        cand_metrics=cand_k,
+        cand_isa=cand_isa,
+    ) if cand_k else None
 
     return {
         "candidate_id": cid,
@@ -729,12 +739,9 @@ def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path
         "sum_kernel_avg_us": kernel_us,
         "total_profiled_launches": total_launches,
         "kernel_breakdown": kernel_breakdown,
-        "pmc_kernels": pmc_kernels,
-        "dynamic_unknown": {
-            "measured_dram_bytes": None,
-            "measured_occupancy": None,
-            "physical_register_liveness": None,
-        },
+        "pmc_compact": triple.get("kernels"),
+        "parent_vs_cand_diff": diff_card,
+        "dynamic_unknown": triple.get("dynamic_unknown"),
         "raw_dir": str(prof_dir),
     }
 
@@ -998,6 +1005,13 @@ def run_session(
             sid: audit_compiled_hip(hsrc, claimed_mechanism=proposal_meta.get("mechanism_family"))
             for sid, hsrc in sorted((gate.get("hip_sources") or {}).items())
         }
+        rep_hip = (gate.get("hip_sources") or {}).get("R07") or next(iter((gate.get("hip_sources") or {}).values()), "")
+        isa_summary = compile_and_analyze_hip_isa(
+            rep_hip,
+            operator_kind="reduce_sum",
+            include_dirs=[str(repo_root / "third_party" / "tilelang-hygon" / "src")],
+            save_asm_path=c_dir / "compiled.s",
+        )
         fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
         dup_of = seen_device_keys.get(fp["combined_device_key"])
         if dup_of and hip_blob and not hip_blob.startswith("### R05\nwrapper:"):
@@ -1017,6 +1031,7 @@ def run_session(
             "correctness": {"passed": True, "checks_passed": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
             "fingerprint": fp,
             "hip_audit": hip_audit,
+            "isa_summary": isa_summary,
             "paired_benchmark": None,
             "profile": None,
         }
@@ -1027,6 +1042,7 @@ def run_session(
             "max_abs_err": gate["max_abs_err"],
             "fingerprint": fp,
             "hip_audit": hip_audit,
+            "isa_summary": isa_summary,
             "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
             "valid_candidates_budget": max_candidates,
         }
@@ -1060,6 +1076,7 @@ def run_session(
                         "used_micro_sweeps": sweep_count,
                     },
                     "hardware": hw_env["device"],
+                    "gfx936_microarch_card": get_compact_microarch_card(),
                     "monday_reduce_baselines": reduce_baselines,
                     "pmc_reduce_R07": pmc_r07_summary,
                     "parent_bottleneck_diagnosis": parent_diag,
@@ -1269,7 +1286,7 @@ def run_session(
                 cand = candidates.get(cid)
                 if not cand or not cand.get("valid"):
                     return {"status": "error", "error": f"candidate {cid!r} not found or invalid"}
-                prof = _run_hipprof_for_candidate(script_path, Path(cand["path"]), out, cid)
+                prof = _run_hipprof_for_candidate(script_path, Path(cand["path"]), out, cid, cand_isa=cand.get("isa_summary"))
                 cand["profile"] = prof
                 return prof
 

@@ -43,7 +43,10 @@ from structural_validator import (
 from resource_estimator import estimate_mmac_resources
 from dispatch_composer import compose_mmac_source
 from opt_engine.aa_guard import AAUnsafeError, run_aa_with_stability_gate
-from opt_engine.bottleneck_analyzer import analyze_kernel_bottleneck
+from opt_engine.bottleneck_analyzer import analyze_kernel_bottleneck, diff_parent_vs_candidate
+from opt_engine.gfx936_microarch import get_compact_microarch_card
+from opt_engine.isa_analyzer import compile_and_analyze_hip_isa
+from opt_engine.pmc_collector import collect_triple_pmc
 
 VALID_MMAC_MECHANISMS = {
     "mmac_pipeline",
@@ -718,36 +721,46 @@ def _parse_pmc_trace(path: Path) -> list[dict[str, str]]:
     return parsed
 
 
-def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path, cid: str) -> dict[str, Any]:
+def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path, cid: str, cand_isa: dict[str, Any] | None = None) -> dict[str, Any]:
     prof_dir = out_dir / "profiles" / cid
     prof_dir.mkdir(parents=True, exist_ok=True)
     out_shapes: dict[str, Any] = {}
+    parent_2048_ref = {
+        "wall_us": 185.0, "kernel_us": 180.0, "grid_blocks": 256, "workgroup_size": 256,
+        "vgpr": 136, "sgpr": 32, "lds_bytes": 16384, "scratch_bytes": 0,
+        "lds_bank_conflict_pct": 8.57, "l1_stall_pct": 14.52, "l2_hit_pct": 90.74,
+    }
     for size in (2048, 1024):
         sdir = prof_dir / f"M{size}"
         sdir.mkdir(parents=True, exist_ok=True)
-        cmd_pmc = [
-            "/opt/dtk/bin/hipprof", "--pmc",
-            "-d", str(sdir / "pmc"),
-            "-o", str(sdir / "pmc" / "trace"),
-            sys.executable, str(script_path), "--worker-profile", str(cand_path), "--profile-size", str(size),
-        ]
-        r_pmc = subprocess.run(cmd_pmc, capture_output=True, text=True, timeout=240, check=False)
-        (sdir / "hipprof_pmc.log").write_text(
-            f"RC={r_pmc.returncode}\nSTDOUT:\n{r_pmc.stdout}\nSTDERR:\n{r_pmc.stderr}\n", encoding="utf-8"
+        logical_in = 2 * size * size * 2   # A(size,size) + B(size,size) in FP16
+        logical_out = size * size * 2      # C(size,size) in FP16
+        triple = collect_triple_pmc(
+            worker_cmd=[sys.executable, str(script_path), "--worker-profile", str(cand_path), "--profile-size", str(size)],
+            out_dir=sdir,
+            logical_input_bytes=logical_in,
+            logical_output_bytes=logical_out,
         )
-        pmc_kernels = _parse_pmc_trace(sdir / "pmc" / "trace.txt")
-        out_shapes[f"M{size}"] = {
-            "pmc_rc": r_pmc.returncode,
-            "pmc_kernels": pmc_kernels,
-            "pmc_trace_path": str(sdir / "pmc" / "trace.txt"),
+        cand_k = (triple.get("kernels") or [{}])[0]
+        entry: dict[str, Any] = {
+            "pmc_compact": triple.get("kernels"),
+            "raw_dir": triple.get("raw_dir"),
         }
+        if size == 2048 and cand_k:
+            entry["parent_vs_cand_diff"] = diff_parent_vs_candidate(
+                operator_kind="matmul",
+                parent_metrics=parent_2048_ref,
+                cand_metrics=cand_k,
+                cand_isa=cand_isa,
+            )
+        out_shapes[f"M{size}"] = entry
     return {
         "candidate_id": cid,
         "shapes": out_shapes,
         "dynamic_unknown": {
             "measured_dram_bytes": None,
             "measured_occupancy": None,
-            "physical_register_liveness": None,
+            "per_reason_stall_breakdown": None,
         },
     }
 
@@ -1007,6 +1020,17 @@ def run_session(
             candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "missing_mmac", "missing_shapes": missing_mmac_shapes, "hip_audit": hip_audit}
             return {"candidate_id": cid, "status": "rejected_missing_mmac", "missing_shapes": missing_mmac_shapes, "hip_audit": hip_audit}
 
+        rep_hip = (
+            (gate.get("hip_sources") or {}).get("L1_sq")
+            or (gate.get("hip_sources") or {}).get("M2048")
+            or next(iter((gate.get("hip_sources") or {}).values()), "")
+        )
+        isa_summary = compile_and_analyze_hip_isa(
+            rep_hip,
+            operator_kind="matmul",
+            include_dirs=[str(repo_root / "third_party" / "tilelang-hygon" / "src")],
+            save_asm_path=c_dir / "compiled.s",
+        )
         fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in active_shapes]}, cand_src)
         dup_of = seen_device_keys.get(fp["combined_device_key"])
         if dup_of:
@@ -1028,6 +1052,7 @@ def run_session(
             "correctness": {"passed": True, "checks_passed": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
             "fingerprint": fp,
             "hip_audit": hip_audit,
+            "isa_summary": isa_summary,
             "paired_benchmark": None,
             "profile": None,
         }
@@ -1037,6 +1062,7 @@ def run_session(
             "checks_passed": gate["checks_passed"],
             "max_abs_err": gate["max_abs_err"],
             "hip_audit": hip_audit,
+            "isa_summary": isa_summary,
             "fingerprint": fp,
             "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
             "valid_candidates_budget": max_candidates,
@@ -1068,6 +1094,7 @@ def run_session(
                     "registered_evidence_ids": sorted(registered_evidence_ids),
                     "budgets": {"max_valid_candidates": max_candidates, "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")]), "max_micro_sweeps": 6, "used_micro_sweeps": sweep_count},
                     "hardware": hw_env["device"],
+                    "gfx936_microarch_card": get_compact_microarch_card(),
                     "monday_mmac_baselines": mmac_baselines,
                     "pmc_mmac128_2048": pmc_mmac_summary,
                     "parent_bottleneck_diagnosis": parent_diag,
@@ -1252,7 +1279,7 @@ def run_session(
                 cand = candidates.get(cid)
                 if not cand or not cand.get("valid"):
                     return {"status": "error", "error": f"candidate {cid!r} not found or invalid"}
-                prof = _run_hipprof_for_candidate(script_path, Path(cand["path"]), out, cid)
+                prof = _run_hipprof_for_candidate(script_path, Path(cand["path"]), out, cid, cand_isa=cand.get("isa_summary"))
                 cand["profile"] = prof
                 return prof
 

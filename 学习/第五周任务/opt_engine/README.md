@@ -8,7 +8,10 @@
 
 | 模块 | 职责 | 解决的痛点 |
 |---|---|---|
-| [bottleneck_analyzer.py](bottleneck_analyzer.py) | 依据 `gfx936` 静态硬件模型（80 CU、wave64、64 KiB LDS、256 VGPR/lane/SIMD）与实测 `hipprof`/审计/计时数据，自动归类 `LAUNCH_OR_ALLOC_BOUND`、`VGPR_OCCUPANCY_BOUND`、`LDS_RESIDENCY_BOUND`、`L1_STALL_OR_L2_REUSE_BOUND`、`COMPILER_VECTORIZATION_GAP`、`REGISTER_SPILL`，并输出可执行处方与禁止动作 | 杜绝模型在发射底噪区盲目做多阶段拆分，或在 VGPR 满载时盲目扩 tile |
+| [gfx936_microarch.py](gfx936_microarch.py) | 精简 `gfx936` 微架构规格卡（`< 700 B`）：`80 CU × 4 SIMD`、`wave64`、`VGPR` 驻留阶梯、`SGPR` 限额（104）、**真机实证 `agpr_supported=False`（`v_mmac` 直接用 VGPR 累加）**、`64 KiB LDS / 32 banks`、`~4 µs` 派发底噪 | 消除此前模型 `SGPR`/`AGPR` 认知盲区与 VGPR 阶梯误判 |
+| [isa_analyzer.py](isa_analyzer.py) | 调用 `hipcc -S --cuda-device-only --offload-arch=gfx936` 提取 8 项核心指令级指标（`VGPR/SGPR/AGPR/scratch`、128b/64b/32b/16b 全局与 LDS 读写分布、`v_mmac`、`wave64 shuffle`、`s_barrier/s_waitcnt` 与自动告警；完整 `.s` 仅落盘不进模型上下文） | 直接补齐 `hipprof` 相对 NCU 缺失的指令级视角（如精准抓出 MMAC `64/68` 条 16-bit `ds_read_u16` 与 `128` 条 16-bit C 写回） |
+| [pmc_collector.py](pmc_collector.py) | 三联 `hipprof`（`--pmc` + `--pmc-read` + `--pmc-write`）采集与去噪视图：剔除 `PID/handle/queue` 及 PyTorch 初始化核，聚合 9 项核心指标与 **`l2_read_amplification`** | 填补此前缺失的真实 L2 读写流量（KB）并大幅压缩无效上下文噪音 |
+| [bottleneck_analyzer.py](bottleneck_analyzer.py) | 依据 `gfx936` 静态硬件模型、ISA 指标与三联 PMC，输出结构化瓶颈分类及精简 **`diff_parent_vs_candidate`** 父/候差分诊断卡（`< 1.4 KB`） | 杜绝模型在发射底噪区盲目拆分、VGPR 满载时盲目扩 tile，或凭原始数字算错因果 |
 | [aa_guard.py](aa_guard.py) | 抗噪声同卡 A/A 稳定性硬闸门（`max_aa_d=0.03`、`max_rel_iqr=0.10`、自动冷却重试 3 次，持续不稳定直接 `AAUnsafeError` 中止） | 彻底杜绝瞬时干扰导致 `aa_d=2.439 / gate_g=7.31` 污染整轮基准 |
 | [hip_direct_backend.py](hip_direct_backend.py) | 原生 HIP C++ 零包装后端（自动锁定 `PYTORCH_ROCM_ARCH=gfx936`、`at::cuda::getCurrentCUDAStream()`、`load_inline` 编译缓存），内置 FP32 ReduceSum（16 B 对齐剥离 + `float4` 向量化加载 + `wave64 __shfl_xor` 归约）与 FP16 MMAC 原生 `v_mmac` 模板 | 突破 TileLang-Hygon 0.1.12 在归约上 `global_vec_loads=0` 的编译器天花板，并消除超短核 `~2 µs` Python 包装开销 |
 
