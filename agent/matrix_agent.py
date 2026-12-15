@@ -30,12 +30,12 @@ GUIDE={
 }
 
 
-def request(folder,payload,choices):
+def request(folder,payload,choices,*,system=SYSTEM):
     props=dict(launch=dict(type="string",enum=["SOURCE",*choices]),body=dict(type="string"),
                hypothesis=dict(type="string"))
     schema=dict(type="object",properties=props,required=list(props),additionalProperties=False)
     advisor=Advisor(dict(read(CONFIG)["model"],max_tokens=2300,thinking_token_budget=512,compact_vllm_json=True),
-                    system=SYSTEM,response_schema=schema)
+                    system=system,response_schema=schema)
     req=folder/"request.json"
     if req.exists():
         state=read(folder/"request-state.json")

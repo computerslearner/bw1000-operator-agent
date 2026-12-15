@@ -28,7 +28,7 @@ MANUAL = SHARED.replace("T.gemm(a,b,acc)", """af = T.alloc_fragment((bm,bk),"flo
 PATHS = {"direct":DIRECT,"shared":SHARED,"manual":MANUAL}
 
 
-def run(release,out):
+def run(release,out,*,paths=PATHS,entrypoint=Path(__file__)):
     if receipt(release)["sha256"] != RELEASE:
         raise ValueError("wrong development release")
     t,entry = frozen(release,PLAIN)
@@ -40,7 +40,7 @@ def run(release,out):
         raise ValueError("unexpected base")
     candidates = {}
     seen = set()
-    for name,body in PATHS.items():
+    for name,body in paths.items():
         sig,loop = materialize(t.target,dims,cfg,body,seen)
         seen.add(sig)
         candidates[name] = build(t,old,{t.target:(cfg,loop)})
@@ -48,6 +48,7 @@ def run(release,out):
     out.mkdir(exist_ok=True,parents=True)
     freeze(out/"plan.json",dict(device=device,code=receipt(Path(__file__)),release=receipt(release),
            g0=t.g0,base=old,candidates=candidates,config=cfg,origin="fixed",model_calls=0,
+           driver=receipt(entrypoint),loops=paths,
            formal_performance_eligible=False))
     _,base = bind(t,entry,device,out)
     print("base",timing(base)[t.target],flush=True)
