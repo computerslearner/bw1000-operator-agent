@@ -1,0 +1,26 @@
+{
+  "parent_evidence_ids": [
+    "monday_parent_baselines",
+    "parent_source_reduce_sum_fp32",
+    "pmc_reduce_R07",
+    "monday_hardware_snapshot",
+    "monday_environment"
+  ],
+  "bottleneck_hypothesis": "Parent ReduceSum is simultaneously host- and load-bound on BW1000. (a) LAUNCH_OR_ALLOC_BOUND: on R07/M2_wide (4x16384) full-call wall is 9.35 us while hipprof kernel time is only 4.69 us (kernel/wall=50.16%), so ~4.7 us of the measured wall is TileLang host wrapper dispatch + output allocation, not device work (evidence monday_parent_baselines, pmc_reduce_R07). (b) COMPILER_VECTORIZATION_GAP: compiled_hip_audit reports global_vec_loads=0, i.e. TileLang emits scalar 32-bit float loads with VGPR=24, LDS=512B, scratch=0, so each lane issues 1 load per 4 bytes and cannot build enough bytes-in-flight on the 4096-bit bus (evidence pmc_reduce_R07, monday_hardware_snapshot). (c) CU_UNDERFILL: one-block-per-row gives grid=4 blocks on 80 CUs (5.0% fill) on R07 and grid=1 (1.3%) on R05, and the long serial column-tile loop (k_iters_per_block=128 at n=16384) means the few resident waves are the only source of memory-level parallelism (evidence monday_parent_baselines). Additionally, on short-column tall shapes (M4_tall 8192x128, L3_tall 32768x256) the parent pays a full cross-wave LDS AllReduce barrier for a row that fits inside a single wave64, which is why M4_tall costs ~28 us of wall for only 4 MB of traffic. Hypothesis: replacing the wrapper+scalar path with a zero-wrapper HIP-direct kernel using 16-byte-alignment peeling plus 128-bit float4 loads, wave64 __shfl_xor butterfly reduction, a single cross-wave merge, and a geometry-dispatched block width will cut both the host floor and the per-lane load count, and will remove the cross-wave barrier entirely for n<=512.",
+  "expected_metric_change": "R07/M2_wide (4x16384) full-call wall 9.19 us -> ~5.5 us, i.e. ~1.6-1.77x faster than parent (micro-sweep S1_M2_wide measured 5.502 us vs 9.714 us parent = 1.766x with t1024/u4). Expect no regression and likely gains on the other nine shapes: S2_narrow 1.71x, M3_med_odd 1.68x, M4_tall 4.95x, L2_wide 1.24x, L1_sq 1.12x. Kernel time on R07 should drop from 4.69 us with global_vec_load_count>0 and wave_shfl_count>0 in compiled_hip_audit, and launch_count must stay at 1.",
+  "falsification": "Refuted if any of: (1) the 3-window paired full-call wall on R07/M2_wide fails to beat the anti-noise gate g=max(3%, 3*aa_d), or any of the other 9 active shapes shows a statistically real regression (promotion requires zero regressions); (2) profile_candidate shows launch_count>1 or kernel_us unchanged while wall improves, which would mean the gain is purely host-side and the float4/wave64 mechanism contributed nothing, so the vectorization half of the hypothesis is wrong; (3) compiled_hip_audit reports global_vec_load_count=0 or wave_shfl_count=0, meaning the emitted device binary is unchanged from the scalar parent and the candidate is an invalid duplicate; (4) the 20-check correctness gate fails on the odd-column shapes (n=4097, n=16387) or on cancellation/all-ones/last-column-only inputs, proving the alignment peeling or scalar tail guard is unsound; (5) scratch/spill bytes become nonzero from the float4 accumulators, in which case the wide-block configs are reverted.",
+  "mechanism_family": "hybrid_structural",
+  "composed_dispatch": {
+    "low_m_cfg": {
+      "strategy": "hip_direct_vec4",
+      "threads": 1024,
+      "unroll": 4
+    },
+    "high_m_cfg": {
+      "strategy": "hip_direct_vec4",
+      "threads": 512,
+      "unroll": 4
+    },
+    "cu_threshold_rows": 80
+  }
+}

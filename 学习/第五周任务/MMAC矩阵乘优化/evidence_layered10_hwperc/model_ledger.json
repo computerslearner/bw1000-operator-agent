@@ -1,0 +1,187 @@
+{
+  "model": "Qwen3.8-Flash-Next",
+  "pci_bus_id": "0000:86:00.0",
+  "skill_bundle_sha256": "b46559860e09f34c5a01a8c91efbe96d3794279c177908e8d2396e4d8014e99e",
+  "model_calls": [
+    {
+      "step": 1,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 3805,
+      "completion_tokens": 41,
+      "total_tokens": 3846,
+      "elapsed_sec": 3.066,
+      "response_id": "chatcmpl-b5d397d9207d82f3"
+    },
+    {
+      "step": 2,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 19128,
+      "completion_tokens": 3577,
+      "total_tokens": 22705,
+      "elapsed_sec": 160.128,
+      "response_id": "chatcmpl-85835fea5799a099"
+    },
+    {
+      "step": 3,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 28494,
+      "completion_tokens": 3598,
+      "total_tokens": 32092,
+      "elapsed_sec": 177.853,
+      "response_id": "chatcmpl-a1c8ae02df54e4d2"
+    },
+    {
+      "step": 4,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 38267,
+      "completion_tokens": 4619,
+      "total_tokens": 42886,
+      "elapsed_sec": 230.105,
+      "response_id": "chatcmpl-b635ea0f1b36a34f"
+    },
+    {
+      "step": 5,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 51626,
+      "completion_tokens": 3569,
+      "total_tokens": 55195,
+      "elapsed_sec": 176.123,
+      "response_id": "chatcmpl-93fc300168b1a674"
+    },
+    {
+      "step": 6,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 56600,
+      "completion_tokens": 803,
+      "total_tokens": 57403,
+      "elapsed_sec": 42.605,
+      "response_id": "chatcmpl-914613f461e81e95"
+    },
+    {
+      "step": 7,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 58665,
+      "completion_tokens": 2397,
+      "total_tokens": 61062,
+      "elapsed_sec": 124.519,
+      "response_id": "chatcmpl-9fb36ebe566afc0f"
+    },
+    {
+      "step": 8,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 62277,
+      "completion_tokens": 3549,
+      "total_tokens": 65826,
+      "elapsed_sec": 147.977,
+      "response_id": "chatcmpl-a2209b29a30a9c89"
+    },
+    {
+      "step": 9,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 67226,
+      "completion_tokens": 269,
+      "total_tokens": 67495,
+      "elapsed_sec": 18.104,
+      "response_id": "chatcmpl-882791364fa706c5"
+    },
+    {
+      "step": 10,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 68758,
+      "completion_tokens": 2269,
+      "total_tokens": 71027,
+      "elapsed_sec": 126.436,
+      "response_id": "chatcmpl-9a570d21760e004b"
+    },
+    {
+      "step": 11,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 72244,
+      "completion_tokens": 2266,
+      "total_tokens": 74510,
+      "elapsed_sec": 96.306,
+      "response_id": "chatcmpl-be39a45ef4d59e1e"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "inspect_hardware_and_parent",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "estimate_mmac_config",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 29.761
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 27.352
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 20.453
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 15.324
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 19.315
+    },
+    {
+      "tool": "compose_and_verify_dispatch",
+      "elapsed_sec": 24.22
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 33.486
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 17.121
+    },
+    {
+      "tool": "compose_and_verify_dispatch",
+      "elapsed_sec": 7.695
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 31.043
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 17.212
+    },
+    {
+      "tool": "finalize_decision",
+      "elapsed_sec": 0.0
+    }
+  ],
+  "anomalies": []
+}

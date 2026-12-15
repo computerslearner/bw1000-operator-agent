@@ -122,3 +122,36 @@
   1. **长窄与尾块守卫不可或缺**：`C1` 在 `S2_narrow`（`0.76×`）和 `M4_oddK`（`0.65×`）暴露了宽 tile 误入窄行/尾块路径的退化；`C3`（[candidate.py](evidence_layered10/candidates/C3/candidate.py)）通过路径守卫分派（仅整除且 `M >= 128` 启用宽 tile + `panel_size=8`，尾块与窄行固定回落 `64×64×32 th128`）彻底消除两处退化并使 `S2_narrow` 转为 **`1.05×` 三窗稳定获益**；
   2. **高瘦与深 K 大方阵上已反超 `torch.mm`**：在 `M3_tall (4096×1024×256)` 与 `L4_large_rect (2048×4096×2048)` 上，自研 MMAC 比同卡 `torch.mm` 分别快 **`1.14×`** 和 **`1.22×`**；
   3. **资源干净与保守裁决**：`C3` 在 `2048³` 上 `VGPR = 132`（低于父版 `136`）、`LDS = 16 KiB`、`scratch = 0`、`bank conflict = 8.43%`；仅因 `M3_tall` 第 3 窗出现边缘 `0.970×` 与 `L1_sq`/`L2_wide` 出现瞬时抖动窗口，按零退化硬门槛保守裁决 **`retain_parent`**。
+
+---
+
+## 七、满血硬件感知 + 3 分段快尾 + XOR-Swizzled HIP-Direct 实测（`evidence_layered10_hwperc/`）
+
+在为 `opt_engine` 接入 **4 项高信噪比硬件感知增强**（`gfx936` 微架构卡 + 真实 ISA 汇编剖析器 + 三联 PMC 含 L2 读放大比 + 父/候差分诊断卡）、为 [dispatch_composer.py](harness_mmac/dispatch_composer.py) 升级 **3 分段分派（`small_cfg`）+ 快路径 `gemm_k_tail`**、并为 [hip_direct_backend.py](../opt_engine/hip_direct_backend.py) 实现 **XOR-swizzled `half4_t B_lds`（100% `ds_read_b64`）+ `union` 复用 128-bit `uint4` 向量化 `C_epi` 写回**后，在 **BW1000 HCU4（`0000:86:00.0`）** 上完成了新一轮 `layered10` 完整自主 Agent 实测（[run_summary.json](evidence_layered10_hwperc/run_summary.json) · [model_ledger.json](evidence_layered10_hwperc/model_ledger.json) · [device-selection.json](evidence_layered10_hwperc/device-selection.json) · [C2 candidate.py](evidence_layered10_hwperc/candidates/C2/candidate.py)）。
+
+### 7.1 自主 Agent 首次在 10 形状全集实现正式晋升（`archive_candidate: C2`，7 胜 / 3 平 / 0 退化）
+
+- **调用与门禁**：`11` 次模型请求、`14` 次工具调用、`554,047` tokens、模型墙钟 `1303.22 s`、`0` 异常、`0` 人工介入；用满 `6/6` 微扫与 `2/2` 候选，最终晋升 **`C2`**（`14/14` 正确性检查通过，A/A 一次通过：`aa_d = 0.01707`、`gate_g = 5.12%`）。
+- **硬指标实证**：
+  - 小/中档（`64×64×32 th128 + swizzle` + 快路径 `gemm_k_tail`）：`M1024` 上 `LDS bank conflict` 由 **`8.57% → 3.64%`**（`VGPR = 88`、`LDS = 8 KiB`、`l2_read_amplification = 1.001×`、`scratch = 0`）；
+  - 大档（`128×128×32 th256 + panel_size=8`）：`M2048` 上三联 PMC 的 **`l2_read_amplification` 由 `1.392× → 1.341×`**（`22800 → 21969 KB`）、`L1 stall` 由 `14.37% → 13.82%`（`VGPR = 132`、`LDS = 16 KiB`、`scratch = 0`）。
+
+| 分档 | 形状 ID `(M×K×N)` | 首测父版 (µs) | **自主晋升 C2 (µs)** | **父版 / C2（3 窗范围）** | PyTorch / C2（3 窗） | C2 三窗裁决 | **修复版 HIP-Direct（单窗对照 µs / vs 父版）** |
+|---|---|---:|---:|---:|---:|---|---:|
+| 小 | `S1_sq (256³)` | 21.71 | **11.93** | **`1.803–1.819×`** | `0.586–0.606×` | **gain** | `13.01 µs` (`1.803×`) |
+| 小 | `S2_narrow (64×1024×512)` | 30.65 | **27.38** | **`1.117–1.120×`** | `0.281–0.288×` | **gain** | `32.00 µs` (`0.951×`) |
+| 中 | `M1_sq (1024³)` | 45.72 | **42.79** | **`1.069–1.073×`** | `0.396–0.398×` | **gain** | `44.36 µs` (`1.025×`) |
+| 中 | `M2_wide (128×2048×4096)` | 73.28 | **66.21** | **`1.106–1.107×`** | `0.336–0.339×` | **gain** | `82.07 µs` (`0.888×`) |
+| 中 | `M3_tall (4096×1024×256)` | 47.19 | **44.61** | **`1.058–1.065×`** | **`1.221–1.226×`** | **gain** | `49.90 µs` (`0.935×`) |
+| 中 | `M4_oddK (512×1040×512)` | 32.94 | **27.83** | **`1.182–1.186×`** | `0.403–0.408×` | **gain** | `80.70 µs` (`0.403×`) |
+| 大 | `L1_sq (2048³)` | 189.53 | **179.85** | **`1.053–1.056×`** | `0.340–0.341×` | **gain** | **`142.80 µs` (`1.324×` · `120.3 TF`)** |
+| 大 | `L2_wide (128×3584×18944)` | 182.31 | 184.49 | `0.988–0.991×` | `0.599–0.609×` | tie | `214.74 µs` (`0.832×`) |
+| 大 | `L3_tall (8192×1024×512)` | 116.44 | 118.88 | `0.978–0.981×` | `0.339–0.345×` | tie | **`90.88 µs` (`1.253×`)** |
+| 大 | `L4_large_rect (2048×4096×2048)` | 324.42 | 319.33 | `1.016–1.017×` | **`1.219–1.221×`** | tie | **`254.49 µs` (`1.267×` · `1.527× vs torch`)** |
+
+### 7.2 修复版 XOR-Swizzled HIP-Direct MMAC 的 ISA 突破与双后端互补边界
+
+- **Sweep 故障定位与修复**：Agent 运行期间诚实报告 `hip_direct` 扩展编译失败；赛后定位为 `hip_mmac_gemm_tail_kernel` 新增快路径中对 `const __half` 直接 `static_cast<_Float16>`（HIP 需 `reinterpret_cast<const _Float16*>`）。修复后在 HCU4 一次通过 **`14/14` 全量正确性门禁**（`max_abs_err = 1.95e-3`）。
+- **ISA 级彻底清零三项告警**：对比 TileLang `C2`（`VGPR=132`、`lds_r_wide=0.111` 32/36 窄读、`gstore_wide=0.0` 64 标量写），修复版 HIP-Direct `128×256×32 (w2x4, db0)` 在 `gfx936` 真实汇编中取得 **`VGPR = 120`（`<=128`）、`SGPR = 19`、`scratch = 0`、`lds_r_wide = 1.000`（0 条 `ds_read_u16`）、`gstore_wide = 1.000`（100% 128-bit `global_store_dwordx4`）**。
+- **双后端黄金互补边界**：TileLang `C2` 统治小/中/奇 K 与超宽浅 M 形状（7/10 三窗确认胜出）；HIP-Direct `128×256×32` 统治大计算密集方阵与深 K 矩阵（`L1_sq 142.80 µs / 1.324×`、`L3_tall 90.88 µs / 1.253×`、`L4_large_rect 254.49 µs / 1.267×` 且领先 `torch.mm` **`1.527×`**），为后续“单模块内 TileLang + HIP-Direct 混合分派”奠定了直接实证基础。
+

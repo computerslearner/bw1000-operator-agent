@@ -1,0 +1,46 @@
+{
+  "parent_evidence_ids": [
+    "monday_parent_baselines",
+    "parent_source_mmac",
+    "pmc_mmac128_2048",
+    "monday_hardware_snapshot",
+    "monday_environment"
+  ],
+  "reversal_explanation": "The Monday PMC card and the retained diff card both prescribe reducing VGPR to <=128 (e.g. 512 threads on 128x128) as the primary large-shape fix, but I measured that exact config at 0.842x on L1_sq, and every pipelined variant at 0.46-0.66x, so the VGPR_OCCUPANCY_BOUND prescription is falsified for the large tier on this card. C1's own profile then shows the large tier is not LDS-conflict bound either (8.42% with swizzle already applied) but carries l2_read_amplification=1.392 at only 23% ALU. I therefore reverse the prescription's target: instead of forcing more resident waves, I keep the parent's exact large tile/threads/stages and only reorder CTA launch geometry, which changes no resource limit at all. This is also the first test of panel rasterization, the one documented lever my six sweeps never touched.",
+  "bottleneck_hypothesis": "Primary: the large tier is L2-bandwidth/latency bound rather than LDS- or VGPR-bound. C1's profile on M2048 shows l2_read_amplification=1.392 (22800 KB read vs 16800 KB unique A+B) with l2_hit=90.8%, l1_stall=14.37% and only 23.1% ALU, i.e. blocks are re-fetching A panels and B panels from L2/DRAM because the default linear CTA rasterization spreads concurrently-resident blocks (256 blocks over 80 CUs, 4 waves/CU at VGPR=136) across far-apart rows and columns of the output, so their A and B K-strips do not overlap in L2. Grouping CTAs into 8-wide panels makes simultaneously-running blocks share the same A row-panel and B column-panel, which should cut redundant L2 reads toward the 1.0 amplification floor and relieve the 14.37% L1 stall.",
+  "expected_metric_change": "Target the 4 large-tier shapes that C1 only tied: L1_sq (189.3us), L2_wide (182.5us), L3_tall (116.6us), L4_large_rect (325.0us), expecting 1.02-1.10x from reduced L2 read amplification, plus a modest gain on M4_oddK whose tail path also runs the large tile. Small/mid tier (S1_sq, S2_narrow, M1_sq, M2_wide, M3_tall) expected to reproduce C1 exactly since those configs are unchanged; VGPR, LDS and v_mmac counts must stay at 136/16384/32 with scratch=0.",
+  "falsification": "Any large-tier window below the A/A gate (L1_sq, L2_wide, L3_tall, L4_large_rect) falsifies panel rasterization: it would mean the 1.392 read amplification comes from unavoidable A/B re-reads across a 16x16/16x32 grid rather than from block ordering, or that the panel index math adds per-block cost with no L2 benefit. In that case C1 is archived instead. A small-tier change versus C1's measured 1.065-1.183x gains would indicate the small/mid tier was not byte-identical as intended and the compose path must be re-audited.",
+  "mechanism_family": "mmac_shape_dispatch",
+  "composed_dispatch": {
+    "backend": "tilelang",
+    "small_cfg": {
+      "num_stages": 1,
+      "swizzle": true,
+      "tile_k": 32,
+      "tile_m": 64,
+      "tile_n": 64,
+      "threads": 128,
+      "vec_epilogue": true
+    },
+    "mid_cfg": {
+      "num_stages": 1,
+      "swizzle": true,
+      "tile_k": 32,
+      "tile_m": 64,
+      "tile_n": 64,
+      "threads": 128,
+      "vec_epilogue": true
+    },
+    "large_cfg": {
+      "num_stages": 1,
+      "panel_size": 8,
+      "swizzle": true,
+      "tile_k": 32,
+      "tile_m": 128,
+      "tile_n": 128,
+      "threads": 256,
+      "vec_epilogue": false
+    },
+    "cu_threshold_blocks_128": 128
+  }
+}
