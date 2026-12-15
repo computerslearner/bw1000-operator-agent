@@ -9,6 +9,29 @@ from optimization.shape_registry import task_shapes
 
 
 class InheritanceTests(unittest.TestCase):
+    def test_verified_index_source(self):
+        from optimization.grid_edit import verified_expression
+        for expr in ("x","x//0","x+y","0","x**2", "y.attr","f(x)", "1-x"):
+            with self.assertRaises(ValueError):
+                verified_expression(expr,8,4)
+        self.assertEqual(verified_expression("(x+y)%nx",8,4),"(x + y) % nx")
+        code=matrix_source("def build(*dims):\n    pass", "matmul_v1",
+                           {(512,512,512):"mm64x64x32_256_direct@(x+y)%nx"})
+        ast.parse(code)
+        self.assertIn("bx = (x + y) % nx",code)
+
+    def test_row_composition(self):
+        from optimization.inherited_rows import options,source
+        stub = "def build(*dims):\n    pass"
+        for t in ("rmsnorm_v1","residual_rmsnorm_v1","layernorm_compat_v1","softmax_v1"):
+            self.assertNotIn("group2x64",options(t,(257,1003)))
+            text=source(stub,t,{(128,1024):"group2x64",(512,4096):"row256"})
+            ast.parse(text)
+            self.assertIn("def _grouped",text)
+            self.assertEqual(1,text.count("def build("))
+        code=source(stub,"reduce_sum_v1",{(512,4096):"dual256",(128,1024):"packed128"})
+        ast.parse(code)
+        self.assertIn("threads=256",code)
     def test_chaining_does_not_erase_tile_or_other_keys(self):
         dims = {"x":[512,4096,4096],"y":[257,1025,513]}
         seed = {"x":"mm128x128x32_256_direct","y":"G0"}
@@ -48,9 +71,10 @@ class InheritanceTests(unittest.TestCase):
         past=[dict(edits={"m":"keep"},observed="outcome")]
         args=({},dict(m="winner"),past,{},{"m":"speed"})
         blind=payload(t,"blind",*args)
-        for name in ("winner","private","outcome","speed"):
+        for name in ("winner","outcome"):
             self.assertNotIn(name,str(blind))
             self.assertIn(name,str(payload(t,"feedback",*args)))
+        self.assertEqual(blind["seed_vs_torch"],args[-1])
 
     def test_local_advancement_and_unchanged_verification(self):
         before=dict(a="g1",b="g2",c="g3")

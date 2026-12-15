@@ -4,7 +4,8 @@ import difflib
 import math
 from dataclasses import dataclass
 
-from optimization import shape_program
+from optimization import inherited_rows
+from optimization.grid_edit import verified_expression
 from optimization.candidates import encode_unified_diff
 from optimization.shape_program import MATRIX
 
@@ -42,7 +43,7 @@ class Mapping:
 
 
 def mapping(name):
-    tile, threads, load = name.split("_")
+    tile, threads, load = name.partition("@")[0].split("_")
     return Mapping(*map(int, tile.removeprefix("mm").split("x")), int(threads), load)
 
 
@@ -111,17 +112,28 @@ def matrix_source(source, task, routes):
     fused = task == "matmul_bias_silu_v1"
     if source.count("def build(") != 1 or "_scalar_parent" in source:
         raise ValueError("requires original build")
-    helpers, dispatch = set(), []
+    helpers, dispatch = {}, []
     for dims, action in sorted(routes.items()):
         cfg = mapping(action)
-        if cfg.name != action or not cfg.allowed(dims, fused):
+        base,sep,expr = action.partition("@")
+        if cfg.name != base or not cfg.allowed(dims, fused):
             raise ValueError("illegal matrix program")
         tail = any(d % t for d, t in zip(dims, (cfg.bm, cfg.bn, cfg.bk)))
-        helpers.add((cfg.load, tail))
+        name = f"_make_{cfg.load}_{int(tail)}"
+        body = matrix_helper(fused, cfg.load, tail)
+        if sep:
+            if tail:
+                raise ValueError("grid edits require aligned tiles")
+            expr = verified_expression(expr,dims[1]//cfg.bn,dims[0]//cfg.bm)
+            old = name
+            name += "_edit_" + str(len(dispatch))
+            body = body.replace("def "+old+"(", "def "+name+"(")
+            body = body.replace("as (bx, by):", "as (x, by):\n            y = by\n            nx = n//bn\n            bx = "+expr)
+        helpers[name] = body
         dispatch.append(f"    if (m,n,k) == {dims!r}:\n"
-                        f"        return _make_{cfg.load}_{int(tail)}(m,n,k,{cfg.bm},{cfg.bn},{cfg.bk},{cfg.threads})")
+                        f"        return {name}(m,n,k,{cfg.bm},{cfg.bn},{cfg.bk},{cfg.threads})")
     return (source.replace("def build(", "def _scalar_parent(", 1).rstrip() + "\n"
-            + "".join(matrix_helper(fused, *h) for h in sorted(helpers))
+            + "".join(helpers[k] for k in sorted(helpers))
             + "\ndef build(m,n,k,*,block=256,threads=128):\n" + "\n".join(dispatch)
             + "\n    return _scalar_parent(m,n,k,block=block,threads=threads)\n")
 
@@ -135,7 +147,7 @@ def build(trial, mapping_by_id):
     if trial.task in MATRIX:
         child = matrix_source(src, trial.task, routes)
     else:
-        child = shape_program.specialize(src, trial.task, routes)
+        child = inherited_rows.source(src, trial.task, routes)
     ast.parse(child)
     diff = difflib.unified_diff(src.splitlines(True), child.splitlines(True),
                                 fromfile="a/"+entry, tofile="b/"+entry)

@@ -27,8 +27,9 @@ def prepare(root, prior, task):
         raise ValueError("seed identity changed")
     folder = root/task
     folder.mkdir(parents=True)
-    files = ["agent/inherited_policy.py","optimization/inherited_program.py","agent/inherited_search.py"]
-    save(folder/"protocol.json",dict(schema="inherit-1",task=task,seed=base,prior=trial.plan,
+    files = ["agent/inherited_policy.py","optimization/inherited_program.py","agent/inherited_search.py",
+             "optimization/inherited_rows.py","optimization/reduce_variants.py","optimization/grid_edit.py"]
+    save(folder/"protocol.json",dict(schema="inherit-2",task=task,seed=base,prior=trial.plan,
          code=[receipt(ROOT/file) for file in files], arms=list(ARMS), rounds=3, target="torch > 1.5",
          windows=list(LABELS), max_rebuild=1, formal_performance_eligible=False))
 
@@ -130,14 +131,29 @@ def candidates(t, out, arm, gates):
         record = dict(edits=edits,before=parent,after=child,parent=current)
         if (work/"decision.json").exists():
             record["model"] = receipt(work/"decision.json")
+        elif (work/"request-state.json").exists():
+            record["invalid"] = receipt(work/"request-state.json")
         print(t.task,arm,i+1,edits,flush=True)
         selected,expected = parent,graphs
         if child == parent:
-            record.update(observed={"status":"no_change"})
+            record.update(observed={"status":"invalid_response" if "invalid" in record else "no_change"})
         else:
             cid = build(t,child)
             record["candidate"] = cid
-            ref, data, actual = t.measure(work,"test",cid)
+            try:
+                ref, data, actual = t.measure(work,"test",cid)
+            except RuntimeError:
+                compile_dir = work/"test-1"/("compile-"+cid)
+                process = compile_dir/"process.json"
+                log = compile_dir/"process.log"
+                if not (process.is_file() and log.is_file() and read(process)["returncode"] == 1
+                        and b"Traceback" in log.read_bytes()):
+                    raise
+                record.update(compile_log=receipt(log),observed=dict(status="compile_error"),
+                              best=parent,incumbent=current,expected=graphs)
+                history.append(record)
+                save(work/"turn.json",record)
+                continue
             record.update(evaluation=ref,graphs=actual)
             if data["status"] != "provisional_pass":
                 record["observed"] = dict(status=data["status"], failed=sorted({
