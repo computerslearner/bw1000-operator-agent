@@ -1,0 +1,111 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+WEEK5_DIR = Path(__file__).resolve().parents[2]
+if str(WEEK5_DIR) not in sys.path:
+    sys.path.insert(0, str(WEEK5_DIR))
+
+from opt_engine.algo_patterns import retrieve_algo_patterns
+from opt_engine.evolution_archive import EvolutionArchive
+from opt_engine.hip_sandbox import (
+    apply_hip_patch,
+    extract_compact_hipcc_errors,
+    validate_freeform_hip_source,
+)
+from opt_engine.roofline_router import analyze_roofline_headroom
+
+
+class SourceEvolutionV2Tests(unittest.TestCase):
+    def test_roofline_router_flags_algo_rewrite_for_s2_and_2048_and_ceiling_for_reducesum(self):
+        r_s2 = analyze_roofline_headroom(
+            operator_kind="matmul",
+            dims=(64, 1024, 512),
+            current_us=30.5,
+            library_us=7.8,
+            grid_blocks=8,
+        )
+        self.assertEqual(r_s2["route_mode"], "ALGO_REWRITE_REQUIRED")
+        self.assertIn("split_k_gemm", r_s2["recommended_pattern_tags"])
+        self.assertGreater(r_s2["gap_to_library"], 3.0)
+
+        r_2048 = analyze_roofline_headroom(
+            operator_kind="matmul",
+            dims=(2048, 2048, 2048),
+            current_us=133.4,
+            library_us=58.5,
+            grid_blocks=128,
+            lds_bank_conflict_pct=13.69,
+            isa_flags=["NARROW_16B_LDS_WRITES: 64/69"],
+        )
+        self.assertEqual(r_2048["route_mode"], "ALGO_REWRITE_REQUIRED")
+        self.assertIn("lds_xor_swizzle_write_read", r_2048["recommended_pattern_tags"])
+        self.assertIn("warp_shuffle_epilogue", r_2048["recommended_pattern_tags"])
+
+        r_red = analyze_roofline_headroom(
+            operator_kind="reduce_sum",
+            dims=(4096, 4096),
+            current_us=50.7,
+            library_us=59.8,
+        )
+        self.assertEqual(r_red["route_mode"], "NEAR_PHYSICAL_CEILING")
+
+    def test_algo_patterns_retrieval_is_compact_and_targeted(self):
+        res = retrieve_algo_patterns(tags=["split_k_gemm", "warp_shuffle_epilogue"], operator_kind="matmul", max_cards=2)
+        self.assertEqual(res["returned_tags"], ["split_k_gemm", "warp_shuffle_epilogue"])
+        self.assertLess(len(json.dumps(res, ensure_ascii=False)), 4096)
+
+    def test_freeform_hip_validator_accepts_seed_kernels_and_blocks_cheats(self):
+        seed_dir = WEEK5_DIR / "opt_engine" / "seed_kernels"
+        for fname in ("mmac_s2_base.hip", "mmac_2048_base.hip"):
+            src = (seed_dir / fname).read_text(encoding="utf-8")
+            ok, errs = validate_freeform_hip_source(src, entry_function="hip_mmac_gemm_fp16", require_mmac=True)
+            self.assertTrue(ok, f"{fname} failed validation: {errs}")
+
+        cheat_src = '#include <rocblas/rocblas.h>\n__global__ void k(){}\nvoid hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C){ C.copy_(torch::mm(A, B)); }\n'
+        ok, errs = validate_freeform_hip_source(cheat_src, entry_function="hip_mmac_gemm_fp16", require_mmac=True)
+        self.assertFalse(ok)
+        self.assertTrue(any("vendor_blas" in e for e in errs))
+        self.assertTrue(any("torch_library" in e for e in errs))
+
+    def test_patch_and_compact_compiler_error_extraction(self):
+        base = "int a = 1;\nint b = 2;\nint c = a + b;\n"
+        ok, patched, err = apply_hip_patch(base, [{"target": "int b = 2;", "replacement": "int b = 4;"}])
+        self.assertTrue(ok, err)
+        self.assertIn("int b = 4;", patched)
+
+        diag = extract_compact_hipcc_errors("cuda.hip:2:5: error: unknown type name 'foo'\n", base)
+        self.assertEqual(len(diag["errors"]), 1)
+        self.assertEqual(diag["errors"][0]["line"], 2)
+
+    def test_evolution_archive_tracks_generations_champion_and_falsified(self):
+        with tempfile.TemporaryDirectory() as td:
+            arch_p = Path(td) / "archive.json"
+            arc = EvolutionArchive(arch_p)
+            arc.register_node(
+                node_id="N0", parent_id=None, hip_path="n0.hip",
+                wall_us=30.0, achieved_tflops=2.2, speedup_vs_base=1.0,
+                algorithm_family="base", summary="base",
+            )
+            arc.register_node(
+                node_id="N1", parent_id="N0", hip_path="n1.hip",
+                wall_us=11.5, achieved_tflops=5.8, speedup_vs_base=2.61,
+                algorithm_family="split_k", summary="splitk=8",
+            )
+            arc.record_falsified(
+                attempt_id="N2", parent_id="N1", algorithm_family="atomic_half",
+                hypothesis="try half atomic", outcome="compile_failed",
+            )
+            arc2 = EvolutionArchive(arch_p)
+            self.assertEqual(arc2.champion_id, "N1")
+            self.assertEqual(arc2.nodes["N1"]["generation"], 1)
+            digest = arc2.get_compact_digest()
+            self.assertEqual(digest["champion_id"], "N1")
+            self.assertEqual(len(digest["recent_falsified"]), 1)
+            self.assertLess(len(json.dumps(digest, ensure_ascii=False)), 1024)
+
+
+if __name__ == "__main__":
+    unittest.main()

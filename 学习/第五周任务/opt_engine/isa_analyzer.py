@@ -195,18 +195,42 @@ def compile_and_analyze_hip_isa(
         red_insts = sorted(set(re.findall(r"launch_cfg<(\d+,\s*\d+,\s*(?:true|false))>", device_src)))
         mmac_insts = sorted(set(re.findall(r"launch_mmac<(\d+,\s*\d+,\s*\d+,\s*\d+,\s*\d+,\s*\d+,\s*(?:true|false))>", device_src)))
         lines = []
+        host_lines = []
+        in_host = False
         for ln in device_src.splitlines():
             if any(h in ln for h in ("#include <torch/extension.h>", "#include <ATen/cuda/CUDAContext.h>")):
                 continue
             if ln.strip() in ("namespace {", "}  // namespace"):
                 continue
             if ln.startswith(("void hip_reduce_sum_fp32(", "void hip_mmac_gemm_fp16(")):
-                break
-            lines.append(ln)
+                in_host = True
+            if in_host:
+                host_lines.append(ln)
+            else:
+                lines.append(ln)
         for inst in red_insts[:1]:
             lines.append(f"template __global__ void hip_reduce_sum_fp32_kernel<{inst}>(const float*, float*, int64_t, int64_t);")
         for inst in mmac_insts[:1]:
             lines.append(f"template __global__ void hip_mmac_gemm_aligned_kernel<{inst}>(const __half*, const __half*, __half*, int, int, int);")
+
+        # Generic explicit instantiation for arbitrary LLM-authored templated __global__ kernels
+        if not red_insts and not mmac_insts:
+            dev_blob = "\n".join(lines)
+            host_blob = "\n".join(host_lines)
+            tpl_defs = re.findall(
+                r"template\s*<[^>]+>\s*__global__(?:\s+__launch_bounds__\([^)]*\))?\s+void\s+([A-Za-z_]\w*)\s*\(([^)]*)\)",
+                dev_blob,
+                flags=re.S,
+            )
+            added: set[tuple[str, str]] = set()
+            for kname, kparams in tpl_defs:
+                for targs in re.findall(rf"\b{re.escape(kname)}\s*<([^<>]+)>\s*(?:\)\s*,|<<<)", host_blob):
+                    key = (kname, targs.strip())
+                    if key not in added:
+                        added.add(key)
+                        clean_params = " ".join(kparams.split())
+                        lines.append(f"template __global__ void {kname}<{targs.strip()}>({clean_params});")
+                        break
         device_src = "\n".join(lines) + "\n"
 
     work_root = str(tmp_dir) if tmp_dir is not None else os.environ.get("TMPDIR")
