@@ -166,4 +166,14 @@
 
 - **相较 Round 4 的核心突破**：此前唯三持平的大/高窄形状全部实现大跨越——`M4_tall` **`28.30 → 5.75 µs`（`4.84–4.96×`）**、`L3_tall` **`107.03 → 38.22 µs`（`2.44–2.80×` 并彻底反超 PyTorch `1.13–1.20×`）**、`L1_sq` **`56.56 → 50.73 µs`（`1.12×`，逼近同卡带宽上限 `1322.9 GB/s`）**。
 
+---
+
+## 十、周五新旧 Skill 独立对照（旧版 `dfdb96d` 控制臂：`evidence_old_skill_layered10_ab/`）
+
+在同一套现行工具链、初始源码、模型与 2 候选预算下，将 `--skill-dir` 切换为旧版提交 `dfdb96d`（`SKILL.md` SHA-256 `bd61b7ab…`），在空闲物理卡 **`HCU[7]`（`0000:9e:00.0`）** 上独立跑完对照会话（[run_summary.json](evidence_old_skill_layered10_ab/run_summary.json) · [device-selection.json](evidence_old_skill_layered10_ab/device-selection.json)）：
+
+- **成本与门禁**：`7` 次模型请求、`12` 次工具调用、`264,294` tokens、模型墙钟 `727.94 s`、`0` 异常；同卡 A/A 校准 `aa_d = 0.01328`、门槛 `g = 3.98%`，`30/30` 正确性通过（`max_abs_err = 9.16e-5`），以 `C1` 实现 `archive_candidate`（`10/10` 胜父版且 `10/10` 胜 PyTorch，0 退化：`R07 1.70–1.72×`、`M4_tall 4.86–4.94×`、`L3_tall 43.75 µs / p90 49.64 µs`、`L1_sq 1.12×`）。
+- **与新版 Skill 臂（第九节）的完整一页复盘**：见 [韩灵康_第五周新旧Skill对比复盘.md](../韩灵康_第五周新旧Skill对比复盘.md)。
+
+
 

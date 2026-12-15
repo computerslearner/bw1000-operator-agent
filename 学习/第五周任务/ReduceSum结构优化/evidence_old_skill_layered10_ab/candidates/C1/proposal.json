@@ -1,0 +1,26 @@
+{
+  "parent_evidence_ids": [
+    "monday_environment",
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "parent_source_reduce_sum_fp32",
+    "pmc_reduce_R07"
+  ],
+  "bottleneck_hypothesis": "The parent TileLang ReduceSum is bound by two independent overheads, not by DRAM bandwidth. (1) COMPILER_VECTORIZATION_GAP: the compiled HIP audit of the parent shows global_vec_loads=0 and wave_shfl_count=0, so each row element is moved with a 32-bit scalar global load and the block-level combine walks LDS/T.reduce_sum instead of wave64 lane shuffles. For a contiguous row-sum this quadruples the load instruction count and adds a shared-memory round trip per block. (2) LAUNCH_OR_ALLOC_BOUND: on R07 (4x16384) full-call wall is 9.19 us while hipprof kernel time is only 4.69 us (kernel/wall=50.16%), and the device dispatch floor is 4.0 us, so roughly 4.5 us per call is host-side wrapper/dispatch cost that no in-kernel change can recover. Measured micro-sweeps on HCU4 confirm the split of the fix: replacing scalar loads with 16-byte-aligned float4 loads plus wave64 __shfl_xor on a zero-wrapper HIP-Direct binding gives 1.71-1.72x on R05/R06/R07 (M2_wide 9.53->5.55 us, S2_narrow 9.45->5.51 us, M3_med_odd 9.79->5.72 us), i.e. the wall drops to about the dispatch floor. The residual CU_UNDERFILL (R07 grid=4 blocks on 80 CUs, 5% fill) is deliberately NOT attacked with split-K: two_stage_split measured 0.51x on M2_wide and 0.42x on S2_narrow because the mandatory second launch plus workspace allocation (~4-8 us) exceeds the entire kernel budget. Because the winning block shape is regime-dependent, the kernel is dispatched by geometry rather than by a single constant: 1024 threads/unroll4 maximizes in-row lanes for underfilled and long-row shapes (L4_odd 1.37x, where 512-thread/unroll8 regresses to 0.94x), 512 threads/unroll8 restores occupancy on CU-saturated wide-row shapes (L1_sq 1.11x vs 0.99x at 1024 threads, which caps at 2 blocks/CU), and a single wave64 block with 0 LDS bytes removes the cross-wave barrier entirely for short columns (L3_tall 2.60x).",
+  "expected_metric_change": "R07 (4x16384) full-call wall 9.19 us -> ~5.6 us (about 1.65-1.72x faster than parent, and ~1.85x faster than torch.sum at 10.57 us); R05 (1x4097) 9.44 us -> ~5.6 us (about 1.7x, reversing the parent's 0.84x loss to torch); R06 (128x4097) 9.27 us -> ~5.7 us (about 1.65-1.70x). Expect kernel_us to fall from 4.69 toward ~2 us on R07 with global_vec_load_count>0 and wave_shfl_count>0 in the compiled HIP audit, launch_count staying at 1 per call, LDS dropping from 512 to <=64 bytes, and no second kernel or temporary workspace anywhere.",
+  "falsification": "The hypothesis is refuted if any of the following is measured. (a) If the 3-window paired wall gain on R07 is under ~1.2x while the micro-sweep showed 1.72x, the win was micro-sweep-specific (host path or allocation difference) and not a real structural gain, so the candidate is not promotable. (b) If the compiled HIP audit still reports global_vec_load_count=0 or wave_shfl_count=0, the alignment peeling failed to fire and the mechanism I claimed is absent, so the result must be attributed to something else and the candidate rejected. (c) If any of R05/R06/R07 shows a regression beyond the A/A gate G, the single-launch no-split-K premise is wrong for that geometry and the dispatch boundary must be revised. (d) If correctness fails on any of the 20 checks, especially the non-divisible odd widths (n=4097, 16387) or the 16-byte misalignment peel, the vec4 load path is unsafe and must be withdrawn. (e) If profile_candidate shows launch_count>1 or a nonzero temporary workspace, I have silently reintroduced the split-K cost the diagnosis forbids. (f) If hipprof kernel time on R07 is unchanged from 4.69 us while wall improves, the gain came only from host-side dispatch and the in-kernel vectorization claim must be downgraded to a launch-overhead-only finding.",
+  "mechanism_family": "hybrid_structural",
+  "composed_dispatch": {
+    "low_m_cfg": {
+      "strategy": "hip_direct_vec4",
+      "threads": 1024,
+      "unroll": 4
+    },
+    "high_m_cfg": {
+      "strategy": "hip_direct_vec4",
+      "threads": 512,
+      "unroll": 8
+    },
+    "cu_threshold_rows": 64
+  }
+}

@@ -1,0 +1,265 @@
+{
+  "shape_id": "S2_narrow",
+  "m": 1,
+  "n": 4097,
+  "entries": [
+    {
+      "label": "parent_like_scalar",
+      "cfg": {
+        "label": "parent_like_scalar",
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_old_skill_layered10_ab/sweeps/S3_S2_narrow/cfg_1.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1,
+        "n": 4097,
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1,
+        "split_k": 1,
+        "tile_cols": 128,
+        "grid_blocks": 1,
+        "waves_per_block": 2,
+        "total_waves": 2,
+        "cu_fill_ratio": 0.013,
+        "lds_bytes": 512,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 33,
+        "est_max_blocks_per_cu": 20,
+        "warnings": [
+          "CU underfill: grid_blocks=1 < 80 CUs (fill=1.30%, total_waves=2)"
+        ]
+      }
+    },
+    {
+      "label": "hip_v4_t1024_u4",
+      "cfg": {
+        "label": "hip_v4_t1024_u4",
+        "strategy": "hip_direct_vec4",
+        "threads": 1024,
+        "unroll": 4
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_old_skill_layered10_ab/sweeps/S3_S2_narrow/cfg_2.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1,
+        "n": 4097,
+        "strategy": "hip_direct_vec4",
+        "threads": 1024,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 4096,
+        "grid_blocks": 1,
+        "waves_per_block": 16,
+        "total_waves": 16,
+        "cu_fill_ratio": 0.013,
+        "lds_bytes": 64,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 2,
+        "est_max_blocks_per_cu": 2,
+        "warnings": [
+          "CU underfill: grid_blocks=1 < 80 CUs (fill=1.30%, total_waves=16)"
+        ]
+      }
+    },
+    {
+      "label": "hip_v4_t1024_u8",
+      "cfg": {
+        "label": "hip_v4_t1024_u8",
+        "strategy": "hip_direct_vec4",
+        "threads": 1024,
+        "unroll": 8
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_old_skill_layered10_ab/sweeps/S3_S2_narrow/cfg_3.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1,
+        "n": 4097,
+        "strategy": "hip_direct_vec4",
+        "threads": 1024,
+        "unroll": 8,
+        "split_k": 1,
+        "tile_cols": 8192,
+        "grid_blocks": 1,
+        "waves_per_block": 16,
+        "total_waves": 16,
+        "cu_fill_ratio": 0.013,
+        "lds_bytes": 64,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 1,
+        "est_max_blocks_per_cu": 2,
+        "warnings": [
+          "CU underfill: grid_blocks=1 < 80 CUs (fill=1.30%, total_waves=16)"
+        ]
+      }
+    },
+    {
+      "label": "hip_v4_t512_u8",
+      "cfg": {
+        "label": "hip_v4_t512_u8",
+        "strategy": "hip_direct_vec4",
+        "threads": 512,
+        "unroll": 8
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_old_skill_layered10_ab/sweeps/S3_S2_narrow/cfg_4.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1,
+        "n": 4097,
+        "strategy": "hip_direct_vec4",
+        "threads": 512,
+        "unroll": 8,
+        "split_k": 1,
+        "tile_cols": 4096,
+        "grid_blocks": 1,
+        "waves_per_block": 8,
+        "total_waves": 8,
+        "cu_fill_ratio": 0.013,
+        "lds_bytes": 32,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 2,
+        "est_max_blocks_per_cu": 5,
+        "warnings": [
+          "CU underfill: grid_blocks=1 < 80 CUs (fill=1.30%, total_waves=8)"
+        ]
+      }
+    },
+    {
+      "label": "hip_v4_t256_u8",
+      "cfg": {
+        "label": "hip_v4_t256_u8",
+        "strategy": "hip_direct_vec4",
+        "threads": 256,
+        "unroll": 8
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_old_skill_layered10_ab/sweeps/S3_S2_narrow/cfg_5.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1,
+        "n": 4097,
+        "strategy": "hip_direct_vec4",
+        "threads": 256,
+        "unroll": 8,
+        "split_k": 1,
+        "tile_cols": 2048,
+        "grid_blocks": 1,
+        "waves_per_block": 4,
+        "total_waves": 4,
+        "cu_fill_ratio": 0.013,
+        "lds_bytes": 16,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 3,
+        "est_max_blocks_per_cu": 10,
+        "warnings": [
+          "CU underfill: grid_blocks=1 < 80 CUs (fill=1.30%, total_waves=4)"
+        ]
+      }
+    },
+    {
+      "label": "hip_v4_t128_u8",
+      "cfg": {
+        "label": "hip_v4_t128_u8",
+        "strategy": "hip_direct_vec4",
+        "threads": 128,
+        "unroll": 8
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_old_skill_layered10_ab/sweeps/S3_S2_narrow/cfg_6.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1,
+        "n": 4097,
+        "strategy": "hip_direct_vec4",
+        "threads": 128,
+        "unroll": 8,
+        "split_k": 1,
+        "tile_cols": 1024,
+        "grid_blocks": 1,
+        "waves_per_block": 2,
+        "total_waves": 2,
+        "cu_fill_ratio": 0.013,
+        "lds_bytes": 8,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 5,
+        "est_max_blocks_per_cu": 20,
+        "warnings": [
+          "CU underfill: grid_blocks=1 < 80 CUs (fill=1.30%, total_waves=2)"
+        ]
+      }
+    },
+    {
+      "label": "reg_u8_t256",
+      "cfg": {
+        "label": "reg_u8_t256",
+        "strategy": "reg_unroll",
+        "threads": 256,
+        "unroll": 8
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_old_skill_layered10_ab/sweeps/S3_S2_narrow/cfg_7.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1,
+        "n": 4097,
+        "strategy": "reg_unroll",
+        "threads": 256,
+        "unroll": 8,
+        "split_k": 1,
+        "tile_cols": 2048,
+        "grid_blocks": 1,
+        "waves_per_block": 4,
+        "total_waves": 4,
+        "cu_fill_ratio": 0.013,
+        "lds_bytes": 1024,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 3,
+        "est_max_blocks_per_cu": 10,
+        "warnings": [
+          "CU underfill: grid_blocks=1 < 80 CUs (fill=1.30%, total_waves=4)"
+        ]
+      }
+    },
+    {
+      "label": "split_k8_t256",
+      "cfg": {
+        "label": "split_k8_t256",
+        "strategy": "two_stage_split",
+        "threads": 256,
+        "unroll": 4,
+        "split_k": 8
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_old_skill_layered10_ab/sweeps/S3_S2_narrow/cfg_8.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1,
+        "n": 4097,
+        "strategy": "two_stage_split",
+        "threads": 256,
+        "unroll": 4,
+        "split_k": 8,
+        "tile_cols": 1024,
+        "grid_blocks": 8,
+        "waves_per_block": 4,
+        "total_waves": 32,
+        "cu_fill_ratio": 0.1,
+        "lds_bytes": 1024,
+        "cross_wave_sync": true,
+        "launch_count": 2,
+        "k_iters_per_block": 1,
+        "est_max_blocks_per_cu": 10,
+        "warnings": [
+          "CU underfill: grid_blocks=8 < 80 CUs (fill=10.00%, total_waves=32)",
+          "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+        ]
+      }
+    }
+  ]
+}
