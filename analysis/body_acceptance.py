@@ -32,6 +32,9 @@ def audit(folder):
     release=folder.parent/"release.json"
     plan=read(release)
     bound(plan["code"])
+    if "recovery" in plan:
+        bound(plan["recovery"])
+        bound(plan["initial_release"])
     require(plan["labels"]==list(LABELS) and len(plan["tasks"])==10)
     seen=set()
     checks=0
@@ -88,7 +91,8 @@ def audit(folder):
             original=prior["shapes"][k]["original"] and k not in entry["changes"]
             old=pairs.get("old",{}).get(k)
             output.append(dict(task=task,shape=k,dims="x".join(map(str,entry["dims"][k])),pci=pci,
-                     final=entry["final"],origin="body" if k in entry["changes"] else "G0" if original else "menu",
+                     final=entry["final"],origin="fixed" if k in entry.get("recovered",[]) else
+                         "body" if k in entry["changes"] else "G0" if original else "menu",
                      status=state,first=pt_pass(batches[0][k]),second=pt_pass(batches[1][k]),
                      old_pass=prior["shapes"][k]["pt_pass"],minimum=min(ratios),median=median(ratios),
                      maximum=max(ratios),max_iqr=max(iqrs),
