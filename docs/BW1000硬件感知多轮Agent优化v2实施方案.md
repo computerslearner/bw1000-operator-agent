@@ -2,6 +2,42 @@
 
 当前实测见[继承最优版本的三组对照](#继承最优版本的三组对照)，[实施方案](#以多轮-agent-为核心的优化方案)和[上一轮实验](#逐形状调度与自主性对照)保留。所有结果均为开发验证。
 
+## 从调度选择到核体改写
+
+2026-12-15 方案，尚未实装。先看[本地十算子源码对照页](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/source-comparison.html)，也可从[证据索引](../流程/实施证据/README.md)定位。按主测 `inherited.csv` 的 `g0` 和 `feedback_candidate` 回读服务器候选，逐一核对任务名、入口和清单 SHA-256。对照页内嵌 20 份原始 `generated.py` 和 10 份上游源码，支持查看关键行、校验值、原始地址和逐形状结果。上游版本包括 TileLang main 内容快照、Triton v3.4.0、ROCm CK rocm-6.4.3、vLLM v0.10.2 和 PyTorch v2.8.0。没有在 gfx936 上直接跑通这些外部实现，不能把它们排名或认定为该卡最快。
+
+### 源码变了多少，谁写了变化
+
+* [主测模型接口](../agent/inherited_policy.py)的 30 份反馈请求里，28 份是任务、卡、形状、起点、动作、初始 Profile 和历史结果，另外两份在矩阵第三轮允许写一个列块表达式。零份提供当前核体。两份都没有采用表达式。主测模型可以选机制，无法提交新的归约循环、共享内存布局或边界实现。
+* [构造器](../optimization/inherited_program.py)从 G0 重放每个形状选中的分支。保留原函数并增加分派本身是合理的。查看 `generated.py` 顶部会看到旧代码，要继续读底部 `build` 及其命中的函数，再与设备图核对。[逐元素分支](../optimization/shape_program.py)只改启动参数。矩阵、归一化等分支能切换为预先编写的不同核体。
+* 38 个形状保留 G0，其中 18 个是小形状，14 个是中形状。大形状的 G0 保留集中在 Softmax L01–L04 和 ReduceSum L01、L02。上一轮[自由源码补丁](#十算子完整开发复测)30 次请求只得到 15 个可复核的不同候选，LayerNorm 遇到无效补丁、等价设备图和缩进错误。应复用旧版的源码能力，同时缩小补丁边界。
+* **几十倍的来源**。LayerNorm L04 的交付版对单线程 G0 为 53.431×，对 PyTorch 为 7.724×，进入本轮时已经是 row128。MatMul L03 对标量 G0 为 46.652×，对继承的 MMAC 版本为 2.491×，对 PyTorch 为 3.063×，第一轮已选中流水。两例均未减少数学问题的渐进复杂度。融合 L03 即便对 G0 达到 7.088×，对 PyTorch 也仅有 1.299×。不能将这三种分母混用。
+
+### 十个真实 G0 与公开实现逐项对照
+
+行号对应本地快照。每个实验都要以当天同卡复测的当前交付版为对手。表内方向属于待证假设。
+
+| 算子 | 初版 generated.py | 上游可借鉴的源码 | 当前还值得做什么 |
+|---|---|---|---|
+| MatMul | 74–99 已分块装入共享内存，内层逐 K 标量乘加 | [TileLang GEMM](https://github.com/tile-ai/tilelang/blob/main/examples/gemm/example_gemm.py#L13-L24) 的 T.gemm 和流水，[Triton GEMM](https://github.com/triton-lang/triton/blob/v3.4.0/python/tutorials/03-matrix-multiplication.py#L267-L310) 的分组块序 | 当前已有 MMAC。允许模型改跨行分组和边界块计算，检查生成指令、实际发射与溢出 |
+| MatMul+Bias+SiLU | 65–83 标量 K 循环，C、D 两处舍入 | [CK 多输入 GEMM](https://github.com/ROCm/composable_kernel/blob/rocm-6.4.3/example/02_gemm_bilinear/gemm_bilinear_xdl_fp16.cpp#L69) 提供骨架，[AddSilu](https://github.com/ROCm/composable_kernel/blob/rocm-6.4.3/include/ck/tensor_operation/gpu/element/binary_element_wise_operation.hpp#L590-L625) 提供后处理。两者分别参考 | 交付已融合。保留 [C、D 舍入](../tasks/matmul_bias_silu_v1/reference.py)，先改搬运与计算类型的衔接，单独核对后处理成本 |
+| LayerNorm | kernel_threads=1，三段串行扫描 | [Triton 前向](https://github.com/triton-lang/triton/blob/v3.4.0/python/tutorials/05-layer-norm.py#L64-L96) 分别并行归约均值和中心化方差 | 交付已有整行并行版。把单线程 G0 当能力回归题，验证模型能否生成并行核体，并用独立起点复测 |
+| RMSNorm | 36–59 分片归约，多次同步，再读 X | [vLLM RMSNorm](https://github.com/vllm-project/vllm/blob/v0.10.2/csrc/layernorm_kernels.cu#L17-L45) 每线程累加后块归约 | 与当前整行常驻版比，长行尝试流式局部平方和，记录减少的寄存器与新增的读流量 |
+| Residual+RMSNorm | 58–94 两遍读 X、R，计算两次 U | [vLLM 融合版](https://github.com/vllm-project/vllm/blob/v0.10.2/csrc/layernorm_kernels.cu#L77-L101) 向量化并原地存 U | 本题禁止改写输入。对比现有 FP32 常驻与仅缓存舍入后的 FP16 U，平方和与缩放用 FP32 |
+| ReduceSum | 35–53 先逐片累加，最后已有一次归约 | [PyTorch Reduce](https://github.com/pytorch/pytorch/blob/v2.8.0/aten/src/ATen/native/cuda/Reduce.cuh#L471-L532) 区分向量化与常规加载 | 已有 packed 和双累加候选。将主段和尾段组合，同图退出。少行长列再考虑拆块，计入部分和与二次启动 |
+| Softmax | 26–52 已整行常驻，减最大值后原地复用指数 | [Triton Softmax](https://github.com/triton-lang/triton/blob/v3.4.0/python/tutorials/02-fused-softmax.py#L93-L108) 核心相同，另有按资源规划的持续处理多行路径 | 宽行先查溢出。只有常驻代价高才试分段在线最大值和分母合并，加上重读与重算代价 |
+| Add+ReLU | 31–47 单核加法后舍入并激活 | [CK AddRelu](https://github.com/ROCm/composable_kernel/blob/rocm-6.4.3/include/ck/tensor_operation/gpu/element/binary_element_wise_operation.hpp#L354-L389) 和 [PyTorch 向量读写](https://github.com/pytorch/pytorch/blob/v2.8.0/aten/src/ATen/native/cuda/CUDALoops.cuh#L226-L250) | 隔离对齐快路径和尾块，保留加法后的舍入，核实向量访存指令 |
+| SiLU | 55–61 逐项 FP32 指数和除法 | [vLLM SiLU](https://github.com/vllm-project/vllm/blob/v0.10.2/csrc/activation_kernels.cu#L34-L38) 公式接近 | 先区分启动、指数和读写代价。完整调用没有稳定改善就停止 |
+| SwiGLU | 67–81 两个独立输入按扁平索引读取，单次写回 | [vLLM act_and_mul](https://github.com/vllm-project/vllm/blob/v0.10.2/csrc/activation_kernels.cu#L20-L38) 按行处理拼接输入 | 借鉴按行寻址和向量化，禁止隐式拼接或提前舍入 SiLU 中间值 |
+
+### 实施顺序与可证伪实验
+
+1. **让模型看到实际执行的函数。** 在 [payload](../agent/inherited_policy.py) 中按形状解析当前 `build` 命中的函数，给出 G0 与当前版本的关键代码、只读接口和数值约束。按瓶颈检索一段上游代码或机制说明，附适用条件及禁止照搬的部分。每轮只突出对 PyTorch、对当前赢家和一项对应观测。旧 Profile 绑定的是 G0，不能给新赢家沿用。没有计数器时保留 unknown。先在无需跑卡的回放测试中覆盖 30 个请求和 100 条形状分派。
+2. **在保留调度器的同时允许新核体。** 复用 [源码提案校验](../agent/source_workflow.py) 与 [候选存储](../optimization/candidates.py)。按函数和源码哈希定位可编辑区域，模型提交目标几何类别、可证伪假设、完整替换片段和预期现象。支持替换循环、局部缓冲、归约及写回，允许在受控骨架中重写整个计算体。框架负责缩进、绑定、分派和导出，禁止修改输入、校验、分母、计时器及任意宿主逻辑。通过静态检查后仍在隔离环境编译并验对。区分调参、模板、模型编写三类来源，标明是否参考上游。候选与现有模板同图时归为已知实现。
+3. **用三轮回答三个问题。** 第一轮能否针对源代码缺陷提出一种新的计算组织。第二轮用当前候选的编译错误行、首个数值分歧或动态 Profile 修正假设。第三轮将有效机制扩展到同类形状，或在候选落败时换机制。先按解析后的配置和源码去重，编译后按设备图去重。每次失败也计预算。稳定赢家用于交付，允许保留一个未晋升但正确的实验分支做有依据的后续改写，必须直接挑战交付赢家。
+4. **先做三个能区分方案的实验。** LayerNorm L04 用于验证源码能力，不能把复现已知模板计作新发现。普通和融合 M04 的 257×1025×513 已有 peel，当前 32×64 的 153 个输出块中 128 个为内部块，25 个为边界块。让模型仅替换边界块为窄条计算，仍须在 C 舍入前累加第 513 项，验证仅尾 K、末行、末列和角点。融合 L03/L04 固定 128×128×16 及 FP32 乘法，对比 FP32 共享暂存与 FP16 共享暂存后精确转 FP32，单级理论用量由 16 KiB 降到 8 KiB。检查转换、寄存器和流水是否抵消收益。若算力或转换主导，停止继续缩 LDS。
+5. **独立证明多轮贡献。** 冻结不同 G0 与新几何后，对比固定策略、原菜单反馈、无性能反馈源码模型、带反馈源码模型。两个源码组使用相同机制材料、修复权限和起点，无反馈组不泄露赢家选择或测量，仅能看自己的源码及必要验错。按形状族对齐提案、编译、Profile 和有效新图上限，另报实际耗时及候选数。主指标仍是完整调用三窗均严格大于 PyTorch 1.5 倍并满足波动要求。研究指标单列模型新图稳定胜过固定版的形状数及最终版对同组首轮的独立配对胜负。未改形状同图，全部形状正确性通过。若新图只赢 G0 或只在已见几何生效，只报告相应范围的工程收益。
+
 ## 继承最优版本的三组对照
 
 2026-12-15 在 BW1000_H、gfx936、PCI `0000:86:00.0`、CPU 16 上完成。用上一轮固定策略通过验收的交付版本作为三组共同起点，回退题以 G0 起步。起点 45 项仍为 G0。旧实验的 86 项达标来自另一批合并候选，不能把本轮 92 与 86 的差额解释为反馈的因果收益。
