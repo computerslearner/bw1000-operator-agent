@@ -79,6 +79,7 @@ class BodyTests(unittest.TestCase):
     @unittest.skipUnless(os.name=="posix","Linux source runner")
     def test_recovery_dispatch(self):
         from agent.body_recovery import graft
+        from agent.body_confirmation import merge_body
         src=matrix_source(LAYER,"matmul_v1",{DIMS:"mm32x64x32_128_peel"})
         part=split_region(src,DIMS)
         release=rewrite(src,DIMS,part["sha256"],part["body"],128)
@@ -88,6 +89,10 @@ class BodyTests(unittest.TestCase):
         self.assertEqual(launch(route(merged,other)),[64,64,32,256])
         self.assertEqual(route(merged,DIMS)["code"],route(release,DIMS)["code"])
         self.assertEqual(graft(release,{}),release)
+        trial=rewrite(src,DIMS,part["sha256"],part["body"],256,[64,64,32])
+        final=merge_body(merged,trial,DIMS)
+        self.assertEqual(launch(route(final,DIMS)),[64,64,32,256])
+        self.assertEqual(route(final,other)["code"],route(merged,other)["code"])
         with self.assertRaises(ValueError):
             graft(merged,{other:donor})
     def test_dispatch(self):
