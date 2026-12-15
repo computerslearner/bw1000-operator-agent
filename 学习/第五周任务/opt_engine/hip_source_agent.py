@@ -91,8 +91,8 @@ TOOL_SCHEMAS = [
         "function": {
             "name": "synthesize_and_test_hip_kernel",
             "description": (
-                "Submit genuine free-form HIP C++ kernel source (either full `hip_source` OR surgical `edits` against "
-                "`parent_node_id`). Runs anti-cheat preflight, hipcc -O3 --offload-arch=gfx936 compilation, "
+                "Submit genuine free-form HIP C++ kernel source (PREFER surgical `edits` against `parent_node_id` for repairs/local changes to cut generation latency 3-5x; use full `hip_source` ONLY for a brand-new multi-kernel rewrite). "
+                "Runs anti-cheat + DTK 25.04 HIP API preflight, hipcc -O3 --offload-arch=gfx936 compilation, "
                 "2-seed numerical correctness (with exact line/coordinate repair diagnostics on failure), "
                 "real gfx936 ISA analysis, and fast interleaved timing vs base and torch.mm. "
                 "Cheap sandbox budget (up to max_sandbox_iters), separate from formal 3-window verification."
@@ -172,9 +172,10 @@ Core Rules & Workflow:
 2. Call `retrieve_algo_patterns` using the recommended tags from `roofline_route` (e.g., `split_k_gemm` when CU-underfilled, or `lds_xor_swizzle_write_read`, `gfx9_mmac_pingpong_sched`, `warp_shuffle_epilogue` when compute/LDS-bound).
 3. Author genuine algorithmic/microarchitectural HIP C++ changes via `synthesize_and_test_hip_kernel`.
    - INCREMENTAL EVOLUTION RULE (CRITICAL): Never rewrite 3+ mechanisms simultaneously in Generation 1! In Generation 1, change ONLY ONE major algorithmic mechanism (e.g., clean 2-kernel Split-K keeping N0's proven v_mmac loop & simple scalar store into FP32 workspace, OR clean A_lds swizzle keeping N0's K-loop intact) so it passes correctness on the FIRST try! Then stack Generation 2 / Generation 3 mutations on top of your verified champion!
+   - PATCH-FIRST SPEED RULE: Whenever modifying an existing kernel or fixing a compile/correctness error, ALWAYS use surgical `edits` against `parent_node_id` instead of re-emitting 200 lines of full `hip_source`. Only send full `hip_source` when introducing a completely new kernel framework (e.g., 2-kernel Split-K). Keep reasoning concise.
    - Entry point MUST stay `void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C)` and MUST use `__builtin_amdgcn_mmac_f32_16x16x16f16` (no rocBLAS/hipBLAS/torch::mm).
    - If compilation or correctness fails, read the exact line/coordinate diagnostic and repair your code on the next sandbox turn — do NOT give up after 1 error!
-   - Remember gfx936 facts: wave64 (`lane_r = lane & 15`, `lane_g = lane >> 4`), NO AGPR (`v_mmac` accumulates in VGPR; >128 VGPR drops residency to 4w/CU, scratch_bytes MUST stay 0), `half4_t` = `_Float16 __attribute__((ext_vector_type(4)))` (cast floats with `static_cast<_Float16>(x)`, NEVER `__float2half` into `half4_t` initializer!), and AMD gfx9 vL1D is NOT cross-CU coherent across `__threadfence()` (use 2-kernel Stage 1 + Stage 2 for Split-K!).
+   - Remember gfx936 & DTK 25.04 HIP facts: wave64 (`lane_r = lane & 15`, `lane_g = lane >> 4`, `THREADS == WM * WN * 64`, and ALWAYS write A/B LDS loaders as `for (int idx = tid; idx < TOTAL_ITEMS; idx += THREADS)` whenever changing BM/BN/BK/THREADS so no elements are dropped!), NO AGPR (`v_mmac` accumulates in VGPR; >128 VGPR drops residency to 4w/CU, scratch_bytes MUST stay 0), `half4_t` = `_Float16 __attribute__((ext_vector_type(4)))` (cast floats with `static_cast<_Float16>(x)`, NEVER `__float2half` into `half4_t`), DTK 25.04 HIP has NO `__ldcg()` and `__shfl_xor` ONLY accepts scalar `float`/`int` (NEVER `float4_t`), and AMD gfx9 vL1D is NOT cross-CU coherent across `__threadfence()` (use 2-kernel Stage 1 + Stage 2 for Split-K!).
 4. When a synthesized node beats the champion cleanly, call `profile_hip_node` to inspect its real triple-PMC (`lds_bank_conflict_pct`, `l1_stall_pct`, `l2_read_amplification`, `alu_pct`) and use the diff card to evolve Generation 2 / Generation 3 on top of your new champion!
 5. Before running out of turns/budget, call `formal_verify_and_finalize(selected_node_id=champion_id, stop_reason=...)` to lock in official 3-independent-window paired evidence."""
 
@@ -197,12 +198,18 @@ def _load_hip_fn(hip_path: Path, cache_dir: Path):
     ext_name = f"hip_synth_mmac_{h}"
     bdir = cache_dir / ext_name
     bdir.mkdir(parents=True, exist_ok=True)
+    extra_includes = [
+        str(p)
+        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"),)
+        if p.is_dir()
+    ]
     mod = load_inline(
         name=ext_name,
         cpp_sources="void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C);",
         cuda_sources=src,
         functions=["hip_mmac_gemm_fp16"],
         extra_cuda_cflags=["-O3", f"--offload-arch={arch}"],
+        extra_include_paths=extra_includes,
         build_directory=str(bdir),
         verbose=False,
     )
@@ -368,12 +375,22 @@ def _load_model_cfg(repo_root: Path) -> dict[str, Any]:
     }
 
 
+def _compute_step_token_budget(model_cfg: dict[str, Any], step: int) -> tuple[int, int]:
+    """Adaptive (max_tokens, thinking_token_budget) to cut shared-LLM latency 2-3x while preserving retry safety."""
+    cfg_max = int(model_cfg.get("max_tokens", 8192))
+    cfg_think = int(model_cfg.get("thinking_token_budget", 1024))
+    if step <= 3:
+        # Initial inspection + Gen-1 architectural synthesis
+        return min(cfg_max, 8192), min(cfg_think, 1024)
+    # Repair / surgical edits / finalize turns
+    return min(cfg_max, 4096), min(cfg_think, 512)
+
+
 def _call_model(*, model_cfg: dict[str, Any], messages: list[dict[str, Any]], ledger: dict[str, Any], step: int) -> dict[str, Any]:
     base_url = model_cfg["base_url"].rstrip("/")
     url = base_url + "/chat/completions"
-    cur_max_tokens = int(model_cfg.get("max_tokens", 12288))
+    cur_max_tokens, base_thinking = _compute_step_token_budget(model_cfg, step)
     enable_thinking = bool(model_cfg.get("enable_thinking", True))
-    base_thinking = int(model_cfg.get("thinking_token_budget", 2560))
     timeout = int(model_cfg.get("timeout_seconds", 600))
 
     def _check_admission():
@@ -410,7 +427,7 @@ def _call_model(*, model_cfg: dict[str, Any], messages: list[dict[str, Any]], le
             "tool_choice": "auto",
         }
         if enable_thinking:
-            t_budget = min(max(base_thinking, cur_max_tokens // 4), cur_max_tokens - 2048)
+            t_budget = min(base_thinking, max(256, cur_max_tokens - 1536))
             if t_budget > 0:
                 req_body["thinking_token_budget"] = t_budget
 
@@ -472,8 +489,8 @@ def run_evolution_session(
     dims: tuple[int, int, int],
     repo_root: Path,
     cache_dir: Path,
-    max_sandbox_iters: int = 8,
-    max_turns: int = 18,
+    max_sandbox_iters: int = 4,
+    max_turns: int = 12,
 ) -> dict[str, Any]:
     """Run an end-to-end free-form HIP source-synthesis evolutionary optimization campaign."""
     out = out_dir.resolve()
@@ -880,8 +897,8 @@ def main() -> int:
     ap.add_argument("--out-json", type=Path)
     ap.add_argument("--mode", default="vs_parent")
     ap.add_argument("--seed", type=int, default=4001)
-    ap.add_argument("--max-sandbox-iters", type=int, default=8)
-    ap.add_argument("--max-turns", type=int, default=18)
+    ap.add_argument("--max-sandbox-iters", type=int, default=4)
+    ap.add_argument("--max-turns", type=int, default=12)
     ap.add_argument("--worker-sandbox", action="store_true")
     ap.add_argument("--worker-formal-time", action="store_true")
     ap.add_argument("--worker-profile", action="store_true")

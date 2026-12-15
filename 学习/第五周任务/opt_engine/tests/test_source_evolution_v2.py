@@ -15,6 +15,7 @@ from opt_engine.hip_sandbox import (
     extract_compact_hipcc_errors,
     validate_freeform_hip_source,
 )
+from opt_engine.hip_source_agent import _compute_step_token_budget
 from opt_engine.roofline_router import analyze_roofline_headroom
 
 
@@ -105,6 +106,38 @@ class SourceEvolutionV2Tests(unittest.TestCase):
             self.assertEqual(digest["champion_id"], "N1")
             self.assertEqual(len(digest["recent_falsified"]), 1)
             self.assertLess(len(json.dumps(digest, ensure_ascii=False)), 1024)
+
+    def test_dtk2504_hip_api_guard_and_adaptive_token_budget(self):
+        bad_ldcg = (
+            "__global__ void k(float* p){ float x = __ldcg(p); *p = x; }\n"
+            "void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C){ __builtin_amdgcn_mmac_f32_16x16x16f16(a,b,c); }\n"
+        )
+        ok, errs = validate_freeform_hip_source(bad_ldcg, entry_function="hip_mmac_gemm_fp16", require_mmac=True)
+        self.assertFalse(ok)
+        self.assertTrue(any("dtk2504_no_ldcg" in e for e in errs))
+
+        bad_shfl_vec = (
+            "__global__ void k(){ auto y = __shfl_xor(acc[i][j], 16, 64); }\n"
+            "void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C){ __builtin_amdgcn_mmac_f32_16x16x16f16(a,b,c); }\n"
+        )
+        ok, errs = validate_freeform_hip_source(bad_shfl_vec, entry_function="hip_mmac_gemm_fp16", require_mmac=True)
+        self.assertFalse(ok)
+        self.assertTrue(any("dtk2504_shfl_scalar_only" in e for e in errs))
+
+        good_shfl_scalar = (
+            "__global__ void k(){ float y = __shfl_xor(acc[i][j][lane_g ^ 1], 16, 64); }\n"
+            "void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C){ __builtin_amdgcn_mmac_f32_16x16x16f16(a,b,c); }\n"
+        )
+        ok, errs = validate_freeform_hip_source(good_shfl_scalar, entry_function="hip_mmac_gemm_fp16", require_mmac=True)
+        self.assertTrue(ok, f"scalar __shfl_xor should be allowed: {errs}")
+
+        m1, t1 = _compute_step_token_budget({"max_tokens": 12288, "thinking_token_budget": 3072}, step=2)
+        m2, t2 = _compute_step_token_budget({"max_tokens": 12288, "thinking_token_budget": 3072}, step=5)
+        self.assertEqual((m1, t1), (8192, 1024))
+        self.assertEqual((m2, t2), (4096, 512))
+
+        cards = retrieve_algo_patterns(tags=["warp_shuffle_epilogue"], operator_kind="matmul", max_cards=1)
+        self.assertIn("out[lane_g ^ 3] = __shfl_xor(acc[lane_g ^ 3], 48, 64)", cards["cards"][0]["core_idea"])
 
 
 if __name__ == "__main__":

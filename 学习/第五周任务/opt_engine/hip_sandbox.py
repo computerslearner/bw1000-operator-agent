@@ -31,6 +31,17 @@ FORBIDDEN_HIP_PATTERNS: list[tuple[str, str]] = [
     (r"\bstd::(?:ifstream|ofstream|fstream)\b|\bfopen\s*\(", "file_io_forbidden"),
 ]
 
+DTK2504_UNSUPPORTED_HIP_PATTERNS: list[tuple[str, str]] = [
+    (
+        r"\b__ldcg\s*\(",
+        "dtk2504_no_ldcg: DTK 25.04 HIP lacks __ldcg(); use 2-kernel Split-K (kernel boundary flushes vL1D) or atomicAdd",
+    ),
+    (
+        r"\b__shfl(?:_xor|_up|_down)?\s*\(\s*acc\s*\[[^\]]+\]\s*\[[^\]]+\]\s*,",
+        "dtk2504_shfl_scalar_only: DTK 25.04 HIP __shfl/_xor only accepts scalar float/int (e.g. acc[i][j][e]), NOT float4_t",
+    ),
+]
+
 
 def validate_freeform_hip_source(
     hip_source: str,
@@ -48,6 +59,11 @@ def validate_freeform_hip_source(
         m = re.search(pat, src)
         if m:
             errors.append(f"{label}: matched {m.group(0)!r}")
+
+    for pat, label in DTK2504_UNSUPPORTED_HIP_PATTERNS:
+        m = re.search(pat, src)
+        if m:
+            errors.append(f"{label} (matched {m.group(0)!r})")
 
     if "__global__" not in src:
         errors.append("missing_device_kernel: source must define at least one __global__ HIP kernel")
@@ -190,6 +206,11 @@ def compile_and_sandbox_test_mmac(
     bdir = cache_dir / ext_name
     bdir.mkdir(parents=True, exist_ok=True)
 
+    extra_includes = [
+        str(p)
+        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"),)
+        if p.is_dir()
+    ]
     t_c0 = time.perf_counter()
     try:
         mod = load_inline(
@@ -198,6 +219,7 @@ def compile_and_sandbox_test_mmac(
             cuda_sources=hip_source,
             functions=["hip_mmac_gemm_fp16"],
             extra_cuda_cflags=["-O3", f"--offload-arch={arch}"],
+            extra_include_paths=extra_includes,
             build_directory=str(bdir),
             verbose=False,
         )

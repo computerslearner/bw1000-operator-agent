@@ -27,7 +27,7 @@ PATTERN_LIBRARY: dict[str, dict[str, Any]] = {
             "Choose SPLIT_K so K_per_split is a multiple of BK (e.g., K=1024, BK=32, SPLIT_K=8 -> 4 K-iters/block, grid=(8,1,8)=64 blocks; or BM=32,BN=64,SPLIT_K=8 -> 128 blocks; or BM=64,BN=32,SPLIT_K=8 -> 128 blocks!).",
         ],
         "pitfalls": [
-            "Do NOT use single-launch cross-CU atomic arrival flags on AMD gfx9 without glc loads (stale vL1D causes silent numerical mismatch).",
+            "Do NOT use single-launch cross-CU atomic arrival flags on AMD gfx9 without glc loads (stale vL1D causes silent numerical mismatch), and note DTK 25.04 HIP has NO `__ldcg()` builtin.",
             "Do NOT mix Split-K with a brand-new unproven epilogue shuffle in Generation 1: keep Stage 1's proven v_mmac + simple scalar FP32 write `W[(sk * M + gm) * N + gn] = acc[i][j][e]` FIRST until verified!",
         ],
     },
@@ -91,15 +91,22 @@ PATTERN_LIBRARY: dict[str, dict[str, Any]] = {
         "when_to_use": "ISA shows `NARROW_16B_LDS_WRITES` (64 scalar b16 writes in C_epi) or `SCALAR_16B_C_STORE`.",
         "core_idea": (
             "In `v_mmac_f32_16x16x16f16`, lane `lane_r = lane & 15`, `lane_g = lane >> 4` (0..3) holds 4 FP32 outputs at columns `lane_g + {0, 4, 8, 12}` of row `lane_r`. "
-            "Use 2 intra-wave `__shfl_xor` steps (`xor 16` and `xor 32` across the 4 `lane_g` groups of the same row `lane_r`) to transpose the 4x4 block in registers so each lane holds 4 CONTIGUOUS columns `[lane_g*4 + 0..3]`! "
-            "Then convert `float4 -> half4_t` (or `half2` pairs) and write 1x 64-bit `global_store_dwordx2` directly to C — ZERO LDS epilogue, ZERO `__syncthreads()`, ZERO `ds_write_b16`!"
+            "Exact 3-shuffle XOR transpose so lane `(lane_r, lane_g)` holds CONTIGUOUS cols `[lane_g*4 + 0..3]`:\n"
+            "  float out[4];\n"
+            "  out[lane_g]     = acc[lane_g];\n"
+            "  out[lane_g ^ 1] = __shfl_xor(acc[lane_g ^ 1], 16, 64);\n"
+            "  out[lane_g ^ 2] = __shfl_xor(acc[lane_g ^ 2], 32, 64);\n"
+            "  out[lane_g ^ 3] = __shfl_xor(acc[lane_g ^ 3], 48, 64);\n"
+            "Then pack `half4_t h4 = {static_cast<_Float16>(out[0]), static_cast<_Float16>(out[1]), static_cast<_Float16>(out[2]), static_cast<_Float16>(out[3])}` "
+            "and write 1x 64-bit store directly to `C[gm * N + (wn_base + j * 16 + lane_g * 4)]` — ZERO LDS epilogue, ZERO `__syncthreads()`, ZERO `ds_write_b16`!"
         ),
         "gfx936_tips": [
-            "Verify exact transpose: lane `(lane_r, g)` has values for cols `{g, g+4, g+8, g+12}`. After 4-way exchange across `g in 0..3` (using `__shfl(val, lane_r + src_g*16, 64)`), lane `(lane_r, g)` gets cols `{g*4+0, g*4+1, g*4+2, g*4+3}` -> 1 single 64-bit `half4_t` coalesced global store!",
+            "Verify: for `lane_g=1`, `out[0]=__shfl_xor(src_g0.acc[1],16)=col 4`, `out[1]=self.acc[1]=col 5`, `out[2]=__shfl_xor(src_g2.acc[1],48)=col 6`, `out[3]=__shfl_xor(src_g3.acc[1],32)=col 7`! Works identically for all 4 `lane_g`!",
             "Eliminates ALL 8 epilogue `__syncthreads()` AND all 64 `ds_write_b16` instructions AND removes `C_epi` from LDS!",
         ],
         "pitfalls": [
-            "Double-check the source lane mapping (`src_lane = lane_r + ((target_col & 3) << 4)`) with 1-seed sandbox test before benchmarking.",
+            "DTK 25.04 HIP `__shfl_xor` ONLY accepts scalar `float`/`int` (NEVER pass `float4_t` directly); index `acc[i][j][lane_g ^ s]` or copy `float a[4] = {acc[i][j][0], ...}` first!",
+            "Store column is `wn_base + j * 16 + lane_g * 4` (4 contiguous FP16 = 8-byte aligned `half4_t` store).",
         ],
     },
     "multirow_wave_mlp": {
