@@ -11,13 +11,14 @@ from agent.source_scoring import bound, receipt
 from agent.v2_suite import CONFIG, service, final_rows
 from optimization.matrix_branch import resolve, launch
 from optimization.matrix_actions import fingerprint, options, materialize, strategy
+from optimization.matrix_proposal import extract, check_intent, compiler_error
 from optimization.device_worker import CACHE
 from runner.contract import ROOT
 from runner.device import verify_assigned_device
 
 SYSTEM="""BW1000 gfx936 多轮 TileLang 源码优化。每次一个实验。根据实测失败及时换方向。
-launch 选尚未尝试的 BMxBNxBKxthreads 即使用父版核体，body 填空字符串。
-选择 SOURCE 则保留当前 launch，body 必须给出完整替换的 K 循环及加载与 T.gemm，ASCII，首行顶格。
+先写 launch。必须从 available 选择。body 留空仅改变分块，写入循环则联合改变配置与实现。
+选择 SOURCE 则保留当前 launch，body 必须给出完整替换的 K 循环及加载与 T.gemm，ASCII，首行顶格。只改循环优先选 SOURCE。
 禁止修改输入、主机调用、import、注释或省略号。只允许 T.gemm(a,b,acc) 三个位置参数，禁止 dtype 关键字。
 可用 T.serial(steps) 或 T.Pipelined(steps,num_stages=2)，T.copy，T.Parallel，T.Cast，T.alloc_fragment，T.alloc_shared。
 acc 已清零，写回与舍入不可改。之前失败过的同一加载与分块组合不可重试。优先利用当前最快代码。
@@ -30,8 +31,8 @@ GUIDE={
 
 
 def request(folder,payload,choices):
-    props=dict(hypothesis=dict(type="string"),launch=dict(type="string",enum=[*choices,"SOURCE"]),
-               body=dict(type="string"))
+    props=dict(launch=dict(type="string",enum=["SOURCE",*choices]),body=dict(type="string"),
+               hypothesis=dict(type="string"))
     schema=dict(type="object",properties=props,required=list(props),additionalProperties=False)
     advisor=Advisor(dict(read(CONFIG)["model"],max_tokens=2300,thinking_token_budget=512,compact_vllm_json=True),
                     system=SYSTEM,response_schema=schema)
@@ -69,7 +70,7 @@ def run(release,sweep,out,task,key):
     freeze(folder/"plan.json",dict(task=task,target=key,sweep=origin,device=device,rounds=3,
            code=[receipt(ROOT/p) for p in ["agent/matrix_agent.py","optimization/matrix_actions.py",
                    "optimization/matrix_branch.py","agent/matrix_sweep.py","optimization/body_edit.py",
-                   "optimization/body_probes.py","agent/model_backends.py"]],model=receipt(CONFIG),
+                   "optimization/body_probes.py","agent/model_backends.py","optimization/matrix_proposal.py"]],model=receipt(CONFIG),
            formal_performance_eligible=False))
     if (folder/"result.json").exists():
         return
@@ -114,23 +115,23 @@ def run(release,sweep,out,task,key):
         cfg=launch(info)
         choices=options(key,cfg,info["body"],seen)
         payload=dict(shape=key,dims=dims,round=n,current=current,current_config=cfg,
-                     current_source=info["code"],torch=timing(data)[key],hardware=hardware(t,current,key),
-                     hint=GUIDE[key],attempts=tried,available=list(choices))
+                     editable=info["body"],torch=timing(data)[key],hardware=hardware(t,current,key),
+                     hint=GUIDE[key],attempts=tried,available=["SOURCE",*choices])
         row=dict(parent=current,graph=expected[key],fragment=hashlib.sha256(info["body"].encode()).hexdigest())
         note={}
         try:
             prop=request(work,payload,choices)
             row["proposal"]=prop
             opt=prop["launch"]
-            if opt=="SOURCE":
-                config,body=cfg,prop["body"]
-            else:
-                if opt not in choices or prop["body"].strip():
-                    raise ValueError("select one change only, new launch requires empty body")
-                config,body=choices[opt]
+            if opt!="SOURCE" and opt not in choices:
+                raise ValueError("unknown launch")
+            config=cfg if opt=="SOURCE" else choices[opt][0]
+            body=extract(info["code"],prop["body"]) if prop["body"].strip() or opt=="SOURCE" else info["body"]
+            check_intent(prop["hypothesis"],info["body"],body)
             sig,body=materialize(key,dims,config,body,seen)
             seen.add(sig)
-            note.update(config=config,mechanism=strategy(body),action=opt)
+            note.update(config=config,mechanism=strategy(body),action=opt,
+                        edited=fingerprint(config,info["body"])!=sig)
             candidate=build(t,base,{key:(config,body)})
             row.update(candidate=candidate,signature=sig)
         except (ValueError,SyntaxError,TypeError) as exc:
@@ -144,7 +145,7 @@ def run(release,sweep,out,task,key):
                 log=work/"test-1"/("compile-"+candidate)/"process.log"
                 if not log.exists() or b"Traceback" not in log.read_bytes():
                     raise
-                test=dict(error=log.read_text(errors="replace")[-380:],compile_log=receipt(log))
+                test=dict(error=compiler_error(log.read_text(errors="replace")),compile_log=receipt(log))
             row["test"]=test
             if "error" in test:
                 note["error"]=test["error"]

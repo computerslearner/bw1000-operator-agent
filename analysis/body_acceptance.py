@@ -90,9 +90,10 @@ def audit(folder):
             state=classify(ratios,iqrs)
             original=prior["shapes"][k]["original"] and k not in entry["changes"]
             old=pairs.get("old",{}).get(k)
+            origin=("fixed" if k in entry.get("recovered",[]) else
+                    "body" if k in entry["changes"] else "G0" if original else "menu")
             output.append(dict(task=task,shape=k,dims="x".join(map(str,entry["dims"][k])),pci=pci,
-                     final=entry["final"],origin="fixed" if k in entry.get("recovered",[]) else
-                         "body" if k in entry["changes"] else "G0" if original else "menu",
+                     final=entry["final"],origin=entry.get("matrix_origins",{}).get(k,origin),
                      status=state,first=pt_pass(batches[0][k]),second=pt_pass(batches[1][k]),
                      old_pass=prior["shapes"][k]["pt_pass"],minimum=min(ratios),median=median(ratios),
                      maximum=max(ratios),max_iqr=max(iqrs),

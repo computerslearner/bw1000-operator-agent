@@ -1,5 +1,6 @@
 import unittest
 from optimization.matrix_actions import fingerprint,materialize,options
+from optimization.matrix_proposal import extract,check_intent,compiler_error
 from optimization.matrix_branch import resolve,specialize,launch
 from optimization.inherited_program import matrix_source
 from optimization.body_edit import split_region,rewrite
@@ -16,6 +17,19 @@ def release():
 
 
 class TestMatrixBranch(unittest.TestCase):
+    def test_wrapper_only_extracts_editable_loop(self):
+        info=resolve(release(),TAIL)
+        parent=info["code"]
+        candidate=parent.replace("T.serial(steps)","T.Pipelined(steps, num_stages=2)")
+        self.assertIn("Pipelined",extract(parent,candidate))
+        for tampered in (candidate.replace("import tilelang","import os",1),
+                         candidate.replace("k-1","k-2"),candidate+"\nprint(1)"):
+            with self.assertRaises(ValueError):
+                extract(parent,tampered)
+        with self.assertRaisesRegex(ValueError,"launch alone"):
+            check_intent("改为 T.Pipelined 进行测试",parent,parent)
+        self.assertIn("undeclared",compiler_error("x: error: use of undeclared identifier\ninfo "*100))
+
     def test_merged_fallback_and_multiple_targets(self):
         old=release()
         self.assertEqual(launch(resolve(old,SQUARE)),[64,64,64,256])
