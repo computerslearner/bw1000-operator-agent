@@ -26,9 +26,43 @@ PANEL = {
       "L03":[640,3584,4096],"L04":[3584,640,4096]}}
 
 
+def remap_groups(tree,mapping):
+    """Recompute frozen group strides. Use natural order when a group would be partial."""
+    functions={n.name:n for n in tree.body if isinstance(n,ast.FunctionDef)}
+    for branch in functions["build"].body:
+        if not (isinstance(branch,ast.If) and isinstance(branch.test,ast.Compare)
+                and ast.unparse(branch.test.left)=="dims"):
+            continue
+        old=ast.literal_eval(branch.test.comparators[0])
+        if old not in mapping or len(old)!=3:
+            continue
+        call=branch.body[0].value
+        if not isinstance(call,ast.Call) or not isinstance(call.func,ast.Name):
+            continue
+        fn=functions.get(call.func.id)
+        if fn is None or "_linear" not in ast.unparse(fn):
+            continue
+        kernel,=[n for n in ast.walk(fn) if isinstance(n,ast.With)]
+        bm,bn=map(ast.literal_eval,call.args[-4:-2])
+        nx=(old[1]+bn-1)//bn
+        group=ast.literal_eval(kernel.body[1].value.left.right)
+        expected=ast.parse(f"_linear = _gy * {nx} + _gx\nbx = _linear // {group} % {nx}\n"
+                           f"by = _linear // {nx*group} * {group} + _linear % {group}")
+        if ast.dump(ast.Module(body=kernel.body[:3],type_ignores=[]))!=ast.dump(expected):
+            raise ValueError("unrecognized grouped kernel")
+        m,n,_=mapping[old]
+        cols,rows=(n+bn-1)//bn,(m+bm-1)//bm
+        if rows%group:
+            kernel.body[:3]=ast.parse("bx = _gx\nby = _gy").body
+        else:
+            kernel.body[:3]=ast.parse(f"_linear = _gy * {cols} + _gx\nbx = _linear // {group} % {cols}\n"
+                           f"by = _linear // {cols*group} * {group} + _linear % {group}").body
+
+
 def project(src,mapping):
     """Copy only literal dispatch routes. Never rewrite algorithm constants or tensor contents."""
     tree=ast.parse(src)
+    remap_groups(tree,mapping)
     changed=0
     def route(node):
         nonlocal changed
