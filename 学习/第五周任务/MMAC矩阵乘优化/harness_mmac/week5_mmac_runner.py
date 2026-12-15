@@ -45,6 +45,7 @@ from dispatch_composer import compose_mmac_source
 from opt_engine.aa_guard import AAUnsafeError, run_aa_with_stability_gate
 from opt_engine.bottleneck_analyzer import analyze_kernel_bottleneck, diff_parent_vs_candidate
 from opt_engine.gfx936_microarch import get_compact_microarch_card
+from opt_engine.hip_direct_backend import compose_hip_mmac_module_source
 from opt_engine.isa_analyzer import compile_and_analyze_hip_isa
 from opt_engine.pmc_collector import collect_triple_pmc
 
@@ -170,6 +171,10 @@ TOOL_SCHEMAS = [
                                 "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
                                 "k_pack": {"type": "integer"},
                                 "vec_epilogue": {"type": "boolean"},
+                                "backend": {"type": "string", "enum": ["tilelang", "hip_direct"]},
+                                "warps_m": {"type": "integer"},
+                                "warps_n": {"type": "integer"},
+                                "reg_prefetch": {"type": "boolean"},
                             },
                             "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
                             "additionalProperties": False,
@@ -185,7 +190,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "compose_and_verify_dispatch",
-            "description": "Auto-compose a clean, non-hardcoded unified build(m, k, n) dispatching between the best measured mid_cfg (blocks_128 < cu_threshold_blocks_128) and large_cfg (blocks_128 >= cu_threshold_blocks_128), with K%tile_k!=0 tail guards and _GFX936_FP16_MMAC. Runs full 8-check correctness + v_mmac audit and registers a formal candidate ready for 3-window run_paired_benchmark.",
+            "description": "Auto-compose a clean, non-hardcoded unified build(m, k, n) dispatching across small/narrow, mid_cfg, and large_cfg (supporting both TileLang with fast pipelined K-tail + vec_epilogue and native hip_direct with XOR-swizzled ds_read_b64 B_lds + 128-bit uint4 C epilogue). Runs full correctness + v_mmac + gfx936 ISA audit and registers a formal candidate ready for 3-window run_paired_benchmark.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -194,6 +199,27 @@ TOOL_SCHEMAS = [
                     "bottleneck_hypothesis": {"type": "string"},
                     "expected_metric_change": {"type": "string"},
                     "falsification": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["tilelang", "hip_direct"]},
+                    "small_cfg": {
+                        "type": "object",
+                        "properties": {
+                            "tile_m": {"type": "integer"},
+                            "tile_n": {"type": "integer"},
+                            "tile_k": {"type": "integer"},
+                            "threads": {"type": "integer"},
+                            "num_stages": {"type": "integer"},
+                            "swizzle": {"type": "boolean"},
+                            "panel_size": {"type": "integer"},
+                            "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
+                            "k_pack": {"type": "integer"},
+                            "vec_epilogue": {"type": "boolean"},
+                            "warps_m": {"type": "integer"},
+                            "warps_n": {"type": "integer"},
+                            "reg_prefetch": {"type": "boolean"},
+                        },
+                        "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
+                        "additionalProperties": False,
+                    },
                     "mid_cfg": {
                         "type": "object",
                         "properties": {
@@ -207,6 +233,9 @@ TOOL_SCHEMAS = [
                             "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
                             "k_pack": {"type": "integer"},
                             "vec_epilogue": {"type": "boolean"},
+                            "warps_m": {"type": "integer"},
+                            "warps_n": {"type": "integer"},
+                            "reg_prefetch": {"type": "boolean"},
                         },
                         "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
                         "additionalProperties": False,
@@ -224,6 +253,9 @@ TOOL_SCHEMAS = [
                             "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
                             "k_pack": {"type": "integer"},
                             "vec_epilogue": {"type": "boolean"},
+                            "warps_m": {"type": "integer"},
+                            "warps_n": {"type": "integer"},
+                            "reg_prefetch": {"type": "boolean"},
                         },
                         "required": ["tile_m", "tile_n", "tile_k", "threads", "num_stages", "swizzle"],
                         "additionalProperties": False,
@@ -320,19 +352,19 @@ TOOL_SCHEMAS = [
     },
 ]
 
-SYSTEM_PROMPT = """You are an autonomous BW1000 (gfx936, 80 CU, wave64, 64 KiB LDS/block) GPU operator optimization agent.
-Task: Optimize FP16->FP32->FP16 MMAC Matrix Multiplication on 1024^3 and 2048^3, while keeping K%32!=0 tail shapes (270, 530, 1040) correct and preserving v_mmac instructions.
+SYSTEM_PROMPT = """You are an autonomous BW1000 (gfx936, 80 CU, wave64, 64 KiB LDS/block, NO independent AGPR) GPU operator optimization agent.
+Task: Optimize FP16->FP32->FP16 MMAC Matrix Multiplication across all active shapes in the suite, while keeping K%32!=0 tail shapes correct and preserving v_mmac instructions.
 Monday HCU4 parent baselines:
 - 1024^3: MMAC64=44.86 us (faster than MMAC128=51.16 us), torch.mm=16.47 us.
 - 2048^3: MMAC128=183.82 us (faster than MMAC64=234.96 us), torch.mm=58.30 us.
-- MMAC128 2048^3 PMC: VGPR=136, LDS=16 KiB, scratch=0, L1 stall=14.52%, LDS bank conflict=8.57%, L2 hit=90.74%.
-Recommended Architecture-Guided Workflow:
-1. Call `inspect_hardware_and_parent`.
-2. Call `estimate_mmac_config` to screen candidate (tile_m, tile_n, tile_k, threads, num_stages, swizzle) configs BEFORE touching the GPU. Note: 128x128x32 with num_stages=2 doubles LDS from 16 KiB to 32 KiB (halving CU residency from 4 to 2 blocks/CU), whereas 128x128x16 with num_stages=2 keeps LDS at 16 KiB (4 blocks/CU), and 128x64x32 or 64x128x32 with swizzle fills all 80 CUs on 1024^3 (128 blocks).
-3. Call `micro_sweep_mmac(shape_id="M1024", configs=[...])` and `micro_sweep_mmac(shape_id="M2048", configs=[...])` to measure up to 8 feasible configs per shape directly on HCU4 without spending formal candidate budget.
-4. Pick the top measured winner for M1024 (`mid_cfg`) and top measured winner for M2048 (`large_cfg`), and call `compose_and_verify_dispatch` to auto-generate a clean, non-hardcoded unified kernel with K-tail guards and pass full 8-check correctness + v_mmac audit.
-5. Call `run_paired_benchmark` (3 independent paired windows vs parent & torch.mm) and `profile_candidate` (hipprof). If promotion_eligible=True (3-window confirmed gain on >=1 shape and zero regressions), call `finalize_decision(action="archive_candidate", selected_candidate_id=...)`.
-6. You have a budget of 2 valid formal candidates (and up to 4 micro-sweeps). Only call `retain_parent` if you exhausted all valid candidate budget with no promotion-eligible candidate."""
+- MMAC128 2048^3 PMC: VGPR=136, SGPR=32, AGPR=0 (v_mmac accumulates in VGPR), LDS=16 KiB, scratch=0, L1 stall=14.52%, LDS bank conflict=8.57%, L2 hit=90.74%.
+Recommended Architecture-Guided Dual-Backend Workflow:
+1. Call `inspect_hardware_and_parent` to read `gfx936_microarch_card`, parent baselines, PMC trace, and `parent_bottleneck_diagnosis`.
+2. Call `estimate_mmac_config` to screen candidate configs BEFORE touching the GPU (respecting gfx936 VGPR residency steps <=64/<=128/<=256 and 64 KiB LDS/block).
+3. Call `micro_sweep_mmac` on representative shapes (e.g., mid `M1_sq`/`M1024`, large `L1_sq`/`M2048`, and tall/narrow shapes if present) to benchmark BOTH `backend="tilelang"` (with `panel_size`, `warp_policy`, `k_pack`, `vec_epilogue=True`) AND `backend="hip_direct"` (XOR-swizzled `ds_read_b64` B_lds + 128-bit `uint4` C epilogue) directly on HCU4 (max 6 sweeps).
+4. Call `compose_and_verify_dispatch` using the top measured `small_cfg` (for narrow/small shapes so they never fall back to oversized tiles), `mid_cfg`, and `large_cfg` (on whichever backend won `micro_sweep_mmac`). Inspect the returned `isa_summary` (VGPR/SGPR/AGPR, `ds_read_b64` vs `ds_read_u16`, `global_store_dwordx4` vs scalar C store, `isa_flags`).
+5. Call `run_paired_benchmark` (anti-noise A/A + 3 independent windows vs parent & torch.mm) and `profile_candidate` (triple PMC + L2 read amplification + `parent_vs_candidate_diff`). Use the diff card to guide C2 if C1 has any regression or missed gain.
+6. If promotion_eligible=True (3-window confirmed gain on >=1 shape and zero regressions), call `finalize_decision(action="archive_candidate", selected_candidate_id=...)`. Only call `retain_parent` after exhausting valid candidate budget."""
 
 
 def _save_json(path: Path, data: Any) -> None:
@@ -458,6 +490,8 @@ def _run_correctness_gate(candidate_path: Path, shape_suite: str = "layered10") 
                 hip_sources[sid] = str(fn.get_kernel_source() or "")
             except Exception:
                 hip_sources[sid] = ""
+        elif hasattr(mod, "HIP_SOURCE"):
+            hip_sources[sid] = str(getattr(mod, "HIP_SOURCE") or "")
         seeds = (2026,) if len(active_shapes) > 4 else (2026, 2027)
         for seed in seeds:
             _check_one(f"{sid}_s{seed}", m, k, n, fn, seed)
@@ -469,6 +503,8 @@ def _run_correctness_gate(candidate_path: Path, shape_suite: str = "layered10") 
                 hip_sources[sid] = str(fn.get_kernel_source() or "")
             except Exception:
                 hip_sources[sid] = ""
+        elif hasattr(mod, "HIP_SOURCE"):
+            hip_sources[sid] = str(getattr(mod, "HIP_SOURCE") or "")
         _check_one(f"{sid}_non32k", m, k, n, fn, 2028)
 
     # Lifecycle check on 256x270x256
@@ -624,7 +660,11 @@ def _sweep_worker(parent_path: Path, spec_path: Path) -> dict[str, Any]:
         try:
             c_mod = _load_module_from_path(src_p, f"sweep_cand_{idx}")
             c_fn = c_mod.build(m, k, n)
-            hip_src = c_fn.get_kernel_source() if hasattr(c_fn, "get_kernel_source") else ""
+            hip_src = (
+                c_fn.get_kernel_source()
+                if hasattr(c_fn, "get_kernel_source")
+                else str(getattr(c_mod, "HIP_SOURCE", "") or "")
+            )
             audit = audit_compiled_hip(hip_src, claimed_mechanism="mmac_shape_dispatch")
             if audit.get("mmac_call_count", 0) == 0:
                 item.update({"status": "rejected_missing_mmac", "mmac_call_count": 0})
@@ -1156,7 +1196,23 @@ def run_session(
                     if not est["feasible"]:
                         filtered_out.append({"label": label, "cfg": cfg, "status": "filtered_infeasible", "warnings": est["warnings"]})
                         continue
-                    src = compose_mmac_source(mid_cfg=cfg, large_cfg=cfg)
+                    if str(cfg.get("backend") or "tilelang") == "hip_direct":
+                        th = int(cfg["threads"])
+                        waves = max(1, th // 64)
+                        wm = int(cfg.get("warps_m") or (2 if waves >= 4 else 1))
+                        wn = int(cfg.get("warps_n") or max(1, waves // wm))
+                        hcfg = {
+                            "tile_m": int(cfg["tile_m"]),
+                            "tile_n": int(cfg["tile_n"]),
+                            "tile_k": int(cfg["tile_k"]),
+                            "warps_m": wm,
+                            "warps_n": wn,
+                            "panel_size": int(cfg.get("panel_size", 8)),
+                            "reg_prefetch": bool(cfg.get("reg_prefetch", int(cfg.get("num_stages", 1)) >= 2)),
+                        }
+                        src = compose_hip_mmac_module_source(small_cfg=hcfg, mid_cfg=hcfg, large_cfg=hcfg)
+                    else:
+                        src = compose_mmac_source(small_cfg=cfg, mid_cfg=cfg, large_cfg=cfg)
                     src_p = s_dir / f"cfg_{idx+1}.py"
                     src_p.write_text(src, encoding="utf-8")
                     entries.append({"label": label, "cfg": cfg, "source_path": str(src_p), "resource_estimate": est})
@@ -1184,11 +1240,40 @@ def run_session(
                 return res
 
             if name == "compose_and_verify_dispatch":
+                small_cfg = args.get("small_cfg")
                 mid_cfg = args.get("mid_cfg")
                 large_cfg = args.get("large_cfg")
                 cu_thr = int(args.get("cu_threshold_blocks_128") or 80)
+                backend = str(args.get("backend") or (large_cfg or {}).get("backend") or "tilelang")
                 try:
-                    cand_src = compose_mmac_source(mid_cfg=mid_cfg, large_cfg=large_cfg, cu_threshold_blocks_128=cu_thr)
+                    if backend == "hip_direct":
+                        def _to_hcfg(c):
+                            th = int(c["threads"])
+                            waves = max(1, th // 64)
+                            wm = int(c.get("warps_m") or (2 if waves >= 4 else 1))
+                            wn = int(c.get("warps_n") or max(1, waves // wm))
+                            return {
+                                "tile_m": int(c["tile_m"]),
+                                "tile_n": int(c["tile_n"]),
+                                "tile_k": int(c["tile_k"]),
+                                "warps_m": wm,
+                                "warps_n": wn,
+                                "panel_size": int(c.get("panel_size", 8)),
+                                "reg_prefetch": bool(c.get("reg_prefetch", int(c.get("num_stages", 1)) >= 2)),
+                            }
+                        cand_src = compose_hip_mmac_module_source(
+                            small_cfg=_to_hcfg(small_cfg) if small_cfg else None,
+                            mid_cfg=_to_hcfg(mid_cfg),
+                            large_cfg=_to_hcfg(large_cfg),
+                            cu_threshold_blocks_128=cu_thr,
+                        )
+                    else:
+                        cand_src = compose_mmac_source(
+                            small_cfg=small_cfg,
+                            mid_cfg=mid_cfg,
+                            large_cfg=large_cfg,
+                            cu_threshold_blocks_128=cu_thr,
+                        )
                 except Exception as exc:
                     return {"status": "compose_rejected", "error": str(exc)}
                 proposal_meta = {
@@ -1198,7 +1283,13 @@ def run_session(
                     "expected_metric_change": args.get("expected_metric_change"),
                     "falsification": args.get("falsification"),
                     "mechanism_family": "mmac_shape_dispatch",
-                    "composed_dispatch": {"mid_cfg": mid_cfg, "large_cfg": large_cfg, "cu_threshold_blocks_128": cu_thr},
+                    "composed_dispatch": {
+                        "backend": backend,
+                        "small_cfg": small_cfg,
+                        "mid_cfg": mid_cfg,
+                        "large_cfg": large_cfg,
+                        "cu_threshold_blocks_128": cu_thr,
+                    },
                 }
                 return _register_and_verify_candidate(cand_src, proposal_meta)
 
