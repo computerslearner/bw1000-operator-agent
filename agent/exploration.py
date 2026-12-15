@@ -146,7 +146,7 @@ def validate_checkpoint(row,context_id,work):
         bound(rec["proof"])
 
 
-def run(release,key,arm,out):
+def run(release,key,arm,out,*,scoped=False):
     t,entry,src,root = context(release,key)
     base = entry["final"]
     dims = t.dims[t.target]
@@ -156,6 +156,8 @@ def run(release,key,arm,out):
              "optimization/matrix_actions.py","optimization/matrix_branch.py","optimization/matrix_proposal.py",
              "optimization/body_edit.py","optimization/body_probes.py","agent/matrix_agent.py",
              "agent/body_search.py","agent/matrix_sweep.py","agent/model_backends.py","analysis/body_replay.py")
+    if scoped:
+        files += ("agent/scoped_proposal.py",)
     freeze(out/"plan.json",dict(key=key,task=t.task,shape=t.target,arm=arm,base=base,g0=t.g0,
            release=receipt(release),model=receipt(CONFIG),device=device,code=[receipt(ROOT/f) for f in files],
            rounds=3,profiles=2,formal_performance_eligible=False))
@@ -213,12 +215,17 @@ def run(release,key,arm,out):
                        phase="parse",model_calls=1,compilations=0,challenges=0,scope=payload["scope"])
             choices = [a for a in payload["available"] if a!="SOURCE"]
             try:
-                proposal = request(work,payload,choices,system=prompt(key))
+                if scoped:
+                    from agent.scoped_proposal import ask
+                    proposal = ask(work,key,payload,program)
+                else:
+                    proposal = request(work,payload,choices,system=prompt(key))
                 if (not isinstance(proposal,dict) or set(proposal)!={"launch","hypothesis","body"}
                         or not all(isinstance(v,str) for v in proposal.values())):
                     raise ValueError("malformed proposal")
                 row["proposal"] = proposal
-                if proposal["launch"] not in payload["available"]:
+                if proposal["launch"] not in payload["available"] and not (
+                        scoped and key in TAIL and proposal["launch"]=="MAIN"):
                     raise ValueError("action unavailable")
                 focus = payload["scope"]=="interior"
                 edit = proposal | {"launch":"MAIN"} if focus else proposal
@@ -299,6 +306,7 @@ if __name__=="__main__":
     cli.add_argument("--out",type=Path)
     cli.add_argument("--target",choices=list(TARGETS)+["development"])
     cli.add_argument("--arm",choices=["feedback","blind","greedy"])
+    cli.add_argument("--scoped",action="store_true")
     args = cli.parse_args()
     release = args.release.resolve()
     if not args.target and not args.out and not args.arm:
@@ -306,8 +314,8 @@ if __name__=="__main__":
     elif args.out and args.target=="development" and not args.arm:
         for i,key in enumerate(DEVELOPMENT):
             for arm in (("blind","feedback") if i%2==0 else ("feedback","blind")):
-                run(release,key,arm,args.out.resolve()/key/arm)
+                run(release,key,arm,args.out.resolve()/key/arm,scoped=args.scoped)
     elif args.out and args.arm and args.target in TARGETS:
-        run(release,args.target,args.arm,args.out.resolve())
+        run(release,args.target,args.arm,args.out.resolve(),scoped=args.scoped)
     else:
         cli.error("give release alone for offline preflight, or --target and --out plus --arm for individual runs")
