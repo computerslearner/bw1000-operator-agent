@@ -1,0 +1,21 @@
+{
+  "status": "correctness_failed",
+  "compile_sec": 23.98,
+  "failed_dims": [
+    2048,
+    2048,
+    2048
+  ],
+  "diagnosis": {
+    "pattern": "indexing_or_layout_mismatch",
+    "bad_fraction": 0.7438,
+    "max_abs_err": 3.287109,
+    "first_mismatch": {
+      "row": 0,
+      "col": 1,
+      "actual": 0.0,
+      "expected": 0.13501
+    },
+    "hint": "First mismatch at (0,1): actual=0 vs expected=0.13501; check LDS/swizzle or epilogue lane mapping."
+  }
+}

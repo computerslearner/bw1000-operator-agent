@@ -1,0 +1,71 @@
+--- a/N0.hip
++++ b/N6.hip
+@@ -27,20 +27,16 @@
+     bn = in_panel / cur_panel_m;
+ }
+ 
+-// Current champion 128x256x32 FP16->FP32->FP16 v_mmac kernel (~129 us kernel / 133 us wall on 2048^3).
+-// Known residual bottlenecks from triple-PMC & ISA:
+-// 1. lds_bank_conflict_pct = 13.69% (from A_lds write side + C_epi 16-bit writes).
+-// 2. No global/LDS latency overlap with v_mmac (no register Ping-Pong or sched_barrier).
+-// 3. 64 scalar 16-bit LDS writes in C_epi + 8 epilogue __syncthreads() barriers.
+-__global__ __launch_bounds__(512)
+-void mmac_2048_base_kernel(
++// 128x128x32, 256 threads (WM=2, WN=4 -> RM=4, RN=4); 256 blocks = 3.2 waves / 80 CU.
++__global__ __launch_bounds__(256)
++void mmac_2048_g2_kernel(
+     const __half* __restrict__ A,
+     const __half* __restrict__ B,
+     __half* __restrict__ C,
+     int M, int K, int N
+ ) {
+-    constexpr int BM = 128, BN = 256, BK = 32;
+-    constexpr int WM = 2, WN = 4, THREADS = 512, PANEL = 8;
++    constexpr int BM = 128, BN = 128, BK = 32;
++    constexpr int WM = 2, WN = 4, THREADS = 256, PANEL = 8;
+     constexpr int RM = BM / (WM * 16); // 4
+     constexpr int RN = BN / (WN * 16); // 4
+     constexpr int A_STRIDE_H4 = BK / 4 + 1; // 9
+@@ -80,16 +76,18 @@
+     const int num_k = K / BK;
+     for (int bk = 0; bk < num_k; ++bk) {
+         const int k_off = bk * BK;
+-        // A: 128*32/8 = 512 uint4 -> 1 per thread
+-        {
+-            const int r = (tid * 8) / BK;
+-            const int c = (tid * 8) % BK;
++        // ---- A: 128*32/8 = 512 uint4 -> 2 per thread (identical pattern to N0)
++        #pragma unroll
++        for (int rep = 0; rep < 2; ++rep) {
++            const int t = tid + rep * THREADS;
++            const int r = (t * 8) / BK;
++            const int c = (t * 8) % BK;
+             const uint4 v = *reinterpret_cast<const uint4*>(A + (m_base + r) * K + (k_off + c));
+             const half4_t* hv = reinterpret_cast<const half4_t*>(&v);
+             smem.ab.A_lds[r][(c >> 2) + 0] = hv[0];
+             smem.ab.A_lds[r][(c >> 2) + 1] = hv[1];
+         }
+-        // B: (32/4)*(256/4) = 512 4x4 tiles -> 1 per thread
++        // ---- B: (32/4)*(128/4) = 256 4x4 tiles -> 1 per thread (identical pattern to N0)
+         {
+             const int k4 = tid / (BN / 4);
+             const int col0 = (tid % (BN / 4)) * 4;
+@@ -124,6 +122,7 @@
+         __syncthreads();
+     }
+ 
++    // ---- proven LDS-staged epilogue, 16B global stores ----
+     constexpr int C_EPI_VECS = (WM * 16 * BN) / 8;
+     const int sm_r = warp_m * 16 + lane_r;
+     #pragma unroll
+@@ -160,7 +159,7 @@
+     const __half* b = reinterpret_cast<const __half*>(B.data_ptr<at::Half>());
+     __half* c = reinterpret_cast<__half*>(C.data_ptr<at::Half>());
+     hipStream_t stream = at::cuda::getCurrentCUDAStream();
+-    dim3 grid(static_cast<unsigned int>(N / 256), static_cast<unsigned int>(M / 128));
+-    dim3 block(512);
+-    hipLaunchKernelGGL(mmac_2048_base_kernel, grid, block, 0, stream, a, b, c, M, K, N);
++    dim3 grid(static_cast<unsigned int>(N / 128), static_cast<unsigned int>(M / 128));
++    dim3 block(256);
++    hipLaunchKernelGGL(mmac_2048_g2_kernel, grid, block, 0, stream, a, b, c, M, K, N);
+ }

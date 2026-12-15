@@ -1,0 +1,63 @@
+{
+  "status": "ok",
+  "compile_sec": 0.0,
+  "max_abs_err": 0.000977,
+  "target_dims": [
+    2048,
+    2048,
+    2048
+  ],
+  "parent_median_us": 130.683,
+  "cand_median_us": 130.899,
+  "torch_median_us": 59.057,
+  "speedup_vs_parent": 0.9983,
+  "ratio_vs_torch": 0.4512,
+  "achieved_tflops": 131.25,
+  "isa_summary": {
+    "isa_arch": "gfx936",
+    "registers": {
+      "vgpr": 121,
+      "sgpr": 19,
+      "agpr": 0,
+      "scratch_bytes": 0,
+      "static_lds_bytes": 25600
+    },
+    "global_load": {
+      "vec4_128b": 1,
+      "vec2_64b": 4,
+      "scalar_32b": 0,
+      "narrow_16b": 0,
+      "wide_ratio": 1.0
+    },
+    "global_store": {
+      "vec4_128b": 4,
+      "vec2_64b": 0,
+      "scalar_32b": 0,
+      "narrow_16b": 0,
+      "wide_ratio": 1.0
+    },
+    "lds_read": {
+      "wide_64_128b": 12,
+      "word_32b": 0,
+      "narrow_16b": 0,
+      "wide_ratio": 1.0
+    },
+    "lds_write": {
+      "wide_64_128b": 5,
+      "word_32b": 0,
+      "narrow_16b": 64,
+      "wide_ratio": 0.0725
+    },
+    "v_mmac_count": 32,
+    "wave_shfl_count": 0,
+    "sync": {
+      "s_barrier": 10,
+      "s_waitcnt": 34
+    },
+    "isa_flags": [
+      "NARROW_16B_LDS_WRITES: 64/69 LDS writes are 16-bit b16 instead of b64/b128"
+    ],
+    "status": "ok"
+  },
+  "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot2_2048_evolve/nodes/N0/kernel.hip"
+}

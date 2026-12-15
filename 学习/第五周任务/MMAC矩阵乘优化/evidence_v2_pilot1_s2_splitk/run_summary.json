@@ -1,0 +1,180 @@
+{
+  "out": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot1_s2_splitk_v2",
+  "shape_id": "S2_narrow",
+  "dims": [
+    64,
+    1024,
+    512
+  ],
+  "roofline_route": {
+    "operator_kind": "matmul",
+    "dims": [
+      64,
+      1024,
+      512
+    ],
+    "regime": "memory_bound",
+    "current_us": 31.282,
+    "library_us": 7.712,
+    "estimated_roofline_us": 4.0,
+    "achieved_tflops": 2.15,
+    "achieved_gbps": 39.8,
+    "gap_to_roofline": 7.821,
+    "gap_to_library": 4.056,
+    "route_mode": "ALGO_REWRITE_REQUIRED",
+    "recommended_pattern_tags": [
+      "split_k_gemm",
+      "stream_k_persistent",
+      "warp_shuffle_epilogue"
+    ],
+    "reasons": [
+      "CU underfill (8 blocks < 80 CUs) with deep K=1024: pure tile tuning cannot saturate 80 CUs; parallelize along K via Split-K/Stream-K.",
+      "16-bit narrow LDS writes or scalar C stores detected in ISA."
+    ],
+    "note": "estimated_roofline_us uses HCU4 empirical ceilings (1350 GB/s, 300 TF); never treat as measured DRAM bytes."
+  },
+  "archive": {
+    "champion_id": "N1",
+    "total_verified_nodes": 2,
+    "elites": [
+      {
+        "node_id": "N1",
+        "parent_id": "N0",
+        "gen": 1,
+        "wall_us": 14.043,
+        "tflops": 4.78,
+        "vs_base": 2.2276,
+        "algo": "split_k_gemm",
+        "vgpr": 39,
+        "scratch": 0,
+        "flags": []
+      },
+      {
+        "node_id": "N0",
+        "parent_id": null,
+        "gen": 0,
+        "wall_us": 31.282,
+        "tflops": 2.15,
+        "vs_base": 1.0,
+        "algo": "base_seed",
+        "vgpr": 51,
+        "scratch": 0,
+        "flags": [
+          "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+        ]
+      }
+    ],
+    "recent_falsified": [
+      {
+        "attempt_id": "N2",
+        "parent_id": "N1",
+        "algorithm_family": "split_k_fused_lastblock_merge",
+        "hypothesis": "Profiler says stage2 launch is a ~4-6us floor (5us for a 1MB read) and stage1's FP32 partial dump has l2_write_amplification=16.0 (scattered 4B stores). Gen2 = ",
+        "outcome": "compile_failed",
+        "wall_us": null
+      },
+      {
+        "attempt_id": "N3",
+        "parent_id": "N1",
+        "algorithm_family": "split_k_fused_lastblock_merge",
+        "hypothesis": "Same Gen2 idea (compile-fixed): single fused kernel — butterfly register transpose (xor16 then xor32, verified mapping) gives each lane 4 contiguous FP32 column",
+        "outcome": "compile_failed",
+        "wall_us": null
+      },
+      {
+        "attempt_id": "N4",
+        "parent_id": "N1",
+        "algorithm_family": "split_k_fused_lastblock_merge",
+        "hypothesis": "Gen2 (API-fixed: scalar __shfl_xor + scalar __ldcg, correct 64x32 merge index map f=tid/8): single fused kernel. Butterfly register transpose -> coalesced 16B f",
+        "outcome": "compile_failed",
+        "wall_us": null
+      },
+      {
+        "attempt_id": "N5",
+        "parent_id": "N1",
+        "algorithm_family": "split_k_fused_lastblock_merge",
+        "hypothesis": "Gen2 final form: single fused kernel. Butterfly register transpose -> coalesced 16B float4 FP32 partial stores (kills 16x L2 write amplification); last-arriving",
+        "outcome": "compile_failed",
+        "wall_us": null
+      }
+    ]
+  },
+  "final_verification": {
+    "selected_node_id": "N1",
+    "stop_reason": "Locked in N1 (gen-1 Split-K rewrite: BM=64/BN=32/BK=32 with SPLIT_K=8 -> grid 8->128 blocks on 80 CUs + 2-kernel FP32-workspace reduction), which is the last cleanly verified champion: 14.043 us vs base 31.282 us (2.228x, 2.15->4.78 TF), max_abs_err 2.44e-4, 39 VGPR, 0 scratch. Sandbox budget was exhausted (5/6) by three compile-only failures while attempting the gen-2 single-launch fusion (HIP on this stack lacks __ldcg overloads for float/float4 and __shfl_xor overloads for ext_vector_type float4, and my last transpose-slot assignment in the butterfly epilogue was wrong); the fused variant was therefore never validated and cannot be safely promoted with 0 repair iterations left. Documented next steps for a future session: (1) fused last-block-arrives merge with a self-cleaning device-scope arrival counter + L2-coherent scalar loads (removes the ~4-6 us 2nd-launch floor that the profiler attributed to the 5 us stage-2 kernel), (2) fix the butterfly transpose to q_even=(v0,p0,v2,p2)/q_odd=(p1,v1,p3,v3), z=(g&2)?(q2,q3,q0,q1):(z2,z3,z0,z1) so stage-1's FP32 partial dump becomes coalesced 16B float4 stores (PMC showed l2_write_amplification=16.0), (3) prefetch global->LDS across the MMA barrier (l1_stall 8.4%, alu 2.9% => latency-bound, not ALU-bound).",
+    "aa_calibration": {
+      "aa_d": 0.0023739128558173395,
+      "max_rel_iqr": 0.00374430800440262,
+      "gate_g": 0.03,
+      "attempts": 1
+    },
+    "window_classes": [
+      "gain",
+      "gain",
+      "gain"
+    ],
+    "three_window_verdict": "gain",
+    "base_median_us_screen": 30.963,
+    "cand_median_us_screen": 13.421,
+    "torch_median_us_screen": 7.254,
+    "achieved_tflops": 5.0,
+    "base_over_cand_range": [
+      2.2594,
+      2.3071
+    ],
+    "torch_over_cand_range": [
+      0.5334,
+      0.543
+    ],
+    "selected_node": {
+      "node_id": "N1",
+      "parent_id": "N0",
+      "generation": 1,
+      "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot1_s2_splitk_v2/nodes/N1/kernel.hip",
+      "wall_us": 14.043,
+      "achieved_tflops": 4.78,
+      "speedup_vs_base": 2.2276,
+      "algorithm_family": "split_k_gemm",
+      "summary": "N0 launches only 8 blocks on 80 CUs (alu_pct 0.6%, l1_active 4%) -> pure latency/underfill bound. Gen1: keep N0's proven v_mmac loop and LDS layout EXACTLY, but (a) shrink BN 64->32 and (b) split K=1024 into SPLIT_K=8 slices of BK=32, givin",
+      "isa_registers": {
+        "vgpr": 39,
+        "sgpr": 20,
+        "agpr": 0,
+        "scratch_bytes": 0,
+        "static_lds_bytes": 6656
+      },
+      "isa_flags": [],
+      "pmc_core": {
+        "kernel_name": "_Z21mmac_s2_splitk_kernelPK6__halfS1_Pfiii",
+        "grid_blocks": 128,
+        "workgroup_size": 256,
+        "kernel_us": 12.0,
+        "vgpr": 40,
+        "sgpr": 32,
+        "agpr": 0,
+        "lds_bytes": 6656,
+        "scratch_bytes": 0,
+        "alu_pct": 2.898,
+        "gflops": 428.96,
+        "lds_bank_conflict_pct": 0.869,
+        "l1_active_pct": 25.58,
+        "l1_stall_pct": 8.444,
+        "l2_hit_pct": 70.056,
+        "l2_read_kb": 1153.62,
+        "l2_read_requests": 18458,
+        "l2_read_amplification": 1.001,
+        "l2_write_kb": 1024.0,
+        "l2_write_requests": 16384,
+        "l2_write_amplification": 16.0
+      }
+    }
+  },
+  "cost": {
+    "model_requests": 9,
+    "tool_calls": 10,
+    "sandbox_iters_used": 5,
+    "total_tokens": 253267,
+    "model_wall_sec": 1717.54,
+    "anomalies": 0
+  }
+}

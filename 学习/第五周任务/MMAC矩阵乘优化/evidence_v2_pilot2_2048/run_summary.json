@@ -1,0 +1,171 @@
+{
+  "out": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot2_2048_evolve",
+  "shape_id": "L1_sq",
+  "dims": [
+    2048,
+    2048,
+    2048
+  ],
+  "roofline_route": {
+    "operator_kind": "matmul",
+    "dims": [
+      2048,
+      2048,
+      2048
+    ],
+    "regime": "compute_bound",
+    "current_us": 130.899,
+    "library_us": 59.057,
+    "estimated_roofline_us": 57.266,
+    "achieved_tflops": 131.25,
+    "achieved_gbps": 192.3,
+    "gap_to_roofline": 2.286,
+    "gap_to_library": 2.216,
+    "route_mode": "ALGO_REWRITE_REQUIRED",
+    "recommended_pattern_tags": [
+      "lds_xor_swizzle_write_read",
+      "warp_shuffle_epilogue",
+      "gfx9_mmac_pingpong_sched"
+    ],
+    "reasons": [
+      "LDS bank conflict=13.95% stalls LDS issue pipeline.",
+      "16-bit narrow LDS writes or scalar C stores detected in ISA.",
+      "Large 2.29x gap vs library/roofline despite filling 80 CUs: overlap global/LDS loads with v_mmac via register Ping-Pong + sched_barrier + larger tile/unroll."
+    ],
+    "note": "estimated_roofline_us uses HCU4 empirical ceilings (1350 GB/s, 300 TF); never treat as measured DRAM bytes."
+  },
+  "archive": {
+    "champion_id": "N0",
+    "total_verified_nodes": 1,
+    "elites": [
+      {
+        "node_id": "N0",
+        "parent_id": null,
+        "gen": 0,
+        "wall_us": 130.899,
+        "tflops": 131.25,
+        "vs_base": 1.0,
+        "algo": "base_seed",
+        "vgpr": 121,
+        "scratch": 0,
+        "flags": [
+          "NARROW_16B_LDS_WRITES: 64/69 LDS writes are 16-bit b16 instead of b64/b128"
+        ]
+      }
+    ],
+    "recent_falsified": [
+      {
+        "attempt_id": "N3",
+        "parent_id": "N0",
+        "algorithm_family": "shuffle_epilogue_128x128",
+        "hypothesis": "Fix the epilogue store column: target lane (r,g) holds contiguous cols {4g..4g+3} where g=(lane>>4)&1, so the store column offset must be ((lane>>4)&1)*4 (I wro",
+        "outcome": "correctness_failed",
+        "wall_us": null
+      },
+      {
+        "attempt_id": "N4",
+        "parent_id": "N0",
+        "algorithm_family": "tile128x128_xor_swizzle",
+        "hypothesis": "Two structural fixes, epilogue kept as N0's PROVEN LDS staging (shuffle transpose proven impossible: source lane_g=g/reg=k holds col g+4k, target lane_g=c>>2 ne",
+        "outcome": "correctness_failed",
+        "wall_us": null
+      },
+      {
+        "attempt_id": "N5",
+        "parent_id": "N0",
+        "algorithm_family": "tile128x128_3p2wave",
+        "hypothesis": "Validate the structural win alone: BM=128,BN=128,BK=32, 256 threads -> 256 blocks = 3.2 waves over 80 CU (vs N0's 128 blocks = 1.6 waves, where 48 CUs ran 2 blo",
+        "outcome": "correctness_failed",
+        "wall_us": null
+      },
+      {
+        "attempt_id": "N6",
+        "parent_id": "N0",
+        "algorithm_family": "tile128x128_3p2wave",
+        "hypothesis": "Pure structural change, byte-identical LDS layouts to N0: BM=128,BN=128,BK=32, 256 threads (WM=2,WN=4 -> RM=RN=4). Grid = 16x16 = 256 blocks = 3.2 waves over 80",
+        "outcome": "correctness_failed",
+        "wall_us": null
+      }
+    ]
+  },
+  "final_verification": {
+    "selected_node_id": "N0",
+    "stop_reason": "Sandbox budget exhausted (6/6 syntheses used). Full diagnostic record:\n\n1) warp_shuffle_epilogue is MATHEMATICALLY IMPOSSIBLE for v_mmac_f32_16x16x16f16 on this ISA and is now falsified. Derivation from N0's own proven epilogue: source (lane_g=g, reg=k) holds column g+4k; a contiguous 4-column store requires target lane_g = c>>2, i.e. the 2 bits b2b1 of c, but a 32-lane shuffle group only exposes ONE lane bit (b2) to exchange with the one register bit (b1). The mapping is not a lane<->register bit permutation, so no butterfly/shuffle sequence can do it (it also needs 4 gathers per output, not 2). LDS staging of C is mandatory; only the store width can be improved.\n\n2) Two real, verified layout hazards: (a) an LDS swizzle may only XOR bits >= 2, because one thread writes a 4-consecutive-half4 group whose identity lives in bits 0-1 (my ^((k4&3)<<1) corrupted bit 1 -> partial-K/scale error, bad_fraction 0.859); (b) a packed A_lds[BM/2][16] row is exactly 128B = 32 banks, so the row index contributes ZERO bank rotation, and the read (16 rows x fixed k4) then collapses onto only 2 bank-pairs -> ~8-way conflict. N0's A_lds[128][9] (72B stride, 9r mod 16 = 16 distinct bank-pairs) is already read-optimal and must be kept.\n\n3) Root cause of the residual 13.95% lds_bank_conflict_pct identified: N0's C_epi epilogue has a leading-__syncthreads() race (C_epi unions with A_lds/B_lds; a fast warp's ds_write_b16 for i+1 can land while a lagging warp is still ds_read-ing chunk i). It is masked at 512 threads/128x256 but manifests as NaN/Inf (708 NaN) at 256 threads/128x128. Correct fix: barrier at loop TAIL + dedicated C_epi storage.\n\n4) Structural target left on the table: N0 launches only 128 blocks over 80 CUs (1.6 waves) with 25600B LDS + 121 VGPR => 2 blocks/CU, so 48 CUs run 2 blocks while 32 idle (~50% tail loss), which alone explains most of the 2.216x gap to torch.mm (59.057us) and the 2.286x gap to the 57.266us roofline. The 128x128x32 / 256-thread retarget (256 blocks = 3.2 waves, 32 accumulator VGPR) plus the tail-barrier epilogue fix is the ready-made next node.\n\nNo candidate passed numerical correctness, so the champion is left at the verified baseline N0 rather than finalizing an unverified kernel.",
+    "aa_calibration": {
+      "aa_d": 0.0005800034835807821,
+      "max_rel_iqr": 0.0015993958402994114,
+      "gate_g": 0.03,
+      "attempts": 1
+    },
+    "window_classes": [
+      "tie",
+      "tie",
+      "tie"
+    ],
+    "three_window_verdict": "tie",
+    "base_median_us_screen": 130.409,
+    "cand_median_us_screen": 130.368,
+    "torch_median_us_screen": 58.445,
+    "achieved_tflops": 131.78,
+    "base_over_cand_range": [
+      0.9995,
+      1.0003
+    ],
+    "torch_over_cand_range": [
+      0.4464,
+      0.4474
+    ],
+    "selected_node": {
+      "node_id": "N0",
+      "parent_id": null,
+      "generation": 0,
+      "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot2_2048_evolve/nodes/N0/kernel.hip",
+      "wall_us": 130.899,
+      "achieved_tflops": 131.25,
+      "speedup_vs_base": 1.0,
+      "algorithm_family": "base_seed",
+      "summary": "Initial baseline HIP MMAC seed kernel.",
+      "isa_registers": {
+        "vgpr": 121,
+        "sgpr": 19,
+        "agpr": 0,
+        "scratch_bytes": 0,
+        "static_lds_bytes": 25600
+      },
+      "isa_flags": [
+        "NARROW_16B_LDS_WRITES: 64/69 LDS writes are 16-bit b16 instead of b64/b128"
+      ],
+      "pmc_core": {
+        "kernel_name": "_Z21mmac_2048_base_kernelPK6__halfS1_PS_iii",
+        "grid_blocks": 128,
+        "workgroup_size": 512,
+        "kernel_us": 127.0,
+        "vgpr": 124,
+        "sgpr": 32,
+        "agpr": 0,
+        "lds_bytes": 25600,
+        "scratch_bytes": 0,
+        "alu_pct": 37.978,
+        "gflops": 4305.57,
+        "lds_bank_conflict_pct": 13.952,
+        "l1_active_pct": 38.773,
+        "l1_stall_pct": 0.56,
+        "l2_hit_pct": 88.009,
+        "l2_read_kb": 16387.75,
+        "l2_read_requests": 262204,
+        "l2_read_amplification": 1.0,
+        "l2_write_kb": 8192.0,
+        "l2_write_requests": 131072,
+        "l2_write_amplification": 1.0
+      }
+    }
+  },
+  "cost": {
+    "model_requests": 9,
+    "tool_calls": 11,
+    "sandbox_iters_used": 6,
+    "total_tokens": 256606,
+    "model_wall_sec": 2076.88,
+    "anomalies": 0
+  }
+}

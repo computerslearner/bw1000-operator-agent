@@ -1,0 +1,125 @@
+{
+  "champion_id": "N1",
+  "nodes": {
+    "N0": {
+      "node_id": "N0",
+      "parent_id": null,
+      "generation": 0,
+      "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot1_s2_splitk_v2/nodes/N0/kernel.hip",
+      "wall_us": 31.282,
+      "achieved_tflops": 2.15,
+      "speedup_vs_base": 1.0,
+      "algorithm_family": "base_seed",
+      "summary": "Initial baseline HIP MMAC seed kernel.",
+      "isa_registers": {
+        "vgpr": 51,
+        "sgpr": 19,
+        "agpr": 0,
+        "scratch_bytes": 0,
+        "static_lds_bytes": 8704
+      },
+      "isa_flags": [
+        "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+      ],
+      "pmc_core": {
+        "kernel_name": "_Z19mmac_s2_base_kernelPK6__halfS1_PS_iii",
+        "grid_blocks": 8,
+        "workgroup_size": 256,
+        "kernel_us": 41.0,
+        "vgpr": 52,
+        "sgpr": 32,
+        "agpr": 0,
+        "lds_bytes": 8704,
+        "scratch_bytes": 0,
+        "alu_pct": 0.6,
+        "gflops": 78.55,
+        "lds_bank_conflict_pct": 0.125,
+        "l1_active_pct": 4.04,
+        "l1_stall_pct": 0.965,
+        "l2_hit_pct": 52.888,
+        "l2_read_kb": 1153.88,
+        "l2_read_requests": 18462,
+        "l2_read_amplification": 1.002,
+        "l2_write_kb": 64.0,
+        "l2_write_requests": 1024,
+        "l2_write_amplification": 1.0
+      }
+    },
+    "N1": {
+      "node_id": "N1",
+      "parent_id": "N0",
+      "generation": 1,
+      "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot1_s2_splitk_v2/nodes/N1/kernel.hip",
+      "wall_us": 14.043,
+      "achieved_tflops": 4.78,
+      "speedup_vs_base": 2.2276,
+      "algorithm_family": "split_k_gemm",
+      "summary": "N0 launches only 8 blocks on 80 CUs (alu_pct 0.6%, l1_active 4%) -> pure latency/underfill bound. Gen1: keep N0's proven v_mmac loop and LDS layout EXACTLY, but (a) shrink BN 64->32 and (b) split K=1024 into SPLIT_K=8 slices of BK=32, givin",
+      "isa_registers": {
+        "vgpr": 39,
+        "sgpr": 20,
+        "agpr": 0,
+        "scratch_bytes": 0,
+        "static_lds_bytes": 6656
+      },
+      "isa_flags": [],
+      "pmc_core": {
+        "kernel_name": "_Z21mmac_s2_splitk_kernelPK6__halfS1_Pfiii",
+        "grid_blocks": 128,
+        "workgroup_size": 256,
+        "kernel_us": 12.0,
+        "vgpr": 40,
+        "sgpr": 32,
+        "agpr": 0,
+        "lds_bytes": 6656,
+        "scratch_bytes": 0,
+        "alu_pct": 2.898,
+        "gflops": 428.96,
+        "lds_bank_conflict_pct": 0.869,
+        "l1_active_pct": 25.58,
+        "l1_stall_pct": 8.444,
+        "l2_hit_pct": 70.056,
+        "l2_read_kb": 1153.62,
+        "l2_read_requests": 18458,
+        "l2_read_amplification": 1.001,
+        "l2_write_kb": 1024.0,
+        "l2_write_requests": 16384,
+        "l2_write_amplification": 16.0
+      }
+    }
+  },
+  "falsified_routes": [
+    {
+      "attempt_id": "N2",
+      "parent_id": "N1",
+      "algorithm_family": "split_k_fused_lastblock_merge",
+      "hypothesis": "Profiler says stage2 launch is a ~4-6us floor (5us for a 1MB read) and stage1's FP32 partial dump has l2_write_amplification=16.0 (scattered 4B stores). Gen2 = ",
+      "outcome": "compile_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N3",
+      "parent_id": "N1",
+      "algorithm_family": "split_k_fused_lastblock_merge",
+      "hypothesis": "Same Gen2 idea (compile-fixed): single fused kernel — butterfly register transpose (xor16 then xor32, verified mapping) gives each lane 4 contiguous FP32 column",
+      "outcome": "compile_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N4",
+      "parent_id": "N1",
+      "algorithm_family": "split_k_fused_lastblock_merge",
+      "hypothesis": "Gen2 (API-fixed: scalar __shfl_xor + scalar __ldcg, correct 64x32 merge index map f=tid/8): single fused kernel. Butterfly register transpose -> coalesced 16B f",
+      "outcome": "compile_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N5",
+      "parent_id": "N1",
+      "algorithm_family": "split_k_fused_lastblock_merge",
+      "hypothesis": "Gen2 final form: single fused kernel. Butterfly register transpose -> coalesced 16B float4 FP32 partial stores (kills 16x L2 write amplification); last-arriving",
+      "outcome": "compile_failed",
+      "wall_us": null
+    }
+  ]
+}

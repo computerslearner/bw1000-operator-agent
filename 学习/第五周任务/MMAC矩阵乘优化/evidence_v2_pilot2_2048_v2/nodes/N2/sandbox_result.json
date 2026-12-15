@@ -1,0 +1,56 @@
+{
+  "status": "compile_failed",
+  "compile_sec": 11.17,
+  "compiler_diagnosis": {
+    "errors": [
+      {
+        "line": 91,
+        "col": 18,
+        "message": "error: no member named 'ab' in 'SharedStorage'",
+        "snippet": [
+          "89:             const uint4 v = *reinterpret_cast<const uint4*>(A + (m_base + r) * K + (k_off + c));",
+          "90:             const half4_t* hv = reinterpret_cast<const half4_t*>(&v);",
+          "91:             smem.ab.A_lds[r][(c >> 2) + 0] = hv[0];",
+          "92:             smem.ab.A_lds[r][(c >> 2) + 1] = hv[1];",
+          "93:         }"
+        ]
+      },
+      {
+        "line": 92,
+        "col": 18,
+        "message": "error: no member named 'ab' in 'SharedStorage'",
+        "snippet": [
+          "90:             const half4_t* hv = reinterpret_cast<const half4_t*>(&v);",
+          "91:             smem.ab.A_lds[r][(c >> 2) + 0] = hv[0];",
+          "92:             smem.ab.A_lds[r][(c >> 2) + 1] = hv[1];",
+          "93:         }",
+          "94:         // B: (32/4)*(256/4) = 512 4x4 tiles -> 1 per thread"
+        ]
+      },
+      {
+        "line": 102,
+        "col": 18,
+        "message": "error: no member named 'ab' in 'SharedStorage'",
+        "snippet": [
+          "100:             const half4_t r2 = *reinterpret_cast<const half4_t*>(B + (k_off + k4 * 4 + 2) * N + (n_base + col0));",
+          "101:             const half4_t r3 = *reinterpret_cast<const half4_t*>(B + (k_off + k4 * 4 + 3) * N + (n_base + col0));",
+          "102:             smem.ab.B_lds[k4][b_swizzle(col0 + 0)] = {r0[0], r1[0], r2[0], r3[0]};",
+          "103:             smem.ab.B_lds[k4][b_swizzle(col0 + 1)] = {r0[1], r1[1], r2[1], r3[1]};",
+          "104:             smem.ab.B_lds[k4][b_swizzle(col0 + 2)] = {r0[2], r1[2], r2[2], r3[2]};"
+        ]
+      },
+      {
+        "line": 103,
+        "col": 18,
+        "message": "error: no member named 'ab' in 'SharedStorage'",
+        "snippet": [
+          "101:             const half4_t r3 = *reinterpret_cast<const half4_t*>(B + (k_off + k4 * 4 + 3) * N + (n_base + col0));",
+          "102:             smem.ab.B_lds[k4][b_swizzle(col0 + 0)] = {r0[0], r1[0], r2[0], r3[0]};",
+          "103:             smem.ab.B_lds[k4][b_swizzle(col0 + 1)] = {r0[1], r1[1], r2[1], r3[1]};",
+          "104:             smem.ab.B_lds[k4][b_swizzle(col0 + 2)] = {r0[2], r1[2], r2[2], r3[2]};",
+          "105:             smem.ab.B_lds[k4][b_swizzle(col0 + 3)] = {r0[3], r1[3], r2[3], r3[3]};"
+        ]
+      }
+    ]
+  }
+}

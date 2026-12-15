@@ -1,0 +1,21 @@
+{
+  "status": "correctness_failed",
+  "compile_sec": 24.41,
+  "failed_dims": [
+    2048,
+    2048,
+    2048
+  ],
+  "diagnosis": {
+    "pattern": "partial_zero_output",
+    "bad_fraction": 0.7435,
+    "max_abs_err": 3.388672,
+    "first_mismatch": {
+      "row": 0,
+      "col": 1,
+      "actual": 0.0,
+      "expected": 0.13501
+    },
+    "hint": "56.2% of output is exact zero; check grid dimensions, block bounds, or Split-K merge coverage."
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "champion_id": "N0",
+  "nodes": {
+    "N0": {
+      "node_id": "N0",
+      "parent_id": null,
+      "generation": 0,
+      "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot2_2048_evolve/nodes/N0/kernel.hip",
+      "wall_us": 130.899,
+      "achieved_tflops": 131.25,
+      "speedup_vs_base": 1.0,
+      "algorithm_family": "base_seed",
+      "summary": "Initial baseline HIP MMAC seed kernel.",
+      "isa_registers": {
+        "vgpr": 121,
+        "sgpr": 19,
+        "agpr": 0,
+        "scratch_bytes": 0,
+        "static_lds_bytes": 25600
+      },
+      "isa_flags": [
+        "NARROW_16B_LDS_WRITES: 64/69 LDS writes are 16-bit b16 instead of b64/b128"
+      ],
+      "pmc_core": {
+        "kernel_name": "_Z21mmac_2048_base_kernelPK6__halfS1_PS_iii",
+        "grid_blocks": 128,
+        "workgroup_size": 512,
+        "kernel_us": 127.0,
+        "vgpr": 124,
+        "sgpr": 32,
+        "agpr": 0,
+        "lds_bytes": 25600,
+        "scratch_bytes": 0,
+        "alu_pct": 37.978,
+        "gflops": 4305.57,
+        "lds_bank_conflict_pct": 13.952,
+        "l1_active_pct": 38.773,
+        "l1_stall_pct": 0.56,
+        "l2_hit_pct": 88.009,
+        "l2_read_kb": 16387.75,
+        "l2_read_requests": 262204,
+        "l2_read_amplification": 1.0,
+        "l2_write_kb": 8192.0,
+        "l2_write_requests": 131072,
+        "l2_write_amplification": 1.0
+      }
+    }
+  },
+  "falsified_routes": [
+    {
+      "attempt_id": "N1",
+      "parent_id": "N0",
+      "algorithm_family": "shuffle_epilogue_128x128",
+      "hypothesis": "Replace the LDS-staged C_epi epilogue (64 scalar b16 ds_write + 8 __syncthreads) with a pure warp-shuffle transpose: each lane gathers 4 contiguous columns via ",
+      "outcome": "compile_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N2",
+      "parent_id": "N0",
+      "algorithm_family": "shuffle_epilogue_128x128",
+      "hypothesis": "Replace N0's LDS-staged C_epi epilogue (64 scalar ds_write_b16 + 8 __syncthreads) with a pure in-register 4x4 transpose: lane (lane_r,g) holds cols {g,g+4,g+8,g",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N3",
+      "parent_id": "N0",
+      "algorithm_family": "shuffle_epilogue_128x128",
+      "hypothesis": "Fix the epilogue store column: target lane (r,g) holds contiguous cols {4g..4g+3} where g=(lane>>4)&1, so the store column offset must be ((lane>>4)&1)*4 (I wro",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N4",
+      "parent_id": "N0",
+      "algorithm_family": "tile128x128_xor_swizzle",
+      "hypothesis": "Two structural fixes, epilogue kept as N0's PROVEN LDS staging (shuffle transpose proven impossible: source lane_g=g/reg=k holds col g+4k, target lane_g=c>>2 ne",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N5",
+      "parent_id": "N0",
+      "algorithm_family": "tile128x128_3p2wave",
+      "hypothesis": "Validate the structural win alone: BM=128,BN=128,BK=32, 256 threads -> 256 blocks = 3.2 waves over 80 CU (vs N0's 128 blocks = 1.6 waves, where 48 CUs ran 2 blo",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N6",
+      "parent_id": "N0",
+      "algorithm_family": "tile128x128_3p2wave",
+      "hypothesis": "Pure structural change, byte-identical LDS layouts to N0: BM=128,BN=128,BK=32, 256 threads (WM=2,WN=4 -> RM=RN=4). Grid = 16x16 = 256 blocks = 3.2 waves over 80",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    }
+  ]
+}

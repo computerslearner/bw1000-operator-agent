@@ -22,14 +22,11 @@
 
 ---
 
-### Agent v2 Pilot 1 首轮实机发现与即时修复
+### Agent v2 实机试点成果与 4.5× 延迟提速改造
 
-在 BW1000 HCU4 上以 [mmac_s2_base.hip](seed_kernels/mmac_s2_base.hip)（`S2_narrow 64×1024×512`，`31.30 µs`、仅 `8` blocks、`gap_to_library = 4.06×`）运行 Pilot 1 首轮后，验证了 Agent 确实脱离模板、**完全自主编写了带原子到达计数与 L2 workspace 的 Split-K HIP 源码（`N1–N8`）**，同时暴露并立即修复了三项关键细节：
-1. **AMD `gfx936` `vL1D` 跨 CU 非一致性**：首轮 Agent 自发尝试单发射 `__threadfence() + atomicAdd` 合并，而 AMD `gfx9` 上跨 CU `vL1D` 需核边界刷盘或 `glc` 加载——已写入 `split_k_gemm` 模式卡强制两阶段确定性 Split-K；
-2. **首代多因素同时改写导致归因困难**：已在 `SYSTEM_PROMPT` 与模式卡明确“第 1 代仅改单一大算法主干、保留已验证 `v_mmac` 与简单写回，验证通过后再叠加第 2 代微架构优化”；
-3. **`load_inline` 头部行号偏移**：`extract_compact_hipcc_errors` 已改为直接读取 `bdir/cuda.hip` 实现零偏移源码切片。
-
-修复后 20/20 `opt_engine` 单元测试全过；因重启 Pilot 1 v2 时共享服务器 HCU4 被其他用户任务占用（`98.8%` busy），`runner.device_pool` 准入闸门按纪律拦停，待空闲窗口即可直接起跑 Pilot 1 v2 与 Pilot 2（`2048³`）。
+1. **Pilot 1 v2（`S2_narrow 64×1024×512`，`HCU[6] 0000:bf:00.0`）**：落地 AMD `gfx936` `vL1D` 跨 CU 非一致性规则与单因素第 1 代演进纪律后，Agent **零模板第 1 次即自主合成出正确的两阶段 Split-K HIP C++ 内核（`N1`，`BM=64, BN=32, BK=32, SPLIT_K=8` → `128 blocks`）**，三独立进程配对 **`['gain','gain','gain']`**（`aa_d=0.00237, g=3.00%`, `max_abs_err=2.44e-4`, `0` 异常）：端到端 **`30.963 → 13.421 µs`（`2.259–2.307×` vs base、`2.03×` 快于 TileLang `C2`）**，核时 **`41.0 → 12.0 µs`（`3.42×`）**，`VGPR=39, SGPR=20, scratch=0, 0 ISA flags`。
+2. **Pilot 2（`L1_sq 2048³`，`HCU[7] 0000:9e:00.0`）**：在 `130.5 µs / 131.5 TF` 强手写微架构基线上，Agent 精准诊断出 `1.6 waves` 尾波量化与 `13.86%` LDS 冲突，沙盒耗尽后门禁安全回退至 `N0`（`0` 误晋升）。
+3. **LLM 延迟 4.51× 提速 + DTK 25.04 护栏升级**：针对首轮 `34.6 min` 模型等待耗时，落地补丁优先 `edits`、自适应 `thinking_token_budget`（`1024→512`）与 `max_tokens`（`8192→4096`）、`hip_sandbox.py` 静态拦截 `__ldcg()` 与向量 `__shfl_xor(acc[i][j], ...)`、精确 3-shuffle XOR 转置模式卡，以及自动注入 `/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include` 根治 `gflags/gflags.h` 缺失；同卡 `Pilot 2 v2` 实测 **LLM 耗时 `2076.88 s → 460.27 s`（`4.51×` 提速）、Token `256,606 → 103,882`（`-59.5%`）、`0` 异常**，21/21 单元测试全过。
 
 ---
 

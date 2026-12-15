@@ -1,0 +1,21 @@
+{
+  "status": "correctness_failed",
+  "compile_sec": 23.77,
+  "failed_dims": [
+    2048,
+    2048,
+    2048
+  ],
+  "diagnosis": {
+    "pattern": "scale_or_partial_k_sum",
+    "bad_fraction": 0.8591,
+    "max_abs_err": 3253.819824,
+    "first_mismatch": {
+      "row": 0,
+      "col": 0,
+      "actual": -0.217285,
+      "expected": -0.617188
+    },
+    "hint": "At (0,0) actual/expected=0.3521; check K-loop stride, Split-K slice bounds, or missing reduction merge."
+  }
+}

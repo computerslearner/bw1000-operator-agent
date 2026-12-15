@@ -1,0 +1,53 @@
+--- a/N0.hip
++++ b/N1.hip
+@@ -49,8 +49,6 @@
+         struct {
+             __align__(16) half4_t A_lds[BM][A_STRIDE_H4];
+             __align__(16) half4_t B_lds[BK / 4][BN];
+-        } ab;
+-        __align__(16) _Float16 C_epi[WM * 16][BN];
+     };
+     __shared__ SharedStorage smem;
+ 
+@@ -124,29 +122,22 @@
+         __syncthreads();
+     }
+ 
+-    constexpr int C_EPI_VECS = (WM * 16 * BN) / 8;
+-    const int sm_r = warp_m * 16 + lane_r;
++    // Warp-shuffle transpose epilogue: lane (lane_r, lane_g) ends up holding 4 CONTIGUOUS
++    // FP16 columns (lane_g*4 + 0..3) of the 16x16 tile -> one 8-byte store, zero LDS, zero barriers.
++    const int gm0 = m_base + warp_m * RM * 16 + lane_r;
++    const int gn0 = n_base + warp_n * RN * 16 + lane_g * 4;
+     #pragma unroll
+     for (int i = 0; i < RM; ++i) {
+-        __syncthreads();
+         #pragma unroll
+         for (int j = 0; j < RN; ++j) {
+-            const int sm_c = (warp_n * RN + j) * 16 + lane_g;
+-            smem.C_epi[sm_r][sm_c + 0] = static_cast<_Float16>(acc[i][j][0]);
+-            smem.C_epi[sm_r][sm_c + 4] = static_cast<_Float16>(acc[i][j][1]);
+-            smem.C_epi[sm_r][sm_c + 8] = static_cast<_Float16>(acc[i][j][2]);
+-            smem.C_epi[sm_r][sm_c + 12] = static_cast<_Float16>(acc[i][j][3]);
+-        }
+-        __syncthreads();
+-        #pragma unroll
+-        for (int idx = tid; idx < C_EPI_VECS; idx += THREADS) {
+-            const int r_loc = (idx * 8) / BN;
+-            const int c_loc = (idx * 8) % BN;
+-            const int wm_idx = r_loc >> 4;
+-            const int r_in_w = r_loc & 15;
+-            const int gm = m_base + (wm_idx * RM + i) * 16 + r_in_w;
+-            *reinterpret_cast<uint4*>(C + gm * N + (n_base + c_loc)) =
+-                *reinterpret_cast<const uint4*>(&smem.C_epi[r_loc][c_loc]);
++            float4_t src = acc[i][j];
++            float out0 = (lane_g == 0) ? src[0] : __shfl_xor(src[0], 16, 64);
++            float out1 = (lane_g == 1) ? src[1] : __shfl_xor(src[1], 16, 64);
++            float out2 = (lane_g == 2) ? src[2] : __shfl_xor(src[2], 32, 64);
++            float out3 = (lane_g == 3) ? src[3] : __shfl_xor(src[3], 48, 64);
++            half4_t h4 = {static_cast<_Float16>(out0), static_cast<_Float16>(out1),
++                          static_cast<_Float16>(out2), static_cast<_Float16>(out3)};
++            *reinterpret_cast<half4_t*>(C + (gm0 + i * 16) * N + (gn0 + j * 16)) = h4;
+         }
+     }
+ }

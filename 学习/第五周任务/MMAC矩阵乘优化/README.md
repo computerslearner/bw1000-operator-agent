@@ -185,4 +185,34 @@
 | 大 | `L3_tall (8192×1024×512)` | 116.53 | **86.20** | **`1.352–1.359×`** | `0.463–0.468×` | **`99.7 TF`** | **3/3 gain** · HIP-Direct `128×256×32` |
 | 大 | `L4_large_rect (2048×4096×2048)` | 325.71 | **231.77** | **`1.402–1.405×`** | **`1.678–1.686×`** | **`148.2 TF`** | **3/3 gain** · HIP-Direct `128×256×32` |
 
+---
+
+## 九、Agent v2 自由 HIP C++ 源码演化实测（突破模板天花板 + 4.5× 延迟提速）
+
+为解决“此前 Agent 仅在人工模板上调参/分派、难以产生纯算法级跃迁”的根本瓶颈，在 [opt_engine/](../opt_engine/) 上构建了四支柱自由源码演化引擎（Roofline 路由 + 按需 `gfx936` 算法模式卡 + 自由 HIP 沙箱自修复 + 多代精英池），并在 BW1000 上完成了两个互补典型形状的端到端实测：
+
+### 9.1 Pilot 1 v2：`S2_narrow (64×1024×512)` — 零模板自主写出 2-Kernel Split-K（`2.26–2.31×` 晋升）
+
+- **设备绑定与证据**：BW1000 **`HCU[6]`（`0000:bf:00.0`）**，[run_summary.json](evidence_v2_pilot1_s2_splitk/run_summary.json) · [device-selection.json](evidence_v2_pilot1_s2_splitk/device-selection.json) · [自主合成 N1 源码](evidence_v2_pilot1_s2_splitk/nodes/N1/kernel.hip)。
+- **路由与自主合成**：Roofline Router 诊断出 `8 blocks << 80 CU`、`gap_to_library = 4.06×` → 判定 `ALGO_REWRITE_REQUIRED` 并召回 `split_k_gemm`（含 AMD `gfx936` `vL1D` 跨 CU 非一致性规则）。Agent **无任何预设 Split-K 模板，第 1 代（`N1`）即自主写出完整两阶段 Split-K HIP C++ 内核**（Stage 1：`BM=64, BN=32, BK=32, SPLIT_K=8` 将网格从 `8 → 128 blocks` 填满 80 CU，写入 L2 驻留 FP32 workspace；Stage 2：向量化 FP32→FP16 归约合并）。
+- **一次通过与三窗口正式晋升**：`N1` **一次编译通过、一次正确性通过**（多 seed + 生命周期，`max_abs_err = 2.44e-4`），A/A 校准 `aa_d = 0.00237, gate_g = 3.00%`，三独立进程配对 **`['gain', 'gain', 'gain']`**，9 次模型请求、0 异常：
+  - **端到端墙钟**：`30.963 µs → 13.421 µs`（**`2.259–2.307×` vs base**，较第八节 TileLang `C2` `27.30 µs` 再快 **`2.03×`**，与同卡 `torch.mm = 7.254 µs` 差距从 `4.27×` 收窄至 `1.85×`）；
+  - **三联 PMC 与真实 ISA**：`kernel_us 41.0 → 12.0 µs`（**`3.42×`**）、`GFLOPS 78.55 → 428.96`（**`5.46×`**）、`L2 hit 52.89% → 70.06%`、`VGPR = 39`、`SGPR = 20`、`scratch = 0`、**`0` 条 ISA 告警**。
+  - **第 2 代安全止损**：Agent 读取 `N1` 三联 PMC 后精准发现 `l2_write_amplification = 16.0` 与 Stage 2 发射底噪，自主尝试单核融合（`N2–N5`），受 DTK 25.04 缺少 `__ldcg` 与向量 `__shfl_xor` 重载限制未通过编译，门禁安全保留已验证冠军 `N1`。
+
+### 9.2 Pilot 2：`L1_sq (2048³)` 强手写基线边界 & Agent 4.5× 延迟提速对比
+
+- **设备绑定与证据**：BW1000 **`HCU[7]`（`0000:9e:00.0`）**，第一轮（提速前）[evidence_v2_pilot2_2048/run_summary.json](evidence_v2_pilot2_2048/run_summary.json)，第二轮（提速 + 护栏升级后）[evidence_v2_pilot2_2048_v2/run_summary.json](evidence_v2_pilot2_2048_v2/run_summary.json)。
+- **强基线诚实边界（`N0 = 130.5 µs / 131.5 TF`）**：在已手工优化至 `VGPR=121`、`L1 stall=0.23%`、`L2 read/write amp=1.000×` 的计算密集强基线上，Agent 通过 PMC 与 ISA 准确识别了 `128 blocks / 80 CU = 1.6 waves` 尾波量化、`13.86% LDS conflict` 与 `64× ds_write_b16` epilogue，并在两轮尝试中分别探索了无 LDS `warp_shuffle_epilogue` 与 `128×128` 3.2-wave tile；受沙盒次数限制未产出通过数值正确性的新核，门禁严格回退至 `N0`（`0` 误晋升、`aa_d = 1.0e-5`）。
+- **Agent 延迟提速改造实测（`4.51×` 模型提速）**：针对第一轮每次演化耗时 ~35 min 的工程痛点，落地了**补丁优先 `edits`、自适应 `thinking_token_budget`（`1024 → 512`）与 `max_tokens`（`8192 → 4096`）、DTK 25.04 HIP API 预检护栏及 `runtime/sysroot` 头文件自动注入**：
+
+| 指标 | Pilot 2 第一轮（改造前） | **Pilot 2 v2（改造后）** | 变化 |
+|---|---:|---:|---:|
+| 绑定设备与形状 | `HCU[7] 0000:9e:00.0` · `2048³` | `HCU[7] 0000:9e:00.0` · `2048³` | 同卡同形状 |
+| 模型请求数 / 沙盒迭代 | `9 reqs` / `6 iters` | `8 reqs` / `4 iters` | 紧凑收敛 |
+| 总 Token 消耗 | `256,606` | **`103,882`** | **`-59.5%`** |
+| **LLM 累计等待耗时** | **`2076.88 s (34.6 min)`** | **`460.27 s (7.67 min)`** | **`4.51× 加速`** |
+| 异常次数 / 门禁结论 | `0` / 安全保留 `N0` | `0` / 安全保留 `N0` | 零异常、零误晋升 |
+
+
 

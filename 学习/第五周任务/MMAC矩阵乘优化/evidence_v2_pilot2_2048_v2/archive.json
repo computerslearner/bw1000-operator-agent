@@ -1,0 +1,83 @@
+{
+  "champion_id": "N0",
+  "nodes": {
+    "N0": {
+      "node_id": "N0",
+      "parent_id": null,
+      "generation": 0,
+      "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot2_2048_evolve_v2/nodes/N0/kernel.hip",
+      "wall_us": 131.07,
+      "achieved_tflops": 131.07,
+      "speedup_vs_base": 1.0,
+      "algorithm_family": "base_seed",
+      "summary": "Initial baseline HIP MMAC seed kernel.",
+      "isa_registers": {
+        "vgpr": 121,
+        "sgpr": 19,
+        "agpr": 0,
+        "scratch_bytes": 0,
+        "static_lds_bytes": 25600
+      },
+      "isa_flags": [
+        "NARROW_16B_LDS_WRITES: 64/69 LDS writes are 16-bit b16 instead of b64/b128"
+      ],
+      "pmc_core": {
+        "kernel_name": "_Z21mmac_2048_base_kernelPK6__halfS1_PS_iii",
+        "grid_blocks": 128,
+        "workgroup_size": 512,
+        "kernel_us": 128.0,
+        "vgpr": 124,
+        "sgpr": 32,
+        "agpr": 0,
+        "lds_bytes": 25600,
+        "scratch_bytes": 0,
+        "alu_pct": 37.738,
+        "gflops": 4274.82,
+        "lds_bank_conflict_pct": 13.864,
+        "l1_active_pct": 38.027,
+        "l1_stall_pct": 0.233,
+        "l2_hit_pct": 88.009,
+        "l2_read_kb": 16388.0,
+        "l2_read_requests": 262208,
+        "l2_read_amplification": 1.0,
+        "l2_write_kb": 8192.0,
+        "l2_write_requests": 131072,
+        "l2_write_amplification": 1.0
+      }
+    }
+  },
+  "falsified_routes": [
+    {
+      "attempt_id": "N1",
+      "parent_id": "N0",
+      "algorithm_family": "warp_shuffle_epilogue",
+      "hypothesis": "Replacing the LDS-staged C_epi epilogue (64 ds_write_b16 + 8 __syncthreads + 16KiB LDS union) with the exact 3-xor-shuffle transpose + direct 8-byte half4 store",
+      "outcome": "compile_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N2",
+      "parent_id": "N0",
+      "algorithm_family": "warp_shuffle_epilogue",
+      "hypothesis": "Replace LDS-staged C_epi epilogue (64 ds_write_b16 + 8 __syncthreads + 16KiB LDS union) with the exact 3-xor-shuffle transpose + direct 8-byte half4 stores; als",
+      "outcome": "compile_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N3",
+      "parent_id": "N0",
+      "algorithm_family": "warp_shuffle_epilogue",
+      "hypothesis": "Drop the C_epi LDS union member and replace the LDS-staged epilogue (64 ds_write_b16 + 8 __syncthreads) with the 3-xor-shuffle transpose + direct 8-byte half4 s",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N4",
+      "parent_id": "N0",
+      "algorithm_family": "warp_shuffle_epilogue",
+      "hypothesis": "Corrected shuffle index math (out[p] = shfl_xor(acc[p], (lane_g^p)<<4)) makes each lane own 4 contiguous FP16 columns, eliminating all 64 ds_write_b16, the 16Ki",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    }
+  ]
+}
