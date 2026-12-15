@@ -4,6 +4,7 @@
 
 | 材料 | 既有维护位置 | GitHub 范围 |
 |---|---|---|
+| 2026-12-15 核体改写实卡验证 | 本地 [body.csv](多算子优化平台/engineering_workflow/operator_skills/all_v2/body.csv) SHA-256 为 `7595b83eb5942eb27b32c2c6e6ab0e6f58494c12c6e7ad8c194fee98226987e4`，[body-evidence.tar.gz](多算子优化平台/engineering_workflow/operator_skills/all_v2/body-evidence.tar.gz) 为 `d3153fd904796936aeca203240e4c34e3c8431312c9e687bdebf9f5ef1f6a14c`。 | [五项同卡复测](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#五个目标的同卡复测)，服务器 shape-search/results/body-search/pci-0000_bf_00.0。 |
 | 2026-12-15 首批受限源码提案 | 本地 [body-proposals.tar.gz](多算子优化平台/engineering_workflow/operator_skills/all_v2/body-proposals.tar.gz) SHA-256 为 `cdcc0b0cc368d519e4309a09c20d997a0653be1142bf1bcd2ce4065f63fdc371`，含 14 份真实请求、原始候选、25 次八卡准入记录。 | [首批改写与断点](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#首批模型改写与断点)已登记。仅源码和 CPU 诊断。 |
 | 2026-12-15 十算子源码对照 | 本地 [source-comparison.html](多算子优化平台/engineering_workflow/operator_skills/all_v2/source-comparison.html)，SHA-256 为 `f458254c3b468720460a91c7f288698d2725dcd341606be214ee268c8b613db6`。原始字节、来源地址、候选 ID 或上游版本和逐份摘要内嵌，可导出。 | [源码差距与实施次序](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#从调度选择到核体改写)入库。页面和公开源码快照仅本地保留，性能来自历史主测。 |
 | 2026-12-15 继承优化及反馈对照 | 本地 `多算子优化平台/engineering_workflow/operator_skills/all_v2/`。inherited.csv SHA-256 为 `904e95e7f24d624380cd4749946e5b90e1a1449b907367f59fc9e0de6195e92a`。inherited-evidence.tar.gz 为 `5ecee3311511b03964991ed3a027367ca21f2f36b61d7860582707d8693ee7bc`。设备包、受控试验和回执依赖保留于服务器 shape-search，原始归档共 2786 项。 | [三组对照、主动探索和迁移](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#继承最优版本的三组对照)，主测 100 项和额外验证分开。 |
