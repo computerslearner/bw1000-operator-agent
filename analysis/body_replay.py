@@ -30,11 +30,15 @@ def check_dispatch(anchor,source,shapes,target):
             for k,dims in shapes.items()}
 
 
-def layer_probe(body):
+def layer_probe(body,pattern="alternating_sign"):
     """Interpret the straight-line, full-row subset on one alternating-sign row."""
     tree=ast.parse(validate(body,False))
     n=8192
-    x=np.tile(np.array([-1.,1.],dtype=np.float16),n//2)[None,:]
+    pairs={"alternating_sign":(-1.,1.),"near_constant":(1.,1.+2**-10),
+           "cancellation":(-64.,64.+2**-4)}
+    x=np.tile(np.array(pairs[pattern],dtype=np.float16),n//2)[None,:]
+    centered=x.astype(np.float32)-x.mean(dtype=np.float32)
+    expected=(centered/np.sqrt(np.mean(centered*centered)+np.float32(1.e-5))).astype(np.float16)
     y=np.full_like(x,np.nan)
     env=dict(X=x,Y=y,N=n,M=2048,row=0,Gamma=np.ones(n,np.float16),Beta=np.zeros(n,np.float16))
     def value(node):
@@ -51,6 +55,8 @@ def layer_probe(body):
         if isinstance(node,ast.Call):
             op=node.func.attr
             args=[value(arg) for arg in node.args]
+            if op in ("float32","float16","int32") and len(args)==1:
+                return np.asarray(args[0],dtype=op)
             if op=="Cast":
                 return np.asarray(args[1],dtype=args[0])
             if op in ("alloc_fragment","alloc_shared"):
@@ -79,15 +85,20 @@ def layer_probe(body):
                     value(dst.value)[value(dst.slice)]=value(node.value)
             elif isinstance(node,ast.Expr):
                 value(node.value)
+            elif (parallel and isinstance(node,ast.If) and isinstance(node.test,ast.Compare)
+                    and isinstance(node.test.left,ast.Name)
+                    and ast.unparse(node.test)==node.test.left.id+" < N"
+                    and np.array_equal(env.get(node.test.left.id),np.arange(n))):
+                apply(node.body,True)
             elif isinstance(node,ast.For) and not parallel and ast.unparse(node.iter)=="T.Parallel(N)":
                 env[node.target.id]=np.arange(n)
                 apply(node.body,True)
             else:
                 raise ValueError("unsupported statement")
     apply(tree.body)
-    return dict(pattern="alternating_sign",n=n,expected=[-1,1],
+    return dict(pattern=pattern,n=n,expected=expected[0,:2].tolist(),
                 observed=[float(z) if np.isfinite(z) else None for z in y[0,:2]],
-                exact=bool(np.array_equal(y,x)))
+                exact=bool(np.array_equal(y,expected)))
 
 
 def matrix_probe(key, body, tile=None, dims=None):
