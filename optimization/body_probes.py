@@ -32,7 +32,7 @@ def preflight(key, body, tile=None, dims=None):
                          for c in calls if c.func.attr=="alloc_shared" and len(c.args)==2)
             if shared*stages > 65536:
                 raise ValueError("estimated LDS exceeds 64 KiB; reduce BK or stages")
-        want = "float16" if key == "tail" else "float32"
+        want = "float16" if key in ("tail","aligned") else "float32"
         layouts = {}
         for n in ast.walk(tree):
             if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call):
