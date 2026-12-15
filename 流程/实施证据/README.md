@@ -1,5 +1,15 @@
 # 毕设工程证据与外部依赖索引
 
+## 三轮探索与整版复测
+
+服务器隔离工程 `/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/`。原始响应、编译日志、设备包回执和全部失败记录保留在服务器。[结果解释](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#分轮提案与归因实测)。
+
+- `development-01`、`development-02` 由 `analysis.exploration_gate` 复算。原版搜索代码存于前者的 `code/`。第二批使用 392ee6d 的分轮协议。`rounds-02/fused-tail/result.json` 是后续版本对第一轮的独立复核。
+- `split-01`、`epilogue-01` 是两次发射诊断。按核活动合计解释，完整调用决定去留。
+- `confirmed-tail`、`combined-01`、`combined-02` 各有独立 release.json。六窗只按同一目录、同一物理卡的报告复算。前两版的 acceptance.csv 已验证。
+- `transfer-02` 首测保留失败证据及原迁移程序。`transfer-03` 同面板修复复测。使用 `analysis.holdout` 从原始采样核对。两批均不属于导师封存评价。
+- `study-01/plan.json` 固定 15 个生成请求身份、组顺序、预算、共享首稿和判据。各起点的原始 G0 与共同计算框架分列，同图计零增益。
+
 本仓库以核心工程为主，保留选定的实验摘要、协议和学习材料。原始记录继续在现有归档中维护；本索引不改变实验资格或数值版本。
 
 | 材料 | 既有维护位置 | GitHub 范围 |
