@@ -7,6 +7,27 @@ from optimization.shape_registry import load_shape_spec, task_shapes
 
 
 class ScheduleTests(unittest.TestCase):
+    def test_replay_rejects_mismatched_source_or_cpu(self):
+        from analysis.schedule_ablation import replay
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        trial = SimpleNamespace(base=dict(device="d", inputs="same", launch_binding="prepared"))
+        run = dict(label="control-1", report={})
+        with patch("analysis.schedule_ablation.bound"), patch("analysis.schedule_ablation.read") as read:
+            for cpu, second in (([16], "child"), ([17], "base")):
+                read.return_value = dict(**trial.base, cpu_affinity=cpu, input_reports=[
+                    dict(source_candidate_id="base"), dict(source_candidate_id=second)])
+                with self.assertRaisesRegex(ValueError, "pair changed"):
+                    replay([run], trial, "base", "child")
+
+    def test_pytorch_target_excludes_unstable_repeats(self):
+        from analysis.schedule_ablation import metrics
+        row = dict(status="gain", g0=[1.8, 1.9, 2.0], action="row128", pytorch=[2, 2, 2],
+                   pytorch_relative_iqr=[.02, .11, .02], meets_both=False)
+        self.assertFalse(metrics(row)["pt_pass"])
+        row["pytorch_relative_iqr"][1] = .10
+        self.assertTrue(metrics(row)["pt_pass"])
+
     def test_full_space_and_no_repeated_action(self):
         fallback = []
         count = 0
