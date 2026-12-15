@@ -107,6 +107,25 @@ class ArchReformTests(unittest.TestCase):
         self.assertIn("k_pack=2", src)
         self.assertIn("T.copy(acc, C[bm * 128, bn * 256])", src)
 
+    def test_compose_hybrid_mmac_source_passes_ast_safety_and_embeds_dual_backends(self):
+        import dispatch_composer as dc
+        import structural_validator as sv
+
+        mid_cfg = {"tile_m": 64, "tile_n": 64, "tile_k": 32, "threads": 128, "num_stages": 1, "swizzle": True}
+        large_cfg = {"tile_m": 128, "tile_n": 128, "tile_k": 32, "threads": 256, "num_stages": 1, "swizzle": False, "panel_size": 8}
+        src = dc.compose_hybrid_mmac_source(mid_cfg=mid_cfg, large_cfg=large_cfg, cu_threshold_blocks_128=80)
+        tree = ast.parse(src, filename="composed_hybrid.py")
+        errs = sv._check_ast_safety(tree, require_tail_guard=False)
+        self.assertEqual(errs, [], f"Hybrid composed source failed AST safety: {errs}")
+        self.assertIn("HIP_SOURCE =", src)
+        self.assertIn("_get_hip_fn(arch)", src)
+        self.assertIn("half4_t A_lds[BM][A_STRIDE_H4]", src)
+        self.assertIn("b_swizzle", src)
+        self.assertIn("smem.C_epi", src)
+        audit = sv.audit_compiled_hip(src, claimed_mechanism="mmac_shape_dispatch")
+        self.assertGreater(audit["mmac_call_count"], 0)
+        self.assertEqual(audit["claim_mismatches"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

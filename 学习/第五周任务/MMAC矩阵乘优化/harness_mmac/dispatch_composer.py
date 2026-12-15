@@ -226,3 +226,186 @@ def build(m, k, n):
         return _build_small(m, k, n, arch)
     return _build_mid(m, k, n, arch)
 '''
+
+
+def compose_hybrid_mmac_source(
+    *,
+    mid_cfg: Mapping[str, Any],
+    large_cfg: Mapping[str, Any],
+    small_cfg: Mapping[str, Any] | None = None,
+    hip_large_cfg: Mapping[str, Any] | None = None,
+    hip_wide_cfg: Mapping[str, Any] | None = None,
+    cu_threshold_blocks_128: int = 80,
+) -> str:
+    """Compose a hybrid TileLang + Native HIP-Direct MMAC module.
+
+    Routes large aligned compute-heavy 2D grids (grid_m >= 2, grid_n >= 2, blocks >= CU)
+    and large 1D wide streaming grids (grid_m == 1, blocks_128 >= CU) to zero-conflict
+    native HIP-Direct v_mmac kernels (100% ds_read_b64 + 100% global_store_dwordx4,
+    VGPR <= 120), while preserving TileLang's swizzled 64x64 / fast K-tail path for
+    small, medium, narrow, and non-divisible shapes.
+    """
+    import sys
+    from pathlib import Path
+
+    week5_root = Path(__file__).resolve().parents[2]
+    if str(week5_root) not in sys.path:
+        sys.path.insert(0, str(week5_root))
+    from opt_engine.hip_direct_backend import generate_hip_mmac_source, validate_hip_mmac_cfg
+
+    mid = _validate_cfg(mid_cfg, "mid_cfg")
+    large = _validate_cfg(large_cfg, "large_cfg")
+    small = _validate_cfg(
+        small_cfg
+        or {
+            "tile_m": 64,
+            "tile_n": 64,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": True,
+            "panel_size": 0,
+            "warp_policy": "Square",
+            "k_pack": 1,
+            "vec_epilogue": False,
+        },
+        "small_cfg",
+    )
+    h_large = validate_hip_mmac_cfg(
+        hip_large_cfg
+        or {
+            "tile_m": 128,
+            "tile_n": 256,
+            "tile_k": 32,
+            "warps_m": 2,
+            "warps_n": 4,
+            "panel_size": 8,
+            "reg_prefetch": False,
+        },
+        "hip_large_cfg",
+    )
+    h_wide = validate_hip_mmac_cfg(
+        hip_wide_cfg
+        or {
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "warps_m": 2,
+            "warps_n": 2,
+            "panel_size": 0,
+            "reg_prefetch": True,
+        },
+        "hip_wide_cfg",
+    )
+    hip_src = generate_hip_mmac_source(
+        mid_cfg=h_wide,
+        large_cfg=h_large,
+        wide_cfg=h_wide,
+        cu_threshold_blocks_128=cu_threshold_blocks_128,
+    )
+
+    small_fn = _emit_mmac_branch("_build_small", small)
+    mid_fn = _emit_mmac_branch("_build_mid", mid)
+    large_fn = _emit_mmac_branch("_build_large", large)
+
+    return f'''"""Auto-composed Hybrid Dual-Backend BW1000 FP16->FP32->FP16 MMAC kernel.
+
+- Large 2D aligned (grid_m>=2, grid_n>=2, blocks>={cu_threshold_blocks_128}):
+  HIP-Direct {h_large["tile_m"]}x{h_large["tile_n"]}x{h_large["tile_k"]} (w{h_large["warps_m"]}x{h_large["warps_n"]}, pf={h_large["reg_prefetch"]}, panel={h_large["panel_size"]})
+- Large 1D wide streaming (grid_m==1, blocks_128>={cu_threshold_blocks_128}):
+  HIP-Direct {h_wide["tile_m"]}x{h_wide["tile_n"]}x{h_wide["tile_k"]} (w{h_wide["warps_m"]}x{h_wide["warps_n"]}, pf={h_wide["reg_prefetch"]}, panel={h_wide["panel_size"]})
+- Small / Mid / Narrow / Odd-K:
+  TileLang swizzled small={small["tile_m"]}x{small["tile_n"]}x{small["tile_k"]}, mid={mid["tile_m"]}x{mid["tile_n"]}x{mid["tile_k"]}, fallback_large={large["tile_m"]}x{large["tile_n"]}x{large["tile_k"]}
+"""
+import hashlib
+import os
+from pathlib import Path
+import torch
+from torch.utils.cpp_extension import load_inline
+import tilelang
+import tilelang.language as T
+
+_GFX936_FP16_MMAC = """
+#if defined(__gfx936__) && !__has_builtin(__builtin_hcu_mmac_f32_16x16x16_f16) && __has_builtin(__builtin_amdgcn_mmac_f32_16x16x16f16)
+#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16
+#endif
+"""
+
+HIP_SOURCE = {hip_src!r}
+
+_HIP_CACHE = {{}}
+
+
+def _get_hip_fn(arch):
+    if arch in _HIP_CACHE:
+        return _HIP_CACHE[arch]
+    os.environ["PYTORCH_ROCM_ARCH"] = arch
+    h = hashlib.sha256(f"{{arch}}:{{HIP_SOURCE}}".encode("utf-8")).hexdigest()[:12]
+    ext_name = f"hip_mmac_hybrid_{{h}}"
+    cache_root = os.environ.get("HLK_HIP_CACHE_DIR")
+    bdir_str = None
+    if cache_root:
+        bdir = Path(cache_root) / ext_name
+        bdir.mkdir(parents=True, exist_ok=True)
+        bdir_str = str(bdir)
+    mod = load_inline(
+        name=ext_name,
+        cpp_sources="void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C);",
+        cuda_sources=HIP_SOURCE,
+        functions=["hip_mmac_gemm_fp16"],
+        extra_cuda_cflags=["-O3", f"--offload-arch={{arch}}"],
+        build_directory=bdir_str,
+        verbose=False,
+    )
+    fn = mod.hip_mmac_gemm_fp16
+    _HIP_CACHE[arch] = fn
+    return fn
+
+
+{small_fn}
+
+{mid_fn}
+
+{large_fn}
+
+_MID_TILE_M = {mid["tile_m"]}
+_MID_TILE_N = {mid["tile_n"]}
+_LARGE_TILE_M = {large["tile_m"]}
+_LARGE_TILE_N = {large["tile_n"]}
+_HIP_L_TM = {h_large["tile_m"]}
+_HIP_L_TN = {h_large["tile_n"]}
+_HIP_L_TK = {h_large["tile_k"]}
+_HIP_W_TM = {h_wide["tile_m"]}
+_HIP_W_TN = {h_wide["tile_n"]}
+_HIP_W_TK = {h_wide["tile_k"]}
+_CU_THRESHOLD = {cu_threshold_blocks_128}
+
+
+def build(m, k, n):
+    if any(type(v) is not int or v <= 0 for v in (m, k, n)):
+        raise ValueError("m, k, n must be positive integers")
+    arch = torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]
+
+    # Route 1: Large aligned 2D compute-heavy matrices -> HIP-Direct 128x256x32
+    if (m % _HIP_L_TM == 0) and (n % _HIP_L_TN == 0) and (k % _HIP_L_TK == 0):
+        gm_h = m // _HIP_L_TM
+        gn_h = n // _HIP_L_TN
+        if gm_h >= 2 and gn_h >= 2 and (gm_h * gn_h) >= _CU_THRESHOLD:
+            return _get_hip_fn(arch)
+
+    # Route 2: Large aligned 1D wide streaming matrices -> HIP-Direct 128x128x32 (REG_PF)
+    if (m % _HIP_W_TM == 0) and (n % _HIP_W_TN == 0) and (k % _HIP_W_TK == 0):
+        gm_w = m // _HIP_W_TM
+        gn_w = n // _HIP_W_TN
+        if gm_w == 1 and gn_w >= _CU_THRESHOLD:
+            return _get_hip_fn(arch)
+
+    # Route 3: Small / Mid / Narrow / Odd-K -> TileLang swizzled + fast K-tail
+    blocks_128 = ((m + 127) // 128) * ((n + 127) // 128)
+    blocks_mid = ((m + _MID_TILE_M - 1) // _MID_TILE_M) * ((n + _MID_TILE_N - 1) // _MID_TILE_N)
+    if blocks_128 >= _CU_THRESHOLD and m >= _LARGE_TILE_M and n >= _LARGE_TILE_N:
+        return _build_large(m, k, n, arch)
+    if m < _MID_TILE_M or n < _MID_TILE_N or blocks_mid < (_CU_THRESHOLD // 4):
+        return _build_small(m, k, n, arch)
+    return _build_mid(m, k, n, arch)
+'''

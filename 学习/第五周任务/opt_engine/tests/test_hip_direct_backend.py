@@ -48,7 +48,8 @@ class HipDirectBackendTests(unittest.TestCase):
             cu_threshold_blocks_128=80,
         )
         self.assertIn("__builtin_amdgcn_mmac_f32_16x16x16f16", src)
-        self.assertIn("half4_t B_lds[BUFS][BK / 4][BN]", src)
+        self.assertIn("half4_t A_lds[BM][A_STRIDE_H4]", src)
+        self.assertIn("half4_t B_lds[BK / 4][BN]", src)
         self.assertIn("b_swizzle", src)
         self.assertIn("smem.C_epi", src)
         self.assertIn("hip_mmac_gemm_tail_kernel", src)

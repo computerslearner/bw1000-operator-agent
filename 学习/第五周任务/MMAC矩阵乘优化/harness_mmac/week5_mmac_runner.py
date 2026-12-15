@@ -41,7 +41,7 @@ from structural_validator import (
     compute_compiled_fingerprint,
 )
 from resource_estimator import estimate_mmac_resources
-from dispatch_composer import compose_mmac_source
+from dispatch_composer import compose_hybrid_mmac_source, compose_mmac_source
 from opt_engine.aa_guard import AAUnsafeError, run_aa_with_stability_gate
 from opt_engine.bottleneck_analyzer import analyze_kernel_bottleneck, diff_parent_vs_candidate
 from opt_engine.gfx936_microarch import get_compact_microarch_card
@@ -171,7 +171,7 @@ TOOL_SCHEMAS = [
                                 "warp_policy": {"type": "string", "enum": ["Square", "FullRow", "FullCol"]},
                                 "k_pack": {"type": "integer"},
                                 "vec_epilogue": {"type": "boolean"},
-                                "backend": {"type": "string", "enum": ["tilelang", "hip_direct"]},
+                                "backend": {"type": "string", "enum": ["tilelang", "hip_direct", "hybrid"]},
                                 "warps_m": {"type": "integer"},
                                 "warps_n": {"type": "integer"},
                                 "reg_prefetch": {"type": "boolean"},
@@ -199,7 +199,7 @@ TOOL_SCHEMAS = [
                     "bottleneck_hypothesis": {"type": "string"},
                     "expected_metric_change": {"type": "string"},
                     "falsification": {"type": "string"},
-                    "backend": {"type": "string", "enum": ["tilelang", "hip_direct"]},
+                    "backend": {"type": "string", "enum": ["tilelang", "hip_direct", "hybrid"]},
                     "small_cfg": {
                         "type": "object",
                         "properties": {
@@ -1265,6 +1265,13 @@ def run_session(
                             small_cfg=_to_hcfg(small_cfg) if small_cfg else None,
                             mid_cfg=_to_hcfg(mid_cfg),
                             large_cfg=_to_hcfg(large_cfg),
+                            cu_threshold_blocks_128=cu_thr,
+                        )
+                    elif backend == "hybrid":
+                        cand_src = compose_hybrid_mmac_source(
+                            small_cfg=small_cfg,
+                            mid_cfg=mid_cfg,
+                            large_cfg=large_cfg,
                             cu_threshold_blocks_128=cu_thr,
                         )
                     else:
