@@ -1,5 +1,9 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 2026-12-15 三个矩阵形状增量试验完成
+
+[实测与下一步](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#三个矩阵形状的增量试验)。最新开发清单在 shape-search/results/matrix-feedback/frozen/release.json，SHA-256 `d4cda1bd8509cebf297a5dcaf712c97fe44cd52a0c4c8ecc1a4214ca5737d8fb`。6 号卡，M04 采用固定 BK16。三个形状均未超过 1.5×，无后台实验。保留九次请求和两次独立重放，后续协议变更另建试验。全量成绩暂不更新。
+
 ## 2026-12-15 首批恢复与模型核体确认
 
 最新[开发候选](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#历史分支恢复与融合-l04-试验)在服务器 shape-search/results/body-diagnostic/frozen/release.json，摘要 `797f2ec66a3ba0af33282a52bdbde9da7c979560178022d5f01767c61d92cd90`。7 号卡历史固定分支三项已恢复，5 号卡融合 L04 单级暂存改写已合入，后两轮未再提速。无后台任务。旧全量仍为 93/100。后续须用新记录验证非方形分块、普通 L01 和 M04。真实计时镜像见主文档，通过进程级 HLK_SCORING_IMAGE 绑定。不得重用旧三轮的输出目录。
