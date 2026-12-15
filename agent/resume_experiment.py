@@ -40,9 +40,10 @@ def run(out,kind,pci):
         raise ValueError("unknown device")
     with device_slot(work/"job.lock"):
         while True:
-            card,=[r for r in scan(devices) if r["pci_bus_id"]==pci]
-            if not card["samples"] or any(s["gpu_busy_percent"]>10 or
-                     s["vram_used_bytes"]>2*1024**3 for s in card["samples"]):
+            card,=[r for r in scan(devices,samples=12,interval=2) if r["pci_bus_id"]==pci]
+            if not card["samples"] or any(None in (s["gpu_busy_percent"],s["vram_total_bytes"],s["vram_used_bytes"])
+                     or s["gpu_busy_percent"]>10 or
+                     s["vram_total_bytes"]-s["vram_used_bytes"]<8*1024**3 for s in card["samples"]):
                 time.sleep(90)
                 continue
             name=str(time.time_ns())
