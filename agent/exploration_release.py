@@ -40,12 +40,11 @@ def combine(original,branches):
     return merged
 
 
-def assemble(release,runs,out,targets):
-    spec=read(release)
-    chosen={}
-    for key in targets:
-        task,shape=TARGETS[key]
-        entry=spec["tasks"][task]
+def select(release,batches,key,entry):
+    """Earlier confirmed edits keep precedence. Never rank independent trials by latency."""
+    _,shape=TARGETS[key]
+    accepted=[]
+    for runs in batches:
         for arm in ("feedback","blind"):
             folder=runs/key/arm
             plan,history=audit(folder,key,arm)
@@ -59,8 +58,24 @@ def assemble(release,runs,out,targets):
                    shape,plan["device"]["pci_bus_id"])["status"]!="gain":
                 raise ValueError("unconfirmed selection")
             hit,=[h for h in history if h.get("candidate")==cid and h["phase"]=="timed"]
-            chosen.setdefault(task,{})[shape]=(cid,hit["graph"],arm+"-"+hit["origin"],receipt(folder/"result.json"))
-            break
+            accepted.append((cid,hit["graph"],arm+"-"+hit["origin"],receipt(folder/"result.json")))
+    return accepted
+
+
+def assemble(release,runs,out,targets,additional=()):
+    spec=read(release)
+    chosen={}
+    batches=[runs,*additional]
+    if len(set(batches))!=len(batches) or len(set(targets))!=len(targets):
+        raise ValueError("duplicate batch or target")
+    alternatives={}
+    for key in targets:
+        task,shape=TARGETS[key]
+        entry=spec["tasks"][task]
+        accepted=select(release,batches,key,entry)
+        if accepted:
+            chosen.setdefault(task,{})[shape]=accepted[0]
+            alternatives[key]=[v[3] for v in accepted[1:]]
     for task,edits in chosen.items():
         t,entry=frozen(release,task)
         old=entry["final"]
@@ -79,7 +94,8 @@ def assemble(release,runs,out,targets):
         entry.update(final=cid,manifest=t.store.load(cid).manifest_sha256)
         spec["tasks"][task]=entry
     spec["exploration"]=dict(release=receipt(release),targets=list(targets),
-                             code=receipt(Path(__file__)),order=["feedback","blind"])
+                             code=receipt(Path(__file__)),order=["feedback","blind"],
+                             batches=list(map(str,batches)),not_selected=alternatives)
     out.mkdir(parents=True,exist_ok=True)
     freeze(out/"release.json",spec)
     print({k:list(v) for k,v in chosen.items()})
@@ -90,5 +106,7 @@ if __name__=="__main__":
     for key in ("release","runs","out"):
         cli.add_argument(key,type=Path)
     cli.add_argument("--targets",nargs="+",choices=DEVELOPMENT,default=DEVELOPMENT)
+    cli.add_argument("--additional",action="append",type=Path,default=[])
     args=cli.parse_args()
-    assemble(args.release.resolve(),args.runs.resolve(),args.out.resolve(),args.targets)
+    assemble(args.release.resolve(),args.runs.resolve(),args.out.resolve(),args.targets,
+             [p.resolve() for p in args.additional])
