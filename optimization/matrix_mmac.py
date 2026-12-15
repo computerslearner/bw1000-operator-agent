@@ -17,7 +17,7 @@ def tiles(m, n, k):
     return 64, 64, 32
 
 
-def specialize(source, task):
+def specialize(source, task, *, routes=None):
     if task not in ("matmul_v1", "matmul_bias_silu_v1"):
         raise ValueError("matrix tasks only")
     module = ast.parse(source)
@@ -36,6 +36,20 @@ def specialize(source, task):
                 Y[by*bm+i,bx*bn+j] = T.Cast("float16", v/(T.float32(1)+T.exp(-v)))''' if fused else "Y[by*bm+i,bx*bn+j] = c"
     import inspect
     policy = inspect.getsource(tiles).replace("def tiles(", "def _mmac_tiles(")
+    if routes is not None:
+        for dims, tile in routes.items():
+            if (len(dims) != 3 or len(tile) != 3
+                    or any(type(v) is not int or v <= 0 for v in (*dims, *tile))
+                    or any(d % t for d, t in zip(dims, tile))
+                    or tile[:2] not in ((64, 64), (64, 128), (128, 64), (128, 128))
+                    or tile[2] not in (16, 32, 64)):
+                raise ValueError("invalid aligned MMAC route")
+        policy = f"def _mmac_tiles(m,n,k):\n    return {dict(sorted(routes.items()))!r}.get((m,n,k))\n"
+    # FP16 input MMAC can change the last bit before the two fused roundings.
+    promote = fused and routes is not None
+    scalar = "float32" if promote else "float16"
+    intrinsic = ("__builtin_hcu_mmac_16x16x8_f32 __builtin_amdgcn_mmac_f32_16x16x8f32" if promote
+                 else "__builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16")
     return "".join(lines).rstrip()+"\n\n"+policy+f'''
 def build(m, n, k, *, block=256, threads=128):
     tile = _mmac_tiles(m,n,k)
@@ -48,12 +62,12 @@ def build(m, n, k, *, block=256, threads=128):
     def mapped(A:T.Tensor((m,k),"float16"), B:T.Tensor((k,n),"float16"),
                {bias}Y:T.Tensor((m,n),"float16")):
         with T.Kernel(n//bn, m//bm, threads=256) as (bx, by):
-            T.import_source("#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16\\n")
+            T.import_source("#define {intrinsic}\\n")
             acc = T.alloc_fragment((bm,bn),"float32")
             T.clear(acc)
             for ko in T.serial(k//bk):
-                a = T.alloc_fragment((bm,bk),"float16")
-                b = T.alloc_fragment((bk,bn),"float16")
+                a = T.alloc_fragment((bm,bk),"{scalar}")
+                b = T.alloc_fragment((bk,bn),"{scalar}")
                 T.copy(A[by*bm:(by+1)*bm,ko*bk:(ko+1)*bk],a)
                 T.copy(B[ko*bk:(ko+1)*bk,bx*bn:(bx+1)*bn],b)
                 T.gemm(a,b,acc)
