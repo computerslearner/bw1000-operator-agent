@@ -4,6 +4,7 @@
 
 | 材料 | 既有维护位置 | GitHub 范围 |
 |---|---|---|
+| 2026-12-15 同 G0 调度消融 | 本地 `多算子优化平台/engineering_workflow/operator_skills/all_v2/`。schedules.csv SHA-256 为 `d428b1e14b8a35efe64da2495471f426c897a5f4c66619a100dec31ef283bfa3`。schedule-evidence.tar.gz 为 `38e907d9f84292a5493e9bbff47c67c5544cf47a56e76194ba069e8e95a49516`。服务器 shape-search/results/paired-schedules 和 results/schedule-probe 保留设备包引用、模型动作、预检和独立复核。 | [逐形状调度与自主性对照](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#逐形状调度与自主性对照)与代码入库，CSV 和运行记录留在本地。 |
 | 2026-12-15 十算子 BW1000 完整复测 | 本地 `多算子优化平台/engineering_workflow/operator_skills/all_v2/`。full.csv SHA-256 为 `f9b99a1cfd800b509044834dc02864202216cd9b65ec92ec3582d33e5deb0eb8`。full-v2-evidence.tar.gz 为 `df5301fd8a052169fcda157bebcb52ca2ca0e410a9929f57b053cbc020f2222a`。原始运行留在服务器 shape-search/results/all-v2。 | [十题结果及独立 MMAC 对照](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十算子完整开发复测)与复算入口，原始材料不入库。 |
 | 2026-12-15 跨列宽配对 | 本地 `多算子优化平台/engineering_workflow/operator_skills/reduce_sum_v2/shape-search/reduce-crosswidth-device-evidence.tar.gz`，SHA-256 `70a906fd2fa35d6c2133ea42a93d863d3dc146b565f1bb9f972d265d4b6d2fca` | [迁移与留出](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-跨列宽及误差归因)。回退图复核在十算子归档内。 |
 | ReduceSum 跨列宽离线诊断 | 本地 `多算子优化平台/engineering_workflow/operator_skills/reduce_sum_v2/shape-search/reduce-crosswidth-offline-evidence.tar.gz`，SHA-256 `0f80059061f44455e70afb4f6762efc3af6e279c33d894c8d9af27a5a0f91cf2` | [编译观察、回放和误差归因](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#reducesum-跨列宽及误差归因)，无新增实卡性能结论。 |
