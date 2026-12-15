@@ -24,7 +24,8 @@ def profile(t,folder,cid):
             or facts["source_hash"]!=read(bound(baseline))["source_hash"]):
         raise ValueError("profile binding changed")
     obs = {o["name"]:o["value"] for o in facts["observations"]}
-    return receipt(path),dict(shape=t.target,candidate=cid,kernel_median_us=obs.get("kernel_median_us"))
+    return receipt(path),dict(shape=t.target,candidate=cid,pci=t.pci,
+                              kernel_median_us=obs.get("kernel_median_us"))
 
 
 def check(t,folder,base,cid):
@@ -43,7 +44,7 @@ def diagnose(t,arm,history,current,trace):
     if "candidate" in row:
         source=t.store.load(row["candidate"]).files["generated.py"].decode()
         body_replay.check_dispatch(t.anchor_src,source,t.dims,t.target)
-        error=body_replay.counterexample(t.key,row["proposal"]["body"])
+        error=body_replay.counterexample(t.key,row["proposal"]["body"],row.get("tile"),t.dims[t.target])
         if error:
             row.update(error=error,rejected=row.pop("candidate"))
     return row
@@ -59,13 +60,13 @@ def prepare_only(t,arm):
         history.append(row)
 
 
-def search(t,arm):
+def search(t,arm,*,diagnostic=False):
     out,k = t.out,t.target
     if (out/"result.json").exists():
         raise ValueError("trial already finished")
     plan = dict(policy=receipt(out/"plan.json"),runner=receipt(Path(__file__)),
                 probe=receipt(Path(body_replay.__file__)),
-                target=k,max_requested=3,screen_floor=.03,formal_performance_eligible=False)
+                target=k,max_requested=3,screen_floor=.03,diagnostic=diagnostic,formal_performance_eligible=False)
     if (out/"device-plan.json").exists():
         if plan!=read(out/"device-plan.json"):
             raise ValueError("device plan changed")
@@ -74,15 +75,22 @@ def search(t,arm):
     anchor=t.anchor
     start=(t.graphs if anchor==t.g0 else read(bound(t.priors["feedback"]["result"]))["graphs"])
     seen={start[k]}
+    if diagnostic:
+        seen.add(t.delivery_graphs[k])
     history=[]
-    current=anchor
-    graphs=start
+    current=t.delivery if diagnostic else anchor
+    graphs=t.delivery_graphs if diagnostic else start
     trace=None
+    profiles={}
     for idx in range(3):
         work=out/f"turn-{idx+1}"
-        row=diagnose(t,arm,history,current,trace)
+        visible = anchor if diagnostic and current==t.delivery and not t.seed_row else current
+        row=diagnose(t,arm,history,visible,trace)
+        if row["challenger_base"]!=current:
+            raise ValueError("proposed against different incumbent")
         cid=row.get("candidate")
         row["parent"]=current
+        row["base_graph"]=graphs[k]
         if cid:
             try:
                 proof,data,actual=t.measure(work,"test",cid)
@@ -111,13 +119,29 @@ def search(t,arm):
                             vs_parent=comparison["summary"]["shapes"][k]["speedup"],screened=gain)
                     if gain:
                         current,graphs=cid,actual
-                    if idx<2:
-                        row["profile"],trace=profile(t,work,current)
+                    if idx<2 and arm=="feedback":
+                        trace={}
+                        for label,item in (("baseline",row["parent"]),("trial",cid)):
+                            if item not in profiles and len(profiles)<2:
+                                dest=work/label
+                                dest.mkdir(exist_ok=True)
+                                profiles[item]=profile(t,dest,item)
+                            if item in profiles:
+                                proof,obs=profiles[item]
+                                row[label+"_profile"]=proof
+                                trace[label]=dict(obs,graph=actual[k] if item==cid else row["base_graph"])
+                            else:
+                                trace[label]=dict(candidate=item,kernel_median_us=None)
+                        row["trace"]=trace
         row.update(incumbent=current,expected=graphs)
         history.append(row)
         save(work/"turn.json",row)
         print(t.key,arm,idx+1,row.get("error",row.get("observed")),flush=True)
 
+    if diagnostic:
+        save(out/"diagnostic.json",dict(plan=receipt(out/"device-plan.json"),history=history,
+             delivery=t.delivery,screened=current,formal_performance_eligible=False))
+        return
     # Search screening is provisional. Test the selected module against the
     # original anchor independently and keep existing delivery on a failed gate.
     comparisons={}

@@ -73,7 +73,10 @@ class ChatCompletionsBackend:
                 else:
                     body["structured_outputs"]={"regex":"import torch"+chr(10)+r"[\s\S]*"}
         if schema is not None:
-            body["response_format"]={"type":"json_schema","json_schema":{"name":"source_decision","schema":schema}}
+            if config.get("compact_vllm_json"):
+                body["structured_outputs"]={"json":schema,"disable_any_whitespace":True}
+            else:
+                body["response_format"]={"type":"json_schema","json_schema":{"name":"source_decision","schema":schema}}
         return body
 
     def dispatch(self, config, body, timeout):

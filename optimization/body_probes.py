@@ -3,7 +3,7 @@ import ast
 from optimization.body_edit import validate
 
 
-def preflight(key, body):
+def preflight(key, body, tile=None, dims=None):
     matrix = key != "layer"
     tree = ast.parse(validate(body, matrix))
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
@@ -11,10 +11,27 @@ def preflight(key, body):
         if key in ("tail","fused-tail"):
             loops = [n for n in ast.walk(tree) if isinstance(n,ast.For)
                      and any(isinstance(c,ast.Call) and c.func.attr=="gemm" for c in ast.walk(n))]
-            if loops and all(ast.unparse(n.iter.args[0]) == "steps - 1"
-                             for n in loops if n.iter.args) and all(n.iter.args for n in loops):
-                raise ValueError("K coverage: steps=k//bk=16 already excludes the peeled item. "
-                                 "steps-1 skips [480,512); use T.serial(steps) for all tiles.")
+            bk = tile[2] if tile else 32
+            main = (dims[2] if dims else 513) - 1
+            if loops and all(n.iter.args and ast.unparse(n.iter.args[0]) == "steps - 1"
+                             for n in loops) and not any(
+                    c.func.attr == "gemm" and not any(c in ast.walk(loop) for loop in loops)
+                    for c in calls):
+                raise ValueError(f"K coverage: steps=k//bk={main//bk} excludes the peeled item. "
+                                 f"steps-1 skips [{main-bk},{main}); use all tiles.")
+        if tile:
+            bm, bn, bk = tile
+            # Bound the ordinary disjoint A/B shared arrays. Unknown layouts
+            # still need the actual compiled resource and device checks.
+            shapes = {"(bm, bk)": bm*bk, "(bk, bn)": bk*bn, "(bm, bn)": bm*bn}
+            stages = max([1]+[kw.value.value for c in calls if c.func.attr=="Pipelined"
+                              for kw in c.keywords if kw.arg=="num_stages"
+                              and isinstance(kw.value, ast.Constant) and type(kw.value.value) is int])
+            shared = sum(shapes.get(ast.unparse(c.args[0]), 0) *
+                         (2 if ast.unparse(c.args[1])=="'float16'" else 4)
+                         for c in calls if c.func.attr=="alloc_shared" and len(c.args)==2)
+            if shared*stages > 65536:
+                raise ValueError("estimated LDS exceeds 64 KiB; reduce BK or stages")
         want = "float16" if key == "tail" else "float32"
         layouts = {}
         for n in ast.walk(tree):

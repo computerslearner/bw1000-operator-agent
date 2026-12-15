@@ -1,5 +1,5 @@
 """Model-authored TileLang body experiments on a frozen function and interface."""
-import ast
+import hashlib
 from pathlib import Path
 
 from agent.advisor import Advisor
@@ -8,7 +8,7 @@ from agent.inherited_search import open_trial
 from agent.source_scoring import bound, receipt
 from agent.source_workflow import proposal_patch
 from agent.v2_suite import CONFIG, service
-from optimization.body_edit import rewrite, route, split_region
+from optimization.body_edit import launch, rewrite, route, signature, split_region
 from runner.contract import ROOT
 from runner.process import save
 
@@ -65,22 +65,57 @@ def policy_plan(t):
                 formal_performance_eligible=False)
 
 
+def parent_view(t, arm, prior, current):
+    """Verify the visible body against the immutable-anchor replay before dispatch."""
+    parent = current if arm == "feedback" else (t.delivery if getattr(t,"seed_row",None) else t.anchor)
+    base = launch(t.part) if t.key != "layer" else [1]
+    body, tile, threads = t.part["body"], base[:-1] or None, base[-1]
+    if parent != t.anchor:
+        row = next((s for s in reversed(prior) if s.get("candidate")==parent), None)
+        if row is None and parent==getattr(t,"delivery",None):
+            row = getattr(t,"seed_row",None)
+        if not row:
+            raise ValueError("unknown parent")
+        body, threads = row["proposal"]["body"], row["proposal"]["threads"]
+        tile = row.get("tile",tile)
+        if hasattr(t,"store"):
+            if row.get("signature") and row["signature"]!=signature(body,threads,tile):
+                raise ValueError("parent fragment digest mismatch")
+            replay = rewrite(t.anchor_src,t.dims[t.target],t.part["sha256"],body,threads,tile)
+            if replay.rstrip() != t.store.load(row["candidate"]).files["generated.py"].decode().rstrip():
+                raise ValueError("parent replay mismatch")
+    return dict(parent=parent, editable=body, current_threads=threads, current_tile=tile,
+                fragment_sha256=hashlib.sha256(body.encode()).hexdigest())
+
+
 def prompt(t, arm, prior, current, profile):
     k = t.target
     p = t.part
     layer = t.key == "layer"
-    threads = [64,128,256,512] if layer else [ast.literal_eval(ast.parse(p["call"],mode="eval").body.args[-1])]
-    fields = dict(hypothesis=dict(type="string"),threads=dict(type="integer",enum=threads),
-                  body=dict(type="string"))
+    threads = [64,128,256,512] if layer else [128,256]
+    fields = dict(hypothesis=dict(type="string"),threads=dict(type="integer",enum=threads))
+    if not layer:
+        fields["tile"] = dict(type="string",enum=[f"{m}x{n}x{b}" for m,n in
+            [(32,64),(64,32),(64,64),(64,128),(128,64),(128,128)] for b in [16,32,64]])
+    fields["body"] = dict(type="string")
     schema = dict(type="object",properties=fields,required=list(fields),additionalProperties=False)
     source = p["prefix"] + " "*p["indent"] + "# editable\n" + p["suffix"]
     data = dict(task=t.task, target=k, dimensions=t.dims[k], hardware=t.facts["hardware"],
                 mechanism=LAYER if layer else TAIL if k=="M04" else LONG,
-                anchor=t.anchor, call=p["call"], frozen=source, editable=p["body"],
+                anchor=t.anchor, anchor_call=p["call"], frozen=source,
+                **parent_view(t,arm,prior,current),
                 attempt=1+len(prior), prior=[])
     if not layer:
+        data["tile_rule"]="通过tile与threads调整启动。BMxBNxBK，32边只用128线程，LDS最多64KiB。使用变量bm,bn,bk,steps。"
+        if k=="M04":
+            data["coverage"]="steps=512//bk，必须覆盖 [0,512)。末行列先加 lane 再截断，不能平移整块。"
+        elif t.key=="tall":
+            data["focus"]=("本轮只检验单级FP16暂存加显式FP32转换，固定128x128x16与256线程。"
+                           "使用T.serial(steps)，不得同时引入流水或改变分块。" if not prior else
+                           "若单级暂存无益，试128x64或64x128隔离并行度影响，避免同时改变多个因素。")
         data["dtype"] = "float32" if t.task.startswith("matmul_bias") else "float16"
-        data["dtype_rule"] = "两个 T.gemm 乘数的类型均为 dtype，不可改为另一个精度。"
+        data["dtype_rule"] = ("只允许 T.gemm(a,b,acc) 三个位置参数，禁止 dtype、transpose 等关键字。"
+                              "两个输入均为 "+data["dtype"]+"。暂存类型不符时用T.Parallel逐元素显式转换到同类型fragment。")
         data["g0"] = route(t.parent.files["generated.py"].decode(), t.dims[k])["code"]
     for step in prior:
         entry = dict(proposal=step.get("proposal"),error=step.get("error"))
@@ -88,22 +123,24 @@ def prompt(t, arm, prior, current, profile):
             entry["observation"] = step.get("observed")
             entry["candidate"] = step.get("candidate")
         data["prior"].append(entry)
-    if arm == "feedback" and prior:
+    if arm == "feedback":
         data["winner"] = current
         data["profile"] = profile
-        for step in prior:
-            if current == step.get("candidate"):
-                data["editable"] = step["proposal"]["body"]
-                data["current_threads"] = step["proposal"]["threads"]
+        if hasattr(t,"delivery"):
+            data["compare_to"]=t.delivery if not prior else prior[-1]["incumbent"]
+            data["initial_vs_torch"]=t.initial_speedup
     return data, schema
 
 
 def propose(t, arm, folder, prior, current, profile=None):
     payload,schema = prompt(t,arm,prior,current,profile)
     folder.mkdir(parents=True,exist_ok=True)
-    advisor=Advisor(dict(read(CONFIG)["model"],max_tokens=2600,thinking_token_budget=640),
+    advisor=Advisor(dict(read(CONFIG)["model"],max_tokens=2600,thinking_token_budget=640,compact_vllm_json=True),
                     system=SYSTEM,response_schema=schema)
-    row=dict(turn=len(prior)+1)
+    row=dict(turn=len(prior)+1,anchor=t.anchor,model_parent=payload["parent"],
+             parent_fragment=payload["fragment_sha256"],
+             challenger_base=prior[-1]["incumbent"] if prior and "incumbent" in prior[-1]
+                 else getattr(t,"delivery",current))
     try:
         req=folder/"request.json"
         if req.exists():
@@ -118,14 +155,31 @@ def propose(t, arm, folder, prior, current, profile=None):
     except ValueError:
         if read(folder/"request-state.json")["status"]!="invalid_response":
             raise
-        return dict(**row,error="invalid or truncated JSON; use shorter source")
+        return dict(**row,error="invalid or truncated JSON; use shorter source",
+                    request=receipt(req),response=receipt(folder/"response.json"))
     row.update(proposal=proposal,request=receipt(req),response=receipt(folder/"response.json"))
     try:
         if (not isinstance(proposal,dict) or set(proposal)!=set(schema["required"])
                 or not isinstance(proposal["hypothesis"],str) or not proposal["hypothesis"].strip()
                 or proposal["threads"] not in schema["properties"]["threads"]["enum"]):
             raise ValueError("invalid body proposal")
-        code=rewrite(t.anchor_src,t.dims[t.target],t.part["sha256"],proposal["body"],proposal["threads"])
+        if len(proposal["hypothesis"].strip())<6:
+            raise ValueError("state a specific testable effect")
+        tile = None
+        if t.key!="layer":
+            if proposal["tile"] not in schema["properties"]["tile"]["enum"]:
+                raise ValueError("invalid tile")
+            tile = [int(x) for x in proposal["tile"].split("x")]
+        row["tile"]=tile
+        row["signature"]=signature(proposal["body"],proposal["threads"],tile)
+        if row["signature"] in {s.get("signature") for s in prior}:
+            raise ValueError("repeated candidate after local name and launch normalization")
+        if tile:
+            base=launch(t.part)
+            if row["signature"]==signature(t.part["body"],base[-1],base[:3]):
+                raise ValueError("repeated anchor: change the algorithm or launch")
+        code=rewrite(t.anchor_src,t.dims[t.target],t.part["sha256"],proposal["body"],proposal["threads"],tile)
+        row["applied_sha256"]=hashlib.sha256(code.encode()).hexdigest()
         reason=proposal["hypothesis"]
         spec=dict(action="patch",hypothesis=reason,reason=reason,expected_observation=reason,
                   falsification="independent comparison fails",evidence_ids=[t.anchor],

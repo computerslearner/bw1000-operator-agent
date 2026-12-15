@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 import os
-from optimization.body_edit import route, split_region, rewrite, validate
+from optimization.body_edit import route, split_region, rewrite, validate, signature, launch
 from optimization.body_probes import preflight
 from optimization.inherited_program import matrix_source
 from analysis.body_replay import counterexample, layer_probe, matrix_probe
@@ -21,6 +21,75 @@ DIMS = (257,1025,513)
 
 
 class BodyTests(unittest.TestCase):
+    def test_signature(self):
+        self.assertEqual(signature(BODY,128), signature(BODY.replace("j","index"),128))
+        self.assertNotEqual(signature(BODY,128), signature(BODY,256))
+        self.assertNotEqual(signature(BODY,128), signature(BODY.replace("= X","= -X"),128))
+        for fragment, detail in [("...", "placeholder"),("  ","empty"),(BODY+" + q","undefined")]:
+            with self.assertRaisesRegex(ValueError,detail):
+                signature(fragment,128)
+
+    def test_compact_schema_is_opt_in(self):
+        from agent.model_backends import ChatCompletionsBackend
+        cfg=dict(name="mock",max_tokens=2600,temperature=0)
+        request=ChatCompletionsBackend().request
+        schema={"type":"object"}
+        standard=request(cfg,"",{},schema)
+        self.assertIn("response_format",standard)
+        self.assertNotIn("structured_outputs",standard)
+        compact=request(dict(cfg,compact_vllm_json=True),"",{},schema)
+        self.assertNotIn("response_format",compact)
+        self.assertEqual(compact["structured_outputs"],{"json":schema,"disable_any_whitespace":True})
+
+    def test_explicit_matrix_dtype(self):
+        with self.assertRaisesRegex(ValueError,"three positional"):
+            validate('T.gemm(A,B,acc,dtype="float32")',True)
+
+    def test_joint_launch(self):
+        src = matrix_source(LAYER,"matmul_v1",{DIMS:"mm32x64x32_128_peel"})
+        part = split_region(src,DIMS)
+        def edit(tile,threads):
+            return rewrite(src,DIMS,part["sha256"],part["body"],threads,tile)
+        self.assertEqual(launch(route(edit([64,64,16],256),DIMS)),[64,64,16,256])
+        for tile,threads in [([32,64,16],256),([64,64,24],128),([64,64,16],512)]:
+            with self.assertRaises(ValueError):
+                edit(tile,threads)
+        with self.assertRaisesRegex(ValueError,"496,512"):
+            preflight("tail",part["body"].replace("serial(steps)","serial(steps-1)"),[64,64,16],DIMS)
+
+    @unittest.skipUnless(os.name=="posix","Linux source runner")
+    def test_lineage(self):
+        from agent.body_policy import parent_view
+        part = split_region(LAYER,(2048,8192))
+        store = {}
+        t=SimpleNamespace(anchor="g0",anchor_src=LAYER,part=part,key="layer",target="L04",
+            dims={"L04":[2048,8192]},store=SimpleNamespace(load=store.__getitem__))
+        rows=[]
+        for i,body in enumerate((BODY, BODY.replace("X[row,j]", "X[row,j]+1"), BODY+"+2")):
+            cid=str(i)
+            src=rewrite(LAYER,t.dims["L04"],part["sha256"],body,128)
+            store[cid]=SimpleNamespace(files={"generated.py":src.encode()})
+            rows.append(dict(candidate=cid,proposal=dict(body=body,threads=128)))
+            self.assertEqual(parent_view(t,"feedback",rows,cid)["editable"],body)
+            self.assertEqual(parent_view(t,"blind",rows,cid)["parent"],"g0")
+        store["2"]=store["1"]
+        with self.assertRaisesRegex(ValueError,"replay"):
+            parent_view(t,"feedback",rows,"2")
+
+    @unittest.skipUnless(os.name=="posix","Linux source runner")
+    def test_recovery_dispatch(self):
+        from agent.body_recovery import graft
+        src=matrix_source(LAYER,"matmul_v1",{DIMS:"mm32x64x32_128_peel"})
+        part=split_region(src,DIMS)
+        release=rewrite(src,DIMS,part["sha256"],part["body"],128)
+        other=(512,512,512)
+        donor=matrix_source(LAYER,"matmul_v1",{other:"mm64x64x32_256_pipe"})
+        merged=graft(release,{other:donor})
+        self.assertEqual(launch(route(merged,other)),[64,64,32,256])
+        self.assertEqual(route(merged,DIMS)["code"],route(release,DIMS)["code"])
+        self.assertEqual(graft(release,{}),release)
+        with self.assertRaises(ValueError):
+            graft(merged,{other:donor})
     def test_dispatch(self):
         code=matrix_source(LAYER,"matmul_v1",{DIMS:"mm32x64x32_128_peel"})
         self.assertEqual(route(code,DIMS)["function"],"_make_peel_1")
@@ -92,6 +161,9 @@ for i in T.Parallel(N):
         b[u,v]=B[r,c]
     T.gemm(a,b,acc)"""
         self.assertIn("225",counterexample("fused-tail",body))
+        renamed=body.replace("row0","ax").replace("col0","bx2").replace("r =","rr =").replace("[r,","[rr,")
+        self.assertIn("193",counterexample("fused-tail",renamed,[64,64,32],DIMS))
+        self.assertIsNone(counterexample("fused-tail",body.replace("m - bm","m - 1").replace("n - bn","n - 1")))
 
     @unittest.skipUnless(os.name=="posix", "server model client uses fcntl")
     def test_blind(self):

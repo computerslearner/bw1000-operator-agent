@@ -60,6 +60,10 @@ def validate(body, matrix):
         raise ValueError("expected a short ASCII TileLang body")
     tree = ast.parse(textwrap.dedent(body).strip())
     nodes = list(ast.walk(tree))
+    if not tree.body:
+        raise ValueError("empty body: supply all editable statements")
+    if any(isinstance(n, ast.Constant) and n.value is Ellipsis for n in nodes):
+        raise ValueError("placeholder: replace ... with complete TileLang source")
     if len(nodes) > 1050:
         raise ValueError("body too complex")
     args = set(("m n k bm bn bk nt bx by steps A B acc" if matrix
@@ -119,6 +123,8 @@ def validate(body, matrix):
         if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store):
             check_dst(node)
         if isinstance(node, ast.Call):
+            if node.func.attr == "gemm" and node.keywords:
+                raise ValueError("T.gemm(a,b,acc) takes three positional operands only; cast inputs explicitly")
             pos = {"clear":0, "fill":0, "copy":1, "reduce_sum":1, "reduce_max":1,
                    "gemm":2}.get(node.func.attr)
             if pos is not None:
@@ -158,7 +164,26 @@ def split_region(src, dims):
     return info
 
 
-def rewrite(source, dims, digest, program, threads):
+def signature(body, threads, tile=None):
+    """Canonical local bindings only. Never reorder floating point operations."""
+    tree = ast.parse(validate(body, tile is not None))
+    names = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            names.setdefault(node.id, "_local" + str(len(names)))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            node.id = names.get(node.id, node.id)
+    key = repr((threads, tuple(tile or ()), ast.dump(tree)))
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def launch(part):
+    call = ast.parse(part["call"], mode="eval").body
+    return [ast.literal_eval(a) for a in call.args[-4:]]
+
+
+def rewrite(source, dims, digest, program, threads, tile=None):
     """Rebuild a single specialization, retaining the immutable dispatch for all other shapes."""
     part = split_region(source, dims)
     if digest != part["sha256"]:
@@ -169,7 +194,17 @@ def rewrite(source, dims, digest, program, threads):
         raise ValueError("invalid wave count")
     if matrix:
         call = ast.parse(part["call"], mode="eval").body
-        if threads != ast.literal_eval(call.args[-1]):
+        if tile is not None:
+            from optimization.inherited_program import Mapping
+            if len(tile) != 3 or any(type(x) is not int for x in tile):
+                raise ValueError("expected integer BM, BN, BK")
+            peel = "k//bk" in part["prefix"] and "k-1" in part["suffix"]
+            cfg = Mapping(*tile, threads, "peel" if peel else "direct")
+            if not cfg.allowed(dims, "Bias" in part["prefix"]) or (
+                    not peel and any(d % b for d, b in zip(dims, tile))):
+                raise ValueError("illegal tile, wave count or unprotected remainder")
+            call.args[-4:] = [ast.Constant(x) for x in (*tile, threads)]
+        elif threads != ast.literal_eval(call.args[-1]):
             raise ValueError("keep matrix launch fixed")
         call.func.id = "_body_variant"
         result = ast.unparse(call).replace("m, n, k,", "*dims,")

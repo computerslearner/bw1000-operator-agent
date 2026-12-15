@@ -30,7 +30,7 @@ def attempt(t,arm,prior,current,profile):
     row = propose(t,arm,work,prior,current,profile)
     if row.get("candidate"):
         try:
-            preflight(t.key,row["proposal"]["body"])
+            preflight(t.key,row["proposal"]["body"],row.get("tile"),t.dims[t.target])
         except ValueError as exc:
             row["error"] = str(exc)
             row["rejected"] = row.pop("candidate")
