@@ -1,0 +1,385 @@
+{
+  "shape_id": "L1_sq",
+  "m": 2048,
+  "k": 2048,
+  "n": 2048,
+  "results": [
+    {
+      "label": "128x128x32_th256_panel8",
+      "cfg": {
+        "label": "128x128x32_th256_panel8",
+        "tile_m": 128,
+        "tile_n": 128,
+        "tile_k": 32,
+        "threads": 256,
+        "num_stages": 1,
+        "panel_size": 8,
+        "swizzle": true
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "dims": [
+          2048,
+          2048,
+          2048
+        ],
+        "config": {
+          "tile_m": 128,
+          "tile_n": 128,
+          "tile_k": 32,
+          "threads": 256,
+          "num_stages": 1
+        },
+        "lds_bytes": 16384,
+        "max_blocks_by_lds": 4,
+        "max_blocks_by_threads": 10,
+        "max_blocks_per_cu": 4,
+        "grid": [
+          16,
+          16,
+          1
+        ],
+        "grid_blocks": 256,
+        "estimated_waves": 0.8,
+        "a_rereads": 16,
+        "b_rereads": 16,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 0.000977,
+      "mmac_call_count": 5,
+      "parent_median_us": 186.285,
+      "cand_median_us": 182.204,
+      "speedup_vs_parent": 1.0224
+    },
+    {
+      "label": "PARENT_128x128x32_th256_swz",
+      "cfg": {
+        "label": "PARENT_128x128x32_th256_swz",
+        "tile_m": 128,
+        "tile_n": 128,
+        "tile_k": 32,
+        "threads": 256,
+        "num_stages": 1,
+        "swizzle": true
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "dims": [
+          2048,
+          2048,
+          2048
+        ],
+        "config": {
+          "tile_m": 128,
+          "tile_n": 128,
+          "tile_k": 32,
+          "threads": 256,
+          "num_stages": 1
+        },
+        "lds_bytes": 16384,
+        "max_blocks_by_lds": 4,
+        "max_blocks_by_threads": 10,
+        "max_blocks_per_cu": 4,
+        "grid": [
+          16,
+          16,
+          1
+        ],
+        "grid_blocks": 256,
+        "estimated_waves": 0.8,
+        "a_rereads": 16,
+        "b_rereads": 16,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 0.000977,
+      "mmac_call_count": 5,
+      "parent_median_us": 186.55,
+      "cand_median_us": 187.202,
+      "speedup_vs_parent": 0.9965
+    },
+    {
+      "label": "128x128x32_th512_swz",
+      "cfg": {
+        "label": "128x128x32_th512_swz",
+        "tile_m": 128,
+        "tile_n": 128,
+        "tile_k": 32,
+        "threads": 512,
+        "num_stages": 1,
+        "swizzle": true
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "dims": [
+          2048,
+          2048,
+          2048
+        ],
+        "config": {
+          "tile_m": 128,
+          "tile_n": 128,
+          "tile_k": 32,
+          "threads": 512,
+          "num_stages": 1
+        },
+        "lds_bytes": 16384,
+        "max_blocks_by_lds": 4,
+        "max_blocks_by_threads": 5,
+        "max_blocks_per_cu": 4,
+        "grid": [
+          16,
+          16,
+          1
+        ],
+        "grid_blocks": 256,
+        "estimated_waves": 0.8,
+        "a_rereads": 16,
+        "b_rereads": 16,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 0.000977,
+      "mmac_call_count": 5,
+      "parent_median_us": 186.685,
+      "cand_median_us": 222.143,
+      "speedup_vs_parent": 0.8404
+    },
+    {
+      "label": "128x256x32_th512_swz",
+      "cfg": {
+        "label": "128x256x32_th512_swz",
+        "tile_m": 128,
+        "tile_n": 256,
+        "tile_k": 32,
+        "threads": 512,
+        "num_stages": 1,
+        "swizzle": true
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "dims": [
+          2048,
+          2048,
+          2048
+        ],
+        "config": {
+          "tile_m": 128,
+          "tile_n": 256,
+          "tile_k": 32,
+          "threads": 512,
+          "num_stages": 1
+        },
+        "lds_bytes": 24576,
+        "max_blocks_by_lds": 2,
+        "max_blocks_by_threads": 5,
+        "max_blocks_per_cu": 2,
+        "grid": [
+          8,
+          16,
+          1
+        ],
+        "grid_blocks": 128,
+        "estimated_waves": 0.8,
+        "a_rereads": 8,
+        "b_rereads": 16,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 0.000977,
+      "mmac_call_count": 5,
+      "parent_median_us": 187.099,
+      "cand_median_us": 251.075,
+      "speedup_vs_parent": 0.7452
+    },
+    {
+      "label": "128x64x32_th256_swz",
+      "cfg": {
+        "label": "128x64x32_th256_swz",
+        "tile_m": 128,
+        "tile_n": 64,
+        "tile_k": 32,
+        "threads": 256,
+        "num_stages": 1,
+        "swizzle": true
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "dims": [
+          2048,
+          2048,
+          2048
+        ],
+        "config": {
+          "tile_m": 128,
+          "tile_n": 64,
+          "tile_k": 32,
+          "threads": 256,
+          "num_stages": 1
+        },
+        "lds_bytes": 12288,
+        "max_blocks_by_lds": 5,
+        "max_blocks_by_threads": 10,
+        "max_blocks_per_cu": 5,
+        "grid": [
+          32,
+          16,
+          1
+        ],
+        "grid_blocks": 512,
+        "estimated_waves": 1.28,
+        "a_rereads": 32,
+        "b_rereads": 16,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 0.000977,
+      "mmac_call_count": 5,
+      "parent_median_us": 186.675,
+      "cand_median_us": 291.505,
+      "speedup_vs_parent": 0.6404
+    },
+    {
+      "label": "64x64x32_th128_swz",
+      "cfg": {
+        "label": "64x64x32_th128_swz",
+        "tile_m": 64,
+        "tile_n": 64,
+        "tile_k": 32,
+        "threads": 128,
+        "num_stages": 1,
+        "swizzle": true
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "dims": [
+          2048,
+          2048,
+          2048
+        ],
+        "config": {
+          "tile_m": 64,
+          "tile_n": 64,
+          "tile_k": 32,
+          "threads": 128,
+          "num_stages": 1
+        },
+        "lds_bytes": 8192,
+        "max_blocks_by_lds": 8,
+        "max_blocks_by_threads": 20,
+        "max_blocks_per_cu": 8,
+        "grid": [
+          32,
+          32,
+          1
+        ],
+        "grid_blocks": 1024,
+        "estimated_waves": 1.6,
+        "a_rereads": 32,
+        "b_rereads": 32,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 0.000977,
+      "mmac_call_count": 5,
+      "parent_median_us": 186.911,
+      "cand_median_us": 302.118,
+      "speedup_vs_parent": 0.6187
+    },
+    {
+      "label": "128x128x16_th256_pipe2_swz",
+      "cfg": {
+        "label": "128x128x16_th256_pipe2_swz",
+        "tile_m": 128,
+        "tile_n": 128,
+        "tile_k": 16,
+        "threads": 256,
+        "num_stages": 2,
+        "swizzle": true
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "dims": [
+          2048,
+          2048,
+          2048
+        ],
+        "config": {
+          "tile_m": 128,
+          "tile_n": 128,
+          "tile_k": 16,
+          "threads": 256,
+          "num_stages": 2
+        },
+        "lds_bytes": 16384,
+        "max_blocks_by_lds": 4,
+        "max_blocks_by_threads": 10,
+        "max_blocks_per_cu": 4,
+        "grid": [
+          16,
+          16,
+          1
+        ],
+        "grid_blocks": 256,
+        "estimated_waves": 0.8,
+        "a_rereads": 16,
+        "b_rereads": 16,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 0.000977,
+      "mmac_call_count": 6,
+      "parent_median_us": 186.797,
+      "cand_median_us": 408.32,
+      "speedup_vs_parent": 0.4575
+    },
+    {
+      "label": "128x128x16_th256_swz",
+      "cfg": {
+        "label": "128x128x16_th256_swz",
+        "tile_m": 128,
+        "tile_n": 128,
+        "tile_k": 16,
+        "threads": 256,
+        "num_stages": 1,
+        "swizzle": true
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "dims": [
+          2048,
+          2048,
+          2048
+        ],
+        "config": {
+          "tile_m": 128,
+          "tile_n": 128,
+          "tile_k": 16,
+          "threads": 256,
+          "num_stages": 1
+        },
+        "lds_bytes": 8192,
+        "max_blocks_by_lds": 8,
+        "max_blocks_by_threads": 10,
+        "max_blocks_per_cu": 8,
+        "grid": [
+          16,
+          16,
+          1
+        ],
+        "grid_blocks": 256,
+        "estimated_waves": 0.4,
+        "a_rereads": 16,
+        "b_rereads": 16,
+        "warnings": []
+      },
+      "status": "ok",
+      "max_abs_err": 0.000977,
+      "mmac_call_count": 5,
+      "parent_median_us": 186.853,
+      "cand_median_us": 458.909,
+      "speedup_vs_parent": 0.4072
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "expected_metric_change": "Expect L1_sq ~1.05x (C1-confirmed 179.5 vs 190.4us) and L4_large_rect ~1.02x (C1: 319.6 vs 325.2us), S1_sq ~1.39x, M1_sq/M2_wide ~1.00-1.05x, M3_tall/L2_wide/L3_tall neutral (C1 ties within gate), S2_narrow restored to parent-equivalent plain 64x64 kernel (sweep 1.007-1.049x family), M4_oddK and K270/530/1040 restored to the exact parent guarded kernel. Zero regressions beyond A/A gate g=0.03 across all 10 shapes.",
+  "falsification": "If 3-window paired still shows S2_narrow or M4_oddK regressing >3%, path-level tiling cannot fix these shapes and the mid upgrade must be restricted to the exact measured winners only. If L1_sq's gain does not reproduce C1's 1.05x, panel rasterization is not the causal mechanism and the large-domain change is reverted. If M1_sq/M2_wide/M3_tall show wall ties despite kernel-level sweep gains (as M1 did in C1: 1.0035-1.0098x), kernel-vs-full-call decoupling is confirmed at mid shapes and only the large-domain raster gain is creditable.",
+  "bottleneck_hypothesis": "Two measured bottlenecks, now path-gated: (1) mid-domain CU underfill + redundant global re-reads (parent 64x64 at 1024^3: 256 blocks, a_rereads=b_rereads=16; 128x64 th256: 128 blocks, B re-reads halved to 8, 12KiB LDS, 5 blocks/CU) - applied only where the 128-row tile is fully used and dims are divisible; (2) large-domain L1 stall 14.52% / L2 hit 90.74% with VGPR=136 residency cap (pmc_mmac128_2048) - attacked via panel_size=8 CTA rasterization (C1: 1.0525-1.0615x 3-window on L1_sq) without touching LDS/VGPR. Guarded K-tail path stays on the parent tile because C1 measured guarded-path wide tiles at 0.65x.",
+  "parent_evidence_ids": [
+    "monday_parent_baselines",
+    "monday_hardware_snapshot",
+    "parent_source_mmac",
+    "pmc_mmac128_2048"
+  ],
+  "reversal_explanation": "C1's 3-window audit localized both regressions to the guarded path running wide tiles: S2_narrow 0.7597-0.7651x (M=64 not divisible by 128 -> fell into guarded 128x64 kernel, matching micro-sweep 42.46us vs 31.92us) and M4_oddK 0.6457-0.648x (K=1040 not divisible by 32 -> guarded 128x64 kernel, 51.0us vs parent 33.0us). C1's gains reproduced the sweeps: L1_sq 1.0525-1.0615x (179.47 vs 190.44us) from 128x128x32 th256 swz + panel raster 8, S1_sq ~1.39x, L4_large_rect ~1.02x. C2 keeps exactly the measured-gain configurations (large-domain raster tile; mid-domain 128x64 only when fully divisible and row-efficient per sweeps S1_M1_sq/S3_S1_sq/S5_M2_wide/S6_M3_tall) and restores parent-equivalent kernels wherever C1 measured regression: non-128-divisible M falls back to the 64x64 tile chain, and every guarded (non-divisible) shape uses the parent 64x64x32 th128 guarded kernel.",
+  "mechanism_family": "mmac_shape_dispatch"
+}

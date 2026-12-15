@@ -1,0 +1,195 @@
+{
+  "model": "Qwen3.8-Flash-Next",
+  "pci_bus_id": "0000:86:00.0",
+  "skill_bundle_sha256": "b46559860e09f34c5a01a8c91efbe96d3794279c177908e8d2396e4d8014e99e",
+  "model_calls": [
+    {
+      "step": 1,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 3444,
+      "completion_tokens": 32,
+      "total_tokens": 3476,
+      "elapsed_sec": 3.014,
+      "response_id": "chatcmpl-928a5e123d94ff9a"
+    },
+    {
+      "step": 2,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 18471,
+      "completion_tokens": 3190,
+      "total_tokens": 21661,
+      "elapsed_sec": 140.558,
+      "response_id": "chatcmpl-ac27d47d390e60a6"
+    },
+    {
+      "step": 3,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 27131,
+      "completion_tokens": 2209,
+      "total_tokens": 29340,
+      "elapsed_sec": 117.118,
+      "response_id": "chatcmpl-93e4a4b470203e58"
+    },
+    {
+      "step": 4,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 34884,
+      "completion_tokens": 1925,
+      "total_tokens": 36809,
+      "elapsed_sec": 89.51,
+      "response_id": "chatcmpl-803dc846926a9754"
+    },
+    {
+      "step": 5,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 42593,
+      "completion_tokens": 3822,
+      "total_tokens": 46415,
+      "elapsed_sec": 171.798,
+      "response_id": "chatcmpl-8f8306cf8e314579"
+    },
+    {
+      "step": 6,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 47400,
+      "completion_tokens": 106,
+      "total_tokens": 47506,
+      "elapsed_sec": 7.858,
+      "response_id": "chatcmpl-8cb085861f09561b"
+    },
+    {
+      "step": 7,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 48775,
+      "completion_tokens": 3397,
+      "total_tokens": 52172,
+      "elapsed_sec": 153.578,
+      "response_id": "chatcmpl-9a3579d2d59ea721"
+    },
+    {
+      "step": 8,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 52231,
+      "completion_tokens": 5143,
+      "total_tokens": 57374,
+      "elapsed_sec": 273.9,
+      "response_id": "chatcmpl-801335c1e53808f7"
+    },
+    {
+      "step": 9,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 58351,
+      "completion_tokens": 111,
+      "total_tokens": 58462,
+      "elapsed_sec": 9.816,
+      "response_id": "chatcmpl-9130f1bb64975e0f"
+    },
+    {
+      "step": 10,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 59722,
+      "completion_tokens": 793,
+      "total_tokens": 60515,
+      "elapsed_sec": 37.843,
+      "response_id": "chatcmpl-8dc469c1b4299cc7"
+    },
+    {
+      "step": 11,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 61362,
+      "completion_tokens": 1322,
+      "total_tokens": 62684,
+      "elapsed_sec": 47.915,
+      "response_id": "chatcmpl-ac4787ab8f15cd75"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "inspect_hardware_and_parent",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "estimate_mmac_config",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 20.811
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 20.283
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 15.936
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 15.451
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 15.654
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 15.486
+    },
+    {
+      "tool": "micro_sweep_mmac",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "compose_and_verify_dispatch",
+      "elapsed_sec": 23.091
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 46.84
+    },
+    {
+      "tool": "submit_mmac_candidate",
+      "elapsed_sec": 0.006
+    },
+    {
+      "tool": "submit_mmac_candidate",
+      "elapsed_sec": 21.507
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 30.455
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 5.687
+    },
+    {
+      "tool": "finalize_decision",
+      "elapsed_sec": 0.0
+    }
+  ],
+  "anomalies": []
+}
