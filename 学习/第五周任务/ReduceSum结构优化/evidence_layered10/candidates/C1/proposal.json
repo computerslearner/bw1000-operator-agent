@@ -1,0 +1,26 @@
+{
+  "parent_evidence_ids": [
+    "monday_environment",
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "parent_source_reduce_sum_fp32",
+    "pmc_reduce_R07"
+  ],
+  "bottleneck_hypothesis": "Parent is jointly limited by three measured, non-overlapping bottlenecks. (1) LAUNCH_OR_ALLOC_BOUND (critical): hipprof kernel is 4.69-5.70 us but full-call wall is 9.19-9.44 us, so ~50% of every call is TileLang host-wrapper dispatch + output allocation overhead that no in-kernel change can reach; the fix must be a zero-wrapper binding, not a faster kernel. (2) COMPILER_VECTORIZATION_GAP (high): compiled_hip_audit reports global_vec_loads=0, so the 32-129-iteration serial column loop issues scalar 32-bit FP32 loads; on the DRAM-bound shapes of the layered10 suite (L1_sq 67 MB, L4_odd 67 MB, L2_wide/L3_tall 33.5 MB) this leaves the memory system unsaturated, and PMC confirms the memory path is idle rather than saturated (L1 cache unit active only 1.61-1.75%, L2 hit rate 2.57%, ALU 0.048%). (3) CU_UNDERFILL (medium): one block per row gives grid_blocks=4 on M2_wide (5% of 80 CUs) and 1 on S2_narrow (1.3%), so the row-parallel mapping cannot exploit the machine when m < 80; conversely at 51.2 blocks/CU (L1_sq) parallelism is already abundant and wide blocks only cost residency. Hypothesis: a native HIP-direct backend with 16-byte alignment peeling, 128-bit float4 global loads, register accumulation, wave64 __shfl_xor reduction and a single cross-wave merge removes the vectorization gap and the wrapper overhead on every shape, while a geometry-keyed thread-count dispatch (wide blocks only where blocks-per-CU is scarce) resolves the CU underfill without paying a second launch.",
+  "expected_metric_change": "Full-call wall median drops on the wide-column shapes with the largest measured micro-sweep margins: M2_wide 4x16384 from 9.70 us to ~5.5 us (~1.7x), L4_odd 1024x16387 from ~74.1 us to ~52.9 us (~1.40x), L2_wide 256x32768 by a similar wide-column margin, plus a reduction of the ~4.5 us fixed host-dispatch floor on all launch-bound shapes (S1_sq, S2_narrow, M1_sq, M3_med_odd). DRAM-plateau shapes (L3_tall 32768x256 measured 105.5 us for every config, L1_sq at ~55-68 us) are expected to stay flat within the A/A gate rather than regress, which is the pass condition for those shape classes.",
+  "falsification": "The hypothesis is refuted if: (a) compiled_hip_audit still shows global_vec_loads=0 or wave_shfl_count=0, meaning the float4 loads and wave64 shuffles were not actually emitted and the change is a no-op relabel; (b) the 3-window paired full-call wall shows no >= gate_g gain on any shape, meaning the ~4.5 us launch/alloc floor really does absorb all in-kernel savings (the documented R08 pattern where kernel time fell 12.5% with flat wall); (c) ANY shape regresses past the A/A gate g=max(3%,3d) — especially the DRAM-plateau class L3_tall/M4_tall or the already-saturated L1_sq, which would show the wide-block dispatch is costing residency rather than hiding latency; (d) correctness fails on the odd-stride 4097/16387/257-column tail guards or on cancelling inputs, meaning alignment peeling or the single cross-wave merge is unsound; (e) profile_candidate shows launch_count > 1 per call or scratch/spill > 0, meaning I reintroduced the multi-stage path the diagnosis forbids. Any of these triggers retain-parent or the remaining candidate slot.",
+  "mechanism_family": "hybrid_structural",
+  "composed_dispatch": {
+    "low_m_cfg": {
+      "strategy": "hip_direct_vec4",
+      "threads": 512,
+      "unroll": 4
+    },
+    "high_m_cfg": {
+      "strategy": "hip_direct_vec4",
+      "threads": 128,
+      "unroll": 4
+    },
+    "cu_threshold_rows": 80
+  }
+}

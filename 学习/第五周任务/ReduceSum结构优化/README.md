@@ -104,3 +104,35 @@
 2. **模板作用域缺陷已修复**：本轮微扫暴露了 `reduce_composer.py` 中 `reg_unroll` 与 `two_stage_split` 模板使用局部标量累加变量触发 TileLang 0.1.12 `Immutable variable used outside its defining region` 的问题；现已将两模板统一改为 1D fragment `partial[lane]` 下标累加，并通过全部 15/15 项单元测试。
 3. **本轮计时环境备注**：`C1` 阶段 A/A 校准期间出现瞬时抖动（`aa_d = 2.439`，`C1` 三窗均标记 `unstable`），到 `C4` 阶段父版恢复稳定（`9.39–9.54 µs`），所有原始 CSV 均完整保留在 [evidence_reformed/timing/](evidence_reformed/timing/)。
 
+---
+
+## 八、Round 4（`opt_engine` 双后端 + 10 形状分层套件 `layered10` 全量晋升：`evidence_layered10/`）
+
+在完成通用双后端优化底座 [opt_engine](../opt_engine/README.md)（`bottleneck_analyzer` + `aa_guard` + `hip_direct_vec4` 零包装原生 HIP 后端）并将测评集升级为 **10 形状分层基准 `layered10`**（2 小 + 4 中 + 4 大，兼顾方形、宽扁长条、高瘦长条与非对齐尾列）后，在 **BW1000 HCU4（`0000:86:00.0`）** 上运行了完整自主优化一轮（[run_summary.json](evidence_layered10/run_summary.json) · [trajectory.json](evidence_layered10/trajectory.json) · [model_ledger.json](evidence_layered10/model_ledger.json) · [device-selection.json](evidence_layered10/device-selection.json)）。
+
+- **调用与门禁**：`8` 次模型请求、`12` 次工具调用、`330,989` tokens、模型墙钟 `760.01 s`、`0` 异常、`0` 人工介入；用完 `6/6` 跨形态微扫，仅消耗 `1/2` 正式候选预算即以 `C1` 实现 **`archive_candidate`** 正式晋升。
+- **抗噪声 A/A 校准**：首轮一次通过（`attempts = 1`、`aa_d = 0.01735`、门槛 `g = 5.21%`）。
+- **正确性与指令审计**：**`30/30` 项检查一次通过**（`max_abs_err = 9.16e-5 < 1e-3`，[correctness.json](evidence_layered10/candidates/C1/correctness.json)）；`compiled_hip_audit` 确认全部形状 **`global_vec_load_count = 1`**、**`wave_shfl_count = 6`**、`allreduce_count = 0`、`syncthreads = 1`；`hipprof` 证实单次调用仅 1 次 launch、`VGPR = 24`、`LDS` 由 `512 B` 降至 **`32 B`**、`scratch = 0`、`bank conflict = 0.00%`、算力由 `7.94 → 29.56 Gflops`（`3.72×`）。
+- **C1 几何自适应纯 C++ 分派**（无硬编码测试维度，[candidate.py](evidence_layered10/candidates/C1/candidate.py)）：
+  - `short_col`（`n <= 512`）：`hip_direct_vec4`, `t=64, u=4`（单 wave64 零跨 wave 屏障）
+  - `low_m`（`m < 80`）：`hip_direct_vec4`, `t=512, u=4`
+  - `high_m`（`m >= 80, n < 8192`）：`hip_direct_vec4`, `t=128, u=4`
+  - `high_m_long`（`m >= 80, n >= 8192`）：`hip_direct_vec4`, `t=1024, u=4`
+
+### 10 形状分层三独立进程配对结果（7 胜 / 3 平 / 0 退化）
+
+| 分档 | 形状 ID `(M×N)` | 形态特征 | 首测父版 (µs) | 首测 C1 (µs) | 父版 / C1（3 窗范围） | PyTorch / C1（3 窗范围） | 三窗裁决 |
+|---|---|---|---:|---:|---:|---:|---|
+| 小 | `S1_sq (256×256)` | 小方形 | 9.753 | **5.800** | **`1.682–1.707×`** | **`1.301–1.639×`** | **gain** |
+| 小 | `S2_narrow (1×4097)` | 极少行非对齐 | 9.780 | **5.714** | **`1.712–1.738×`** | **`1.397–2.514×`** | **gain** |
+| 中 | `M1_sq (1024×1024)` | 中方形 | 9.725 | **6.417** | **`1.514–1.552×`** | **`1.556–1.932×`** | **gain** |
+| 中 | `M2_wide (4×16384)` | 少行极宽 | 9.669 | **5.675** | **`1.704–1.750×`** | **`1.837–2.067×`** | **gain** |
+| 中 | `M3_med_odd (128×4097)` | 中宽非对齐 | 9.853 | **5.797** | **`1.700–1.776×`** | **`2.017–2.112×`** | **gain** |
+| 中 | `M4_tall (8192×128)` | 高窄短列 | 28.323 | 28.298 | `0.999–1.001×` | `1.003–1.163×` | tie |
+| 大 | `L1_sq (4096×4096)` | 大方形（64 MB） | 57.061 | 56.561 | `1.005–1.009×` | `1.054–1.237×` | tie |
+| 大 | `L2_wide (256×32768)` | 大宽长条（32 MB） | 39.038 | **31.382** | **`1.244–1.248×`** | **`1.292–1.318×`** | **gain** |
+| 大 | `L3_tall (32768×256)` | 超高窄（32 MB） | 107.076 | 107.026 | `1.001–1.004×` | `0.467–0.700×` | tie |
+| 大 | `L4_odd (1024×16387)` | 大宽非对齐（64 MB） | 75.380 | **54.068** | **`1.394–1.398×`** | **`1.090–1.181×`** | **gain** |
+
+- **残余机会洞察（Agent 自主提出）**：`L3_tall (32768×256)` 上 `torch.sum` 快 `1.4–2.1×`，因为当前 1 block/row 映射每块仅处理 `1 KB`（共 `32768` 块，调度开销占比高）；后续只需在 `hip_direct_backend.py` 中为高窄长条引入**多行合并块（如 `8 rows/block`、每 wave64 负责 1 行）**即可进一步攻克 `L3_tall` 与 `M4_tall`。
+

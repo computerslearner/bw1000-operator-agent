@@ -1,0 +1,157 @@
+{
+  "shape_id": "L4_odd",
+  "m": 1024,
+  "n": 16387,
+  "entries": [
+    {
+      "label": "parent_probe_A",
+      "cfg": {
+        "label": "parent_probe_A",
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_layered10/sweeps/S3_L4_odd/cfg_1.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1024,
+        "n": 16387,
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1,
+        "split_k": 1,
+        "tile_cols": 128,
+        "grid_blocks": 1024,
+        "waves_per_block": 2,
+        "total_waves": 2048,
+        "cu_fill_ratio": 12.8,
+        "lds_bytes": 512,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 129,
+        "est_max_blocks_per_cu": 20,
+        "warnings": []
+      }
+    },
+    {
+      "label": "parent_probe_B",
+      "cfg": {
+        "label": "parent_probe_B",
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_layered10/sweeps/S3_L4_odd/cfg_2.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1024,
+        "n": 16387,
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1,
+        "split_k": 1,
+        "tile_cols": 128,
+        "grid_blocks": 1024,
+        "waves_per_block": 2,
+        "total_waves": 2048,
+        "cu_fill_ratio": 12.8,
+        "lds_bytes": 512,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 129,
+        "est_max_blocks_per_cu": 20,
+        "warnings": []
+      }
+    },
+    {
+      "label": "hip_vec4_t256_u4",
+      "cfg": {
+        "label": "hip_vec4_t256_u4",
+        "strategy": "hip_direct_vec4",
+        "threads": 256,
+        "unroll": 4
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_layered10/sweeps/S3_L4_odd/cfg_3.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1024,
+        "n": 16387,
+        "strategy": "hip_direct_vec4",
+        "threads": 256,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 1024,
+        "grid_blocks": 1024,
+        "waves_per_block": 4,
+        "total_waves": 4096,
+        "cu_fill_ratio": 12.8,
+        "lds_bytes": 16,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 17,
+        "est_max_blocks_per_cu": 10,
+        "warnings": []
+      }
+    },
+    {
+      "label": "hip_vec4_t128_u4",
+      "cfg": {
+        "label": "hip_vec4_t128_u4",
+        "strategy": "hip_direct_vec4",
+        "threads": 128,
+        "unroll": 4
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_layered10/sweeps/S3_L4_odd/cfg_4.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1024,
+        "n": 16387,
+        "strategy": "hip_direct_vec4",
+        "threads": 128,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 512,
+        "grid_blocks": 1024,
+        "waves_per_block": 2,
+        "total_waves": 2048,
+        "cu_fill_ratio": 12.8,
+        "lds_bytes": 8,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 33,
+        "est_max_blocks_per_cu": 20,
+        "warnings": []
+      }
+    },
+    {
+      "label": "hip_vec4_t1024_u4",
+      "cfg": {
+        "label": "hip_vec4_t1024_u4",
+        "strategy": "hip_direct_vec4",
+        "threads": 1024,
+        "unroll": 4
+      },
+      "source_path": "/srv/shaowenjie-storage/hlk-learning/week5-reducesum-agent/run_layered10/sweeps/S3_L4_odd/cfg_5.py",
+      "resource_estimate": {
+        "feasible": true,
+        "m": 1024,
+        "n": 16387,
+        "strategy": "hip_direct_vec4",
+        "threads": 1024,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 4096,
+        "grid_blocks": 1024,
+        "waves_per_block": 16,
+        "total_waves": 16384,
+        "cu_fill_ratio": 12.8,
+        "lds_bytes": 64,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 5,
+        "est_max_blocks_per_cu": 2,
+        "warnings": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,163 @@
+{
+  "passed": true,
+  "checks_passed": 30,
+  "checks_total": 30,
+  "max_abs_err": 9.1552734375e-05,
+  "checks": [
+    {
+      "case": "R01_rand_s2026",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R01_rand_s2027",
+      "passed": true,
+      "max_abs_err": 9.5367431640625e-07
+    },
+    {
+      "case": "R02_rand_s2026",
+      "passed": true,
+      "max_abs_err": 7.152557373046875e-06
+    },
+    {
+      "case": "R02_rand_s2027",
+      "passed": true,
+      "max_abs_err": 8.58306884765625e-06
+    },
+    {
+      "case": "R03_rand_s2026",
+      "passed": true,
+      "max_abs_err": 1.52587890625e-05
+    },
+    {
+      "case": "R03_rand_s2027",
+      "passed": true,
+      "max_abs_err": 1.52587890625e-05
+    },
+    {
+      "case": "R04_rand_s2026",
+      "passed": true,
+      "max_abs_err": 5.7220458984375e-06
+    },
+    {
+      "case": "R04_rand_s2027",
+      "passed": true,
+      "max_abs_err": 4.76837158203125e-06
+    },
+    {
+      "case": "R05_rand_s2026",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R05_rand_s2027",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "R06_rand_s2026",
+      "passed": true,
+      "max_abs_err": 2.09808349609375e-05
+    },
+    {
+      "case": "R06_rand_s2027",
+      "passed": true,
+      "max_abs_err": 3.0517578125e-05
+    },
+    {
+      "case": "R07_rand_s2026",
+      "passed": true,
+      "max_abs_err": 1.9073486328125e-05
+    },
+    {
+      "case": "R07_rand_s2027",
+      "passed": true,
+      "max_abs_err": 1.52587890625e-05
+    },
+    {
+      "case": "R08_rand_s2026",
+      "passed": true,
+      "max_abs_err": 3.0517578125e-05
+    },
+    {
+      "case": "R08_rand_s2027",
+      "passed": true,
+      "max_abs_err": 2.288818359375e-05
+    },
+    {
+      "case": "M4_tall_rand_s2026",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "M4_tall_rand_s2027",
+      "passed": true,
+      "max_abs_err": 4.76837158203125e-06
+    },
+    {
+      "case": "L1_sq_rand_s2026",
+      "passed": true,
+      "max_abs_err": 3.4332275390625e-05
+    },
+    {
+      "case": "L1_sq_rand_s2027",
+      "passed": true,
+      "max_abs_err": 3.0517578125e-05
+    },
+    {
+      "case": "L2_wide_rand_s2026",
+      "passed": true,
+      "max_abs_err": 9.1552734375e-05
+    },
+    {
+      "case": "L2_wide_rand_s2027",
+      "passed": true,
+      "max_abs_err": 9.1552734375e-05
+    },
+    {
+      "case": "L3_tall_rand_s2026",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "L3_tall_rand_s2027",
+      "passed": true,
+      "max_abs_err": 7.62939453125e-06
+    },
+    {
+      "case": "L4_odd_rand_s2026",
+      "passed": true,
+      "max_abs_err": 6.103515625e-05
+    },
+    {
+      "case": "L4_odd_rand_s2027",
+      "passed": true,
+      "max_abs_err": 6.103515625e-05
+    },
+    {
+      "case": "R06_tail_impulse",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R07_cancellation",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R05_all_zero",
+      "passed": true,
+      "max_abs_err": 0.0
+    },
+    {
+      "case": "R06_lifecycle",
+      "passed": true,
+      "max_abs_err": 0.0
+    }
+  ],
+  "hip_sources": {
+    "R05": "#include <hip/hip_runtime.h>\n#include <torch/extension.h>\n#include <ATen/cuda/CUDAContext.h>\n#include <cstdint>\n\nnamespace {\n\n__device__ __forceinline__ float wave64_reduce_sum(float val) {\n    val += __shfl_xor(val, 32, 64);\n    val += __shfl_xor(val, 16, 64);\n    val += __shfl_xor(val, 8, 64);\n    val += __shfl_xor(val, 4, 64);\n    val += __shfl_xor(val, 2, 64);\n    val += __shfl_xor(val, 1, 64);\n    return val;\n}\n\ntemplate <int BLOCK_THREADS, int UNROLL_VEC4, bool USE_VEC4>\n__global__ __launch_bounds__(BLOCK_THREADS)\nvoid hip_reduce_sum_fp32_kernel(\n    const float* __restrict__ X,\n    float* __restrict__ Y,\n    int64_t m,\n    int64_t n\n) {\n    const int64_t row = static_cast<int64_t>(blockIdx.x);\n    if (row >= m) return;\n\n    const float* __restrict__ row_ptr = X + row * n;\n    const int tid = static_cast<int>(threadIdx.x);\n\n    float acc0 = 0.0f;\n    float acc1 = 0.0f;\n    float acc2 = 0.0f;\n    float acc3 = 0.0f;\n\n    if constexpr (USE_VEC4) {\n        // Peel leading scalar elements until 16-byte aligned for legal float4 loads\n        const uintptr_t addr = reinterpret_cast<uintptr_t>(row_ptr);\n        const int64_t misalign_floats = static_cast<int64_t>((addr & 15u) >> 2);\n        const int64_t lead = (misalign_floats == 0) ? 0 : (4 - misalign_floats);\n        const int64_t safe_lead = (lead < n) ? lead : n;\n\n        if (tid < safe_lead) {\n            acc0 += row_ptr[tid];\n        }\n\n        const float* __restrict__ aligned_ptr = row_ptr + safe_lead;\n        const int64_t rem = n - safe_lead;\n        const int64_t vec_count = rem >> 2;\n        const float4* __restrict__ vec_ptr = reinterpret_cast<const float4*>(aligned_ptr);\n\n        if constexpr (UNROLL_VEC4 == 1) {\n            for (int64_t i = tid; i < vec_count; i += BLOCK_THREADS) {\n                const float4 v = vec_ptr[i];\n                acc0 += v.x;\n                acc1 += v.y;\n                acc2 += v.z;\n                acc3 += v.w;\n            }\n        } else {\n            const int64_t stride = static_cast<int64_t>(BLOCK_THREADS) * UNROLL_VEC4;\n            int64_t base = tid;\n            const int64_t limit = vec_count - (stride - BLOCK_THREADS);\n            for (; base < limit; base += stride) {\n                #pragma unroll\n                for (int u = 0; u < UNROLL_VEC4; ++u) {\n                    const float4 v = vec_ptr[base + static_cast<int64_t>(u) * BLOCK_THREADS];\n                    acc0 += v.x;\n                    acc1 += v.y;\n                    acc2 += v.z;\n                    acc3 += v.w;\n                }\n            }\n            for (; base < vec_count; base += BLOCK_THREADS) {\n                const float4 v = vec_ptr[base];\n                acc0 += v.x;\n                acc1 += v.y;\n                acc2 += v.z;\n                acc3 += v.w;\n            }\n        }\n\n        const int64_t tail_start = safe_lead + (vec_count << 2);\n        const int64_t tail_idx = tail_start + tid;\n        if (tail_idx < n) {\n            acc0 += row_ptr[tail_idx];\n        }\n    } else {\n        for (int64_t col = tid; col < n; col += BLOCK_THREADS) {\n            acc0 += row_ptr[col];\n        }\n    }\n\n    float sum = (acc0 + acc1) + (acc2 + acc3);\n    sum = wave64_reduce_sum(sum);\n\n    if constexpr (BLOCK_THREADS <= 64) {\n        if (tid == 0) {\n            Y[row] = sum;\n        }\n    } else {\n        constexpr int NUM_WAVES = BLOCK_THREADS / 64;\n        __shared__ float smem[NUM_WAVES];\n        const int lane = tid & 63;\n        const int wid = tid >> 6;\n        if (lane == 0) {\n            smem[wid] = sum;\n        }\n        __syncthreads();\n        if (wid == 0) {\n            float wval = (lane < NUM_WAVES) ? smem[lane] : 0.0f;\n            wval = wave64_reduce_sum(wval);\n            if (lane == 0) {\n                Y[row] = wval;\n            }\n        }\n    }\n}\n\ntemplate <int BLOCK_THREADS, int UNROLL_VEC4, bool USE_VEC4>\ninline void launch_cfg(const float* x_ptr, float* y_ptr, int64_t m, int64_t n, hipStream_t stream) {\n    dim3 grid(static_cast<unsigned int>(m));\n    dim3 block(static_cast<unsigned int>(BLOCK_THREADS));\n    hipLaunchKernelGGL(\n        (hip_reduce_sum_fp32_kernel<BLOCK_THREADS, UNROLL_VEC4, USE_VEC4>),\n        grid, block, 0, stream, x_ptr, y_ptr, m, n\n    );\n}\n\n}  // namespace\n\nvoid hip_reduce_sum_fp32(torch::Tensor X, torch::Tensor Y) {\n    TORCH_CHECK(X.is_cuda() && Y.is_cuda(), \"X and Y must be CUDA/HCU tensors\");\n    TORCH_CHECK(X.scalar_type() == torch::kFloat32 && Y.scalar_type() == torch::kFloat32, \"FP32 required\");\n    TORCH_CHECK(X.is_contiguous() && Y.is_contiguous(), \"Contiguous tensors required\");\n    const int64_t m = X.size(0);\n    const int64_t n = X.size(1);\n    const float* x_ptr = X.data_ptr<float>();\n    float* y_ptr = Y.data_ptr<float>();\n    hipStream_t stream = at::cuda::getCurrentCUDAStream();\n\n    if (n <= 512) {\n        launch_cfg<64, 4, true>(x_ptr, y_ptr, m, n, stream);\n    } else if (m < 80) {\n        if (n >= 8192) {\n            launch_cfg<512, 4, true>(x_ptr, y_ptr, m, n, stream);\n        } else {\n            launch_cfg<512, 4, true>(x_ptr, y_ptr, m, n, stream);\n        }\n    } else {\n        if (n >= 8192) {\n            launch_cfg<1024, 4, true>(x_ptr, y_ptr, m, n, stream);\n        } else {\n            launch_cfg<128, 4, true>(x_ptr, y_ptr, m, n, stream);\n        }\n    }\n}\n",
+    "R06": "#include <hip/hip_runtime.h>\n#include <torch/extension.h>\n#include <ATen/cuda/CUDAContext.h>\n#include <cstdint>\n\nnamespace {\n\n__device__ __forceinline__ float wave64_reduce_sum(float val) {\n    val += __shfl_xor(val, 32, 64);\n    val += __shfl_xor(val, 16, 64);\n    val += __shfl_xor(val, 8, 64);\n    val += __shfl_xor(val, 4, 64);\n    val += __shfl_xor(val, 2, 64);\n    val += __shfl_xor(val, 1, 64);\n    return val;\n}\n\ntemplate <int BLOCK_THREADS, int UNROLL_VEC4, bool USE_VEC4>\n__global__ __launch_bounds__(BLOCK_THREADS)\nvoid hip_reduce_sum_fp32_kernel(\n    const float* __restrict__ X,\n    float* __restrict__ Y,\n    int64_t m,\n    int64_t n\n) {\n    const int64_t row = static_cast<int64_t>(blockIdx.x);\n    if (row >= m) return;\n\n    const float* __restrict__ row_ptr = X + row * n;\n    const int tid = static_cast<int>(threadIdx.x);\n\n    float acc0 = 0.0f;\n    float acc1 = 0.0f;\n    float acc2 = 0.0f;\n    float acc3 = 0.0f;\n\n    if constexpr (USE_VEC4) {\n        // Peel leading scalar elements until 16-byte aligned for legal float4 loads\n        const uintptr_t addr = reinterpret_cast<uintptr_t>(row_ptr);\n        const int64_t misalign_floats = static_cast<int64_t>((addr & 15u) >> 2);\n        const int64_t lead = (misalign_floats == 0) ? 0 : (4 - misalign_floats);\n        const int64_t safe_lead = (lead < n) ? lead : n;\n\n        if (tid < safe_lead) {\n            acc0 += row_ptr[tid];\n        }\n\n        const float* __restrict__ aligned_ptr = row_ptr + safe_lead;\n        const int64_t rem = n - safe_lead;\n        const int64_t vec_count = rem >> 2;\n        const float4* __restrict__ vec_ptr = reinterpret_cast<const float4*>(aligned_ptr);\n\n        if constexpr (UNROLL_VEC4 == 1) {\n            for (int64_t i = tid; i < vec_count; i += BLOCK_THREADS) {\n                const float4 v = vec_ptr[i];\n                acc0 += v.x;\n                acc1 += v.y;\n                acc2 += v.z;\n                acc3 += v.w;\n            }\n        } else {\n            const int64_t stride = static_cast<int64_t>(BLOCK_THREADS) * UNROLL_VEC4;\n            int64_t base = tid;\n            const int64_t limit = vec_count - (stride - BLOCK_THREADS);\n            for (; base < limit; base += stride) {\n                #pragma unroll\n                for (int u = 0; u < UNROLL_VEC4; ++u) {\n                    const float4 v = vec_ptr[base + static_cast<int64_t>(u) * BLOCK_THREADS];\n                    acc0 += v.x;\n                    acc1 += v.y;\n                    acc2 += v.z;\n                    acc3 += v.w;\n                }\n            }\n            for (; base < vec_count; base += BLOCK_THREADS) {\n                const float4 v = vec_ptr[base];\n                acc0 += v.x;\n                acc1 += v.y;\n                acc2 += v.z;\n                acc3 += v.w;\n            }\n        }\n\n        const int64_t tail_start = safe_lead + (vec_count << 2);\n        const int64_t tail_idx = tail_start + tid;\n        if (tail_idx < n) {\n            acc0 += row_ptr[tail_idx];\n        }\n    } else {\n        for (int64_t col = tid; col < n; col += BLOCK_THREADS) {\n            acc0 += row_ptr[col];\n        }\n    }\n\n    float sum = (acc0 + acc1) + (acc2 + acc3);\n    sum = wave64_reduce_sum(sum);\n\n    if constexpr (BLOCK_THREADS <= 64) {\n        if (tid == 0) {\n            Y[row] = sum;\n        }\n    } else {\n        constexpr int NUM_WAVES = BLOCK_THREADS / 64;\n        __shared__ float smem[NUM_WAVES];\n        const int lane = tid & 63;\n        const int wid = tid >> 6;\n        if (lane == 0) {\n            smem[wid] = sum;\n        }\n        __syncthreads();\n        if (wid == 0) {\n            float wval = (lane < NUM_WAVES) ? smem[lane] : 0.0f;\n            wval = wave64_reduce_sum(wval);\n            if (lane == 0) {\n                Y[row] = wval;\n            }\n        }\n    }\n}\n\ntemplate <int BLOCK_THREADS, int UNROLL_VEC4, bool USE_VEC4>\ninline void launch_cfg(const float* x_ptr, float* y_ptr, int64_t m, int64_t n, hipStream_t stream) {\n    dim3 grid(static_cast<unsigned int>(m));\n    dim3 block(static_cast<unsigned int>(BLOCK_THREADS));\n    hipLaunchKernelGGL(\n        (hip_reduce_sum_fp32_kernel<BLOCK_THREADS, UNROLL_VEC4, USE_VEC4>),\n        grid, block, 0, stream, x_ptr, y_ptr, m, n\n    );\n}\n\n}  // namespace\n\nvoid hip_reduce_sum_fp32(torch::Tensor X, torch::Tensor Y) {\n    TORCH_CHECK(X.is_cuda() && Y.is_cuda(), \"X and Y must be CUDA/HCU tensors\");\n    TORCH_CHECK(X.scalar_type() == torch::kFloat32 && Y.scalar_type() == torch::kFloat32, \"FP32 required\");\n    TORCH_CHECK(X.is_contiguous() && Y.is_contiguous(), \"Contiguous tensors required\");\n    const int64_t m = X.size(0);\n    const int64_t n = X.size(1);\n    const float* x_ptr = X.data_ptr<float>();\n    float* y_ptr = Y.data_ptr<float>();\n    hipStream_t stream = at::cuda::getCurrentCUDAStream();\n\n    if (n <= 512) {\n        launch_cfg<64, 4, true>(x_ptr, y_ptr, m, n, stream);\n    } else if (m < 80) {\n        if (n >= 8192) {\n            launch_cfg<512, 4, true>(x_ptr, y_ptr, m, n, stream);\n        } else {\n            launch_cfg<512, 4, true>(x_ptr, y_ptr, m, n, stream);\n        }\n    } else {\n        if (n >= 8192) {\n            launch_cfg<1024, 4, true>(x_ptr, y_ptr, m, n, stream);\n        } else {\n            launch_cfg<128, 4, true>(x_ptr, y_ptr, m, n, stream);\n        }\n    }\n}\n",
+    "R07": "#include <hip/hip_runtime.h>\n#include <torch/extension.h>\n#include <ATen/cuda/CUDAContext.h>\n#include <cstdint>\n\nnamespace {\n\n__device__ __forceinline__ float wave64_reduce_sum(float val) {\n    val += __shfl_xor(val, 32, 64);\n    val += __shfl_xor(val, 16, 64);\n    val += __shfl_xor(val, 8, 64);\n    val += __shfl_xor(val, 4, 64);\n    val += __shfl_xor(val, 2, 64);\n    val += __shfl_xor(val, 1, 64);\n    return val;\n}\n\ntemplate <int BLOCK_THREADS, int UNROLL_VEC4, bool USE_VEC4>\n__global__ __launch_bounds__(BLOCK_THREADS)\nvoid hip_reduce_sum_fp32_kernel(\n    const float* __restrict__ X,\n    float* __restrict__ Y,\n    int64_t m,\n    int64_t n\n) {\n    const int64_t row = static_cast<int64_t>(blockIdx.x);\n    if (row >= m) return;\n\n    const float* __restrict__ row_ptr = X + row * n;\n    const int tid = static_cast<int>(threadIdx.x);\n\n    float acc0 = 0.0f;\n    float acc1 = 0.0f;\n    float acc2 = 0.0f;\n    float acc3 = 0.0f;\n\n    if constexpr (USE_VEC4) {\n        // Peel leading scalar elements until 16-byte aligned for legal float4 loads\n        const uintptr_t addr = reinterpret_cast<uintptr_t>(row_ptr);\n        const int64_t misalign_floats = static_cast<int64_t>((addr & 15u) >> 2);\n        const int64_t lead = (misalign_floats == 0) ? 0 : (4 - misalign_floats);\n        const int64_t safe_lead = (lead < n) ? lead : n;\n\n        if (tid < safe_lead) {\n            acc0 += row_ptr[tid];\n        }\n\n        const float* __restrict__ aligned_ptr = row_ptr + safe_lead;\n        const int64_t rem = n - safe_lead;\n        const int64_t vec_count = rem >> 2;\n        const float4* __restrict__ vec_ptr = reinterpret_cast<const float4*>(aligned_ptr);\n\n        if constexpr (UNROLL_VEC4 == 1) {\n            for (int64_t i = tid; i < vec_count; i += BLOCK_THREADS) {\n                const float4 v = vec_ptr[i];\n                acc0 += v.x;\n                acc1 += v.y;\n                acc2 += v.z;\n                acc3 += v.w;\n            }\n        } else {\n            const int64_t stride = static_cast<int64_t>(BLOCK_THREADS) * UNROLL_VEC4;\n            int64_t base = tid;\n            const int64_t limit = vec_count - (stride - BLOCK_THREADS);\n            for (; base < limit; base += stride) {\n                #pragma unroll\n                for (int u = 0; u < UNROLL_VEC4; ++u) {\n                    const float4 v = vec_ptr[base + static_cast<int64_t>(u) * BLOCK_THREADS];\n                    acc0 += v.x;\n                    acc1 += v.y;\n                    acc2 += v.z;\n                    acc3 += v.w;\n                }\n            }\n            for (; base < vec_count; base += BLOCK_THREADS) {\n                const float4 v = vec_ptr[base];\n                acc0 += v.x;\n                acc1 += v.y;\n                acc2 += v.z;\n                acc3 += v.w;\n            }\n        }\n\n        const int64_t tail_start = safe_lead + (vec_count << 2);\n        const int64_t tail_idx = tail_start + tid;\n        if (tail_idx < n) {\n            acc0 += row_ptr[tail_idx];\n        }\n    } else {\n        for (int64_t col = tid; col < n; col += BLOCK_THREADS) {\n            acc0 += row_ptr[col];\n        }\n    }\n\n    float sum = (acc0 + acc1) + (acc2 + acc3);\n    sum = wave64_reduce_sum(sum);\n\n    if constexpr (BLOCK_THREADS <= 64) {\n        if (tid == 0) {\n            Y[row] = sum;\n        }\n    } else {\n        constexpr int NUM_WAVES = BLOCK_THREADS / 64;\n        __shared__ float smem[NUM_WAVES];\n        const int lane = tid & 63;\n        const int wid = tid >> 6;\n        if (lane == 0) {\n            smem[wid] = sum;\n        }\n        __syncthreads();\n        if (wid == 0) {\n            float wval = (lane < NUM_WAVES) ? smem[lane] : 0.0f;\n            wval = wave64_reduce_sum(wval);\n            if (lane == 0) {\n                Y[row] = wval;\n            }\n        }\n    }\n}\n\ntemplate <int BLOCK_THREADS, int UNROLL_VEC4, bool USE_VEC4>\ninline void launch_cfg(const float* x_ptr, float* y_ptr, int64_t m, int64_t n, hipStream_t stream) {\n    dim3 grid(static_cast<unsigned int>(m));\n    dim3 block(static_cast<unsigned int>(BLOCK_THREADS));\n    hipLaunchKernelGGL(\n        (hip_reduce_sum_fp32_kernel<BLOCK_THREADS, UNROLL_VEC4, USE_VEC4>),\n        grid, block, 0, stream, x_ptr, y_ptr, m, n\n    );\n}\n\n}  // namespace\n\nvoid hip_reduce_sum_fp32(torch::Tensor X, torch::Tensor Y) {\n    TORCH_CHECK(X.is_cuda() && Y.is_cuda(), \"X and Y must be CUDA/HCU tensors\");\n    TORCH_CHECK(X.scalar_type() == torch::kFloat32 && Y.scalar_type() == torch::kFloat32, \"FP32 required\");\n    TORCH_CHECK(X.is_contiguous() && Y.is_contiguous(), \"Contiguous tensors required\");\n    const int64_t m = X.size(0);\n    const int64_t n = X.size(1);\n    const float* x_ptr = X.data_ptr<float>();\n    float* y_ptr = Y.data_ptr<float>();\n    hipStream_t stream = at::cuda::getCurrentCUDAStream();\n\n    if (n <= 512) {\n        launch_cfg<64, 4, true>(x_ptr, y_ptr, m, n, stream);\n    } else if (m < 80) {\n        if (n >= 8192) {\n            launch_cfg<512, 4, true>(x_ptr, y_ptr, m, n, stream);\n        } else {\n            launch_cfg<512, 4, true>(x_ptr, y_ptr, m, n, stream);\n        }\n    } else {\n        if (n >= 8192) {\n            launch_cfg<1024, 4, true>(x_ptr, y_ptr, m, n, stream);\n        } else {\n            launch_cfg<128, 4, true>(x_ptr, y_ptr, m, n, stream);\n        }\n    }\n}\n"
+  }
+}

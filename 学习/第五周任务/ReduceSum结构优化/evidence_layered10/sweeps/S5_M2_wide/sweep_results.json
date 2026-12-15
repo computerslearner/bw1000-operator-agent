@@ -1,0 +1,207 @@
+{
+  "shape_id": "M2_wide",
+  "m": 4,
+  "n": 16384,
+  "results": [
+    {
+      "label": "hip_vec4_t512_u4",
+      "cfg": {
+        "label": "hip_vec4_t512_u4",
+        "strategy": "hip_direct_vec4",
+        "threads": 512,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "hip_direct_vec4",
+        "threads": 512,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 2048,
+        "grid_blocks": 4,
+        "waves_per_block": 8,
+        "total_waves": 32,
+        "cu_fill_ratio": 0.05,
+        "lds_bytes": 32,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 8,
+        "est_max_blocks_per_cu": 5,
+        "warnings": [
+          "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=32)"
+        ]
+      },
+      "status": "ok",
+      "max_abs_err": 1.91e-05,
+      "allreduce_count": 0,
+      "wave_shfl_count": 6,
+      "global_vec_loads": 1,
+      "syncthreads_count": 1,
+      "parent_median_us": 9.563,
+      "cand_median_us": 5.519,
+      "speedup_vs_parent": 1.7325
+    },
+    {
+      "label": "hip_vec4_t128_u4",
+      "cfg": {
+        "label": "hip_vec4_t128_u4",
+        "strategy": "hip_direct_vec4",
+        "threads": 128,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "hip_direct_vec4",
+        "threads": 128,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 512,
+        "grid_blocks": 4,
+        "waves_per_block": 2,
+        "total_waves": 8,
+        "cu_fill_ratio": 0.05,
+        "lds_bytes": 8,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 32,
+        "est_max_blocks_per_cu": 20,
+        "warnings": [
+          "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=8)"
+        ]
+      },
+      "status": "ok",
+      "max_abs_err": 1.53e-05,
+      "allreduce_count": 0,
+      "wave_shfl_count": 6,
+      "global_vec_loads": 1,
+      "syncthreads_count": 1,
+      "parent_median_us": 9.574,
+      "cand_median_us": 5.626,
+      "speedup_vs_parent": 1.7018
+    },
+    {
+      "label": "hip_vec4_t1024_u4",
+      "cfg": {
+        "label": "hip_vec4_t1024_u4",
+        "strategy": "hip_direct_vec4",
+        "threads": 1024,
+        "unroll": 4
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "hip_direct_vec4",
+        "threads": 1024,
+        "unroll": 4,
+        "split_k": 1,
+        "tile_cols": 4096,
+        "grid_blocks": 4,
+        "waves_per_block": 16,
+        "total_waves": 64,
+        "cu_fill_ratio": 0.05,
+        "lds_bytes": 64,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 4,
+        "est_max_blocks_per_cu": 2,
+        "warnings": [
+          "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=64)"
+        ]
+      },
+      "status": "ok",
+      "max_abs_err": 2.29e-05,
+      "allreduce_count": 0,
+      "wave_shfl_count": 6,
+      "global_vec_loads": 1,
+      "syncthreads_count": 1,
+      "parent_median_us": 9.592,
+      "cand_median_us": 5.674,
+      "speedup_vs_parent": 1.6905
+    },
+    {
+      "label": "parent_probe_B",
+      "cfg": {
+        "label": "parent_probe_B",
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1,
+        "split_k": 1,
+        "tile_cols": 128,
+        "grid_blocks": 4,
+        "waves_per_block": 2,
+        "total_waves": 8,
+        "cu_fill_ratio": 0.05,
+        "lds_bytes": 512,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 128,
+        "est_max_blocks_per_cu": 20,
+        "warnings": [
+          "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=8)"
+        ]
+      },
+      "status": "ok",
+      "max_abs_err": 7.63e-05,
+      "allreduce_count": 1,
+      "wave_shfl_count": 0,
+      "global_vec_loads": 0,
+      "syncthreads_count": 0,
+      "parent_median_us": 9.698,
+      "cand_median_us": 25.973,
+      "speedup_vs_parent": 0.3734
+    },
+    {
+      "label": "parent_probe_A",
+      "cfg": {
+        "label": "parent_probe_A",
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1
+      },
+      "resource_estimate": {
+        "feasible": true,
+        "m": 4,
+        "n": 16384,
+        "strategy": "reg_unroll",
+        "threads": 128,
+        "unroll": 1,
+        "split_k": 1,
+        "tile_cols": 128,
+        "grid_blocks": 4,
+        "waves_per_block": 2,
+        "total_waves": 8,
+        "cu_fill_ratio": 0.05,
+        "lds_bytes": 512,
+        "cross_wave_sync": true,
+        "launch_count": 1,
+        "k_iters_per_block": 128,
+        "est_max_blocks_per_cu": 20,
+        "warnings": [
+          "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=8)"
+        ]
+      },
+      "status": "ok",
+      "max_abs_err": 7.63e-05,
+      "allreduce_count": 1,
+      "wave_shfl_count": 0,
+      "global_vec_loads": 0,
+      "syncthreads_count": 0,
+      "parent_median_us": 9.701,
+      "cand_median_us": 26.727,
+      "speedup_vs_parent": 0.363
+    }
+  ]
+}
