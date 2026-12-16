@@ -23,8 +23,13 @@ else:
 
 
 def propose(folder, payload):
-    props = dict(action=dict(type="string", enum=["REWRITE", "MEMORY", "SCHEDULE",
-                "BRANCH", "REPAIR", "STOP"]), hypothesis=dict(type="string"), body=dict(type="string"))
+    actions = ["REWRITE", "MEMORY", "SCHEDULE"]
+    if payload["round"] > 1:
+        actions.extend(["BRANCH", "REPAIR"])
+    if payload["round"] == 3:
+        actions.append("STOP")
+    props = dict(action=dict(type="string", enum=actions),
+                 hypothesis=dict(type="string"), body=dict(type="string"))
     schema = dict(type="object", properties=props, required=list(props), additionalProperties=False)
     advisor = Advisor(dict(read(CONFIG)["model"], max_tokens=3072, thinking_token_budget=384,
                            compact_vllm_json=True), system=raw_edit.SYSTEM, response_schema=schema)
@@ -84,7 +89,8 @@ def step(t, folder, history, feedback, graphs):
         row.update(proposal)
         if row["action"] == "STOP":
             return dict(row, phase="stop")
-        text = raw_edit.render(raw, dims, fused, row["body"])
+        text = raw_edit.render(raw, dims, fused, row["body"], gfx936_alias=True)
+        row["controller_mmac_alias"] = "T.import_source(" in text[len(raw):]
         if any(text == h.get("rendered") for h in history):
             return dict(row, phase="duplicate", error="identical source")
         cid = apply(t, t.g0, raw, text)
@@ -185,11 +191,13 @@ def main(root):
     plan = read(root / "audit.json")
     if plan != read(root / "check/audit.json"):
         raise ValueError("audit mismatch")
-    freeze(root / "protocol.json", dict(audit=receipt(root / "audit.json"), model=receipt(CONFIG),
+    # Completed or explicitly stopped starts remain part of the original cohort.
+    excluded = [name for name in plan["panel"] if (root / "search" / name / "stop.json").exists()]
+    freeze(root / "round-protocol.json", dict(audit=receipt(root / "audit.json"), model=receipt(CONFIG),
            code=[receipt(Path(m)) for m in (__file__, raw_edit.__file__, raw_verify.__file__)],
            panel=plan["panel"], max_calls=30, max_fixed=18, formal_performance_eligible=False))
     for name in plan["panel"]:
-        if (root / "search" / name / "result.json").exists():
+        if name in excluded or (root / "search" / name / "result.json").exists():
             continue
         if not run(root, name, plan):
             break

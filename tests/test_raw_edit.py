@@ -11,6 +11,16 @@ class RawEdit(unittest.TestCase):
         self.assertIn("return _raw_parent(*dims", result)
         self.assertIn("C[i, 0] = bias[0]", result)
 
+    def test_dtk_alias_is_controlled(self):
+        raw = "def build(*dims, block=256, threads=128): return original()\n"
+        body = "with T.Kernel(1) as bx:\n    T.gemm(a,b,c)"
+        before = render(raw, (1,2,3), False, body)
+        after = render(raw, (1,2,3), False, body, gfx936_alias=True)
+        self.assertNotIn("import_source", before)
+        self.assertEqual(after.count("T.import_source("), 1)
+        self.assertIn("__builtin_amdgcn_mmac_f32_16x16x16f16", after)
+        self.assertEqual(after.split("def _raw_target")[0], before.split("def _raw_target")[0])
+
     def test_scope(self):
         for stmt in ("import os", "return C", "T.import_source('x')", "A[i,0]=1",
                      "T = 2", "open('x')", "T.Kernel.__class__"):

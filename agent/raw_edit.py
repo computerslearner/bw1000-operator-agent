@@ -42,12 +42,18 @@ def validate(body):
     return ast.unparse(tree)
 
 
-def render(raw, dims, fused, body):
+def render(raw, dims, fused, body, *, gfx936_alias=False):
     code = validate(body)
     if len(dims) != 3 or not all(type(i) == int and i > 0 for i in dims):
         raise ValueError("expected positive MNK")
     if raw.count("def build(") != 1 or "_raw_parent" in raw or "_raw_target" in raw:
         raise ValueError("unsupported dispatch")
+    if gfx936_alias and "T.gemm(" in code:
+        # Controller-owned DTK spelling only. No import_source in the model API.
+        aliases = ("#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16\n"
+                   "#define __builtin_hcu_mmac_16x16x8_f32 __builtin_amdgcn_mmac_f32_16x16x8f32\n")
+        head, tail = code.split("\n", 1)
+        code = f"{head}\n    T.import_source({aliases!r})\n{tail}"
     prefix = raw.replace("def build(", "def _raw_parent(", 1).rstrip()
     bias = 'bias: T.Tensor((N,), "float16"), ' if fused else ""
     result = prefix + f"""
@@ -86,4 +92,9 @@ body 是完整替换的 ASCII Python 代码，仅一个顶格 with T.Kernel(...,
 外围已定义 M,N,K 和 A[M,K],B[K,N],C[M,N] 均为 FP16。输入不可修改。新代码不能引用 G0 的局部变量。
 常量分块请直接写整数。完整覆盖尾部，越界加载须补零。FP32累加，C存FP16。
 fused=true 时额外有 bias[N] FP16，点积先舍入到FP16，再升FP32加bias后舍入到FP16，再升FP32做SiLU存C。
-不输出import、函数、注解或Markdown。STOP时body为空。可用 T.* API 为 """ + " ".join(sorted(OPS))
+不输出import、函数、注解或Markdown。STOP时body为空。必须写 as (bx, by): ，不能写 as bx, by: 。每次调用都必须加 T. 前缀，严格遵守大小写。
+语法示例 with T.Kernel(T.ceildiv(M, 32), T.ceildiv(N, 32), threads=128) as (bx, by):
+for i,j in T.Parallel(32,32): 只做逐元素赋值。条件写入使用 if，禁用 if_then_else 调用语句。
+使用 T.gemm 时放在 T.Parallel 循环外，传两个二维共享矩阵和一个二维 FP32 fragment。
+融合时把 C 舍入、bias 加法、D 舍入、x=T.Cast("float32",d)、x/(1.0+T.exp(-x)) 分成多行，禁止长嵌套表达式。
+可用 API 为 """ + " ".join("T."+op for op in sorted(OPS))
