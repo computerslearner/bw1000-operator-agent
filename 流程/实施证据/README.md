@@ -2,6 +2,8 @@
 
 ## 三轮探索与整版复测
 
+原始 G0 专项在服务器 shape-search 的 `results/matrix-exploration/raw-g0-01/`。从 study-01 读取模型交付回执、原始源码及设备包。入口为 [静态交接](../../agent/raw_g0.py)、[原样实测](../../agent/raw_verify.py)、[匹配搜索](../../agent/raw_search.py)、[生成预算小试](../../agent/raw_generation.py) 和 [证据复算](../../analysis/raw_results.py)。`audit.json` 的 SHA-256 为 `954f45843724ae1387291bbdffcd5405d813e03fa68ca777ae209e186a29f7e7`。在项目环境下以实验目录为参数运行 `python -m analysis.raw_results`。复测成功回执为 `verify2.dispatch.json` 和 `check/*/verified.json`。早期 verify1 缺少默认镜像，恢复使用历史报告绑定的评分镜像，gen1 为设备未准入。不要重发已有模型请求。
+
 [十五起点及共享首稿](多算子优化平台/engineering_workflow/operator_skills/all_v2/exploration-study.csv)由 `analysis.study_results` 从 study-01 的全部原始证据复算。15 个起点及 6 对共享续写全部完成，无缺测，主要判据 2/15、共享首稿 0/6。每题三个不同 G0 在目标形状采用同一共同计算图，泛化结论受此限制。[分析和停止结论](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十五起点与共享首稿复核)。CSV 的 SHA-256 为 `84c00fbda883c1be6e1fde9c9524de49b4f01b5df6f631f90c6372fc4a26d70f`。
 
 [六窗 100 项](多算子优化平台/engineering_workflow/operator_skills/all_v2/exploration-six.csv)由 combined-02 复算。[迁移首测](多算子优化平台/engineering_workflow/operator_skills/all_v2/transfer-first.csv)保留数值失败。[迁移修复后复测](多算子优化平台/engineering_workflow/operator_skills/all_v2/transfer-corrected.csv)来自 transfer-on-9e，清单与中断的 transfer-03 字节一致，50 项全部从头实测。三份 CSV 均已核对服务器原件 SHA-256。
