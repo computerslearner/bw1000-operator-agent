@@ -13,6 +13,7 @@
 - `confirmed-tail`、`combined-01`、`combined-02` 各有独立 release.json。六窗只按同一目录、同一物理卡的报告复算。前两版的 acceptance.csv 已验证。
 - `transfer-02` 首测保留失败证据及原迁移程序。`transfer-03` 同面板修复复测。使用 `analysis.holdout` 从原始采样核对。两批均不属于导师封存评价。
 - `study-01/plan.json` 固定 15 个生成请求身份、组顺序、预算、共享首稿和判据。各起点的原始 G0 与共同计算框架分列，同图计零增益。
+- `g0-guidance-pilot/` 保存[生成与交接小试](../../tasks/plan.md#bw1000-小试结果)。`plan.json`、`replay.json`、`contract/result.json`、`simple/result.json` 的 SHA-256 前 12 位依次为 `f94b5b6dbcb1`、`9fe07f4ac1ac`、`0a3070ba33bc`、`2fd074a187e2`。回放覆盖 15 份历史 G0，另有两份新生成的 MatMul G0。同图后停止，未新增多轮结果。
 
 本仓库以核心工程为主，保留选定的实验摘要、协议和学习材料。原始记录继续在现有归档中维护；本索引不改变实验资格或数值版本。
 
