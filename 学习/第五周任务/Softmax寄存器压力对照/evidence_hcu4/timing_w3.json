@@ -1,0 +1,430 @@
+{
+  "mode": "pair",
+  "seed": 4003,
+  "shapes": {
+    "S_1024": {
+      "reread_vs_local_cache": {
+        "reread": {
+          "median_us": 12.244,
+          "p90_us": 13.437,
+          "rel_iqr": 0.04
+        },
+        "cand": {
+          "median_us": 9.042,
+          "p90_us": 9.206,
+          "rel_iqr": 0.01042
+        },
+        "reread_over_cand": 1.3541
+      },
+      "reread_vs_online_2pass": {
+        "reread": {
+          "median_us": 12.228,
+          "p90_us": 12.279,
+          "rel_iqr": 0.00442
+        },
+        "cand": {
+          "median_us": 14.198,
+          "p90_us": 14.284,
+          "rel_iqr": 0.00922
+        },
+        "reread_over_cand": 0.8612
+      },
+      "local_cache_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 23.659,
+          "p90_us": 23.818,
+          "rel_iqr": 0.00669
+        },
+        "cand": {
+          "median_us": 8.959,
+          "p90_us": 9.243,
+          "rel_iqr": 0.0459
+        },
+        "torch_cast_over_cand": 2.6408
+      },
+      "local_cache_vs_torch_native": {
+        "torch_native": {
+          "median_us": 14.216,
+          "p90_us": 14.366,
+          "rel_iqr": 0.00712
+        },
+        "cand": {
+          "median_us": 8.982,
+          "p90_us": 9.113,
+          "rel_iqr": 0.02711
+        },
+        "torch_native_over_cand": 1.5827
+      },
+      "reread_3pass_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 23.63,
+          "p90_us": 24.16,
+          "rel_iqr": 0.00552
+        },
+        "cand": {
+          "median_us": 12.351,
+          "p90_us": 12.555,
+          "rel_iqr": 0.01445
+        },
+        "torch_cast_over_cand": 1.9132
+      },
+      "reread_3pass_vs_torch_native": {
+        "torch_native": {
+          "median_us": 14.17,
+          "p90_us": 14.363,
+          "rel_iqr": 0.01127
+        },
+        "cand": {
+          "median_us": 12.292,
+          "p90_us": 12.379,
+          "rel_iqr": 0.00822
+        },
+        "torch_native_over_cand": 1.1528
+      },
+      "online_2pass_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 23.723,
+          "p90_us": 23.946,
+          "rel_iqr": 0.00449
+        },
+        "cand": {
+          "median_us": 14.207,
+          "p90_us": 14.357,
+          "rel_iqr": 0.01117
+        },
+        "torch_cast_over_cand": 1.6698
+      },
+      "online_2pass_vs_torch_native": {
+        "torch_native": {
+          "median_us": 14.195,
+          "p90_us": 14.348,
+          "rel_iqr": 0.01514
+        },
+        "cand": {
+          "median_us": 14.227,
+          "p90_us": 14.375,
+          "rel_iqr": 0.00423
+        },
+        "torch_native_over_cand": 0.9978
+      }
+    },
+    "M_4096": {
+      "reread_vs_local_cache": {
+        "reread": {
+          "median_us": 48.765,
+          "p90_us": 49.252,
+          "rel_iqr": 0.003
+        },
+        "cand": {
+          "median_us": 17.979,
+          "p90_us": 18.026,
+          "rel_iqr": 0.0053
+        },
+        "reread_over_cand": 2.7123
+      },
+      "reread_vs_online_2pass": {
+        "reread": {
+          "median_us": 48.765,
+          "p90_us": 48.852,
+          "rel_iqr": 0.00145
+        },
+        "cand": {
+          "median_us": 51.602,
+          "p90_us": 51.686,
+          "rel_iqr": 0.002
+        },
+        "reread_over_cand": 0.945
+      },
+      "local_cache_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 74.139,
+          "p90_us": 74.301,
+          "rel_iqr": 0.0026
+        },
+        "cand": {
+          "median_us": 18.127,
+          "p90_us": 18.269,
+          "rel_iqr": 0.01518
+        },
+        "torch_cast_over_cand": 4.09
+      },
+      "local_cache_vs_torch_native": {
+        "torch_native": {
+          "median_us": 37.511,
+          "p90_us": 38.3,
+          "rel_iqr": 0.04423
+        },
+        "cand": {
+          "median_us": 18.022,
+          "p90_us": 18.127,
+          "rel_iqr": 0.01072
+        },
+        "torch_native_over_cand": 2.0814
+      },
+      "reread_3pass_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 74.106,
+          "p90_us": 74.258,
+          "rel_iqr": 0.00107
+        },
+        "cand": {
+          "median_us": 48.9,
+          "p90_us": 48.979,
+          "rel_iqr": 0.00512
+        },
+        "torch_cast_over_cand": 1.5155
+      },
+      "reread_3pass_vs_torch_native": {
+        "torch_native": {
+          "median_us": 37.667,
+          "p90_us": 39.289,
+          "rel_iqr": 0.04464
+        },
+        "cand": {
+          "median_us": 48.845,
+          "p90_us": 49.039,
+          "rel_iqr": 0.00202
+        },
+        "torch_native_over_cand": 0.7712
+      },
+      "online_2pass_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 74.076,
+          "p90_us": 74.332,
+          "rel_iqr": 0.00499
+        },
+        "cand": {
+          "median_us": 51.743,
+          "p90_us": 51.937,
+          "rel_iqr": 0.00391
+        },
+        "torch_cast_over_cand": 1.4316
+      },
+      "online_2pass_vs_torch_native": {
+        "torch_native": {
+          "median_us": 36.732,
+          "p90_us": 38.227,
+          "rel_iqr": 0.02744
+        },
+        "cand": {
+          "median_us": 51.736,
+          "p90_us": 51.843,
+          "rel_iqr": 0.00105
+        },
+        "torch_native_over_cand": 0.71
+      }
+    },
+    "L_8192": {
+      "reread_vs_local_cache": {
+        "reread": {
+          "median_us": 100.819,
+          "p90_us": 101.398,
+          "rel_iqr": 0.00092
+        },
+        "cand": {
+          "median_us": 36.888,
+          "p90_us": 37.077,
+          "rel_iqr": 0.008
+        },
+        "reread_over_cand": 2.7331
+      },
+      "reread_vs_online_2pass": {
+        "reread": {
+          "median_us": 100.799,
+          "p90_us": 100.872,
+          "rel_iqr": 0.00087
+        },
+        "cand": {
+          "median_us": 98.701,
+          "p90_us": 98.858,
+          "rel_iqr": 0.00224
+        },
+        "reread_over_cand": 1.0213
+      },
+      "local_cache_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 140.431,
+          "p90_us": 141.514,
+          "rel_iqr": 0.00382
+        },
+        "cand": {
+          "median_us": 37.246,
+          "p90_us": 38.538,
+          "rel_iqr": 0.04379
+        },
+        "torch_cast_over_cand": 3.7704
+      },
+      "local_cache_vs_torch_native": {
+        "torch_native": {
+          "median_us": 56.4,
+          "p90_us": 58.811,
+          "rel_iqr": 0.01891
+        },
+        "cand": {
+          "median_us": 37.16,
+          "p90_us": 41.555,
+          "rel_iqr": 0.04442
+        },
+        "torch_native_over_cand": 1.5178
+      },
+      "reread_3pass_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 140.079,
+          "p90_us": 140.508,
+          "rel_iqr": 0.00119
+        },
+        "cand": {
+          "median_us": 101.009,
+          "p90_us": 101.265,
+          "rel_iqr": 0.00408
+        },
+        "torch_cast_over_cand": 1.3868
+      },
+      "reread_3pass_vs_torch_native": {
+        "torch_native": {
+          "median_us": 56.341,
+          "p90_us": 57.58,
+          "rel_iqr": 0.01032
+        },
+        "cand": {
+          "median_us": 100.907,
+          "p90_us": 101.18,
+          "rel_iqr": 0.0026
+        },
+        "torch_native_over_cand": 0.5583
+      },
+      "online_2pass_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 140.037,
+          "p90_us": 140.395,
+          "rel_iqr": 0.00257
+        },
+        "cand": {
+          "median_us": 98.965,
+          "p90_us": 99.147,
+          "rel_iqr": 0.00506
+        },
+        "torch_cast_over_cand": 1.415
+      },
+      "online_2pass_vs_torch_native": {
+        "torch_native": {
+          "median_us": 56.168,
+          "p90_us": 56.441,
+          "rel_iqr": 0.00436
+        },
+        "cand": {
+          "median_us": 98.923,
+          "p90_us": 99.149,
+          "rel_iqr": 0.00304
+        },
+        "torch_native_over_cand": 0.5678
+      }
+    },
+    "XL_16384": {
+      "reread_vs_local_cache": {
+        "reread": {
+          "median_us": 134.046,
+          "p90_us": 134.277,
+          "rel_iqr": 0.00202
+        },
+        "cand": {
+          "median_us": 40.744,
+          "p90_us": 40.808,
+          "rel_iqr": 0.00475
+        },
+        "reread_over_cand": 3.29
+      },
+      "reread_vs_online_2pass": {
+        "reread": {
+          "median_us": 134.228,
+          "p90_us": 134.5,
+          "rel_iqr": 0.00139
+        },
+        "cand": {
+          "median_us": 155.888,
+          "p90_us": 156.173,
+          "rel_iqr": 0.00207
+        },
+        "reread_over_cand": 0.8611
+      },
+      "local_cache_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 143.573,
+          "p90_us": 143.709,
+          "rel_iqr": 0.00274
+        },
+        "cand": {
+          "median_us": 41.078,
+          "p90_us": 41.118,
+          "rel_iqr": 0.01454
+        },
+        "torch_cast_over_cand": 3.4951
+      },
+      "local_cache_vs_torch_native": {
+        "torch_native": {
+          "median_us": 63.487,
+          "p90_us": 63.702,
+          "rel_iqr": 0.00418
+        },
+        "cand": {
+          "median_us": 40.766,
+          "p90_us": 40.874,
+          "rel_iqr": 0.00752
+        },
+        "torch_native_over_cand": 1.5574
+      },
+      "reread_3pass_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 143.804,
+          "p90_us": 143.858,
+          "rel_iqr": 0.00228
+        },
+        "cand": {
+          "median_us": 134.378,
+          "p90_us": 134.692,
+          "rel_iqr": 0.00177
+        },
+        "torch_cast_over_cand": 1.0701
+      },
+      "reread_3pass_vs_torch_native": {
+        "torch_native": {
+          "median_us": 63.535,
+          "p90_us": 63.855,
+          "rel_iqr": 0.00335
+        },
+        "cand": {
+          "median_us": 134.158,
+          "p90_us": 134.644,
+          "rel_iqr": 0.00385
+        },
+        "torch_native_over_cand": 0.4736
+      },
+      "online_2pass_vs_torch_cast": {
+        "torch_cast": {
+          "median_us": 143.679,
+          "p90_us": 143.855,
+          "rel_iqr": 0.00166
+        },
+        "cand": {
+          "median_us": 155.823,
+          "p90_us": 156.358,
+          "rel_iqr": 0.0036
+        },
+        "torch_cast_over_cand": 0.9221
+      },
+      "online_2pass_vs_torch_native": {
+        "torch_native": {
+          "median_us": 63.586,
+          "p90_us": 63.934,
+          "rel_iqr": 0.00304
+        },
+        "cand": {
+          "median_us": 155.969,
+          "p90_us": 156.214,
+          "rel_iqr": 0.00167
+        },
+        "torch_native_over_cand": 0.4077
+      }
+    }
+  }
+}

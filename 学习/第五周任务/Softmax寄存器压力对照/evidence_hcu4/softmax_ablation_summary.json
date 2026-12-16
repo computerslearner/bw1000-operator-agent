@@ -1,0 +1,422 @@
+{
+  "experiment": "week5_optional_softmax_register_pressure_ablation",
+  "dtype_contract": "FP16 input -> FP32 accumulate/exp -> FP16 output (pure TileLang)",
+  "pytorch_references": {
+    "torch_cast": "torch.softmax(x.float(), dim=-1).half()  # INCLUDES explicit FP16->FP32->FP16 casts",
+    "torch_native": "torch.softmax(x, dim=-1)  # NO external cast (native FP16 call)"
+  },
+  "aa_calibration": {
+    "max_aa_d": 0.00131,
+    "gate_g": 0.03
+  },
+  "correctness": {
+    "local_cache": {
+      "passed": true,
+      "checks": 14,
+      "max_abs_err": 7.62939453125e-06,
+      "max_rowsum_err": 0.0002619624137878418
+    },
+    "reread_3pass": {
+      "passed": true,
+      "checks": 14,
+      "max_abs_err": 3.0517578125e-05,
+      "max_rowsum_err": 0.0002619624137878418
+    },
+    "online_2pass": {
+      "passed": true,
+      "checks": 14,
+      "max_abs_err": 3.0517578125e-05,
+      "max_rowsum_err": 0.0002619624137878418
+    }
+  },
+  "summary_rows": [
+    {
+      "shape_id": "S_1024",
+      "m": 512,
+      "n": 1024,
+      "strategies": {
+        "local_cache": {
+          "wall_median_us": 8.98,
+          "wall_p90_us": 9.24,
+          "reread_over_cand_range": [
+            1.347,
+            1.354
+          ],
+          "torch_cast_us": 23.66,
+          "torch_cast_over_cand_range": [
+            2.57,
+            2.641
+          ],
+          "torch_native_us": 14.22,
+          "torch_native_over_cand_range": [
+            1.583,
+            1.601
+          ],
+          "kernel_us": 8.0,
+          "vgpr": 24,
+          "sgpr": 16,
+          "lds_bytes": 1024,
+          "scratch_bytes": 0,
+          "l2_read_kb": 1025.88,
+          "l2_read_amplification": 1.002,
+          "l2_hit_pct": 4.057,
+          "l1_stall_pct": 0.589,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        },
+        "reread_3pass": {
+          "wall_median_us": 12.35,
+          "wall_p90_us": 12.41,
+          "reread_over_cand_range": [
+            1.0,
+            1.0
+          ],
+          "torch_cast_us": 23.71,
+          "torch_cast_over_cand_range": [
+            1.913,
+            1.928
+          ],
+          "torch_native_us": 14.23,
+          "torch_native_over_cand_range": [
+            1.153,
+            1.163
+          ],
+          "kernel_us": 13.0,
+          "vgpr": 24,
+          "sgpr": 32,
+          "lds_bytes": 1024,
+          "scratch_bytes": 0,
+          "l2_read_kb": 1027.19,
+          "l2_read_amplification": 1.003,
+          "l2_hit_pct": 6.671,
+          "l1_stall_pct": 0.698,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        },
+        "online_2pass": {
+          "wall_median_us": 14.23,
+          "wall_p90_us": 14.36,
+          "reread_over_cand_range": [
+            0.861,
+            0.867
+          ],
+          "torch_cast_us": 23.72,
+          "torch_cast_over_cand_range": [
+            1.656,
+            1.67
+          ],
+          "torch_native_us": 14.2,
+          "torch_native_over_cand_range": [
+            0.996,
+            1.002
+          ],
+          "kernel_us": 15.0,
+          "vgpr": 32,
+          "sgpr": 32,
+          "lds_bytes": 2048,
+          "scratch_bytes": 0,
+          "l2_read_kb": 1027.88,
+          "l2_read_amplification": 1.004,
+          "l2_hit_pct": 8.07,
+          "l1_stall_pct": 0.711,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        }
+      }
+    },
+    {
+      "shape_id": "M_4096",
+      "m": 512,
+      "n": 4096,
+      "strategies": {
+        "local_cache": {
+          "wall_median_us": 18.13,
+          "wall_p90_us": 18.22,
+          "reread_over_cand_range": [
+            2.712,
+            2.721
+          ],
+          "torch_cast_us": 74.14,
+          "torch_cast_over_cand_range": [
+            4.085,
+            4.09
+          ],
+          "torch_native_us": 37.44,
+          "torch_native_over_cand_range": [
+            2.034,
+            2.081
+          ],
+          "kernel_us": 18.0,
+          "vgpr": 36,
+          "sgpr": 80,
+          "lds_bytes": 1024,
+          "scratch_bytes": 0,
+          "l2_read_kb": 4100.56,
+          "l2_read_amplification": 1.001,
+          "l2_hit_pct": 3.452,
+          "l1_stall_pct": 2.725,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        },
+        "reread_3pass": {
+          "wall_median_us": 48.9,
+          "wall_p90_us": 49.05,
+          "reread_over_cand_range": [
+            1.0,
+            1.0
+          ],
+          "torch_cast_us": 74.13,
+          "torch_cast_over_cand_range": [
+            1.515,
+            1.516
+          ],
+          "torch_native_us": 37.5,
+          "torch_native_over_cand_range": [
+            0.752,
+            0.771
+          ],
+          "kernel_us": 49.0,
+          "vgpr": 40,
+          "sgpr": 32,
+          "lds_bytes": 1024,
+          "scratch_bytes": 0,
+          "l2_read_kb": 4697.81,
+          "l2_read_amplification": 1.147,
+          "l2_hit_pct": 30.994,
+          "l1_stall_pct": 1.929,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        },
+        "online_2pass": {
+          "wall_median_us": 51.74,
+          "wall_p90_us": 51.94,
+          "reread_over_cand_range": [
+            0.944,
+            0.945
+          ],
+          "torch_cast_us": 74.08,
+          "torch_cast_over_cand_range": [
+            1.431,
+            1.435
+          ],
+          "torch_native_us": 36.73,
+          "torch_native_over_cand_range": [
+            0.708,
+            0.728
+          ],
+          "kernel_us": 52.0,
+          "vgpr": 44,
+          "sgpr": 32,
+          "lds_bytes": 2048,
+          "scratch_bytes": 0,
+          "l2_read_kb": 4644.31,
+          "l2_read_amplification": 1.134,
+          "l2_hit_pct": 31.728,
+          "l1_stall_pct": 1.743,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        }
+      }
+    },
+    {
+      "shape_id": "L_8192",
+      "m": 512,
+      "n": 8192,
+      "strategies": {
+        "local_cache": {
+          "wall_median_us": 37.13,
+          "wall_p90_us": 37.42,
+          "reread_over_cand_range": [
+            2.73,
+            2.736
+          ],
+          "torch_cast_us": 139.98,
+          "torch_cast_over_cand_range": [
+            3.769,
+            3.773
+          ],
+          "torch_native_us": 56.17,
+          "torch_native_over_cand_range": [
+            1.518,
+            1.521
+          ],
+          "kernel_us": 33.0,
+          "vgpr": 60,
+          "sgpr": 80,
+          "lds_bytes": 1024,
+          "scratch_bytes": 0,
+          "l2_read_kb": 8200.06,
+          "l2_read_amplification": 1.001,
+          "l2_hit_pct": 3.114,
+          "l1_stall_pct": 2.64,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        },
+        "reread_3pass": {
+          "wall_median_us": 101.01,
+          "wall_p90_us": 101.29,
+          "reread_over_cand_range": [
+            1.0,
+            1.0
+          ],
+          "torch_cast_us": 140.13,
+          "torch_cast_over_cand_range": [
+            1.387,
+            1.387
+          ],
+          "torch_native_us": 56.22,
+          "torch_native_over_cand_range": [
+            0.557,
+            0.558
+          ],
+          "kernel_us": 102.0,
+          "vgpr": 112,
+          "sgpr": 16,
+          "lds_bytes": 1024,
+          "scratch_bytes": 0,
+          "l2_read_kb": 13550.31,
+          "l2_read_amplification": 1.654,
+          "l2_hit_pct": 14.699,
+          "l1_stall_pct": 4.406,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        },
+        "online_2pass": {
+          "wall_median_us": 98.97,
+          "wall_p90_us": 99.26,
+          "reread_over_cand_range": [
+            1.02,
+            1.021
+          ],
+          "torch_cast_us": 140.09,
+          "torch_cast_over_cand_range": [
+            1.415,
+            1.418
+          ],
+          "torch_native_us": 56.17,
+          "torch_native_over_cand_range": [
+            0.568,
+            0.569
+          ],
+          "kernel_us": 98.0,
+          "vgpr": 64,
+          "sgpr": 32,
+          "lds_bytes": 2048,
+          "scratch_bytes": 0,
+          "l2_read_kb": 12584.5,
+          "l2_read_amplification": 1.536,
+          "l2_hit_pct": 16.095,
+          "l1_stall_pct": 2.998,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        }
+      }
+    },
+    {
+      "shape_id": "XL_16384",
+      "m": 256,
+      "n": 16384,
+      "strategies": {
+        "local_cache": {
+          "wall_median_us": 40.88,
+          "wall_p90_us": 41.06,
+          "reread_over_cand_range": [
+            3.29,
+            3.303
+          ],
+          "torch_cast_us": 143.78,
+          "torch_cast_over_cand_range": [
+            3.495,
+            3.529
+          ],
+          "torch_native_us": 63.48,
+          "torch_native_over_cand_range": [
+            1.557,
+            1.562
+          ],
+          "kernel_us": 36.0,
+          "vgpr": 136,
+          "sgpr": 96,
+          "lds_bytes": 1024,
+          "scratch_bytes": 0,
+          "l2_read_kb": 8206.62,
+          "l2_read_amplification": 1.002,
+          "l2_hit_pct": 5.392,
+          "l1_stall_pct": 2.137,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        },
+        "reread_3pass": {
+          "wall_median_us": 134.38,
+          "wall_p90_us": 134.69,
+          "reread_over_cand_range": [
+            1.0,
+            1.0
+          ],
+          "torch_cast_us": 143.8,
+          "torch_cast_over_cand_range": [
+            1.069,
+            1.07
+          ],
+          "torch_native_us": 63.53,
+          "torch_native_over_cand_range": [
+            0.473,
+            0.474
+          ],
+          "kernel_us": 135.0,
+          "vgpr": 24,
+          "sgpr": 32,
+          "lds_bytes": 1024,
+          "scratch_bytes": 0,
+          "l2_read_kb": 18549.88,
+          "l2_read_amplification": 2.264,
+          "l2_hit_pct": 18.857,
+          "l1_stall_pct": 1.537,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        },
+        "online_2pass": {
+          "wall_median_us": 156.05,
+          "wall_p90_us": 156.61,
+          "reread_over_cand_range": [
+            0.861,
+            0.861
+          ],
+          "torch_cast_us": 143.68,
+          "torch_cast_over_cand_range": [
+            0.92,
+            0.922
+          ],
+          "torch_native_us": 63.54,
+          "torch_native_over_cand_range": [
+            0.407,
+            0.408
+          ],
+          "kernel_us": 158.0,
+          "vgpr": 24,
+          "sgpr": 32,
+          "lds_bytes": 2048,
+          "scratch_bytes": 0,
+          "l2_read_kb": 14005.25,
+          "l2_read_amplification": 1.71,
+          "l2_hit_pct": 10.253,
+          "l1_stall_pct": 1.351,
+          "isa_v_exp_f32": null,
+          "isa_scratch_bytes": null,
+          "isa_scratch_ops": null
+        }
+      }
+    }
+  ]
+}
