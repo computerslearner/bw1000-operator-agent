@@ -17,6 +17,22 @@ def run(out):
         config=bound(item["config"])
         file=generation.RUNS/run/"generation.json"
         if file.exists():
+            state=read(file)
+            if (state["status"]=="failed" and state["stage"]=="generate"
+                    and state["model_calls"]<spec["budget"]["generation"]
+                    and (bound(state["config"])==config and state["id"]==run)):
+                with service(config,run):
+                    if state!=read(file):
+                        continue
+                    try:
+                        generation.repair(run,budget=spec["budget"]["generation"],defer_device=True)
+                    except ValueError:
+                        if read(file)["status"]!="failed":
+                            raise
+                    result=read(file)
+                    if result["model_calls"]!=state["model_calls"]+1:
+                        raise ValueError("repair budget mismatch")
+                    print(item["key"],item["index"],result["status"],flush=True)
             continue
         with service(config,run):
             if file.exists():
