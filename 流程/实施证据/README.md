@@ -2,6 +2,8 @@
 
 ## 三轮探索与整版复测
 
+[六窗 100 项](多算子优化平台/engineering_workflow/operator_skills/all_v2/exploration-six.csv)由 combined-02 复算。[迁移首测](多算子优化平台/engineering_workflow/operator_skills/all_v2/transfer-first.csv)保留数值失败。[迁移修复后复测](多算子优化平台/engineering_workflow/operator_skills/all_v2/transfer-corrected.csv)来自 transfer-on-9e，清单与中断的 transfer-03 字节一致，50 项全部从头实测。三份 CSV 均已核对服务器原件 SHA-256。
+
 服务器隔离工程 `/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/`。原始响应、编译日志、设备包回执和全部失败记录保留在服务器。[结果解释](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#分轮提案与归因实测)。
 
 - `development-01`、`development-02` 由 `analysis.exploration_gate` 复算。原版搜索代码存于前者的 `code/`。第二批使用 392ee6d 的分轮协议。`rounds-02/fused-tail/result.json` 是后续版本对第一轮的独立复核。
