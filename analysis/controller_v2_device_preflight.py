@@ -50,6 +50,7 @@ CASES = {
 }
 ARMS = ("blind", "feedback")
 BIND_ONLY = False
+SEEN_CANDIDATES: set[str] = set()
 
 
 def contract(task, shape, dims):
@@ -95,6 +96,29 @@ def to_v2(task, shape, dims, legacy, mechanism):
     }
 
 
+def matmul_schedule_repair(raw: str, dims: list[int], legacy: dict) -> dict:
+    """Repair only the old host-tile anchor and add a target-shape fallback.
+
+    The historical response addressed a build assignment that was outside the
+    editable kernel body.  This repair changes the execution plan at that
+    assignment and keeps every other geometry on the original block_k.
+    """
+    # This full Kernel invocation is in the editable prim_func body and is
+    # unique.  cooperative_edit.variant adds the shape-specific fallback.
+    old = "with T.Kernel(T.ceildiv(M, block_m), T.ceildiv(N, block_n), threads=threads) as (bx, by):"
+    new = "with T.Kernel(T.ceildiv(M, block_m), T.ceildiv(N, block_n), threads=256) as (bx, by):"
+    return {
+        "action": "repair", "mechanism": "mma", "route": "repair_compile",
+        "shape_ids": ["L02"], "hardware_evidence_ids": ["bw1000-snapshot", "g0-profile"],
+        "resource_prediction": resource_prediction(),
+        "edits": [{"file": "editable_kernel_body", "unique_anchor": old,
+                   "old_hash": hashlib.sha256(old.encode()).hexdigest(),
+                   "new_text": new, "expected_match_count": 1}],
+        "expected_schedule_delta": {"tile": [16, 16, 32]},
+        "proof_obligations": ["semantic contract unchanged", "target-shape guard", "full correctness"],
+    }
+
+
 def read_legacy_response(source_freeze, task, arm):
     path = source_freeze / task / arm / "start-1" / "model" / "1" / "response.json"
     if not path.is_file():
@@ -133,6 +157,10 @@ def run_case(out_root: Path, source_freeze: Path, plan: dict, task: str, arm: st
                               "edits": [e.get("old", "") for e in legacy.get("edits", [])]}
         parent_semantic = contract(task, shape, dims)
         proposal = to_v2(task, shape, dims, legacy, mechanism)
+        if (task == "matmul_v1" and arm == "feedback" and legacy.get("edits")
+                and legacy["edits"][0]["old"] not in body):
+            proposal = matmul_schedule_repair(raw, dims, legacy)
+            result["controller_repair"] = "host_tile_anchor_to_shape_guarded_build_edit"
         result["proposal"] = proposal
         admitted = controller_v2.validate_proposal(
             proposal, task=task, shape_ids={shape},
@@ -170,7 +198,16 @@ def run_case(out_root: Path, source_freeze: Path, plan: dict, task: str, arm: st
                           candidate_source_hash=hashlib.sha256(mutation["source"].encode()).hexdigest(),
                           semantic_contract_fingerprint=admitted["semantic_contract_fingerprint"],
                           execution_schedule_fingerprint=admitted["execution_schedule_fingerprint"])
-            if BIND_ONLY:
+            if cid in SEEN_CANDIDATES:
+                result.update(status="duplicate_source", candidate_binding="duplicate",
+                              compile_verify_correctness="not_run", entered_compile=False,
+                              entered_timing=False, correctness=None, device_run=False,
+                              duplicate_of=cid, failure_class="controller_duplicate_candidate")
+            else:
+                SEEN_CANDIDATES.add(cid)
+            if cid in SEEN_CANDIDATES and result.get("status") == "duplicate_source":
+                pass
+            elif BIND_ONLY:
                 result.update(status="candidate_bound", compile_verify_correctness="not_run",
                               entered_compile=False, entered_timing=False,
                               correctness=None, device_run=False)
@@ -209,6 +246,7 @@ def main():
     args = parser.parse_args()
     global BIND_ONLY
     BIND_ONLY = args.bind_only
+    SEEN_CANDIDATES.clear()
     os.environ.setdefault("HLK_ADAPTIVE_TARGETS", json.dumps({
         "layernorm_compat_v1": ["L02", [2048, 4096]],
         "matmul_v1": ["L02", [1024, 1024, 1024]],

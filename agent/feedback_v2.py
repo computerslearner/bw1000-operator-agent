@@ -70,12 +70,41 @@ def apply_feedback_proposal(raw: str, task: str, dims: list[int], state: dict[st
     from . import cooperative_edit
     edits = [{"old": e["unique_anchor"], "new": e["new_text"]}
              for e in proposal["edits"]]
+    if any(e["file"] != "editable_kernel_body" for e in proposal["edits"]):
+        # Host/build edits are admitted only when the proposal carries an
+        # explicit target-shape guard.  This preserves the original build for
+        # every other registered geometry.
+        dims = parent_semantic.get("shape_spec", {}).get("dims", [])
+        updated = controller_v2.apply_exact_edits(raw, proposal["edits"])
+        if not controller_v2.has_shape_guard(updated, dims):
+            raise ValueError("target shape guard missing from host schedule edit")
+        return {"source": updated, "body": state.get("body", ""),
+                "mode": state.get("mode", "original"),
+                "ast": controller_v2.fingerprint(updated),
+                "action": proposal["action"], "controller_transforms": ["target_shape_guard"],
+                "proposal_v2": admitted, "route": proposal["route"],
+                "mechanism": proposal["mechanism"]}
     # local edits preserve the original host closure and are then rendered with
     # the existing shape guard.  Semantic admission above permits AST changes
     # when they are execution-plan changes.
     legacy = {"action": "local", "edits": edits, "body": "",
               "hypothesis": "Proposal v2 admitted"}
-    result = cooperative_edit.edit(raw, task, dims, state, legacy)
+    if task == "matmul_v1" and "T.import_source" in state.get("body", ""):
+        # The parent G0 owns a verified compiler bridge.  Preserve its exact
+        # AST while applying a body-local schedule edit, then use the existing
+        # shape-specific variant wrapper.  The model cannot add or rewrite the
+        # bridge because Proposal v2 rejects import_source in new_text.
+        body = cooperative_edit.replacements(state["body"], edits)
+        if body.count("T.import_source") != state["body"].count("T.import_source"):
+            raise ValueError("fixed import_source bridge changed")
+        source = cooperative_edit.variant(raw, dims, body)
+        result = {"source": source, "body": body, "mode": state.get("mode", "original"),
+                  "ast": cooperative_edit.identity(body), "action": proposal["action"],
+                  "controller_transforms": ["preserve_fixed_import_source"]}
+    else:
+        result = cooperative_edit.edit(raw, task, dims, state, legacy)
+    if not controller_v2.has_shape_guard(result["source"], dims):
+        raise ValueError("target shape guard missing from schedule candidate")
     result["proposal_v2"] = admitted
     result["route"] = proposal["route"]
     result["mechanism"] = proposal["mechanism"]

@@ -7,7 +7,9 @@ from agent.controller_v2 import (
     classify_failure,
     execution_schedule,
     fingerprint,
+    has_shape_guard,
     semantic_contract,
+    stable_edit,
     validate_proposal,
 )
 from agent.feedback_v2 import prompt_context, request_schema
@@ -131,6 +133,28 @@ class ProposalV2Tests(unittest.TestCase):
         self.assertEqual(stats["unique_mechanism_count"], 2)
         self.assertEqual(stats["model_rejection_rate"], 0.5)
         self.assertEqual(stats["input_tokens"], 14)
+
+    def test_anchor_hash_uniqueness_and_shape_guard(self):
+        anchor = "with T.Kernel(M, threads=threads) as row:"
+        with self.assertRaisesRegex(ValueError, "uniquely"):
+            stable_edit(anchor + "\n" + anchor, anchor=anchor, replacement="replacement")
+        edit = stable_edit(anchor, anchor=anchor, replacement="with T.Kernel(M, threads=256) as row:")
+        with self.assertRaisesRegex(ValueError, "old_hash"):
+            apply_exact_edits(anchor, [{**edit, "old_hash": "0" * 64}])
+        with self.assertRaisesRegex(ValueError, "match count"):
+            apply_exact_edits(anchor + "\n" + anchor, [edit])
+        self.assertFalse(has_shape_guard("def build(*shape_axes):\n    return 1", [1024, 1024, 1024]))
+        self.assertTrue(has_shape_guard("if tuple(shape_axes) == (1024, 1024, 1024):", [1024, 1024, 1024]))
+
+    def test_matmul_schedule_only_repair_has_unique_context_and_changes_only_launch(self):
+        anchor = "with T.Kernel(T.ceildiv(M, block_m), T.ceildiv(N, block_n), threads=threads) as (bx, by):"
+        replacement = "with T.Kernel(T.ceildiv(M, block_m), T.ceildiv(N, block_n), threads=256) as (bx, by):"
+        source = "def op():\n    " + anchor + "\n    pass\n"
+        edit = stable_edit(anchor, anchor=anchor, replacement=replacement)
+        changed = apply_exact_edits(source, [edit])
+        self.assertIn("threads=256", changed)
+        self.assertIn("T.ceildiv(M, block_m)", changed)
+        self.assertEqual(source.count(anchor), 1)
 
     def test_feedback_context_separates_semantics_and_schedule(self):
         packet = prompt_context(

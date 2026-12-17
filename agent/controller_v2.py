@@ -233,6 +233,25 @@ def apply_exact_edits(source: str, edits: list[dict[str, Any]]) -> str:
     return result
 
 
+def has_shape_guard(source: str, dims: list[int] | tuple[int, ...]) -> bool:
+    """Check for an explicit target-shape guard in a generated build."""
+    return repr(tuple(dims)) in source
+
+
+def stable_edit(source: str, *, anchor: str, replacement: str,
+                file: str = "editable_kernel_body") -> dict[str, Any]:
+    """Construct an exact edit only when its contextual anchor is unique."""
+    if source.count(anchor) != 1:
+        raise ValueError("anchor must uniquely match current parent body")
+    return {
+        "file": file,
+        "unique_anchor": anchor,
+        "old_hash": hashlib.sha256(anchor.encode()).hexdigest(),
+        "new_text": replacement,
+        "expected_match_count": 1,
+    }
+
+
 def extract_semantic_contract(source: str, *, task: str,
                               shape_spec: dict[str, Any], dtype: Any = "unknown",
                               layout: Any = "unknown", reduction_axis: Any = None,
@@ -291,5 +310,6 @@ def aggregate_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
 
 __all__ = ["PROPOSAL_FIELDS", "canonical", "fingerprint", "semantic_contract",
            "execution_schedule", "contract_bundle", "schema", "validate_proposal",
-           "apply_exact_edits", "extract_semantic_contract", "classify_failure",
+           "apply_exact_edits", "has_shape_guard", "stable_edit",
+           "extract_semantic_contract", "classify_failure",
            "aggregate_metrics"]
