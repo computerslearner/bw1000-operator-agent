@@ -72,7 +72,8 @@
       ],
       "selected": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
       "decision": "replay_blocked after graph schema controller error; no performance claim",
-      "evidence": "layernorm-l02-result.json and layernorm-l02-replay.json"
+      "evidence": "layernorm-l02-result.json and layernorm-l02-replay.json",
+      "status": "replay_blocked"
     },
     {
       "task": "matmul_v1",
@@ -141,7 +142,8 @@
       ],
       "selected": "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e",
       "decision": "retain round-1 64x64x16 candidate; stop after round-2 correctness failure",
-      "evidence": "matmul-l02-result.json"
+      "evidence": "matmul-l02-result.json",
+      "status": "screening_gain_not_independently_confirmed"
     },
     {
       "task": "reduce_sum_v1",
