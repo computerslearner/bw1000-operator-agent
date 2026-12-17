@@ -142,5 +142,12 @@ class AdaptiveContract(unittest.TestCase):
         self.assertIn("G0-final-matmul4-",text)
         self.assertIn("script_sha[:8]",text)
 
+    def test_reduce_g0_script_creates_fresh_output_directory(self):
+        text=(Path(__file__).parents[1]/'agent/adaptive_g0_reduce_once.py').read_text()
+        self.assertIn("t.out.mkdir(parents=True,exist_ok=True)",text)
+        self.assertIn("(t.out/'admissions').mkdir(parents=True,exist_ok=True)",text)
+        self.assertIn("G0-final-reduce-",text)
+        self.assertIn("script_sha[:8]",text)
+
 
 if __name__=='__main__':unittest.main()
