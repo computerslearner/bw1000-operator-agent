@@ -57,6 +57,10 @@ def run(config: Path, out: Path):
         record.update(http_status=getattr(exc, "code", None), error_body_summary=error_summary(exc, body_error))
         state.update(status="model_service_failure", http_status=getattr(exc, "code", None),
                      error_body_summary=record["error_body_summary"])
+    except ValueError as exc:
+        record.update(failure_class="response_schema_failure", error_body_summary=error_summary(exc))
+        state.update(status="response_schema_failure", error_type=type(exc).__name__,
+                     error_body_summary=record["error_body_summary"])
     except Exception as exc:
         record.update(error_body_summary=error_summary(exc))
         state.update(status="model_service_failure", error_type=type(exc).__name__,
