@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 import os
 import time
@@ -207,6 +208,19 @@ def _measure_once(t, cid, label, work, ledger):
     return proof, report, graphs, package
 
 
+def _apply_candidate(t, parent, source_text, candidate_text, *, shape_spec=None):
+    """Call old/new study adapters while preserving the bound target shape."""
+    from agent.study_search import apply
+    expected = shape_spec if shape_spec is not None else t.base.get("shape_spec")
+    if expected is None or t.base.get("shape_spec") != expected:
+        raise ValueError("controller_source_candidate_binding: shape_spec mismatch")
+    if "shape_spec" in inspect.signature(apply).parameters:
+        value = apply(t, parent, source_text, candidate_text, shape_spec=expected)
+    else:
+        value = apply(t, parent, source_text, candidate_text)
+    return getattr(value, "id", value)
+
+
 def _run_model_arm(t, case, arm, seed, work, cfg, ledger):
     """Run three bounded source rounds; blind receives no timing feedback."""
     from agent import adaptive_policy as policy, cooperative_edit as edit
@@ -247,7 +261,8 @@ def _run_model_arm(t, case, arm, seed, work, cfg, ledger):
                 if source_key in seen_sources:
                     row.update(phase="source_duplicate", duplicate_of=source_key)
                 else:
-                    cid = apply(t, parent, source(t, parent), mutation["source"], shape_spec=t.base["shape_spec"]).id
+                    cid = _apply_candidate(t, parent, source(t, parent), mutation["source"],
+                                           shape_spec=t.base["shape_spec"])
                     row["candidate"] = cid
                     proof, report, graphs, package = measure(t, turn, "candidate", cid, ledger)
                     row["evaluation"] = proof

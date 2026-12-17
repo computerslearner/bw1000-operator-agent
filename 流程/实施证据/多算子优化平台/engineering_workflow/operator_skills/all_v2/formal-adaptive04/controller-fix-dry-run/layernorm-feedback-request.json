@@ -1,0 +1,15 @@
+{
+  "task": "layernorm_compat_v1",
+  "shape": "L02",
+  "arm": "feedback",
+  "request": "replayed_existing_response",
+  "proposal_action": "schedule",
+  "candidate_binding": "model_rejected",
+  "failure_class": "model_invalid_proposal_rejected_by_controller",
+  "compile": "not_run_no_gpu",
+  "verify": "not_run_no_gpu",
+  "timing": "not_run_no_gpu",
+  "model_requests": 0,
+  "frozen_evidence_unchanged": true,
+  "error": "ValueError: schedule changed computation structure"
+}
