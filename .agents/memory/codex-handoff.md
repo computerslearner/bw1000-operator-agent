@@ -1,5 +1,7 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+2026-12-17 后续授权的最后限额验证已结束。独立分支 codex/raw-g0-agent-study 预登记后回放上批 11 条，再以 B-only 跑 MatMul M03、LayerNorm M03、ReduceSum M04，每形状恰好两请求，共六条。combined-02 冻结交付同卡重测为 F，旧中位数未用作胜负。MatMul 候选 d7dc22d13be3 通过对 F 独立三窗 1.08340～1.09029×，仅保留该点源码与证据。其他两题没有正确候选。A 交付口径不可直接对齐，20% 节时条件不可判。生产未变、支线不整体晋升，本次到此结束，不自动追加实验。原件在 shape-search/results/matrix-exploration/raw-g0-01/last-check，当前无运行或等待任务。见[去留记录](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#最后一次限额去留验证)及 raw-last.csv。
+
 2026-12-17 用户要求先做多算子多形状可行性测试，暂不做消融。独立分支 `codex/raw-g0-agent-study` 的 `agent.raw_smoke` 已完成 MatMul、LayerNorm、ReduceSum 各两个形状，11 次真实请求，无运行中或等待任务。新卡 0000:86:00.0 已重测三个历史 contract G0，未用轻量生成。三项有正确候选，只有 MatMul M03 首轮初筛 1.278×，其余保留 G0。旧 ablation 断点保留，不自动恢复。见该分支的[小试记录](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#多算子多形状可行性小试)及 `raw-smoke.csv`。服务器证据为 shape-search/results/matrix-exploration/raw-g0-01/feasibility。ReduceSum 首轮 x/y 与包装 X/Y 的歧义单列；M03 模型的 16 块说法错误，实际原图 512 块，占用率未知。
 
 ## 分轮提案与完整复核
