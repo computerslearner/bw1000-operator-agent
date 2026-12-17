@@ -11,7 +11,7 @@ from pathlib import Path
 
 from agent.generation import read
 from agent.model_service_preflight import (error_summary, metrics, parse_response,
-                                            request_body, request_identity)
+                                            request_body, request_identity, token_fields)
 
 
 def run(config: Path, out: Path):
@@ -58,6 +58,15 @@ def run(config: Path, out: Path):
         state.update(status="model_service_failure", http_status=getattr(exc, "code", None),
                      error_body_summary=record["error_body_summary"])
     except ValueError as exc:
+        try:
+            payload = json.loads(raw)
+            usage = token_fields(payload.get("usage"))
+            record.update(input_tokens=usage["input_tokens"],
+                          output_tokens=usage["output_tokens"],
+                          reasoning_tokens=usage["reasoning_tokens"],
+                          total_tokens=usage["total_tokens"])
+        except Exception:
+            pass
         record.update(failure_class="response_schema_failure", error_body_summary=error_summary(exc))
         state.update(status="response_schema_failure", error_type=type(exc).__name__,
                      error_body_summary=record["error_body_summary"])
