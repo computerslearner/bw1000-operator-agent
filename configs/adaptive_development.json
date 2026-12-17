@@ -1,0 +1,21 @@
+{
+  "purpose": "three-point hardware-aware adaptive multi-round development test",
+  "origin": "results/matrix-exploration/raw-g0-01/cooperative-01",
+  "cases": [["matmul_v1","L01",[512,512,512]],["layernorm_compat_v1","L03",[4096,1024]],["reduce_sum_v1","M03",[1024,256]]],
+  "max_total_new_requests": 6,
+  "max_requests_per_shape": 2,
+  "max_tokens_first": 3072,
+  "max_tokens_second": 1536,
+  "thinking_token_budget": 384,
+  "temperature": 0.7,
+  "pci": "0000:86:00.0",
+  "cpu": 16,
+  "admission_attempts": 3,
+  "admission_interval_seconds": 60,
+  "max_seconds_per_shape": 1800,
+  "minimum_gain": 0.03,
+  "max_relative_iqr": 0.1,
+  "no_new_generation": true,
+  "no_out_of_scope_performance": true,
+  "production_changed": false
+}
