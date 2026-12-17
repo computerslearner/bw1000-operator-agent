@@ -1,0 +1,11 @@
+{
+  "stage": "formal_adaptive04.run before first case",
+  "classification": "controller_import_failure",
+  "model_requests": 0,
+  "device_container_started": false,
+  "operator_failure": false,
+  "message": "isolated formal agent package lacked raw_last/raw_smoke; cooperative_edit import failed",
+  "traceback": "ImportError: cannot import name raw_last from agent (formal-adaptive04-20261218-01/agent/__init__.py)",
+  "repair": "copied raw_last.py/raw_smoke.py plus explicit raw_edit.py/raw_search.py/raw_verify.py; namespace package started from formal directory",
+  "repair_evidence": ["namespace-smoke.json", "namespace-hashes.txt"]
+}

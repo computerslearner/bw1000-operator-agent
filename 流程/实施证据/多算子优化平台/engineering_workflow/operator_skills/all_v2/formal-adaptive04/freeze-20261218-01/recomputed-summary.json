@@ -1,0 +1,797 @@
+{
+  "experiment_id": "formal-adaptive04",
+  "status": "independently_recomputed",
+  "source_summary": "summary.json",
+  "cases": [
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "dims": [
+        2048,
+        4096
+      ],
+      "arms": {
+        "fixed": {
+          "starts": 3,
+          "statuses": [
+            "flat",
+            "gain",
+            "gain"
+          ],
+          "model_requests": 0
+        },
+        "menu": {
+          "starts": 3,
+          "statuses": [
+            "gain",
+            "gain",
+            "gain"
+          ],
+          "model_requests": 0
+        },
+        "blind": {
+          "starts": 3,
+          "statuses": [
+            "flat",
+            "gain",
+            "gain"
+          ],
+          "model_requests": 9
+        },
+        "feedback": {
+          "starts": 3,
+          "statuses": [
+            "flat",
+            "gain",
+            "gain"
+          ],
+          "model_requests": 9
+        }
+      },
+      "model_requests": 18,
+      "correctness": {
+        "reports": 36,
+        "passed": 36
+      },
+      "pair_counts": {
+        "gain": 9,
+        "flat": 3,
+        "platform_or_controller_error": 0
+      },
+      "speedups": [
+        0.9994241862578421,
+        1.000176724553238,
+        0.9995885124288612,
+        2.74690957187757,
+        2.7639049736982684,
+        2.762335944653576,
+        2.5721052330156073,
+        2.565456017121902,
+        2.570016327926975,
+        2.7576184185745825,
+        2.7591787981786697,
+        2.756841893016095,
+        2.572590844467593,
+        2.571719394738776,
+        2.573864631201807,
+        2.7544957070666642,
+        2.7550922225084045,
+        2.7614520755967993,
+        1.0001816831016088,
+        1.0001043487271513,
+        1.0011332107241775,
+        2.7581513168796876,
+        2.756072113735066,
+        2.7557967996112325,
+        2.572595658280315,
+        2.5688728226921755,
+        2.5707038973250844,
+        1.00027353012656,
+        1.0003195103165523,
+        0.9997241012780644,
+        2.7559279770632346,
+        2.762772214189313,
+        2.756198418799313,
+        2.573184256543409,
+        2.5711355331428614,
+        2.572084551508981
+      ],
+      "relative_iqrs": [
+        0.0013533367175828143,
+        0.0009477761998990066,
+        0.0016138163699990719,
+        0.004710158426855562,
+        0.006372596929478597,
+        0.0039390685993649045,
+        0.0037720615332518374,
+        0.004965438388714083,
+        0.0016822429906542737,
+        0.0031288442710427932,
+        0.0031628107697899794,
+        0.006092105667270727,
+        0.0037346443163254655,
+        0.0028892392884232645,
+        0.0022088947737361054,
+        0.0041621976403541225,
+        0.004466996472844285,
+        0.002710293366699111,
+        0.0018881978802349013,
+        0.001070975875929528,
+        0.0017004213045552434,
+        0.004710444162911481,
+        0.00339401553190159,
+        0.0027134949815361795,
+        0.0036500714692775543,
+        0.002452563848816669,
+        0.003533964984167053,
+        0.0013820533253030784,
+        0.0015757667884515887,
+        0.0012539910443736125,
+        0.004346004677541976,
+        0.005125939816938788,
+        0.003306068031132903,
+        0.0024094582926819774,
+        0.004072333662964481,
+        0.0015788801813328833
+      ],
+      "pytorch_wall_speedups": {
+        "g0_report": [
+          3.0742637940489987,
+          3.068741086940315,
+          3.07365827862777,
+          3.074056267467096,
+          3.0771617112639236,
+          3.0802500162274558,
+          3.066272834326238,
+          3.0628106564102113,
+          3.0750998474320137,
+          3.075803700532989,
+          3.0776350779272765,
+          3.0689260326998395
+        ],
+        "seed_report": [
+          3.0661408356456255,
+          8.425057290982458,
+          7.872004373429688,
+          3.0731643205361623,
+          8.361632682198458,
+          7.850137474117527,
+          3.06853056616466,
+          8.459815299599535,
+          7.862287033364105,
+          3.08069709486694,
+          8.43014010070504,
+          7.870873172732122
+        ],
+        "f_report": [
+          7.906095416461919,
+          7.842602723148242,
+          7.842592946791825,
+          7.845622485495768,
+          7.824195930332262,
+          7.875570715568838,
+          7.85529761923159,
+          7.85728795620325,
+          7.8481219594105385,
+          7.848306211944933,
+          7.857251154122501,
+          7.836206704615454
+        ]
+      },
+      "speedup_min": 0.9994241862578421,
+      "speedup_max": 2.7639049736982684,
+      "max_relative_iqr": 0.006372596929478597
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "dims": [
+        1024,
+        1024,
+        1024
+      ],
+      "arms": {
+        "fixed": {
+          "starts": 2,
+          "statuses": [
+            "flat",
+            "gain"
+          ],
+          "model_requests": 0
+        },
+        "menu": {
+          "starts": 2,
+          "statuses": [
+            "gain",
+            "gain"
+          ],
+          "model_requests": 0
+        },
+        "blind": {
+          "starts": 2,
+          "statuses": [
+            "flat",
+            "gain"
+          ],
+          "model_requests": 6
+        },
+        "feedback": {
+          "starts": 2,
+          "statuses": [
+            "flat",
+            "gain"
+          ],
+          "model_requests": 6
+        }
+      },
+      "model_requests": 12,
+      "correctness": {
+        "reports": 24,
+        "passed": 24
+      },
+      "pair_counts": {
+        "gain": 5,
+        "flat": 3,
+        "platform_or_controller_error": 0
+      },
+      "speedups": [
+        1.0003376242596502,
+        0.9996146541733856,
+        0.9997010233763638,
+        2.350915189877257,
+        2.345124735885341,
+        2.3465349952758197,
+        2.457841713214521,
+        2.3494527149541513,
+        2.3569405822106653,
+        2.3559257875292374,
+        2.4395226628823905,
+        2.4576752081019415,
+        0.9995088005916052,
+        1.0000088907855897,
+        1.0005664184317462,
+        2.4278309055492686,
+        2.4551898625124795,
+        2.366459104319148,
+        0.9997989919705023,
+        0.9998671523816354,
+        1.0004678290823177,
+        2.4541847192530124,
+        2.440674434430301,
+        2.455865584068096
+      ],
+      "relative_iqrs": [
+        0.0012581950264167548,
+        0.0011693759142598396,
+        0.0015829874737736875,
+        0.049272245862310514,
+        0.028018450009356842,
+        0.04861560312038178,
+        0.049505021084371756,
+        0.045767513712831484,
+        0.04997343147736494,
+        0.04863546214353408,
+        0.036230229421740465,
+        0.024017434702326958,
+        0.0010531795704060594,
+        0.0011958000302283826,
+        0.0008240011017628418,
+        0.04456546504291396,
+        0.05226476863277699,
+        0.04151562209211838,
+        0.0011982526732777828,
+        0.0010616321995239502,
+        0.0010801411951296958,
+        0.05177389997886213,
+        0.040303588661474064,
+        0.0235339089351134
+      ],
+      "pytorch_wall_speedups": {
+        "g0_report": [
+          0.5539366727535789,
+          0.5543369299243435,
+          0.5539082762815746,
+          0.5533001875529658,
+          0.5543695159200237,
+          0.5534837578774886,
+          0.5538888523305349,
+          0.5539503672239866
+        ],
+        "seed_report": [
+          0.5541450965127892,
+          1.3002593485085416,
+          0.5533615378986285,
+          1.2921813402822622,
+          0.5538826748168096,
+          1.2880739055670452,
+          0.5536076165691723,
+          1.290789581055523
+        ],
+        "f_report": [
+          1.6099980750707403,
+          1.6167120176192127,
+          1.6148170068480538,
+          1.6128159330374157,
+          1.6169770703705277,
+          1.6087983218144988,
+          1.6187849683112507,
+          1.61395719665601
+        ]
+      },
+      "speedup_min": 0.9995088005916052,
+      "speedup_max": 2.457841713214521,
+      "max_relative_iqr": 0.05226476863277699
+    },
+    {
+      "task": "reduce_sum_v1",
+      "shape": "L01",
+      "dims": [
+        512,
+        4096
+      ],
+      "arms": {
+        "fixed": {
+          "starts": 3,
+          "statuses": [
+            "flat",
+            "flat",
+            "flat"
+          ],
+          "model_requests": 0
+        },
+        "menu": {
+          "starts": 3,
+          "statuses": [
+            "flat",
+            "flat",
+            "flat"
+          ],
+          "model_requests": 0
+        },
+        "blind": {
+          "starts": 3,
+          "statuses": [
+            "flat",
+            "flat",
+            "flat"
+          ],
+          "model_requests": 0
+        },
+        "feedback": {
+          "starts": 3,
+          "statuses": [
+            "flat",
+            "flat",
+            "flat"
+          ],
+          "model_requests": 0
+        }
+      },
+      "model_requests": 0,
+      "correctness": {
+        "reports": 36,
+        "passed": 36
+      },
+      "pair_counts": {
+        "gain": 0,
+        "flat": 12,
+        "platform_or_controller_error": 0
+      },
+      "speedups": [
+        0.998111122274691,
+        1.0003991694050762,
+        0.9982350623557695,
+        0.9993148586996824,
+        1.0005673184074562,
+        1.000482357471474,
+        0.9998426493016048,
+        0.9982678332608239,
+        0.9984684340642775,
+        1.0000040414817688,
+        0.9979023376832932,
+        1.0032308283293907,
+        1.0025428783287125,
+        0.9993992516853206,
+        1.0001609301764196,
+        1.0005651427994753,
+        0.9992356038729404,
+        1.0026741759688824,
+        1.001735286302109,
+        1.00036721089204,
+        1.0013693940431359,
+        1.0025913554003443,
+        1.0000403966955504,
+        1.001328568255699,
+        1.0029846532357272,
+        1.0002451236467969,
+        1.0002864358504724,
+        0.9987862310045154,
+        1.0010886501143283,
+        0.9999554700941201,
+        0.9974234586042391,
+        0.9997582156313595,
+        1.0024532216157425,
+        1.0028795451047734,
+        1.0000806565442706,
+        0.9988643941077815
+      ],
+      "relative_iqrs": [
+        0.00664170240180384,
+        0.003772459433969704,
+        0.0032605112288628976,
+        0.006630262064737729,
+        0.005164623645020861,
+        0.005505947557774226,
+        0.007202953816355001,
+        0.004051425666023732,
+        0.0050124001545996276,
+        0.0023218312762189786,
+        0.0033461747917464817,
+        0.005945087543933116,
+        0.005326097879610172,
+        0.004112505241428333,
+        0.004101707871497236,
+        0.005872148145159881,
+        0.0046955762090805896,
+        0.007799679909240264,
+        0.005506320210606719,
+        0.0038920319271711465,
+        0.007126890468614614,
+        0.005874038325626488,
+        0.008263144074814904,
+        0.005022906550950987,
+        0.007562465968903068,
+        0.007211297029106285,
+        0.006757465486497009,
+        0.006625105321148624,
+        0.00517456056661453,
+        0.0055682623216272605,
+        0.0041063628494938335,
+        0.0044730108198506304,
+        0.006793139752626017,
+        0.013183240787480906,
+        0.0056257939628578035,
+        0.0061225726929217475
+      ],
+      "pytorch_wall_speedups": {
+        "g0_report": [
+          3.6478706561545473,
+          3.662026171108896,
+          3.665194925693078,
+          3.682574021889245,
+          3.706408077576727,
+          3.6776965499551113,
+          3.7164767852990934,
+          3.691833744355123,
+          3.7398286296362873,
+          3.652736024050147,
+          3.745184358877313,
+          3.679772922621784
+        ],
+        "seed_report": [
+          3.67680615965204,
+          3.754872308462694,
+          3.7444932154811297,
+          3.6127940092808344,
+          3.6844294255263836,
+          3.726655586038408,
+          3.7009880353528266,
+          3.7181030861851707,
+          3.6705402324139444,
+          3.6480789308000667,
+          3.6270961534606823,
+          3.6656167873693506
+        ],
+        "f_report": [
+          3.6983913940583744,
+          3.7142490907051635,
+          3.696227504571264,
+          3.6104803633107325,
+          3.7105038087397193,
+          3.7243647931109276,
+          3.763639986450675,
+          3.7601006570669657,
+          3.672129835304477,
+          3.729575130534124,
+          3.7461085023478864,
+          3.688179721191455
+        ]
+      },
+      "speedup_min": 0.9974234586042391,
+      "speedup_max": 1.0032308283293907,
+      "max_relative_iqr": 0.013183240787480906
+    }
+  ],
+  "model_requests": 30,
+  "failure_classification": [
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 1,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 1,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 1,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 2,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 2,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 2,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 3,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 3,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 3,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 1,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 1,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 1,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 2,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 2,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 2,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 3,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 3,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 3,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 1,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 1,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 1,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 2,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 2,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "blind",
+      "start": 2,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 1,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 1,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 1,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 2,
+      "round": 1,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 2,
+      "round": 2,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "arm": "feedback",
+      "start": 2,
+      "round": 3,
+      "class": "controller",
+      "phase": "controller_or_platform_error"
+    }
+  ],
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:86:00.0",
+    "assigned_pci_bus_id": "0000:86:00.0",
+    "name": "BW1000_H"
+  },
+  "hidden_holdout": false,
+  "formal_performance_eligible": false,
+  "production_changed": false,
+  "next_experiment_started": false,
+  "source_registry": {
+    "release_path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/combined-02/release.json",
+    "release_sha256": "c6a2537b525d96193b08d60a1c85c0b4d0c3f810e96c4b012896dfcd55a05b4f",
+    "adaptive04_summary": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/adaptive04-summary.json",
+    "adaptive04_replay": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/replay-run3/adaptive04-replay-summary.json",
+    "reduce_review": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/reduce-review-run/reduce-l01-review.json",
+    "adaptive03_plan": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/plan.json"
+  },
+  "source_registry_sha256": "285265da43445929ccf436871171e188c89c6ec7137720d6e4283cfdafa9369c"
+}

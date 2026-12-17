@@ -1,0 +1,11 @@
+{
+  "stage": "formal_adaptive04.run before first case",
+  "classification": "controller_plan_schema_failure",
+  "model_requests": 0,
+  "device_container_started": false,
+  "operator_failure": false,
+  "message": "freeze plan omitted source_registry required by the run entry",
+  "traceback": "KeyError: source_registry at run_experiment plan source_registry lookup",
+  "repair": "write the immutable configuration source_registry into the existing plan; no shape, candidate, budget, or threshold change",
+  "repair_evidence": ["plan.json", "formal_adaptive04.py"]
+}
