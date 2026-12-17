@@ -1,0 +1,836 @@
+{
+  "kind": "three-point development test",
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:86:00.0",
+    "assigned_pci_bus_id": "0000:86:00.0",
+    "name": "BW1000_H"
+  },
+  "cases": [
+    {
+      "task": "matmul_v1",
+      "shape": "L01",
+      "dims": [
+        512,
+        512,
+        512
+      ],
+      "cost": {
+        "calls": 2,
+        "input_tokens": 3286,
+        "output_tokens": 1106,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 77.07633256912231,
+        "unknown": 0
+      },
+      "status": "complete",
+      "old_actual_costs": {
+        "calls": 2,
+        "input_tokens": 3506,
+        "output_tokens": 2074,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 121.9789457321167,
+        "unknown": 0
+      },
+      "old_effective_costs": {
+        "calls": 1,
+        "input_tokens": 1722,
+        "output_tokens": 933,
+        "thinking_tokens": 383,
+        "thinking_missing": 0,
+        "request_seconds": 49.03081703186035,
+        "unknown": 0
+      },
+      "baselines": {
+        "G0": {
+          "candidate": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "us": 26.07184,
+          "relative_iqr": 0.004886114673916315,
+          "torch_us": 28.6704,
+          "vs_torch": 1.0996692216583102,
+          "checks": 22,
+          "source_hash": "ba143516fd6de29d936e941865cc4d086b744328aa6a4b0400c29a37693233a9",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_210253_660692_8a0a68/report.json",
+            "sha256": "75a5209a4e13f4361937663b3fcca6ddedda6c50fed2a4d071d6bc14cc5befe8"
+          }
+        },
+        "A": {
+          "candidate": "7061121fed6ae884f7e1df4a72a09a18ce52ff7b6b9caad21aca0f4540ef4545",
+          "us": 20.01378,
+          "relative_iqr": 0.004081687717162966,
+          "torch_us": 28.74018,
+          "vs_torch": 1.436019582507652,
+          "checks": 22,
+          "source_hash": "fc89f3e769aeb525b69745ae7be5610abd94b75e69298b08dfc8279b7037d315",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_210455_384393_45e55b/report.json",
+            "sha256": "938f23d5780aaad7b7d95de89da5e2c64fa36654b5253f86392c7ca60dc89329"
+          }
+        },
+        "F": {
+          "candidate": "b9cd9f4102301f835861ddd2b060189f5a2ade200b3f89903e5355d9fcf3b48f",
+          "us": 42.6995,
+          "relative_iqr": 0.5147985339406784,
+          "torch_us": 71.36305999999999,
+          "vs_torch": 1.6712856122437028,
+          "checks": 22,
+          "source_hash": "4b6e378ff96aff9ddfeb5d87e79719c2ba112e1a4e57ea45338dd3bf19823d07",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_210512_064450_bfb05d/report.json",
+            "sha256": "385e028546d0f6b8cb8f96a0d6255ad71e68d5929c99c9a7faeceffd77f66f91"
+          }
+        }
+      },
+      "old_phases": [
+        "timed"
+      ],
+      "turns": [
+        {
+          "round": 1,
+          "phase": "parse",
+          "parent": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "action": "schedule",
+          "hypothesis": "The current 16x16x16 tiles issue only 32 static MMACs per block and use 1KB shared memory, leaving LDS capacity unused; increasing block_m and block_n to 32 should double output tile reuse and MMAC work per global load, while still fitting in LDS (4KB) and preserving FP32 accumulation.",
+          "error": "local edit must uniquely match current kernel body",
+          "hardware": {
+            "target": "gfx936",
+            "wave": 64,
+            "cu": 80,
+            "lds_limit": 65536,
+            "launch": {
+              "calls": [
+                {
+                  "grid": [
+                    32,
+                    32,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 1024
+                }
+              ],
+              "workspace_count": 0
+            },
+            "static_mmac": {
+              "status": "present",
+              "opcodes": {
+                "v_mmac_f32_16x16x16_f16": 32
+              },
+              "interpretation": "static occurrence only; dynamic count unknown"
+            },
+            "kernel_us": null,
+            "occupancy": null,
+            "dram_bytes": null
+          }
+        },
+        {
+          "round": 2,
+          "phase": "parse",
+          "parent": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "action": "schedule",
+          "hypothesis": "The launch uses 128 threads for a 16x16x16 tile, so only 16 threads are needed for each A_shared/B_shared load and the remaining 112 are idle; reducing threads to 16 should keep the same static MMAC work per block while improving resident-block occupancy on the 64-thread wavefront hardware, which can be tested by launch block size and occupancy.",
+          "error": "unsupported TileLang API: import_source",
+          "hardware": {
+            "target": "gfx936",
+            "wave": 64,
+            "cu": 80,
+            "lds_limit": 65536,
+            "launch": {
+              "calls": [
+                {
+                  "grid": [
+                    32,
+                    32,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 1024
+                }
+              ],
+              "workspace_count": 0
+            },
+            "static_mmac": {
+              "status": "present",
+              "opcodes": {
+                "v_mmac_f32_16x16x16_f16": 32
+              },
+              "interpretation": "static occurrence only; dynamic count unknown"
+            },
+            "kernel_us": null,
+            "occupancy": null,
+            "dram_bytes": null
+          }
+        }
+      ],
+      "selected": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+      "final": {
+        "candidate": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+        "us": 26.07184,
+        "relative_iqr": 0.004886114673916315,
+        "torch_us": 28.6704,
+        "vs_torch": 1.0996692216583102,
+        "checks": 22,
+        "source_hash": "ba143516fd6de29d936e941865cc4d086b744328aa6a4b0400c29a37693233a9",
+        "evidence": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_210253_660692_8a0a68/report.json",
+          "sha256": "75a5209a4e13f4361937663b3fcca6ddedda6c50fed2a4d071d6bc14cc5befe8"
+        }
+      },
+      "optimization_seconds": 111.0163283450529,
+      "total_seconds": 111.01633514557034,
+      "evidence": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/matmul_v1/result.json",
+        "sha256": "1847f98519c8dbab288368ce57c57da96d3c456607d93002bee0685fcebb2a22"
+      },
+      "comparisons": {
+        "G0": {
+          "status": "same_source"
+        },
+        "F": {
+          "status": "loss",
+          "speedups": [
+            0.7335448544716121,
+            0.7345038306346284,
+            0.733393168080826
+          ],
+          "relative_iqrs": [
+            0.003708690458727255,
+            0.0023586903881536985,
+            0.002488972244632946
+          ],
+          "gates": [
+            {
+              "stable": true,
+              "min_gain": 0.03,
+              "noise": 0.00014677221685799324
+            },
+            {
+              "stable": true,
+              "min_gain": 0.03,
+              "noise": 0.0004833202106477863
+            }
+          ],
+          "windows": [
+            {
+              "label": "control-1",
+              "reference": {
+                "median_us": 19.077180000000002,
+                "relative_iqr": 0.002464200683748867
+              },
+              "candidate": {
+                "median_us": 19.07998,
+                "relative_iqr": 0.001798219914276713
+              },
+              "speedup": 0.9998532493220644,
+              "evidence": {
+                "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_211311_470592_0ca4dc/report.json",
+                "sha256": "f66f8d2c7924f6eb3ccb950be8a7671a14490c63cb128d0fff2d80d275cbf6f3"
+              }
+            },
+            {
+              "label": "control-2",
+              "reference": {
+                "median_us": 19.0856,
+                "relative_iqr": 0.0024730687010101927
+              },
+              "candidate": {
+                "median_us": 19.07638,
+                "relative_iqr": 0.0016785155254822597
+              },
+              "speedup": 1.0004833202106478,
+              "evidence": {
+                "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_211324_611541_562104/report.json",
+                "sha256": "297147bcf4451bdad948356c735a81a7bedb626e3afb8cedc32a53d6b0283bbb"
+              }
+            },
+            {
+              "label": "screen",
+              "reference": {
+                "median_us": 19.0876,
+                "relative_iqr": 0.003708690458727255
+              },
+              "candidate": {
+                "median_us": 26.02104,
+                "relative_iqr": 0.0036393626081048093
+              },
+              "speedup": 0.7335448544716121,
+              "evidence": {
+                "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_211337_552782_bcb774/report.json",
+                "sha256": "e28740eadd481dc76e65b185240df986c115502be1e0fecaade45e974e95a437"
+              }
+            },
+            {
+              "label": "confirm-1",
+              "reference": {
+                "median_us": 19.12078,
+                "relative_iqr": 0.0023586903881536985
+              },
+              "candidate": {
+                "median_us": 26.03224,
+                "relative_iqr": 0.002016730024001084
+              },
+              "speedup": 0.7345038306346284,
+              "evidence": {
+                "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_211350_628895_84b490/report.json",
+                "sha256": "961a0fc63445ad2086798f6ef4469d6afd25fd630ed0f87635ea8916f6b5613d"
+              }
+            },
+            {
+              "label": "confirm-2",
+              "reference": {
+                "median_us": 19.0882,
+                "relative_iqr": 0.002488972244632946
+              },
+              "candidate": {
+                "median_us": 26.027240000000003,
+                "relative_iqr": 0.0012563760122088223
+              },
+              "speedup": 0.733393168080826,
+              "evidence": {
+                "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_211403_850909_620571/report.json",
+                "sha256": "cb53b4fca6cbfeefcfbfcb4fbb9afe6309e48381279ca2b74e48a0a71ac211d7"
+              }
+            }
+          ],
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/matmul_v1/idle-F-recheck.json",
+            "sha256": "6e0713daa58eab9bd7a0e7d6f33ff03e1393eaa610d4502256e58736190782d8"
+          },
+          "original_baseline_noisy": true
+        }
+      },
+      "stop_reason": "budget_exhausted_retained_G0",
+      "stages": {
+        "compile": 2.028342933394015,
+        "verify_and_timing": 104.87409361079335,
+        "static_instruction_inspection": 0.01659560389816761,
+        "model_wait_and_request": 77.12324788793921,
+        "target_paired_timing": 65.5200175754726
+      },
+      "stage_note": "nested spans overlap; do not add. Raw optimization_seconds includes baseline remeasurement. Interrupted runs are not end-to-end comparable.",
+      "compile_cache_hits": 11,
+      "active_point_segments": [
+        {
+          "start_unix": 1797512572.5889556,
+          "end_unix": 1797512590.3678975,
+          "seconds": 17.77894222084433,
+          "status": "failed"
+        },
+        {
+          "start_unix": 1797512693.2584248,
+          "end_unix": 1797512804.3284235,
+          "seconds": 111.06999880447984,
+          "status": "passed"
+        },
+        {
+          "start_unix": 1797513258.0149343,
+          "end_unix": 1797513258.0149891,
+          "seconds": 5.517899990081787e-05,
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L03",
+      "dims": [
+        4096,
+        1024
+      ],
+      "cost": {
+        "calls": 2,
+        "input_tokens": 3472,
+        "output_tokens": 1580,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 98.86517477035522,
+        "unknown": 0
+      },
+      "status": "complete",
+      "old_actual_costs": {
+        "calls": 2,
+        "input_tokens": 4432,
+        "output_tokens": 2408,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 143.83049058914185,
+        "unknown": 0
+      },
+      "old_effective_costs": {
+        "calls": 2,
+        "input_tokens": 4432,
+        "output_tokens": 2408,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 143.83049058914185,
+        "unknown": 0
+      },
+      "baselines": {
+        "G0": {
+          "candidate": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "us": 31.484540000000003,
+          "relative_iqr": 0.002108653961595068,
+          "torch_us": 139.7924,
+          "vs_torch": 4.440033108312841,
+          "checks": 22,
+          "source_hash": "afd7ea23d981c1356f7c8717bac23a23c7a8df2b848e570022d2a4a43d3c17a2",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211419_091695_f715bf/report.json",
+            "sha256": "06e3b1b82e6a9e3e0823443a53ddbf1fe455393e1f153285d5dda05ca822c64d"
+          }
+        },
+        "A": {
+          "candidate": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "us": 31.484540000000003,
+          "relative_iqr": 0.002108653961595068,
+          "torch_us": 139.7924,
+          "vs_torch": 4.440033108312841,
+          "checks": 22,
+          "source_hash": "afd7ea23d981c1356f7c8717bac23a23c7a8df2b848e570022d2a4a43d3c17a2",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211419_091695_f715bf/report.json",
+            "sha256": "06e3b1b82e6a9e3e0823443a53ddbf1fe455393e1f153285d5dda05ca822c64d"
+          }
+        },
+        "F": {
+          "candidate": "8760f256ceb51a3df34d6d43dd4d0ec12aebaf9452c861056b636644276930b4",
+          "us": 17.00122,
+          "relative_iqr": 0.029056150088052513,
+          "torch_us": 141.05378000000002,
+          "vs_torch": 8.296685767256704,
+          "checks": 22,
+          "source_hash": "0a9870561d130089892791653cc7c2e13afaebfdf01ad901b8224eb0dbe54102",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211429_005843_6fd602/report.json",
+            "sha256": "bc603db6cff26af11b1d684fa55ce05011aee1354b27d86f5c793cbf0300fa07"
+          }
+        }
+      },
+      "old_phases": [
+        "timed",
+        "parse"
+      ],
+      "turns": [
+        {
+          "round": 1,
+          "phase": "timed",
+          "parent": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "action": "schedule",
+          "hypothesis": "With N=1024 and block threads=128, the current tile=128 causes 8 serial chunks per row; increasing threads to 256 halves the serial reduction and affine passes (4 chunks) while preserving exact FP32 strided statistics, so if the kernel is latency/reduction-bound, kernel time should decrease.",
+          "metrics": {
+            "wall_vs_parent": 0.5638170318257667,
+            "kernel_us": null,
+            "lds_bytes": [
+              1024
+            ]
+          },
+          "iqr": 0.0012549379845356635,
+          "hardware": {
+            "target": "gfx936",
+            "wave": 64,
+            "cu": 80,
+            "lds_limit": 65536,
+            "launch": {
+              "calls": [
+                {
+                  "grid": [
+                    4096,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace_count": 0
+            },
+            "static_mmac": {
+              "status": "unknown"
+            },
+            "kernel_us": null,
+            "occupancy": null,
+            "dram_bytes": null
+          },
+          "score": {
+            "candidate": "2f31d916da6ecc8d6a9e05473fdb622de636c4c2141c06f5713e62c2230088f0",
+            "us": 55.797,
+            "relative_iqr": 0.0066218613903972585,
+            "torch_us": 140.84058000000002,
+            "vs_torch": 2.5241604387332655,
+            "checks": 22,
+            "source_hash": "cc0cd7ed75d04b9c050b69b43a5aa9ec8c785958bd9e3123cbf0c33259458229",
+            "evidence": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211510_168394_575fbd/report.json",
+              "sha256": "562cb82da89052b4c9fbba4a48f535c5d4ea29c3925caab39ae49500e6412351"
+            }
+          }
+        },
+        {
+          "round": 2,
+          "phase": "correctness",
+          "parent": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "action": "local",
+          "hypothesis": "The timed parent improved when reducing serial chunk count, but the remaining cost is still dominated by reading X twice: once for the sum and once for variance. Reusing the loaded x_tile values from the sum pass to compute centered variance contributions for the same tile, while preserving the exact FP32 strided mean/variance semantics and FP16 affine output, should reduce global memory traffic without changing numerical behavior.",
+          "hardware": {
+            "target": "gfx936",
+            "wave": 64,
+            "cu": 80,
+            "lds_limit": 65536,
+            "launch": {
+              "calls": [
+                {
+                  "grid": [
+                    4096,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace_count": 0
+            },
+            "static_mmac": {
+              "status": "unknown"
+            },
+            "kernel_us": null,
+            "occupancy": null,
+            "dram_bytes": null
+          },
+          "numeric_examples": [
+            {
+              "shape_id": "L03",
+              "max_abs_error": 0.1552734375,
+              "bad_element_count": 2921766
+            },
+            {
+              "shape_id": "L03",
+              "max_abs_error": 0.1533203125,
+              "bad_element_count": 2940552
+            }
+          ]
+        }
+      ],
+      "selected": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+      "final": {
+        "candidate": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+        "us": 31.484540000000003,
+        "relative_iqr": 0.002108653961595068,
+        "torch_us": 139.7924,
+        "vs_torch": 4.440033108312841,
+        "checks": 22,
+        "source_hash": "afd7ea23d981c1356f7c8717bac23a23c7a8df2b848e570022d2a4a43d3c17a2",
+        "evidence": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211419_091695_f715bf/report.json",
+          "sha256": "06e3b1b82e6a9e3e0823443a53ddbf1fe455393e1f153285d5dda05ca822c64d"
+        }
+      },
+      "optimization_seconds": 173.4338067965582,
+      "total_seconds": 173.43381300661713,
+      "evidence": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/layernorm_compat_v1/result.json",
+        "sha256": "0181caa4f9e51b135700e3d317cad8f819956955d78fb79544f1970df513cc0c"
+      },
+      "comparisons": {
+        "G0": {
+          "status": "same_source"
+        },
+        "A": {
+          "status": "same_source"
+        }
+      },
+      "stop_reason": "budget_exhausted_retained_G0",
+      "stages": {
+        "compile": 31.16799924708903,
+        "verify_and_timing": 38.15326106548309,
+        "static_instruction_inspection": 0,
+        "model_wait_and_request": 98.9312033765018,
+        "target_paired_timing": 5.483241870999336
+      },
+      "stage_note": "nested spans overlap; do not add. Raw optimization_seconds includes baseline remeasurement. Interrupted runs are not end-to-end comparable.",
+      "compile_cache_hits": 4,
+      "active_point_segments": [
+        {
+          "start_unix": 1797512804.3284736,
+          "end_unix": 1797512805.384444,
+          "seconds": 1.0559704042971134,
+          "status": "failed"
+        },
+        {
+          "start_unix": 1797513258.0150967,
+          "end_unix": 1797513431.503773,
+          "seconds": 173.48867629189044,
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "task": "reduce_sum_v1",
+      "shape": "M03",
+      "dims": [
+        1024,
+        256
+      ],
+      "cost": {
+        "calls": 2,
+        "input_tokens": 2648,
+        "output_tokens": 1325,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 78.69095277786255,
+        "unknown": 0
+      },
+      "status": "complete",
+      "old_actual_costs": {
+        "calls": 2,
+        "input_tokens": 3253,
+        "output_tokens": 1426,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 86.89103150367737,
+        "unknown": 0
+      },
+      "old_effective_costs": {
+        "calls": 2,
+        "input_tokens": 3253,
+        "output_tokens": 1426,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 86.89103150367737,
+        "unknown": 0
+      },
+      "baselines": {
+        "G0": {
+          "candidate": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "us": 5.214700000000001,
+          "relative_iqr": 0.01171879494505903,
+          "torch_us": 16.45904,
+          "vs_torch": 3.1562774464494603,
+          "checks": 26,
+          "source_hash": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211712_568498_6f1384/report.json",
+            "sha256": "ca792fd112dc7c08d3e4988aa6dcdccef4063947d85ee1a64390ddeaeca1f593"
+          }
+        },
+        "A": {
+          "candidate": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "us": 5.214700000000001,
+          "relative_iqr": 0.01171879494505903,
+          "torch_us": 16.45904,
+          "vs_torch": 3.1562774464494603,
+          "checks": 26,
+          "source_hash": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211712_568498_6f1384/report.json",
+            "sha256": "ca792fd112dc7c08d3e4988aa6dcdccef4063947d85ee1a64390ddeaeca1f593"
+          }
+        },
+        "F": {
+          "candidate": "79b6f9537e232a1dc49d8e13897ed10edfcb8e5c74ff1d7834b95f95bcf4a562",
+          "us": 4.1707,
+          "relative_iqr": 0.04409331766849699,
+          "torch_us": 16.45904,
+          "vs_torch": 3.946349533651426,
+          "checks": 26,
+          "source_hash": "6e67cc3086195e1e03a35eab9c53f5a7a40de6ce592aac55afd07015cb1a510f",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211721_054029_2ea131/report.json",
+            "sha256": "3d87234f3429b62147747e6fc41d7c3ffb3862f2f1e475c1654cfc77244e1224"
+          }
+        }
+      },
+      "old_phases": [
+        "parse",
+        "parse"
+      ],
+      "turns": [
+        {
+          "round": 1,
+          "phase": "parse",
+          "parent": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "action": "schedule",
+          "hypothesis": "For M=1024 and N=256, the current one-row-per-block launch creates 1024 tiny blocks on 80 CUs; grouping adjacent rows into a small multi-row block while keeping one reduction per row should reduce block launch/scheduling overhead without violating unique per-row reductions.",
+          "error": "schedule changed computation structure",
+          "hardware": {
+            "target": "gfx936",
+            "wave": 64,
+            "cu": 80,
+            "lds_limit": 65536,
+            "launch": {
+              "calls": [
+                {
+                  "grid": [
+                    1024,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace_count": 0
+            },
+            "static_mmac": {
+              "status": "unknown"
+            },
+            "kernel_us": null,
+            "occupancy": null,
+            "dram_bytes": null
+          }
+        },
+        {
+          "round": 2,
+          "phase": "timed",
+          "parent": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "action": "local",
+          "hypothesis": "For M=1024 and N=256, the current row kernel allocates a 256-float32 accumulator per block and uses a second parallel reduction, which creates extra per-block register/fragment overhead on 80 CUs; replacing the per-row accumulator with a scalar FP32 serial accumulation over 256 columns should reduce fragment allocation and reduction overhead while preserving unique per-row reduction and FP32 accumulation.",
+          "metrics": {
+            "wall_vs_parent": 0.3688707296724923,
+            "kernel_us": null,
+            "lds_bytes": [
+              0
+            ]
+          },
+          "iqr": 0.005768641124920654,
+          "hardware": {
+            "target": "gfx936",
+            "wave": 64,
+            "cu": 80,
+            "lds_limit": 65536,
+            "launch": {
+              "calls": [
+                {
+                  "grid": [
+                    1024,
+                    1,
+                    1
+                  ],
+                  "block": [
+                    128,
+                    1,
+                    1
+                  ],
+                  "shared": 512
+                }
+              ],
+              "workspace_count": 0
+            },
+            "static_mmac": {
+              "status": "unknown"
+            },
+            "kernel_us": null,
+            "occupancy": null,
+            "dram_bytes": null
+          },
+          "score": {
+            "candidate": "c481e4bbb5900a181d40e1b50339b01f6996bf3b5f017af77c80fb4788540820",
+            "us": 14.118699999999999,
+            "relative_iqr": 0.0024010709201271476,
+            "torch_us": 16.47984,
+            "vs_torch": 1.1672349437271137,
+            "checks": 26,
+            "source_hash": "b2d924d6cd35aed269bf06a4de3340fe0e05ce9c847b959933e35fd9742f74e3",
+            "evidence": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211847_990038_0bc5d4/report.json",
+              "sha256": "2de7f65205b243338f76189e0cf077e5aab3773bb08e30ca030e03b20dd37cf7"
+            }
+          }
+        }
+      ],
+      "selected": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+      "final": {
+        "candidate": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+        "us": 5.214700000000001,
+        "relative_iqr": 0.01171879494505903,
+        "torch_us": 16.45904,
+        "vs_torch": 3.1562774464494603,
+        "checks": 26,
+        "source_hash": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+        "evidence": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_211712_568498_6f1384/report.json",
+          "sha256": "ca792fd112dc7c08d3e4988aa6dcdccef4063947d85ee1a64390ddeaeca1f593"
+        }
+      },
+      "optimization_seconds": 121.17152892053127,
+      "total_seconds": 121.17153407074511,
+      "evidence": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/reduce_sum_v1/result.json",
+        "sha256": "ab4b8d595be82aff7019dea0c72e1d6218568cc8a9bed901c58a6698b74ca820"
+      },
+      "comparisons": {
+        "G0": {
+          "status": "same_source"
+        },
+        "A": {
+          "status": "same_source"
+        }
+      },
+      "stop_reason": "budget_exhausted_retained_G0",
+      "stages": {
+        "compile": 12.958718727342784,
+        "verify_and_timing": 25.324280941858888,
+        "static_instruction_inspection": 0,
+        "model_wait_and_request": 78.73811087850481,
+        "target_paired_timing": 4.928806853480637
+      },
+      "stage_note": "nested spans overlap; do not add. Raw optimization_seconds includes baseline remeasurement. Interrupted runs are not end-to-end comparable.",
+      "compile_cache_hits": 4,
+      "active_point_segments": [
+        {
+          "start_unix": 1797513431.5038233,
+          "end_unix": 1797513552.7195706,
+          "seconds": 121.21574743278325,
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "calls": 6,
+  "old_actual_costs": {
+    "input": 11191,
+    "output": 5908,
+    "thinking": 2298,
+    "seconds": 352.7004678249359
+  },
+  "old_effective_calls": 5,
+  "old_effective_costs": {
+    "calls": 5,
+    "input_tokens": 9407,
+    "output_tokens": 4767,
+    "thinking_tokens": 1915,
+    "thinking_missing": 0,
+    "request_seconds": 279.75233912467957,
+    "unknown": 0
+  },
+  "production_changed": false,
+  "time_comparability": "not_comparable",
+  "time_reason": "MatMul interrupted baseline handoff; old/new scorer timing scope differs; only real dispatched request costs are descriptive comparisons",
+  "offline_edits": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/offline-edits/replay.json",
+    "sha256": "fec68df414161e9ed4971f9e4919797743d348331475632d090018786c5a2c2f"
+  }
+}
