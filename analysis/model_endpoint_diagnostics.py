@@ -11,7 +11,9 @@ from agent.model_endpoint_diagnostics import diagnostics
 
 
 def run(config: Path, request_states: dict[str, Path], out: Path):
-    out.mkdir(parents=True, exist_ok=False)
+    out.mkdir(parents=True, exist_ok=True)
+    if (out / "diagnostics.json").exists():
+        raise FileExistsError(f"refusing to replace existing diagnostics: {out / 'diagnostics.json'}")
     config_bytes = config.read_bytes()
     config_value = read(config)
     states = {name: read(path) for name, path in request_states.items()}
