@@ -1,0 +1,27 @@
+{
+  "purpose": "last bounded raw-G0 branch retention check",
+  "cases": [
+    ["matmul_v1", "M03"],
+    ["layernorm_compat_v1", "M03"],
+    ["reduce_sum_v1", "M04"]
+  ],
+  "origin": "results/matrix-exploration/raw-g0-01/feasibility",
+  "frozen_release": "results/matrix-exploration/combined-02/release.json",
+  "arm": "B-only",
+  "A_comparability": "Native source_campaign supports two calls but uses different calibration, confirmation and target-only winner semantics. End-to-end time comparison is unavailable without changing its execution flow.",
+  "max_new_model_requests": 6,
+  "max_requests_per_shape": 2,
+  "max_tokens": 3072,
+  "thinking_token_budget": 384,
+  "temperature": 0.7,
+  "pci": "0000:86:00.0",
+  "cpu": 16,
+  "admission_attempts": 3,
+  "admission_interval_seconds": 60,
+  "run_wall_limit_seconds": 3600,
+  "screen_min_gain": 0.03,
+  "max_relative_iqr": 0.1,
+  "confirmation": ["control-1", "control-2", "screen", "confirm-1", "confirm-2"],
+  "retention": "Only retain a new correct candidate independently faster than the real frozen F under the existing noise-aware paired protocol. No branch promotion on a single point. Comparable-mainline time criterion is unjudgeable in this B-only run.",
+  "on_failure": "Keep the G0/F delivery and all failed receipts. No new development or extra model requests after this cohort."
+}
