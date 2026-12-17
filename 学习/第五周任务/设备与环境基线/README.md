@@ -46,6 +46,7 @@
 | 目标核 | VGPR / SGPR | LDS / 溢出 (B) | LDS Bank Conflict | L1 Stall | L2 Write Stall | L2 命中率 | 原始记录 |
 |---|---:|---:|---:|---:|---:|---:|---|
 | ReduceSum R07 (`main_kernel`) | 24 / 16 | 512 / 0 | `0.00%` | `0.05%` | `0.00%` | `2.57%` | [hipprof_reduce_R07_pmc_trace.txt](raw_records/hipprof_reduce_R07_pmc_trace.txt) |
+| MMAC64 1024³ (`gemm_kernel`) | 88 / 32 | 8192 / 0 | `0.00%` | `12.11%` | `0.68%` | `89.77%` | [hipprof_mmac64_1024_pmc_trace.txt](raw_records/hipprof_mmac64_1024_pmc_trace.txt) |
 | MMAC128 2048³ (`gemm_kernel`) | 136 / 32 | 16384 / 0 | `8.57%` | `14.52%` | `0.19%` | `90.74%` | [hipprof_mmac128_2048_pmc_trace.txt](raw_records/hipprof_mmac128_2048_pmc_trace.txt) |
 
 - **明确标为 `unknown`（`null`）的指标**：`measured_dram_bytes`（实际 DRAM 流量）、`measured_occupancy`（实测活跃 wave 占用率）、`physical_register_liveness`（物理寄存器活跃度）。静态 VGPR 数不直接证明实际占用率；上表有效带宽仅为 `最少读写字节 / 核时间`。
