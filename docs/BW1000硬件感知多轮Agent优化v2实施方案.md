@@ -4,6 +4,14 @@
 
 ## 分轮提案与归因实测
 
+### adaptive-04 针对性收尾：独立确认通过，未启动完整实验
+
+adaptive-04 不新增模型请求。修复后的完整 graph schema replay 入口保留了 graph 与 fingerprint 分离，26 项 adaptive 回归通过；ReduceSum 离线 review 判定没有新的机制族，未发第三次请求。
+
+在同一 PCI `0000:86:00.0`、同一镜像和输入契约下，LayerNorm L02 两个已有候选各完成一次独立 parent/candidate 配对，速度比分别为 `2.7543×`、`2.5760×`，最大相对 IQR 分别为 `0.444%`、`0.148%`。MatMul L02 的 `64×64×16` 候选完成两次独立配对，速度比分别为 `2.4404×`、`2.4532×`，最大相对 IQR 分别为 `0.229%`、`4.513%`。四次配对均通过完整候选正确性和设备图变化检查，均达到 3%/10% 门槛。
+
+因此 adaptive-04 的预登记门槛已满足：MatMul 两次独立配对通过，LayerNorm 作为第二类算子也有独立确认收益。该结果只作为进入后续完整冻结实验的资格证据，本轮没有自动启动 adaptive-05、完整实验、消融或生产替换。逐项证据见 [adaptive-04 摘要](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/adaptive04-summary.json)。
+
 ### adaptive-03 新形状迁移小批：三点 G0/两轮开发结项
 
 2026-12-18 在 `codex/raw-g0-agent-study` 上完成 adaptive-03，固定 BW1000 PCI `0000:86:00.0`、CPU16 和 canonical registry hash `c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8`。LayerNorm L02（2048×4096）与 MatMul L02（1024³）完成真实 G0 和各两次结构化模型请求；ReduceSum L01（512×4096）完成真实 G0，但按授权停在 G0，不进入模型轮次。

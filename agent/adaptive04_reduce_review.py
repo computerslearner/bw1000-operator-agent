@@ -6,7 +6,10 @@ from pathlib import Path
 
 
 def run(source_root,out):
-    from agent import adaptive_decisions as decisions
+    try:
+        from agent import adaptive_decisions as decisions
+    except ImportError:
+        import adaptive_decisions as decisions
     source_root=Path(source_root).resolve();out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True)
     plan=json.loads((source_root/'plan.json').read_text(encoding='utf-8'));os.environ['HLK_ADAPTIVE_TARGETS']=plan['target_registry_json']
     result=json.loads((source_root/'reduce-l01-result.json').read_text(encoding='utf-8'));history=result['history']

@@ -2,6 +2,8 @@
 
 ## 三轮探索与整版复测
 
+adaptive-04针对adaptive-03门槛缺口完成收尾，不发模型请求。LayerNorm L02 两个已有候选各一次独立配对为 `2.7543×/2.5760×`，MatMul L02 `64×64×16` 候选两次独立配对为 `2.4404×/2.4532×`，所有 IQR 均不超过10%，同卡 PCI `0000:86:00.0`，完整正确性和设备图审查通过。ReduceSum L01 review 判定没有新的机制族，未追加请求。adaptive-04 门槛已满足，但未自动启动完整冻结实验或下一轮。详见 [adaptive-04 summary](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/adaptive04-summary.json)。
+
 adaptive-03已完成 LayerNorm L02、MatMul L02 的真实 G0/两轮结构化决策和 ReduceSum L01 G0/两轮模型请求，固定 PCI `0000:86:00.0`、CPU16。MatMul 首轮 `64×64×16` 候选相对 G0 为 `2.350831×`、最大相对 IQR `4.62%`，保留为筛查候选；第二轮正确性失败且尚无独立确认。LayerNorm 两轮因 graph schema 控制器错误 replay_blocked，不计收益。ReduceSum 两候选均正确且设备图改变，相对 G0 为 `0.960736×` 和 `1.000000×`，均回退。六次新请求共输入 `20201`、输出 `3137`（思考 `2298`），服务 `203.539 s`，候选进入计时率 `50%`。完整逐项摘要见 [adaptive-03 summary](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json) 和 [adaptive-03 CSV](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-shapes.csv)；服务器原件、镜像绑定和失败回执仍在 `shape-search/results/matrix-exploration/raw-g0-01/adaptive-03`。MatMul 未完成独立正收益确认，未达到完整冻结门槛；生产未变，未启动 adaptive-04、全量实验或消融。
 
 adaptive-03早期离线门禁和正式 runner registry 诊断均保留：36个离线变换、历史响应回放、目标注册hash和回归通过；旧7次86:00.0准入失败、`registry-runner-diagnostic-final2.json`及各次控制器失败均未覆盖。

@@ -1,0 +1,271 @@
+{
+  "kind": "adaptive-04 existing-candidate independent replay",
+  "model_requests": 0,
+  "production_changed": false,
+  "layernorm": {
+    "task": "layernorm_compat_v1",
+    "shape": "L02",
+    "device": {
+      "logical_device": 0,
+      "pci_bus_id": "0000:86:00.0",
+      "assigned_pci_bus_id": "0000:86:00.0",
+      "name": "BW1000_H"
+    },
+    "rows": [
+      {
+        "task": "layernorm_compat_v1",
+        "shape": "L02",
+        "round": 1,
+        "candidate": "3b4ebdb1684aa3842cd86cf4944a8566d9d2d00cfdf30149194c9cc182707b0f",
+        "parent": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+        "source_hash": "2aee070f145238eefddbf2d8ef0efb1ef7b210644a2ad697437b83ecb9b9424d",
+        "candidate_report": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_012330_999785_dbe3f6/report.json",
+          "sha256": "c5eb60dd430af98685f75484aa2b46935552229d8006a0c11881c094af12f90a"
+        },
+        "device_package_sha256": "7aacc2d8675c6089eab0fa626aeaee923cc73baabde7db6d781d93f7831052b4",
+        "graph_fingerprint": "ff1f1f89f3cdd15a830f8c38cae8a5c3ca174d2deeca784b1c4e0b28d7af1083",
+        "device": {
+          "logical_device": 0,
+          "pci_bus_id": "0000:86:00.0",
+          "assigned_pci_bus_id": "0000:86:00.0",
+          "name": "BW1000_H"
+        },
+        "correctness_status": "provisional_pass",
+        "timing_scope": {
+          "authorized_shape": "L02",
+          "measured": [
+            "L02"
+          ],
+          "correctness_scope": "unchanged full contract",
+          "trusted_worker_sha256": "5efeb656b4999d94a63f94401d9dc2d40ba521f746c5d632597e4c4d74b823fc",
+          "bootstrap_sha256": "388eec297f652622a49f1100777607edda1542449a5e1b76d358f5dd10230a75",
+          "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8"
+        },
+        "pair": {
+          "label": "adaptive04-independent",
+          "report": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261218_031907_875077_4a487b/report.json",
+            "sha256": "d970077995369b0f8ebed3a2294c9b1ac60d4ddbcea9842ac375ef002fd35866"
+          },
+          "summary": {
+            "geomean_speedup": 2.7543101435625013,
+            "worst_time_regression": -0.6369326808249081,
+            "max_relative_iqr": 0.00443888421212733,
+            "shapes": {
+              "L02": {
+                "reference": {
+                  "median_us": 82.58182000000001,
+                  "relative_iqr": 0.0013924372216547382
+                },
+                "candidate": {
+                  "median_us": 29.98276,
+                  "relative_iqr": 0.00443888421212733
+                },
+                "speedup": 2.754310143562501
+              }
+            }
+          }
+        },
+        "independent_speedup": 2.754310143562501,
+        "relative_iqr": 0.00443888421212733,
+        "status": "paired",
+        "qualifies": true
+      },
+      {
+        "task": "layernorm_compat_v1",
+        "shape": "L02",
+        "round": 2,
+        "candidate": "bee532493110c6dd73962fd3e489d5ac5b1ebc1105193d6945e984c20d1daa9e",
+        "parent": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+        "source_hash": "ffcd7c7b2fb0ccc43424bd9bedaeec66c7feab5797492a847a5d60d7d2596ab9",
+        "candidate_report": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_012426_706717_cda347/report.json",
+          "sha256": "86bd2e4ab64c29bfaffc0a581b960a8fd54dc00bdd5f79c2a27674a709a94dff"
+        },
+        "device_package_sha256": "5a8853b39be80a491587fc167fb1940a54282bf8bf35eea7a1fcb0da5df66e95",
+        "graph_fingerprint": "2695fe6400402815e328fec73b2c97aff7a9cf966c44397069049b3692f31a6a",
+        "device": {
+          "logical_device": 0,
+          "pci_bus_id": "0000:86:00.0",
+          "assigned_pci_bus_id": "0000:86:00.0",
+          "name": "BW1000_H"
+        },
+        "correctness_status": "provisional_pass",
+        "timing_scope": {
+          "authorized_shape": "L02",
+          "measured": [
+            "L02"
+          ],
+          "correctness_scope": "unchanged full contract",
+          "trusted_worker_sha256": "5efeb656b4999d94a63f94401d9dc2d40ba521f746c5d632597e4c4d74b823fc",
+          "bootstrap_sha256": "388eec297f652622a49f1100777607edda1542449a5e1b76d358f5dd10230a75",
+          "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8"
+        },
+        "pair": {
+          "label": "adaptive04-independent",
+          "report": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261218_031913_815965_b08ec5/report.json",
+            "sha256": "a6dc1c4e4d7bf08bc53412d8283f1b428f59f572e725502eacef09347f2ec6c1"
+          },
+          "summary": {
+            "geomean_speedup": 2.5759748980310415,
+            "worst_time_regression": -0.611797459375728,
+            "max_relative_iqr": 0.0014834964525084465,
+            "shapes": {
+              "L02": {
+                "reference": {
+                  "median_us": 82.67102000000001,
+                  "relative_iqr": 0.001160019557034793
+                },
+                "candidate": {
+                  "median_us": 32.0931,
+                  "relative_iqr": 0.0014834964525084465
+                },
+                "speedup": 2.5759748980310415
+              }
+            }
+          }
+        },
+        "independent_speedup": 2.5759748980310415,
+        "relative_iqr": 0.0014834964525084465,
+        "status": "paired",
+        "qualifies": true
+      }
+    ],
+    "cost_path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-04/replay-run3/cost.jsonl"
+  },
+  "matmul": {
+    "task": "matmul_v1",
+    "shape": "L02",
+    "device": {
+      "logical_device": 0,
+      "pci_bus_id": "0000:86:00.0",
+      "assigned_pci_bus_id": "0000:86:00.0",
+      "name": "BW1000_H"
+    },
+    "rows": [
+      {
+        "task": "matmul_v1",
+        "shape": "L02",
+        "round": 1,
+        "candidate": "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e",
+        "parent": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+        "source_hash": "e4fa8a9558f8fd1b7fdf67330b42b0e5d169687d6d312d4eabd56b32a193c7f3",
+        "candidate_report": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_015907_115792_996927/report.json",
+          "sha256": "ba3c04ce8788836e06d3300f8c0bbf18a828c526633cc128d17548c095be38d3"
+        },
+        "device_package_sha256": "d74255b36d47b2626e481d2ae3ad143cb31bf145cb9a3f07d92d472a279b972a",
+        "graph_fingerprint": "eacd9afb03ff6a86e209120c46f79b7681e6f6fd826588abcf3bce29fd831e74",
+        "device": {
+          "logical_device": 0,
+          "pci_bus_id": "0000:86:00.0",
+          "assigned_pci_bus_id": "0000:86:00.0",
+          "name": "BW1000_H"
+        },
+        "correctness_status": "provisional_pass",
+        "timing_scope": {
+          "authorized_shape": "L02",
+          "measured": [
+            "L02"
+          ],
+          "correctness_scope": "unchanged full contract",
+          "trusted_worker_sha256": "5efeb656b4999d94a63f94401d9dc2d40ba521f746c5d632597e4c4d74b823fc",
+          "bootstrap_sha256": "388eec297f652622a49f1100777607edda1542449a5e1b76d358f5dd10230a75",
+          "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8"
+        },
+        "pair": {
+          "label": "adaptive04-independent",
+          "report": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261218_031919_566309_3bf510/report.json",
+            "sha256": "b207872e90011a41b879b53d8ceaeea3f5e99ca268c1be79bf27371527f95f8d"
+          },
+          "summary": {
+            "geomean_speedup": 2.4404451587973868,
+            "worst_time_regression": -0.5902386921520563,
+            "max_relative_iqr": 0.0022907402489354134,
+            "shapes": {
+              "L02": {
+                "reference": {
+                  "median_us": 155.11528,
+                  "relative_iqr": 0.001246041008983871
+                },
+                "candidate": {
+                  "median_us": 63.56024,
+                  "relative_iqr": 0.0022907402489354134
+                },
+                "speedup": 2.4404451587973868
+              }
+            }
+          }
+        },
+        "independent_speedup": 2.4404451587973868,
+        "relative_iqr": 0.0022907402489354134,
+        "status": "paired",
+        "qualifies": true
+      },
+      {
+        "task": "matmul_v1",
+        "shape": "L02",
+        "round": 1,
+        "candidate": "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e",
+        "parent": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+        "source_hash": "e4fa8a9558f8fd1b7fdf67330b42b0e5d169687d6d312d4eabd56b32a193c7f3",
+        "candidate_report": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_015907_115792_996927/report.json",
+          "sha256": "ba3c04ce8788836e06d3300f8c0bbf18a828c526633cc128d17548c095be38d3"
+        },
+        "device_package_sha256": "d74255b36d47b2626e481d2ae3ad143cb31bf145cb9a3f07d92d472a279b972a",
+        "graph_fingerprint": "eacd9afb03ff6a86e209120c46f79b7681e6f6fd826588abcf3bce29fd831e74",
+        "device": {
+          "logical_device": 0,
+          "pci_bus_id": "0000:86:00.0",
+          "assigned_pci_bus_id": "0000:86:00.0",
+          "name": "BW1000_H"
+        },
+        "correctness_status": "provisional_pass",
+        "timing_scope": {
+          "authorized_shape": "L02",
+          "measured": [
+            "L02"
+          ],
+          "correctness_scope": "unchanged full contract",
+          "trusted_worker_sha256": "5efeb656b4999d94a63f94401d9dc2d40ba521f746c5d632597e4c4d74b823fc",
+          "bootstrap_sha256": "388eec297f652622a49f1100777607edda1542449a5e1b76d358f5dd10230a75",
+          "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8"
+        },
+        "pair": {
+          "label": "adaptive04-independent",
+          "report": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261218_031932_932912_ffac66/report.json",
+            "sha256": "680415067a59ef843fe066be8191550c1977480432cb67948c71d7df6dc1f36c"
+          },
+          "summary": {
+            "geomean_speedup": 2.4531665934611198,
+            "worst_time_regression": -0.5923635994940231,
+            "max_relative_iqr": 0.04513295983736983,
+            "shapes": {
+              "L02": {
+                "reference": {
+                  "median_us": 155.04268,
+                  "relative_iqr": 0.0010874425029288573
+                },
+                "candidate": {
+                  "median_us": 63.201040000000006,
+                  "relative_iqr": 0.04513295983736983
+                },
+                "speedup": 2.4531665934611198
+              }
+            }
+          }
+        },
+        "independent_speedup": 2.4531665934611198,
+        "relative_iqr": 0.04513295983736983,
+        "status": "paired",
+        "qualifies": true
+      }
+    ],
+    "cost_path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-04/replay-run3/cost.jsonl"
+  }
+}

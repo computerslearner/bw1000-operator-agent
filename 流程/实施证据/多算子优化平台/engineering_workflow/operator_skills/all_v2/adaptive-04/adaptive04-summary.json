@@ -1,0 +1,88 @@
+{
+  "kind": "adaptive-04 targeted closeout",
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:86:00.0",
+    "assigned_pci_bus_id": "0000:86:00.0",
+    "name": "BW1000_H"
+  },
+  "model_requests": 0,
+  "token_cost": {
+    "input": 0,
+    "output": 0,
+    "thinking": 0
+  },
+  "independent_pairs": 4,
+  "candidate_timing_rate": 1.0,
+  "rows": [
+    {
+      "task": "layernorm_compat_v1",
+      "candidate": "3b4ebdb1684aa3842cd86cf4944a8566d9d2d00cfdf30149194c9cc182707b0f",
+      "source_hash": "2aee070f145238eefddbf2d8ef0efb1ef7b210644a2ad697437b83ecb9b9424d",
+      "device_package_sha256": "7aacc2d8675c6089eab0fa626aeaee923cc73baabde7db6d781d93f7831052b4",
+      "graph_fingerprint": "ff1f1f89f3cdd15a830f8c38cae8a5c3ca174d2deeca784b1c4e0b28d7af1083",
+      "speedup": 2.754310143562501,
+      "relative_iqr": 0.00443888421212733,
+      "correctness": "provisional_pass",
+      "qualifies": true,
+      "pci": "0000:86:00.0"
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "candidate": "bee532493110c6dd73962fd3e489d5ac5b1ebc1105193d6945e984c20d1daa9e",
+      "source_hash": "ffcd7c7b2fb0ccc43424bd9bedaeec66c7feab5797492a847a5d60d7d2596ab9",
+      "device_package_sha256": "5a8853b39be80a491587fc167fb1940a54282bf8bf35eea7a1fcb0da5df66e95",
+      "graph_fingerprint": "2695fe6400402815e328fec73b2c97aff7a9cf966c44397069049b3692f31a6a",
+      "speedup": 2.5759748980310415,
+      "relative_iqr": 0.0014834964525084465,
+      "correctness": "provisional_pass",
+      "qualifies": true,
+      "pci": "0000:86:00.0"
+    },
+    {
+      "task": "matmul_v1",
+      "candidate": "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e",
+      "source_hash": "e4fa8a9558f8fd1b7fdf67330b42b0e5d169687d6d312d4eabd56b32a193c7f3",
+      "device_package_sha256": "d74255b36d47b2626e481d2ae3ad143cb31bf145cb9a3f07d92d472a279b972a",
+      "graph_fingerprint": "eacd9afb03ff6a86e209120c46f79b7681e6f6fd826588abcf3bce29fd831e74",
+      "speedup": 2.4404451587973868,
+      "relative_iqr": 0.0022907402489354134,
+      "correctness": "provisional_pass",
+      "qualifies": true,
+      "pci": "0000:86:00.0"
+    },
+    {
+      "task": "matmul_v1",
+      "candidate": "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e",
+      "source_hash": "e4fa8a9558f8fd1b7fdf67330b42b0e5d169687d6d312d4eabd56b32a193c7f3",
+      "device_package_sha256": "d74255b36d47b2626e481d2ae3ad143cb31bf145cb9a3f07d92d472a279b972a",
+      "graph_fingerprint": "eacd9afb03ff6a86e209120c46f79b7681e6f6fd826588abcf3bce29fd831e74",
+      "speedup": 2.4531665934611198,
+      "relative_iqr": 0.04513295983736983,
+      "correctness": "provisional_pass",
+      "qualifies": true,
+      "pci": "0000:86:00.0"
+    }
+  ],
+  "stage_seconds": {
+    "compile": 1.0689762365072966,
+    "verify_and_timing": 33.27218621969223,
+    "target_paired_timing": 38.412334903143346
+  },
+  "reduce_sum_review": "no_new_request",
+  "gates": {
+    "matmul_two_independent_pairs_pass": true,
+    "second_operator_independent_gain": true,
+    "full_freeze_gate": true,
+    "next_experiment_started": false
+  },
+  "evidence": [
+    "adaptive04-replay-summary.json",
+    "reduce-l01-review.json",
+    "admit-adaptive04-replay3.json",
+    "replay3.stdout",
+    "replay3.stderr",
+    "cost.jsonl",
+    "adaptive04-sync.json"
+  ]
+}

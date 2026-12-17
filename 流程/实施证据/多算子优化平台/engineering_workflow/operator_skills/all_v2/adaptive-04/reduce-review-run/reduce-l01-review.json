@@ -1,0 +1,41 @@
+{
+  "task": "reduce_sum_v1",
+  "shape": "L01",
+  "dims": [
+    512,
+    4096
+  ],
+  "model_requests": 0,
+  "g0": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+  "tried_decisions": [
+    "39ad0f22886214a308bbd66466b9ac495736dc1d2de7f5e26c62d5535c194908",
+    "fd490a5cb5d9a3d5fac8f0997c40e480f6f31f37d66cd9f0c5718be8988a9234"
+  ],
+  "available_choice_count": 12,
+  "available_strategies": [
+    "rows_parallel"
+  ],
+  "tried_strategies": [
+    "rows_parallel"
+  ],
+  "mechanism_coverage": {
+    "row_grouping": true,
+    "column_parallel": true,
+    "partial_sum_dim1": true,
+    "second_stage_merge": false,
+    "atomics": false,
+    "synchronization_cost": "not separately measured"
+  },
+  "candidate_speedups": [
+    0.9607358647182596,
+    1.0
+  ],
+  "candidate_iqrs": [
+    0.004841418450668707,
+    0.004553269818152492
+  ],
+  "new_mechanism_available": false,
+  "decision": "no_new_request",
+  "reason": "Both timed candidates already use the only registered rows_parallel mechanism; remaining legal choices are parameter variants and no second-stage atomic/merge route is admitted.",
+  "evidence": "reduce-l01-result.json"
+}

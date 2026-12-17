@@ -7,7 +7,10 @@ from pathlib import Path
 
 def graph_identity(package, shape_key):
     """Return a complete graph and its fingerprint; hashes/parameters are never graphs."""
-    from agent.adaptive_policy import graph_key
+    try:
+        from agent.adaptive_policy import graph_key
+    except ImportError:
+        from adaptive_policy import graph_key
     graph=package['cases'][shape_key]['graph']
     if not isinstance(graph,dict) or set(graph)!={'binaries','calls','workspace'}:
         raise ValueError('candidate package does not contain a complete device graph')
@@ -23,9 +26,18 @@ def _pair_target(source_root,out,task,shape,ids):
     from agent.generation import read
     from agent.matrix_sweep import frozen,source
     from agent.source_scoring import bound,receipt
-    from agent.adaptive_development import paired,package
-    from agent.cooperative_cost import Ledger
-    from agent import adaptive_scope as scope
+    try:
+        from agent.adaptive_development import paired,package
+    except ImportError:
+        from adaptive_development import paired,package
+    try:
+        from agent.cooperative_cost import Ledger
+    except ImportError:
+        from cooperative_cost import Ledger
+    try:
+        from agent import adaptive_scope as scope
+    except ImportError:
+        import adaptive_scope as scope
     from runner.device import verify_assigned_device
     plan=read(source_root/'plan.json');cfg=read(bound(plan['config']))
     result_name='layernorm-l02-result.json' if task=='layernorm_compat_v1' else 'matmul-l02-result.json'
