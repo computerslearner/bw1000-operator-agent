@@ -271,7 +271,9 @@ def extract_semantic_contract(source: str, *, task: str,
 
 def classify_failure(stage: str, error: str) -> str:
     text = f"{stage}: {error}".lower()
-    if "semantic_contract_changed" in text or "proposal" in text or "unknown api" in text:
+    if ("semantic_contract_changed" in text or "proposal" in text
+            or "unknown api" in text or "forbidden" in text
+            or "import_source" in text or "unsupported tilelang api" in text):
         return "model_rejected"
     if "anchor" in text or "shape" in text or "evidence" in text or "binding" in text:
         return "controller_binding_error"

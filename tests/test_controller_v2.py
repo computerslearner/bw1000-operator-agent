@@ -121,6 +121,7 @@ class ProposalV2Tests(unittest.TestCase):
         self.assertEqual(apply_exact_edits("x\nthreads = 64\ny", [edit]),
                          "x\nthreads = 128\ny")
         self.assertEqual(classify_failure("apply", "semantic_contract_changed"), "model_rejected")
+        self.assertEqual(classify_failure("preflight", "forbidden API or import: import_source"), "model_rejected")
         self.assertEqual(classify_failure("compile", "device compile failed"), "compile")
         stats = aggregate_metrics([
             {"mechanism": "row_cache", "entered_compile": True, "entered_timing": True,
