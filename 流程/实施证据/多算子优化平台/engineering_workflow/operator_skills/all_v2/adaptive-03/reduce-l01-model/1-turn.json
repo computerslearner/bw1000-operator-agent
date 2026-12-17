@@ -1,0 +1,82 @@
+{
+  "round": 1,
+  "parent": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+  "source_origin": "new_structured_model_decision",
+  "phase": "timed",
+  "decision": {
+    "strategy": "rows_parallel",
+    "parameters": {
+      "rows": 1,
+      "tile": 512,
+      "threads": 128
+    },
+    "hypothesis": "rows_parallel with one row per block, 512-column tiles and 128 threads gives 512 blocks across 80 CUs, one-wave-ish row parallelism, 4 column tiles per row, and column-parallel partial reduction without cross-block atomics; 512*4B accumulator plus small staging stays below LDS, while 128 threads keeps register pressure bounded. Wave64 means 128 threads is two waves; if measured time worsens versus G0 or occupancy/register spill indicates too few threads for latency hiding, the hypothesis is refuted."
+  },
+  "mutation": {
+    "source_sha256": "5adf26526b372b118fab7856e0618255090e4ac2e00056e501c3cb6171373e65",
+    "decision": {
+      "strategy": "rows_parallel",
+      "parameters": {
+        "rows": 1,
+        "tile": 512,
+        "threads": 128
+      },
+      "hypothesis": "rows_parallel with one row per block, 512-column tiles and 128 threads gives 512 blocks across 80 CUs, one-wave-ish row parallelism, 4 column tiles per row, and column-parallel partial reduction without cross-block atomics; 512*4B accumulator plus small staging stays below LDS, while 128 threads keeps register pressure bounded. Wave64 means 128 threads is two waves; if measured time worsens versus G0 or occupancy/register spill indicates too few threads for latency hiding, the hypothesis is refuted."
+    },
+    "prediction": {
+      "grid_prediction": [
+        512,
+        1,
+        1
+      ],
+      "threads": 128,
+      "scratch_upper_bound_prediction": 2560,
+      "prediction_only": true,
+      "grid_below_cu": false
+    },
+    "controller_transform": "replace original per-row fragment by grouped row/column fragments, parallel load/accumulation and dim=1 reduction; retain G0 ABI/compile/FP32 output",
+    "template_sha256": "03602b394ddacdaa574a37b67fb408531ab1bfaf191aa5c192beac6b5b4587c5",
+    "model_contribution": "strategy and legal mapping parameters; no model-authored kernel code",
+    "g0_sha256": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+    "target": "L01",
+    "target_dims": [
+      512,
+      4096
+    ]
+  },
+  "source_key": "95ff0fd645afbf571bf630f0f660a94c6087849e7ea0c63f051a57aa3cd14cbf",
+  "candidate": "f34212b776d350037825ed3fa6b56aff2e639b9fc28b01ddddd8d4af4ba8ef68",
+  "evaluation": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_025900_472914_bb538f/report.json",
+    "sha256": "96bcd9bfc695935dccb11c2d157039a451482457db92517770108634cd261a4d"
+  },
+  "pair": {
+    "label": "vs-parent",
+    "report": {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261218_025921_340870_81d6c6/report.json",
+      "sha256": "7b008b11b224946649c81f3ed1ecc91c666aff8cff910e326c0e44f2369ecb59"
+    },
+    "summary": {
+      "geomean_speedup": 0.9607358647182596,
+      "worst_time_regression": 0.04086881392031194,
+      "max_relative_iqr": 0.004841418450668707,
+      "shapes": {
+        "L01": {
+          "reference": {
+            "median_us": 4.9769,
+            "relative_iqr": 0.0034398923024371313
+          },
+          "candidate": {
+            "median_us": 5.1803,
+            "relative_iqr": 0.004841418450668707
+          },
+          "speedup": 0.9607358647182596
+        }
+      }
+    }
+  },
+  "metrics": {
+    "wall_vs_parent": 0.9607358647182596
+  },
+  "iqr": 0.004841418450668707
+}

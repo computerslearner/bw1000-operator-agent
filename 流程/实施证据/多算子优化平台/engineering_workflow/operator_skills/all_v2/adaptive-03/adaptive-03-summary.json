@@ -1,6 +1,6 @@
 {
   "kind": "adaptive-03 shape-transfer development sample",
-  "status": "closed_g0_only_no_reduce_sum_model_requests",
+  "status": "closed_after_two_reduce_model_requests",
   "device": {
     "logical_device": 0,
     "pci_bus_id": "0000:86:00.0",
@@ -150,7 +150,7 @@
         512,
         4096
       ],
-      "status": "g0_success_no_models",
+      "status": "complete_no_gain",
       "g0_candidate": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
       "g0_median_us": 4.9227,
       "g0_controls": [
@@ -169,10 +169,45 @@
           "relative_iqr": 0.004856556960997378
         }
       ],
-      "rounds": [],
+      "rounds": [
+        {
+          "round": 1,
+          "phase": "timed",
+          "strategy": "rows_parallel",
+          "parameters": {
+            "rows": 1,
+            "tile": 512,
+            "threads": 128
+          },
+          "candidate": "f34212b776d350037825ed3fa6b56aff2e639b9fc28b01ddddd8d4af4ba8ef68",
+          "speedup_vs_parent": 0.9607358647182596,
+          "relative_iqr": 0.004841418450668707,
+          "correctness": "passed",
+          "device_graph_changed": true,
+          "selected": false,
+          "failure": "below 3% gain gate"
+        },
+        {
+          "round": 2,
+          "phase": "timed",
+          "strategy": "rows_parallel",
+          "parameters": {
+            "rows": 2,
+            "tile": 256,
+            "threads": 128
+          },
+          "candidate": "5db3c64054f7fd5f66d9f3f0b6560cb975639a97b9e6e2450da458f94dedc23e",
+          "speedup_vs_parent": 1.0,
+          "relative_iqr": 0.004553269818152492,
+          "correctness": "passed",
+          "device_graph_changed": true,
+          "selected": false,
+          "failure": "below 3% gain gate"
+        }
+      ],
       "selected": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
-      "decision": "G0 correctness and target timing passed; two G0/G0 controls recorded; stop before model requests",
-      "evidence": "reduce-g0-final.json, launcher-final4.json, image-binding.json"
+      "decision": "two correct graph-changing candidates timed; round1 regressed and round2 tied G0, so retain G0",
+      "evidence": "reduce-g0-final.json, reduce-l01-result.json, reduce-l01-model/*"
     }
   ],
   "cost": {
@@ -191,18 +226,18 @@
       "service_seconds": 71.27306365966797
     },
     "total": {
-      "requests": 4,
-      "input_tokens": 13118,
-      "output_tokens": 2107,
-      "thinking_tokens": 1532,
-      "service_seconds": 135.23215055465698
+      "requests": 6,
+      "input_tokens": 20201,
+      "output_tokens": 3137,
+      "thinking_tokens": 2298,
+      "service_seconds": 203.5391380792531
     },
     "reduce_sum_v1": {
-      "requests": 0,
-      "input_tokens": 0,
-      "output_tokens": 0,
-      "thinking_tokens": 0,
-      "service_seconds": 0.0
+      "requests": 2,
+      "input_tokens": 7083,
+      "output_tokens": 1030,
+      "thinking_tokens": 766,
+      "service_seconds": 68.3069875242691
     }
   },
   "offline": {
@@ -247,6 +282,32 @@
     "reduce-g0-final4/g0-1/score/process.json",
     "reduce-g0-final4/g0-1/score/process.log",
     "blocked-reduce-g0-final-preflight.json",
-    "blocked-reduce-g0-final3-platform.json"
-  ]
+    "blocked-reduce-g0-final3-platform.json",
+    "reduce-l01-result.json",
+    "admit-reduce-l01-model.dispatch.json",
+    "reduce-l01-model.stdout",
+    "reduce-l01-model.stderr",
+    "reduce-l01-model/1-request.json",
+    "reduce-l01-model/1-response.json",
+    "reduce-l01-model/1-request-state.json",
+    "reduce-l01-model/1-turn.json",
+    "reduce-l01-model/2-request.json",
+    "reduce-l01-model/2-response.json",
+    "reduce-l01-model/2-request-state.json",
+    "reduce-l01-model/2-turn.json"
+  ],
+  "thresholds": {
+    "matmul_independent_positive_gain": false,
+    "matmul_evidence": "round-1 screening pair only; no independent confirmation",
+    "distinct_correct_operator_classes": true,
+    "candidate_timing_rate": {
+      "timed_candidates": 3,
+      "candidate_requests": 6,
+      "rate": 0.5
+    },
+    "reduce_sum_correct_candidates_timed": 2,
+    "new_model_requests": 6,
+    "full_freeze_experiment_gate": false,
+    "gate_reason": "MatMul has no independent confirmation; no independently confirmed cross-class gain"
+  }
 }

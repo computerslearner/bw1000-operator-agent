@@ -1,0 +1,82 @@
+{
+  "round": 2,
+  "parent": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+  "source_origin": "new_structured_model_decision",
+  "phase": "timed",
+  "decision": {
+    "strategy": "rows_parallel",
+    "parameters": {
+      "rows": 2,
+      "tile": 256,
+      "threads": 128
+    },
+    "hypothesis": "rows_parallel with 2 rows per block and 256-column tiles at 128 threads halves grid launch overhead versus one-row-per-block, keeps 256 threads per wave-pair aligned to Wave64, and uses dim=1 partial reduction across 16 column tiles per row. This should improve latency hiding and reduce per-row synchronization while preserving full 512-row coverage and one writer per row. If measured time worsens versus G0 or occupancy/register pressure indicates spill, hypothesis refuted."
+  },
+  "mutation": {
+    "source_sha256": "e56922611d7ddb555fc151f7032325e9d1dfbc947f6149156d3432bf0898b1c9",
+    "decision": {
+      "strategy": "rows_parallel",
+      "parameters": {
+        "rows": 2,
+        "tile": 256,
+        "threads": 128
+      },
+      "hypothesis": "rows_parallel with 2 rows per block and 256-column tiles at 128 threads halves grid launch overhead versus one-row-per-block, keeps 256 threads per wave-pair aligned to Wave64, and uses dim=1 partial reduction across 16 column tiles per row. This should improve latency hiding and reduce per-row synchronization while preserving full 512-row coverage and one writer per row. If measured time worsens versus G0 or occupancy/register pressure indicates spill, hypothesis refuted."
+    },
+    "prediction": {
+      "grid_prediction": [
+        256,
+        1,
+        1
+      ],
+      "threads": 128,
+      "scratch_upper_bound_prediction": 2560,
+      "prediction_only": true,
+      "grid_below_cu": false
+    },
+    "controller_transform": "replace original per-row fragment by grouped row/column fragments, parallel load/accumulation and dim=1 reduction; retain G0 ABI/compile/FP32 output",
+    "template_sha256": "03602b394ddacdaa574a37b67fb408531ab1bfaf191aa5c192beac6b5b4587c5",
+    "model_contribution": "strategy and legal mapping parameters; no model-authored kernel code",
+    "g0_sha256": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+    "target": "L01",
+    "target_dims": [
+      512,
+      4096
+    ]
+  },
+  "source_key": "078bb566dd5caf0a4d2d4d947d4ee4ad0abf16f60aa01cb0ce6b6818a0e7c543",
+  "candidate": "5db3c64054f7fd5f66d9f3f0b6560cb975639a97b9e6e2450da458f94dedc23e",
+  "evaluation": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_025959_229397_14593b/report.json",
+    "sha256": "2741de340f0ff65026ae93cd70b2f18a8ca75bf8e76cad99e4be027f28587cfe"
+  },
+  "pair": {
+    "label": "vs-parent",
+    "report": {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261218_030020_085972_fb9046/report.json",
+      "sha256": "c1a5bfb462af10b17efe5df60bab522b4bf777ac492d4a556e416a06ca9acf61"
+    },
+    "summary": {
+      "geomean_speedup": 1.0,
+      "worst_time_regression": 0.0,
+      "max_relative_iqr": 0.004553269818152492,
+      "shapes": {
+        "L01": {
+          "reference": {
+            "median_us": 4.9437,
+            "relative_iqr": 0.004553269818152492
+          },
+          "candidate": {
+            "median_us": 4.9437,
+            "relative_iqr": 0.0042660355604100504
+          },
+          "speedup": 1.0
+        }
+      }
+    }
+  },
+  "metrics": {
+    "wall_vs_parent": 1.0
+  },
+  "iqr": 0.004553269818152492
+}

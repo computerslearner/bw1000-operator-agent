@@ -4,7 +4,7 @@
 
 ### adaptive-03 新形状迁移小批
 
-已完成 LayerNorm L02、MatMul L02 的真实 G0 与两轮结构化决策，并完成 ReduceSum L01 G0；固定 PCI `0000:86:00.0`、CPU16。MatMul 首轮 `bm=64,bn=64,bk=16,threads=64,stages=1` 候选相对 G0 `2.350831×`，最大相对 IQR `4.62%`，保留；第二轮正确性失败。LayerNorm 两轮因 graph schema 控制器错误进入 `replay_blocked`，不计性能结论。ReduceSum G0 目标约 `4.9227 μs`，两次 G0/G0 比 `1.001053/0.999062`，无模型请求。四次新请求输入 `13118`、输出 `2107`（思考 `1532`），服务 `135.232 s`。离线36个联合变换、历史回放、canonical registry hash 和25项回归已通过。逐项证据见 [adaptive-03 summary](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json)。生产未变，未启动 adaptive-04、全量实验或消融；本批到此结项。
+已完成 LayerNorm L02、MatMul L02 的真实 G0 与两轮结构化决策，并完成 ReduceSum L01 G0 与两次模型请求；固定 PCI `0000:86:00.0`、CPU16。MatMul 首轮 `bm=64,bn=64,bk=16,threads=64,stages=1` 候选相对 G0 `2.350831×`，最大相对 IQR `4.62%`，保留为筛查候选；第二轮正确性失败，尚无独立确认。LayerNorm 两轮因 graph schema 控制器错误进入 `replay_blocked`，不计性能结论。ReduceSum 两候选均正确且图不同，分别为 `0.960736×`、`1.000000×` G0，均回退。六次新请求输入 `20201`、输出 `3137`（思考 `2298`），服务 `203.539 s`，候选进入计时率 `50%`。离线36个联合变换、历史回放、canonical registry hash 和25项回归已通过。因 MatMul 尚无独立正收益确认，未达到完整冻结实验门槛。逐项证据见 [adaptive-03 summary](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json)。生产未变，未启动 adaptive-04、全量实验或消融；本批到此结项。
 
 ### 第二轮结构化决策开发小试 adaptive-02
 
