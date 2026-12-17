@@ -66,6 +66,12 @@ def _protocol_hashes(root: Path, config: dict):
     for path in paths:
         project_root = Path(os.environ.get("FORMAL_PROJECT_ROOT", Path.cwd())).resolve()
         full = project_root / path
+        if not full.is_file() and path.parts and path.parts[0] == "agent":
+            alt_root = os.environ.get("FORMAL_ADAPTIVE_MODULE_ROOT")
+            if alt_root:
+                alt = Path(alt_root).resolve() / path.name
+                if alt.is_file():
+                    full = alt
         require(full.is_file(), f"missing protocol source: {path}")
         result[str(path)] = {"path": str(full), "sha256": file_sha256(full)}
     return result
