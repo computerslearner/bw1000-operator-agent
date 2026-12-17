@@ -116,6 +116,16 @@ class PerformanceRepairTests(unittest.TestCase):
             self.assertIn(key, context)
         self.assertIn("stop_condition", context["template"])
 
+    def test_prompt_uses_f_as_parent_and_keeps_g0_reference(self):
+        context = repair_prompt_context(
+            feedback=self.ln_feedback, parent_semantic=self.ln,
+            parent_schedule={"source": "F"}, hardware={"wave": 64},
+            mechanism_history=["row_cache"], current_best_f={"candidate": "F"},
+            pytorch_reference={"median_us": 255.4}, editable_anchors=[],
+            operator_skill="LayerNorm", g0_reference={"candidate": "G0", "median_us": 82.8})
+        self.assertEqual(context["parent_F"]["candidate"], "g0")
+        self.assertEqual(context["G0_reference"]["candidate"], "G0")
+
 
 if __name__ == "__main__":
     unittest.main()

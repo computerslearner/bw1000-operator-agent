@@ -88,7 +88,7 @@ def repair_prompt_context(*, feedback: dict[str, Any], parent_semantic: dict[str
                           parent_schedule: dict[str, Any], hardware: dict[str, Any],
                           mechanism_history: list[str], current_best_f: dict[str, Any],
                           pytorch_reference: dict[str, Any], editable_anchors: list[dict[str, Any]],
-                          operator_skill: str) -> dict[str, Any]:
+                          operator_skill: str, g0_reference: dict[str, Any] | None = None) -> dict[str, Any]:
     """Fixed F3 template: observation, refutation, new mechanism, prediction, stop."""
     return {
         "observation": {
@@ -97,7 +97,8 @@ def repair_prompt_context(*, feedback: dict[str, Any], parent_semantic: dict[str
             "stable": max(feedback["reference_iqr"], feedback["candidate_iqr"]) <= 0.10,
         },
         "refutation": "原 execution_schedule 假设导致稳定退化；解释启动、访存、LDS、寄存器或矩阵利用率反证",
-        "parent_G0": {"candidate": feedback["parent_candidate"], "schedule": parent_schedule},
+        "parent_F": {"candidate": feedback["parent_candidate"], "schedule": parent_schedule},
+        "G0_reference": copy.deepcopy(g0_reference or {}),
         "current_best_F": copy.deepcopy(current_best_f),
         "pytorch_reference": copy.deepcopy(pytorch_reference),
         "semantic_contract": copy.deepcopy(parent_semantic),
