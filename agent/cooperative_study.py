@@ -103,7 +103,9 @@ def generate(folder,task,run,config,ledger):
                 if state['status'] not in REPAIR:raise
             state=read(file)
         if state['model_calls']>2:raise ValueError('generation request overflow')
-        if state['model_calls']==previous_calls and state['status'] not in ('awaiting_device','provisional_pass'):break
+        if state['model_calls']==previous_calls and state['status'] not in ('awaiting_device','provisional_pass'):
+            if state['status'] in REPAIR and state['model_calls']<2:continue
+            break
     return state
 
 
@@ -162,7 +164,8 @@ def evaluate(t,work,cid,all_graphs,history,parent,ledger):
 def optimize(t,folder,shape,arm,manifest,ledger,cfg):
     from baseline_A import raw_last as legacy
     t.target=shape;workroot=folder/shape;workroot.mkdir(exist_ok=True)
-    if (workroot/'result.json').exists():return read(workroot/'result.json')
+    finalfile=workroot/('effective-result.json' if arm=='A' else 'result.json')
+    if finalfile.exists():return read(finalfile)
     raw=source(t,t.g0);original=manifest['graphs'];all_graphs={t.g0:original}
     parent=t.g0;native_repeat=0.
     try:_,initial_body=edit.core(raw);state=dict(mode='original',body=initial_body)
@@ -174,7 +177,7 @@ def optimize(t,folder,shape,arm,manifest,ledger,cfg):
             result=dict(g0=t.g0,baseline=t.state['candidates'][t.g0]['evaluation'],selected=t.g0,
                 evaluation=t.state['candidates'][t.g0]['evaluation'],graphs=original,history=[],correct_delivery=True,
                 new_candidate=False,optimizer_status='unsupported_G0',error=str(exc),native_reference_repeat_seconds=0.)
-            freeze(workroot/'result.json',result);return result
+            freeze(finalfile,result);return result
     if arm=='A':
         # Original raw_last rebuilt its own reference on each target.
         repeat_started=time.monotonic()
@@ -187,7 +190,10 @@ def optimize(t,folder,shape,arm,manifest,ledger,cfg):
             if live!=manifest['binding']:raise ValueError('shared handoff invalidated')
             bound(manifest['package']);event['facts']['hit']=True
     for number in (1,2):
-        turn=workroot/str(number);turn.mkdir(exist_ok=True)
+        outbound=workroot/str(number)
+        correction=arm=='A' and (outbound/'turn.json').exists() and 'missing required proposal fields: action' in read(outbound/'turn.json').get('error','')
+        turn=outbound/'adapter-correction' if correction else outbound
+        turn.mkdir(parents=True,exist_ok=True)
         cap=3072 if number==1 or arm=='A' else (512 if history[-1].get('action')=='schedule' and history[-1]['phase']=='timed' else 1536)
         if arm=='A':payload=legacy.compact(raw,t.task,shape,t.dims[shape],graph(t,t.g0,original[shape]),history)
         else:
@@ -211,8 +217,23 @@ def optimize(t,folder,shape,arm,manifest,ledger,cfg):
             row=dict(phase='parse',parent=parent,arm=arm,cap=cap)
             with ledger.span('optimization_model_wait_and_request',shape=shape,number=number,parent=parent):
                 try:
-                    proposal=legacy.ask(turn,payload,dict(max_tokens=3072,thinking_token_budget=384,temperature=.7)) if arm=='A' else ask_B(turn,payload,cap)
+                    if correction:
+                        req=read(outbound/'request.json');rs=read(outbound/'request-state.json')
+                        for k in ('request','response'):
+                            if receipt(outbound/(k+'.json'))['sha256']!=rs[k+'_sha256']:raise ValueError('changed original response')
+                        schema=req['structured_outputs']['json']
+                        if set(schema['required'])!={'hypothesis','body'}:raise ValueError('unexpected legacy schema')
+                        proposal=json.loads(read(outbound/'response.json')['choices'][0]['message']['content'])
+                        row.update(adapter_correction=True,original_response=receipt(outbound/'response.json'),
+                                   original_request=receipt(outbound/'request.json'),
+                                   feedback_contaminated=number>1)
+                    else:
+                        proposal=legacy.ask(turn,payload,dict(max_tokens=3072,thinking_token_budget=384,temperature=.7)) if arm=='A' else ask_B(turn,payload,cap)
+                    required={'body','hypothesis'} if arm=='A' else {'action','body','hypothesis','edits'}
+                    if not isinstance(proposal,dict) or not required.issubset(proposal):
+                        raise ValueError('missing required proposal fields: '+','.join(sorted(required-set(proposal or {}))))
                     row.update(proposal)
+                    if arm=='A':row['action']='SOURCE'
                 except (ValueError,SyntaxError) as exc:row['error']=str(exc)[:280]
             if 'error' not in row:
                 try:
@@ -249,7 +270,7 @@ def optimize(t,folder,shape,arm,manifest,ledger,cfg):
                     evaluation=t.state['candidates'][winner]['evaluation'],graphs=all_graphs[winner],
                     history=history,correct_delivery=True,new_candidate=winner!=t.g0,
                     native_reference_repeat_seconds=native_repeat)
-        freeze(workroot/'result.json',result)
+        freeze(finalfile,result)
     return result
 
 
@@ -267,28 +288,34 @@ def run(root):
             task=case['task']
             for arm in case['order']:
                 folder=root/task/arm;(folder/'admissions').mkdir(parents=True,exist_ok=True)
-                if (folder/'result.json').exists():continue
+                finalfile=folder/('effective-result.json' if arm=='A' else 'result.json')
+                if (folder/'recovered-result.json').exists():finalfile=folder/'recovered-result.json'
+                elif finalfile.exists() and read(finalfile)['status']=='generation_failed':
+                    current=read(generation.RUNS/case['runs'][arm]['run']/'generation.json')
+                    if (current['status'] in REPAIR and current['model_calls']<2) or current['status']=='running':
+                        finalfile=folder/'recovered-result.json'
+                if finalfile.exists():continue
                 ledger.context=dict(task=task,arm=arm)
                 timer=time.monotonic();submit_unix=time.time()
                 with ledger.span('task_end_to_end',task=task,arm=arm) as total:
                     run=case['runs'][arm]['run'];config=bound(case['runs'][arm]['config'])
                     state=generate(folder,task,run,config,ledger)
                     if state['status']!='provisional_pass':
-                        freeze(folder/'result.json',dict(status='generation_failed',generation=receipt(generation.RUNS/run/'generation.json'),
+                        freeze(finalfile,dict(status='generation_failed',generation=receipt(generation.RUNS/run/'generation.json'),
                              seconds=time.monotonic()-timer,submit_unix=submit_unix,shapes={s:None for s in case['shapes']}));continue
                     t,entry=frozen(bound(plan['F']),task);t.pci=device['pci_bus_id'];t.out=folder
                     t.state['started']=time.time();t.state['spec']['limits']['wall']=cfg['max_seconds_per_task_arm']
                     try:manifest=handoff(t,folder,run,arm,ledger)
                     except ValueError as exc:
                         if not (folder/'handoff/rejected.json').exists():raise
-                        freeze(folder/'result.json',dict(status='handoff_failed',error=str(exc),
+                        freeze(finalfile,dict(status='handoff_failed',error=str(exc),
                                seconds=time.monotonic()-timer,submit_unix=submit_unix,shapes={s:None for s in case['shapes']}));continue
                     if [t.dims[s] for s in case['shapes']]!=case['dims']:raise ValueError('random geometry drift')
                     results={}
                     for shape in case['shapes']:
                         if time.monotonic()-timer>cfg['max_seconds_per_task_arm']:raise TimeoutError('task arm limit')
                         results[shape]=optimize(t,folder,shape,arm,manifest,ledger,cfg)
-                    freeze(folder/'result.json',dict(status='delivered',generation=receipt(generation.RUNS/run/'generation.json'),
+                    freeze(finalfile,dict(status='delivered',generation=receipt(generation.RUNS/run/'generation.json'),
                         manifest=receipt(folder/'delivery.json'),shapes=results,seconds=time.monotonic()-timer,
                         submit_unix=submit_unix,decision_unix=time.time(),cache_state='see cost.jsonl'))
             confirm_task(root,case,plan,cfg,ledger)
@@ -297,10 +324,13 @@ def run(root):
 def confirm_task(root,case,plan,cfg,ledger):
     """External research costs, performed after both complete task decisions."""
     task=case['task'];folder=root/task/'comparison';(folder/'admissions').mkdir(parents=True,exist_ok=True)
-    if (folder/'result.json').exists():return
-    runs={a:read(root/task/a/'result.json') for a in ('A','B')}
+    finalfile=folder/'result.json'
+    if finalfile.exists() and read(finalfile)['status']!='complete':finalfile=folder/'recovered-result.json'
+    if finalfile.exists():return
+    runs={a:read(root/task/a/('recovered-result.json' if (root/task/a/'recovered-result.json').exists() else
+                            ('effective-result.json' if a=='A' else 'result.json'))) for a in ('A','B')}
     if any(r['status']!='delivered' for r in runs.values()):
-        freeze(folder/'result.json',dict(status='missing_arm',time_condition=False,ceiling_shapes=[]));return
+        freeze(finalfile,dict(status='missing_arm',time_condition=False,ceiling_shapes=[]));return
     with ledger.span('external_F_and_independent_confirmation',task=task):
         t,entry=frozen(bound(plan['F']),task);t.out=folder;t.pci=verify_assigned_device()['pci_bus_id']
         manifest=read(bound(runs['B']['manifest']));t.g0=manifest['candidate'];t.parent=t.store.load(t.g0)
@@ -337,7 +367,7 @@ def confirm_task(root,case,plan,cfg,ledger):
                        all(i<=.1 for i in decision['verdict']['relative_iqrs']))
             if equal:equivalent.append(shape)
             decisions[shape]=dict(pairs=pairs,A=a['selected'],B=b['selected'],F=F)
-        freeze(folder/'result.json',dict(status='complete',F=F,F_evaluation=fp,shapes=decisions,
+        freeze(finalfile,dict(status='complete',F=F,F_evaluation=fp,shapes=decisions,
                ceiling_shapes=ceiling,equivalent_shapes=equivalent,formal_performance_eligible=False))
 
 
