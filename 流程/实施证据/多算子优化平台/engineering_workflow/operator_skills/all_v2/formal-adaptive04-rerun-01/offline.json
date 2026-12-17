@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "stage": "offline_config_gate",
+  "plan": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/formal-adaptive04-rerun-01/offline-20261218/plan.json",
+  "plan_sha256": "16ddfd68d8b4ce8cd54d4482846806f26d5f3e3e230c239a2a3a5061b12ef7c6",
+  "checks": {
+    "arms": [
+      "fixed",
+      "menu",
+      "blind",
+      "feedback"
+    ],
+    "case_count": 3,
+    "registered_shapes": [
+      "layernorm_compat_v1:L02:2048x4096",
+      "matmul_v1:L02:1024x1024x1024",
+      "reduce_sum_v1:L01:512x4096"
+    ],
+    "candidate_eligibility": true,
+    "budget_within_bound": true,
+    "canonical_registry_hash": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8",
+    "fixed_pci": "0000:86:00.0",
+    "image_digest": "sha256:1dcedaa3229a479a7345d3ee014966b9c24fbdeeebb8dee572665eaf0cbbd67d",
+    "source_registry_sha256": "285265da43445929ccf436871171e188c89c6ec7137720d6e4283cfdafa9369c",
+    "hidden_holdout": false,
+    "mentor_sealed_set": false
+  },
+  "limitations": [
+    "Only visible legal development inputs are available; no independent blind/holdout set.",
+    "MatMul has two source-distinct correct retained candidates; its third independent start is process-level replay of the frozen parent and is reported as such.",
+    "ReduceSum has no retained algorithm candidate after the registered no-new-request review; all arms remain a G0 control and cannot show a feedback gain."
+  ],
+  "model_requests": 0,
+  "device_runs": 0,
+  "formal_performance_eligible": false,
+  "source_registry_sha256": "285265da43445929ccf436871171e188c89c6ec7137720d6e4283cfdafa9369c"
+}
