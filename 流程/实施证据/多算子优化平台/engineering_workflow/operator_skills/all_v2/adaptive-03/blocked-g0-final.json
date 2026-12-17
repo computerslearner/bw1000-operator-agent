@@ -1,0 +1,18 @@
+{
+  "status": "g0_final_controller_blocked",
+  "task": "layernorm_compat_v1",
+  "shape": "L02",
+  "dims": [
+    2048,
+    4096
+  ],
+  "device": "0000:86:00.0",
+  "admission": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-g0-final.dispatch.json",
+  "model_requests": 0,
+  "stage_exists": false,
+  "reason_class": "controller_engineering_error_before_container",
+  "error": "ScopedContainers diagnostic local task/shape shadowed formal evaluate closure; UnboundLocalError before run_container",
+  "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8",
+  "no_retry_authorized": true,
+  "created_unix": 1797526968.2714858
+}

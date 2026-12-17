@@ -20,7 +20,7 @@ def run(root):
  t,entry=engine.frozen(bound(plan['release']),'matmul_v1');t.target='L02';t.out=root/'matmul_v1';t.pci=device['pci_bus_id'];t.g0=spec['g0'];t.parent=t.store.load(t.g0);t.base=read(bound(manifest['baseline']))
  t.state['started']=time.time();t.state['spec']['limits']['wall']=cfg['max_seconds_per_shape'];t.state['spec']['baseline']=manifest['baseline'];t.state['candidates']={}
  t.out.mkdir(parents=True,exist_ok=True);(t.out/'admissions').mkdir(parents=True,exist_ok=True)
- work=t.out/'G0-final-matmul2'
+ script_sha=__import__('hashlib').sha256(Path(__file__).read_bytes()).hexdigest();work=t.out/f'G0-final-matmul4-{script_sha[:8]}'
  if work.exists():raise ValueError('MatMul G0-final exists; refusing retry')
  ledger=Ledger(root/'cost.jsonl');ledger.context=dict(task=t.task,shape=t.target)
  try:

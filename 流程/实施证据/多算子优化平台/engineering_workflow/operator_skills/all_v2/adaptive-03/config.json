@@ -1,0 +1,28 @@
+{
+  "purpose": "adaptive-03 shape-transfer and algorithm-ceiling development sample",
+  "g0_origin": "results/matrix-exploration/raw-g0-01/cooperative-01",
+  "history_origin": "results/matrix-exploration/raw-g0-01/adaptive-02",
+  "release": "results/matrix-exploration/combined-02/release.json",
+  "cases": [
+    {"task":"layernorm_compat_v1","shape":"L02","dims":[2048,4096],"axes":["M","N"],"fallback":"real G0 for every non-L02 geometry"},
+    {"task":"matmul_v1","shape":"L02","dims":[1024,1024,1024],"axes":["M","N","K"],"fallback":"real G0 for every non-L02 geometry"},
+    {"task":"reduce_sum_v1","shape":"L01","dims":[512,4096],"axes":["M","N"],"fallback":"real G0 for every non-L01 geometry"}
+  ],
+  "max_total_new_requests": 6,
+  "max_requests_per_shape": 2,
+  "max_proposals_per_shape": 2,
+  "max_tokens": 1536,
+  "thinking_token_budget": 384,
+  "temperature": 0.7,
+  "preferred_pci": "0000:86:00.0",
+  "admission_attempts": 3,
+  "admission_interval_seconds": 60,
+  "cpu": 16,
+  "max_seconds_per_shape": 2700,
+  "minimum_gain": 0.03,
+  "max_relative_iqr": 0.1,
+  "no_new_generation": true,
+  "no_out_of_scope_performance": true,
+  "production_changed": false,
+  "reuse_historical_proposal": false
+}

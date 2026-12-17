@@ -2,7 +2,9 @@
 
 ## 三轮探索与整版复测
 
-adaptive-03新形状迁移小批已完成离线门禁和正式 runner registry 诊断；唯一G0 retry在container前被控制器变量遮蔽阻塞，`blocked-g0-final.json`保留。目标为LayerNorm L02、MatMul L02、ReduceSum L01；G0/manifest来自cooperative-01 task-level，shape registry来自combined-02。36个离线变换、历史响应回放、目标注册hash和18项回归通过；旧7次86:00.0准入失败均保留，最终无卡诊断沿正式container_base/run_container成功，`registry-runner-diagnostic-final2.json`包含BOOT hash、完整mount/command、file registry source、canonical hash、L02 accepted和旧L03/M03 rejected。服务器原件为`shape-search/results/matrix-exploration/raw-g0-01/adaptive-03`；本轮无模型/编译/性能请求，不再重试或进入下一轮。
+adaptive-03当前已完成 LayerNorm L02 和 MatMul L02 的真实 G0 与两轮结构化决策，固定 PCI `0000:86:00.0`、CPU16，ReduceSum L01 待执行。MatMul 首轮 `64×64×16` 候选相对 G0 为 `2.350831×`、最大相对 IQR `4.62%`，保留该点；第二轮正确性失败。LayerNorm 两轮均在 graph schema 控制器处阻塞，离线 replay 标为 `replay_blocked`，不计收益。四次新请求共输入 `13118`、输出 `2107`（思考 `1532`），服务 `135.232 s`。完整逐项摘要见 [adaptive-03 summary](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json) 和 [adaptive-03 CSV](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-shapes.csv)；服务器原件及失败回执仍在 `shape-search/results/matrix-exploration/raw-g0-01/adaptive-03`。生产未变，未启动 adaptive-04、全量实验或消融。
+
+adaptive-03早期离线门禁和正式 runner registry 诊断均保留：36个离线变换、历史响应回放、目标注册hash和回归通过；旧7次86:00.0准入失败、`registry-runner-diagnostic-final2.json`及各次控制器失败均未覆盖。
 
 adaptive-02第二轮结构化决策小试摘要：[adaptive-02-shapes.csv](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-02-shapes.csv)、[adaptive-02-summary.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-02-summary.json)、[离线回放](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-02-offline.json)。SHA-256分别为 `e30d2f914917813c967d248e593c30efd368e70b8395a6f11a1657102b40be7c`、`588c6c7e0bb02d1472bb154729dabb743d2bb96ffd6c19d68546667fb29cdcca`、`2a7ee216a7ea0ed29e4b8d772c4e081ff7779279c3155f043e50759da431248f`（摘要内空格仅为排版，实际哈希以文件为准）。服务器原件在`shape-search/results/matrix-exploration/raw-g0-01/adaptive-02`，包含三点同卡G0/A/F/PyTorch重测、4条新请求、历史MatMul首轮来源、失败、同图、LayerNorm独立确认和成本账本。LayerNorm首轮唯一获得G0/A独立收益，F筛查低于3%未确认；不替换生产或扩大形状。choice联合合法表和控制器变换记录在每个 request/turn/result，不把历史复用计为新模型节时。
 

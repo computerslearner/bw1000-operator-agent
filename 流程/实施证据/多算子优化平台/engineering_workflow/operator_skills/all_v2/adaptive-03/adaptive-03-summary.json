@@ -1,0 +1,203 @@
+{
+  "kind": "adaptive-03 shape-transfer development sample",
+  "status": "partial_batch_closed_before_reduce_sum",
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:86:00.0",
+    "assigned_pci_bus_id": "0000:86:00.0",
+    "name": "BW1000_H"
+  },
+  "pci": "0000:86:00.0",
+  "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8",
+  "full_correctness_scope": "unchanged full contract; performance target-only",
+  "cases": [
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "dims": [
+        2048,
+        4096
+      ],
+      "g0_candidate": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+      "g0_median_us": 82.66732999999999,
+      "g0_controls": [
+        {
+          "label": "control-1",
+          "speedup": 0.9997630865634267,
+          "reference_us": 82.62664000000001,
+          "candidate_us": 82.64622,
+          "relative_iqr": 0.0011073706698261907
+        },
+        {
+          "label": "control-2",
+          "speedup": 0.999777236092494,
+          "reference_us": 82.67002000000001,
+          "candidate_us": 82.68843999999999,
+          "relative_iqr": 0.0016350532190474482
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "phase": "controller_or_request_error",
+          "strategy": "row_cache",
+          "parameters": {
+            "tile": 4096,
+            "threads": 64
+          },
+          "candidate": "3b4ebdb1684aa3842cd86cf4944a8566d9d2d00cfdf30149194c9cc182707b0f",
+          "speedup_vs_parent": null,
+          "relative_iqr": null,
+          "correctness": "not_evaluated",
+          "device_graph_changed": null,
+          "selected": false,
+          "failure": "ValueError: unrecognized device graph fields"
+        },
+        {
+          "round": 2,
+          "phase": "controller_or_request_error",
+          "strategy": "row_cache",
+          "parameters": {
+            "tile": 4096,
+            "threads": 128
+          },
+          "candidate": "bee532493110c6dd73962fd3e489d5ac5b1ebc1105193d6945e984c20d1daa9e",
+          "speedup_vs_parent": null,
+          "relative_iqr": null,
+          "correctness": "not_evaluated",
+          "device_graph_changed": null,
+          "selected": false,
+          "failure": "ValueError: unrecognized device graph fields"
+        }
+      ],
+      "selected": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+      "decision": "replay_blocked after graph schema controller error; no performance claim",
+      "evidence": "layernorm-l02-result.json and layernorm-l02-replay.json"
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "dims": [
+        1024,
+        1024,
+        1024
+      ],
+      "g0_candidate": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+      "g0_median_us": 155.17858,
+      "g0_controls": [
+        {
+          "label": "control-1",
+          "speedup": 0.9995581003934065,
+          "reference_us": 155.17028,
+          "candidate_us": 155.23888,
+          "relative_iqr": 0.0011994417893248475
+        },
+        {
+          "label": "control-2",
+          "speedup": 1.000166324691068,
+          "reference_us": 155.14408,
+          "candidate_us": 155.11828,
+          "relative_iqr": 0.0014581775919638494
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "phase": "timed",
+          "strategy": "mmac_tiled",
+          "parameters": {
+            "bm": 64,
+            "bn": 64,
+            "bk": 16,
+            "threads": 64,
+            "stages": 1
+          },
+          "candidate": "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e",
+          "speedup_vs_parent": 2.350830848588891,
+          "relative_iqr": 0.04618181564465286,
+          "correctness": "passed",
+          "device_graph_changed": true,
+          "selected": true
+        },
+        {
+          "round": 2,
+          "phase": "correctness",
+          "strategy": "mmac_tiled",
+          "parameters": {
+            "bm": 16,
+            "bn": 32,
+            "bk": 32,
+            "threads": 128,
+            "stages": 2
+          },
+          "candidate": "1dbdd4a5dac711cfa1ffa1774914f9823d72cd41b38a903a65995d5207d3c749",
+          "speedup_vs_parent": null,
+          "relative_iqr": null,
+          "correctness": "failed",
+          "device_graph_changed": null,
+          "selected": false,
+          "failure": "numeric/correctness; no performance selection"
+        }
+      ],
+      "selected": "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e",
+      "decision": "retain round-1 64x64x16 candidate; stop after round-2 correctness failure",
+      "evidence": "matmul-l02-result.json"
+    },
+    {
+      "task": "reduce_sum_v1",
+      "shape": "L01",
+      "dims": [
+        512,
+        4096
+      ],
+      "status": "not_started",
+      "decision": "G0 and model requests not started at time of snapshot",
+      "evidence": null
+    }
+  ],
+  "cost": {
+    "layernorm_compat_v1": {
+      "requests": 2,
+      "input_tokens": 6316,
+      "output_tokens": 1008,
+      "thinking_tokens": 766,
+      "service_seconds": 63.959086894989014
+    },
+    "matmul_v1": {
+      "requests": 2,
+      "input_tokens": 6802,
+      "output_tokens": 1099,
+      "thinking_tokens": 766,
+      "service_seconds": 71.27306365966797
+    },
+    "total": {
+      "requests": 4,
+      "input_tokens": 13118,
+      "output_tokens": 2107,
+      "thinking_tokens": 1532,
+      "service_seconds": 135.23215055465698
+    }
+  },
+  "offline": {
+    "historical_replay": 6,
+    "new_shape_transforms": 36,
+    "new_model_requests": 0,
+    "compilations": 0,
+    "device_runs": 0,
+    "regression_tests": "24 adaptive tests after stale directory assertion fix; py_compile passed"
+  },
+  "production_changed": false,
+  "adaptive04_started": false,
+  "evidence_files": [
+    "plan.json",
+    "offline.json",
+    "g0-final.json",
+    "layernorm-l02-result.json",
+    "layernorm-l02-replay.json",
+    "matmul-g0-final.json",
+    "matmul-g0-script-sync.json",
+    "matmul-l02-result.json",
+    "registry-runner-diagnostic-final2.json",
+    "cost.jsonl"
+  ]
+}

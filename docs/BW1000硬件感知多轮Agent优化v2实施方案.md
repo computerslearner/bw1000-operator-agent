@@ -4,7 +4,17 @@
 
 ## 分轮提案与归因实测
 
-### adaptive-03 新形状迁移小批：离线通过，设备入口阻塞
+### adaptive-03 新形状迁移小批：LayerNorm 与 MatMul 已完成，ReduceSum 待执行
+
+2026-12-18 在 `codex/raw-g0-agent-study` 上继续 adaptive-03，固定 BW1000 PCI `0000:86:00.0`、CPU16 和 canonical registry hash `c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8`。LayerNorm L02（2048×4096）与 MatMul L02（1024³）均完成真实 G0 和两次结构化模型请求；ReduceSum L01（512×4096）尚未启动，下一步只执行该目标。
+
+LayerNorm G0 `1673d953b087…1d67ec` 通过完整契约，目标计时约 `82.67 μs`，两次 G0/G0 控制比为 `0.999763`、`0.999777`。两轮候选分别因 `graph_key` 误传参数结构触发控制器错误；已有源码、请求和回执已离线标为 `replay_blocked`，不计性能收益或算子失败。两次请求输入 `6316`、输出 `1008`（思考 `766`），服务 `63.959 s`。
+
+MatMul G0 `1deb69c49fb4…c7075d` 通过完整契约，目标计时约 `155.18 μs`，两次 G0/G0 控制比为 `0.999558`、`1.000166`。首轮 `mmac_tiled` 选择 `bm=64,bn=64,bk=16,threads=64,stages=1`，源码和设备图均改变，候选约 `65.929 μs`，相对父版 `2.350831×`，最大相对 IQR `4.62%`，达到筛查门槛并保留。第二轮 `bm=16,bn=32,bk=32,threads=128,stages=2` 正确性失败，不参与择优。两次请求输入 `6802`、输出 `1099`（思考 `766`），服务 `71.273 s`。这只是本形状的开发筛查证据，尚未替换生产或外推到 MatMul 全类。
+
+当前 adaptive-03 累计新请求 `4` 次，输入 `13118`、输出 `2107`（思考 `1532`），模型服务 `135.232 s`；离线回放和新形状变换阶段为零模型、零编译、零跑卡。完整结果与逐项 CSV 见 [adaptive-03 摘要](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json) 和 [逐项数据](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-shapes.csv)，原始 G0、失败回执、诊断和成本账本均在同目录。生产未变，未启动 adaptive-04、全量实验或消融。
+
+### adaptive-03 早期离线与设备入口记录
 
 2026-12-18 从 `3331c80` 登记 adaptive-03，固定三点：LayerNorm L02（2048×4096）、MatMul L02（1024³）、ReduceSum L01（512×4096）。新计划没有复用 adaptive-02 的旧 shape manifest：G0 身份来自 cooperative-01 的 task-level 标准 delivery，A 沿上一批同 task 外部候选，F 来自 combined-02 release；L02/L01 的 dims 与轴序由 release shape registry 校验，非目标几何回退真实 G0。adaptive-02 只作为旧响应离线回放来源。
 
@@ -18,6 +28,7 @@
 
 LayerNorm L02 的 G0-final3 已成功并完成 G0/G0 控制（86:00.0，控制速度比0.999763/0.999777）。两次模型请求均得到正确 evaluation 和目标 timing，但控制器把 fingerprint hash 作为 graph 传入 `graph_key`，未生成 pair；离线 replay 标记 `replay_blocked`，不计收益或性能失败。两次请求输入6316、输出1008（思考766）、服务63.96秒。随后 MatMul L02 的唯一 G0 尝试在进入容器前因漏建工作目录失败，`blocked-matmul-g0.json`保留；MatMul模型请求和ReduceSum L01均未启动。本轮到此停止，等待后续授权。
 MatMul L02 的修复后 G0-final2 又在进入容器前因 admissions 子目录缺失失败，`blocked-matmul-g0-final2.json`保留；MatMul模型请求和ReduceSum L01均未启动。
+随后脚本同步审计通过（host/remote SHA一致、plan/PYTHONPATH一致、目录创建代码存在），但唯一 G0-final3 尝试发现同名工作目录已存在，为保护历史证据拒绝覆盖；`blocked-matmul-g0-final3.json`保留，仍未进入容器。MatMul模型请求和ReduceSum均不启动。
 
 ### 第二轮结构化决策开发小试 adaptive-02
 

@@ -139,7 +139,8 @@ class AdaptiveContract(unittest.TestCase):
     def test_matmul_g0_script_creates_fresh_output_directory(self):
         text=(Path(__file__).parents[1]/'agent/adaptive_g0_matmul_once.py').read_text()
         self.assertIn("t.out.mkdir(parents=True,exist_ok=True)",text)
-        self.assertIn("G0-final-matmul2",text)
+        self.assertIn("G0-final-matmul4-",text)
+        self.assertIn("script_sha[:8]",text)
 
 
 if __name__=='__main__':unittest.main()

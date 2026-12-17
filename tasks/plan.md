@@ -4,7 +4,7 @@
 
 ### adaptive-03 新形状迁移小批
 
-已完成离线门禁和正式 runner 诊断；唯一授权的LayerNorm L02 G0 retry在容器前被ScopedContainers变量遮蔽阻塞，未进入G0 stage。目标为LayerNorm L02、MatMul L02、ReduceSum L01；G0来自cooperative-01 task-level delivery，shape/dims/axes来自combined-02 registry，adaptive-02只回放历史响应。离线36个联合变换、18项回归和新目标注册hash通过。最终无卡诊断沿正式container_base/run_container成功，证明file registry、canonical hash、L02接受和旧L03/M03拒绝；`blocked-g0-final.json`保留G0控制器失败。新模型请求、编译、验对、配对和Token仍为0/未知。按授权不再重试，不启动下一轮。
+已完成 LayerNorm L02、MatMul L02 的真实 G0 与两轮结构化决策，固定 PCI `0000:86:00.0`、CPU16；ReduceSum L01 尚未启动。MatMul 首轮 `bm=64,bn=64,bk=16,threads=64,stages=1` 候选相对 G0 `2.350831×`，最大相对 IQR `4.62%`，保留；第二轮正确性失败。LayerNorm 两轮因 graph schema 控制器错误进入 `replay_blocked`，不计性能结论。四次新请求输入 `13118`、输出 `2107`（思考 `1532`），服务 `135.232 s`。离线36个联合变换、历史回放、canonical registry hash 和回归已通过。逐项证据见 [adaptive-03 summary](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json)。生产未变，未启动 adaptive-04、全量实验或消融；下一动作仅为 ReduceSum L01 G0。
 
 ### 第二轮结构化决策开发小试 adaptive-02
 

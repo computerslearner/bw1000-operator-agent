@@ -1,6 +1,8 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
-adaptive-03（2026-12-18）已完成离线搭建和正式 runner registry 诊断；唯一授权的LayerNorm L02 G0 retry在container前因ScopedContainers task/shape局部遮蔽失败，blocked-g0-final.json保留，未产生G0 stage。固定LayerNorm L02 2048×4096、MatMul L02 1024³、ReduceSum L01 512×4096；G0来自cooperative-01 task-level delivery，shape registry来自combined-02，非目标回退G0。adaptive-02六个历史状态回放通过，36个新形状确定性变换、18项回归、canonical registry hash `c7c8e7e2…abf21b8`通过。旧7次准入失败回执保留；最终无卡诊断沿正式BOOT/container_base/run_container成功，file registry source、三目标keys、L02 dims、L02 accepted、旧L03/M03 rejected均见registry-runner-diagnostic-final2.json；零模型请求、零候选编译、零性能数据。按限额不再重试，不启动adaptive-04。
+adaptive-03（2026-12-18，当前断点）已完成 LayerNorm L02（2048×4096）和 MatMul L02（1024³）的 G0 与各两次结构化模型请求，固定 PCI `0000:86:00.0`、CPU16、registry hash `c7c8e7e2…abf21b8`。MatMul 首轮 `64×64×16` 候选相对 G0 `2.350831×`、最大相对 IQR `4.62%`，保留；第二轮正确性失败。LayerNorm 两轮因 graph schema 控制器错误 `replay_blocked`，不计收益。累计4次请求输入13118、输出2107（思考1532）、服务135.232秒。ReduceSum L01 尚未启动，下一步仅执行该目标，仍禁止 adaptive-04、全量、消融和生产替换。证据入口为 `流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json`；服务器原始目录为 `shape-search/results/matrix-exploration/raw-g0-01/adaptive-03`。
+
+adaptive-03早期离线搭建、正式 runner registry 诊断、旧7次准入失败和控制器阻塞回执均保留在同一证据目录；不要把这些失败归为算子或模型失败。
 
 adaptive-02第二轮结构化决策小试已完成，详见[文档](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#第二轮结构化决策开发小试-adaptive-02)。仅三点同卡86:00.0、CPU16，先离线回放adaptive-01六条，再4次新模型请求：MatMul历史32×32×16首轮0新请求+第二轮1次；LayerNorm两次；ReduceSum一次同图早停。输入5856、输出2073（含思考1532），141.02秒。LayerNorm首轮完整行缓存对G0/A独立1.774–1.786×，保留该点研究候选；相对F约1.0007筛查低于3%未确认，第二轮对首轮退化。MatMul约0.985×G0且二轮数值失败；ReduceSum同图回退。choice联合约束已从138组压到最多12个，非目标回退G0。原始证据adaptive-02，未生产替换、扩形状、消融、封存或追加实验；当前可继续从该分支审阅，但不自动跑新轮。
 
