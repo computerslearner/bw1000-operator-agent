@@ -1,5 +1,7 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+2026-12-17 用户要求先做多算子多形状可行性测试，暂不做消融。独立分支 `codex/raw-g0-agent-study` 的 `agent.raw_smoke` 已完成 MatMul、LayerNorm、ReduceSum 各两个形状，11 次真实请求，无运行中或等待任务。新卡 0000:86:00.0 已重测三个历史 contract G0，未用轻量生成。三项有正确候选，只有 MatMul M03 首轮初筛 1.278×，其余保留 G0。旧 ablation 断点保留，不自动恢复。见该分支的[小试记录](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#多算子多形状可行性小试)及 `raw-smoke.csv`。服务器证据为 shape-search/results/matrix-exploration/raw-g0-01/feasibility。ReduceSum 首轮 x/y 与包装 X/Y 的歧义单列；M03 模型的 16 块说法错误，实际原图 512 块，占用率未知。
+
 ## 分轮提案与完整复核
 
 [M04 生成与交接小试](../../tasks/plan.md#bw1000-小试结果)已结束。新生成的两份正确 G0 在专项入口无法直接识别，换入共同框架后目标设备图和可编辑程序一致。没有修改默认配置或启动新三轮。下一步先让专项入口保留真实 G0，回放 15 份历史交付后再考虑共享首轮的有反馈与无反馈对照。证据位于服务器 `matrix-exploration/g0-guidance-pilot/`。

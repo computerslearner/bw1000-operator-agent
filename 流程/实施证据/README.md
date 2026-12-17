@@ -2,6 +2,8 @@
 
 ## 三轮探索与整版复测
 
+[六项可行性小试](多算子优化平台/engineering_workflow/operator_skills/all_v2/raw-smoke.csv)已按 `analysis.raw_smoke_results` 核对来源、模型请求、同卡评分及配对回执。原始证据在服务器 shape-search 的 `results/matrix-exploration/raw-g0-01/feasibility/`，六项结果路径见 CSV 的 evidence 列。运行回执 `run-1.dispatch.json` 为完成、返回码 0，未恢复旧消融。输入 55399、输出 11441 Token，共 11 次请求。详细边界和 M03 模型解释的核对见[小试记录](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#多算子多形状可行性小试)。CSV SHA-256 为 `794f911a4e08fc8a224c5b4bba6e6df8888592dcf8affd402ac0d1dfda5271bc`。
+
 原始 G0 专项在服务器 shape-search 的 `results/matrix-exploration/raw-g0-01/`。从 study-01 读取模型交付回执、原始源码及设备包。入口为 [静态交接](../../agent/raw_g0.py)、[原样实测](../../agent/raw_verify.py)、[匹配搜索](../../agent/raw_search.py)、[生成预算小试](../../agent/raw_generation.py) 和 [证据复算](../../analysis/raw_results.py)。`audit.json` 的 SHA-256 为 `954f45843724ae1387291bbdffcd5405d813e03fa68ca777ae209e186a29f7e7`。在项目环境下以实验目录为参数运行 `python -m analysis.raw_results`。复测成功回执为 `verify2.dispatch.json` 和 `check/*/verified.json`。早期 verify1 缺少默认镜像，恢复使用历史报告绑定的评分镜像，gen1 为设备未准入。不要重发已有模型请求。
 
 [十五起点及共享首稿](多算子优化平台/engineering_workflow/operator_skills/all_v2/exploration-study.csv)由 `analysis.study_results` 从 study-01 的全部原始证据复算。15 个起点及 6 对共享续写全部完成，无缺测，主要判据 2/15、共享首稿 0/6。每题三个不同 G0 在目标形状采用同一共同计算图，泛化结论受此限制。[分析和停止结论](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十五起点与共享首稿复核)。CSV 的 SHA-256 为 `84c00fbda883c1be6e1fde9c9524de49b4f01b5df6f631f90c6372fc4a26d70f`。

@@ -4,7 +4,7 @@ from textwrap import indent
 
 OPS = frozenset("""Kernel Parallel serial Pipelined ceildiv alloc_fragment alloc_shared
     alloc_local clear fill copy gemm Cast float32 float16 exp if_then_else
-    get_thread_binding sync_threads""".split())
+    get_thread_binding sync_threads reduce_sum sqrt rsqrt""".split())
 
 
 def validate(body):
