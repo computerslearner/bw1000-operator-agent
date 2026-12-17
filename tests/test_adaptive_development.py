@@ -2,6 +2,9 @@ import ast
 import copy
 import json
 import unittest
+from pathlib import Path
+from contextlib import nullcontext
+from types import SimpleNamespace
 
 from agent import adaptive_policy as p
 from agent.adaptive_scope import selected_worker
@@ -54,6 +57,29 @@ class AdaptiveContract(unittest.TestCase):
         r=p.payload('matmul_v1','L01',[512]*3,'full-source',dict(body='editable',mode='original'),'id',base,[])
         self.assertNotEqual(q['route'],r['route'])
         self.assertIsNone(r['dynamic_metrics']['occupancy'])
+
+    def test_stage_path_becomes_bound_receipt_before_handoff(self):
+        # Exercise the real adapter boundary without importing a GPU toolchain on Windows.
+        tree=ast.parse((Path(__file__).parents[1]/'agent/adaptive_development.py').read_text())
+        fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='measure')
+        report={k:None for k in ('inputs','device','scoring_image','scorer_memory','task_hash',
+                'timing_protocol_id','launch_binding','shape_set_sha256','tolerance_record')}
+        report.update(plan={},status='provisional_pass',correctness=dict(cases=[dict(case_id='contract-other-shape')]))
+        source=Path('report.json');proof=dict(path=str(source),sha256='verified')
+        def receipt(path):
+            self.assertIsInstance(path,Path)
+            return proof
+        scope=[]
+        space=dict(stage=lambda *a:(source,report),receipt=receipt,
+                   admitted=lambda *a:nullcontext(),device_slot=lambda **kw:nullcontext('slot'),
+                   check_scope=lambda r,s:scope.append(s),package=lambda *a:('package','graphs'))
+        exec(compile(ast.Module(body=[fn],type_ignores=[]),'adapter-test','exec'),space)
+        t=SimpleNamespace(task='matmul_v1',target='L01',base=report,out=Path('.'),pci='pci',state=dict(candidates={}))
+        ledger=SimpleNamespace(span=lambda *a,**kw:nullcontext())
+        value=space['measure'](t,Path('.'),'G0','id',ledger)
+        self.assertEqual(value,(proof,report,'graphs','package'))
+        self.assertEqual(t.state['candidates']['id']['evaluation'],proof)
+        self.assertEqual(scope,['L01'])
 
 
 if __name__=='__main__':unittest.main()

@@ -89,6 +89,7 @@ def measure(t,work,label,cid,ledger):
     with ledger.span('compile_contract_validation_and_target_timing',candidate=cid,label=label):
         with admitted(t.out,t.pci),device_slot(wait_seconds=60) as slot:
             proof,data=stage(t.state,work,label,'runner.evaluate',args,[cid],slot)
+    proof=receipt(proof)
     check_scope(data,t.target)
     if any(data[k]!=t.base[k] for k in ('inputs','device','scoring_image','scorer_memory','task_hash',
               'timing_protocol_id','launch_binding','plan','shape_set_sha256','tolerance_record')):
