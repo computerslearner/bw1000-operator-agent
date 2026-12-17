@@ -1,0 +1,41 @@
+{
+  "experiment_id": "formal-adaptive04-rerun-01",
+  "status": "blocked_before_full_rerun",
+  "full_experiment_started": false,
+  "shape_spec_adapter_errors": 0,
+  "blind": {
+    "task": "layernorm_compat_v1",
+    "shape": "L02",
+    "arm": "blind",
+    "response": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/formal-adaptive04-20261218-01/freeze-20261218-01/layernorm_compat_v1/blind/start-1/model/1/response.json",
+    "model_requests": 0,
+    "formal_performance_eligible": false,
+    "frozen_evidence_unchanged": true,
+    "candidate_binding": "passed",
+    "candidate_id": "c110dbd1a995ca282f06b6954cc3631c43d24556fe81cd945962562cf89bb067",
+    "proposal_action": "schedule",
+    "compile_verify_timing": "passed",
+    "evaluation": {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_053310_006192_db7820/report.json",
+      "sha256": "3f9bee890a0f81cc28a6929d2b39bb7e741e54bab7cb0c73dc2e76af248a64b7"
+    },
+    "status": "provisional_pass",
+    "device_package": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/source_optimization/device_packages/e3aa96a8faa6db6024ef9639dd3129d3ac1a230f728adc2ae8d54ab4020ec7bf/c110dbd1a995ca282f06b6954cc3631c43d24556fe81cd945962562cf89bb067.json"
+  },
+  "feedback": {
+    "task": "layernorm_compat_v1",
+    "shape": "L02",
+    "arm": "feedback",
+    "response": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/formal-adaptive04-20261218-01/freeze-20261218-01/layernorm_compat_v1/feedback/start-1/model/1/response.json",
+    "model_requests": 0,
+    "formal_performance_eligible": false,
+    "frozen_evidence_unchanged": true,
+    "candidate_binding": "model_rejected",
+    "failure_class": "model_invalid_proposal_rejected_by_controller",
+    "error": "ValueError: schedule changed computation structure",
+    "compile_verify_timing": "not_run"
+  },
+  "reason": "feedback preflight model proposal rejected by existing schedule/source contract; no legal candidate entered compile",
+  "formal_performance_eligible": false,
+  "frozen_evidence_unchanged": true
+}

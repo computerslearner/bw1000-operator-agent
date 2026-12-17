@@ -1,0 +1,217 @@
+{
+  "experiment_id": "formal-adaptive04-rerun-01",
+  "config": {
+    "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\configs\\formal_adaptive04_rerun01.json",
+    "sha256": "8840404fd8ad9478dbc591c8516762106656156fe4aaa0b5c6b27dbe92f20cd6"
+  },
+  "protocol_sources": {
+    "agent\\study_starts.py": {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\agent\\study_starts.py",
+      "sha256": "d72f1e947a46663118b30ecbe39f7b01d190562a043cf8b4e93ffb65d7fbe41c"
+    },
+    "agent\\study_search.py": {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\agent\\study_search.py",
+      "sha256": "59d05110d4a801b504922480ea6c947d1165a4b0621810647d767699cf925322"
+    },
+    "analysis\\study_results.py": {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\analysis\\study_results.py",
+      "sha256": "2f9a2524ad8c6360ccf574a94eeec31bcf29bd4305b7fb9be59f5f4fab9006a2"
+    },
+    "agent\\adaptive_development.py": {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\agent\\adaptive_development.py",
+      "sha256": "58077ea53e39b7d852116d8bb994aa722613ee9c9ef24547a9701ce01f5cf6c8"
+    },
+    "agent\\adaptive_policy.py": {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\agent\\adaptive_policy.py",
+      "sha256": "9f962ceafe85a7884029653176bb8d5c7557bd34980e7b1f6070c4b326f9a6d8"
+    },
+    "agent\\cooperative_edit.py": {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\agent\\cooperative_edit.py",
+      "sha256": "583108b79d2fb59df6610b5858f0ccd8a74f71d89d8f0cc85254b049acee689e"
+    },
+    "optimization\\exploration_policy.py": {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\optimization\\exploration_policy.py",
+      "sha256": "412954048377eda254c16117855a769b38ea3ae7e25b95fd48c76579475e84a9"
+    }
+  },
+  "cases": [
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "dims": [
+        2048,
+        4096
+      ],
+      "axes": [
+        "M",
+        "N"
+      ],
+      "dtype": {
+        "input": "float16",
+        "accumulator": "float32",
+        "output": "float16"
+      },
+      "layout": "contiguous",
+      "stage": "decode/prefill boundary development shape",
+      "shape_source": "combined-02 release registry; adaptive-03 shape-transfer registration",
+      "g0": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+      "retained_candidates": [
+        "3b4ebdb1684aa3842cd86cf4944a8566d9d2d00cfdf30149194c9cc182707b0f",
+        "bee532493110c6dd73962fd3e489d5ac5b1ebc1105193d6945e984c20d1daa9e"
+      ],
+      "frozen_strong_reference": "8760f256ceb51a3df34d6d43dd4d0ec12aebaf9452c861056b636644276930b4",
+      "g0_report": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_011257_918789_db112e/report.json",
+      "g0_source_hash": "afd7ea23d981c1356f7c8717bac23a23c7a8df2b848e570022d2a4a43d3c17a2",
+      "candidate_source_hashes": {
+        "3b4ebdb1684aa3842cd86cf4944a8566d9d2d00cfdf30149194c9cc182707b0f": "2aee070f145238eefddbf2d8ef0efb1ef7b210644a2ad697437b83ecb9b9424d",
+        "bee532493110c6dd73962fd3e489d5ac5b1ebc1105193d6945e984c20d1daa9e": "ffcd7c7b2fb0ccc43424bd9bedaeec66c7feab5797492a847a5d60d7d2596ab9"
+      },
+      "candidate_device_package_sha256": {
+        "3b4ebdb1684aa3842cd86cf4944a8566d9d2d00cfdf30149194c9cc182707b0f": "7aacc2d8675c6089eab0fa626aeaee923cc73baabde7db6d781d93f7831052b4",
+        "bee532493110c6dd73962fd3e489d5ac5b1ebc1105193d6945e984c20d1daa9e": "5a8853b39be80a491587fc167fb1940a54282bf8bf35eea7a1fcb0da5df66e95"
+      }
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "dims": [
+        1024,
+        1024,
+        1024
+      ],
+      "axes": [
+        "M",
+        "N",
+        "K"
+      ],
+      "dtype": {
+        "input": "float16",
+        "accumulator": "float32",
+        "output": "float16"
+      },
+      "layout": "contiguous",
+      "stage": "prefill development shape",
+      "shape_source": "combined-02 release registry; adaptive-03 shape-transfer registration",
+      "g0": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+      "retained_candidates": [
+        "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e"
+      ],
+      "frozen_strong_reference": "b9cd9f4102301f835861ddd2b060189f5a2ade200b3f89903e5355d9fcf3b48f",
+      "g0_report": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_014838_296587_25c5b8/report.json",
+      "g0_source_hash": "ba143516fd6de29d936e941865cc4d086b744328aa6a4b0400c29a37693233a9",
+      "candidate_source_hashes": {
+        "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e": "e4fa8a9558f8fd1b7fdf67330b42b0e5d169687d6d312d4eabd56b32a193c7f3"
+      },
+      "candidate_device_package_sha256": {
+        "40a76b8a68f2f86b36ad127d2928a0f96c6b3760aecfb11a7bc3842bc91fb38e": "d74255b36d47b2626e481d2ae3ad143cb31bf145cb9a3f07d92d472a279b972a"
+      }
+    },
+    {
+      "task": "reduce_sum_v1",
+      "shape": "L01",
+      "dims": [
+        512,
+        4096
+      ],
+      "axes": [
+        "M",
+        "N"
+      ],
+      "dtype": {
+        "input": "float16",
+        "accumulator": "float32",
+        "output": "float32"
+      },
+      "layout": "contiguous",
+      "stage": "prefill development shape",
+      "shape_source": "combined-02 release registry; adaptive-03 shape-transfer registration",
+      "g0": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+      "retained_candidates": [],
+      "frozen_strong_reference": "79b6f9537e232a1dc49d8e13897ed10edfcb8e5c74ff1d7834b95f95bcf4a562",
+      "g0_report": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_025007_940496_791c89/report.json",
+      "g0_source_hash": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+      "candidate_source_hashes": {},
+      "candidate_device_package_sha256": {}
+    }
+  ],
+  "source_registry": {
+    "release_path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/combined-02/release.json",
+    "release_sha256": "c6a2537b525d96193b08d60a1c85c0b4d0c3f810e96c4b012896dfcd55a05b4f",
+    "adaptive04_summary": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/adaptive04-summary.json",
+    "adaptive04_replay": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/replay-run3/adaptive04-replay-summary.json",
+    "reduce_review": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/reduce-review-run/reduce-l01-review.json",
+    "adaptive03_plan": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/plan.json"
+  },
+  "source_registry_sha256": "285265da43445929ccf436871171e188c89c6ec7137720d6e4283cfdafa9369c",
+  "arms": [
+    "fixed",
+    "menu",
+    "blind",
+    "feedback"
+  ],
+  "environment": {
+    "pci_bus_id": "0000:86:00.0",
+    "cpu_affinity": [
+      16
+    ],
+    "scoring_image": "sha256:1dcedaa3229a479a7345d3ee014966b9c24fbdeeebb8dee572665eaf0cbbd67d",
+    "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8",
+    "target_registry": {
+      "layernorm_compat_v1": [
+        "L02",
+        [
+          2048,
+          4096
+        ]
+      ],
+      "matmul_v1": [
+        "L02",
+        [
+          1024,
+          1024,
+          1024
+        ]
+      ],
+      "reduce_sum_v1": [
+        "L01",
+        [
+          512,
+          4096
+        ]
+      ]
+    }
+  },
+  "budget": {
+    "starts_per_case": 3,
+    "rounds_per_arm": 3,
+    "generation_requests_per_start": 3,
+    "profile_budget": 2,
+    "shared_suffix": 2,
+    "max_seconds_per_arm": 7200,
+    "max_model_requests": {
+      "fixed": 0,
+      "menu": 0,
+      "blind": 27,
+      "feedback": 27
+    },
+    "max_total_model_requests": 54,
+    "max_device_retries": 1
+  },
+  "quality": {
+    "aa_windows": 2,
+    "ab_windows": 3,
+    "minimum_gain": 0.03,
+    "max_relative_iqr": 0.1,
+    "failure_policy": "all failures, repeats, missing observations and platform errors remain in denominator and are classified"
+  },
+  "dataset": {
+    "kind": "visible_development",
+    "hidden_holdout_present": false,
+    "mentor_sealed_set_present": false,
+    "formal_performance_eligible": false,
+    "note": "No independent blind/holdout set is available; this run uses the legal registered development inputs and cannot claim blind generalization."
+  },
+  "frozen_at": 1797542869.6085963,
+  "next_experiment_started": false,
+  "production_changed": false
+}
