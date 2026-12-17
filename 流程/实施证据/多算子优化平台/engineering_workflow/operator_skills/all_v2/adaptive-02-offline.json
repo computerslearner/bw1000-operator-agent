@@ -1,0 +1,177 @@
+{
+  "passed": true,
+  "historical_rows": [
+    {
+      "task": "matmul_v1",
+      "shape": "L01",
+      "round": 1,
+      "legacy": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/matmul_v1/1/turn.json",
+        "sha256": "900bc69ee43ac18608ccd2b06fd6cb60f130af0070203ff7d70e6e7eef30a2b6"
+      },
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/matmul_v1/1/request.json",
+        "sha256": "733bdb72878ec3e3921b41aee41c21ec6e65bc4f5e26683edbd038fdfc44eb55"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/matmul_v1/1/response.json",
+        "sha256": "39855e4d7b5477c7112a69c4b7e5f870f80385781261796590d46920b8787c82"
+      },
+      "old_phase": "parse",
+      "regression": "historical tile proposal now expressible through validated host edits",
+      "analogue_source_sha256": "5efbfc532a3287c8ecffe4e679075a89be6b4a28728ed1d05f0c768b414d14df",
+      "decision": {
+        "strategy": "mmac_tiled",
+        "parameters": {
+          "bm": 32,
+          "bn": 32,
+          "bk": 16,
+          "threads": 128,
+          "stages": 1
+        },
+        "hypothesis": "The current 16x16x16 tiles issue only 32 static MMACs per block and use 1KB shared memory, leaving LDS capacity unused; increasing block_m and block_n to 32 should double output tile reuse and MMAC work per global load, while still fitting in LDS (4KB) and preserving FP32 accumulation."
+      },
+      "controller_transform": "clone real G0; change existing integer tiles/launch; optionally pipeline its original K-loop; preserve verified bridge verbatim",
+      "legal_joint_choices": 12
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L01",
+      "round": 2,
+      "legacy": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/matmul_v1/2/turn.json",
+        "sha256": "47d0bcb8df3544ab28fa17f13f87d9d3ac2742fd11be77274d98c3b6f1ebc82a"
+      },
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/matmul_v1/2/request.json",
+        "sha256": "cc34ea4757899e53ad11c8a35f4bfd73b03c0311c9f12d9ec664bae87758bfac"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/matmul_v1/2/response.json",
+        "sha256": "b1ee36dbd0daa4bbb9f15a7d61d8b7f2ebeb14dbd5f4968e70002dbb3a846d55"
+      },
+      "old_phase": "parse",
+      "regression": "16 threads cannot enter the Wave64 joint menu; inherited bridge remains controller-owned",
+      "legal_joint_choices": 12
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L03",
+      "round": 1,
+      "legacy": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/layernorm_compat_v1/1/turn.json",
+        "sha256": "cb1ec28cb7ff43b5b4f7d89505034758df9d36c35193d3f1901295a043c7bbd5"
+      },
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/layernorm_compat_v1/1/request.json",
+        "sha256": "0e375a01993b50cc5fb7bfd68ca1e11bdc5b7365e393da9ec62755eaeab2649e"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/layernorm_compat_v1/1/response.json",
+        "sha256": "f9e2a054b0a71e6192c09797156744840b8bdfb292b4dd52f258a3a925712a94"
+      },
+      "old_phase": "timed",
+      "regression": "legal launch change expressible with explicit host tile and launch",
+      "analogue_source_sha256": "8c17b608559b98f0274d66e6a24d3fe5fe4a361b97f7755d89cc86f34924c853",
+      "decision": {
+        "strategy": "chunk_reload",
+        "parameters": {
+          "tile": 256,
+          "threads": 256
+        },
+        "hypothesis": "old legal launch change"
+      },
+      "controller_transform": "retain original G0 chunked arithmetic, set target tile and launch width together",
+      "legal_joint_choices": 12
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L03",
+      "round": 2,
+      "legacy": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/layernorm_compat_v1/2/turn.json",
+        "sha256": "b8797d3602e5b85168cc4dfa949306ae25df96acb3ec755b4a0ce58284961ec0"
+      },
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/layernorm_compat_v1/2/request.json",
+        "sha256": "466b4da0ba346dbb0a38f0a2c2b11ec060ece265119b69538e3bec2e2dc09ca0"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/layernorm_compat_v1/2/response.json",
+        "sha256": "630eeadb961344596429baf9f696f7b4f1d46f80c10d25154226cc039e2f2c23"
+      },
+      "old_phase": "correctness",
+      "regression": "partial final-tile cache cannot enter full-row-cache menu",
+      "legal_joint_choices": 12
+    },
+    {
+      "task": "reduce_sum_v1",
+      "shape": "M03",
+      "round": 1,
+      "legacy": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/reduce_sum_v1/1/turn.json",
+        "sha256": "a92c53b4423f271abb1265f93e224128b8d70a06bd9507d3a6f64a9e7465c9c4"
+      },
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/reduce_sum_v1/1/request.json",
+        "sha256": "6418a3d43a1c5d693dad4c6048c536d6875855c4afe8205fab844144f20196a6"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/reduce_sum_v1/1/response.json",
+        "sha256": "aaca0ce35951741a5b1d60b7e3f17bca0f34a1586dcff3d779a47d70a22b25c3"
+      },
+      "old_phase": "parse",
+      "regression": "partial legacy rename is not consumed; deterministic analogue includes row ownership, loads, reduction and unique stores",
+      "analogue_source_sha256": "91b5f95c2af05a326cb656eddcc6a80ecce5db8cf0eb61df226b8792732184c7",
+      "decision": {
+        "strategy": "rows_parallel",
+        "parameters": {
+          "rows": 2,
+          "tile": 256,
+          "threads": 128
+        },
+        "hypothesis": "complete analogue of historical row grouping intent"
+      },
+      "controller_transform": "replace original per-row fragment by grouped row/column fragments, parallel load/accumulation and dim=1 reduction; retain G0 ABI/compile/FP32 output",
+      "legal_joint_choices": 12
+    },
+    {
+      "task": "reduce_sum_v1",
+      "shape": "M03",
+      "round": 2,
+      "legacy": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/reduce_sum_v1/2/turn.json",
+        "sha256": "26ad81e6464ac9a2867c582114b5492b88b3ff993da3a73d789c09fde27d83a1"
+      },
+      "request": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/reduce_sum_v1/2/request.json",
+        "sha256": "9e3ad4a7deb0014ada0dcb1dcd78c45f8cca5519af4ed657225ab1d91e32e96c"
+      },
+      "response": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-01/reduce_sum_v1/2/response.json",
+        "sha256": "41ac381a6207dcf604108f126e22fb35bd290aaed24a8bc8620f8d0d99e1330c"
+      },
+      "old_phase": "timed",
+      "regression": "whole-row serial strategy unavailable",
+      "legal_joint_choices": 12
+    }
+  ],
+  "legal_transforms_syntax_checked": 36,
+  "schema": "legal choice ID only; exact consumer roundtrip",
+  "old_adaptive01_actual_costs": {
+    "calls": 6,
+    "input_tokens": 9406,
+    "output_tokens": 4011,
+    "thinking_tokens": 2298,
+    "request_seconds": 254.6324601173401
+  },
+  "new_requests": 0,
+  "compilations": 0,
+  "device_runs": 0,
+  "performance_claim": false,
+  "toolchain_partition_note": "installed HCU layout supports n_recompute; menu conservatively excludes fewer output microtiles than waves, not universally illegal",
+  "code": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/src/adaptive_structured_offline.py",
+    "sha256": "406b1779c3e9dcb0d72d9ab9862637b0793ff3ec604ac9cb879f26c336881421"
+  }
+}

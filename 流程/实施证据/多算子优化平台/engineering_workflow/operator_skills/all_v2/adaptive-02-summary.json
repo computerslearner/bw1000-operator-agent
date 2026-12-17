@@ -1,0 +1,1775 @@
+{
+  "kind": "adaptive-02 three-point development only",
+  "device": {
+    "logical_device": 0,
+    "pci_bus_id": "0000:86:00.0",
+    "assigned_pci_bus_id": "0000:86:00.0",
+    "name": "BW1000_H"
+  },
+  "cases": [
+    {
+      "task": "matmul_v1",
+      "shape": "L01",
+      "dims": [
+        512,
+        512,
+        512
+      ],
+      "new_cost": {
+        "calls": 1,
+        "input_tokens": 1825,
+        "output_tokens": 543,
+        "thinking_tokens": 383,
+        "thinking_missing": 0,
+        "request_seconds": 37.15630531311035,
+        "unknown": 0
+      },
+      "status": "complete",
+      "turns": [
+        {
+          "round": 1,
+          "parent": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "phase": "timed",
+          "candidate": "97b9e952d014860a2720ffe3a7f5b3ba3b5747a476da20d91645bf969942c2f0",
+          "source_origin": "historical_model_proposal",
+          "decision": {
+            "strategy": "mmac_tiled",
+            "parameters": {
+              "bm": 32,
+              "bn": 32,
+              "bk": 16,
+              "threads": 128,
+              "stages": 1
+            },
+            "hypothesis": "The current 16x16x16 tiles issue only 32 static MMACs per block and use 1KB shared memory, leaving LDS capacity unused; increasing block_m and block_n to 32 should double output tile reuse and MMAC work per global load, while still fitting in LDS (4KB) and preserving FP32 accumulation."
+          },
+          "source_key": "902f25821416435989e6a2ccb6a3369dc93f5e7ed54b18acc0a9841fb0802db3",
+          "mutation": {
+            "source_sha256": "5efbfc532a3287c8ecffe4e679075a89be6b4a28728ed1d05f0c768b414d14df",
+            "decision": {
+              "strategy": "mmac_tiled",
+              "parameters": {
+                "bm": 32,
+                "bn": 32,
+                "bk": 16,
+                "threads": 128,
+                "stages": 1
+              },
+              "hypothesis": "The current 16x16x16 tiles issue only 32 static MMACs per block and use 1KB shared memory, leaving LDS capacity unused; increasing block_m and block_n to 32 should double output tile reuse and MMAC work per global load, while still fitting in LDS (4KB) and preserving FP32 accumulation."
+            },
+            "prediction": {
+              "grid_prediction": [
+                16,
+                16,
+                1
+              ],
+              "threads": 128,
+              "scratch_upper_bound_prediction": 2048,
+              "prediction_only": true,
+              "grid_below_cu": false
+            },
+            "controller_transform": "clone real G0; change existing integer tiles/launch; optionally pipeline its original K-loop; preserve verified bridge verbatim",
+            "template_sha256": "9111c30eda584299527c18847a527b12f93afa204f3df5219b508c3faeaabf1d",
+            "model_contribution": "strategy and legal mapping parameters; no model-authored kernel code",
+            "g0_sha256": "ba143516fd6de29d936e941865cc4d086b744328aa6a4b0400c29a37693233a9",
+            "target": "L01",
+            "target_dims": [
+              512,
+              512,
+              512
+            ]
+          },
+          "score": {
+            "candidate": "97b9e952d014860a2720ffe3a7f5b3ba3b5747a476da20d91645bf969942c2f0",
+            "us": 25.83106,
+            "torch_us": 28.601779999999998,
+            "relative_iqr": 0.007920309890496292,
+            "source_hash": "5efbfc532a3287c8ecffe4e679075a89be6b4a28728ed1d05f0c768b414d14df",
+            "evidence": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_221702_539661_1a7f82/report.json",
+              "sha256": "9cb9efc8923bafd87564fe85f01ffe44c5d488bdf2c700f60a825d05acbe1e0d"
+            }
+          },
+          "vs_parent": {
+            "status": "screen",
+            "screen": {
+              "label": "vs-parent",
+              "report": {
+                "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_221735_915437_81c47f/report.json",
+                "sha256": "640db781834783a5b9c32470f817fcb0c3a36fd7c50250eb784ef4bd7d88fdb6"
+              },
+              "summary": {
+                "geomean_speedup": 1.0120650182971969,
+                "worst_time_regression": -0.011921188934576832,
+                "max_relative_iqr": 0.0021728730073023827,
+                "shapes": {
+                  "L01": {
+                    "reference": {
+                      "median_us": 26.00244,
+                      "relative_iqr": 0.0021728730073023827
+                    },
+                    "candidate": {
+                      "median_us": 25.69246,
+                      "relative_iqr": 0.0019457070284434066
+                    },
+                    "speedup": 1.0120650182971969
+                  }
+                }
+              }
+            },
+            "screen_speedup": 1.0120650182971969
+          },
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/matmul_v1/1/turn.json",
+            "sha256": "6303ace214fd6708c52c13f1bdbaf9b966d74f80582eea035dfa090fbe9f04c7"
+          }
+        },
+        {
+          "round": 2,
+          "parent": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "phase": "correctness",
+          "candidate": "f27538487424c11598bbb78b7833c8f31828147990b2fbd7b404fb519906e328",
+          "source_origin": "new_structured_model_decision",
+          "decision": {
+            "strategy": "mmac_tiled",
+            "parameters": {
+              "bm": 16,
+              "bn": 64,
+              "bk": 32,
+              "threads": 128,
+              "stages": 2
+            },
+            "hypothesis": "G0 16x16x16 tile is too small for gfx936: only 32 static MMACs per block and 1KB LDS leaves parallelism and LDS reuse underutilized. c2 enlarges N tile to 64, K tile to 32, uses 128 threads and stages=2 to increase MMAC work per global load, improve LDS pipelining, and reduce redundant A/B traffic while remaining legal under Wave64 and LDS limits. If measured occupancy or kernel time shows wave occupancy collapse, LDS bank conflicts, or worse than G0 despite larger tiles, the tile-size assumption is falsified."
+          },
+          "numeric_examples": [
+            {
+              "shape_id": "L01",
+              "max_abs_error": 37.21875,
+              "bad_element_count": 262134
+            },
+            {
+              "shape_id": "L01",
+              "max_abs_error": 36.5625,
+              "bad_element_count": 262132
+            }
+          ],
+          "source_key": "e2ae5b2bd9f65d2342560d9da3bf04c2ef9d5c188071174d5bf408d2739c6ef8",
+          "mutation": {
+            "source_sha256": "474fcdf1fd665d74ac6fc65347eea01789bb45d5af392bf20cc82e5eb28e5cbe",
+            "decision": {
+              "strategy": "mmac_tiled",
+              "parameters": {
+                "bm": 16,
+                "bn": 64,
+                "bk": 32,
+                "threads": 128,
+                "stages": 2
+              },
+              "hypothesis": "G0 16x16x16 tile is too small for gfx936: only 32 static MMACs per block and 1KB LDS leaves parallelism and LDS reuse underutilized. c2 enlarges N tile to 64, K tile to 32, uses 128 threads and stages=2 to increase MMAC work per global load, improve LDS pipelining, and reduce redundant A/B traffic while remaining legal under Wave64 and LDS limits. If measured occupancy or kernel time shows wave occupancy collapse, LDS bank conflicts, or worse than G0 despite larger tiles, the tile-size assumption is falsified."
+            },
+            "prediction": {
+              "grid_prediction": [
+                32,
+                8,
+                1
+              ],
+              "threads": 128,
+              "scratch_upper_bound_prediction": 10240,
+              "prediction_only": true,
+              "grid_below_cu": false
+            },
+            "controller_transform": "clone real G0; change existing integer tiles/launch; optionally pipeline its original K-loop; preserve verified bridge verbatim",
+            "template_sha256": "9111c30eda584299527c18847a527b12f93afa204f3df5219b508c3faeaabf1d",
+            "model_contribution": "strategy and legal mapping parameters; no model-authored kernel code",
+            "g0_sha256": "ba143516fd6de29d936e941865cc4d086b744328aa6a4b0400c29a37693233a9",
+            "target": "L01",
+            "target_dims": [
+              512,
+              512,
+              512
+            ]
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/matmul_v1/2/request.json",
+            "sha256": "6ed8e13cf6b190b5d4c3360cd2284344a593732c56fd4ffdf93d5fa237a3c8f8"
+          },
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/matmul_v1/2/turn.json",
+            "sha256": "30fb7be5b7c659e7304939f1ad2679fc4afe300843d8009ebf39b3c0d66ed3a6"
+          }
+        }
+      ],
+      "baselines": {
+        "G0": {
+          "candidate": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "us": 26.031439999999996,
+          "torch_us": 28.7086,
+          "relative_iqr": 0.0037566112362589174,
+          "source_hash": "ba143516fd6de29d936e941865cc4d086b744328aa6a4b0400c29a37693233a9",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_221613_363815_6dab1c/report.json",
+            "sha256": "5d5f0b0f2b2ba931fd64cae9e25c36edf8e96973520529b77885dfd5e38bd747"
+          }
+        },
+        "A": {
+          "candidate": "7061121fed6ae884f7e1df4a72a09a18ce52ff7b6b9caad21aca0f4540ef4545",
+          "us": 20.03376,
+          "torch_us": 28.5918,
+          "relative_iqr": 0.004228362524059446,
+          "source_hash": "fc89f3e769aeb525b69745ae7be5610abd94b75e69298b08dfc8279b7037d315",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_221629_573218_4e2d53/report.json",
+            "sha256": "cf47c44f71633a4f568a64cbf23d76bd5bf24bf966d7e86b109163417c47ebae"
+          }
+        },
+        "F": {
+          "candidate": "b9cd9f4102301f835861ddd2b060189f5a2ade200b3f89903e5355d9fcf3b48f",
+          "us": 19.24598,
+          "torch_us": 28.667379999999998,
+          "relative_iqr": 0.006702698433647177,
+          "source_hash": "4b6e378ff96aff9ddfeb5d87e79719c2ba112e1a4e57ea45338dd3bf19823d07",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_221645_938403_91ac8a/report.json",
+            "sha256": "01c952b72c96c5dc04bd4f3d5199376630c8a9383868c60240f9ae2c872ad5e6"
+          }
+        }
+      },
+      "selected": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+      "screen_selected": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+      "final": {
+        "candidate": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+        "us": 26.031439999999996,
+        "torch_us": 28.7086,
+        "relative_iqr": 0.0037566112362589174,
+        "source_hash": "ba143516fd6de29d936e941865cc4d086b744328aa6a4b0400c29a37693233a9",
+        "evidence": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_221613_363815_6dab1c/report.json",
+          "sha256": "5d5f0b0f2b2ba931fd64cae9e25c36edf8e96973520529b77885dfd5e38bd747"
+        }
+      },
+      "comparisons": {
+        "round1": {
+          "status": "not_better",
+          "a": "97b9e952d014860a2720ffe3a7f5b3ba3b5747a476da20d91645bf969942c2f0",
+          "b": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "screen": {
+            "label": "screen-pre",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_221900_364276_5d1741/report.json",
+              "sha256": "bdab4c45f7378f1e29ceea26546ac31b505c9eab03842d706fc693141a451ec2"
+            },
+            "summary": {
+              "geomean_speedup": 0.9849841764605427,
+              "worst_time_regression": 0.015244735802168341,
+              "max_relative_iqr": 0.0018934867803463407,
+              "shapes": {
+                "L01": {
+                  "reference": {
+                    "median_us": 25.60884,
+                    "relative_iqr": 0.0018934867803463407
+                  },
+                  "candidate": {
+                    "median_us": 25.99924,
+                    "relative_iqr": 0.0004077042252004353
+                  },
+                  "speedup": 0.9849841764605427
+                }
+              }
+            }
+          },
+          "screen_speedup": 0.9849841764605427
+        },
+        "G0": {
+          "status": "same_graph",
+          "a": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "b": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d"
+        },
+        "A": {
+          "status": "not_better",
+          "a": "7061121fed6ae884f7e1df4a72a09a18ce52ff7b6b9caad21aca0f4540ef4545",
+          "b": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "screen": {
+            "label": "screen-pre",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_221913_556424_27a258/report.json",
+              "sha256": "86e8e75f4c105b66a85281cabd13abe8bf63b8a5d2db16369d6e045c0c8092b5"
+            },
+            "summary": {
+              "geomean_speedup": 0.7630394999469892,
+              "worst_time_regression": 0.3105481434047297,
+              "max_relative_iqr": 0.0016411780637926006,
+              "shapes": {
+                "L01": {
+                  "reference": {
+                    "median_us": 19.86378,
+                    "relative_iqr": 0.0016411780637926006
+                  },
+                  "candidate": {
+                    "median_us": 26.03244,
+                    "relative_iqr": 0.0010640569996513175
+                  },
+                  "speedup": 0.7630394999469892
+                }
+              }
+            }
+          },
+          "screen_speedup": 0.7630394999469892
+        },
+        "F": {
+          "status": "not_better",
+          "a": "b9cd9f4102301f835861ddd2b060189f5a2ade200b3f89903e5355d9fcf3b48f",
+          "b": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+          "screen": {
+            "label": "screen-pre",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_221926_778481_4b3fd1/report.json",
+              "sha256": "d74afea772a3c04c352981f0f3aaa5e067f6ef8d84536e519382f30fe3d9f520"
+            },
+            "summary": {
+              "geomean_speedup": 0.7335239762429605,
+              "worst_time_regression": 0.363281954493027,
+              "max_relative_iqr": 0.0024221453287198522,
+              "shapes": {
+                "L01": {
+                  "reference": {
+                    "median_us": 19.074,
+                    "relative_iqr": 0.0024221453287198522
+                  },
+                  "candidate": {
+                    "median_us": 26.00324,
+                    "relative_iqr": 0.0019305286571981123
+                  },
+                  "speedup": 0.7335239762429605
+                }
+              }
+            }
+          },
+          "screen_speedup": 0.7335239762429605
+        }
+      },
+      "round2_comparisons": {},
+      "main_active_seconds": 167.3353417441249,
+      "including_confirmation_seconds": 206.82319782767445,
+      "final_is_independently_confirmed": false,
+      "evidence": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/matmul_v1/result.json",
+        "sha256": "c048d15905392762c773ef176ee346ca8e8eb154be69f69787aff2a8c9916f76"
+      },
+      "final_confirmed_against": [],
+      "final_unconfirmed_against": [
+        "round1",
+        "A",
+        "F"
+      ],
+      "final_unconfirmed_reason": {
+        "round1": "screen below 3% gain gate; independent confirmation intentionally not dispatched",
+        "A": "screen below 3% gain gate; independent confirmation intentionally not dispatched",
+        "F": "screen below 3% gain gate; independent confirmation intentionally not dispatched"
+      },
+      "round_contribution": "second_not_correct_or_unmeasured",
+      "stage_seconds": {
+        "fresh_G0_reference": 16.540400988422334,
+        "compile": 36.37676700297743,
+        "verify_and_timing": 108.48400025162846,
+        "model_wait_and_request": 37.18477303069085,
+        "static_instruction_inspection": 0.01665574312210083,
+        "target_paired_timing": 52.58439289405942
+      },
+      "activity_segments": [
+        {
+          "start_unix": 1797516969.9185061,
+          "end_unix": 1797517178.838483,
+          "seconds": 208.91997748054564,
+          "status": "passed"
+        }
+      ],
+      "stage_note": "nested phases overlap; closed development segments and independent confirmations are separately auditable, do not sum nested phases",
+      "compile_cache_hits": 10
+    },
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L03",
+      "dims": [
+        4096,
+        1024
+      ],
+      "new_cost": {
+        "calls": 2,
+        "input_tokens": 2863,
+        "output_tokens": 1031,
+        "thinking_tokens": 766,
+        "thinking_missing": 0,
+        "request_seconds": 71.26356720924377,
+        "unknown": 0
+      },
+      "status": "complete",
+      "turns": [
+        {
+          "round": 1,
+          "parent": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "phase": "timed",
+          "candidate": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+          "source_origin": "new_structured_model_decision",
+          "decision": {
+            "strategy": "row_cache",
+            "parameters": {
+              "tile": 1024,
+              "threads": 64
+            },
+            "hypothesis": "row_cache caches the full N=1024 FP32 row in LDS, computes mean and centered variance once, then reuses the cached row for affine output; with 64 threads per row, wave64 keeps per-row parallel reduction and avoids chunk_reload re-reads. LDS usage is 1024*4B=4096B per CTA, well below 65536B, and grid=4096 gives good CU spread. Refuted if measured kernel time worsens despite low LDS occupancy, or if DRAM traffic rises due to launch/cache pressure; then switch to chunk_reload or higher thread count."
+          },
+          "selected_as_parent": true,
+          "source_key": "4c65abf488763add88e43d9299c3baaded4ce5b183716b802d423f72c8ae5a92",
+          "mutation": {
+            "source_sha256": "a7fdf9357e7a1ca10909af843e9bc467347a23dc73298dcb427aabd5e3b62902",
+            "decision": {
+              "strategy": "row_cache",
+              "parameters": {
+                "tile": 1024,
+                "threads": 64
+              },
+              "hypothesis": "row_cache caches the full N=1024 FP32 row in LDS, computes mean and centered variance once, then reuses the cached row for affine output; with 64 threads per row, wave64 keeps per-row parallel reduction and avoids chunk_reload re-reads. LDS usage is 1024*4B=4096B per CTA, well below 65536B, and grid=4096 gives good CU spread. Refuted if measured kernel time worsens despite low LDS occupancy, or if DRAM traffic rises due to launch/cache pressure; then switch to chunk_reload or higher thread count."
+            },
+            "prediction": {
+              "grid_prediction": [
+                4096,
+                1,
+                1
+              ],
+              "threads": 64,
+              "scratch_upper_bound_prediction": 4352,
+              "prediction_only": true,
+              "grid_below_cu": false
+            },
+            "controller_transform": "replace chunked passes with complete-row FP32 cache and centered variance; retain G0 ABI/eps/compile/rounding",
+            "template_sha256": "9111c30eda584299527c18847a527b12f93afa204f3df5219b508c3faeaabf1d",
+            "model_contribution": "strategy and legal mapping parameters; no model-authored kernel code",
+            "g0_sha256": "afd7ea23d981c1356f7c8717bac23a23c7a8df2b848e570022d2a4a43d3c17a2",
+            "target": "L03",
+            "target_dims": [
+              4096,
+              1024
+            ]
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/layernorm_compat_v1/1/request.json",
+            "sha256": "c409f8103a327635c3bfdd60a15032ac4b1f1946f9d9509ac7ec9d3a745d2bdd"
+          },
+          "score": {
+            "candidate": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+            "us": 16.987840000000002,
+            "torch_us": 141.19778,
+            "relative_iqr": 0.05265413378039829,
+            "source_hash": "a7fdf9357e7a1ca10909af843e9bc467347a23dc73298dcb427aabd5e3b62902",
+            "evidence": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_222036_878592_a69be4/report.json",
+              "sha256": "990255bed23f1e404ab373a111d2d79eba655c15138c5af34576424d9cceaee2"
+            }
+          },
+          "vs_parent": {
+            "status": "screen",
+            "screen": {
+              "label": "vs-parent",
+              "report": {
+                "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222101_657308_54ccc4/report.json",
+                "sha256": "134bc070090912cae9a5ba42de4735930b98b61299c72aed7bf96c537305f0cd"
+              },
+              "summary": {
+                "geomean_speedup": 1.7856377706465336,
+                "worst_time_regression": -0.4399760038465552,
+                "max_relative_iqr": 0.05178739034949827,
+                "shapes": {
+                  "L03": {
+                    "reference": {
+                      "median_us": 31.238339999999997,
+                      "relative_iqr": 0.0024649197108424516
+                    },
+                    "candidate": {
+                      "median_us": 17.49422,
+                      "relative_iqr": 0.05178739034949827
+                    },
+                    "speedup": 1.7856377706465336
+                  }
+                }
+              }
+            },
+            "screen_speedup": 1.7856377706465336
+          },
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/layernorm_compat_v1/1/turn.json",
+            "sha256": "58d14374849b84de7017e3dbd4120af1590953129cd1aac1829ee1dde1cb3451"
+          }
+        },
+        {
+          "round": 2,
+          "parent": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+          "phase": "timed",
+          "candidate": "39a5865dc4491a96ec2d432903f67cc5dc65e9abb55f3354a620c7c95632f1ce",
+          "source_origin": "new_structured_model_decision",
+          "decision": {
+            "strategy": "row_cache",
+            "parameters": {
+              "tile": 1024,
+              "threads": 128
+            },
+            "hypothesis": "Keep row_cache full-N=1024 FP32 LDS cache (4KB/CTA) and centered-variance path, but raise threads 64->128 to halve per-thread work and shorten serial reduction/affine tails while preserving grid=4096 and wave64. Refuted if candidate_time_change_percent becomes positive versus current parent, especially if occupancy or DRAM pressure from more concurrent CTAs offsets the parallelism gain."
+          },
+          "source_key": "2191a9c144ad60ad85c2e650758112fc8b82dcddb1b72a9e2947eae5a1d203ca",
+          "mutation": {
+            "source_sha256": "756ffe59971a1973aec2ad1ebeb9d2a98acd1a1a5c581bd4afa6226f17073f9f",
+            "decision": {
+              "strategy": "row_cache",
+              "parameters": {
+                "tile": 1024,
+                "threads": 128
+              },
+              "hypothesis": "Keep row_cache full-N=1024 FP32 LDS cache (4KB/CTA) and centered-variance path, but raise threads 64->128 to halve per-thread work and shorten serial reduction/affine tails while preserving grid=4096 and wave64. Refuted if candidate_time_change_percent becomes positive versus current parent, especially if occupancy or DRAM pressure from more concurrent CTAs offsets the parallelism gain."
+            },
+            "prediction": {
+              "grid_prediction": [
+                4096,
+                1,
+                1
+              ],
+              "threads": 128,
+              "scratch_upper_bound_prediction": 4608,
+              "prediction_only": true,
+              "grid_below_cu": false
+            },
+            "controller_transform": "replace chunked passes with complete-row FP32 cache and centered variance; retain G0 ABI/eps/compile/rounding",
+            "template_sha256": "9111c30eda584299527c18847a527b12f93afa204f3df5219b508c3faeaabf1d",
+            "model_contribution": "strategy and legal mapping parameters; no model-authored kernel code",
+            "g0_sha256": "afd7ea23d981c1356f7c8717bac23a23c7a8df2b848e570022d2a4a43d3c17a2",
+            "target": "L03",
+            "target_dims": [
+              4096,
+              1024
+            ]
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/layernorm_compat_v1/2/request.json",
+            "sha256": "adae792c6ae1dc553c705b3fbf7f3be4e686a41b6f544ab59553bd1512cb24af"
+          },
+          "score": {
+            "candidate": "39a5865dc4491a96ec2d432903f67cc5dc65e9abb55f3354a620c7c95632f1ce",
+            "us": 17.46182,
+            "torch_us": 141.16278,
+            "relative_iqr": 0.004809922447946435,
+            "source_hash": "756ffe59971a1973aec2ad1ebeb9d2a98acd1a1a5c581bd4afa6226f17073f9f",
+            "evidence": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_222142_814387_ce33a5/report.json",
+              "sha256": "3a4a6a2d4d66fcaccbceb38473724fc2b927d7fa31e6db5476470b322f31d775"
+            }
+          },
+          "vs_parent": {
+            "status": "screen",
+            "screen": {
+              "label": "vs-parent",
+              "report": {
+                "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222207_222021_532791/report.json",
+                "sha256": "0f7626e3d35a8b6ce305e6735a2134275ca43730a8e2be80e273530667e98ac3"
+              },
+              "summary": {
+                "geomean_speedup": 0.9679363719422648,
+                "worst_time_regression": 0.033125760109000035,
+                "max_relative_iqr": 0.0031597746119395196,
+                "shapes": {
+                  "L03": {
+                    "reference": {
+                      "median_us": 16.67524,
+                      "relative_iqr": 0.0031597746119395196
+                    },
+                    "candidate": {
+                      "median_us": 17.227619999999998,
+                      "relative_iqr": 0.0021535185939786693
+                    },
+                    "speedup": 0.9679363719422648
+                  }
+                }
+              }
+            },
+            "screen_speedup": 0.9679363719422648
+          },
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/layernorm_compat_v1/2/turn.json",
+            "sha256": "69c0aa3a9de9e6fb2e5a8e5724754160cb32e829244b4a040d2d4ff132f7ba20"
+          }
+        }
+      ],
+      "baselines": {
+        "G0": {
+          "candidate": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "us": 31.49852,
+          "torch_us": 139.7028,
+          "relative_iqr": 0.003117924270727581,
+          "source_hash": "afd7ea23d981c1356f7c8717bac23a23c7a8df2b848e570022d2a4a43d3c17a2",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_221942_042592_dd39b5/report.json",
+            "sha256": "53d87161bd7085fef7168844df922dd30ff8d72afb516d83cd4247d5bbeb9e30"
+          }
+        },
+        "A": {
+          "candidate": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "us": 31.49852,
+          "torch_us": 139.7028,
+          "relative_iqr": 0.003117924270727581,
+          "source_hash": "afd7ea23d981c1356f7c8717bac23a23c7a8df2b848e570022d2a4a43d3c17a2",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_221942_042592_dd39b5/report.json",
+            "sha256": "53d87161bd7085fef7168844df922dd30ff8d72afb516d83cd4247d5bbeb9e30"
+          }
+        },
+        "F": {
+          "candidate": "8760f256ceb51a3df34d6d43dd4d0ec12aebaf9452c861056b636644276930b4",
+          "us": 16.99224,
+          "torch_us": 140.53418,
+          "relative_iqr": 0.05801942533768344,
+          "source_hash": "0a9870561d130089892791653cc7c2e13afaebfdf01ad901b8224eb0dbe54102",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_221951_701156_5fe07b/report.json",
+            "sha256": "6a51ebcd766c8a1d4b5375d624d15395049868d8d0415ccd82e826b167b360d3"
+          }
+        }
+      },
+      "selected": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+      "screen_selected": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+      "final": {
+        "candidate": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+        "us": 16.987840000000002,
+        "torch_us": 141.19778,
+        "relative_iqr": 0.05265413378039829,
+        "source_hash": "a7fdf9357e7a1ca10909af843e9bc467347a23dc73298dcb427aabd5e3b62902",
+        "evidence": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_222036_878592_a69be4/report.json",
+          "sha256": "990255bed23f1e404ab373a111d2d79eba655c15138c5af34576424d9cceaee2"
+        }
+      },
+      "comparisons": {
+        "round1": {
+          "status": "same_graph",
+          "a": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+          "b": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89"
+        },
+        "G0": {
+          "status": "gain",
+          "a": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "b": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+          "reused_same_graph_pair": true,
+          "screen": {
+            "label": "vs-parent",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222101_657308_54ccc4/report.json",
+              "sha256": "134bc070090912cae9a5ba42de4735930b98b61299c72aed7bf96c537305f0cd"
+            },
+            "summary": {
+              "geomean_speedup": 1.7856377706465336,
+              "worst_time_regression": -0.4399760038465552,
+              "max_relative_iqr": 0.05178739034949827,
+              "shapes": {
+                "L03": {
+                  "reference": {
+                    "median_us": 31.238339999999997,
+                    "relative_iqr": 0.0024649197108424516
+                  },
+                  "candidate": {
+                    "median_us": 17.49422,
+                    "relative_iqr": 0.05178739034949827
+                  },
+                  "speedup": 1.7856377706465336
+                }
+              }
+            }
+          },
+          "screen_speedup": 1.7856377706465336,
+          "independent": {
+            "status": "gain",
+            "speedups": [
+              1.7795346900417661,
+              1.7859126142675388,
+              1.7739494644484313
+            ],
+            "relative_iqrs": [
+              0.0512878566365662,
+              0.04603165712365317,
+              0.028147805197443265
+            ],
+            "gates": [
+              {
+                "stable": true,
+                "min_gain": 0.03,
+                "noise": 0.0005884847604835652
+              },
+              {
+                "stable": true,
+                "min_gain": 0.03,
+                "noise": 0.0007551197760751194
+              }
+            ],
+            "windows": [
+              {
+                "label": "control-1",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222251_094378_47b2b1/report.json",
+                  "sha256": "db7f1819f96a996bad2a6f3d9a94f1ef6899170cf5683243052f2f99f1bab153"
+                },
+                "summary": {
+                  "geomean_speedup": 0.9994118613501489,
+                  "worst_time_regression": 0.0005884847604835652,
+                  "max_relative_iqr": 0.0011609780872581252,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.26674,
+                        "relative_iqr": 0.0011609780872581252
+                      },
+                      "candidate": {
+                        "median_us": 31.285140000000002,
+                        "relative_iqr": 0.0010391514949270495
+                      },
+                      "speedup": 0.9994118613501489
+                    }
+                  }
+                }
+              },
+              {
+                "label": "control-2",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222256_447455_dc0f5f/report.json",
+                  "sha256": "e9b591a3105a1f745c03158d92ad8435df61bcabf71743cb56145d62f6670e5d"
+                },
+                "summary": {
+                  "geomean_speedup": 0.9992454499995523,
+                  "worst_time_regression": 0.0007551197760751194,
+                  "max_relative_iqr": 0.0026678765647937,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.25332,
+                        "relative_iqr": 0.0026678765647937
+                      },
+                      "candidate": {
+                        "median_us": 31.27692,
+                        "relative_iqr": 0.0019663061452340966
+                      },
+                      "speedup": 0.9992454499995523
+                    }
+                  }
+                }
+              },
+              {
+                "label": "screen",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222301_872434_9f6038/report.json",
+                  "sha256": "4360fe2b2cd59313705f1306130b7fe4e5f6ac1b2a55f4804ef82094ed46efcb"
+                },
+                "summary": {
+                  "geomean_speedup": 1.7795346900417661,
+                  "worst_time_regression": -0.43805534918988864,
+                  "max_relative_iqr": 0.0512878566365662,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.28212,
+                        "relative_iqr": 0.001154333529824502
+                      },
+                      "candidate": {
+                        "median_us": 17.57882,
+                        "relative_iqr": 0.0512878566365662
+                      },
+                      "speedup": 1.7795346900417661
+                    }
+                  }
+                }
+              },
+              {
+                "label": "confirm-1",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222307_340513_502590/report.json",
+                  "sha256": "0c278629761605ccf848684c8c7aa79afdb0718bc42e9a600bcedf7d7d9ee7c9"
+                },
+                "summary": {
+                  "geomean_speedup": 1.7859126142675388,
+                  "worst_time_regression": -0.4400621889273497,
+                  "max_relative_iqr": 0.04603165712365317,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.24672,
+                        "relative_iqr": 0.0020808584068985185
+                      },
+                      "candidate": {
+                        "median_us": 17.49622,
+                        "relative_iqr": 0.04603165712365317
+                      },
+                      "speedup": 1.7859126142675388
+                    }
+                  }
+                }
+              },
+              {
+                "label": "confirm-2",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222312_722606_2c6b00/report.json",
+                  "sha256": "43fec7182d2303b5329ed35be807d54da72a9e87ae3281cb6b1c55ec020c38ef"
+                },
+                "summary": {
+                  "geomean_speedup": 1.7739494644484313,
+                  "worst_time_regression": -0.4362860836563194,
+                  "max_relative_iqr": 0.028147805197443265,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.26554,
+                        "relative_iqr": 0.001026689447871356
+                      },
+                      "candidate": {
+                        "median_us": 17.62482,
+                        "relative_iqr": 0.028147805197443265
+                      },
+                      "speedup": 1.7739494644484313
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "A": {
+          "status": "gain",
+          "a": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "b": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+          "reused_same_graph_pair": true,
+          "screen": {
+            "label": "vs-parent",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222101_657308_54ccc4/report.json",
+              "sha256": "134bc070090912cae9a5ba42de4735930b98b61299c72aed7bf96c537305f0cd"
+            },
+            "summary": {
+              "geomean_speedup": 1.7856377706465336,
+              "worst_time_regression": -0.4399760038465552,
+              "max_relative_iqr": 0.05178739034949827,
+              "shapes": {
+                "L03": {
+                  "reference": {
+                    "median_us": 31.238339999999997,
+                    "relative_iqr": 0.0024649197108424516
+                  },
+                  "candidate": {
+                    "median_us": 17.49422,
+                    "relative_iqr": 0.05178739034949827
+                  },
+                  "speedup": 1.7856377706465336
+                }
+              }
+            }
+          },
+          "screen_speedup": 1.7856377706465336,
+          "independent": {
+            "status": "gain",
+            "speedups": [
+              1.7795346900417661,
+              1.7859126142675388,
+              1.7739494644484313
+            ],
+            "relative_iqrs": [
+              0.0512878566365662,
+              0.04603165712365317,
+              0.028147805197443265
+            ],
+            "gates": [
+              {
+                "stable": true,
+                "min_gain": 0.03,
+                "noise": 0.0005884847604835652
+              },
+              {
+                "stable": true,
+                "min_gain": 0.03,
+                "noise": 0.0007551197760751194
+              }
+            ],
+            "windows": [
+              {
+                "label": "control-1",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222251_094378_47b2b1/report.json",
+                  "sha256": "db7f1819f96a996bad2a6f3d9a94f1ef6899170cf5683243052f2f99f1bab153"
+                },
+                "summary": {
+                  "geomean_speedup": 0.9994118613501489,
+                  "worst_time_regression": 0.0005884847604835652,
+                  "max_relative_iqr": 0.0011609780872581252,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.26674,
+                        "relative_iqr": 0.0011609780872581252
+                      },
+                      "candidate": {
+                        "median_us": 31.285140000000002,
+                        "relative_iqr": 0.0010391514949270495
+                      },
+                      "speedup": 0.9994118613501489
+                    }
+                  }
+                }
+              },
+              {
+                "label": "control-2",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222256_447455_dc0f5f/report.json",
+                  "sha256": "e9b591a3105a1f745c03158d92ad8435df61bcabf71743cb56145d62f6670e5d"
+                },
+                "summary": {
+                  "geomean_speedup": 0.9992454499995523,
+                  "worst_time_regression": 0.0007551197760751194,
+                  "max_relative_iqr": 0.0026678765647937,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.25332,
+                        "relative_iqr": 0.0026678765647937
+                      },
+                      "candidate": {
+                        "median_us": 31.27692,
+                        "relative_iqr": 0.0019663061452340966
+                      },
+                      "speedup": 0.9992454499995523
+                    }
+                  }
+                }
+              },
+              {
+                "label": "screen",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222301_872434_9f6038/report.json",
+                  "sha256": "4360fe2b2cd59313705f1306130b7fe4e5f6ac1b2a55f4804ef82094ed46efcb"
+                },
+                "summary": {
+                  "geomean_speedup": 1.7795346900417661,
+                  "worst_time_regression": -0.43805534918988864,
+                  "max_relative_iqr": 0.0512878566365662,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.28212,
+                        "relative_iqr": 0.001154333529824502
+                      },
+                      "candidate": {
+                        "median_us": 17.57882,
+                        "relative_iqr": 0.0512878566365662
+                      },
+                      "speedup": 1.7795346900417661
+                    }
+                  }
+                }
+              },
+              {
+                "label": "confirm-1",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222307_340513_502590/report.json",
+                  "sha256": "0c278629761605ccf848684c8c7aa79afdb0718bc42e9a600bcedf7d7d9ee7c9"
+                },
+                "summary": {
+                  "geomean_speedup": 1.7859126142675388,
+                  "worst_time_regression": -0.4400621889273497,
+                  "max_relative_iqr": 0.04603165712365317,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.24672,
+                        "relative_iqr": 0.0020808584068985185
+                      },
+                      "candidate": {
+                        "median_us": 17.49622,
+                        "relative_iqr": 0.04603165712365317
+                      },
+                      "speedup": 1.7859126142675388
+                    }
+                  }
+                }
+              },
+              {
+                "label": "confirm-2",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222312_722606_2c6b00/report.json",
+                  "sha256": "43fec7182d2303b5329ed35be807d54da72a9e87ae3281cb6b1c55ec020c38ef"
+                },
+                "summary": {
+                  "geomean_speedup": 1.7739494644484313,
+                  "worst_time_regression": -0.4362860836563194,
+                  "max_relative_iqr": 0.028147805197443265,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.26554,
+                        "relative_iqr": 0.001026689447871356
+                      },
+                      "candidate": {
+                        "median_us": 17.62482,
+                        "relative_iqr": 0.028147805197443265
+                      },
+                      "speedup": 1.7739494644484313
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "F": {
+          "status": "not_better",
+          "a": "8760f256ceb51a3df34d6d43dd4d0ec12aebaf9452c861056b636644276930b4",
+          "b": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+          "screen": {
+            "label": "screen-pre",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222318_070681_9480d0/report.json",
+              "sha256": "0ff6a233ad1145048aa51f05f7f3dbaf85997738e0949c138143e13efba5bb52"
+            },
+            "summary": {
+              "geomean_speedup": 1.0007319045596454,
+              "worst_time_regression": -0.0007313692671440108,
+              "max_relative_iqr": 0.0024458906638915104,
+              "shapes": {
+                "L03": {
+                  "reference": {
+                    "median_us": 16.68104,
+                    "relative_iqr": 0.0024458906638915104
+                  },
+                  "candidate": {
+                    "median_us": 16.66884,
+                    "relative_iqr": 0.0012478372820185005
+                  },
+                  "speedup": 1.0007319045596454
+                }
+              }
+            }
+          },
+          "screen_speedup": 1.0007319045596454
+        }
+      },
+      "round2_comparisons": {
+        "round1": {
+          "status": "not_better",
+          "a": "55af9bf1b5380d554cdd82ce811c56694198e4d435e7005f7c595e467bec0f89",
+          "b": "39a5865dc4491a96ec2d432903f67cc5dc65e9abb55f3354a620c7c95632f1ce",
+          "reused_same_graph_pair": true,
+          "screen": {
+            "label": "vs-parent",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222207_222021_532791/report.json",
+              "sha256": "0f7626e3d35a8b6ce305e6735a2134275ca43730a8e2be80e273530667e98ac3"
+            },
+            "summary": {
+              "geomean_speedup": 0.9679363719422648,
+              "worst_time_regression": 0.033125760109000035,
+              "max_relative_iqr": 0.0031597746119395196,
+              "shapes": {
+                "L03": {
+                  "reference": {
+                    "median_us": 16.67524,
+                    "relative_iqr": 0.0031597746119395196
+                  },
+                  "candidate": {
+                    "median_us": 17.227619999999998,
+                    "relative_iqr": 0.0021535185939786693
+                  },
+                  "speedup": 0.9679363719422648
+                }
+              }
+            }
+          },
+          "screen_speedup": 0.9679363719422648
+        },
+        "G0": {
+          "status": "gain",
+          "a": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "b": "39a5865dc4491a96ec2d432903f67cc5dc65e9abb55f3354a620c7c95632f1ce",
+          "screen": {
+            "label": "screen-pre",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222212_799077_279902/report.json",
+              "sha256": "096d2488d8979accc4ac94914d38834188203daa1d4a25648d7bfc7fd76f5e93"
+            },
+            "summary": {
+              "geomean_speedup": 1.8120126214536911,
+              "worst_time_regression": -0.4481274643673575,
+              "max_relative_iqr": 0.003921037146179886,
+              "shapes": {
+                "L03": {
+                  "reference": {
+                    "median_us": 31.28592,
+                    "relative_iqr": 0.002771853920229921
+                  },
+                  "candidate": {
+                    "median_us": 17.26584,
+                    "relative_iqr": 0.003921037146179886
+                  },
+                  "speedup": 1.8120126214536911
+                }
+              }
+            }
+          },
+          "screen_speedup": 1.8120126214536911,
+          "independent": {
+            "status": "gain",
+            "speedups": [
+              1.8124817169151617,
+              1.813519315547062,
+              1.8119587609700212
+            ],
+            "relative_iqrs": [
+              0.0023274657206669037,
+              0.0013003584112869677,
+              0.001808655124961032
+            ],
+            "gates": [
+              {
+                "stable": true,
+                "min_gain": 0.03,
+                "noise": 0.00026183926398193336
+              },
+              {
+                "stable": true,
+                "min_gain": 0.03,
+                "noise": 0.00037027397076294655
+              }
+            ],
+            "windows": [
+              {
+                "label": "control-1",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222218_396159_6eb892/report.json",
+                  "sha256": "1bfe0843e57e349ffbfb9af50bab2054a82ef3fd03c744b87071c2523923c94d"
+                },
+                "summary": {
+                  "geomean_speedup": 0.9997382292778713,
+                  "worst_time_regression": 0.00026183926398193336,
+                  "max_relative_iqr": 0.0024228134340827027,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.24054,
+                        "relative_iqr": 0.0024228134340827027
+                      },
+                      "candidate": {
+                        "median_us": 31.24872,
+                        "relative_iqr": 0.0016157461809635698
+                      },
+                      "speedup": 0.9997382292778713
+                    }
+                  }
+                }
+              },
+              {
+                "label": "control-2",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222223_715117_d91c4b/report.json",
+                  "sha256": "45372b5a6c8dfaf4d0bda3f563988f942b73297e00e9cfc75bd0a0ec4ad77229"
+                },
+                "summary": {
+                  "geomean_speedup": 0.9996298630813036,
+                  "worst_time_regression": 0.00037027397076294655,
+                  "max_relative_iqr": 0.0020592093019984777,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.274140000000003,
+                        "relative_iqr": 0.0020592093019984777
+                      },
+                      "candidate": {
+                        "median_us": 31.28572,
+                        "relative_iqr": 0.0018510042281270715
+                      },
+                      "speedup": 0.9996298630813036
+                    }
+                  }
+                }
+              },
+              {
+                "label": "screen",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222229_156205_9e3a1c/report.json",
+                  "sha256": "286185a1ff10f0001154a5115772788a7c81009dc5b077014d85627209aea609"
+                },
+                "summary": {
+                  "geomean_speedup": 1.8124817169151617,
+                  "worst_time_regression": -0.448270296650497,
+                  "max_relative_iqr": 0.0023274657206669037,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.22732,
+                        "relative_iqr": 0.0017161254952394187
+                      },
+                      "candidate": {
+                        "median_us": 17.22904,
+                        "relative_iqr": 0.0023274657206669037
+                      },
+                      "speedup": 1.8124817169151617
+                    }
+                  }
+                }
+              },
+              {
+                "label": "confirm-1",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222234_582295_f42705/report.json",
+                  "sha256": "3164eb86e2cb90d39ad0caed4e0f07ea7af29fba35b64ff68bf7a4d3e7c60393"
+                },
+                "summary": {
+                  "geomean_speedup": 1.813519315547062,
+                  "worst_time_regression": -0.4485859668396516,
+                  "max_relative_iqr": 0.0013003584112869677,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.239720000000002,
+                        "relative_iqr": 0.0010336200196415382
+                      },
+                      "candidate": {
+                        "median_us": 17.226020000000002,
+                        "relative_iqr": 0.0013003584112869677
+                      },
+                      "speedup": 1.813519315547062
+                    }
+                  }
+                }
+              },
+              {
+                "label": "confirm-2",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222240_029311_351384/report.json",
+                  "sha256": "2092d84a06a61ac9f30283d3fae2f274e1959fe8dcd9f11d829017e96fedef3b"
+                },
+                "summary": {
+                  "geomean_speedup": 1.8119587609700212,
+                  "worst_time_regression": -0.44811105995334244,
+                  "max_relative_iqr": 0.001808655124961032,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.18892,
+                        "relative_iqr": 0.001808655124961032
+                      },
+                      "candidate": {
+                        "median_us": 17.21282,
+                        "relative_iqr": 0.0016377328061295102
+                      },
+                      "speedup": 1.8119587609700212
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "A": {
+          "status": "gain",
+          "a": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+          "b": "39a5865dc4491a96ec2d432903f67cc5dc65e9abb55f3354a620c7c95632f1ce",
+          "reused_same_graph_pair": true,
+          "screen": {
+            "label": "screen-pre",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222212_799077_279902/report.json",
+              "sha256": "096d2488d8979accc4ac94914d38834188203daa1d4a25648d7bfc7fd76f5e93"
+            },
+            "summary": {
+              "geomean_speedup": 1.8120126214536911,
+              "worst_time_regression": -0.4481274643673575,
+              "max_relative_iqr": 0.003921037146179886,
+              "shapes": {
+                "L03": {
+                  "reference": {
+                    "median_us": 31.28592,
+                    "relative_iqr": 0.002771853920229921
+                  },
+                  "candidate": {
+                    "median_us": 17.26584,
+                    "relative_iqr": 0.003921037146179886
+                  },
+                  "speedup": 1.8120126214536911
+                }
+              }
+            }
+          },
+          "screen_speedup": 1.8120126214536911,
+          "independent": {
+            "status": "gain",
+            "speedups": [
+              1.8124817169151617,
+              1.813519315547062,
+              1.8119587609700212
+            ],
+            "relative_iqrs": [
+              0.0023274657206669037,
+              0.0013003584112869677,
+              0.001808655124961032
+            ],
+            "gates": [
+              {
+                "stable": true,
+                "min_gain": 0.03,
+                "noise": 0.00026183926398193336
+              },
+              {
+                "stable": true,
+                "min_gain": 0.03,
+                "noise": 0.00037027397076294655
+              }
+            ],
+            "windows": [
+              {
+                "label": "control-1",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222218_396159_6eb892/report.json",
+                  "sha256": "1bfe0843e57e349ffbfb9af50bab2054a82ef3fd03c744b87071c2523923c94d"
+                },
+                "summary": {
+                  "geomean_speedup": 0.9997382292778713,
+                  "worst_time_regression": 0.00026183926398193336,
+                  "max_relative_iqr": 0.0024228134340827027,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.24054,
+                        "relative_iqr": 0.0024228134340827027
+                      },
+                      "candidate": {
+                        "median_us": 31.24872,
+                        "relative_iqr": 0.0016157461809635698
+                      },
+                      "speedup": 0.9997382292778713
+                    }
+                  }
+                }
+              },
+              {
+                "label": "control-2",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222223_715117_d91c4b/report.json",
+                  "sha256": "45372b5a6c8dfaf4d0bda3f563988f942b73297e00e9cfc75bd0a0ec4ad77229"
+                },
+                "summary": {
+                  "geomean_speedup": 0.9996298630813036,
+                  "worst_time_regression": 0.00037027397076294655,
+                  "max_relative_iqr": 0.0020592093019984777,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.274140000000003,
+                        "relative_iqr": 0.0020592093019984777
+                      },
+                      "candidate": {
+                        "median_us": 31.28572,
+                        "relative_iqr": 0.0018510042281270715
+                      },
+                      "speedup": 0.9996298630813036
+                    }
+                  }
+                }
+              },
+              {
+                "label": "screen",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222229_156205_9e3a1c/report.json",
+                  "sha256": "286185a1ff10f0001154a5115772788a7c81009dc5b077014d85627209aea609"
+                },
+                "summary": {
+                  "geomean_speedup": 1.8124817169151617,
+                  "worst_time_regression": -0.448270296650497,
+                  "max_relative_iqr": 0.0023274657206669037,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.22732,
+                        "relative_iqr": 0.0017161254952394187
+                      },
+                      "candidate": {
+                        "median_us": 17.22904,
+                        "relative_iqr": 0.0023274657206669037
+                      },
+                      "speedup": 1.8124817169151617
+                    }
+                  }
+                }
+              },
+              {
+                "label": "confirm-1",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222234_582295_f42705/report.json",
+                  "sha256": "3164eb86e2cb90d39ad0caed4e0f07ea7af29fba35b64ff68bf7a4d3e7c60393"
+                },
+                "summary": {
+                  "geomean_speedup": 1.813519315547062,
+                  "worst_time_regression": -0.4485859668396516,
+                  "max_relative_iqr": 0.0013003584112869677,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.239720000000002,
+                        "relative_iqr": 0.0010336200196415382
+                      },
+                      "candidate": {
+                        "median_us": 17.226020000000002,
+                        "relative_iqr": 0.0013003584112869677
+                      },
+                      "speedup": 1.813519315547062
+                    }
+                  }
+                }
+              },
+              {
+                "label": "confirm-2",
+                "report": {
+                  "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222240_029311_351384/report.json",
+                  "sha256": "2092d84a06a61ac9f30283d3fae2f274e1959fe8dcd9f11d829017e96fedef3b"
+                },
+                "summary": {
+                  "geomean_speedup": 1.8119587609700212,
+                  "worst_time_regression": -0.44811105995334244,
+                  "max_relative_iqr": 0.001808655124961032,
+                  "shapes": {
+                    "L03": {
+                      "reference": {
+                        "median_us": 31.18892,
+                        "relative_iqr": 0.001808655124961032
+                      },
+                      "candidate": {
+                        "median_us": 17.21282,
+                        "relative_iqr": 0.0016377328061295102
+                      },
+                      "speedup": 1.8119587609700212
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "F": {
+          "status": "not_better",
+          "a": "8760f256ceb51a3df34d6d43dd4d0ec12aebaf9452c861056b636644276930b4",
+          "b": "39a5865dc4491a96ec2d432903f67cc5dc65e9abb55f3354a620c7c95632f1ce",
+          "screen": {
+            "label": "screen-pre",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222245_572307_1b52b6/report.json",
+              "sha256": "440070191b50e0db552f791091914fd0a6a8247b0a27357c8acd1ae7df7b9870"
+            },
+            "summary": {
+              "geomean_speedup": 0.9686019446132679,
+              "worst_time_regression": 0.03241585004175107,
+              "max_relative_iqr": 0.002627447471386881,
+              "shapes": {
+                "L03": {
+                  "reference": {
+                    "median_us": 16.67024,
+                    "relative_iqr": 0.002482867673170861
+                  },
+                  "candidate": {
+                    "median_us": 17.21062,
+                    "relative_iqr": 0.002627447471386881
+                  },
+                  "speedup": 0.9686019446132679
+                }
+              }
+            }
+          },
+          "screen_speedup": 0.9686019446132679
+        }
+      },
+      "main_active_seconds": 150.85170418024063,
+      "including_confirmation_seconds": 221.48441314511,
+      "final_is_independently_confirmed": true,
+      "evidence": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/layernorm_compat_v1/result.json",
+        "sha256": "672c758fba80aefdda332f2558e0c14458fc453b3845abb494818a227b81d09a"
+      },
+      "final_confirmed_against": [
+        "G0",
+        "A"
+      ],
+      "final_unconfirmed_against": [
+        "F"
+      ],
+      "final_unconfirmed_reason": {
+        "F": "screen below 3% gain gate; independent confirmation intentionally not dispatched"
+      },
+      "round_contribution": "correct_first_retained_second_regressed",
+      "stage_seconds": {
+        "fresh_G0_reference": 9.750156473368406,
+        "compile": 32.69513191189617,
+        "verify_and_timing": 89.35969173070043,
+        "model_wait_and_request": 71.3078765841201,
+        "static_instruction_inspection": 0,
+        "target_paired_timing": 81.58393426984549
+      },
+      "activity_segments": [
+        {
+          "start_unix": 1797517178.8385353,
+          "end_unix": 1797517402.4191055,
+          "seconds": 223.5805698512122,
+          "status": "passed"
+        }
+      ],
+      "stage_note": "nested phases overlap; closed development segments and independent confirmations are separately auditable, do not sum nested phases",
+      "compile_cache_hits": 27
+    },
+    {
+      "task": "reduce_sum_v1",
+      "shape": "M03",
+      "dims": [
+        1024,
+        256
+      ],
+      "new_cost": {
+        "calls": 1,
+        "input_tokens": 1168,
+        "output_tokens": 499,
+        "thinking_tokens": 383,
+        "thinking_missing": 0,
+        "request_seconds": 32.59938192367554,
+        "unknown": 0
+      },
+      "status": "complete",
+      "turns": [
+        {
+          "round": 1,
+          "parent": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "phase": "graph_duplicate",
+          "candidate": "d7a292c968b79d4b2603d6cff4501246bc1697b1d560f228efc7a20e6fd74e43",
+          "source_origin": "new_structured_model_decision",
+          "decision": {
+            "strategy": "rows_parallel",
+            "parameters": {
+              "rows": 1,
+              "tile": 256,
+              "threads": 128
+            },
+            "hypothesis": "rows_parallel with rows=1, tile=256, threads=128: each row reduces its 256 FP16 columns in one FP32 tile, 128 threads cover 2 columns/thread then intra-block tree reduction, giving 1024 blocks (>=80 CU) and balanced per-row parallelism without multi-row register pressure; occupancy or wave underfill, LDS/thread limits, or lower measured throughput than smaller/larger tile choices would refute it."
+          },
+          "source_key": "5c472f357808a4373db3cab9c12a900a69563fc6dd20346e89428148b3304e7e",
+          "mutation": {
+            "source_sha256": "1b0f404bd68961422fccfe359ddb5f480822cb82a34a6530521e55ed2c8c20d2",
+            "decision": {
+              "strategy": "rows_parallel",
+              "parameters": {
+                "rows": 1,
+                "tile": 256,
+                "threads": 128
+              },
+              "hypothesis": "rows_parallel with rows=1, tile=256, threads=128: each row reduces its 256 FP16 columns in one FP32 tile, 128 threads cover 2 columns/thread then intra-block tree reduction, giving 1024 blocks (>=80 CU) and balanced per-row parallelism without multi-row register pressure; occupancy or wave underfill, LDS/thread limits, or lower measured throughput than smaller/larger tile choices would refute it."
+            },
+            "prediction": {
+              "grid_prediction": [
+                1024,
+                1,
+                1
+              ],
+              "threads": 128,
+              "scratch_upper_bound_prediction": 1536,
+              "prediction_only": true,
+              "grid_below_cu": false
+            },
+            "controller_transform": "replace original per-row fragment by grouped row/column fragments, parallel load/accumulation and dim=1 reduction; retain G0 ABI/compile/FP32 output",
+            "template_sha256": "9111c30eda584299527c18847a527b12f93afa204f3df5219b508c3faeaabf1d",
+            "model_contribution": "strategy and legal mapping parameters; no model-authored kernel code",
+            "g0_sha256": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+            "target": "M03",
+            "target_dims": [
+              1024,
+              256
+            ]
+          },
+          "request": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/reduce_sum_v1/1/request.json",
+            "sha256": "c4e155b2dcfebe6546736365a88a7bfc867e8f43272446183df144fbdf3b8062"
+          },
+          "score": {
+            "candidate": "d7a292c968b79d4b2603d6cff4501246bc1697b1d560f228efc7a20e6fd74e43",
+            "us": 5.2037,
+            "torch_us": 16.41946,
+            "relative_iqr": 0.0077252724023291995,
+            "source_hash": "1b0f404bd68961422fccfe359ddb5f480822cb82a34a6530521e55ed2c8c20d2",
+            "evidence": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_222414_735840_866bf5/report.json",
+              "sha256": "c36dc11f19411b27122d189a127893bd18b8d0068497b890b1e3289320387ab5"
+            }
+          },
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/reduce_sum_v1/1/turn.json",
+            "sha256": "86dfebaaa26339ebb7f4a0f17c203fe04dfe6c060f4f4679538d40fa657a4325"
+          }
+        }
+      ],
+      "baselines": {
+        "G0": {
+          "candidate": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "us": 5.2135,
+          "torch_us": 16.50384,
+          "relative_iqr": 0.012715066653879259,
+          "source_hash": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_222325_663080_4ef9a9/report.json",
+            "sha256": "ad3d65f810b4d533a3f9faebe385c436e64e98858ac8372407f6a443808f379c"
+          }
+        },
+        "A": {
+          "candidate": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "us": 5.2135,
+          "torch_us": 16.50384,
+          "relative_iqr": 0.012715066653879259,
+          "source_hash": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_222325_663080_4ef9a9/report.json",
+            "sha256": "ad3d65f810b4d533a3f9faebe385c436e64e98858ac8372407f6a443808f379c"
+          }
+        },
+        "F": {
+          "candidate": "79b6f9537e232a1dc49d8e13897ed10edfcb8e5c74ff1d7834b95f95bcf4a562",
+          "us": 4.2043,
+          "torch_us": 16.48826,
+          "relative_iqr": 0.024046809219132943,
+          "source_hash": "6e67cc3086195e1e03a35eab9c53f5a7a40de6ce592aac55afd07015cb1a510f",
+          "evidence": {
+            "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_222333_881153_69f777/report.json",
+            "sha256": "a98f40515d8d9fd0da459d96761f8cb6c49165ef9f7c0415506bf6cc5fdcd02a"
+          }
+        }
+      },
+      "selected": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+      "screen_selected": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+      "final": {
+        "candidate": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+        "us": 5.2135,
+        "torch_us": 16.50384,
+        "relative_iqr": 0.012715066653879259,
+        "source_hash": "7d01b7610885972e2c523d7bc760f8a5c0e9bfc0fd47daa4b2251eb67533be9d",
+        "evidence": {
+          "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261217_222325_663080_4ef9a9/report.json",
+          "sha256": "ad3d65f810b4d533a3f9faebe385c436e64e98858ac8372407f6a443808f379c"
+        }
+      },
+      "comparisons": {
+        "round1": {
+          "status": "same_graph",
+          "a": "d7a292c968b79d4b2603d6cff4501246bc1697b1d560f228efc7a20e6fd74e43",
+          "b": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3"
+        },
+        "G0": {
+          "status": "same_graph",
+          "a": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "b": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3"
+        },
+        "A": {
+          "status": "same_graph",
+          "a": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "b": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3"
+        },
+        "F": {
+          "status": "not_better",
+          "a": "79b6f9537e232a1dc49d8e13897ed10edfcb8e5c74ff1d7834b95f95bcf4a562",
+          "b": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+          "screen": {
+            "label": "screen-pre",
+            "report": {
+              "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/comparisons/20261217_222435_815621_7d5b8c/report.json",
+              "sha256": "9b3e8c33d5b10a29a4d391b6bf15cfd8db152134b1e38a82ddf65af9313c519a"
+            },
+            "summary": {
+              "geomean_speedup": 0.7809934278526436,
+              "worst_time_regression": 0.2804205059055609,
+              "max_relative_iqr": 0.02239868154917963,
+              "shapes": {
+                "M03": {
+                  "reference": {
+                    "median_us": 4.004700000000001,
+                    "relative_iqr": 0.02239868154917963
+                  },
+                  "candidate": {
+                    "median_us": 5.1277,
+                    "relative_iqr": 0.003352380209450682
+                  },
+                  "speedup": 0.7809934278526436
+                }
+              }
+            }
+          },
+          "screen_speedup": 0.7809934278526436
+        }
+      },
+      "round2_comparisons": {},
+      "main_active_seconds": 70.23513305839151,
+      "including_confirmation_seconds": 75.44446438271552,
+      "final_is_independently_confirmed": false,
+      "evidence": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/reduce_sum_v1/result.json",
+        "sha256": "967b553bc08e54476907c8fee35c0c1dba25bcd6d2d55e08a30d000a7d665d7f"
+      },
+      "final_confirmed_against": [],
+      "final_unconfirmed_against": [
+        "F"
+      ],
+      "final_unconfirmed_reason": {
+        "F": "screen below 3% gain gate; independent confirmation intentionally not dispatched"
+      },
+      "round_contribution": "duplicate_or_stopped_before_second_proposal",
+      "stage_seconds": {
+        "fresh_G0_reference": 8.2977323718369,
+        "compile": 13.030336765572429,
+        "verify_and_timing": 18.409807791933417,
+        "model_wait_and_request": 32.621798616833985,
+        "static_instruction_inspection": 0,
+        "target_paired_timing": 5.20815300848335
+      },
+      "activity_segments": [
+        {
+          "start_unix": 1797517402.4191613,
+          "end_unix": 1797517480.0111911,
+          "seconds": 77.59202958643436,
+          "status": "passed"
+        }
+      ],
+      "stage_note": "nested phases overlap; closed development segments and independent confirmations are separately auditable, do not sum nested phases",
+      "compile_cache_hits": 3
+    }
+  ],
+  "new_calls": 4,
+  "new_cost": {
+    "calls": 4,
+    "input_tokens": 5856,
+    "output_tokens": 2073,
+    "thinking_tokens": 1532,
+    "thinking_missing": 0,
+    "request_seconds": 141.01925444602966,
+    "unknown": 0
+  },
+  "historical_first_proposal_cost": {
+    "calls": 1,
+    "input_tokens": 1586,
+    "output_tokens": 517,
+    "thinking_tokens": 383,
+    "thinking_missing": 0,
+    "request_seconds": 37.661144495010376,
+    "unknown": 0
+  },
+  "historical_first_proposal_new_calls": 0,
+  "prior_adaptive01_cost": {
+    "calls": 6,
+    "input_tokens": 9406,
+    "output_tokens": 4011,
+    "thinking_tokens": 2298,
+    "request_seconds": 254.6324601173401
+  },
+  "time_comparability": "not_a_matched_time_control; historical reuse is not new-model speedup",
+  "no_new_generation": true,
+  "production_changed": false,
+  "offline": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/offline.json",
+    "sha256": "2a7ee216a7ea0ed29e4b8d772c4e081ff7779279c3155f043e50759da431248f"
+  }
+}

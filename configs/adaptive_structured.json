@@ -1,0 +1,22 @@
+{
+  "origin": "results/matrix-exploration/raw-g0-01/adaptive-01",
+  "cases": [["matmul_v1","L01",[512,512,512]],["layernorm_compat_v1","L03",[4096,1024]],["reduce_sum_v1","M03",[1024,256]]],
+  "max_total_new_requests": 6,
+  "max_requests_per_shape": 2,
+  "max_proposals_per_shape": 2,
+  "matmul_first_proposal": "historical adaptive-01/matmul_v1/1, 32x32x16, zero new requests",
+  "max_tokens": 1536,
+  "thinking_token_budget": 384,
+  "temperature": 0.7,
+  "preferred_pci": "0000:86:00.0",
+  "admission_attempts": 3,
+  "admission_interval_seconds": 60,
+  "allow_other_card_before_first_measurement": true,
+  "cpu": 16,
+  "max_seconds_per_shape": 2700,
+  "minimum_gain": 0.03,
+  "max_relative_iqr": 0.1,
+  "no_new_generation": true,
+  "no_out_of_scope_performance": true,
+  "production_changed": false
+}
