@@ -127,6 +127,7 @@ def offline(config_path: Path, evidence_root: Path, out: Path):
         "config": {"path": str(config_path.resolve()), "sha256": file_sha256(config_path)},
         "protocol_sources": hashes,
         "cases": cases,
+        "source_registry": config["source_registry"],
         "arms": list(ARMS),
         "environment": env,
         "budget": budget,
