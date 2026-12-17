@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 
@@ -63,7 +64,8 @@ def _protocol_hashes(root: Path, config: dict):
     ]
     result = {}
     for path in paths:
-        full = Path(__file__).resolve().parents[1] / path
+        project_root = Path(os.environ.get("FORMAL_PROJECT_ROOT", Path.cwd())).resolve()
+        full = project_root / path
         require(full.is_file(), f"missing protocol source: {path}")
         result[str(path)] = {"path": str(full), "sha256": file_sha256(full)}
     return result
