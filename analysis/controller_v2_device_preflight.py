@@ -153,14 +153,18 @@ def run_case(out_root: Path, source_freeze: Path, plan: dict, task: str, arm: st
         _, body = cooperative_edit.core(raw)
         state = {"mode": "original", "body": body}
         parent_schedule = {"source": "g0", "task": task, "shape": shape}
-        candidate_schedule = {**parent_schedule, "delta": legacy.get("action"),
-                              "edits": [e.get("old", "") for e in legacy.get("edits", [])]}
         parent_semantic = contract(task, shape, dims)
         proposal = to_v2(task, shape, dims, legacy, mechanism)
         if (task == "matmul_v1" and arm == "feedback" and legacy.get("edits")
                 and legacy["edits"][0]["old"] not in body):
             proposal = matmul_schedule_repair(raw, dims, legacy)
             result["controller_repair"] = "host_tile_anchor_to_shape_guarded_build_edit"
+        candidate_schedule = {
+            **parent_schedule,
+            "delta": proposal["expected_schedule_delta"],
+            "edits": [dict(file=e["file"], anchor=e["unique_anchor"],
+                            new_text=e["new_text"]) for e in proposal["edits"]],
+        }
         result["proposal"] = proposal
         admitted = controller_v2.validate_proposal(
             proposal, task=task, shape_ids={shape},
