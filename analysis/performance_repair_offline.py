@@ -112,6 +112,20 @@ def run(out: Path):
               "model_requests": 0, "device_runs": 0, "full_experiment_started": False,
               "formal_performance_eligible": False, "results": results}
     (out / "offline.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    fixtures = out / "fixtures"
+    fixtures.mkdir(exist_ok=True)
+    fixture_values = {
+        "response-layernorm-vectorized_load.json": proposal(
+            "layernorm_compat_v1", "vectorized_load", {"vectorization": [1, 4], "lds": [0, 16384]}),
+        "response-matmul-lds_reuse.json": proposal(
+            "matmul_v1", "lds_reuse", {"LDS": [4096, 8192], "tile": [64, 64, 32], "pipeline": [1, 2]}),
+        "response-invalid-threads-only.json": proposal(
+            "matmul_v1", "mma", {"threads": [128, 256]}),
+        "response-invalid-semantic-change.json": proposal(
+            "matmul_v1", "lds_reuse", {"LDS": [4096, 8192]}),
+    }
+    for name, value in fixture_values.items():
+        (fixtures / name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
 
 
