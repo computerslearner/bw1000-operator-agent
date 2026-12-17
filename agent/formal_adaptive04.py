@@ -122,12 +122,14 @@ def offline(config_path: Path, evidence_root: Path, out: Path):
     require(sum(budget["max_model_requests"].values()) == budget["max_total_model_requests"],
             "model budget does not add up")
     hashes = _protocol_hashes(evidence_root, config)
+    source_registry_sha256 = sha256_bytes(canonical(config["source_registry"]).encode())
     plan = {
         "experiment_id": config["experiment_id"],
         "config": {"path": str(config_path.resolve()), "sha256": file_sha256(config_path)},
         "protocol_sources": hashes,
         "cases": cases,
         "source_registry": config["source_registry"],
+        "source_registry_sha256": source_registry_sha256,
         "arms": list(ARMS),
         "environment": env,
         "budget": budget,
@@ -153,6 +155,7 @@ def offline(config_path: Path, evidence_root: Path, out: Path):
             "canonical_registry_hash": env["target_registry_sha256"],
             "fixed_pci": env["pci_bus_id"],
             "image_digest": env["scoring_image"],
+            "source_registry_sha256": source_registry_sha256,
             "hidden_holdout": False,
             "mentor_sealed_set": False,
         },
@@ -164,6 +167,7 @@ def offline(config_path: Path, evidence_root: Path, out: Path):
         "model_requests": 0,
         "device_runs": 0,
         "formal_performance_eligible": False,
+        "source_registry_sha256": source_registry_sha256,
     }
     (out / "offline.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
