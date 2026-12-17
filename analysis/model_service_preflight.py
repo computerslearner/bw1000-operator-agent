@@ -17,21 +17,26 @@ from agent.model_service_preflight import (error_summary, metrics, parse_respons
 def run(config: Path, out: Path):
     cfg = read(config)["model"]
     out.mkdir(parents=True, exist_ok=False)
+    endpoint_url = cfg["base_url"].rstrip("/") + "/chat/completions"
+    endpoint_url_sha256 = hashlib.sha256(endpoint_url.encode()).hexdigest()
     body = request_body(cfg["name"])
     raw_body = json.dumps(body, ensure_ascii=False, allow_nan=False,
                           separators=(",", ":")).encode()
     (out / "request.json").write_bytes(raw_body)
     identity = request_identity(body)
-    state = {"schema_version": 1, "status": "dispatched",
+    state = {"schema_version": 1, "endpoint_role": "health", "endpoint_url": endpoint_url,
+             "endpoint_url_sha256": endpoint_url_sha256, "status": "dispatched",
              **identity, "response_sha256": None, "http_status": None,
              "model": cfg["name"], "started": time.time()}
     headers = {"Content-Type": "application/json"}
     import os
     if os.environ.get("HLK_MODEL_API_KEY"):
         headers["Authorization"] = "Bearer " + os.environ["HLK_MODEL_API_KEY"]
-    req = urllib.request.Request(cfg["base_url"].rstrip("/") + "/chat/completions",
+    req = urllib.request.Request(endpoint_url,
                                  data=raw_body, headers=headers)
-    record = {"health_pass": False, "response_schema_pass": False,
+    record = {"endpoint_role": "health", "endpoint_url": endpoint_url,
+              "endpoint_url_sha256": endpoint_url_sha256,
+              "health_pass": False, "response_schema_pass": False,
               "failure_class": "model_service_failure", "input_tokens": None,
               "output_tokens": 0, "reasoning_tokens": 0, "service_seconds": None,
               "request_sha256": identity["request_sha256"], "response_sha256": None,
@@ -77,7 +82,10 @@ def run(config: Path, out: Path):
     record["service_seconds"] = time.monotonic() - started
     state["service_seconds"] = record["service_seconds"]
     (out / "request-state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    result = {"kind": "model-service-preflight", "passed": bool(record["health_pass"] and record["response_schema_pass"]),
+    result = {"kind": "model-service-preflight", "schema_version": "health_response_v1",
+              "endpoint_role": "health", "endpoint_url": endpoint_url,
+              "endpoint_url_sha256": endpoint_url_sha256,
+              "passed": bool(record["health_pass"] and record["response_schema_pass"]),
               "fail_closed": not bool(record["health_pass"] and record["response_schema_pass"]),
               "model_requests": 1, "record": record, "metrics": metrics([record]),
               "formal_repair_allowed": bool(record["health_pass"] and record["response_schema_pass"])}

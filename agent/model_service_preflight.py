@@ -8,8 +8,22 @@ from typing import Any
 
 HEALTH_SCHEMA = {
     "type": "object",
-    "properties": {"ok": {"type": "boolean"}, "service": {"type": "string"}},
-    "required": ["ok", "service"], "additionalProperties": False,
+    "properties": {
+        "service": {"const": "health-check"}, "ready": {"type": "boolean"},
+        "ok": {"type": "boolean"}, "status": {"type": "string"},
+        "model": {"type": "string"}, "model_id": {"type": "string"},
+        "version": {"type": "string"}, "usage": {"type": "object"},
+        "service_seconds": {"type": "number"}, "request_id": {"type": "string"},
+    },
+    "required": ["service"], "additionalProperties": False,
+}
+
+GENERATION_RESPONSE_SCHEMA = {
+    "type": "object",
+    "required": ["model", "choices", "usage"],
+    "properties": {"model": {"type": "string"}, "choices": {"type": "array"},
+                   "usage": {"type": "object"}},
+    "additionalProperties": True,
 }
 
 
@@ -52,7 +66,7 @@ def token_fields(usage: Any) -> dict[str, int | None]:
     return result
 
 
-def parse_response(raw: bytes, *, expected_model: str, http_status: int = 200) -> dict[str, Any]:
+def parse_health_response(raw: bytes, *, expected_model: str, http_status: int = 200) -> dict[str, Any]:
     if http_status != 200:
         raise ValueError(f"HTTP status {http_status}")
     data = json.loads(raw)
@@ -66,13 +80,52 @@ def parse_response(raw: bytes, *, expected_model: str, http_status: int = 200) -
     if not isinstance(content, str):
         raise ValueError("health response content missing")
     payload = json.loads(content)
-    if set(payload) != {"ok", "service"} or payload["ok"] is not True or payload["service"] != "health":
+    if payload.get("service") != "health-check":
         raise ValueError("health response JSON schema mismatch")
-    usage = token_fields(data.get("usage"))
+    ready = payload.get("ready", payload.get("ok"))
+    if ready is not True:
+        raise ValueError("health response ready is not true")
+    usage = token_fields(data.get("usage") or payload.get("usage") or {})
     if any(value is None for value in usage.values()):
         raise ValueError("health response token fields incomplete")
+    payload = dict(payload, ready=True, readiness_source="ready" if "ready" in payload else "ok_alias")
     return {"model": data["model"], "response_id": data.get("id"),
             "health": payload, "tokens": usage, "finish_reason": choices[0].get("finish_reason")}
+
+
+def parse_response(raw: bytes, *, expected_model: str, http_status: int = 200) -> dict[str, Any]:
+    """Backward-compatible health parser name."""
+    return parse_health_response(raw, expected_model=expected_model, http_status=http_status)
+
+
+def parse_generation_response(raw: bytes, *, expected_model: str,
+                              proposal_fields: set[str]) -> dict[str, Any]:
+    data = json.loads(raw)
+    if data.get("model") != expected_model:
+        raise ValueError("generation response model identity differs")
+    choices = data.get("choices")
+    if not isinstance(choices, list) or len(choices) != 1 or choices[0].get("finish_reason") != "stop":
+        raise ValueError("generation response choices schema mismatch")
+    content = choices[0].get("message", {}).get("content")
+    if not isinstance(content, str):
+        raise ValueError("generation response proposal missing")
+    proposal = json.loads(content)
+    if set(proposal) != set(proposal_fields):
+        raise ValueError("generation proposal fields mismatch")
+    usage = token_fields(data.get("usage"))
+    if any(value is None for value in usage.values()):
+        raise ValueError("generation response token fields incomplete")
+    return {"model": data["model"], "response_id": data.get("id"),
+            "proposal": proposal, "tokens": usage}
+
+
+def validate_generation_request_state(state: dict[str, Any], *, request_sha256: str,
+                                      response_sha256: str) -> dict[str, Any]:
+    if state.get("status") not in {"parsed", "response_received"}:
+        raise ValueError("generation request-state is not complete")
+    if state.get("request_sha256") != request_sha256 or state.get("response_sha256") != response_sha256:
+        raise ValueError("generation request-state hash mismatch")
+    return state
 
 
 def error_summary(error: Any, body: bytes | None = None) -> str:
@@ -101,5 +154,6 @@ def metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-__all__ = ["HEALTH_SCHEMA", "request_body", "request_identity", "token_fields",
-           "parse_response", "error_summary", "metrics"]
+__all__ = ["HEALTH_SCHEMA", "GENERATION_RESPONSE_SCHEMA", "request_body", "request_identity", "token_fields",
+           "parse_health_response", "parse_response", "parse_generation_response",
+           "validate_generation_request_state", "error_summary", "metrics"]
