@@ -150,5 +150,14 @@ class AdaptiveContract(unittest.TestCase):
         self.assertIn("--work-name",text)
         self.assertIn("script_sha[:8]",text)
 
+    def test_adaptive04_replay_entry_separates_graph_from_fingerprint(self):
+        from agent.adaptive04_replay import graph_identity
+        package={'cases':{'L02':{'graph':{'binaries':['b'],'calls':[{'grid':[1,1,1],'block':[64,1,1],'shared':0}],'workspace':[]}}}}
+        value=graph_identity(package,'L02')
+        self.assertEqual(set(value['graph']),{'binaries','calls','workspace'})
+        self.assertEqual(len(value['graph_fingerprint']),64)
+        with self.assertRaises(ValueError):graph_identity({'cases':{'L02':{'graph':{'tile':4096,'threads':64}}}},'L02')
+        with self.assertRaises(ValueError):graph_identity({'cases':{'L02':{'graph':value['graph_fingerprint']}}},'L02')
+
 
 if __name__=='__main__':unittest.main()
