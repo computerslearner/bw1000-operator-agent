@@ -1,0 +1,41 @@
+{
+  "schema": "raw-cooperative-screen-v1",
+  "baseline_commit": "f1daf25",
+  "seed": "f073ce29df24363d6c9f35a5907b018b",
+  "shape_sha256": "5e892896eff0bcd3197138ced68e407d055052d5f0af994e3a520e410ab30d38",
+  "cases": [
+    {"task": "matmul_v1", "shapes": ["S01", "L01"], "dims": [[16,16,16],[512,512,512]], "order": ["A","B"]},
+    {"task": "layernorm_compat_v1", "shapes": ["M04", "L03"], "dims": [[257,1003],[4096,1024]], "order": ["B","A"]},
+    {"task": "reduce_sum_v1", "shapes": ["M03", "L01"], "dims": [[1024,256],[512,4096]], "order": ["A","B"]}
+  ],
+  "A": "standard contract generation plus frozen f1daf25 raw_last optimization, shape/time adapters only",
+  "B": "compact generation, one bound handoff, schedule/local/kernel edits, bounded repairs and correct-parent feedback",
+  "generation_calls_per_task_arm": 2,
+  "optimization_calls_per_shape_arm": 2,
+  "max_total_calls": 36,
+  "generation_B": {
+    "matmul_v1": [4096,768],
+    "layernorm_compat_v1": [4096,768],
+    "reduce_sum_v1": [3072,512]
+  },
+  "B_edit_budgets": {"schedule":512,"local":1536,"kernel":3072},
+  "B_repair_budget": 1536,
+  "model": "Qwen3.8-Flash-Next",
+  "generation_temperature": 0.2,
+  "optimization_temperature": 0.7,
+  "generation_A_tokens": [16384,4096],
+  "optimization_A_tokens": [3072,384],
+  "F_release": "results/matrix-exploration/combined-02/release.json",
+  "F_sha256": "c6a2537b525d96193b08d60a1c85c0b4d0c3f810e96c4b012896dfcd55a05b4f",
+  "pci": "0000:86:00.0",
+  "cpu": 16,
+  "admission_attempts": 3,
+  "admission_interval_seconds": 60,
+  "max_seconds_per_task_arm": 3600,
+  "stop_first_gain": 1.03,
+  "max_relative_iqr": 0.1,
+  "confirmation": ["control-1","control-2","screen","confirm-1","confirm-2"],
+  "time_retention": "All 6 B shapes correct, candidate coverage/gains no lower than A, some new candidate benefit, all final B/A latency windows <=1.03 with noise resolving 3%, total task time B/A<=0.80 and >=2 tasks faster",
+  "ceiling_retention": "All B shapes delivered correctly, >=2 different operators with new graphs independently faster than F and comparable A final",
+  "otherwise": "Retain proven points only and close this direction. No extra requests, resampling, ablation, production replacement or further development."
+}
