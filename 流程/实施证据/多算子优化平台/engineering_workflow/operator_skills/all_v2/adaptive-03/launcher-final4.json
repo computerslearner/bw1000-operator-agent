@@ -1,0 +1,11 @@
+{
+  "kind": "adaptive-03 ReduceSum L01 G0 launcher-final4",
+  "target": "reduce_sum_v1:L01",
+  "pci": "0000:86:00.0",
+  "work_name": "G0-final-reduce4",
+  "scoring_image": "sha256:1dcedaa3229a479a7345d3ee014966b9c24fbdeeebb8dee572665eaf0cbbd67d",
+  "host_script_sha256": "d36aee14083b5750ff362cede77fd1829bcdd14e1ff744fabeb27f8a301a7e5f",
+  "remote_script_sha256": "d36aee14083b5750ff362cede77fd1829bcdd14e1ff744fabeb27f8a301a7e5f",
+  "remote_plan_sha256": "f8b967a95bd49f5940db59c0992395a4e52e9b14f9dde830d9b3cc9cbb7fcb6e",
+  "command": "ssh dcu-hlk 'cd /srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search && source env/activate.sh && export HLK_SCORING_IMAGE=sha256:1dcedaa3229a479a7345d3ee014966b9c24fbdeeebb8dee572665eaf0cbbd67d && export PYTHONPATH=/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search:/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src:$PYTHONPATH && python -m runner.device_pool --record /srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/admit-reduce-g0-final4.dispatch.json --pci 0000:86:00.0 -- taskset -c 16 python -u /srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_g0_reduce_once.py /srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03 --work-name G0-final-reduce4 > /srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/reduce-g0-final4.stdout 2> /srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/reduce-g0-final4.stderr'"
+}

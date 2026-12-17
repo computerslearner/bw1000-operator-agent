@@ -47,8 +47,14 @@ def run(root):
    packet=dict(task=t.task,target='L01',dims=spec['dims'],parent_id=parent,g0_id=t.g0,_options=options,
       legal_choices={k:[v['strategy'],*v['parameters'].values()] for k,v in options.items()},choice_columns=['strategy','rows','tile','threads'],hardware=facts,
       g0_source=raw,g0_target_timing=dict(median_us=report['timing']['shapes'][0]['candidate']['wall_group_mean_us']['median_us'],timing_scope=report['timing_scope']),g0_controls=g0['controls'],arithmetic_intensity_elements_per_byte=arithmetic_intensity,
+      bw1000_snapshot=dict(device=device,architecture='gfx936',cu=80,wavefront=64,lds_limit_bytes=65536,
+                           effective_bandwidth_gbps='unknown:not measured in this run',register_limit='unknown',
+                           dynamic_occupancy='unknown',static_instruction_counts='unknown'),
+      g0_profile=dict(source_candidate_id=t.g0,source_hash=report['source_hash'],task_hash=report['task_hash'],
+                      target_median_us=report['timing']['shapes'][0]['candidate']['wall_group_mean_us']['median_us'],
+                      timing_scope=report['timing_scope'],correctness_scope='unchanged full contract'),
       mechanism_request='Use independent-row grouping, column-strided loads and dim=1 partial-sum reduction; preserve full 512-row coverage and one writer per row. Account for cross-block partial-sum merge, synchronization and atomic costs; do not only change threads.',
-      constraints=['Wave64','CU=80','LDS<=65536','FP16 input','FP32 accumulation/output','all columns including tail','no whole-row serial fallback','no atomics unless the complete merge is proven'],
+      constraints=['Wave64','CU=80','LDS<=65536','register pressure must remain bounded; dynamic register count unknown','effective bandwidth unknown; do not claim saturation','FP16 input','FP32 accumulation/output','all columns including tail','no whole-row serial fallback','no atomics unless the complete merge is proven'],
       feedback=decisions.feedback(history,parent,t.g0),tried_decisions=[decisions.decision_key(x['decision']) for x in history if x.get('decision')],no_freeform_source=True)
    row=dict(round=number,parent=parent,source_origin='new_structured_model_decision',phase='decision')
    try:

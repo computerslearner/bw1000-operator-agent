@@ -1,6 +1,6 @@
 {
   "kind": "adaptive-03 shape-transfer development sample",
-  "status": "partial_batch_closed_before_reduce_sum",
+  "status": "closed_g0_only_no_reduce_sum_model_requests",
   "device": {
     "logical_device": 0,
     "pci_bus_id": "0000:86:00.0",
@@ -150,9 +150,29 @@
         512,
         4096
       ],
-      "status": "not_started",
-      "decision": "G0 and model requests not started at time of snapshot",
-      "evidence": null
+      "status": "g0_success_no_models",
+      "g0_candidate": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+      "g0_median_us": 4.9227,
+      "g0_controls": [
+        {
+          "label": "control-1",
+          "speedup": 1.0010528241295908,
+          "reference_us": 4.92528,
+          "candidate_us": 4.9201,
+          "relative_iqr": 0.009999796752098517
+        },
+        {
+          "label": "control-2",
+          "speedup": 0.9990619860719144,
+          "reference_us": 4.92068,
+          "candidate_us": 4.9253,
+          "relative_iqr": 0.004856556960997378
+        }
+      ],
+      "rounds": [],
+      "selected": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+      "decision": "G0 correctness and target timing passed; two G0/G0 controls recorded; stop before model requests",
+      "evidence": "reduce-g0-final.json, launcher-final4.json, image-binding.json"
     }
   ],
   "cost": {
@@ -176,6 +196,13 @@
       "output_tokens": 2107,
       "thinking_tokens": 1532,
       "service_seconds": 135.23215055465698
+    },
+    "reduce_sum_v1": {
+      "requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "thinking_tokens": 0,
+      "service_seconds": 0.0
     }
   },
   "offline": {
@@ -184,7 +211,7 @@
     "new_model_requests": 0,
     "compilations": 0,
     "device_runs": 0,
-    "regression_tests": "24 adaptive tests after stale directory assertion fix; py_compile passed"
+    "regression_tests": "25 adaptive tests; host and remote py_compile passed for ReduceSum entrypoints"
   },
   "production_changed": false,
   "adaptive04_started": false,
@@ -198,6 +225,28 @@
     "matmul-g0-script-sync.json",
     "matmul-l02-result.json",
     "registry-runner-diagnostic-final2.json",
-    "cost.jsonl"
+    "cost.jsonl",
+    "blocked-reduce-g0-final-preflight.json",
+    "blocked-reduce-g0-final3-platform.json",
+    "launcher-final3.json",
+    "admit-reduce-g0-final3.dispatch.json",
+    "reduce-g0-final3.stdout",
+    "reduce-g0-final3.stderr",
+    "reduce-g0-final3/g0.stage.json",
+    "reduce-g0-final3/g0-1/compile/process.json",
+    "reduce-g0-final3/g0-1/compile/process.log",
+    "reduce-g0-launcher-final2-ssh.stderr",
+    "reduce-g0-final.json",
+    "launcher-final4.json",
+    "image-binding.json",
+    "image-inspect-1dcedaa3229a479a7345d3ee014966b9c24fbdeeebb8dee572665eaf0cbbd67d.json",
+    "admit-reduce-g0-final4.dispatch.json",
+    "reduce-g0-final4.stdout",
+    "reduce-g0-final4.stderr",
+    "reduce-g0-final4/g0.stage.json",
+    "reduce-g0-final4/g0-1/score/process.json",
+    "reduce-g0-final4/g0-1/score/process.log",
+    "blocked-reduce-g0-final-preflight.json",
+    "blocked-reduce-g0-final3-platform.json"
   ]
 }

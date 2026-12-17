@@ -1,0 +1,27 @@
+Traceback (most recent call last):
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_g0_reduce_once.py", line 30, in run
+    start(t,device,work)
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/agent/body_acceptance.py", line 99, in start
+    path,data=run_stage(work,"g0",args,initialize,maximum_attempts=1)
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/optimization/jobs.py", line 85, in run_stage
+    result = invoke(folder, *arguments, **invoke_options)
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/agent/body_acceptance.py", line 94, in initialize
+    pkg=compile_package(folder/"compile",t.parent,context,240,slot,
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/optimization/device_worker.py", line 114, in compile_package
+    log = run_container(work,command,["-m",module,"/request.json"],seconds,slot)
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_scope.py", line 127, in run
+    return self.original(work,command,arguments,seconds,slot)
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/optimization/device_worker.py", line 38, in run_container
+    raise RuntimeError(f"container {process['status']}, exit {process['returncode']}: {log}")
+RuntimeError: container failed, exit 125: /srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/reduce_sum_v1/G0-final-reduce3/g0-1/compile/process.log
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_g0_reduce_once.py", line 45, in <module>
+    cli=argparse.ArgumentParser(description=__doc__);cli.add_argument('root',type=Path);cli.add_argument('--work-name',default=None);a=cli.parse_args();run(a.root.resolve(),a.work_name)
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_g0_reduce_once.py", line 41, in run
+    freeze(root/'blocked-reduce-g0-final.json',result);raise
+  File "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/agent/matrix_sweep.py", line 59, in freeze
+    raise ValueError("protocol drift")
+ValueError: protocol drift

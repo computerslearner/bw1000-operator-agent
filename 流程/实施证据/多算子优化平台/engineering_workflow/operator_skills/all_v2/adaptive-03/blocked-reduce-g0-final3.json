@@ -1,0 +1,25 @@
+{
+  "status": "g0_failed",
+  "reason_class": "platform",
+  "error": "Docker exit 125: No such image: sha256:1d458166e8ae521516dd9a025f100685cf5d2809eeb419539a11d8b66f340242",
+  "entered_runner": true,
+  "entered_container": false,
+  "device": {
+    "pci_bus_id": "0000:86:00.0",
+    "selected": true
+  },
+  "task": "reduce_sum_v1",
+  "shape": "L01",
+  "dims": [512, 4096],
+  "source_candidate_id": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+  "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8",
+  "timing_scope": null,
+  "stage": "reduce_sum_v1/G0-final-reduce3/g0-1/g0.stage.json",
+  "compile_process": "reduce_sum_v1/G0-final-reduce3/g0-1/compile/process.json",
+  "compile_log": "reduce_sum_v1/G0-final-reduce3/g0-1/compile/process.log",
+  "launcher": "launcher-final3.json",
+  "dispatch": "admit-reduce-g0-final3.dispatch.json",
+  "model_requests": 0,
+  "candidate_requests": 0,
+  "note": "G0 correctness/timing and G0/G0 controls were not reached; no ReduceSum model request is permitted after this platform failure. The script's protocol-drift write failure is retained separately and does not change the platform classification."
+}

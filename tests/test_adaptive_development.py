@@ -147,6 +147,7 @@ class AdaptiveContract(unittest.TestCase):
         self.assertIn("t.out.mkdir(parents=True,exist_ok=True)",text)
         self.assertIn("(t.out/'admissions').mkdir(parents=True,exist_ok=True)",text)
         self.assertIn("G0-final-reduce-",text)
+        self.assertIn("--work-name",text)
         self.assertIn("script_sha[:8]",text)
 
 

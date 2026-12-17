@@ -4,15 +4,17 @@
 
 ## 分轮提案与归因实测
 
-### adaptive-03 新形状迁移小批：LayerNorm 与 MatMul 已完成，ReduceSum 待执行
+### adaptive-03 新形状迁移小批：三点 G0/两轮开发结项
 
-2026-12-18 在 `codex/raw-g0-agent-study` 上继续 adaptive-03，固定 BW1000 PCI `0000:86:00.0`、CPU16 和 canonical registry hash `c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8`。LayerNorm L02（2048×4096）与 MatMul L02（1024³）均完成真实 G0 和两次结构化模型请求；ReduceSum L01（512×4096）尚未启动，下一步只执行该目标。
+2026-12-18 在 `codex/raw-g0-agent-study` 上完成 adaptive-03，固定 BW1000 PCI `0000:86:00.0`、CPU16 和 canonical registry hash `c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8`。LayerNorm L02（2048×4096）与 MatMul L02（1024³）完成真实 G0 和各两次结构化模型请求；ReduceSum L01（512×4096）完成真实 G0，但按授权停在 G0，不进入模型轮次。
 
 LayerNorm G0 `1673d953b087…1d67ec` 通过完整契约，目标计时约 `82.67 μs`，两次 G0/G0 控制比为 `0.999763`、`0.999777`。两轮候选分别因 `graph_key` 误传参数结构触发控制器错误；已有源码、请求和回执已离线标为 `replay_blocked`，不计性能收益或算子失败。两次请求输入 `6316`、输出 `1008`（思考 `766`），服务 `63.959 s`。
 
 MatMul G0 `1deb69c49fb4…c7075d` 通过完整契约，目标计时约 `155.18 μs`，两次 G0/G0 控制比为 `0.999558`、`1.000166`。首轮 `mmac_tiled` 选择 `bm=64,bn=64,bk=16,threads=64,stages=1`，源码和设备图均改变，候选约 `65.929 μs`，相对父版 `2.350831×`，最大相对 IQR `4.62%`，达到筛查门槛并保留。第二轮 `bm=16,bn=32,bk=32,threads=128,stages=2` 正确性失败，不参与择优。两次请求输入 `6802`、输出 `1099`（思考 `766`），服务 `71.273 s`。这只是本形状的开发筛查证据，尚未替换生产或外推到 MatMul 全类。
 
-当前 adaptive-03 累计新请求 `4` 次，输入 `13118`、输出 `2107`（思考 `1532`），模型服务 `135.232 s`；离线回放和新形状变换阶段为零模型、零编译、零跑卡。完整结果与逐项 CSV 见 [adaptive-03 摘要](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json) 和 [逐项数据](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-shapes.csv)，原始 G0、失败回执、诊断和成本账本均在同目录。生产未变，未启动 adaptive-04、全量实验或消融。
+ReduceSum G0 `7ae626fb4cfd…c6b9f3` 在显式绑定可用镜像 `sha256:1dcedaa3…c0bbd67d` 后通过完整正确性和 L01 目标计时，G0/G0 控制比为 `1.001053`、`0.999062`，目标约 `4.9227 μs`；没有模型请求或候选优化。此前缺失镜像 `sha256:1d458166…`、SSH/launcher 和旧手工阻塞均作为独立失败证据保留。
+
+当前 adaptive-03 累计新请求 `4` 次，输入 `13118`、输出 `2107`（思考 `1532`），模型服务 `135.232 s`；ReduceSum 新请求为 `0`。离线回放和新形状变换阶段为零模型、零编译、零跑卡。完整结果与逐项 CSV 见 [adaptive-03 摘要](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json) 和 [逐项数据](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-shapes.csv)，原始 G0、失败回执、镜像绑定、诊断和成本账本均在同目录。生产未变，未启动 adaptive-04、全量实验或消融。
 
 ### adaptive-03 早期离线与设备入口记录
 
