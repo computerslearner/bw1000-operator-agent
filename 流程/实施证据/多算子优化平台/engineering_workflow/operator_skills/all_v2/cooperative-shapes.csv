@@ -1,0 +1,13 @@
+task,shape,arm,status,g0_us,final_us,torch_us,F_us,new_candidate,phases,calls,input_tokens,output_tokens,evidence
+matmul_v1,S01,A,delivered,4.26612,4.22072,17.67582,4.2600999999999996,True,timed|timed,2,3496,1773,/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/matmul_v1/A/S01/effective-result.json
+matmul_v1,L01,A,delivered,25.99304,20.00798,28.64718,19.272180000000002,True,timed,1,1722,933,/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/matmul_v1/A/L01/effective-result.json
+matmul_v1,S01,B,generation_failed,,,,4.2600999999999996,False,,0,0,0,
+matmul_v1,L01,B,generation_failed,,,,19.272180000000002,False,,0,0,0,
+layernorm_compat_v1,M04,A,delivered,10.826379999999999,7.79784,47.01138,6.58966,True,correctness|timed,2,4113,2004,/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/layernorm_compat_v1/A/M04/effective-result.json
+layernorm_compat_v1,L03,A,delivered,31.45252,31.45252,139.69881999999998,17.09544,False,timed|parse,2,4432,2408,/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/layernorm_compat_v1/A/L03/effective-result.json
+layernorm_compat_v1,M04,B,generation_failed,,,,6.58966,False,,0,0,0,
+layernorm_compat_v1,L03,B,generation_failed,,,,17.09544,False,,0,0,0,
+reduce_sum_v1,M03,A,delivered,5.189299999999999,5.189299999999999,16.38966,4.258500000000001,False,parse|parse,2,3253,1426,/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/reduce_sum_v1/A/M03/effective-result.json
+reduce_sum_v1,L01,A,delivered,5.0219,5.0219,18.2442,5.0770800000000005,False,parse|parse,2,3211,1458,/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/reduce_sum_v1/A/L01/effective-result.json
+reduce_sum_v1,M03,B,generation_failed,,,,4.258500000000001,False,,0,0,0,
+reduce_sum_v1,L01,B,generation_failed,,,,5.0770800000000005,False,,0,0,0,

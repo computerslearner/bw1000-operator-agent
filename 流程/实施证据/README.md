@@ -2,6 +2,8 @@
 
 ## 三轮探索与整版复测
 
+协同改造随机筛查已结束，[六项A/B结果](多算子优化平台/engineering_workflow/operator_skills/all_v2/cooperative-shapes.csv)、[三题成本](多算子优化平台/engineering_workflow/operator_skills/all_v2/cooperative-costs.csv)由 analysis.cooperative_results 复算。实际20次请求，B无合格G0进入优化，包含一条控制器中断的未知响应。A适配误拒已在新回执路径更正，无重发；早停外额外响应排除择优，漏掉的B第二次生成修复已在原额度恢复。时间不可判、上限未达，不推进支线。原件位于 shape-search/results/matrix-exploration/raw-g0-01/cooperative-01，closure.json封存。形状CSV SHA-256为 `fb2a59e0c707f2a4bef88f32658c54311ecf649756a8dedb1be2ad88a5962cae`，成本CSV为 `59c98bef338fbac9b566751edc99561e591ae379691d3c94330067bb9582049e`。详见[结项边界](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#生成与优化协同改造的一次随机筛查结项)。
+
 [最后限额验证](多算子优化平台/engineering_workflow/operator_skills/all_v2/raw-last.csv)完成，B-only 共六次新增模型请求。离线回放上批 11 条确认三个合法例、一个 AST 重复、五个拦截例，两条编译错未静态判定。原 PCI 0000:86:00.0 同卡重测三份 G0 和 combined-02 冻结 F。MatMul M03 对 F 独立三窗为 1.09029、1.08992、1.08340×，仅保留[该点源码快照](多算子优化平台/engineering_workflow/operator_skills/all_v2/raw-last-matmul-M03.py)；其他两题无合格新候选。不替换生产、不晋升整支线，节时判据不可判。每项 evidence 路径在 CSV，原件位于 shape-search/results/matrix-exploration/raw-g0-01/last-check。CSV SHA-256 为 `8c211abc70eefcdeec3092499b36d568defcb42dce06f49122ec67bb533b96b7`。
 
 [六项可行性小试](多算子优化平台/engineering_workflow/operator_skills/all_v2/raw-smoke.csv)已按 `analysis.raw_smoke_results` 核对来源、模型请求、同卡评分及配对回执。原始证据在服务器 shape-search 的 `results/matrix-exploration/raw-g0-01/feasibility/`，六项结果路径见 CSV 的 evidence 列。运行回执 `run-1.dispatch.json` 为完成、返回码 0，未恢复旧消融。输入 55399、输出 11441 Token，共 11 次请求。详细边界和 M03 模型解释的核对见[小试记录](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#多算子多形状可行性小试)。CSV SHA-256 为 `794f911a4e08fc8a224c5b4bba6e6df8888592dcf8affd402ac0d1dfda5271bc`。
