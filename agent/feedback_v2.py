@@ -23,7 +23,8 @@ def prompt_context(*, task: str, shape: str, dims: list[int], arm: str,
                    semantic: dict[str, Any], schedule: dict[str, Any],
                    hardware: dict[str, Any], operator_skill: str,
                    history: list[dict[str, Any]], mechanisms_seen: list[str],
-                   bottleneck: dict[str, Any] | None = None) -> dict[str, Any]:
+                   bottleneck: dict[str, Any] | None = None,
+                   editable_anchors: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Build a request packet without copying editable source into the prompt."""
     compact_history = []
     for row in history[-2:]:
@@ -35,6 +36,9 @@ def prompt_context(*, task: str, shape: str, dims: list[int], arm: str,
         "parent_semantic_contract": copy.deepcopy(semantic),
         "parent_execution_schedule": copy.deepcopy(schedule),
         "hardware_snapshot": copy.deepcopy(hardware),
+        # The model receives short anchor IDs and hashes, not a duplicated
+        # kernel body.  The controller resolves the selected anchor locally.
+        "editable_anchors": copy.deepcopy(editable_anchors or []),
         "operator_skill": operator_skill,
         "mechanisms_seen": sorted(set(mechanisms_seen)),
         "bottleneck": copy.deepcopy(bottleneck or {}),

@@ -141,11 +141,13 @@ class ProposalV2Tests(unittest.TestCase):
             operator_skill="row statistics, cache reuse and centered FP32 variance",
             history=[{"round": 1, "failure_class": "compile", "compile_line": 12,
                       "device_graph_diff": "changed"}], mechanisms_seen=["row_cache"],
-            bottleneck={"full_call_us": 19.2, "iqr": 0.04})
+            bottleneck={"full_call_us": 19.2, "iqr": 0.04},
+            editable_anchors=[{"id": "launch-1", "file": "kernel.py", "old_hash": "a" * 64}])
         self.assertEqual(packet["contract_instruction"],
                          "execution_schedule may change; semantic_contract must remain identical")
         self.assertIn("parent_semantic_contract", packet)
         self.assertIn("parent_execution_schedule", packet)
+        self.assertEqual(packet["editable_anchors"][0]["id"], "launch-1")
         self.assertNotIn("editable_body", packet)
         self.assertEqual(set(request_schema()["required"]), {
             "action", "mechanism", "route", "shape_ids", "hardware_evidence_ids",
