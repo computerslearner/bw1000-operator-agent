@@ -4,6 +4,21 @@
 
 ## 分轮提案与归因实测
 
+### adaptive-03 新形状迁移小批：离线通过，设备入口阻塞
+
+2026-12-18 从 `3331c80` 登记 adaptive-03，固定三点：LayerNorm L02（2048×4096）、MatMul L02（1024³）、ReduceSum L01（512×4096）。新计划没有复用 adaptive-02 的旧 shape manifest：G0 身份来自 cooperative-01 的 task-level 标准 delivery，A 沿上一批同 task 外部候选，F 来自 combined-02 release；L02/L01 的 dims 与轴序由 release shape registry 校验，非目标几何回退真实 G0。adaptive-02 只作为旧响应离线回放来源。
+
+**离线门禁。** adaptive-02 的六个历史状态全部保留：MatMul 首轮是不可重发的历史提案（无 request-state），MatMul/LN 其余模型响应校验 request/response 哈希，ReduceSum 第二轮是旧控制器在同图后的未派发停止。新目标联合菜单共生成36个确定性变换，zero model/compile/device。18项本地回归通过；新增目标注册覆盖 L02/L02/L01 接受、旧 LayerNorm L03 拒绝。注册使用规范化 JSON，计划/设备/容器 hash 为 `c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8`。首次离线失败和修正 stdout 分别保留在 `offline-attempt.log`、`offline.log`，不覆盖原始失败。
+
+**设备阻塞。** 正规准入共7次，全部选择并绑定 PCI `0000:86:00.0`；每次都在首个 LayerNorm L02 G0 参照的 worker 启动阶段停止，报告为 `platform_error/startup/worker produced no report`，没有编译候选、模型请求、正确性评分或性能配对。host 侧 command 证据明确包含 task、shape、raw/base64 registry、dims 和 hash，但容器内 `/adaptive.py` 仍读到旧三点注册并拒绝 L02。`body_acceptance.start` 原先因缺少 `device` 字段抛 KeyError，adaptive-03 已改为保存原 platform report 并使用独立 G0-retry 目录，避免把入口错误归为源码或模型失败。七次准入、五份 platform report、环境命令证据和阻塞原因见服务器 `results/matrix-exploration/raw-g0-01/adaptive-03/blocked.json`。
+
+本轮在确认该容器继承问题前停止，不再重跑或派发模型。无GPU诊断先因镜像无shell和临时 BOOT/环境夹具失败，均保留原始日志；最后一次沿正式 `device_worker.BOOT/ENTRYPOINT`、`container_base`、`bind_runtime`、`run_container` 成功启动诊断。`registry-runner-diagnostic-final2.json` 已证明 registry file、canonical hash、L02接受和旧L03/M03拒绝，原/新BOOT hash与完整mount/command均记录。随后唯一授权的 G0 retry 在进入 container 前发现 `ScopedContainers` 局部变量遮蔽，抛 UnboundLocalError；`blocked-g0-final.json` 保留该控制器失败，未产生 G0 stage。该诊断/G0尝试没有模型请求或候选编译；按限额不再重试。三点首轮/次轮/最终、Token、服务时间和性能仍为未知，不自动开展 adaptive-04。
+
+### adaptive-03 LayerNorm/MatMul 小批结项
+
+LayerNorm L02 的 G0-final3 已成功并完成 G0/G0 控制（86:00.0，控制速度比0.999763/0.999777）。两次模型请求均得到正确 evaluation 和目标 timing，但控制器把 fingerprint hash 作为 graph 传入 `graph_key`，未生成 pair；离线 replay 标记 `replay_blocked`，不计收益或性能失败。两次请求输入6316、输出1008（思考766）、服务63.96秒。随后 MatMul L02 的唯一 G0 尝试在进入容器前因漏建工作目录失败，`blocked-matmul-g0.json`保留；MatMul模型请求和ReduceSum L01均未启动。本轮到此停止，等待后续授权。
+MatMul L02 的修复后 G0-final2 又在进入容器前因 admissions 子目录缺失失败，`blocked-matmul-g0-final2.json`保留；MatMul模型请求和ReduceSum L01均未启动。
+
 ### 第二轮结构化决策开发小试 adaptive-02
 
 2026-12-17 从 `d9fe89c` 增量搭建第二轮，服务器结果单列在 `shape-search/results/matrix-exploration/raw-g0-01/adaptive-02`。仍只测 MatMul L01（512³）、LayerNorm L03（4096×1024）、ReduceSum M03（1024×256），沿用上一批三份标准真实 G0；旧 A、强 F 和 PyTorch 只作同卡外部对照，不注入模型。没有全量、冻结评价、消融、扩展形状或生产替换。

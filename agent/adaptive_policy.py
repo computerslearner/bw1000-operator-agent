@@ -1,14 +1,30 @@
 """Pure schema, bounded context and trial-local deduplication policy."""
 import hashlib
 import json
+import os
 
 TARGETS={'matmul_v1':('L01',(512,512,512)),
          'layernorm_compat_v1':('L03',(4096,1024)),
          'reduce_sum_v1':('M03',(1024,256))}
 
 
+def registered_targets():
+    value=os.environ.get('HLK_ADAPTIVE_TARGETS')
+    if not value:return TARGETS
+    try:
+        extra=json.loads(value)
+        result=dict(TARGETS)
+        for task,item in extra.items():
+            if not isinstance(item,list) or len(item)!=2 or not isinstance(item[0],str):raise ValueError
+            result[task]=(item[0],tuple(item[1]))
+        return result
+    except Exception as error:
+        raise ValueError('invalid HLK_ADAPTIVE_TARGETS') from error
+
+
 def require(task,shape,dims=None):
-    if task not in TARGETS or TARGETS[task][0]!=shape or (dims is not None and tuple(dims)!=TARGETS[task][1]):
+    targets=registered_targets()
+    if task not in targets or targets[task][0]!=shape or (dims is not None and tuple(dims)!=targets[task][1]):
         raise ValueError('outside authorized three-point development scope')
 
 

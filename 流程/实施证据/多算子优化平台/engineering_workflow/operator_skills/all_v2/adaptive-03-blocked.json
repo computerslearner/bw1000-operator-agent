@@ -1,0 +1,149 @@
+{
+  "status": "blocked_before_G0_reference",
+  "task": "adaptive-03",
+  "device": "0000:86:00.0",
+  "target_registry_json": "{\"layernorm_compat_v1\":[\"L02\",[2048,4096]],\"matmul_v1\":[\"L02\",[1024,1024,1024]],\"reduce_sum_v1\":[\"L01\",[512,4096]]}",
+  "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8",
+  "offline": "results/matrix-exploration/raw-g0-01/adaptive-03/offline.json",
+  "offline_attempt_log": "results/matrix-exploration/raw-g0-01/adaptive-03/offline-attempt.log",
+  "offline_log": "results/matrix-exploration/raw-g0-01/adaptive-03/offline.log",
+  "admissions": [
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-1.dispatch.json",
+      "status": "completed",
+      "returncode": 1,
+      "selected_pci_bus_id": "0000:86:00.0",
+      "selected": null
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-1.json",
+      "status": "selected",
+      "returncode": null,
+      "selected_pci_bus_id": null,
+      "selected": "0000:86:00.0"
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-2.dispatch.json",
+      "status": "completed",
+      "returncode": 1,
+      "selected_pci_bus_id": "0000:86:00.0",
+      "selected": null
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-2.json",
+      "status": "selected",
+      "returncode": null,
+      "selected_pci_bus_id": null,
+      "selected": "0000:86:00.0"
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-3.dispatch.json",
+      "status": "completed",
+      "returncode": 1,
+      "selected_pci_bus_id": "0000:86:00.0",
+      "selected": null
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-3.json",
+      "status": "selected",
+      "returncode": null,
+      "selected_pci_bus_id": null,
+      "selected": "0000:86:00.0"
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-4.dispatch.json",
+      "status": "completed",
+      "returncode": 1,
+      "selected_pci_bus_id": "0000:86:00.0",
+      "selected": null
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-4.json",
+      "status": "selected",
+      "returncode": null,
+      "selected_pci_bus_id": null,
+      "selected": "0000:86:00.0"
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-5.dispatch.json",
+      "status": "completed",
+      "returncode": 1,
+      "selected_pci_bus_id": "0000:86:00.0",
+      "selected": null
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-5.json",
+      "status": "selected",
+      "returncode": null,
+      "selected_pci_bus_id": null,
+      "selected": "0000:86:00.0"
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-6.dispatch.json",
+      "status": "completed",
+      "returncode": 1,
+      "selected_pci_bus_id": "0000:86:00.0",
+      "selected": null
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-6.json",
+      "status": "selected",
+      "returncode": null,
+      "selected_pci_bus_id": null,
+      "selected": "0000:86:00.0"
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-7.dispatch.json",
+      "status": "completed",
+      "returncode": 1,
+      "selected_pci_bus_id": "0000:86:00.0",
+      "selected": null
+    },
+    {
+      "file": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-7.json",
+      "status": "selected",
+      "returncode": null,
+      "selected_pci_bus_id": null,
+      "selected": "0000:86:00.0"
+    }
+  ],
+  "platform_error_reports": [
+    {
+      "stage": "results/matrix-exploration/raw-g0-01/adaptive-03/layernorm_compat_v1/G0/g0.stage.json",
+      "report": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_000321_671764_84532f/report.json",
+      "report_sha256": "7a7558a2db52f0fbf30fdd429f2f7387d8dedf41a643e6efd72d54e56820810d",
+      "status": null
+    },
+    {
+      "stage": "results/matrix-exploration/raw-g0-01/adaptive-03/layernorm_compat_v1/G0-retry/g0.stage.json",
+      "report": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_000848_987077_23f58e/report.json",
+      "report_sha256": "8b8d347022425d774e09d70b39ade66df7e565e710148ddb64b75faacc75e31c",
+      "status": null
+    },
+    {
+      "stage": "results/matrix-exploration/raw-g0-01/adaptive-03/layernorm_compat_v1/G0-retry2/g0.stage.json",
+      "report": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_002205_146348_cc0560/report.json",
+      "report_sha256": "5098f1c0ebb5d83550bbafd8d879f242b8f00d3a46595b3ce97fb782a91c3559",
+      "status": null
+    },
+    {
+      "stage": "results/matrix-exploration/raw-g0-01/adaptive-03/layernorm_compat_v1/G0-retry3/g0.stage.json",
+      "report": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_002416_639864_8d3ba0/report.json",
+      "report_sha256": "8d14c85ea1d3a6bd93d8d491b1d584561cc75baf6b4a9f554935513e75fd3dd9",
+      "status": null
+    },
+    {
+      "stage": "results/matrix-exploration/raw-g0-01/adaptive-03/layernorm_compat_v1/G0-retry4/g0.stage.json",
+      "report": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/reports/evaluations/20261218_002638_167150_4da039/report.json",
+      "report_sha256": "cbd3f76b8d65f310bdecd998df81a2beda14e6f2f5b5aa5924fc4bb2af8ed852",
+      "status": null
+    }
+  ],
+  "new_model_requests": 0,
+  "compiled_candidates": 0,
+  "performance_pairs": 0,
+  "reason": "worker bootstrap did not receive adaptive target registry despite host command evidence; body_acceptance saw platform_error without device field",
+  "source_identity": "cooperative-01 task-level delivery manifest; combined-02 release shape registry; no old-shape effective-result reused",
+  "next_fix": "bind canonical registry as /adaptive-registry.json read-only and decode before require",
+  "created_unix": 1797525162.635173
+}

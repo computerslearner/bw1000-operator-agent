@@ -3,8 +3,10 @@ import copy
 import hashlib
 import json
 import unittest
+import os
 
 from agent import adaptive_decisions as d
+from agent import adaptive_policy as p
 from tests.test_adaptive_offline_edits import RAW
 
 
@@ -68,6 +70,51 @@ class StructuredContract(unittest.TestCase):
         value=d.feedback([row],'g0','g0')[0]
         self.assertEqual(value['faster'],'parent');self.assertEqual(value['candidate_time_change_percent'],100)
         self.assertTrue(value['parent_is_G0']);self.assertFalse(value['accepted_as_parent'])
+
+    def test_configured_shape_registry_is_process_local(self):
+        old=os.environ.get('HLK_ADAPTIVE_TARGETS')
+        try:
+            os.environ['HLK_ADAPTIVE_TARGETS']='{"layernorm_compat_v1":["L02",[2048,4096]]}'
+            d.validate('layernorm_compat_v1','L02',[2048,4096],
+                       dict(strategy='row_cache',parameters=dict(tile=4096,threads=64),hypothesis='x'),HW)
+            with self.assertRaises(ValueError):d.validate('layernorm_compat_v1','L03',[4096,1024],
+                       dict(strategy='row_cache',parameters=dict(tile=1024,threads=64),hypothesis='x'),HW)
+        finally:
+            if old is None:os.environ.pop('HLK_ADAPTIVE_TARGETS',None)
+            else:os.environ['HLK_ADAPTIVE_TARGETS']=old
+
+    def test_new_targets_accept_and_legacy_target_reject(self):
+        old=os.environ.get('HLK_ADAPTIVE_TARGETS')
+        try:
+            os.environ['HLK_ADAPTIVE_TARGETS']='{"layernorm_compat_v1":["L02",[2048,4096]],"matmul_v1":["L02",[1024,1024,1024]],"reduce_sum_v1":["L01",[512,4096]]}'
+            cases=[('layernorm_compat_v1','L02',[2048,4096],dict(strategy='row_cache',parameters=dict(tile=4096,threads=64))),
+                   ('matmul_v1','L02',[1024,1024,1024],dict(strategy='mmac_tiled',parameters=dict(bm=16,bn=16,bk=16,threads=64,stages=1))),
+                   ('reduce_sum_v1','L01',[512,4096],dict(strategy='rows_parallel',parameters=dict(rows=2,tile=256,threads=128)))]
+            for task,shape,dims,value in cases:
+                d.validate(task,shape,dims,{**value,'hypothesis':'x'},HW)
+            with self.assertRaises(ValueError):d.require('layernorm_compat_v1','L03',[4096,1024])
+        finally:
+            if old is None:os.environ.pop('HLK_ADAPTIVE_TARGETS',None)
+            else:os.environ['HLK_ADAPTIVE_TARGETS']=old
+
+    def test_layernorm_campaign_request_schema_roundtrip(self):
+        old=os.environ.get('HLK_ADAPTIVE_TARGETS');os.environ['HLK_ADAPTIVE_TARGETS']='{"layernorm_compat_v1":["L02",[2048,4096]]}'
+        try:
+            options=d.options('layernorm_compat_v1','L02',[2048,4096],HW)
+            sent=d.schema('layernorm_compat_v1',options)
+            self.assertEqual(set(sent['required']),{'choice','hypothesis'})
+            choice=next(iter(options));value=d.wire_consume('layernorm_compat_v1',{'choice':choice,'hypothesis':'row cache hypothesis'},options)
+            self.assertEqual(value['strategy'],options[choice]['strategy'])
+            self.assertEqual(value['parameters'],options[choice]['parameters'])
+        finally:
+            if old is None:os.environ.pop('HLK_ADAPTIVE_TARGETS',None)
+            else:os.environ['HLK_ADAPTIVE_TARGETS']=old
+
+    def test_graph_schema_rejects_fingerprint_and_parameter_dict(self):
+        graph=dict(binaries=['b'],calls=[dict(grid=[32,1,1],block=[64,1,1],shared=0)],workspace=[])
+        key=p.graph_key(graph);self.assertEqual(len(key),64)
+        with self.assertRaises(ValueError):p.graph_key(key)
+        with self.assertRaises(ValueError):p.graph_key(dict(tile=4096,threads=64))
 
 
 if __name__=='__main__':unittest.main()

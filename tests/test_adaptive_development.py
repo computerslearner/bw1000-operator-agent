@@ -2,6 +2,9 @@ import ast
 import copy
 import json
 import unittest
+import tempfile
+from pathlib import Path
+from agent import adaptive_scope as scope
 from pathlib import Path
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -80,6 +83,63 @@ class AdaptiveContract(unittest.TestCase):
         self.assertEqual(value,(proof,report,'graphs','package'))
         self.assertEqual(t.state['candidates']['id']['evaluation'],proof)
         self.assertEqual(scope,['L01'])
+
+    def test_scope_evaluate_wrapper_uses_outer_task_without_shadow_error(self):
+        import sys,types
+        worker=types.ModuleType('optimization.device_worker');optimization=types.ModuleType('optimization');optimization.device_worker=worker
+        calls=[]
+        def fake(work,command,arguments,seconds,slot):calls.append((command,arguments));return None
+        worker.run_container=fake;old_opt=sys.modules.get('optimization');old_worker=sys.modules.get('optimization.device_worker')
+        sys.modules['optimization']=optimization;sys.modules['optimization.device_worker']=worker
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                with scope.ScopedContainers('matmul_v1','L01'):
+                    worker.run_container(Path(temp),['docker'],['-m','runner.evaluate','--task','matmul_v1'],1,None)
+            self.assertEqual(calls[-1][1][0],'/adaptive.py')
+            self.assertIn('HLK_ADAPTIVE_TASK=matmul_v1',calls[-1][0])
+        finally:
+            if old_opt is None:sys.modules.pop('optimization',None)
+            else:sys.modules['optimization']=old_opt
+            if old_worker is None:sys.modules.pop('optimization.device_worker',None)
+            else:sys.modules['optimization.device_worker']=old_worker
+
+    def test_scope_compare_wrapper_uses_outer_shape_without_shadow_error(self):
+        import sys,types
+        worker=types.ModuleType('optimization.device_worker');optimization=types.ModuleType('optimization');optimization.device_worker=worker
+        calls=[]
+        def fake(work,command,arguments,seconds,slot):calls.append((command,arguments));return None
+        worker.run_container=fake;old_opt=sys.modules.get('optimization');old_worker=sys.modules.get('optimization.device_worker')
+        sys.modules['optimization']=optimization;sys.modules['optimization.device_worker']=worker
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                with scope.ScopedContainers('matmul_v1','L01'):
+                    worker.run_container(Path(temp),['docker'],['-m','runner.compare','--shape-id','L01'],1,None)
+            self.assertEqual(calls[-1][1][0],'-m');self.assertEqual(calls[-1][1][3],'L01')
+        finally:
+            if old_opt is None:sys.modules.pop('optimization',None)
+            else:sys.modules['optimization']=old_opt
+            if old_worker is None:sys.modules.pop('optimization.device_worker',None)
+            else:sys.modules['optimization.device_worker']=old_worker
+
+    def test_scope_profile_branch_is_rejected_without_shadow_error(self):
+        import sys,types
+        worker=types.ModuleType('optimization.device_worker');optimization=types.ModuleType('optimization');optimization.device_worker=worker
+        worker.run_container=lambda *a:None;old_opt=sys.modules.get('optimization');old_worker=sys.modules.get('optimization.device_worker')
+        sys.modules['optimization']=optimization;sys.modules['optimization.device_worker']=worker
+        try:
+            with self.assertRaises(ValueError):
+                with scope.ScopedContainers('matmul_v1','L01'):
+                    worker.run_container(Path('.'),['docker'],['-m','runner.profile'],1,None)
+        finally:
+            if old_opt is None:sys.modules.pop('optimization',None)
+            else:sys.modules['optimization']=old_opt
+            if old_worker is None:sys.modules.pop('optimization.device_worker',None)
+            else:sys.modules['optimization.device_worker']=old_worker
+
+    def test_matmul_g0_script_creates_fresh_output_directory(self):
+        text=(Path(__file__).parents[1]/'agent/adaptive_g0_matmul_once.py').read_text()
+        self.assertIn("t.out.mkdir(parents=True,exist_ok=True)",text)
+        self.assertIn("G0-final-matmul2",text)
 
 
 if __name__=='__main__':unittest.main()

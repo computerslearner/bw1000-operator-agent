@@ -2,6 +2,10 @@
 
 ## 降低生成端性能指导与多轮收益的验证方案
 
+### adaptive-03 新形状迁移小批
+
+已完成离线门禁和正式 runner 诊断；唯一授权的LayerNorm L02 G0 retry在容器前被ScopedContainers变量遮蔽阻塞，未进入G0 stage。目标为LayerNorm L02、MatMul L02、ReduceSum L01；G0来自cooperative-01 task-level delivery，shape/dims/axes来自combined-02 registry，adaptive-02只回放历史响应。离线36个联合变换、18项回归和新目标注册hash通过。最终无卡诊断沿正式container_base/run_container成功，证明file registry、canonical hash、L02接受和旧L03/M03拒绝；`blocked-g0-final.json`保留G0控制器失败。新模型请求、编译、验对、配对和Token仍为0/未知。按授权不再重试，不启动下一轮。
+
 ### 第二轮结构化决策开发小试 adaptive-02
 
 已完成：[adaptive-02逐点结果与成本](../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#第二轮结构化决策开发小试-adaptive-02)。从d9fe89c增量实现，先离线回放adaptive-01六条响应，再在86:00.0同卡运行三点。模型只返回最多12个联合合法choice ID；MatMul首轮复用历史32×32×16零新请求。实际新请求4次，输入5856、输出2073（思考1532）、141.02秒。LayerNorm整行缓存首轮相对G0/A独立三窗1.774–1.786×，仅保留该点；对F仅1.0007×筛查，未做独立确认。MatMul首轮约0.985×且未达3%门槛、次轮数值失败；ReduceSum首轮同G0图而早停。禁止扩形状、消融、封存和生产替换；adaptive-02原始证据与摘要已写入现有all_v2入口。
@@ -687,3 +691,5 @@ K.7 本次 IR 复核确认，条件内重绑定的不可变循环上界在条件
 K.7 收敛补充：先离线重放真实回复与局部编辑，保留旧候选原协议；最终配置 source_generation_projection_flexible.json 冻结 46403/46427/46451/46477 四个新种子，每个至多三次请求，整组不换种子。先前格式 v1/v2 的实际 2/1 个起点、未派发 2/3 个起点及更早 4 个未发计划分别登记。若最终仍失败，按 K.7 报告可靠性边界，不因个别结果重开批次。逐题提供八项验收字段、正常入口、原始候选导出及 SHA-256。
 
 K.7 本轮完成：最终固定配置四种子首稿与预算内均为 4/4，4 请求、40460 tokens；前期两完整组和格式 v1/v2 探针独列，本阶段实际 32 请求、409081 tokens，另 9 起点未派发且零调用。七题历史首稿 14/28、预算内 25/28，当前版本回执与重建审计通过；SwiGLU 1/1 单列。502 项软件回归通过，八题原始源码经正常 deliver 导出至 results/engineering/p2/generation_release/sources，汇总为同目录 summary.json 与 sources.zip。旧失败导出拒绝、完整源码及 JSON 编辑回放均保留；四种子不是每次正确或全形状保证，正式跨模块交接仍待指导对话。
+
+Adaptive-03 LayerNorm L02 G0成功，2次请求正确evaluation但graph replay_blocked；MatMul L02 G0在建目录前controller_blocked，ReduceSum未启动。LayerNorm成本6316/1008 Token（思考766）、63.96秒；不计性能收益。详见adaptive-03服务器证据和docs结项。

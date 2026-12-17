@@ -1,0 +1,19 @@
+{
+  "status": "g0_final2_controller_blocked",
+  "task": "layernorm_compat_v1",
+  "shape": "L02",
+  "dims": [
+    2048,
+    4096
+  ],
+  "device": "0000:86:00.0",
+  "admission": "results/matrix-exploration/raw-g0-01/adaptive-03/admit-g0-final2.dispatch.json",
+  "model_requests": 0,
+  "stage": "results/matrix-exploration/raw-g0-01/adaptive-03/layernorm_compat_v1/G0-final2/g0.stage.json",
+  "stage_exists": true,
+  "reason_class": "controller_engineering_error_before_container",
+  "error": "adaptive_scope evaluate branch retained save_env task/shape names after scope_task/scope_shape rename; NameError before run_container. blocked-g0-final was preserved.",
+  "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8",
+  "no_retry_authorized": true,
+  "created_unix": 1797527351.1277232
+}

@@ -1,0 +1,181 @@
+{
+  "device_selection": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/admit-g0-final3.json",
+  "fresh_observations": [
+    {
+      "runtime_index": 0,
+      "pci_bus_id": "0000:05:00.0",
+      "samples": [
+        {
+          "unix_time": 1797527575.1929054,
+          "gpu_busy_percent": 100,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 68022726656,
+          "vram_total_bytes": 68702699520
+        },
+        {
+          "unix_time": 1797527575.4437215,
+          "gpu_busy_percent": 100,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 68022726656,
+          "vram_total_bytes": 68702699520
+        }
+      ]
+    },
+    {
+      "runtime_index": 1,
+      "pci_bus_id": "0000:2b:00.0",
+      "samples": [
+        {
+          "unix_time": 1797527575.193017,
+          "gpu_busy_percent": 100,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 68022722560,
+          "vram_total_bytes": 68702699520
+        },
+        {
+          "unix_time": 1797527575.4443452,
+          "gpu_busy_percent": 100,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 68022722560,
+          "vram_total_bytes": 68702699520
+        }
+      ]
+    },
+    {
+      "runtime_index": 2,
+      "pci_bus_id": "0000:14:00.0",
+      "samples": [
+        {
+          "unix_time": 1797527575.1930845,
+          "gpu_busy_percent": 100,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 66183073792,
+          "vram_total_bytes": 68702699520
+        },
+        {
+          "unix_time": 1797527575.4445927,
+          "gpu_busy_percent": 100,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 66183073792,
+          "vram_total_bytes": 68702699520
+        }
+      ]
+    },
+    {
+      "runtime_index": 3,
+      "pci_bus_id": "0000:1c:00.0",
+      "samples": [
+        {
+          "unix_time": 1797527575.1931524,
+          "gpu_busy_percent": 100,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 64966627328,
+          "vram_total_bytes": 68702699520
+        },
+        {
+          "unix_time": 1797527575.444742,
+          "gpu_busy_percent": 100,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 64966627328,
+          "vram_total_bytes": 68702699520
+        }
+      ]
+    },
+    {
+      "runtime_index": 4,
+      "pci_bus_id": "0000:86:00.0",
+      "samples": [
+        {
+          "unix_time": 1797527575.1932194,
+          "gpu_busy_percent": 0,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 10158080,
+          "vram_total_bytes": 68702699520
+        },
+        {
+          "unix_time": 1797527575.44526,
+          "gpu_busy_percent": 0,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 10158080,
+          "vram_total_bytes": 68702699520
+        }
+      ]
+    },
+    {
+      "runtime_index": 5,
+      "pci_bus_id": "0000:b8:00.0",
+      "samples": [
+        {
+          "unix_time": 1797527575.1932855,
+          "gpu_busy_percent": 0,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 10158080,
+          "vram_total_bytes": 68702699520
+        },
+        {
+          "unix_time": 1797527575.4454005,
+          "gpu_busy_percent": 0,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 10158080,
+          "vram_total_bytes": 68702699520
+        }
+      ]
+    },
+    {
+      "runtime_index": 6,
+      "pci_bus_id": "0000:bf:00.0",
+      "samples": [
+        {
+          "unix_time": 1797527575.1933491,
+          "gpu_busy_percent": 0,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 10158080,
+          "vram_total_bytes": 68702699520
+        },
+        {
+          "unix_time": 1797527575.4457834,
+          "gpu_busy_percent": 0,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 10158080,
+          "vram_total_bytes": 68702699520
+        }
+      ]
+    },
+    {
+      "runtime_index": 7,
+      "pci_bus_id": "0000:9e:00.0",
+      "samples": [
+        {
+          "unix_time": 1797527575.1934118,
+          "gpu_busy_percent": 0,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 10158080,
+          "vram_total_bytes": 68702699520
+        },
+        {
+          "unix_time": 1797527575.4462903,
+          "gpu_busy_percent": 0,
+          "mem_busy_percent": 100,
+          "vram_used_bytes": 10158080,
+          "vram_total_bytes": 68702699520
+        }
+      ]
+    }
+  ],
+  "command": [
+    "taskset",
+    "-c",
+    "16",
+    "python",
+    "-u",
+    "results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_g0_reference_once.py",
+    "results/matrix-exploration/raw-g0-01/adaptive-03",
+    "--work-name",
+    "G0-final3"
+  ],
+  "selected_pci_bus_id": "0000:86:00.0",
+  "status": "completed",
+  "started_unix": 1797527575.44658,
+  "returncode": 0,
+  "ended_unix": 1797527599.227425
+}

@@ -1,0 +1,183 @@
+{
+  "config": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/config.json",
+    "sha256": "6b3c5b2a6d4e849d92464ccc9fa1036c2a8d3b0358487f011ce5c5d64b54d451"
+  },
+  "g0_origin": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/plan.json",
+    "sha256": "a9b55de930c4bdfc439b3f86bbc91b63b0cdeb49eb7ba2da3b41623cf2ab7e5f"
+  },
+  "history_origin": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-02/plan.json",
+    "sha256": "88eb7f0872791443c1b669939c5d181cbe9db1832e420badc219d7389150e3e5"
+  },
+  "shape_registry": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/combined-02/release.json",
+    "sha256": "c6a2537b525d96193b08d60a1c85c0b4d0c3f810e96c4b012896dfcd55a05b4f"
+  },
+  "cases": [
+    {
+      "task": "layernorm_compat_v1",
+      "shape": "L02",
+      "dims": [
+        2048,
+        4096
+      ],
+      "g0": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+      "A": "1673d953b0874dbee2db3a191e9e24585fc03cecc5e4d4bd169b55c14e1d67ec",
+      "manifest": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/layernorm_compat_v1/A/delivery.json",
+        "sha256": "fcd50f7f8f2b61138f3b772ce13df409bc697ccbc56311dbe2e292a91b15d271"
+      },
+      "A_result": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/layernorm_compat_v1/A/L03/effective-result.json",
+        "sha256": "2586d79f0be6e5574b8108648a87aee0f1dc20be09908d30bf1c764db64508f6"
+      },
+      "axes": [
+        "M",
+        "N"
+      ],
+      "fallback": "real G0 for every non-L02 geometry",
+      "F": "8760f256ceb51a3df34d6d43dd4d0ec12aebaf9452c861056b636644276930b4",
+      "shape_registry": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/combined-02/release.json",
+        "sha256": "c6a2537b525d96193b08d60a1c85c0b4d0c3f810e96c4b012896dfcd55a05b4f"
+      }
+    },
+    {
+      "task": "matmul_v1",
+      "shape": "L02",
+      "dims": [
+        1024,
+        1024,
+        1024
+      ],
+      "g0": "1deb69c49fb4d41a8456f1ebbd2c1c8130f60e246c96abd49b03f45b14c7075d",
+      "A": "7061121fed6ae884f7e1df4a72a09a18ce52ff7b6b9caad21aca0f4540ef4545",
+      "manifest": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/matmul_v1/A/delivery.json",
+        "sha256": "64fd01c20907d9973110d01ce21606b32f6f55aada6c7822766d3009ab2e4b41"
+      },
+      "A_result": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/matmul_v1/A/L01/effective-result.json",
+        "sha256": "d507a85b44862be40d1d4eb7585265bfb3695434e758c3765441cddaed68aa14"
+      },
+      "axes": [
+        "M",
+        "N",
+        "K"
+      ],
+      "fallback": "real G0 for every non-L02 geometry",
+      "F": "b9cd9f4102301f835861ddd2b060189f5a2ade200b3f89903e5355d9fcf3b48f",
+      "shape_registry": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/combined-02/release.json",
+        "sha256": "c6a2537b525d96193b08d60a1c85c0b4d0c3f810e96c4b012896dfcd55a05b4f"
+      }
+    },
+    {
+      "task": "reduce_sum_v1",
+      "shape": "L01",
+      "dims": [
+        512,
+        4096
+      ],
+      "g0": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+      "A": "7ae626fb4cfd4aa5e893a4f87de7a7d09c426d267802396ad452046bf8c6b9f3",
+      "manifest": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/reduce_sum_v1/A/delivery.json",
+        "sha256": "2796507cf5e676c039ed609b0992ee8036ba8488d452452d418051cb507c82af"
+      },
+      "A_result": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/cooperative-01/reduce_sum_v1/A/M03/effective-result.json",
+        "sha256": "6a525f1857803956e098fc45eedeadc90078cf1abad386d0ada884e629763239"
+      },
+      "axes": [
+        "M",
+        "N"
+      ],
+      "fallback": "real G0 for every non-L01 geometry",
+      "F": "79b6f9537e232a1dc49d8e13897ed10edfcb8e5c74ff1d7834b95f95bcf4a562",
+      "shape_registry": {
+        "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/combined-02/release.json",
+        "sha256": "c6a2537b525d96193b08d60a1c85c0b4d0c3f810e96c4b012896dfcd55a05b4f"
+      }
+    }
+  ],
+  "release": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/combined-02/release.json",
+    "sha256": "c6a2537b525d96193b08d60a1c85c0b4d0c3f810e96c4b012896dfcd55a05b4f"
+  },
+  "model": {
+    "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/configs/source_optimization.json",
+    "sha256": "7db411e8d1b5d1c8a43ee806cf10bca8c5393e7aad0f54978ff03784174670eb"
+  },
+  "code": [
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_structured03.py",
+      "sha256": "150f733790c41363b34902bda0c890d904ae15787ab333a9e713907120922a28"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_decisions.py",
+      "sha256": "03602b394ddacdaa574a37b67fb408531ab1bfaf191aa5c192beac6b5b4587c5"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_development.py",
+      "sha256": "58077ea53e39b7d852116d8bb994aa722613ee9c9ef24547a9701ce01f5cf6c8"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_offline_edits.py",
+      "sha256": "36fdd77c7795fca7bcb367dc9409a3f69d34bd85f44f17db4d9f9b856c5f649c"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_scope.py",
+      "sha256": "0980aa33ac3f0005e488e6d0af98fbc1d763bd8be93a4454ea15bfbc4f10e38e"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive_policy.py",
+      "sha256": "9f962ceafe85a7884029653176bb8d5c7557bd34980e7b1f6070c4b326f9a6d8"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/cooperative_cost.py",
+      "sha256": "e5396f3c566b5420ba925def91d81d633a7f20ef55fa619bc03c2bc9fe32cb9c"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/cooperative_edit.py",
+      "sha256": "583108b79d2fb59df6610b5858f0ccd8a74f71d89d8f0cc85254b049acee689e"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/raw_last.py",
+      "sha256": "e8ab1571891f85ccfad22a893b4579c79192af193ea00358dfb1f30b692baafd"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/raw_smoke.py",
+      "sha256": "43a5c893650c5f9803b682e5b4a98ddb6b8664efc59600167f45195b2fb7a4a6"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/raw_edit.py",
+      "sha256": "a78fedc87058a75dc8598246bf7819d5d8b6efb57f87668e87ae13f6740e86c9"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/raw_search.py",
+      "sha256": "4a0443e79e9300f509817cc4d69b37d4a7d3dfba9e294858b05677543c39d947"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/raw_verify.py",
+      "sha256": "2204bb0bf750af19b00af28c9355d9dae962f0e71d7dbfe0bc9c56eaa2ccaa44"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive03_offline.py",
+      "sha256": "52e25db04acb7f1a43a7a65223d2d025f774f222b498661192732015c6b13590"
+    },
+    {
+      "path": "/srv/shaowenjie-storage/hlk/tmp/2026-12-13-BW1000硬件感知优化验证/reduce-sum-v2/shape-search/results/matrix-exploration/raw-g0-01/adaptive-03/src/adaptive03_results.py",
+      "sha256": "0b59e4007805f64b8ff7d14b9bbd40fbefc6ef4f01c388d0dfb81c99c43d8da7"
+    }
+  ],
+  "kind": "three-point structured development only",
+  "formal_performance_eligible": false,
+  "target_registry_json": "{\"layernorm_compat_v1\":[\"L02\",[2048,4096]],\"matmul_v1\":[\"L02\",[1024,1024,1024]],\"reduce_sum_v1\":[\"L01\",[512,4096]]}",
+  "target_registry_sha256": "c7c8e7e2384302b15959829b14c331d3278e361b508f3f0f21e701497abf21b8",
+  "max_new_requests": 6,
+  "max_proposals": 2,
+  "history_source": "adaptive-02 responses replayed separately; cooperative task-level manifest and release shape registry bind new targets"
+}

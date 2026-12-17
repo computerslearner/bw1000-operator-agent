@@ -15,7 +15,7 @@ else:
 
 PARAMS={
     'matmul_v1':dict(bm=[16,32,64],bn=[16,32,64],bk=[16,32,64],threads=[64,128,256],stages=[1,2]),
-    'layernorm_compat_v1':dict(tile=[128,256,512,1024],threads=[64,128,256,512]),
+    'layernorm_compat_v1':dict(tile=[128,256,512,1024,4096],threads=[64,128,256,512]),
     'reduce_sum_v1':dict(rows=[1,2,4,8],tile=[128,256,512],threads=[64,128,256,512])}
 STRATEGIES={'matmul_v1':['mmac_tiled'], 'layernorm_compat_v1':['row_cache','chunk_reload'],
             'reduce_sum_v1':['rows_parallel']}
