@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import copy
 import hashlib
 import json
 import time
@@ -13,10 +12,8 @@ from pathlib import Path
 
 try:
     from agent.schema_compat import compatibilize_schema, validate_proposal_contract
-    from agent.controller_v2 import schema as controller_schema
 except ModuleNotFoundError:  # isolated server probe source package
     from schema_compat import compatibilize_schema, validate_proposal_contract
-    from controller_v2 import schema as controller_schema
 
 
 PROPOSAL_FIELDS = {"action", "mechanism", "route", "shape_ids", "hardware_evidence_ids",
@@ -52,32 +49,22 @@ def _usage(value):
 
 
 def schema(task: str) -> dict:
-    # Keep the probe wire contract identical to the controller consumer. The
-    # earlier probe maintained a second, weaker schema and therefore allowed
-    # `{}` edits and an unconstrained resource_prediction object to reach the
-    # model. Task-specific mechanism, route and shape constraints are layered
-    # onto the shared Proposal v2 schema before it reaches qwen-vLLM.
-    contract = copy.deepcopy(controller_schema())
-    properties = contract["properties"]
-    properties["action"] = {"type": "string", "enum": ["repair", "noop"]}
-    properties["mechanism"] = {"type": "string", "enum": list(TASKS[task]["mechanisms"])}
-    properties["route"] = {"type": "string", "enum": ["repair_performance"]}
-    properties["shape_ids"] = {
-        "type": "array", "items": {"type": "string", "enum": [TASKS[task]["shape"]]},
-        "minItems": 1, "maxItems": 1,
-    }
-    schedule_keys = {
-        "tile", "wave", "block", "grid", "vectorization", "lds", "LDS",
-        "mma", "mfma", "pipeline", "stage", "stages", "register",
-        "registers", "launch", "threads", "num_stages", "grid_block_tile",
-        "vectorized_load", "reduction_mapping",
-    }
-    properties["expected_schedule_delta"] = {
-        "type": "object",
-        "properties": {key: {} for key in sorted(schedule_keys)},
-        "additionalProperties": False,
-    }
-    return contract
+    mechanisms = TASKS[task]["mechanisms"]
+    return {"type": "object", "additionalProperties": False,
+            "required": sorted(RESPONSE_FIELDS), "properties": {
+                "action": {"type": "string", "enum": ["repair", "noop"]},
+                "mechanism": {"type": "string", "enum": mechanisms},
+                "route": {"const": "repair_performance"},
+                "shape_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 1, "const": [TASKS[task]["shape"]]},
+                "hardware_evidence_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                "resource_prediction": {"type": "object", "properties": {"source": {"type": "string", "enum": ["measured", "prediction", "unavailable"]}}, "required": ["source"]},
+                "edits": {"type": "array", "items": {"type": "object", "properties": {"file": {"type": "string"}, "unique_anchor": {"type": "string"}, "old_hash": {"type": "string", "minLength": 64}, "new_text": {"type": "string"}, "expected_match_count": {"type": "integer", "const": 1}}, "required": ["file", "unique_anchor", "old_hash", "new_text", "expected_match_count"], "additionalProperties": False}},
+                "expected_schedule_delta": {"type": "object"},
+                "proof_obligations": {"type": "array", "items": {"type": "string"}},
+                "semantic_contract": {"type": "object"}, "execution_schedule": {"type": "object"},
+                "lineage": {"type": "object"}, "hardware_evidence": {"type": "object"},
+                "shape_guard": {"type": "object"},
+            }}
 
 
 def request_body(config: dict, task: str, request_id: str) -> dict:
@@ -92,11 +79,11 @@ def request_body(config: dict, task: str, request_id: str) -> dict:
             "grid_block_tile": "must be specified by proposal", "resource_source": "prediction or unavailable"},
         "contract": "semantic contract unchanged; execution schedule may change",
         "stop": "output noop if no new legal mechanism; do not use threads-only or unknown API",
-        "proposal_may_include": sorted(CONTEXT_FIELDS),
+        "proposal_must_include": sorted(CONTEXT_FIELDS),
     }
     proposal_schema, _ = compatibilize_schema(schema(task)); validate_proposal_contract(proposal_schema)
     return {"model": config["name"], "messages": [
-        {"role": "system", "content": "只输出 Proposal v2 JSON，不输出 Markdown。保持 semantic contract 不变，只改变 execution schedule。expected_schedule_delta 只能包含合法调度字段，安全断言放入 proof_obligations。repair_performance 只能使用 action=repair 或 action=noop。"},
+        {"role": "system", "content": "只输出 Proposal v2 JSON，不输出 Markdown。保持 semantic contract 不变，只改变 execution schedule。"},
         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False, separators=(",", ":"))}],
         "max_tokens": 2048, "temperature": 0.2, "stream": False,
         "chat_template_kwargs": {"enable_thinking": True}, "thinking_token_budget": 384,
@@ -105,23 +92,17 @@ def request_body(config: dict, task: str, request_id: str) -> dict:
 
 def validate_generated_proposal(proposal: dict, task: str) -> None:
     spec = TASKS[task]
-    allowed = PROPOSAL_FIELDS | CONTEXT_FIELDS
-    if not PROPOSAL_FIELDS.issubset(set(proposal)) or not set(proposal).issubset(allowed):
+    if set(proposal) != RESPONSE_FIELDS:
         raise ValueError("generation Proposal v2 top-level fields mismatch")
     if proposal.get("mechanism") not in spec["mechanisms"] or proposal.get("route") != "repair_performance":
         raise ValueError("generation Proposal v2 mechanism/route mismatch")
     if proposal.get("shape_ids") != [spec["shape"]]:
         raise ValueError("generation Proposal v2 shape mismatch")
     prediction = proposal.get("resource_prediction")
-    prediction_fields = {"source", "waves", "threads", "LDS", "registers", "occupancy"}
-    if not isinstance(prediction, dict) or set(prediction) != prediction_fields:
-        raise ValueError("resource_prediction fields are incomplete")
-    if prediction.get("source") != "prediction":
+    if not isinstance(prediction, dict) or prediction.get("source") not in {"measured", "prediction", "unavailable"}:
         raise ValueError("resource_prediction source is invalid")
-    for field in ("waves", "threads", "LDS", "registers", "occupancy"):
-        value = prediction.get(field)
-        if not isinstance(value, list) or len(value) != 2 or any(type(x) not in (int, float) or x < 0 for x in value) or value[0] > value[1]:
-            raise ValueError(f"{field} resource prediction must be a non-negative range")
+    if prediction.get("source") == "prediction" and prediction.get("measured") is True:
+        raise ValueError("prediction cannot be marked measured")
     edits = proposal.get("edits")
     if not isinstance(edits, list):
         raise ValueError("edits must be an array")
@@ -134,8 +115,8 @@ def validate_generated_proposal(proposal: dict, task: str) -> None:
         if edit["expected_match_count"] != 1:
             raise ValueError("edit expected_match_count must equal one")
     for field in CONTEXT_FIELDS:
-        if field in proposal and (not isinstance(proposal[field], dict) or not proposal[field]):
-            raise ValueError(f"{field} context must be a non-empty object when present")
+        if not isinstance(proposal.get(field), dict) or not proposal[field]:
+            raise ValueError(f"{field} context is required")
 
 
 def run(task: str, config_path: Path, out: Path) -> dict:

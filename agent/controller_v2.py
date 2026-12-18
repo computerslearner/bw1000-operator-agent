@@ -12,7 +12,6 @@ import ast
 import copy
 import hashlib
 import json
-import re
 from collections import Counter
 from typing import Any
 
@@ -40,8 +39,7 @@ FORBIDDEN = {
 SCHEDULE_KEYS = {
     "tile", "wave", "block", "grid", "vectorization", "lds", "LDS",
     "mma", "mfma", "pipeline", "stage", "stages", "register",
-    "registers", "launch", "threads", "num_stages", "grid_block_tile",
-    "vectorized_load", "reduction_mapping",
+    "registers", "launch", "threads", "num_stages",
 }
 
 LINEAGE_FIELDS = {
@@ -176,12 +174,6 @@ def _require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def _contains_forbidden(text: str, token: str) -> bool:
-    """Match forbidden identifiers/APIs without rejecting words like execution."""
-    pattern = r"(?<![A-Za-z0-9_])" + re.escape(token) + r"(?![A-Za-z0-9_])"
-    return re.search(pattern, text) is not None
-
-
 def _check_range(value: Any, name: str) -> None:
     _require(isinstance(value, list) and len(value) == 2,
              f"{name} prediction must be a two-value range")
@@ -227,8 +219,7 @@ def validate_proposal(proposal: dict[str, Any], *, task: str,
         _require(len(edit["old_hash"]) == 64 and all(c in "0123456789abcdef" for c in edit["old_hash"]),
                  "old_hash must be a SHA-256")
         for bad in FORBIDDEN:
-            _require(not _contains_forbidden(edit["new_text"], bad),
-                     f"forbidden API or import: {bad}")
+            _require(bad not in edit["new_text"], f"forbidden API or import: {bad}")
     for value in proposal["expected_schedule_delta"].keys():
         _require(value in SCHEDULE_KEYS, f"semantic field in schedule delta: {value}")
     _require(isinstance(proposal["proof_obligations"], list),

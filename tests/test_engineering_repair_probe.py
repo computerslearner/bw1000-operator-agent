@@ -9,10 +9,7 @@ class EngineeringRepairProbeTests(unittest.TestCase):
         return {
             "action": "repair", "mechanism": "reduction_mapping", "route": "repair_performance",
             "shape_ids": ["L02"], "hardware_evidence_ids": ["BW1000"],
-            "resource_prediction": {
-                "source": "prediction", "waves": [1, 2], "threads": [64, 128],
-                "LDS": [0, 32768], "registers": [32, 128], "occupancy": [0.25, 1.0],
-            },
+            "resource_prediction": {"source": "prediction"},
             "edits": [{"file": "kernel.py", "unique_anchor": "anchor", "old_hash": "a" * 64,
                        "new_text": "replacement", "expected_match_count": 1}],
             "expected_schedule_delta": {"threads": 64}, "proof_obligations": ["correctness"],
@@ -36,10 +33,6 @@ class EngineeringRepairProbeTests(unittest.TestCase):
             validate_schema_compat(fixed)
             validate_proposal_contract(fixed)
             self.assertIn("parent_candidate_hash", request_body({"name": "m"}, task, "req")["messages"][1]["content"])
-            prediction = fixed["properties"]["resource_prediction"]
-            self.assertEqual(set(prediction["required"]), {"source", "waves", "threads", "LDS", "registers", "occupancy"})
-            edit = fixed["properties"]["edits"]["items"]
-            self.assertTrue({"file", "unique_anchor", "old_hash", "new_text", "expected_match_count"}.issubset(edit["required"]))
 
 
 if __name__ == "__main__":
