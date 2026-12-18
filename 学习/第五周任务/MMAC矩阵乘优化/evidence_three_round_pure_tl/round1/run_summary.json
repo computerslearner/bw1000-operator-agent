@@ -1,0 +1,4214 @@
+{
+  "schema_version": "week5-mmac-agent-v2",
+  "session_mode": "legacy",
+  "target_shape": null,
+  "ablation_arm": null,
+  "shape_suite": "layered10",
+  "active_shapes": [
+    {
+      "shape_id": "S1_sq",
+      "m": 256,
+      "k": 256,
+      "n": 256
+    },
+    {
+      "shape_id": "S2_narrow",
+      "m": 64,
+      "k": 1024,
+      "n": 512
+    },
+    {
+      "shape_id": "M1_sq",
+      "m": 1024,
+      "k": 1024,
+      "n": 1024
+    },
+    {
+      "shape_id": "M2_wide",
+      "m": 128,
+      "k": 2048,
+      "n": 4096
+    },
+    {
+      "shape_id": "M3_tall",
+      "m": 4096,
+      "k": 1024,
+      "n": 256
+    },
+    {
+      "shape_id": "M4_oddK",
+      "m": 512,
+      "k": 1040,
+      "n": 512
+    },
+    {
+      "shape_id": "L1_sq",
+      "m": 2048,
+      "k": 2048,
+      "n": 2048
+    },
+    {
+      "shape_id": "L2_wide",
+      "m": 128,
+      "k": 3584,
+      "n": 18944
+    },
+    {
+      "shape_id": "L3_tall",
+      "m": 8192,
+      "k": 1024,
+      "n": 512
+    },
+    {
+      "shape_id": "L4_large_rect",
+      "m": 2048,
+      "k": 4096,
+      "n": 2048
+    }
+  ],
+  "finished_at": "2026-12-19T01:53:22+0800",
+  "pci_bus_id": "0000:b8:00.0",
+  "skill_dir": "/srv/hlk-learning/week5-three-rounds/mmac/round1/skill",
+  "skill_bundle_sha256": "22b14f874085a69f6b3a6c29f26b1089847c93c18bf8cab745f33c21087042e5",
+  "skill_files": {
+    "SKILL.md": "223c436d642c24046915b5711a42889516429c473f594b84f946f69dd82d899b",
+    "references/matmul.md": "855b31a1f861d30e89f1c1a68dd9e003e6aeb4aec898acad11be5864570595cf"
+  },
+  "max_valid_candidates": 2,
+  "sweeps": [
+    {
+      "shape_id": "L1_sq",
+      "m": 2048,
+      "k": 2048,
+      "n": 2048,
+      "results": [
+        {
+          "label": "128x128x32_th256_swz_p8",
+          "cfg": {
+            "label": "128x128x32_th256_swz_p8",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 186.404,
+          "cand_median_us": 181.511,
+          "speedup_vs_parent": 1.027
+        },
+        {
+          "label": "p128_128x128x32_th256_swz",
+          "cfg": {
+            "label": "p128_128x128x32_th256_swz",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 186.484,
+          "cand_median_us": 185.775,
+          "speedup_vs_parent": 1.0038
+        },
+        {
+          "label": "64x128x32_th128_swz_p8",
+          "cfg": {
+            "label": "64x128x32_th128_swz_p8",
+            "tile_m": 64,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              32,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 1.28,
+            "a_rereads": 16,
+            "b_rereads": 32,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 187.087,
+          "cand_median_us": 214.701,
+          "speedup_vs_parent": 0.8714
+        },
+        {
+          "label": "128x128x32_th512_swz_p8",
+          "cfg": {
+            "label": "128x128x32_th512_swz_p8",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 186.693,
+          "cand_median_us": 220.471,
+          "speedup_vs_parent": 0.8468
+        },
+        {
+          "label": "128x128x32_th512_swz_p4",
+          "cfg": {
+            "label": "128x128x32_th512_swz_p4",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 186.404,
+          "cand_median_us": 220.437,
+          "speedup_vs_parent": 0.8456
+        },
+        {
+          "label": "128x256x32_th512_swz_p8",
+          "cfg": {
+            "label": "128x256x32_th512_swz_p8",
+            "tile_m": 128,
+            "tile_n": 256,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 256,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.8,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 186.919,
+          "cand_median_us": 251.646,
+          "speedup_vs_parent": 0.7428
+        },
+        {
+          "label": "128x256x32_th512_swz_p4",
+          "cfg": {
+            "label": "128x256x32_th512_swz_p4",
+            "tile_m": 128,
+            "tile_n": 256,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 256,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.8,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 186.568,
+          "cand_median_us": 251.38,
+          "speedup_vs_parent": 0.7422
+        },
+        {
+          "label": "128x128x32_th512_fullcol",
+          "cfg": {
+            "label": "128x128x32_th512_fullcol",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 4,
+            "warp_policy": "FullCol"
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              2048,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 186.291,
+          "cand_median_us": 279.882,
+          "speedup_vs_parent": 0.6656
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S1_L1_sq"
+    },
+    {
+      "shape_id": "L4_large_rect",
+      "m": 2048,
+      "k": 4096,
+      "n": 2048,
+      "results": [
+        {
+          "label": "128x128x32_th256_swz_p8",
+          "cfg": {
+            "label": "128x128x32_th256_swz_p8",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              4096,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.001953,
+          "mmac_call_count": 5,
+          "parent_median_us": 323.528,
+          "cand_median_us": 319.117,
+          "speedup_vs_parent": 1.0138
+        },
+        {
+          "label": "p128_128x128x32_th256_swz",
+          "cfg": {
+            "label": "p128_128x128x32_th256_swz",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 256,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              4096,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.001953,
+          "mmac_call_count": 5,
+          "parent_median_us": 324.569,
+          "cand_median_us": 323.841,
+          "speedup_vs_parent": 1.0022
+        },
+        {
+          "label": "64x128x32_th128_swz_p8",
+          "cfg": {
+            "label": "64x128x32_th128_swz_p8",
+            "tile_m": 64,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 128,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              4096,
+              2048
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              32,
+              1
+            ],
+            "grid_blocks": 512,
+            "estimated_waves": 1.28,
+            "a_rereads": 16,
+            "b_rereads": 32,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.001953,
+          "mmac_call_count": 5,
+          "parent_median_us": 324.55,
+          "cand_median_us": 377.169,
+          "speedup_vs_parent": 0.8605
+        },
+        {
+          "label": "128x128x32_th512_swz_p4",
+          "cfg": {
+            "label": "128x128x32_th512_swz_p4",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              4096,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.001953,
+          "mmac_call_count": 5,
+          "parent_median_us": 323.746,
+          "cand_median_us": 395.113,
+          "speedup_vs_parent": 0.8194
+        },
+        {
+          "label": "128x128x32_th512_swz_p8",
+          "cfg": {
+            "label": "128x128x32_th512_swz_p8",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              4096,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.001953,
+          "mmac_call_count": 5,
+          "parent_median_us": 324.014,
+          "cand_median_us": 400.902,
+          "speedup_vs_parent": 0.8082
+        },
+        {
+          "label": "128x256x32_th512_swz_p4",
+          "cfg": {
+            "label": "128x256x32_th512_swz_p4",
+            "tile_m": 128,
+            "tile_n": 256,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              4096,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 256,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.8,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.001953,
+          "mmac_call_count": 5,
+          "parent_median_us": 324.364,
+          "cand_median_us": 449.141,
+          "speedup_vs_parent": 0.7222
+        },
+        {
+          "label": "128x256x32_th512_swz_p8",
+          "cfg": {
+            "label": "128x256x32_th512_swz_p8",
+            "tile_m": 128,
+            "tile_n": 256,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              4096,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 256,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.8,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.001953,
+          "mmac_call_count": 5,
+          "parent_median_us": 324.242,
+          "cand_median_us": 449.825,
+          "speedup_vs_parent": 0.7208
+        },
+        {
+          "label": "128x128x32_th512_fullrow",
+          "cfg": {
+            "label": "128x128x32_th512_fullrow",
+            "tile_m": 128,
+            "tile_n": 128,
+            "tile_k": 32,
+            "threads": 512,
+            "num_stages": 1,
+            "swizzle": true,
+            "panel_size": 4,
+            "warp_policy": "FullRow"
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              2048,
+              4096,
+              2048
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 512,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 5,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.001953,
+          "mmac_call_count": 5,
+          "parent_median_us": 324.676,
+          "cand_median_us": 576.957,
+          "speedup_vs_parent": 0.5627
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S2_L4_large_rect"
+    },
+    {
+      "shape_id": "M1_sq",
+      "m": 1024,
+      "k": 1024,
+      "n": 1024,
+      "results": [
+        {
+          "label": "64x64x32_th128_swz_p4",
+          "cfg": {
+            "label": "64x64x32_th128_swz_p4",
+            "num_stages": 1,
+            "panel_size": 4,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.263,
+          "cand_median_us": 46.977,
+          "speedup_vs_parent": 1.0061
+        },
+        {
+          "label": "p64_64x64x32_th128",
+          "cfg": {
+            "label": "p64_64x64x32_th128",
+            "num_stages": 1,
+            "swizzle": false,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.255,
+          "cand_median_us": 47.239,
+          "speedup_vs_parent": 1.0003
+        },
+        {
+          "label": "64x64x32_th128_swz_p8",
+          "cfg": {
+            "label": "64x64x32_th128_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.188,
+          "cand_median_us": 47.331,
+          "speedup_vs_parent": 0.997
+        },
+        {
+          "label": "128x64x32_th128_swz_p8",
+          "cfg": {
+            "label": "128x64x32_th128_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 128,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              16,
+              8,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 16,
+            "b_rereads": 8,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.214,
+          "cand_median_us": 51.05,
+          "speedup_vs_parent": 0.9249
+        },
+        {
+          "label": "64x128x32_th128_swz_p8",
+          "cfg": {
+            "label": "64x128x32_th128_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 128,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              8,
+              16,
+              1
+            ],
+            "grid_blocks": 128,
+            "estimated_waves": 0.32,
+            "a_rereads": 8,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.349,
+          "cand_median_us": 54.635,
+          "speedup_vs_parent": 0.8666
+        },
+        {
+          "label": "64x64x32_th128_pipe2_swz",
+          "cfg": {
+            "label": "64x64x32_th128_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.8,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 6,
+          "parent_median_us": 47.373,
+          "cand_median_us": 55.229,
+          "speedup_vs_parent": 0.8578
+        },
+        {
+          "label": "128x128x32_th256_swz_p8",
+          "cfg": {
+            "label": "128x128x32_th256_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 128,
+            "tile_n": 128,
+            "threads": 256
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.2,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.559,
+          "cand_median_us": 55.908,
+          "speedup_vs_parent": 0.8507
+        },
+        {
+          "label": "64x64x32_th256_swz_p8",
+          "cfg": {
+            "label": "64x64x32_th256_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 256
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              1024,
+              1024,
+              1024
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              16,
+              16,
+              1
+            ],
+            "grid_blocks": 256,
+            "estimated_waves": 0.4,
+            "a_rereads": 16,
+            "b_rereads": 16,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.000977,
+          "mmac_call_count": 5,
+          "parent_median_us": 47.374,
+          "cand_median_us": 59.831,
+          "speedup_vs_parent": 0.7918
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S3_M1_sq"
+    },
+    {
+      "shape_id": "M4_oddK",
+      "m": 512,
+      "k": 1040,
+      "n": 512,
+      "results": [
+        {
+          "label": "tail_64x64x32_th128_swz_p8",
+          "cfg": {
+            "label": "tail_64x64x32_th128_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              512,
+              1040,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.1,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 36.908,
+          "cand_median_us": 32.579,
+          "speedup_vs_parent": 1.1329
+        },
+        {
+          "label": "tail_64x64x32_th128_pipe2_p4",
+          "cfg": {
+            "label": "tail_64x64x32_th128_pipe2_p4",
+            "num_stages": 2,
+            "panel_size": 4,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              512,
+              1040,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.2,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 35.52,
+          "cand_median_us": 32.319,
+          "speedup_vs_parent": 1.099
+        },
+        {
+          "label": "tail_64x64x32_th128_pipe2_swz",
+          "cfg": {
+            "label": "tail_64x64x32_th128_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              512,
+              1040,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.2,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 34.614,
+          "cand_median_us": 32.38,
+          "speedup_vs_parent": 1.069
+        },
+        {
+          "label": "tail_64x64x16_th128_pipe2_swz",
+          "cfg": {
+            "label": "tail_64x64x16_th128_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 16,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              512,
+              1040,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.1,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 34.797,
+          "cand_median_us": 55.915,
+          "speedup_vs_parent": 0.6223
+        },
+        {
+          "label": "tail_128x128x32_th256_swz_p8",
+          "cfg": {
+            "label": "tail_128x128x32_th256_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 128,
+            "tile_n": 128,
+            "threads": 256
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              512,
+              1040,
+              512
+            ],
+            "config": {
+              "tile_m": 128,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 1
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              4,
+              4,
+              1
+            ],
+            "grid_blocks": 16,
+            "estimated_waves": 0.05,
+            "a_rereads": 4,
+            "b_rereads": 4,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=16 < 80 CUs (64 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 34.915,
+          "cand_median_us": 72.35,
+          "speedup_vs_parent": 0.4826
+        },
+        {
+          "label": "tail64_64x64x32_th128",
+          "cfg": {
+            "label": "tail64_64x64x32_th128",
+            "num_stages": 1,
+            "swizzle": false,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              512,
+              1040,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              8,
+              8,
+              1
+            ],
+            "grid_blocks": 64,
+            "estimated_waves": 0.1,
+            "a_rereads": 8,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=64 < 80 CUs (16 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 34.702,
+          "cand_median_us": 78.895,
+          "speedup_vs_parent": 0.4399
+        },
+        {
+          "label": "tail_64x128x32_th128_pipe2_swz",
+          "cfg": {
+            "label": "tail_64x128x32_th128_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 128,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              512,
+              1040,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 24576,
+            "max_blocks_by_lds": 2,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 2,
+            "grid": [
+              4,
+              8,
+              1
+            ],
+            "grid_blocks": 32,
+            "estimated_waves": 0.2,
+            "a_rereads": 4,
+            "b_rereads": 8,
+            "warnings": [
+              "lds_halves_residency: num_stages=2 raises LDS to 24576 B, capping residency at 2 blocks/CU (consider tile_k=16 to keep LDS<=16 KiB)",
+              "underfills_80_cu: grid_blocks=32 < 80 CUs (48 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 34.89,
+          "cand_median_us": 87.087,
+          "speedup_vs_parent": 0.4006
+        },
+        {
+          "label": "tail_64x128x32_th128_swz_p8",
+          "cfg": {
+            "label": "tail_64x128x32_th128_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 128,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              512,
+              1040,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 128,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 12288,
+            "max_blocks_by_lds": 5,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 5,
+            "grid": [
+              4,
+              8,
+              1
+            ],
+            "grid_blocks": 32,
+            "estimated_waves": 0.08,
+            "a_rereads": 4,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=32 < 80 CUs (48 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 34.722,
+          "cand_median_us": 86.963,
+          "speedup_vs_parent": 0.3993
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S4_M4_oddK"
+    },
+    {
+      "shape_id": "S2_narrow",
+      "m": 64,
+      "k": 1024,
+      "n": 512,
+      "results": [
+        {
+          "label": "p64_64x64x32_th128",
+          "cfg": {
+            "label": "p64_64x64x32_th128",
+            "num_stages": 1,
+            "swizzle": false,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              64,
+              1024,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              8,
+              1,
+              1
+            ],
+            "grid_blocks": 8,
+            "estimated_waves": 0.01,
+            "a_rereads": 8,
+            "b_rereads": 1,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=8 < 80 CUs (72 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 5,
+          "parent_median_us": 34.97,
+          "cand_median_us": 32.169,
+          "speedup_vs_parent": 1.0871
+        },
+        {
+          "label": "64x64x32_th128_swz_p8",
+          "cfg": {
+            "label": "64x64x32_th128_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              64,
+              1024,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              8,
+              1,
+              1
+            ],
+            "grid_blocks": 8,
+            "estimated_waves": 0.01,
+            "a_rereads": 8,
+            "b_rereads": 1,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=8 < 80 CUs (72 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 5,
+          "parent_median_us": 32.318,
+          "cand_median_us": 29.984,
+          "speedup_vs_parent": 1.0778
+        },
+        {
+          "label": "64x64x32_th128_pipe2_p4",
+          "cfg": {
+            "label": "64x64x32_th128_pipe2_p4",
+            "num_stages": 2,
+            "panel_size": 4,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              64,
+              1024,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              1,
+              1
+            ],
+            "grid_blocks": 8,
+            "estimated_waves": 0.03,
+            "a_rereads": 8,
+            "b_rereads": 1,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=8 < 80 CUs (72 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 33.385,
+          "cand_median_us": 40.157,
+          "speedup_vs_parent": 0.8314
+        },
+        {
+          "label": "64x64x32_th128_pipe2_swz_p8",
+          "cfg": {
+            "label": "64x64x32_th128_pipe2_swz_p8",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              64,
+              1024,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              1,
+              1
+            ],
+            "grid_blocks": 8,
+            "estimated_waves": 0.03,
+            "a_rereads": 8,
+            "b_rereads": 1,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=8 < 80 CUs (72 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 32.268,
+          "cand_median_us": 40.252,
+          "speedup_vs_parent": 0.8017
+        },
+        {
+          "label": "64x64x32_th128_pipe2_fullrow",
+          "cfg": {
+            "label": "64x64x32_th128_pipe2_fullrow",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128,
+            "warp_policy": "FullRow"
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              64,
+              1024,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              1,
+              1
+            ],
+            "grid_blocks": 8,
+            "estimated_waves": 0.03,
+            "a_rereads": 8,
+            "b_rereads": 1,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=8 < 80 CUs (72 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 32.108,
+          "cand_median_us": 40.224,
+          "speedup_vs_parent": 0.7982
+        },
+        {
+          "label": "64x64x32_th256_pipe2_swz",
+          "cfg": {
+            "label": "64x64x32_th256_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 256
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              64,
+              1024,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              1,
+              1
+            ],
+            "grid_blocks": 8,
+            "estimated_waves": 0.03,
+            "a_rereads": 8,
+            "b_rereads": 1,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=8 < 80 CUs (72 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 32.135,
+          "cand_median_us": 41.149,
+          "speedup_vs_parent": 0.7809
+        },
+        {
+          "label": "64x64x16_th128_pipe2_swz",
+          "cfg": {
+            "label": "64x64x16_th128_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 16,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              64,
+              1024,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              8,
+              1,
+              1
+            ],
+            "grid_blocks": 8,
+            "estimated_waves": 0.01,
+            "a_rereads": 8,
+            "b_rereads": 1,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=8 < 80 CUs (72 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 32.342,
+          "cand_median_us": 59.244,
+          "speedup_vs_parent": 0.5459
+        },
+        {
+          "label": "64x64x32_th64_pipe2_swz",
+          "cfg": {
+            "label": "64x64x32_th64_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              64,
+              1024,
+              512
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 64,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 40,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              8,
+              1,
+              1
+            ],
+            "grid_blocks": 8,
+            "estimated_waves": 0.03,
+            "a_rereads": 8,
+            "b_rereads": 1,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=8 < 80 CUs (72 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000488,
+          "mmac_call_count": 6,
+          "parent_median_us": 32.364,
+          "cand_median_us": 83.352,
+          "speedup_vs_parent": 0.3883
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S5_S2_narrow"
+    },
+    {
+      "shape_id": "S1_sq",
+      "m": 256,
+      "k": 256,
+      "n": 256,
+      "results": [
+        {
+          "label": "64x64x32_th128_swz_p8",
+          "cfg": {
+            "label": "64x64x32_th128_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              256,
+              256,
+              256
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              4,
+              4,
+              1
+            ],
+            "grid_blocks": 16,
+            "estimated_waves": 0.03,
+            "a_rereads": 4,
+            "b_rereads": 4,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=16 < 80 CUs (64 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000244,
+          "mmac_call_count": 5,
+          "parent_median_us": 22.741,
+          "cand_median_us": 14.671,
+          "speedup_vs_parent": 1.5501
+        },
+        {
+          "label": "64x64x32_th64_pipe2_swz",
+          "cfg": {
+            "label": "64x64x32_th64_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 64
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              256,
+              256,
+              256
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 64,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 40,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              4,
+              4,
+              1
+            ],
+            "grid_blocks": 16,
+            "estimated_waves": 0.05,
+            "a_rereads": 4,
+            "b_rereads": 4,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=16 < 80 CUs (64 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000244,
+          "mmac_call_count": 6,
+          "parent_median_us": 24.428,
+          "cand_median_us": 16.212,
+          "speedup_vs_parent": 1.5069
+        },
+        {
+          "label": "64x64x16_th128_pipe2_swz",
+          "cfg": {
+            "label": "64x64x16_th128_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 16,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              256,
+              256,
+              256
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 16,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              4,
+              4,
+              1
+            ],
+            "grid_blocks": 16,
+            "estimated_waves": 0.03,
+            "a_rereads": 4,
+            "b_rereads": 4,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=16 < 80 CUs (64 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000244,
+          "mmac_call_count": 6,
+          "parent_median_us": 24.7,
+          "cand_median_us": 16.837,
+          "speedup_vs_parent": 1.4671
+        },
+        {
+          "label": "64x64x32_th256_pipe2_swz",
+          "cfg": {
+            "label": "64x64x32_th256_pipe2_swz",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 256
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              256,
+              256,
+              256
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 256,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 10,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              4,
+              4,
+              1
+            ],
+            "grid_blocks": 16,
+            "estimated_waves": 0.05,
+            "a_rereads": 4,
+            "b_rereads": 4,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=16 < 80 CUs (64 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000244,
+          "mmac_call_count": 6,
+          "parent_median_us": 24.413,
+          "cand_median_us": 17.397,
+          "speedup_vs_parent": 1.4033
+        },
+        {
+          "label": "32x64x32_th128_swz_p8",
+          "cfg": {
+            "label": "32x64x32_th128_swz_p8",
+            "num_stages": 1,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 32,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              256,
+              256,
+              256
+            ],
+            "config": {
+              "tile_m": 32,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 6144,
+            "max_blocks_by_lds": 10,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 10,
+            "grid": [
+              4,
+              8,
+              1
+            ],
+            "grid_blocks": 32,
+            "estimated_waves": 0.04,
+            "a_rereads": 4,
+            "b_rereads": 8,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=32 < 80 CUs (48 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000244,
+          "mmac_call_count": 5,
+          "parent_median_us": 24.655,
+          "cand_median_us": 19.032,
+          "speedup_vs_parent": 1.2955
+        },
+        {
+          "label": "64x64x32_th128_pipe2_swz_p8",
+          "cfg": {
+            "label": "64x64x32_th128_pipe2_swz_p8",
+            "num_stages": 2,
+            "panel_size": 8,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              256,
+              256,
+              256
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              4,
+              4,
+              1
+            ],
+            "grid_blocks": 16,
+            "estimated_waves": 0.05,
+            "a_rereads": 4,
+            "b_rereads": 4,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=16 < 80 CUs (64 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000244,
+          "mmac_call_count": 6,
+          "parent_median_us": 22.738,
+          "cand_median_us": 20.69,
+          "speedup_vs_parent": 1.099
+        },
+        {
+          "label": "64x64x32_th128_pipe2_p4",
+          "cfg": {
+            "label": "64x64x32_th128_pipe2_p4",
+            "num_stages": 2,
+            "panel_size": 4,
+            "swizzle": true,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              256,
+              256,
+              256
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 2
+            },
+            "lds_bytes": 16384,
+            "max_blocks_by_lds": 4,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 4,
+            "grid": [
+              4,
+              4,
+              1
+            ],
+            "grid_blocks": 16,
+            "estimated_waves": 0.05,
+            "a_rereads": 4,
+            "b_rereads": 4,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=16 < 80 CUs (64 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000244,
+          "mmac_call_count": 6,
+          "parent_median_us": 24.598,
+          "cand_median_us": 22.457,
+          "speedup_vs_parent": 1.0953
+        },
+        {
+          "label": "p64_64x64x32_th128",
+          "cfg": {
+            "label": "p64_64x64x32_th128",
+            "num_stages": 1,
+            "swizzle": false,
+            "tile_k": 32,
+            "tile_m": 64,
+            "tile_n": 64,
+            "threads": 128
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "dims": [
+              256,
+              256,
+              256
+            ],
+            "config": {
+              "tile_m": 64,
+              "tile_n": 64,
+              "tile_k": 32,
+              "threads": 128,
+              "num_stages": 1
+            },
+            "lds_bytes": 8192,
+            "max_blocks_by_lds": 8,
+            "max_blocks_by_threads": 20,
+            "max_blocks_per_cu": 8,
+            "grid": [
+              4,
+              4,
+              1
+            ],
+            "grid_blocks": 16,
+            "estimated_waves": 0.03,
+            "a_rereads": 4,
+            "b_rereads": 4,
+            "warnings": [
+              "underfills_80_cu: grid_blocks=16 < 80 CUs (64 CUs idle)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 0.000244,
+          "mmac_call_count": 5,
+          "parent_median_us": 24.097,
+          "cand_median_us": 22.634,
+          "speedup_vs_parent": 1.0646
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S6_S1_sq"
+    }
+  ],
+  "candidates": {
+    "C1": {
+      "candidate_id": "C1",
+      "valid": true,
+      "path": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/candidates/C1/candidate.py",
+      "mechanism_family": "mmac_shape_dispatch",
+      "selected_skill_strategy": null,
+      "parent_evidence_ids": [
+        "monday_parent_baselines",
+        "parent_source_mmac",
+        "pmc_mmac128_2048",
+        "monday_hardware_snapshot"
+      ],
+      "reversal_explanation": "Parent's single 80-CU threshold on 128x128 tiles mis-bands the suite: it gives 128x128 tiles to L2_wide (148 blocks, M=128) and L3_tall where smaller tiles fill CUs better, and its 64x64 path for small shapes (S1 16 blocks, S2 8 blocks) runs unswizzled serial K loops. Micro-sweeps reversed two parent-era assumptions: (1) VGPR-reduction via th512/128x256 tiles regresses 0.74-0.85x on L1/L4 despite VGPR=136>128 diagnosis — the actual win came from CTA rasterization (T.use_swizzle panel_size=8: 1.027x L1, 1.014x L4, both above A/A gate); (2) T.Pipelined num_stages=2 regresses on every probed shape (0.80-0.86x M1/S2, 0.57x+ elsewhere), so no software pipelining is used. M1_sq sweep shows parent's plain 64x64x32 is at its optimum (all variants <=1.006x), so M1 keeps the exact parent mechanism to guarantee zero regression there.",
+      "bottleneck_hypothesis": "Three measured bottlenecks, three single-factor fixes: (a) small/underfilled bands S1_sq/S2_narrow are L2-traffic/latency bound with grid<<80 and unswizzled LDS+CTA order — sweeping panel_size=8 CTA rasterization + swizzled LDS layout measured 1.55x/1.08x; (b) large band L1_sq/L4 has L1_stall=14.52% and LDS bank conflict=8.57% with poor cross-block L2 locality (L2 hit 90.74%) — panel_size=8 rasterization improves A/B block co-residency (1.027x/1.014x measured); (c) M4_oddK (K=1040) runs the parent's fully-guarded scalar-copy K loop for ALL 33 K-iterations — fast branchless T.copy main loop for the first 32 blocks + single zero-padded tail block measured 1.13x while keeping v_mmac.",
+      "expected_metric_change": "Full-call wall: S1_sq ~1.4-1.55x faster, M4_oddK ~1.10-1.13x faster, S2_narrow ~1.05-1.08x, L1_sq ~1.02-1.03x, L4_large_rect ~1.01-1.015x; M1_sq/M2_wide/M3_tall/L2_wide/L3_tall within +/-1% (M1 keeps byte-identical parent mechanism; wide/tall bands keep parent tile choice with only raster/LDS-swizzle added, which never regressed in sweeps). PMC expectation: LDS bank conflict < 8.57%, L2 hit >= 90.74%, VGPR unchanged <=136, scratch=0, v_mmac preserved on every shape including K=270/530/1040.",
+      "falsification": "If 3-window paired benchmark shows any shape regression beyond the A/A gate G, the band boundary or panel_size is wrong for that shape: revert that band to the exact parent config (M1-style plain path) since it is sweep-verified at parent optimum. If profile shows LDS bank conflict not reduced or L2 hit dropped on L1_sq, the panel=8 rasterization hypothesis is falsified and large_cfg falls back to panel=4 (parent-equivalent). If K-tail shapes fail atol=5e-3 or compiled_hip_audit shows mmac_call_count=0, the fast-tail path is rejected outright.",
+      "composed_dispatch": {
+        "backend": "tilelang",
+        "small_cfg": {
+          "tile_m": 64,
+          "tile_n": 64,
+          "tile_k": 32,
+          "threads": 128,
+          "num_stages": 1,
+          "swizzle": true,
+          "panel_size": 8,
+          "vec_epilogue": true,
+          "warp_policy": "Square"
+        },
+        "mid_cfg": {
+          "tile_m": 64,
+          "tile_n": 64,
+          "tile_k": 32,
+          "threads": 128,
+          "num_stages": 1,
+          "swizzle": true,
+          "panel_size": 4,
+          "vec_epilogue": true,
+          "warp_policy": "Square"
+        },
+        "large_cfg": {
+          "tile_m": 128,
+          "tile_n": 128,
+          "tile_k": 32,
+          "threads": 256,
+          "num_stages": 1,
+          "swizzle": true,
+          "panel_size": 8,
+          "vec_epilogue": true,
+          "warp_policy": "Square"
+        },
+        "cu_threshold_blocks_128": 80
+      },
+      "correctness": {
+        "passed": true,
+        "checks_passed": 14,
+        "max_abs_err": 0.001953125
+      },
+      "fingerprint": {
+        "device_code_sha256": "d98a8c61c8cb67bee2c7d35f0e52cc44fa82dcade08136d6103af3bffa8daae4",
+        "launch_sha256": "8956e26886817c4d4b08c3847284b537bb6f41f1b9f3afc150bb48834d3b9422",
+        "source_sha256": "c779e62f6a2e0a4230878d2beef835691f49d1965e1307e3db7916c18c276186",
+        "combined_device_key": "2af09b413085db4b2c63cfacc46ad2cbb13f189cd6da6a7877549b3ffa173b4f"
+      },
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 4,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 4,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 4,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        },
+        "L1_sq": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "L2_wide": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "L3_tall": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "L4_large_rect": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M1_sq": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M2_wide": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M3_tall": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "M4_oddK": {
+          "allreduce_count": 0,
+          "syncthreads_count": 4,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        },
+        "S1_sq": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "S2_narrow": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        }
+      },
+      "isa_summary": {
+        "isa_arch": "gfx936",
+        "registers": {
+          "vgpr": 65,
+          "sgpr": 24,
+          "agpr": 0,
+          "scratch_bytes": 0,
+          "static_lds_bytes": 0
+        },
+        "occupancy": {
+          "block_threads": 128,
+          "block_waves": 2,
+          "waves_per_simd_vgpr": 3,
+          "max_blocks_per_cu_vgpr": 6,
+          "max_blocks_per_cu_lds": 16,
+          "blocks_per_cu": 6
+        },
+        "global_load": {
+          "vec4_128b": 32,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0,
+          "vec4_128b_ratio": 1.0
+        },
+        "global_store": {
+          "vec4_128b": 0,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 32,
+          "wide_ratio": 0.0
+        },
+        "lds_read": {
+          "wide_64_128b": 16,
+          "word_32b": 0,
+          "narrow_16b": 256,
+          "wide_ratio": 0.0588
+        },
+        "lds_write": {
+          "wide_64_128b": 32,
+          "word_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0
+        },
+        "v_mmac_count": 128,
+        "mmac_interleave": {
+          "max_mmac_burst": 8,
+          "lgkm_waits_near_mmac": 15,
+          "mmac_per_waitcnt": 0.84
+        },
+        "wave_shfl_count": 0,
+        "sync": {
+          "s_barrier": 16,
+          "s_waitcnt": 153
+        },
+        "isa_flags": [
+          "NARROW_16B_LDS_READS: 256/272 LDS reads are 16-bit u16 instead of b64/b128",
+          "SERIALIZED_WAITCNT_STAIRCASE: 15 lgkmcnt waits directly stall v_mmac (max_burst=8); reorder/ping-pong LDS reads",
+          "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+        ],
+        "status": "ok"
+      },
+      "paired_benchmark": {
+        "candidate_id": "C1",
+        "aa_calibration": {
+          "aa_d": 0.003752080106567357,
+          "max_rel_iqr": 0.09709698345767108,
+          "gate_g": 0.03,
+          "attempts": 1,
+          "shapes": {
+            "S1_sq": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 21.647550000000003,
+              "ref_p90_us": 23.935,
+              "ref_rel_iqr": 0.024342246582176704,
+              "cand_median_us": 21.581,
+              "cand_p90_us": 23.715,
+              "cand_rel_iqr": 0.09709698345767108,
+              "speedup": 1.0030837310597287
+            },
+            "S2_narrow": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 30.556849999999997,
+              "ref_p90_us": 30.69935,
+              "ref_rel_iqr": 0.0025689820776684047,
+              "cand_median_us": 30.51185,
+              "cand_p90_us": 30.674799999999998,
+              "cand_rel_iqr": 0.005866573151087268,
+              "speedup": 1.0014748368256923
+            },
+            "M1_sq": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 45.7295,
+              "ref_p90_us": 45.939550000000004,
+              "ref_rel_iqr": 0.0018259547994183359,
+              "cand_median_us": 45.695049999999995,
+              "cand_p90_us": 45.90405,
+              "cand_rel_iqr": 0.004333073275989421,
+              "speedup": 1.0007539109816053
+            },
+            "M2_wide": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 73.1664,
+              "ref_p90_us": 73.2219,
+              "ref_rel_iqr": 0.0012915764613264625,
+              "cand_median_us": 72.8929,
+              "cand_p90_us": 73.1349,
+              "cand_rel_iqr": 0.003999017736981037,
+              "speedup": 1.0037520801065674
+            },
+            "M3_tall": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 47.086,
+              "ref_p90_us": 47.48145,
+              "ref_rel_iqr": 0.0025379093573461788,
+              "cand_median_us": 47.1705,
+              "cand_p90_us": 47.3925,
+              "cand_rel_iqr": 0.004165739180207976,
+              "speedup": 0.9982086261540581
+            },
+            "M4_oddK": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 32.8313,
+              "ref_p90_us": 33.26275,
+              "ref_rel_iqr": 0.005467343662907178,
+              "cand_median_us": 32.8928,
+              "cand_p90_us": 32.990300000000005,
+              "cand_rel_iqr": 0.000334419690631253,
+              "speedup": 0.9981302899114699
+            },
+            "L1_sq": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 190.0319,
+              "ref_p90_us": 190.9419,
+              "ref_rel_iqr": 0.0054517162644796635,
+              "cand_median_us": 189.4029,
+              "cand_p90_us": 190.25889999999998,
+              "cand_rel_iqr": 0.005860522726948815,
+              "speedup": 1.0033209628786044
+            },
+            "L2_wide": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 182.6021,
+              "ref_p90_us": 183.2371,
+              "ref_rel_iqr": 0.001719585919329476,
+              "cand_median_us": 182.44310000000002,
+              "cand_p90_us": 183.11110000000002,
+              "cand_rel_iqr": 0.0012058554146470808,
+              "speedup": 1.0008715045951313
+            },
+            "L3_tall": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 116.2565,
+              "ref_p90_us": 116.7995,
+              "ref_rel_iqr": 0.005797525299660721,
+              "cand_median_us": 116.04549999999999,
+              "cand_p90_us": 116.69649999999999,
+              "cand_rel_iqr": 0.001249509890516925,
+              "speedup": 1.0018182523234422
+            },
+            "L4_large_rect": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 324.5751,
+              "ref_p90_us": 325.102,
+              "ref_rel_iqr": 0.002427789439177592,
+              "cand_median_us": 323.8981,
+              "cand_p90_us": 325.276,
+              "cand_rel_iqr": 0.0013800636681721898,
+              "speedup": 1.0020901635421757
+            }
+          },
+          "history": [
+            {
+              "attempt": 1,
+              "aa_d": 0.003752,
+              "max_rel_iqr": 0.097097,
+              "passed": true
+            }
+          ]
+        },
+        "per_shape": {
+          "S1_sq": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.5824,
+              1.6727
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              1.3445,
+              1.3923
+            ],
+            "pytorch_over_cand_range": [
+              0.5199,
+              0.5279
+            ],
+            "parent_median_us_screen": 22.331,
+            "cand_median_us_screen": 13.35,
+            "cand_p90_us_screen": 14.573
+          },
+          "S2_narrow": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.0522,
+              1.0549
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              0.8901,
+              0.8995
+            ],
+            "pytorch_over_cand_range": [
+              0.2668,
+              0.2713
+            ],
+            "parent_median_us_screen": 30.474,
+            "cand_median_us_screen": 28.889,
+            "cand_p90_us_screen": 29.102
+          },
+          "M1_sq": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              1.0095,
+              1.0132
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              1.885,
+              1.8875
+            ],
+            "pytorch_over_cand_range": [
+              0.3728,
+              0.3787
+            ],
+            "parent_median_us_screen": 45.746,
+            "cand_median_us_screen": 45.149,
+            "cand_p90_us_screen": 45.74
+          },
+          "M2_wide": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.0905,
+              1.091
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              2.1471,
+              2.1537
+            ],
+            "pytorch_over_cand_range": [
+              0.3297,
+              0.3311
+            ],
+            "parent_median_us_screen": 72.91,
+            "cand_median_us_screen": 66.826,
+            "cand_p90_us_screen": 67.393
+          },
+          "M3_tall": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.9969,
+              1.0007
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              2.1821,
+              2.1874
+            ],
+            "pytorch_over_cand_range": [
+              1.1474,
+              1.1493
+            ],
+            "parent_median_us_screen": 47.165,
+            "cand_median_us_screen": 47.245,
+            "cand_p90_us_screen": 48.03
+          },
+          "M4_oddK": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.0526,
+              1.0554
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              1.4911,
+              1.5079
+            ],
+            "pytorch_over_cand_range": [
+              0.3611,
+              0.3662
+            ],
+            "parent_median_us_screen": 32.836,
+            "cand_median_us_screen": 31.111,
+            "cand_p90_us_screen": 31.318
+          },
+          "L1_sq": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.0561,
+              1.0614
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              2.4616,
+              2.4726
+            ],
+            "pytorch_over_cand_range": [
+              0.3389,
+              0.3397
+            ],
+            "parent_median_us_screen": 190.249,
+            "cand_median_us_screen": 179.248,
+            "cand_p90_us_screen": 180.795
+          },
+          "L2_wide": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.9878,
+              0.9908
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              4.7128,
+              4.7266
+            ],
+            "pytorch_over_cand_range": [
+              0.6061,
+              0.6082
+            ],
+            "parent_median_us_screen": 182.115,
+            "cand_median_us_screen": 184.371,
+            "cand_p90_us_screen": 184.578
+          },
+          "L3_tall": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.9768,
+              0.9828
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              2.4178,
+              2.4236
+            ],
+            "pytorch_over_cand_range": [
+              0.3368,
+              0.3398
+            ],
+            "parent_median_us_screen": 116.011,
+            "cand_median_us_screen": 118.763,
+            "cand_p90_us_screen": 118.936
+          },
+          "L4_large_rect": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              1.0173,
+              1.0198
+            ],
+            "pytorch_thesis_ref_over_cand_range": [
+              2.6137,
+              2.6189
+            ],
+            "pytorch_over_cand_range": [
+              1.2185,
+              1.2243
+            ],
+            "parent_median_us_screen": 324.009,
+            "cand_median_us_screen": 318.501,
+            "cand_p90_us_screen": 319.694
+          }
+        },
+        "promotion_eligible": true,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/01_screen_vs_parent.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 22.3315,
+                "ref_p90_us": 23.831,
+                "ref_rel_iqr": 0.08579584891297058,
+                "cand_median_us": 13.350200000000001,
+                "cand_p90_us": 14.573150000000002,
+                "cand_rel_iqr": 0.0840024868541296,
+                "speedup": 1.6727464757082289,
+                "window_class": "gain"
+              },
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.474349999999998,
+                "ref_p90_us": 30.74385,
+                "ref_rel_iqr": 0.0034291133362976275,
+                "cand_median_us": 28.889400000000002,
+                "cand_p90_us": 29.101850000000002,
+                "cand_rel_iqr": 0.0032884033590174547,
+                "speedup": 1.0548626831986818,
+                "window_class": "gain"
+              },
+              "M1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.745999999999995,
+                "ref_p90_us": 45.8365,
+                "ref_rel_iqr": 0.0022526559699207823,
+                "cand_median_us": 45.14855,
+                "cand_p90_us": 45.740050000000004,
+                "cand_rel_iqr": 0.004396597454403202,
+                "speedup": 1.0132329831190592,
+                "window_class": "tie"
+              },
+              "M2_wide": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 72.91045,
+                "ref_p90_us": 73.09695,
+                "ref_rel_iqr": 0.0010423745841644566,
+                "cand_median_us": 66.82605,
+                "cand_p90_us": 67.39305,
+                "cand_rel_iqr": 0.004129377690286866,
+                "speedup": 1.0910483262141037,
+                "window_class": "gain"
+              },
+              "M3_tall": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 47.165,
+                "ref_p90_us": 47.423500000000004,
+                "ref_rel_iqr": 0.0003498356832397037,
+                "cand_median_us": 47.2445,
+                "cand_p90_us": 48.03,
+                "cand_rel_iqr": 0.007408269745684712,
+                "speedup": 0.9983172644434801,
+                "window_class": "tie"
+              },
+              "M4_oddK": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 32.8358,
+                "ref_p90_us": 33.10075,
+                "ref_rel_iqr": 0.002238410515352231,
+                "cand_median_us": 31.111349999999998,
+                "cand_p90_us": 31.3183,
+                "cand_rel_iqr": 0.009162251075572158,
+                "speedup": 1.055428324389652,
+                "window_class": "gain"
+              },
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 190.2489,
+                "ref_p90_us": 190.952,
+                "ref_rel_iqr": 0.009272064122315609,
+                "cand_median_us": 179.2482,
+                "cand_p90_us": 180.7951,
+                "cand_rel_iqr": 0.002767112863615977,
+                "speedup": 1.0613713275781849,
+                "window_class": "gain"
+              },
+              "L2_wide": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 182.1151,
+                "ref_p90_us": 182.3632,
+                "ref_rel_iqr": 0.0009883859163792943,
+                "cand_median_us": 184.371,
+                "cand_p90_us": 184.578,
+                "cand_rel_iqr": 0.0034219047464080408,
+                "speedup": 0.9877643447179871,
+                "window_class": "tie"
+              },
+              "L3_tall": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 116.0115,
+                "ref_p90_us": 116.23949999999999,
+                "ref_rel_iqr": 0.0011636777388447776,
+                "cand_median_us": 118.7625,
+                "cand_p90_us": 118.9364,
+                "cand_rel_iqr": 0.001860856751920881,
+                "speedup": 0.9768361225134196,
+                "window_class": "tie"
+              },
+              "L4_large_rect": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 324.009,
+                "ref_p90_us": 324.3361,
+                "ref_rel_iqr": 0.0018672320830593018,
+                "cand_median_us": 318.5011,
+                "cand_p90_us": 319.6942,
+                "cand_rel_iqr": 0.002342221110068498,
+                "speedup": 1.0172931898822328,
+                "window_class": "tie"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 21.58955,
+                "ref_p90_us": 23.81895,
+                "ref_rel_iqr": 0.005604563318827961,
+                "cand_median_us": 13.590700000000002,
+                "cand_p90_us": 15.200700000000001,
+                "cand_rel_iqr": 0.0062873876989411725,
+                "speedup": 1.5885532018218338,
+                "window_class": "gain"
+              },
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.41685,
+                "ref_p90_us": 30.775850000000002,
+                "ref_rel_iqr": 0.005704075208313717,
+                "cand_median_us": 28.907400000000003,
+                "cand_p90_us": 29.131349999999998,
+                "cand_rel_iqr": 0.002751890519382619,
+                "speedup": 1.052216733431578,
+                "window_class": "gain"
+              },
+              "M1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.8485,
+                "ref_p90_us": 45.941500000000005,
+                "ref_rel_iqr": 0.00234467866996743,
+                "cand_median_us": 45.4185,
+                "cand_p90_us": 45.980000000000004,
+                "cand_rel_iqr": 0.00262007772163325,
+                "speedup": 1.0094675077336328,
+                "window_class": "tie"
+              },
+              "M2_wide": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 72.98245,
+                "ref_p90_us": 73.10495,
+                "ref_rel_iqr": 0.0008221154537837832,
+                "cand_median_us": 66.8991,
+                "cand_p90_us": 67.36905,
+                "cand_rel_iqr": 0.0031099073081700657,
+                "speedup": 1.090933211358598,
+                "window_class": "gain"
+              },
+              "M3_tall": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 47.2045,
+                "ref_p90_us": 47.699,
+                "ref_rel_iqr": 0.005253736402249734,
+                "cand_median_us": 47.171,
+                "cand_p90_us": 47.81145,
+                "cand_rel_iqr": 0.006146785101015552,
+                "speedup": 1.000710182103411,
+                "window_class": "tie"
+              },
+              "M4_oddK": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 32.9333,
+                "ref_p90_us": 33.052800000000005,
+                "ref_rel_iqr": 0.0034615419651235772,
+                "cand_median_us": 31.28785,
+                "cand_p90_us": 31.37835,
+                "cand_rel_iqr": 0.003098646918851762,
+                "speedup": 1.0525907021415664,
+                "window_class": "gain"
+              },
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 189.79000000000002,
+                "ref_p90_us": 191.6839,
+                "ref_rel_iqr": 0.0035665735813268217,
+                "cand_median_us": 179.7001,
+                "cand_p90_us": 180.4271,
+                "cand_rel_iqr": 0.0015242061634912702,
+                "speedup": 1.0561485497225658,
+                "window_class": "gain"
+              },
+              "L2_wide": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 182.3651,
+                "ref_p90_us": 182.9251,
+                "ref_rel_iqr": 0.002577247510625656,
+                "cand_median_us": 184.2451,
+                "cand_p90_us": 185.078,
+                "cand_rel_iqr": 0.0039566859579982586,
+                "speedup": 0.989796200821623,
+                "window_class": "tie"
+              },
+              "L3_tall": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 116.1685,
+                "ref_p90_us": 116.7365,
+                "ref_rel_iqr": 0.0010665541863758776,
+                "cand_median_us": 118.4265,
+                "cand_p90_us": 118.99849999999999,
+                "cand_rel_iqr": 0.0022638514183903435,
+                "speedup": 0.9809333215116548,
+                "window_class": "tie"
+              },
+              "L4_large_rect": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 324.4111,
+                "ref_p90_us": 324.6811,
+                "ref_rel_iqr": 0.0007610713690130801,
+                "cand_median_us": 318.7712,
+                "cand_p90_us": 319.05219999999997,
+                "cand_rel_iqr": 0.0014116708159331477,
+                "speedup": 1.0176926271884033,
+                "window_class": "tie"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 21.54905,
+                "ref_p90_us": 23.8915,
+                "ref_rel_iqr": 0.0029467656346798426,
+                "cand_median_us": 13.618199999999998,
+                "cand_p90_us": 14.794649999999999,
+                "cand_rel_iqr": 0.08055396454744383,
+                "speedup": 1.5823713853519559,
+                "window_class": "gain"
+              },
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.55585,
+                "ref_p90_us": 30.89885,
+                "ref_rel_iqr": 0.004876316646403255,
+                "cand_median_us": 29.030849999999997,
+                "cand_p90_us": 29.24635,
+                "cand_rel_iqr": 0.0016361904663487097,
+                "speedup": 1.0525303254985645,
+                "window_class": "gain"
+              },
+              "M1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 45.7835,
+                "ref_p90_us": 46.039,
+                "ref_rel_iqr": 0.0015518691231557137,
+                "cand_median_us": 45.32755,
+                "cand_p90_us": 45.89105,
+                "cand_rel_iqr": 0.004390265964077149,
+                "speedup": 1.0100590038508588,
+                "window_class": "tie"
+              },
+              "M2_wide": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 72.98945,
+                "ref_p90_us": 73.11145,
+                "ref_rel_iqr": 0.0018899991711131344,
+                "cand_median_us": 66.93455,
+                "cand_p90_us": 67.46805,
+                "cand_rel_iqr": 0.0026144943082458483,
+                "speedup": 1.0904600090685603,
+                "window_class": "gain"
+              },
+              "M3_tall": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 47.123000000000005,
+                "ref_p90_us": 47.39645,
+                "ref_rel_iqr": 0.0025465271735669935,
+                "cand_median_us": 47.2685,
+                "cand_p90_us": 47.846,
+                "cand_rel_iqr": 0.0055745369537853005,
+                "speedup": 0.9969218401260882,
+                "window_class": "tie"
+              },
+              "M4_oddK": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 32.857299999999995,
+                "ref_p90_us": 33.101299999999995,
+                "ref_rel_iqr": 0.001126081570914197,
+                "cand_median_us": 31.13285,
+                "cand_p90_us": 31.291800000000002,
+                "cand_rel_iqr": 0.0026017534533458874,
+                "speedup": 1.055390046205214,
+                "window_class": "gain"
+              },
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 189.9869,
+                "ref_p90_us": 191.9669,
+                "ref_rel_iqr": 0.007158914640956764,
+                "cand_median_us": 179.7612,
+                "cand_p90_us": 180.3541,
+                "cand_rel_iqr": 0.0014124293785310032,
+                "speedup": 1.0568849117607135,
+                "window_class": "gain"
+              },
+              "L2_wide": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 182.41910000000001,
+                "ref_p90_us": 183.0291,
+                "ref_rel_iqr": 0.0026592610094008165,
+                "cand_median_us": 184.1191,
+                "cand_p90_us": 184.31210000000002,
+                "cand_rel_iqr": 0.0013686792950866103,
+                "speedup": 0.9907668460252087,
+                "window_class": "tie"
+              },
+              "L3_tall": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 116.35650000000001,
+                "ref_p90_us": 117.0595,
+                "ref_rel_iqr": 0.0007906734905227722,
+                "cand_median_us": 118.39849999999998,
+                "cand_p90_us": 118.7915,
+                "cand_rel_iqr": 0.0012001841239542667,
+                "speedup": 0.9827531598795595,
+                "window_class": "tie"
+              },
+              "L4_large_rect": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 325.0291,
+                "ref_p90_us": 325.606,
+                "ref_rel_iqr": 0.0015321705041180843,
+                "cand_median_us": 318.72220000000004,
+                "cand_p90_us": 319.6291,
+                "cand_rel_iqr": 0.0009318459774688598,
+                "speedup": 1.0197880787720466,
+                "window_class": "tie"
+              }
+            }
+          }
+        ],
+        "windows_torch_thesis": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch_thesis",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/01_screen_vs_pytorch_thesis.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 18.8141,
+                "ref_p90_us": 19.4221,
+                "ref_rel_iqr": 0.039172748098500694,
+                "cand_median_us": 13.993199999999998,
+                "cand_p90_us": 15.14665,
+                "cand_rel_iqr": 0.03037189492038983,
+                "speedup": 1.3445173369922536
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 26.38795,
+                "ref_p90_us": 26.691449999999996,
+                "ref_rel_iqr": 0.017165031766393286,
+                "cand_median_us": 29.33585,
+                "cand_p90_us": 29.729899999999997,
+                "cand_rel_iqr": 0.02149247422522277,
+                "speedup": 0.8995120305019285
+              },
+              "M1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 86.6206,
+                "ref_p90_us": 86.73965,
+                "ref_rel_iqr": 0.001454619339972138,
+                "cand_median_us": 45.953500000000005,
+                "cand_p90_us": 46.04105,
+                "cand_rel_iqr": 0.006169279815465712,
+                "speedup": 1.8849619724286504
+              },
+              "M2_wide": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 141.45850000000002,
+                "ref_p90_us": 141.64595,
+                "ref_rel_iqr": 0.0022936055450890865,
+                "cand_median_us": 65.6816,
+                "cand_p90_us": 66.06055,
+                "cand_rel_iqr": 0.012027721614577084,
+                "speedup": 2.1537005797666318
+              },
+              "M3_tall": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 104.40925,
+                "ref_p90_us": 104.51624999999999,
+                "ref_rel_iqr": 0.0008619925916524561,
+                "cand_median_us": 47.7325,
+                "cand_p90_us": 48.51545,
+                "cand_rel_iqr": 0.005227046561567165,
+                "speedup": 2.187382810454093
+              },
+              "M4_oddK": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 47.384,
+                "ref_p90_us": 47.634949999999996,
+                "ref_rel_iqr": 0.005063945635657763,
+                "cand_median_us": 31.776850000000003,
+                "cand_p90_us": 37.852199999999996,
+                "cand_rel_iqr": 0.005554357968143388,
+                "speedup": 1.4911484303824953
+              },
+              "L1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 446.0275,
+                "ref_p90_us": 446.2784,
+                "ref_rel_iqr": 0.0009192258324879633,
+                "cand_median_us": 180.3881,
+                "cand_p90_us": 181.5411,
+                "cand_rel_iqr": 0.006680041532673075,
+                "speedup": 2.4725993566094435
+              },
+              "L2_wide": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 881.1232,
+                "ref_p90_us": 881.3722,
+                "ref_rel_iqr": 0.00032015954182118236,
+                "cand_median_us": 186.965,
+                "cand_p90_us": 187.4509,
+                "cand_rel_iqr": 0.018125852432273454,
+                "speedup": 4.712770839461931
+              },
+              "L3_tall": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 290.7568,
+                "ref_p90_us": 291.0288,
+                "ref_rel_iqr": 0.0015270494103663847,
+                "cand_median_us": 120.0904,
+                "cand_p90_us": 120.5404,
+                "cand_rel_iqr": 0.007627587217629478,
+                "speedup": 2.421149400784742
+              },
+              "L4_large_rect": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 841.092,
+                "ref_p90_us": 841.775,
+                "ref_rel_iqr": 0.000939374051827924,
+                "cand_median_us": 321.8031,
+                "cand_p90_us": 323.2261,
+                "cand_rel_iqr": 0.008732047640311562,
+                "speedup": 2.613685200670845
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch_thesis",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/02_confirm-1_vs_pytorch_thesis.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 19.090049999999998,
+                "ref_p90_us": 19.477600000000002,
+                "ref_rel_iqr": 0.0268464461853164,
+                "cand_median_us": 13.7107,
+                "cand_p90_us": 14.924700000000001,
+                "cand_rel_iqr": 0.058202717585535524,
+                "speedup": 1.3923468531876564
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 26.330399999999997,
+                "ref_p90_us": 26.793950000000002,
+                "ref_rel_iqr": 0.01690061677756524,
+                "cand_median_us": 29.324900000000003,
+                "cand_p90_us": 29.84185,
+                "cand_rel_iqr": 0.020871341419749327,
+                "speedup": 0.897885414784023
+              },
+              "M1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 86.56165,
+                "ref_p90_us": 86.83715,
+                "ref_rel_iqr": 0.0040375847733955155,
+                "cand_median_us": 45.85955,
+                "cand_p90_us": 46.26705,
+                "cand_rel_iqr": 0.012155592455660724,
+                "speedup": 1.887538146362099
+              },
+              "M2_wide": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 141.4835,
+                "ref_p90_us": 161.98755,
+                "ref_rel_iqr": 0.0010743302222519717,
+                "cand_median_us": 65.89555,
+                "cand_p90_us": 66.19005,
+                "cand_rel_iqr": 0.012982667266605897,
+                "speedup": 2.1470873222850404
+              },
+              "M3_tall": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 104.44375,
+                "ref_p90_us": 104.57525000000001,
+                "ref_rel_iqr": 0.0014457542935790437,
+                "cand_median_us": 47.7885,
+                "cand_p90_us": 48.044,
+                "cand_rel_iqr": 0.004342048819276521,
+                "speedup": 2.185541500570221
+              },
+              "M4_oddK": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 47.410000000000004,
+                "ref_p90_us": 47.913,
+                "ref_rel_iqr": 0.005547352879139382,
+                "cand_median_us": 31.62235,
+                "cand_p90_us": 31.851799999999997,
+                "cand_rel_iqr": 0.013076194526972191,
+                "speedup": 1.4992560641445054
+              },
+              "L1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 446.1064,
+                "ref_p90_us": 447.94840000000005,
+                "ref_rel_iqr": 0.0013626793966640522,
+                "cand_median_us": 181.2262,
+                "cand_p90_us": 181.3321,
+                "cand_rel_iqr": 0.0019693620458851755,
+                "speedup": 2.461599923189914
+              },
+              "L2_wide": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 881.4761000000001,
+                "ref_p90_us": 881.7831,
+                "ref_rel_iqr": 0.0006737562141502898,
+                "cand_median_us": 186.493,
+                "cand_p90_us": 187.541,
+                "cand_rel_iqr": 0.01511531263908036,
+                "speedup": 4.7265908103789425
+              },
+              "L3_tall": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 290.3248,
+                "ref_p90_us": 290.4578,
+                "ref_rel_iqr": 0.00025488694041987556,
+                "cand_median_us": 120.08040000000001,
+                "cand_p90_us": 120.5844,
+                "cand_rel_iqr": 0.010618718791742822,
+                "speedup": 2.4177534385295183
+              },
+              "L4_large_rect": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 840.4290000000001,
+                "ref_p90_us": 841.1931000000001,
+                "ref_rel_iqr": 0.000911320289994738,
+                "cand_median_us": 320.9101,
+                "cand_p90_us": 322.0271,
+                "cand_rel_iqr": 0.009612972605100144,
+                "speedup": 2.6188923315283628
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch_thesis",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/03_confirm-2_vs_pytorch_thesis.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 19.0066,
+                "ref_p90_us": 19.5216,
+                "ref_rel_iqr": 0.006866036008544474,
+                "cand_median_us": 13.912200000000002,
+                "cand_p90_us": 15.0637,
+                "cand_rel_iqr": 0.059156711375627294,
+                "speedup": 1.3661821997958623
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 26.3639,
+                "ref_p90_us": 26.673450000000003,
+                "ref_rel_iqr": 0.015970702361941803,
+                "cand_median_us": 29.618900000000004,
+                "cand_p90_us": 29.84735,
+                "cand_rel_iqr": 0.02297519489245038,
+                "speedup": 0.8901039538943039
+              },
+              "M1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 86.5891,
+                "ref_p90_us": 86.66815,
+                "ref_rel_iqr": 0.002840426797368184,
+                "cand_median_us": 45.87505,
+                "cand_p90_us": 45.99055,
+                "cand_rel_iqr": 0.009307891762515782,
+                "speedup": 1.887498760219335
+              },
+              "M2_wide": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 141.7125,
+                "ref_p90_us": 141.74145000000001,
+                "ref_rel_iqr": 0.0008855958366410032,
+                "cand_median_us": 65.9986,
+                "cand_p90_us": 66.2596,
+                "cand_rel_iqr": 0.010636589260984297,
+                "speedup": 2.1472046376741325
+              },
+              "M3_tall": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 104.35725,
+                "ref_p90_us": 104.55429999999998,
+                "ref_rel_iqr": 0.0008188218834820647,
+                "cand_median_us": 47.8245,
+                "cand_p90_us": 48.05695,
+                "cand_rel_iqr": 0.001266087465629525,
+                "speedup": 2.182087632907819
+              },
+              "M4_oddK": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 47.6245,
+                "ref_p90_us": 47.752449999999996,
+                "ref_rel_iqr": 0.0027821814402251,
+                "cand_median_us": 31.58385,
+                "cand_p90_us": 31.883300000000002,
+                "cand_rel_iqr": 0.009183490929699856,
+                "speedup": 1.5078750690621947
+              },
+              "L1_sq": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 445.84250000000003,
+                "ref_p90_us": 446.2575,
+                "ref_rel_iqr": 0.0006973314567362844,
+                "cand_median_us": 180.6791,
+                "cand_p90_us": 181.81810000000002,
+                "cand_rel_iqr": 0.011362133196368555,
+                "speedup": 2.4675930973754023
+              },
+              "L2_wide": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 881.1691999999999,
+                "ref_p90_us": 881.6592,
+                "ref_rel_iqr": 0.0006332495507105705,
+                "cand_median_us": 186.744,
+                "cand_p90_us": 187.416,
+                "cand_rel_iqr": 0.015743477702094985,
+                "speedup": 4.718594439446514
+              },
+              "L3_tall": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 290.60569999999996,
+                "ref_p90_us": 291.5198,
+                "ref_rel_iqr": 0.0024122032017954978,
+                "cand_median_us": 119.9075,
+                "cand_p90_us": 120.4734,
+                "cand_rel_iqr": 0.010882555303046009,
+                "speedup": 2.423582344724058
+              },
+              "L4_large_rect": {
+                "ref_label": "pytorch_thesis_fp32_ref",
+                "ref_median_us": 841.5350000000001,
+                "ref_p90_us": 841.9219999999999,
+                "ref_rel_iqr": 0.0007165477371705728,
+                "cand_median_us": 321.3582,
+                "cand_p90_us": 322.8461,
+                "cand_rel_iqr": 0.0049412151300324385,
+                "speedup": 2.6186822057131267
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.091849999999999,
+                "ref_p90_us": 7.341849999999999,
+                "ref_rel_iqr": 0.04977544646319364,
+                "cand_median_us": 13.4682,
+                "cand_p90_us": 13.717699999999999,
+                "cand_rel_iqr": 0.01993584888849299,
+                "speedup": 0.5265625696084109
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.76785,
+                "ref_p90_us": 8.074349999999999,
+                "ref_rel_iqr": 0.04962119505397253,
+                "cand_median_us": 29.1144,
+                "cand_p90_us": 29.468849999999996,
+                "cand_rel_iqr": 0.005153807050806604,
+                "speedup": 0.2668043991976479
+              },
+              "M1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 17.0156,
+                "ref_p90_us": 17.1986,
+                "ref_rel_iqr": 0.018215637415077965,
+                "cand_median_us": 45.63955,
+                "cand_p90_us": 45.6815,
+                "cand_rel_iqr": 0.0015885345057084286,
+                "speedup": 0.37282576186662664
+              },
+              "M2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 22.1215,
+                "ref_p90_us": 22.497999999999998,
+                "ref_rel_iqr": 0.017358678208982226,
+                "cand_median_us": 67.10555000000001,
+                "cand_p90_us": 67.62305,
+                "cand_rel_iqr": 0.0037470820222769274,
+                "speedup": 0.32965231638813774
+              },
+              "M3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 54.54085,
+                "ref_p90_us": 54.7673,
+                "ref_rel_iqr": 0.005462877824603161,
+                "cand_median_us": 47.53395,
+                "cand_p90_us": 47.671949999999995,
+                "cand_rel_iqr": 0.005794805607360619,
+                "speedup": 1.147408326049066
+              },
+              "M4_oddK": {
+                "ref_label": "pytorch",
+                "ref_median_us": 11.42125,
+                "ref_p90_us": 11.67025,
+                "ref_rel_iqr": 0.03305242420925901,
+                "cand_median_us": 31.4683,
+                "cand_p90_us": 31.6218,
+                "cand_rel_iqr": 0.006736938442813984,
+                "speedup": 0.3629446141037171
+              },
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 60.9097,
+                "ref_p90_us": 61.175599999999996,
+                "ref_rel_iqr": 0.006649187239471024,
+                "cand_median_us": 179.28820000000002,
+                "cand_p90_us": 180.5522,
+                "cand_rel_iqr": 0.003055973566581618,
+                "speedup": 0.3397306682759936
+              },
+              "L2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 112.02260000000001,
+                "ref_p90_us": 112.8616,
+                "ref_rel_iqr": 0.004793675561895474,
+                "cand_median_us": 184.815,
+                "cand_p90_us": 185.244,
+                "cand_rel_iqr": 0.0012174336498660516,
+                "speedup": 0.6061337012688365
+              },
+              "L3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 40.1511,
+                "ref_p90_us": 40.5771,
+                "ref_rel_iqr": 0.017035647840283268,
+                "cand_median_us": 119.2095,
+                "cand_p90_us": 120.0844,
+                "cand_rel_iqr": 0.0019285375746060562,
+                "speedup": 0.33681124407031315
+              },
+              "L4_large_rect": {
+                "ref_label": "pytorch",
+                "ref_median_us": 390.7937,
+                "ref_p90_us": 391.1766,
+                "ref_rel_iqr": 0.0018219331580831245,
+                "cand_median_us": 319.2081,
+                "cand_p90_us": 320.62420000000003,
+                "cand_rel_iqr": 0.0038908787089048237,
+                "speedup": 1.2242599733528066
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.11885,
+                "ref_p90_us": 7.24135,
+                "ref_rel_iqr": 0.06567071928752541,
+                "cand_median_us": 13.4847,
+                "cand_p90_us": 13.7292,
+                "cand_rel_iqr": 0.016129391087677098,
+                "speedup": 0.5279205321586687
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.853350000000001,
+                "ref_p90_us": 8.20935,
+                "ref_rel_iqr": 0.06048374260665825,
+                "cand_median_us": 29.1839,
+                "cand_p90_us": 29.74035,
+                "cand_rel_iqr": 0.014958590181572732,
+                "speedup": 0.26909871538759383
+              },
+              "M1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 17.06415,
+                "ref_p90_us": 17.2876,
+                "ref_rel_iqr": 0.03041171110193008,
+                "cand_median_us": 45.4045,
+                "cand_p90_us": 45.6905,
+                "cand_rel_iqr": 0.005230759065731308,
+                "speedup": 0.375825083416842
+              },
+              "M2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 22.29655,
+                "ref_p90_us": 22.59855,
+                "ref_rel_iqr": 0.02110191935523663,
+                "cand_median_us": 67.34805,
+                "cand_p90_us": 67.6666,
+                "cand_rel_iqr": 0.009516979333477416,
+                "speedup": 0.3310645222838672
+              },
+              "M3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 54.59734999999999,
+                "ref_p90_us": 54.677800000000005,
+                "ref_rel_iqr": 0.005769510791274628,
+                "cand_median_us": 47.506,
+                "cand_p90_us": 47.5455,
+                "cand_rel_iqr": 0.005683492611459671,
+                "speedup": 1.1492727234454594
+              },
+              "M4_oddK": {
+                "ref_label": "pytorch",
+                "ref_median_us": 11.4403,
+                "ref_p90_us": 11.780750000000001,
+                "ref_rel_iqr": 0.02740312754036181,
+                "cand_median_us": 31.682299999999998,
+                "cand_p90_us": 31.82085,
+                "cand_rel_iqr": 0.005825019016927482,
+                "speedup": 0.36109436499244063
+              },
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 61.066700000000004,
+                "ref_p90_us": 61.235699999999994,
+                "ref_rel_iqr": 0.012134272852471028,
+                "cand_median_us": 180.1381,
+                "cand_p90_us": 180.3861,
+                "cand_rel_iqr": 0.0019707102495253263,
+                "speedup": 0.3389993566047383
+              },
+              "L2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 112.4376,
+                "ref_p90_us": 112.8626,
+                "ref_rel_iqr": 0.003966644609988099,
+                "cand_median_us": 185.11610000000002,
+                "cand_p90_us": 185.5571,
+                "cand_rel_iqr": 0.0031661211531574833,
+                "speedup": 0.6073896327764036
+              },
+              "L3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 40.5351,
+                "ref_p90_us": 40.6891,
+                "ref_rel_iqr": 0.021635570160182225,
+                "cand_median_us": 119.2965,
+                "cand_p90_us": 119.7864,
+                "cand_rel_iqr": 0.0011567816323196358,
+                "speedup": 0.33978448655241356
+              },
+              "L4_large_rect": {
+                "ref_label": "pytorch",
+                "ref_median_us": 390.7116,
+                "ref_p90_us": 391.6806,
+                "ref_rel_iqr": 0.0025927052076262307,
+                "cand_median_us": 320.6391,
+                "cand_p90_us": 320.9751,
+                "cand_rel_iqr": 0.00562283264891888,
+                "speedup": 1.2185400969501223
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-three-rounds/mmac/round1/evidence/timing/C1/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.18135,
+                "ref_p90_us": 7.39335,
+                "ref_rel_iqr": 0.030565283686215115,
+                "cand_median_us": 13.8132,
+                "cand_p90_us": 14.021700000000001,
+                "cand_rel_iqr": 0.01484087684244044,
+                "speedup": 0.5198903946949295
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.93385,
+                "ref_p90_us": 8.244299999999999,
+                "ref_rel_iqr": 0.019851648317021228,
+                "cand_median_us": 29.24585,
+                "cand_p90_us": 29.6589,
+                "cand_rel_iqr": 0.015780016651935264,
+                "speedup": 0.27128122451561504
+              },
+              "M1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 17.13265,
+                "ref_p90_us": 17.29615,
+                "ref_rel_iqr": 0.027082792212530002,
+                "cand_median_us": 45.24205,
+                "cand_p90_us": 46.11555,
+                "cand_rel_iqr": 0.009493380604990368,
+                "speedup": 0.37868863148332144
+              },
+              "M2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 22.2285,
+                "ref_p90_us": 22.551499999999997,
+                "ref_rel_iqr": 0.012391749330814014,
+                "cand_median_us": 67.22105,
+                "cand_p90_us": 67.38605,
+                "cand_rel_iqr": 0.004075360322398999,
+                "speedup": 0.33067766718907243
+              },
+              "M3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 54.669799999999995,
+                "ref_p90_us": 55.1048,
+                "ref_rel_iqr": 0.005532304855697302,
+                "cand_median_us": 47.605450000000005,
+                "cand_p90_us": 48.040949999999995,
+                "cand_rel_iqr": 0.010639538120110252,
+                "speedup": 1.1483937238278388
+              },
+              "M4_oddK": {
+                "ref_label": "pytorch",
+                "ref_median_us": 11.38775,
+                "ref_p90_us": 11.63625,
+                "ref_rel_iqr": 0.029593203222761433,
+                "cand_median_us": 31.1013,
+                "cand_p90_us": 31.212799999999998,
+                "cand_rel_iqr": 0.013245427040027182,
+                "speedup": 0.3661502895377364
+              },
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 61.115700000000004,
+                "ref_p90_us": 61.9147,
+                "ref_rel_iqr": 0.012059094471633341,
+                "cand_median_us": 180.3521,
+                "cand_p90_us": 180.73409999999998,
+                "cand_rel_iqr": 0.0037210545372080256,
+                "speedup": 0.3388688016385726
+              },
+              "L2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 112.57650000000001,
+                "ref_p90_us": 113.34960000000001,
+                "ref_rel_iqr": 0.010730481050663437,
+                "cand_median_us": 185.1061,
+                "cand_p90_us": 186.055,
+                "cand_rel_iqr": 0.0002706555861747111,
+                "speedup": 0.6081728262871943
+              },
+              "L3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 40.3651,
+                "ref_p90_us": 40.6212,
+                "ref_rel_iqr": 0.015486150164374752,
+                "cand_median_us": 118.9164,
+                "cand_p90_us": 119.2885,
+                "cand_rel_iqr": 0.0029356758193151413,
+                "speedup": 0.3394409854317823
+              },
+              "L4_large_rect": {
+                "ref_label": "pytorch",
+                "ref_median_us": 391.0107,
+                "ref_p90_us": 392.7916,
+                "ref_rel_iqr": 0.001365947274588855,
+                "cand_median_us": 320.31010000000003,
+                "cand_p90_us": 321.3311,
+                "cand_rel_iqr": 0.0036339784477604268,
+                "speedup": 1.220725478216266
+              }
+            }
+          }
+        ]
+      },
+      "profile": null
+    }
+  },
+  "aa_calibration": {
+    "aa_d": 0.003752080106567357,
+    "max_rel_iqr": 0.09709698345767108,
+    "gate_g": 0.03,
+    "attempts": 1,
+    "shapes": {
+      "S1_sq": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 21.647550000000003,
+        "ref_p90_us": 23.935,
+        "ref_rel_iqr": 0.024342246582176704,
+        "cand_median_us": 21.581,
+        "cand_p90_us": 23.715,
+        "cand_rel_iqr": 0.09709698345767108,
+        "speedup": 1.0030837310597287
+      },
+      "S2_narrow": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 30.556849999999997,
+        "ref_p90_us": 30.69935,
+        "ref_rel_iqr": 0.0025689820776684047,
+        "cand_median_us": 30.51185,
+        "cand_p90_us": 30.674799999999998,
+        "cand_rel_iqr": 0.005866573151087268,
+        "speedup": 1.0014748368256923
+      },
+      "M1_sq": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 45.7295,
+        "ref_p90_us": 45.939550000000004,
+        "ref_rel_iqr": 0.0018259547994183359,
+        "cand_median_us": 45.695049999999995,
+        "cand_p90_us": 45.90405,
+        "cand_rel_iqr": 0.004333073275989421,
+        "speedup": 1.0007539109816053
+      },
+      "M2_wide": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 73.1664,
+        "ref_p90_us": 73.2219,
+        "ref_rel_iqr": 0.0012915764613264625,
+        "cand_median_us": 72.8929,
+        "cand_p90_us": 73.1349,
+        "cand_rel_iqr": 0.003999017736981037,
+        "speedup": 1.0037520801065674
+      },
+      "M3_tall": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 47.086,
+        "ref_p90_us": 47.48145,
+        "ref_rel_iqr": 0.0025379093573461788,
+        "cand_median_us": 47.1705,
+        "cand_p90_us": 47.3925,
+        "cand_rel_iqr": 0.004165739180207976,
+        "speedup": 0.9982086261540581
+      },
+      "M4_oddK": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 32.8313,
+        "ref_p90_us": 33.26275,
+        "ref_rel_iqr": 0.005467343662907178,
+        "cand_median_us": 32.8928,
+        "cand_p90_us": 32.990300000000005,
+        "cand_rel_iqr": 0.000334419690631253,
+        "speedup": 0.9981302899114699
+      },
+      "L1_sq": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 190.0319,
+        "ref_p90_us": 190.9419,
+        "ref_rel_iqr": 0.0054517162644796635,
+        "cand_median_us": 189.4029,
+        "cand_p90_us": 190.25889999999998,
+        "cand_rel_iqr": 0.005860522726948815,
+        "speedup": 1.0033209628786044
+      },
+      "L2_wide": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 182.6021,
+        "ref_p90_us": 183.2371,
+        "ref_rel_iqr": 0.001719585919329476,
+        "cand_median_us": 182.44310000000002,
+        "cand_p90_us": 183.11110000000002,
+        "cand_rel_iqr": 0.0012058554146470808,
+        "speedup": 1.0008715045951313
+      },
+      "L3_tall": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 116.2565,
+        "ref_p90_us": 116.7995,
+        "ref_rel_iqr": 0.005797525299660721,
+        "cand_median_us": 116.04549999999999,
+        "cand_p90_us": 116.69649999999999,
+        "cand_rel_iqr": 0.001249509890516925,
+        "speedup": 1.0018182523234422
+      },
+      "L4_large_rect": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 324.5751,
+        "ref_p90_us": 325.102,
+        "ref_rel_iqr": 0.002427789439177592,
+        "cand_median_us": 323.8981,
+        "cand_p90_us": 325.276,
+        "cand_rel_iqr": 0.0013800636681721898,
+        "speedup": 1.0020901635421757
+      }
+    },
+    "history": [
+      {
+        "attempt": 1,
+        "aa_d": 0.003752,
+        "max_rel_iqr": 0.097097,
+        "passed": true
+      }
+    ]
+  },
+  "final_decision": null,
+  "cost": {
+    "model_requests": 8,
+    "tool_calls": 11,
+    "total_tokens": 312832,
+    "model_wall_sec": 261.18,
+    "anomalies": 0
+  }
+}

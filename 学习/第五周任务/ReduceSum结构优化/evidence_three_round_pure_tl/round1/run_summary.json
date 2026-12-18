@@ -1,0 +1,3136 @@
+{
+  "schema_version": "week5-reducesum-agent-v2",
+  "session_mode": "legacy",
+  "target_shape": null,
+  "ablation_arm": null,
+  "shape_suite": "layered10",
+  "active_shapes": [
+    {
+      "shape_id": "S1_sq",
+      "m": 256,
+      "n": 256
+    },
+    {
+      "shape_id": "S2_narrow",
+      "m": 1,
+      "n": 4097
+    },
+    {
+      "shape_id": "M1_sq",
+      "m": 1024,
+      "n": 1024
+    },
+    {
+      "shape_id": "M2_wide",
+      "m": 4,
+      "n": 16384
+    },
+    {
+      "shape_id": "M3_med_odd",
+      "m": 128,
+      "n": 4097
+    },
+    {
+      "shape_id": "M4_tall",
+      "m": 8192,
+      "n": 128
+    },
+    {
+      "shape_id": "L1_sq",
+      "m": 4096,
+      "n": 4096
+    },
+    {
+      "shape_id": "L2_wide",
+      "m": 256,
+      "n": 32768
+    },
+    {
+      "shape_id": "L3_tall",
+      "m": 32768,
+      "n": 256
+    },
+    {
+      "shape_id": "L4_odd",
+      "m": 1024,
+      "n": 16387
+    }
+  ],
+  "finished_at": "2026-12-19T01:25:43+0800",
+  "pci_bus_id": "0000:b8:00.0",
+  "skill_dir": "/srv/hlk-learning/week5-three-rounds/reduce/round1/skill",
+  "skill_bundle_sha256": "e2c15390678763d4c1e84c8bebf94960f27b1dbcb20a71d78f54480170473971",
+  "skill_files": {
+    "SKILL.md": "223c436d642c24046915b5711a42889516429c473f594b84f946f69dd82d899b",
+    "references/reduce-sum.md": "2f7ed48498b67645d08573ccdb56c2772165aafa2e2d6670aa20bd023193d627"
+  },
+  "max_valid_candidates": 2,
+  "sweeps": [
+    {
+      "shape_id": "M2_wide",
+      "m": 4,
+      "n": 16384,
+      "results": [
+        {
+          "label": "shared1024_u4",
+          "cfg": {
+            "label": "shared1024_u4",
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 4,
+            "waves_per_block": 16,
+            "total_waves": 64,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 20480,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 4,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=64)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 7.6e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 9.357,
+          "cand_median_us": 9.304,
+          "speedup_vs_parent": 1.0057
+        },
+        {
+          "label": "reg512_u4",
+          "cfg": {
+            "label": "reg512_u4",
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 4,
+            "waves_per_block": 8,
+            "total_waves": 32,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=32)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 7.6e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 9.363,
+          "cand_median_us": 9.347,
+          "speedup_vs_parent": 1.0017
+        },
+        {
+          "label": "shared512_u4",
+          "cfg": {
+            "label": "shared512_u4",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 4,
+            "waves_per_block": 8,
+            "total_waves": 32,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 10240,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=32)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 3.8e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 9.287,
+          "cand_median_us": 9.283,
+          "speedup_vs_parent": 1.0004
+        },
+        {
+          "label": "reg256_u4",
+          "cfg": {
+            "label": "reg256_u4",
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 4,
+            "waves_per_block": 4,
+            "total_waves": 16,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 16,
+            "est_max_blocks_per_cu": 10,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=16)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 2.29e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 9.448,
+          "cand_median_us": 9.448,
+          "speedup_vs_parent": 1.0
+        },
+        {
+          "label": "reg1024_u4",
+          "cfg": {
+            "label": "reg1024_u4",
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 4,
+            "waves_per_block": 16,
+            "total_waves": 64,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 4,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=64)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 1.53e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 9.348,
+          "cand_median_us": 9.357,
+          "speedup_vs_parent": 0.999
+        },
+        {
+          "label": "reg512_u8",
+          "cfg": {
+            "label": "reg512_u8",
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 8,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 4,
+            "waves_per_block": 8,
+            "total_waves": 32,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 4,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=32)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 3.81e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 9.335,
+          "cand_median_us": 9.357,
+          "speedup_vs_parent": 0.9977
+        },
+        {
+          "label": "split4_1024",
+          "cfg": {
+            "label": "split4_1024",
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "two_stage_split",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 4,
+            "tile_cols": 4096,
+            "grid_blocks": 16,
+            "waves_per_block": 16,
+            "total_waves": 256,
+            "cu_fill_ratio": 0.2,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 2,
+            "warnings": [
+              "CU underfill: grid_blocks=16 < 80 CUs (fill=20.00%, total_waves=256)",
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 1.91e-05,
+          "allreduce_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 9.273,
+          "cand_median_us": 17.955,
+          "speedup_vs_parent": 0.5164
+        },
+        {
+          "label": "parent_like",
+          "cfg": {
+            "label": "parent_like",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4,
+            "n": 16384,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 4,
+            "waves_per_block": 2,
+            "total_waves": 8,
+            "cu_fill_ratio": 0.05,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 128,
+            "est_max_blocks_per_cu": 20,
+            "warnings": [
+              "CU underfill: grid_blocks=4 < 80 CUs (fill=5.00%, total_waves=8)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 7.63e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 9.522,
+          "cand_median_us": 25.893,
+          "speedup_vs_parent": 0.3677
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S1_M2_wide"
+    },
+    {
+      "shape_id": "L1_sq",
+      "m": 4096,
+      "n": 4096,
+      "results": [
+        {
+          "label": "shared512_u8",
+          "cfg": {
+            "label": "shared512_u8",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4096,
+            "n": 4096,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 8,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 4096,
+            "waves_per_block": 8,
+            "total_waves": 32768,
+            "cu_fill_ratio": 51.2,
+            "lds_bytes": 18432,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 3,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.81e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 2,
+          "parent_median_us": 55.508,
+          "cand_median_us": 49.452,
+          "speedup_vs_parent": 1.1225
+        },
+        {
+          "label": "shared512_u4",
+          "cfg": {
+            "label": "shared512_u4",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4096,
+            "n": 4096,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 4096,
+            "waves_per_block": 8,
+            "total_waves": 32768,
+            "cu_fill_ratio": 51.2,
+            "lds_bytes": 10240,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 5,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.05e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 55.431,
+          "cand_median_us": 51.371,
+          "speedup_vs_parent": 1.079
+        },
+        {
+          "label": "reg512_u4",
+          "cfg": {
+            "label": "reg512_u4",
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4096,
+            "n": 4096,
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 4096,
+            "waves_per_block": 8,
+            "total_waves": 32768,
+            "cu_fill_ratio": 51.2,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 5,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.05e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 55.483,
+          "cand_median_us": 52.209,
+          "speedup_vs_parent": 1.0627
+        },
+        {
+          "label": "parent_like",
+          "cfg": {
+            "label": "parent_like",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4096,
+            "n": 4096,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 4096,
+            "waves_per_block": 2,
+            "total_waves": 8192,
+            "cu_fill_ratio": 51.2,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 32,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.81e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 55.493,
+          "cand_median_us": 54.691,
+          "speedup_vs_parent": 1.0147
+        },
+        {
+          "label": "shared256_u4",
+          "cfg": {
+            "label": "shared256_u4",
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4096,
+            "n": 4096,
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 4096,
+            "waves_per_block": 4,
+            "total_waves": 16384,
+            "cu_fill_ratio": 51.2,
+            "lds_bytes": 5120,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 4,
+            "est_max_blocks_per_cu": 10,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.05e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 55.467,
+          "cand_median_us": 64.432,
+          "speedup_vs_parent": 0.8609
+        },
+        {
+          "label": "reg256_u4",
+          "cfg": {
+            "label": "reg256_u4",
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4096,
+            "n": 4096,
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 4096,
+            "waves_per_block": 4,
+            "total_waves": 16384,
+            "cu_fill_ratio": 51.2,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 4,
+            "est_max_blocks_per_cu": 10,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.81e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 55.505,
+          "cand_median_us": 66.176,
+          "speedup_vs_parent": 0.8387
+        },
+        {
+          "label": "reg1024_u4",
+          "cfg": {
+            "label": "reg1024_u4",
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4096,
+            "n": 4096,
+            "strategy": "reg_unroll",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 4096,
+            "waves_per_block": 16,
+            "total_waves": 65536,
+            "cu_fill_ratio": 51.2,
+            "lds_bytes": 4096,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 2,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 3.05e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 55.512,
+          "cand_median_us": 68.126,
+          "speedup_vs_parent": 0.8148
+        },
+        {
+          "label": "split4_512",
+          "cfg": {
+            "label": "split4_512",
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 4096,
+            "n": 4096,
+            "strategy": "two_stage_split",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 4,
+            "tile_cols": 2048,
+            "grid_blocks": 16384,
+            "waves_per_block": 8,
+            "total_waves": 131072,
+            "cu_fill_ratio": 204.8,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 3.05e-05,
+          "allreduce_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 55.571,
+          "cand_median_us": 100.868,
+          "speedup_vs_parent": 0.5509
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S2_L1_sq"
+    },
+    {
+      "shape_id": "L3_tall",
+      "m": 32768,
+      "n": 256,
+      "results": [
+        {
+          "label": "reg64_u4",
+          "cfg": {
+            "label": "reg64_u4",
+            "strategy": "reg_unroll",
+            "threads": 64,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 32768,
+            "n": 256,
+            "strategy": "reg_unroll",
+            "threads": 64,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 256,
+            "grid_blocks": 32768,
+            "waves_per_block": 1,
+            "total_waves": 32768,
+            "cu_fill_ratio": 409.6,
+            "lds_bytes": 0,
+            "cross_wave_sync": false,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 32,
+            "warnings": [
+              "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 9.5e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 105.499,
+          "cand_median_us": 105.334,
+          "speedup_vs_parent": 1.0016
+        },
+        {
+          "label": "reg64_u8",
+          "cfg": {
+            "label": "reg64_u8",
+            "strategy": "reg_unroll",
+            "threads": 64,
+            "unroll": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 32768,
+            "n": 256,
+            "strategy": "reg_unroll",
+            "threads": 64,
+            "unroll": 8,
+            "split_k": 1,
+            "tile_cols": 512,
+            "grid_blocks": 32768,
+            "waves_per_block": 1,
+            "total_waves": 32768,
+            "cu_fill_ratio": 409.6,
+            "lds_bytes": 0,
+            "cross_wave_sync": false,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 32,
+            "warnings": [
+              "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 9.5e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 105.514,
+          "cand_median_us": 105.348,
+          "speedup_vs_parent": 1.0016
+        },
+        {
+          "label": "shared64_u4",
+          "cfg": {
+            "label": "shared64_u4",
+            "strategy": "shared_vec",
+            "threads": 64,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 32768,
+            "n": 256,
+            "strategy": "shared_vec",
+            "threads": 64,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 256,
+            "grid_blocks": 32768,
+            "waves_per_block": 1,
+            "total_waves": 32768,
+            "cu_fill_ratio": 409.6,
+            "lds_bytes": 1024,
+            "cross_wave_sync": false,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 32,
+            "warnings": [
+              "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 7.6e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 105.459,
+          "cand_median_us": 105.41,
+          "speedup_vs_parent": 1.0005
+        },
+        {
+          "label": "shared128_u4",
+          "cfg": {
+            "label": "shared128_u4",
+            "strategy": "shared_vec",
+            "threads": 128,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 32768,
+            "n": 256,
+            "strategy": "shared_vec",
+            "threads": 128,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 512,
+            "grid_blocks": 32768,
+            "waves_per_block": 2,
+            "total_waves": 65536,
+            "cu_fill_ratio": 409.6,
+            "lds_bytes": 2560,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 9.5e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 105.459,
+          "cand_median_us": 105.466,
+          "speedup_vs_parent": 0.9999
+        },
+        {
+          "label": "parent_like",
+          "cfg": {
+            "label": "parent_like",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 32768,
+            "n": 256,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 32768,
+            "waves_per_block": 2,
+            "total_waves": 65536,
+            "cu_fill_ratio": 409.6,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 2,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 9.5e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 105.46,
+          "cand_median_us": 105.51,
+          "speedup_vs_parent": 0.9995
+        },
+        {
+          "label": "shared256_u4",
+          "cfg": {
+            "label": "shared256_u4",
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 32768,
+            "n": 256,
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 32768,
+            "waves_per_block": 4,
+            "total_waves": 131072,
+            "cu_fill_ratio": 409.6,
+            "lds_bytes": 5120,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 10,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 9.5e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 105.528,
+          "cand_median_us": 105.838,
+          "speedup_vs_parent": 0.9971
+        },
+        {
+          "label": "reg256_u4",
+          "cfg": {
+            "label": "reg256_u4",
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 32768,
+            "n": 256,
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 32768,
+            "waves_per_block": 4,
+            "total_waves": 131072,
+            "cu_fill_ratio": 409.6,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 10,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 9.5e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 105.448,
+          "cand_median_us": 105.801,
+          "speedup_vs_parent": 0.9967
+        },
+        {
+          "label": "split4_128",
+          "cfg": {
+            "label": "split4_128",
+            "strategy": "two_stage_split",
+            "threads": 128,
+            "unroll": 4,
+            "split_k": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 32768,
+            "n": 256,
+            "strategy": "two_stage_split",
+            "threads": 128,
+            "unroll": 4,
+            "split_k": 4,
+            "tile_cols": 512,
+            "grid_blocks": 131072,
+            "waves_per_block": 2,
+            "total_waves": 262144,
+            "cu_fill_ratio": 1638.4,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 20,
+            "warnings": [
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 7.6e-06,
+          "allreduce_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 105.587,
+          "cand_median_us": 518.174,
+          "speedup_vs_parent": 0.2038
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S3_L3_tall"
+    },
+    {
+      "shape_id": "M4_tall",
+      "m": 8192,
+      "n": 128,
+      "results": [
+        {
+          "label": "reg64_u2",
+          "cfg": {
+            "label": "reg64_u2",
+            "strategy": "reg_unroll",
+            "threads": 64,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 8192,
+            "n": 128,
+            "strategy": "reg_unroll",
+            "threads": 64,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 8192,
+            "waves_per_block": 1,
+            "total_waves": 8192,
+            "cu_fill_ratio": 102.4,
+            "lds_bytes": 0,
+            "cross_wave_sync": false,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 32,
+            "warnings": [
+              "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 4.3e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 28.19,
+          "cand_median_us": 27.888,
+          "speedup_vs_parent": 1.0108
+        },
+        {
+          "label": "reg64_u4",
+          "cfg": {
+            "label": "reg64_u4",
+            "strategy": "reg_unroll",
+            "threads": 64,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 8192,
+            "n": 128,
+            "strategy": "reg_unroll",
+            "threads": 64,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 256,
+            "grid_blocks": 8192,
+            "waves_per_block": 1,
+            "total_waves": 8192,
+            "cu_fill_ratio": 102.4,
+            "lds_bytes": 0,
+            "cross_wave_sync": false,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 32,
+            "warnings": [
+              "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 4.3e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 28.238,
+          "cand_median_us": 28.037,
+          "speedup_vs_parent": 1.0072
+        },
+        {
+          "label": "shared64_u2",
+          "cfg": {
+            "label": "shared64_u2",
+            "strategy": "shared_vec",
+            "threads": 64,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 8192,
+            "n": 128,
+            "strategy": "shared_vec",
+            "threads": 64,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 8192,
+            "waves_per_block": 1,
+            "total_waves": 8192,
+            "cu_fill_ratio": 102.4,
+            "lds_bytes": 512,
+            "cross_wave_sync": false,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 32,
+            "warnings": [
+              "Single-wave64 block (threads<=64): avoids cross-wave LDS reduction barrier"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 3.8e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 28.217,
+          "cand_median_us": 28.015,
+          "speedup_vs_parent": 1.0072
+        },
+        {
+          "label": "parent_like",
+          "cfg": {
+            "label": "parent_like",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 8192,
+            "n": 128,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 8192,
+            "waves_per_block": 2,
+            "total_waves": 16384,
+            "cu_fill_ratio": 102.4,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 4.3e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 28.187,
+          "cand_median_us": 28.094,
+          "speedup_vs_parent": 1.0033
+        },
+        {
+          "label": "shared128_u2",
+          "cfg": {
+            "label": "shared128_u2",
+            "strategy": "shared_vec",
+            "threads": 128,
+            "unroll": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 8192,
+            "n": 128,
+            "strategy": "shared_vec",
+            "threads": 128,
+            "unroll": 2,
+            "split_k": 1,
+            "tile_cols": 256,
+            "grid_blocks": 8192,
+            "waves_per_block": 2,
+            "total_waves": 16384,
+            "cu_fill_ratio": 102.4,
+            "lds_bytes": 1536,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 4.3e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 28.196,
+          "cand_median_us": 28.276,
+          "speedup_vs_parent": 0.9971
+        },
+        {
+          "label": "shared256_u4",
+          "cfg": {
+            "label": "shared256_u4",
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 8192,
+            "n": 128,
+            "strategy": "shared_vec",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 8192,
+            "waves_per_block": 4,
+            "total_waves": 32768,
+            "cu_fill_ratio": 102.4,
+            "lds_bytes": 5120,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 10,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 4.3e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 28.2,
+          "cand_median_us": 28.391,
+          "speedup_vs_parent": 0.9933
+        },
+        {
+          "label": "reg256_u4",
+          "cfg": {
+            "label": "reg256_u4",
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 8192,
+            "n": 128,
+            "strategy": "reg_unroll",
+            "threads": 256,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 1024,
+            "grid_blocks": 8192,
+            "waves_per_block": 4,
+            "total_waves": 32768,
+            "cu_fill_ratio": 102.4,
+            "lds_bytes": 1024,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 10,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 4.3e-06,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 28.166,
+          "cand_median_us": 28.388,
+          "speedup_vs_parent": 0.9922
+        },
+        {
+          "label": "split4_128",
+          "cfg": {
+            "label": "split4_128",
+            "strategy": "two_stage_split",
+            "threads": 128,
+            "unroll": 4,
+            "split_k": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 8192,
+            "n": 128,
+            "strategy": "two_stage_split",
+            "threads": 128,
+            "unroll": 4,
+            "split_k": 4,
+            "tile_cols": 512,
+            "grid_blocks": 32768,
+            "waves_per_block": 2,
+            "total_waves": 65536,
+            "cu_fill_ratio": 409.6,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 2,
+            "k_iters_per_block": 1,
+            "est_max_blocks_per_cu": 20,
+            "warnings": [
+              "Launch overhead risk: two_stage_split adds a 2nd kernel launch + temporary buffer alloc (~4-8 us overhead on BW1000; only viable if stage-1 work greatly exceeds launch floor)"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 7.6e-06,
+          "allreduce_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 28.326,
+          "cand_median_us": 132.567,
+          "speedup_vs_parent": 0.2137
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S4_M4_tall"
+    },
+    {
+      "shape_id": "L4_odd",
+      "m": 1024,
+      "n": 16387,
+      "results": [
+        {
+          "label": "shared1024_u4",
+          "cfg": {
+            "label": "shared1024_u4",
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 1024,
+            "n": 16387,
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 1024,
+            "waves_per_block": 16,
+            "total_waves": 16384,
+            "cu_fill_ratio": 12.8,
+            "lds_bytes": 20480,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 5,
+            "est_max_blocks_per_cu": 2,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 6.1e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 73.965,
+          "cand_median_us": 56.729,
+          "speedup_vs_parent": 1.3038
+        },
+        {
+          "label": "shared512_u4",
+          "cfg": {
+            "label": "shared512_u4",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 1024,
+            "n": 16387,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 1024,
+            "waves_per_block": 8,
+            "total_waves": 8192,
+            "cu_fill_ratio": 12.8,
+            "lds_bytes": 10240,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 9,
+            "est_max_blocks_per_cu": 5,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 7.63e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 74.05,
+          "cand_median_us": 61.266,
+          "speedup_vs_parent": 1.2087
+        },
+        {
+          "label": "shared512_split2",
+          "cfg": {
+            "label": "shared512_split2",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 1024,
+            "n": 16387,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 1024,
+            "waves_per_block": 8,
+            "total_waves": 8192,
+            "cu_fill_ratio": 12.8,
+            "lds_bytes": 10240,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 9,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "split_k=2 ignored for single-kernel strategy='shared_vec'"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 7.63e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 74.039,
+          "cand_median_us": 62.075,
+          "speedup_vs_parent": 1.1927
+        },
+        {
+          "label": "shared512_u8",
+          "cfg": {
+            "label": "shared512_u8",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 1024,
+            "n": 16387,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 8,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 1024,
+            "waves_per_block": 8,
+            "total_waves": 8192,
+            "cu_fill_ratio": 12.8,
+            "lds_bytes": 18432,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 5,
+            "est_max_blocks_per_cu": 3,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 7.63e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 73.915,
+          "cand_median_us": 65.05,
+          "speedup_vs_parent": 1.1363
+        },
+        {
+          "label": "parent_like",
+          "cfg": {
+            "label": "parent_like",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 1024,
+            "n": 16387,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 1024,
+            "waves_per_block": 2,
+            "total_waves": 2048,
+            "cu_fill_ratio": 12.8,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 129,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 9.73e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 73.981,
+          "cand_median_us": 72.432,
+          "speedup_vs_parent": 1.0214
+        },
+        {
+          "label": "reg512_u4",
+          "cfg": {
+            "label": "reg512_u4",
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 1024,
+            "n": 16387,
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 1024,
+            "waves_per_block": 8,
+            "total_waves": 8192,
+            "cu_fill_ratio": 12.8,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 9,
+            "est_max_blocks_per_cu": 5,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 7.63e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 74.009,
+          "cand_median_us": 80.216,
+          "speedup_vs_parent": 0.9226
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S5_L4_odd"
+    },
+    {
+      "shape_id": "L2_wide",
+      "m": 256,
+      "n": 32768,
+      "results": [
+        {
+          "label": "shared1024_u4",
+          "cfg": {
+            "label": "shared1024_u4",
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 256,
+            "n": 32768,
+            "strategy": "shared_vec",
+            "threads": 1024,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 256,
+            "waves_per_block": 16,
+            "total_waves": 4096,
+            "cu_fill_ratio": 3.2,
+            "lds_bytes": 20480,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 2,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 7.63e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 37.397,
+          "cand_median_us": 30.216,
+          "speedup_vs_parent": 1.2377
+        },
+        {
+          "label": "shared512_split2",
+          "cfg": {
+            "label": "shared512_split2",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 2
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 256,
+            "n": 32768,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 256,
+            "waves_per_block": 8,
+            "total_waves": 2048,
+            "cu_fill_ratio": 3.2,
+            "lds_bytes": 10240,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 16,
+            "est_max_blocks_per_cu": 5,
+            "warnings": [
+              "split_k=2 ignored for single-kernel strategy='shared_vec'"
+            ]
+          },
+          "status": "ok",
+          "max_abs_err": 9.16e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 37.11,
+          "cand_median_us": 32.675,
+          "speedup_vs_parent": 1.1357
+        },
+        {
+          "label": "shared512_u4",
+          "cfg": {
+            "label": "shared512_u4",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 256,
+            "n": 32768,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 256,
+            "waves_per_block": 8,
+            "total_waves": 2048,
+            "cu_fill_ratio": 3.2,
+            "lds_bytes": 10240,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 16,
+            "est_max_blocks_per_cu": 5,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 9.16e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 1,
+          "parent_median_us": 37.346,
+          "cand_median_us": 32.98,
+          "speedup_vs_parent": 1.1324
+        },
+        {
+          "label": "reg512_u4",
+          "cfg": {
+            "label": "reg512_u4",
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 256,
+            "n": 32768,
+            "strategy": "reg_unroll",
+            "threads": 512,
+            "unroll": 4,
+            "split_k": 1,
+            "tile_cols": 2048,
+            "grid_blocks": 256,
+            "waves_per_block": 8,
+            "total_waves": 2048,
+            "cu_fill_ratio": 3.2,
+            "lds_bytes": 2048,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 16,
+            "est_max_blocks_per_cu": 5,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 6.1e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 37.163,
+          "cand_median_us": 34.699,
+          "speedup_vs_parent": 1.071
+        },
+        {
+          "label": "shared512_u8",
+          "cfg": {
+            "label": "shared512_u8",
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 8
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 256,
+            "n": 32768,
+            "strategy": "shared_vec",
+            "threads": 512,
+            "unroll": 8,
+            "split_k": 1,
+            "tile_cols": 4096,
+            "grid_blocks": 256,
+            "waves_per_block": 8,
+            "total_waves": 2048,
+            "cu_fill_ratio": 3.2,
+            "lds_bytes": 18432,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 8,
+            "est_max_blocks_per_cu": 3,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 7.63e-05,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 3,
+          "parent_median_us": 37.161,
+          "cand_median_us": 36.465,
+          "speedup_vs_parent": 1.0191
+        },
+        {
+          "label": "parent_like",
+          "cfg": {
+            "label": "parent_like",
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1
+          },
+          "resource_estimate": {
+            "feasible": true,
+            "m": 256,
+            "n": 32768,
+            "strategy": "reg_unroll",
+            "threads": 128,
+            "unroll": 1,
+            "split_k": 1,
+            "tile_cols": 128,
+            "grid_blocks": 256,
+            "waves_per_block": 2,
+            "total_waves": 512,
+            "cu_fill_ratio": 3.2,
+            "lds_bytes": 512,
+            "cross_wave_sync": true,
+            "launch_count": 1,
+            "k_iters_per_block": 256,
+            "est_max_blocks_per_cu": 20,
+            "warnings": []
+          },
+          "status": "ok",
+          "max_abs_err": 0.0001602,
+          "allreduce_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_loads": 0,
+          "syncthreads_count": 0,
+          "parent_median_us": 37.381,
+          "cand_median_us": 92.363,
+          "speedup_vs_parent": 0.4047
+        }
+      ],
+      "filtered_out": [],
+      "sweep_id": "S6_L2_wide"
+    }
+  ],
+  "candidates": {
+    "C1": {
+      "candidate_id": "C1",
+      "valid": true,
+      "path": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/candidates/C1/candidate.py",
+      "mechanism_family": "vectorized_load_aligned",
+      "selected_skill_strategy": null,
+      "parent_evidence_ids": [
+        "monday_parent_baselines",
+        "parent_source_reduce_sum_fp32",
+        "pmc_reduce_R07",
+        "monday_hardware_snapshot",
+        "monday_environment"
+      ],
+      "bottleneck_hypothesis": "Parent is memory-issue/MLP limited, not ALU or DRAM-bandwidth limited: pmc_reduce_R07 shows L1 active 1.6%, ALU 0.05%, L2 hit 2.57%, 24 VGPR, 0 spills, while monday_parent_baselines puts L1_sq at 4096x4096 = 4.7 TB/s and L4_odd at 4.5 TB/s against the ~8.2 TB/s bus ceiling, and L3_tall/M4_tall collapse to 318/150 GB/s. The cause is visible in the compiled code: every micro-swept config (S1..S6, all strategies, 64..1024 threads) reports global_vec_loads=0, so each lane issues one 4-byte load per instruction and cannot keep enough bytes in flight. Secondary structural defect on tall-narrow shapes: one block per row with threads=128 makes wave 1 of every block fully idle (n=128/256) yet still pays the cross-wave LDS reduction barrier, across 8192 and 32768 blocks. Tertiary: on 4x16384 the 4.6 us host dispatch overlaps the 4.7 us kernel, so the full-call wall is saturated and no in-kernel change can move it.",
+      "expected_metric_change": "Widen the per-thread in-flight window with a 4096-column shared staging tile (tile_cols=4096) and a single fused T.reduce_sum, and give short-column shapes a one-wave64 block with no cross-wave barrier. Predicted full-call wall vs parent from the measured micro-sweeps: L4_odd 0.767x (1.304x speedup), L2_wide 0.808x (1.238x), L1_sq 0.891x (1.122x), M4_tall 0.989x, L3_tall 0.998x, M2_wide 0.994x, with S1_sq/S2_narrow/M1_sq/M3_med_odd held within noise of parent. Kernel time should drop on the wide/large shapes while launch_count stays at 1 everywhere.",
+      "falsification": "Falsified if compiled_hip_audit still shows global_vec_loads=0 after composition (the vectorization gap is then a compiler limit no DSL restructuring can cross), if any branch emits AllReduce>1 or a second kernel launch, or if the 3-window paired benchmark shows no shape improving beyond the A/A gate G while any shape regresses - in particular if the 512/1024-thread wide branches regress the small shapes S1_sq/S2_narrow or the odd-stride M3_med_odd, or if the wave64 short-column branch loses its advantage on M4_tall/L3_tall. A split-K style second launch regressing to 0.52x (M2_wide) and 0.20x (L3_tall) in the sweeps already bounds the downside: any candidate that adds a launch must be discarded.",
+      "composed_dispatch": {
+        "low_m_cfg": {
+          "strategy": "shared_vec",
+          "threads": 1024,
+          "unroll": 4
+        },
+        "high_m_cfg": {
+          "strategy": "shared_vec",
+          "threads": 512,
+          "unroll": 8
+        },
+        "cu_threshold_rows": 32
+      },
+      "correctness": {
+        "passed": true,
+        "checks_passed": 30,
+        "max_abs_err": 9.918212890625e-05
+      },
+      "fingerprint": {
+        "device_code_sha256": "28b8c461be162e3a881c80a6884d4a2dd9d801450f4ad8a954aaa0350f29b7af",
+        "launch_sha256": "d6a084f98efbd3b1d5b8c2f41fabb35b4f0464bbdeaf2c7694154c7846082916",
+        "source_sha256": "2f12cf2a3d554521e8a065c02786b05dcdc60cb165808c051b29cad34c93f16e",
+        "combined_device_key": "cf666c91222b76400cfa20e3e811cce3024f0c5e0f0aa741930657a8ce43e4f7"
+      },
+      "hip_audit": {
+        "R05": {
+          "allreduce_count": 1,
+          "syncthreads_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+          ]
+        },
+        "R06": {
+          "allreduce_count": 1,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+          ]
+        },
+        "R07": {
+          "allreduce_count": 1,
+          "syncthreads_count": 1,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+          ]
+        }
+      },
+      "isa_summary": {
+        "status": "compile_failed",
+        "error_tail": ": 'linker' input unused [-Wunused-command-line-argument]\ndcc: warning: argument unused during compilation: '-fuse-ld=lld' [-Wunused-command-line-argument]\n/srv/hlk-learning/week5-three-rounds/tmp/tmp_nmo5hcc/kernel.hip:2:10: fatal error: 'tl_templates/hcu/atomic.h' file not found\n#include <tl_templates/hcu/atomic.h>\n         ^~~~~~~~~~~~~~~~~~~~~~~~~~~\n1 error generated when compiling for gfx936.\n"
+      },
+      "paired_benchmark": {
+        "candidate_id": "C1",
+        "aa_calibration": {
+          "aa_d": 0.021347107750268712,
+          "max_rel_iqr": 0.04056945402806063,
+          "gate_g": 0.06404132325080614,
+          "attempts": 1,
+          "shapes": {
+            "S1_sq": {
+              "ref_label": "parent",
+              "ref_median_us": 9.50605,
+              "ref_p90_us": 9.7903,
+              "ref_rel_iqr": 0.004520805171443471,
+              "cand_median_us": 9.516549999999999,
+              "cand_p90_us": 9.6878,
+              "cand_rel_iqr": 0.0054615380573843,
+              "speedup": 0.9988966589783064
+            },
+            "S2_narrow": {
+              "ref_label": "parent",
+              "ref_median_us": 9.60655,
+              "ref_p90_us": 10.0578,
+              "ref_rel_iqr": 0.012358755224300038,
+              "cand_median_us": 9.644275,
+              "cand_p90_us": 9.69505,
+              "cand_rel_iqr": 0.009150506388504953,
+              "speedup": 0.9960883529347722
+            },
+            "M1_sq": {
+              "ref_label": "parent",
+              "ref_median_us": 9.546299999999999,
+              "ref_p90_us": 9.78255,
+              "ref_rel_iqr": 0.00960843468149967,
+              "cand_median_us": 9.34755,
+              "cand_p90_us": 9.82305,
+              "cand_rel_iqr": 0.04056945402806063,
+              "speedup": 1.0212622558852318
+            },
+            "M2_wide": {
+              "ref_label": "parent",
+              "ref_median_us": 9.263549999999999,
+              "ref_p90_us": 9.50705,
+              "ref_rel_iqr": 0.014546259263457356,
+              "cand_median_us": 9.4613,
+              "cand_p90_us": 9.6243,
+              "cand_rel_iqr": 0.03133818819823933,
+              "speedup": 0.9790990667244458
+            },
+            "M3_med_odd": {
+              "ref_label": "parent",
+              "ref_median_us": 9.524550000000001,
+              "ref_p90_us": 9.703775,
+              "ref_rel_iqr": 0.008580457869400704,
+              "cand_median_us": 9.47855,
+              "cand_p90_us": 9.6418,
+              "cand_rel_iqr": 0.03307467914396202,
+              "speedup": 1.0048530629684922
+            },
+            "M4_tall": {
+              "ref_label": "parent",
+              "ref_median_us": 28.230399999999996,
+              "ref_p90_us": 28.4329,
+              "ref_rel_iqr": 0.00045075521423712224,
+              "cand_median_us": 28.223899999999997,
+              "cand_p90_us": 28.285649999999997,
+              "cand_rel_iqr": 0.0006288996205343517,
+              "speedup": 1.0002303012694915
+            },
+            "L1_sq": {
+              "ref_label": "parent",
+              "ref_median_us": 56.90813333333333,
+              "ref_p90_us": 57.31146666666667,
+              "ref_rel_iqr": 0.0028701228412576175,
+              "cand_median_us": 56.971466666666664,
+              "cand_p90_us": 57.04273333333333,
+              "cand_rel_iqr": 0.0020606806682174775,
+              "speedup": 0.9988883324049934
+            },
+            "L2_wide": {
+              "ref_label": "parent",
+              "ref_median_us": 38.69913333333333,
+              "ref_p90_us": 38.96913333333334,
+              "ref_rel_iqr": 0.007443749816964005,
+              "cand_median_us": 38.5818,
+              "cand_p90_us": 38.64313333333334,
+              "cand_rel_iqr": 0.0019871200064970527,
+              "speedup": 1.0030411575751605
+            },
+            "L3_tall": {
+              "ref_label": "parent",
+              "ref_median_us": 106.81506666666668,
+              "ref_p90_us": 107.17699999999999,
+              "ref_rel_iqr": 0.0009237148816708069,
+              "cand_median_us": 106.75966666666666,
+              "cand_p90_us": 106.81233333333333,
+              "cand_rel_iqr": 0.0005426518753963163,
+              "speedup": 1.0005189225643893
+            },
+            "L4_odd": {
+              "ref_label": "parent",
+              "ref_median_us": 75.27306666666667,
+              "ref_p90_us": 75.8904,
+              "ref_rel_iqr": 0.004950863345543796,
+              "cand_median_us": 75.30973333333333,
+              "cand_p90_us": 75.4184,
+              "cand_rel_iqr": 0.0029124168102218433,
+              "speedup": 0.9995131218098414
+            }
+          },
+          "history": [
+            {
+              "attempt": 1,
+              "aa_d": 0.021347,
+              "max_rel_iqr": 0.040569,
+              "passed": true
+            }
+          ]
+        },
+        "per_shape": {
+          "S1_sq": {
+            "window_classes": [
+              "unstable",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "mixed",
+            "parent_over_cand_range": [
+              0.9872,
+              1.0021
+            ],
+            "pytorch_over_cand_range": [
+              0.9435,
+              0.9518
+            ],
+            "parent_median_us_screen": 9.591,
+            "cand_median_us_screen": 9.648,
+            "cand_p90_us_screen": 10.239
+          },
+          "S2_narrow": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.9873,
+              0.991
+            ],
+            "pytorch_over_cand_range": [
+              0.812,
+              0.8238
+            ],
+            "parent_median_us_screen": 9.595,
+            "cand_median_us_screen": 9.683,
+            "cand_p90_us_screen": 9.802
+          },
+          "M1_sq": {
+            "window_classes": [
+              "regression",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "mixed",
+            "parent_over_cand_range": [
+              0.8019,
+              0.9982
+            ],
+            "pytorch_over_cand_range": [
+              1.2607,
+              1.2772
+            ],
+            "parent_median_us_screen": 9.468,
+            "cand_median_us_screen": 11.807,
+            "cand_p90_us_screen": 12.089
+          },
+          "M2_wide": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.9891,
+              1.024
+            ],
+            "pytorch_over_cand_range": [
+              1.08,
+              1.1027
+            ],
+            "parent_median_us_screen": 9.391,
+            "cand_median_us_screen": 9.494,
+            "cand_p90_us_screen": 9.563
+          },
+          "M3_med_odd": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              0.9871,
+              1.0144
+            ],
+            "pytorch_over_cand_range": [
+              1.2318,
+              1.2521
+            ],
+            "parent_median_us_screen": 9.571,
+            "cand_median_us_screen": 9.436,
+            "cand_p90_us_screen": 9.739
+          },
+          "M4_tall": {
+            "window_classes": [
+              "regression",
+              "regression",
+              "regression"
+            ],
+            "three_window_verdict": "regression",
+            "parent_over_cand_range": [
+              0.7178,
+              0.7214
+            ],
+            "pytorch_over_cand_range": [
+              0.7199,
+              0.7206
+            ],
+            "parent_median_us_screen": 28.302,
+            "cand_median_us_screen": 39.237,
+            "cand_p90_us_screen": 39.292
+          },
+          "L1_sq": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.1208,
+              1.123
+            ],
+            "pytorch_over_cand_range": [
+              1.1756,
+              1.1777
+            ],
+            "parent_median_us_screen": 56.835,
+            "cand_median_us_screen": 50.708,
+            "cand_p90_us_screen": 51.186
+          },
+          "L2_wide": {
+            "window_classes": [
+              "tie",
+              "tie",
+              "tie"
+            ],
+            "three_window_verdict": "tie",
+            "parent_over_cand_range": [
+              1.019,
+              1.0203
+            ],
+            "pytorch_over_cand_range": [
+              1.0569,
+              1.066
+            ],
+            "parent_median_us_screen": 38.544,
+            "cand_median_us_screen": 37.825,
+            "cand_p90_us_screen": 37.917
+          },
+          "L3_tall": {
+            "window_classes": [
+              "regression",
+              "regression",
+              "regression"
+            ],
+            "three_window_verdict": "regression",
+            "parent_over_cand_range": [
+              0.6675,
+              0.6681
+            ],
+            "pytorch_over_cand_range": [
+              0.3112,
+              0.3132
+            ],
+            "parent_median_us_screen": 106.961,
+            "cand_median_us_screen": 160.229,
+            "cand_p90_us_screen": 160.605
+          },
+          "L4_odd": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.1318,
+              1.1346
+            ],
+            "pytorch_over_cand_range": [
+              0.9574,
+              0.962
+            ],
+            "parent_median_us_screen": 75.61,
+            "cand_median_us_screen": 66.643,
+            "cand_p90_us_screen": 66.833
+          }
+        },
+        "promotion_eligible": false,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 3001,
+            "csv": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/timing/C1/01_screen_vs_parent.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 9.5908,
+                "ref_p90_us": 10.778525,
+                "ref_rel_iqr": 0.12475236685156603,
+                "cand_median_us": 9.6478,
+                "cand_p90_us": 10.239275000000001,
+                "cand_rel_iqr": 0.05594280561371511,
+                "speedup": 0.9940919173283028,
+                "window_class": "unstable"
+              },
+              "S2_narrow": {
+                "ref_label": "parent",
+                "ref_median_us": 9.595274999999999,
+                "ref_p90_us": 10.0443,
+                "ref_rel_iqr": 0.01109921289384624,
+                "cand_median_us": 9.68255,
+                "cand_p90_us": 9.802275,
+                "cand_rel_iqr": 0.020965551430150234,
+                "speedup": 0.9909863620637124,
+                "window_class": "tie"
+              },
+              "M1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 9.46755,
+                "ref_p90_us": 10.110299999999999,
+                "ref_rel_iqr": 0.026564422685911356,
+                "cand_median_us": 11.80675,
+                "cand_p90_us": 12.088725,
+                "cand_rel_iqr": 0.014313845893239079,
+                "speedup": 0.8018760454824571,
+                "window_class": "regression"
+              },
+              "M2_wide": {
+                "ref_label": "parent",
+                "ref_median_us": 9.3908,
+                "ref_p90_us": 9.86055,
+                "ref_rel_iqr": 0.016851599437747652,
+                "cand_median_us": 9.49405,
+                "cand_p90_us": 9.5633,
+                "cand_rel_iqr": 0.01851159410367554,
+                "speedup": 0.9891247676176133,
+                "window_class": "tie"
+              },
+              "M3_med_odd": {
+                "ref_label": "parent",
+                "ref_median_us": 9.571299999999999,
+                "ref_p90_us": 9.75255,
+                "ref_rel_iqr": 0.016664402954666507,
+                "cand_median_us": 9.4358,
+                "cand_p90_us": 9.7393,
+                "cand_rel_iqr": 0.014227728438500342,
+                "speedup": 1.0143602026325271,
+                "window_class": "tie"
+              },
+              "M4_tall": {
+                "ref_label": "parent",
+                "ref_median_us": 28.3019,
+                "ref_p90_us": 28.438375,
+                "ref_rel_iqr": 0.0012887827319013694,
+                "cand_median_us": 39.237175,
+                "cand_p90_us": 39.2924,
+                "cand_rel_iqr": 0.001127757031437613,
+                "speedup": 0.7213032028936843,
+                "window_class": "regression"
+              },
+              "L1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 56.8348,
+                "ref_p90_us": 57.12546666666666,
+                "ref_rel_iqr": 0.0013841285034287168,
+                "cand_median_us": 50.7076,
+                "cand_p90_us": 51.1856,
+                "cand_rel_iqr": 0.0028661055410498706,
+                "speedup": 1.1208339578288067,
+                "window_class": "gain"
+              },
+              "L2_wide": {
+                "ref_label": "parent",
+                "ref_median_us": 38.543800000000005,
+                "ref_p90_us": 38.94853333333333,
+                "ref_rel_iqr": 0.004203010600926712,
+                "cand_median_us": 37.8252,
+                "cand_p90_us": 37.916533333333334,
+                "cand_rel_iqr": 0.004813369570198466,
+                "speedup": 1.0189979167327603,
+                "window_class": "tie"
+              },
+              "L3_tall": {
+                "ref_label": "parent",
+                "ref_median_us": 106.96106666666667,
+                "ref_p90_us": 107.28906666666667,
+                "ref_rel_iqr": 0.003732822410147817,
+                "cand_median_us": 160.2286,
+                "cand_p90_us": 160.6046,
+                "cand_rel_iqr": 0.0009736089562038607,
+                "speedup": 0.6675529004601343,
+                "window_class": "regression"
+              },
+              "L4_odd": {
+                "ref_label": "parent",
+                "ref_median_us": 75.6104,
+                "ref_p90_us": 75.68706666666667,
+                "ref_rel_iqr": 0.001992671202197926,
+                "cand_median_us": 66.64326666666666,
+                "cand_p90_us": 66.83253333333333,
+                "cand_rel_iqr": 0.002850000350122826,
+                "speedup": 1.1345542285342156,
+                "window_class": "gain"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 3002,
+            "csv": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/timing/C1/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 9.479800000000001,
+                "ref_p90_us": 9.676300000000001,
+                "ref_rel_iqr": 0.00511614169075285,
+                "cand_median_us": 9.4598,
+                "cand_p90_us": 9.6833,
+                "cand_rel_iqr": 0.02394078098902732,
+                "speedup": 1.0021142096027402,
+                "window_class": "tie"
+              },
+              "S2_narrow": {
+                "ref_label": "parent",
+                "ref_median_us": 9.5968,
+                "ref_p90_us": 10.027275,
+                "ref_rel_iqr": 0.013702484161387031,
+                "cand_median_us": 9.7138,
+                "cand_p90_us": 9.824275,
+                "cand_rel_iqr": 0.017809714015112523,
+                "speedup": 0.9879552801169469,
+                "window_class": "tie"
+              },
+              "M1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 9.36955,
+                "ref_p90_us": 9.74305,
+                "ref_rel_iqr": 0.03505771355081097,
+                "cand_median_us": 9.460550000000001,
+                "cand_p90_us": 9.641549999999999,
+                "cand_rel_iqr": 0.02008339895672022,
+                "speedup": 0.9903811089207286,
+                "window_class": "tie"
+              },
+              "M2_wide": {
+                "ref_label": "parent",
+                "ref_median_us": 9.2838,
+                "ref_p90_us": 9.43605,
+                "ref_rel_iqr": 0.014918460113315534,
+                "cand_median_us": 9.2868,
+                "cand_p90_us": 9.5063,
+                "cand_rel_iqr": 0.018628591118576912,
+                "speedup": 0.9996769608476547,
+                "window_class": "tie"
+              },
+              "M3_med_odd": {
+                "ref_label": "parent",
+                "ref_median_us": 9.4223,
+                "ref_p90_us": 9.841775,
+                "ref_rel_iqr": 0.020934379079418204,
+                "cand_median_us": 9.40555,
+                "cand_p90_us": 9.4373,
+                "cand_rel_iqr": 0.009223277745586417,
+                "speedup": 1.0017808634263812,
+                "window_class": "tie"
+              },
+              "M4_tall": {
+                "ref_label": "parent",
+                "ref_median_us": 28.217899999999997,
+                "ref_p90_us": 28.343875000000004,
+                "ref_rel_iqr": 0.004252619790983773,
+                "cand_median_us": 39.3114,
+                "cand_p90_us": 39.3334,
+                "cand_rel_iqr": 0.0024795606363549215,
+                "speedup": 0.7178045045457551,
+                "window_class": "regression"
+              },
+              "L1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 56.94413333333333,
+                "ref_p90_us": 57.12746666666667,
+                "ref_rel_iqr": 0.0020604990622388017,
+                "cand_median_us": 50.78626666666666,
+                "cand_p90_us": 50.836866666666666,
+                "cand_rel_iqr": 0.0015752289989158239,
+                "speedup": 1.1212506268098725,
+                "window_class": "gain"
+              },
+              "L2_wide": {
+                "ref_label": "parent",
+                "ref_median_us": 38.56713333333333,
+                "ref_p90_us": 38.71713333333333,
+                "ref_rel_iqr": 0.0010198666567560548,
+                "cand_median_us": 37.81846666666667,
+                "cand_p90_us": 37.8372,
+                "cand_rel_iqr": 0.002943888082894463,
+                "speedup": 1.0197963252520372,
+                "window_class": "tie"
+              },
+              "L3_tall": {
+                "ref_label": "parent",
+                "ref_median_us": 106.91439999999999,
+                "ref_p90_us": 107.63306666666668,
+                "ref_rel_iqr": 0.0011292523115066636,
+                "cand_median_us": 160.03593333333336,
+                "cand_p90_us": 160.44786666666667,
+                "cand_rel_iqr": 0.0009456209626254338,
+                "speedup": 0.6680649637435591,
+                "window_class": "regression"
+              },
+              "L4_odd": {
+                "ref_label": "parent",
+                "ref_median_us": 75.24506666666666,
+                "ref_p90_us": 75.54106666666667,
+                "ref_rel_iqr": 0.0034013304083720724,
+                "cand_median_us": 66.39393333333334,
+                "cand_p90_us": 66.63253333333334,
+                "cand_rel_iqr": 0.003203103898046865,
+                "speedup": 1.1333123809504682,
+                "window_class": "gain"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 3003,
+            "csv": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/timing/C1/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 9.61505,
+                "ref_p90_us": 9.923775000000001,
+                "ref_rel_iqr": 0.008244886922064794,
+                "cand_median_us": 9.739799999999999,
+                "cand_p90_us": 9.909025,
+                "cand_rel_iqr": 0.006234727612476612,
+                "speedup": 0.987191728782932,
+                "window_class": "tie"
+              },
+              "S2_narrow": {
+                "ref_label": "parent",
+                "ref_median_us": 9.62205,
+                "ref_p90_us": 9.788549999999999,
+                "ref_rel_iqr": 0.008158344635498674,
+                "cand_median_us": 9.746275,
+                "cand_p90_us": 9.792775,
+                "cand_rel_iqr": 0.01936637330672476,
+                "speedup": 0.9872541047733621,
+                "window_class": "tie"
+              },
+              "M1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 9.5718,
+                "ref_p90_us": 9.98705,
+                "ref_rel_iqr": 0.05957343446373711,
+                "cand_median_us": 9.5888,
+                "cand_p90_us": 9.714275,
+                "cand_rel_iqr": 0.007743408977139919,
+                "speedup": 0.998227098281328,
+                "window_class": "tie"
+              },
+              "M2_wide": {
+                "ref_label": "parent",
+                "ref_median_us": 9.6473,
+                "ref_p90_us": 9.739775,
+                "ref_rel_iqr": 0.013218724409938567,
+                "cand_median_us": 9.4208,
+                "cand_p90_us": 9.62255,
+                "cand_rel_iqr": 0.009234884510869538,
+                "speedup": 1.0240425441576086,
+                "window_class": "tie"
+              },
+              "M3_med_odd": {
+                "ref_label": "parent",
+                "ref_median_us": 9.3878,
+                "ref_p90_us": 9.685525,
+                "ref_rel_iqr": 0.02534938963335398,
+                "cand_median_us": 9.510299999999999,
+                "cand_p90_us": 9.59355,
+                "cand_rel_iqr": 0.02018863758241067,
+                "speedup": 0.9871192286258058,
+                "window_class": "tie"
+              },
+              "M4_tall": {
+                "ref_label": "parent",
+                "ref_median_us": 28.300875,
+                "ref_p90_us": 28.377625000000002,
+                "ref_rel_iqr": 0.0031624463907917147,
+                "cand_median_us": 39.228674999999996,
+                "cand_p90_us": 39.2839,
+                "cand_rel_iqr": 0.0009368147152560682,
+                "speedup": 0.7214333647516773,
+                "window_class": "regression"
+              },
+              "L1_sq": {
+                "ref_label": "parent",
+                "ref_median_us": 56.80213333333334,
+                "ref_p90_us": 57.1128,
+                "ref_rel_iqr": 0.0027581123713663266,
+                "cand_median_us": 50.5796,
+                "cand_p90_us": 50.82626666666667,
+                "cand_rel_iqr": 0.0017675110123448526,
+                "speedup": 1.1230245658987683,
+                "window_class": "gain"
+              },
+              "L2_wide": {
+                "ref_label": "parent",
+                "ref_median_us": 38.5432,
+                "ref_p90_us": 39.06646666666666,
+                "ref_rel_iqr": 0.002319475290064076,
+                "cand_median_us": 37.775200000000005,
+                "cand_p90_us": 37.9392,
+                "cand_rel_iqr": 0.001800122831911014,
+                "speedup": 1.0203307990427581,
+                "window_class": "tie"
+              },
+              "L3_tall": {
+                "ref_label": "parent",
+                "ref_median_us": 106.81840000000001,
+                "ref_p90_us": 106.91373333333333,
+                "ref_rel_iqr": 0.0009736150326160961,
+                "cand_median_us": 160.03726666666668,
+                "cand_p90_us": 160.14853333333335,
+                "cand_rel_iqr": 0.00039574115862197717,
+                "speedup": 0.6674595375493791,
+                "window_class": "regression"
+              },
+              "L4_odd": {
+                "ref_label": "parent",
+                "ref_median_us": 75.14366666666666,
+                "ref_p90_us": 75.40566666666668,
+                "ref_rel_iqr": 0.0028478780646849634,
+                "cand_median_us": 66.3946,
+                "cand_p90_us": 66.65993333333333,
+                "cand_rel_iqr": 0.002631740131476594,
+                "speedup": 1.1317737687502698,
+                "window_class": "gain"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 3001,
+            "csv": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/timing/C1/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 9.24905,
+                "ref_p90_us": 9.8113,
+                "ref_rel_iqr": 0.009757758904968347,
+                "cand_median_us": 9.731525000000001,
+                "cand_p90_us": 10.1018,
+                "cand_rel_iqr": 0.0274879836407961,
+                "speedup": 0.9504214395996515
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.9765749999999995,
+                "ref_p90_us": 8.794799999999999,
+                "ref_rel_iqr": 0.0488931652996432,
+                "cand_median_us": 9.773050000000001,
+                "cand_p90_us": 10.0243,
+                "cand_rel_iqr": 0.028343250060114393,
+                "speedup": 0.8161807214738488
+              },
+              "M1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 12.405750000000001,
+                "ref_p90_us": 12.47325,
+                "ref_rel_iqr": 0.013882675372307272,
+                "cand_median_us": 9.84055,
+                "cand_p90_us": 10.173775000000001,
+                "cand_rel_iqr": 0.009580257201071044,
+                "speedup": 1.260676486578494
+              },
+              "M2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 10.71125,
+                "ref_p90_us": 10.814775000000001,
+                "ref_rel_iqr": 0.006231765666939036,
+                "cand_median_us": 9.917024999999999,
+                "cand_p90_us": 10.002775,
+                "cand_rel_iqr": 0.015528850638170211,
+                "speedup": 1.0800870220655894
+              },
+              "M3_med_odd": {
+                "ref_label": "pytorch",
+                "ref_median_us": 12.0145,
+                "ref_p90_us": 12.036750000000001,
+                "ref_rel_iqr": 0.004596529193890722,
+                "cand_median_us": 9.7533,
+                "cand_p90_us": 9.96855,
+                "cand_rel_iqr": 0.004331867162909068,
+                "speedup": 1.2318394799708816
+              },
+              "M4_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 28.361874999999998,
+                "ref_p90_us": 28.43365,
+                "ref_rel_iqr": 0.0014367879415589672,
+                "cand_median_us": 39.3759,
+                "cand_p90_us": 39.527924999999996,
+                "cand_rel_iqr": 0.002133284572543004,
+                "speedup": 0.7202851236416182
+              },
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 59.91473333333333,
+                "ref_p90_us": 60.1694,
+                "ref_rel_iqr": 0.0029931424769198416,
+                "cand_median_us": 50.96353333333333,
+                "cand_p90_us": 51.2142,
+                "cand_rel_iqr": 0.0029027291409674835,
+                "speedup": 1.1756393133390803
+              },
+              "L2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 40.455799999999996,
+                "ref_p90_us": 40.6984,
+                "ref_rel_iqr": 0.012754660641984543,
+                "cand_median_us": 37.94986666666667,
+                "cand_p90_us": 38.41786666666667,
+                "cand_rel_iqr": 0.009538900444094526,
+                "speedup": 1.0660327309011184
+              },
+              "L3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 49.99026666666667,
+                "ref_p90_us": 50.8536,
+                "ref_rel_iqr": 0.01425610852245912,
+                "cand_median_us": 160.62193333333335,
+                "cand_p90_us": 161.06526666666664,
+                "cand_rel_iqr": 0.0030215881683241974,
+                "speedup": 0.31122939208385403
+              },
+              "L4_odd": {
+                "ref_label": "pytorch",
+                "ref_median_us": 64.0386,
+                "ref_p90_us": 64.54260000000001,
+                "ref_rel_iqr": 0.010784120827126304,
+                "cand_median_us": 66.74926666666667,
+                "cand_p90_us": 67.22526666666667,
+                "cand_rel_iqr": 0.004683197518274694,
+                "speedup": 0.9593903153992204
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 3002,
+            "csv": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/timing/C1/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 9.229049999999999,
+                "ref_p90_us": 9.860299999999999,
+                "ref_rel_iqr": 0.06387439660636786,
+                "cand_median_us": 9.781775,
+                "cand_p90_us": 10.0823,
+                "cand_rel_iqr": 0.012162925440423718,
+                "speedup": 0.9434944066899923
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.968075000000001,
+                "ref_p90_us": 8.763325,
+                "ref_rel_iqr": 0.05383985467004278,
+                "cand_median_us": 9.672799999999999,
+                "cand_p90_us": 10.055525,
+                "cand_rel_iqr": 0.019255024398312916,
+                "speedup": 0.8237609585642215
+              },
+              "M1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 12.433,
+                "ref_p90_us": 12.531225000000001,
+                "ref_rel_iqr": 0.021151371350438417,
+                "cand_median_us": 9.860524999999999,
+                "cand_p90_us": 9.977525,
+                "cand_rel_iqr": 0.015082868305693732,
+                "speedup": 1.2608862104198306
+              },
+              "M2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 10.724025000000001,
+                "ref_p90_us": 10.865775,
+                "ref_rel_iqr": 0.002820769254081259,
+                "cand_median_us": 9.725275,
+                "cand_p90_us": 9.926525,
+                "cand_rel_iqr": 0.009200253977393975,
+                "speedup": 1.1026963247825898
+              },
+              "M3_med_odd": {
+                "ref_label": "pytorch",
+                "ref_median_us": 12.050975,
+                "ref_p90_us": 12.147225,
+                "ref_rel_iqr": 0.007924669995581227,
+                "cand_median_us": 9.655025,
+                "cand_p90_us": 9.985524999999999,
+                "cand_rel_iqr": 0.012480547694076383,
+                "speedup": 1.2481557530923015
+              },
+              "M4_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 28.4124,
+                "ref_p90_us": 28.513150000000003,
+                "ref_rel_iqr": 0.0029036617814756785,
+                "cand_median_us": 39.46665,
+                "cand_p90_us": 39.513925,
+                "cand_rel_iqr": 0.005123946420585445,
+                "speedup": 0.7199090877994458
+              },
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 59.944066666666664,
+                "ref_p90_us": 60.093333333333334,
+                "ref_rel_iqr": 0.003903639059078437,
+                "cand_median_us": 50.89886666666666,
+                "cand_p90_us": 51.01293333333333,
+                "cand_rel_iqr": 0.006994261823773311,
+                "speedup": 1.177709261371897
+              },
+              "L2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 40.41713333333333,
+                "ref_p90_us": 40.7104,
+                "ref_rel_iqr": 0.0008082380904468995,
+                "cand_median_us": 38.24053333333333,
+                "cand_p90_us": 38.3012,
+                "cand_rel_iqr": 0.009553562711817285,
+                "speedup": 1.0569186622222841
+              },
+              "L3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 50.2722,
+                "ref_p90_us": 50.342933333333335,
+                "ref_rel_iqr": 0.006975359476344302,
+                "cand_median_us": 160.49393333333333,
+                "cand_p90_us": 160.5786,
+                "cand_rel_iqr": 0.0007933840905306532,
+                "speedup": 0.31323426970656004
+              },
+              "L4_odd": {
+                "ref_label": "pytorch",
+                "ref_median_us": 63.86933333333333,
+                "ref_p90_us": 63.99326666666666,
+                "ref_rel_iqr": 0.0031835831489290607,
+                "cand_median_us": 66.3906,
+                "cand_p90_us": 66.75986666666667,
+                "cand_rel_iqr": 0.006255905705526632,
+                "speedup": 0.9620237403086178
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 3003,
+            "csv": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/timing/C1/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "S1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 9.2643,
+                "ref_p90_us": 9.6438,
+                "ref_rel_iqr": 0.01710598750040489,
+                "cand_median_us": 9.733799999999999,
+                "cand_p90_us": 10.007025,
+                "cand_rel_iqr": 0.021471573280733264,
+                "speedup": 0.9517660112186404
+              },
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.93785,
+                "ref_p90_us": 8.775549999999999,
+                "ref_rel_iqr": 0.05183393488161156,
+                "cand_median_us": 9.77605,
+                "cand_p90_us": 9.965525,
+                "cand_rel_iqr": 0.016394658374292315,
+                "speedup": 0.8119690468031567
+              },
+              "M1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 12.403475,
+                "ref_p90_us": 12.631725,
+                "ref_rel_iqr": 0.0058834318608292895,
+                "cand_median_us": 9.7118,
+                "cand_p90_us": 10.145275,
+                "cand_rel_iqr": 0.022755822813484636,
+                "speedup": 1.2771551102782182
+              },
+              "M2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 10.73025,
+                "ref_p90_us": 10.783275,
+                "ref_rel_iqr": 0.013396705575359283,
+                "cand_median_us": 9.935025,
+                "cand_p90_us": 10.159025,
+                "cand_rel_iqr": 0.009111703292140816,
+                "speedup": 1.0800425766417296
+              },
+              "M3_med_odd": {
+                "ref_label": "pytorch",
+                "ref_median_us": 12.049975,
+                "ref_p90_us": 12.128,
+                "ref_rel_iqr": 0.006201257678957908,
+                "cand_median_us": 9.62355,
+                "cand_p90_us": 10.057775,
+                "cand_rel_iqr": 0.02683261374440838,
+                "speedup": 1.2521340877326974
+              },
+              "M4_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 28.373375,
+                "ref_p90_us": 28.490625,
+                "ref_rel_iqr": 0.00211465854872729,
+                "cand_median_us": 39.376925,
+                "cand_p90_us": 39.505175,
+                "cand_rel_iqr": 0.0024690856383527806,
+                "speedup": 0.7205584234929466
+              },
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 59.8974,
+                "ref_p90_us": 60.01933333333333,
+                "ref_rel_iqr": 0.001913271694597811,
+                "cand_median_us": 50.91226666666667,
+                "cand_p90_us": 51.1156,
+                "cand_rel_iqr": 0.005265266785738801,
+                "speedup": 1.176482681318451
+              },
+              "L2_wide": {
+                "ref_label": "pytorch",
+                "ref_median_us": 40.40513333333333,
+                "ref_p90_us": 40.4918,
+                "ref_rel_iqr": 0.0021779410866934533,
+                "cand_median_us": 37.992533333333334,
+                "cand_p90_us": 38.302533333333336,
+                "cand_rel_iqr": 0.010668762985007527,
+                "speedup": 1.0635019512605985
+              },
+              "L3_tall": {
+                "ref_label": "pytorch",
+                "ref_median_us": 49.97293333333334,
+                "ref_p90_us": 50.276266666666665,
+                "ref_rel_iqr": 0.00297494376956067,
+                "cand_median_us": 160.3192666666667,
+                "cand_p90_us": 160.44993333333332,
+                "cand_rel_iqr": 0.00120135280059913,
+                "speedup": 0.31170884431024926
+              },
+              "L4_odd": {
+                "ref_label": "pytorch",
+                "ref_median_us": 63.7266,
+                "ref_p90_us": 64.01526666666668,
+                "ref_rel_iqr": 0.003808979818997508,
+                "cand_median_us": 66.56386666666667,
+                "cand_p90_us": 67.01586666666667,
+                "cand_rel_iqr": 0.0016625636731841603,
+                "speedup": 0.9573752726704577
+              }
+            }
+          }
+        ]
+      },
+      "profile": null
+    },
+    "C2": {
+      "candidate_id": "C2",
+      "valid": false,
+      "path": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/candidates/C2/candidate.py",
+      "stage": "numerical_mismatch",
+      "failure_diagnostics": {
+        "case": "M4_tall_rand_s2026",
+        "shape": [
+          8192,
+          1
+        ],
+        "atol": 0.001,
+        "rtol": 1e-05,
+        "max_abs_err": 40.995739,
+        "bad_elements": 8192,
+        "total_elements": 8192,
+        "first_bad_coord": [
+          0,
+          0
+        ],
+        "first_bad_got": -0.120469,
+        "first_bad_ref": -5.941372,
+        "max_err_coord": [
+          7411,
+          0
+        ],
+        "pattern_hint": "general_numerical_mismatch"
+      },
+      "repair_attempt": 1
+    },
+    "C3": {
+      "candidate_id": "C3",
+      "valid": true,
+      "path": "/srv/hlk-learning/week5-three-rounds/reduce/round1/evidence/candidates/C3/candidate.py",
+      "mechanism_family": "vectorized_load_aligned",
+      "selected_skill_strategy": null,
+      "parent_evidence_ids": [
+        "monday_parent_baselines",
+        "parent_source_reduce_sum_fp32",
+        "pmc_reduce_R07",
+        "monday_hardware_snapshot",
+        "monday_environment"
+      ],
+      "bottleneck_hypothesis": "The parent reduces one 256-column tile per block iteration with 128 threads, so each lane holds only 2 outstanding 4-byte loads (pmc_reduce_R07 audit: global_vec_loads=0, L1 active 1.6%, ALU 0.05%, 24 VGPR, 0 spills). Measured this session on HCU4, that leaves the memory pipeline issue/MLP limited rather than DRAM limited on long rows: 1024x16387 ran at 4.5 TB/s and 4096x4096 at 4.7 TB/s against the ~8.2 TB/s bus ceiling, and widening the per-block column tile to 4096 with 512 threads measured 1.122x-1.304x on exactly those geometries. The same widening is worthless or harmful where the full-call wall is host-saturated (4x16384: 1.006x, 9.36 us wall vs 4.69 us kernel) or where rows are short (8192x128 and 32768x256 flat at 1.00-1.01x with a barrier-free wave64 block, but 0.67-0.72x when candidate C1 forced them through LDS staging), and a second launch collapses to 0.516x/0.204x. Hence geometry routing that widens only the MLP-limited class, collapses short rows into one wave64, and leaves saturated geometries byte-identical to the parent.",
+      "expected_metric_change": "Single launch and AllReduce==1 everywhere; parent template preserved so unrouted shapes stay at parity. Predicted full-call wall vs parent: 4096x4096 -> 0.891x (1.122x, 3-window confirmed), 1024x16387 -> ~0.77x and 256x32768 -> ~0.81x (shared/wide-tile 4096 measured 1.304x and 1.238x), 1024x1024 -> ~0.99x, 8192x128 -> ~0.99x (wave64 measured 1.011x), and exact parent parity on 256x256, 1x4097, 4x16384, 128x4097 and 32768x256.",
+      "falsification": "Falsified if the 3-window paired run shows any shape regressing beyond the A/A gate G: the two live risks are the 4096-wide fragment spilling or over-subscribing registers on the mid-size square 1024x1024 (C1 reached 0.80x there) and the wave64 short-row branch losing parity on 8192x128. Falsified also if the audit reports AllReduce>1, a second launch, or scratch>0. The audit will legitimately show global_vec_load_count=0: micro-sweeps S1-S6 returned global_vec_loads=0 for every strategy and thread count, so the claimed mechanism is a wider per-lane outstanding-load window (MLP), not 128-bit load widening - any measured gain must be attributed to issue-level parallelism, and if the wide branch instead shows no gain the MLP hypothesis is wrong and the shape is DRAM-bound.",
+      "composed_dispatch": null,
+      "correctness": {
+        "passed": true,
+        "checks_passed": 30,
+        "max_abs_err": 0.00013256072998046875
+      },
+      "fingerprint": {
+        "device_code_sha256": "f248bc41a2d15922a2dda6b648885f5305ae9807f365f9006dab0397d4d22bc3",
+        "launch_sha256": "d6a084f98efbd3b1d5b8c2f41fabb35b4f0464bbdeaf2c7694154c7846082916",
+        "source_sha256": "0527f92926913e7d46da3f76f30355594158bd0a09a844c2ed60f81598dcce9a",
+        "combined_device_key": "32e7d38a9d01a1b1d96d763ebf5798b77e4c41ec89eabbebde0684d1bbeb34e0"
+      },
+      "hip_audit": {
+        "R05": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+          ]
+        },
+        "R06": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+          ]
+        },
+        "R07": {
+          "allreduce_count": 1,
+          "syncthreads_count": 0,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 0,
+          "claim_mismatches": [
+            "no_global_vector_load: compiled HIP has 0 global float2/float4 loads (local make_float2 clears do not count)"
+          ]
+        }
+      },
+      "isa_summary": {
+        "status": "compile_failed",
+        "error_tail": ": 'linker' input unused [-Wunused-command-line-argument]\ndcc: warning: argument unused during compilation: '-fuse-ld=lld' [-Wunused-command-line-argument]\n/srv/hlk-learning/week5-three-rounds/tmp/tmp2h76gl54/kernel.hip:2:10: fatal error: 'tl_templates/hcu/atomic.h' file not found\n#include <tl_templates/hcu/atomic.h>\n         ^~~~~~~~~~~~~~~~~~~~~~~~~~~\n1 error generated when compiling for gfx936.\n"
+      },
+      "paired_benchmark": null,
+      "profile": null
+    }
+  },
+  "aa_calibration": {
+    "aa_d": 0.021347107750268712,
+    "max_rel_iqr": 0.04056945402806063,
+    "gate_g": 0.06404132325080614,
+    "attempts": 1,
+    "shapes": {
+      "S1_sq": {
+        "ref_label": "parent",
+        "ref_median_us": 9.50605,
+        "ref_p90_us": 9.7903,
+        "ref_rel_iqr": 0.004520805171443471,
+        "cand_median_us": 9.516549999999999,
+        "cand_p90_us": 9.6878,
+        "cand_rel_iqr": 0.0054615380573843,
+        "speedup": 0.9988966589783064
+      },
+      "S2_narrow": {
+        "ref_label": "parent",
+        "ref_median_us": 9.60655,
+        "ref_p90_us": 10.0578,
+        "ref_rel_iqr": 0.012358755224300038,
+        "cand_median_us": 9.644275,
+        "cand_p90_us": 9.69505,
+        "cand_rel_iqr": 0.009150506388504953,
+        "speedup": 0.9960883529347722
+      },
+      "M1_sq": {
+        "ref_label": "parent",
+        "ref_median_us": 9.546299999999999,
+        "ref_p90_us": 9.78255,
+        "ref_rel_iqr": 0.00960843468149967,
+        "cand_median_us": 9.34755,
+        "cand_p90_us": 9.82305,
+        "cand_rel_iqr": 0.04056945402806063,
+        "speedup": 1.0212622558852318
+      },
+      "M2_wide": {
+        "ref_label": "parent",
+        "ref_median_us": 9.263549999999999,
+        "ref_p90_us": 9.50705,
+        "ref_rel_iqr": 0.014546259263457356,
+        "cand_median_us": 9.4613,
+        "cand_p90_us": 9.6243,
+        "cand_rel_iqr": 0.03133818819823933,
+        "speedup": 0.9790990667244458
+      },
+      "M3_med_odd": {
+        "ref_label": "parent",
+        "ref_median_us": 9.524550000000001,
+        "ref_p90_us": 9.703775,
+        "ref_rel_iqr": 0.008580457869400704,
+        "cand_median_us": 9.47855,
+        "cand_p90_us": 9.6418,
+        "cand_rel_iqr": 0.03307467914396202,
+        "speedup": 1.0048530629684922
+      },
+      "M4_tall": {
+        "ref_label": "parent",
+        "ref_median_us": 28.230399999999996,
+        "ref_p90_us": 28.4329,
+        "ref_rel_iqr": 0.00045075521423712224,
+        "cand_median_us": 28.223899999999997,
+        "cand_p90_us": 28.285649999999997,
+        "cand_rel_iqr": 0.0006288996205343517,
+        "speedup": 1.0002303012694915
+      },
+      "L1_sq": {
+        "ref_label": "parent",
+        "ref_median_us": 56.90813333333333,
+        "ref_p90_us": 57.31146666666667,
+        "ref_rel_iqr": 0.0028701228412576175,
+        "cand_median_us": 56.971466666666664,
+        "cand_p90_us": 57.04273333333333,
+        "cand_rel_iqr": 0.0020606806682174775,
+        "speedup": 0.9988883324049934
+      },
+      "L2_wide": {
+        "ref_label": "parent",
+        "ref_median_us": 38.69913333333333,
+        "ref_p90_us": 38.96913333333334,
+        "ref_rel_iqr": 0.007443749816964005,
+        "cand_median_us": 38.5818,
+        "cand_p90_us": 38.64313333333334,
+        "cand_rel_iqr": 0.0019871200064970527,
+        "speedup": 1.0030411575751605
+      },
+      "L3_tall": {
+        "ref_label": "parent",
+        "ref_median_us": 106.81506666666668,
+        "ref_p90_us": 107.17699999999999,
+        "ref_rel_iqr": 0.0009237148816708069,
+        "cand_median_us": 106.75966666666666,
+        "cand_p90_us": 106.81233333333333,
+        "cand_rel_iqr": 0.0005426518753963163,
+        "speedup": 1.0005189225643893
+      },
+      "L4_odd": {
+        "ref_label": "parent",
+        "ref_median_us": 75.27306666666667,
+        "ref_p90_us": 75.8904,
+        "ref_rel_iqr": 0.004950863345543796,
+        "cand_median_us": 75.30973333333333,
+        "cand_p90_us": 75.4184,
+        "cand_rel_iqr": 0.0029124168102218433,
+        "speedup": 0.9995131218098414
+      }
+    },
+    "history": [
+      {
+        "attempt": 1,
+        "aa_d": 0.021347,
+        "max_rel_iqr": 0.040569,
+        "passed": true
+      }
+    ]
+  },
+  "final_decision": null,
+  "cost": {
+    "model_requests": 8,
+    "tool_calls": 12,
+    "total_tokens": 374267,
+    "model_wall_sec": 726.44,
+    "anomalies": 0
+  }
+}

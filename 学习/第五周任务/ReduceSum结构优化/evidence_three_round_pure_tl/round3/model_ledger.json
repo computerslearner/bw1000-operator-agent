@@ -1,0 +1,133 @@
+{
+  "model": "Qwen3.8-Flash-Next",
+  "pci_bus_id": "0000:b8:00.0",
+  "session_mode": "legacy",
+  "target_shape": null,
+  "ablation_arm": null,
+  "skill_bundle_sha256": "e2c15390678763d4c1e84c8bebf94960f27b1dbcb20a71d78f54480170473971",
+  "model_calls": [
+    {
+      "step": 1,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 3214,
+      "completion_tokens": 32,
+      "total_tokens": 3246,
+      "elapsed_sec": 1.463,
+      "response_id": "chatcmpl-807fd462cc9dbd7b"
+    },
+    {
+      "step": 2,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 16285,
+      "completion_tokens": 2460,
+      "total_tokens": 18745,
+      "elapsed_sec": 109.087,
+      "response_id": "chatcmpl-a583d8cc09939550"
+    },
+    {
+      "step": 3,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 32657,
+      "completion_tokens": 1845,
+      "total_tokens": 34502,
+      "elapsed_sec": 115.383,
+      "response_id": "chatcmpl-a0afb7980eb818f5"
+    },
+    {
+      "step": 4,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 37031,
+      "completion_tokens": 1658,
+      "total_tokens": 38689,
+      "elapsed_sec": 36.727,
+      "response_id": "chatcmpl-91b7c8bc8f1e8059"
+    },
+    {
+      "step": 5,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 41204,
+      "completion_tokens": 1135,
+      "total_tokens": 42339,
+      "elapsed_sec": 60.708,
+      "response_id": "chatcmpl-b216164294ee4838"
+    },
+    {
+      "step": 6,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 44816,
+      "completion_tokens": 1081,
+      "total_tokens": 45897,
+      "elapsed_sec": 40.997,
+      "response_id": "chatcmpl-84200b3ae7817baa"
+    },
+    {
+      "step": 7,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 47946,
+      "completion_tokens": 1336,
+      "total_tokens": 49282,
+      "elapsed_sec": 26.607,
+      "response_id": "chatcmpl-9a388e0268ca1208"
+    },
+    {
+      "step": 8,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 51749,
+      "completion_tokens": 2561,
+      "total_tokens": 54310,
+      "elapsed_sec": 49.034,
+      "response_id": "chatcmpl-b03a5590d2016001"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "inspect_hardware_and_parent",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "estimate_reduce_config",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "micro_sweep_reduce",
+      "elapsed_sec": 3.33
+    },
+    {
+      "tool": "micro_sweep_reduce",
+      "elapsed_sec": 2.932
+    },
+    {
+      "tool": "micro_sweep_reduce",
+      "elapsed_sec": 4.346
+    },
+    {
+      "tool": "micro_sweep_reduce",
+      "elapsed_sec": 4.27
+    },
+    {
+      "tool": "micro_sweep_reduce",
+      "elapsed_sec": 4.275
+    },
+    {
+      "tool": "micro_sweep_reduce",
+      "elapsed_sec": 6.615
+    }
+  ],
+  "anomalies": []
+}
