@@ -18,6 +18,8 @@ except ModuleNotFoundError:  # isolated server probe source package
 
 PROPOSAL_FIELDS = {"action", "mechanism", "route", "shape_ids", "hardware_evidence_ids",
                    "resource_prediction", "edits", "expected_schedule_delta", "proof_obligations"}
+CONTEXT_FIELDS = {"semantic_contract", "execution_schedule", "lineage", "hardware_evidence", "shape_guard"}
+RESPONSE_FIELDS = PROPOSAL_FIELDS | CONTEXT_FIELDS
 TASKS = {
     "layernorm_compat_v1": {"shape": "L02", "dims": [2048, 4096],
                              "mechanisms": ["vectorized_load", "reduction_mapping"],
@@ -49,16 +51,19 @@ def _usage(value):
 def schema(task: str) -> dict:
     mechanisms = TASKS[task]["mechanisms"]
     return {"type": "object", "additionalProperties": False,
-            "required": sorted(PROPOSAL_FIELDS), "properties": {
+            "required": sorted(RESPONSE_FIELDS), "properties": {
                 "action": {"type": "string", "enum": ["repair", "noop"]},
                 "mechanism": {"type": "string", "enum": mechanisms},
                 "route": {"const": "repair_performance"},
                 "shape_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 1, "const": [TASKS[task]["shape"]]},
                 "hardware_evidence_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1},
-                "resource_prediction": {"type": "object"},
-                "edits": {"type": "array", "items": {"type": "object", "required": ["file", "unique_anchor", "old_hash", "new_text", "expected_match_count"]}},
+                "resource_prediction": {"type": "object", "properties": {"source": {"type": "string", "enum": ["measured", "prediction", "unavailable"]}}, "required": ["source"]},
+                "edits": {"type": "array", "items": {"type": "object", "properties": {"file": {"type": "string"}, "unique_anchor": {"type": "string"}, "old_hash": {"type": "string", "minLength": 64}, "new_text": {"type": "string"}, "expected_match_count": {"type": "integer", "const": 1}}, "required": ["file", "unique_anchor", "old_hash", "new_text", "expected_match_count"], "additionalProperties": False}},
                 "expected_schedule_delta": {"type": "object"},
                 "proof_obligations": {"type": "array", "items": {"type": "string"}},
+                "semantic_contract": {"type": "object"}, "execution_schedule": {"type": "object"},
+                "lineage": {"type": "object"}, "hardware_evidence": {"type": "object"},
+                "shape_guard": {"type": "object"},
             }}
 
 
@@ -74,6 +79,7 @@ def request_body(config: dict, task: str, request_id: str) -> dict:
             "grid_block_tile": "must be specified by proposal", "resource_source": "prediction or unavailable"},
         "contract": "semantic contract unchanged; execution schedule may change",
         "stop": "output noop if no new legal mechanism; do not use threads-only or unknown API",
+        "proposal_must_include": sorted(CONTEXT_FIELDS),
     }
     proposal_schema, _ = compatibilize_schema(schema(task)); validate_proposal_contract(proposal_schema)
     return {"model": config["name"], "messages": [
@@ -82,6 +88,35 @@ def request_body(config: dict, task: str, request_id: str) -> dict:
         "max_tokens": 2048, "temperature": 0.2, "stream": False,
         "chat_template_kwargs": {"enable_thinking": True}, "thinking_token_budget": 384,
         "structured_outputs": {"json": proposal_schema, "disable_any_whitespace": True}}
+
+
+def validate_generated_proposal(proposal: dict, task: str) -> None:
+    spec = TASKS[task]
+    if set(proposal) != RESPONSE_FIELDS:
+        raise ValueError("generation Proposal v2 top-level fields mismatch")
+    if proposal.get("mechanism") not in spec["mechanisms"] or proposal.get("route") != "repair_performance":
+        raise ValueError("generation Proposal v2 mechanism/route mismatch")
+    if proposal.get("shape_ids") != [spec["shape"]]:
+        raise ValueError("generation Proposal v2 shape mismatch")
+    prediction = proposal.get("resource_prediction")
+    if not isinstance(prediction, dict) or prediction.get("source") not in {"measured", "prediction", "unavailable"}:
+        raise ValueError("resource_prediction source is invalid")
+    if prediction.get("source") == "prediction" and prediction.get("measured") is True:
+        raise ValueError("prediction cannot be marked measured")
+    edits = proposal.get("edits")
+    if not isinstance(edits, list):
+        raise ValueError("edits must be an array")
+    required_edit = {"file", "unique_anchor", "old_hash", "new_text", "expected_match_count"}
+    for edit in edits:
+        if set(edit) != required_edit:
+            raise ValueError("edit schema requires old_hash and expected_match_count")
+        if not isinstance(edit["old_hash"], str) or len(edit["old_hash"]) != 64:
+            raise ValueError("edit old_hash must be SHA-256")
+        if edit["expected_match_count"] != 1:
+            raise ValueError("edit expected_match_count must equal one")
+    for field in CONTEXT_FIELDS:
+        if not isinstance(proposal.get(field), dict) or not proposal[field]:
+            raise ValueError(f"{field} context is required")
 
 
 def run(task: str, config_path: Path, out: Path) -> dict:
@@ -110,8 +145,7 @@ def run(task: str, config_path: Path, out: Path) -> dict:
         if not isinstance(content, str) or choices[0].get("finish_reason") != "stop":
             raise ValueError("generation response choices schema failure")
         proposal = json.loads(content)
-        if set(proposal) != PROPOSAL_FIELDS or proposal.get("mechanism") not in spec["mechanisms"] or proposal.get("route") != "repair_performance" or proposal.get("shape_ids") != [spec["shape"]]:
-            raise ValueError("generation Proposal v2 schema or mechanism rejected")
+        validate_generated_proposal(proposal, task)
         (out / "proposal.json").write_text(json.dumps(proposal, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         state.update(status="parsed", response_sha256=response_hash, model=data.get("model"), usage=usage,
                      response_headers_summary=header_summary, service_seconds=time.monotonic() - started)

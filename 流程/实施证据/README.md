@@ -14,6 +14,8 @@
 
 只读服务诊断 `controller-v2-model-service/diagnostics-01/service-diagnosis.json` 已定位到 qwen-vLLM/xgrammar 的 structured-output schema 编译错误：数组节点缺少 `items/prefixItems`，触发 `minItems is greater than the number of prefixItems`；服务进程、端口和容器仍在运行，未覆盖服务器部署。`agent/schema_compat.py` 增加递归兼容检查和最小 typed-items 变换，schema-fix 证据保留旧/新 hash、字段路径和 `request_not_sent=true`；离线测试通过后才允许最多一次新的 LayerNorm probe。controller-menu 路线已停止，不计入主线统计。
 
+新的 LayerNorm probe 使用修复后的 xgrammar schema 返回 HTTP 200、response hash、模型和 usage，但模型输出 `edits=[{}]` 且 `resource_prediction` 缺少 `source=prediction`；原始 response 保留在 `controller-v2-engineering-probe-02/layernorm/`，单列为 `generation_schema_failure/controller_rejected`，未进入 binding/compile/GPU。该请求已耗尽唯一新 LayerNorm 验证机会，不重试、不派发 MatMul。
+
 完全离线的 mock 状态机位于 `.../controller-v2-model-service/mock-01/`，覆盖 LayerNorm `vectorized_load`、MatMul `lds_reuse` 合法候选，以及 HTTP 500、生成 schema 错误、threads-only、语义变化和重复 schedule 五类拒绝；7 个 fixture 均为 `synthetic_fixture=true`、`model_requests=0`、`device_runs=0`，没有模型请求、设备计时或正式性能资格。合法 fixture 均进入 candidate binding/compile/correctness/pair gate，但其合成反馈为 `0.952×`，因此性能晋升为 false，不制造收益。`analysis.verify_h2_mock` 已对这些字段和 fail-closed 条件作机器断言。门禁汇总位于 `.../controller-v2-performance-repair/retry-02-gate/retry-02-gate.json`，明确 `model_health_pass=true`、`generation_schema_pass=true`、`endpoint_available=false`、`real_repair_allowed=false`。服务器 H2 使用独立 H 源包绑定 retry-01 controller 依赖完成；未删除或覆盖任何旧证据。关键摘要 SHA-256：diagnostics-v2 `5161869a2e799556f588f90631717e1b8c64651f0ee07a3ffa9a1192644c8d3c`，mock-v2 `5e8258367e4f66854200e3e086bde8a1865dce2cb2636a137ba3546def3d1610`，gate `4fc62f61e119118acf430de40fc16e729f37c1ba5679557c409c0844ccc69d5a`。
 
 ## 三轮探索与整版复测

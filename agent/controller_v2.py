@@ -21,6 +21,9 @@ PROPOSAL_FIELDS = (
     "resource_prediction", "edits", "expected_schedule_delta",
     "proof_obligations",
 )
+OPTIONAL_PROPOSAL_FIELDS = (
+    "semantic_contract", "execution_schedule", "lineage", "hardware_evidence", "shape_guard",
+)
 ACTIONS = {"proposal", "repair", "noop"}
 ROUTES = {"measurement", "repair_compile", "repair_numeric",
           "repair_performance", "exploration"}
@@ -155,6 +158,11 @@ def schema() -> dict[str, Any]:
             "edits": {"type": "array", "maxItems": 2, "items": edit},
             "expected_schedule_delta": {"type": "object"},
             "proof_obligations": {"type": "array", "items": string},
+            "semantic_contract": {"type": "object"},
+            "execution_schedule": {"type": "object"},
+            "lineage": {"type": "object"},
+            "hardware_evidence": {"type": "object"},
+            "shape_guard": {"type": "object"},
         },
         "required": list(PROPOSAL_FIELDS),
         "additionalProperties": False,
@@ -183,7 +191,8 @@ def validate_proposal(proposal: dict[str, Any], *, task: str,
                       candidate_schedule: dict[str, Any] | None = None) -> dict[str, Any]:
     """Validate a Proposal v2 and return fingerprints used by the evidence ledger."""
     _require(isinstance(proposal, dict), "proposal must be an object")
-    _require(set(proposal) == set(PROPOSAL_FIELDS), "Proposal v2 fields differ")
+    _require(set(proposal).issubset(set(PROPOSAL_FIELDS) | set(OPTIONAL_PROPOSAL_FIELDS))
+             and set(PROPOSAL_FIELDS).issubset(set(proposal)), "Proposal v2 fields differ")
     _require(proposal["action"] in ACTIONS, "invalid Proposal v2 action")
     _require(task in MECHANISMS, f"unknown task: {task}")
     _require(proposal["mechanism"] in MECHANISMS[task],
