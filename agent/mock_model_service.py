@@ -82,9 +82,12 @@ def run_fixture(name: str) -> dict[str, Any]:
         checked = validate_repair(parsed["proposal"], task=task, shape="L02", hardware_evidence_ids={"bw1000", "mock-graph"},
             parent_semantic=sem, candidate_semantic=candidate_sem, parent_schedule={"threads": 128},
             candidate_schedule=schedule, historical_fingerprints=historical, performance=fb)
+        performance_gate = gate(fb["speedup"], fb["reference_iqr"], fb["candidate_iqr"])
         record.update(status="candidate_bound", proposal=checked, candidate_entered_compile=True,
                       candidate_correctness=True, candidate_pair=True,
-                      performance_gate=gate(1.04, .02, .03), status_final="synthetic_pass")
+                      performance_gate=performance_gate,
+                      performance_promoted=performance_gate["passed"],
+                      status_final="synthetic_pass")
     except Exception as exc:
         record.update(status="stopped", failure_class="model_rejected", error=str(exc))
     return record

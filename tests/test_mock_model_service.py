@@ -12,6 +12,8 @@ class MockModelServiceTests(unittest.TestCase):
             self.assertTrue(result["candidate_entered_compile"])
             self.assertTrue(result["candidate_correctness"])
             self.assertTrue(result["candidate_pair"])
+            self.assertFalse(result["performance_gate"]["passed"])
+            self.assertFalse(result["performance_promoted"])
 
     def test_http_500_is_fail_closed_without_retry(self):
         result = run_fixture("http_500")
