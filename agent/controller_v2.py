@@ -39,6 +39,19 @@ SCHEDULE_KEYS = {
     "registers", "launch", "threads", "num_stages",
 }
 
+LINEAGE_FIELDS = {
+    "operator", "shape", "dtype", "layout", "parent_id", "parent_source_hash",
+    "source_hash", "proposal_hash", "device_pci", "image_digest", "controller_revision",
+}
+HARDWARE_EVIDENCE_FIELDS = {
+    "pci", "image_digest", "shape", "dtype", "grid", "block", "tile",
+    "elements_per_thread", "dynamic_shared_memory_bytes", "resource_prediction",
+}
+FAILURE_CLASSES = {
+    "model_service_failure", "generation_schema_failure", "model_rejected",
+    "controller_binding_error", "compile", "numeric", "performance", "platform",
+}
+
 
 def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
@@ -219,6 +232,120 @@ def validate_proposal(proposal: dict[str, Any], *, task: str,
     }
 
 
+def _sha256(value: Any, name: str) -> str:
+    _require(isinstance(value, str) and len(value) == 64
+             and all(c in "0123456789abcdef" for c in value),
+             f"{name} must be a lowercase SHA-256")
+    return value
+
+
+def validate_candidate_lineage(lineage: dict[str, Any], *, task: str,
+                               shape: str, semantic: dict[str, Any],
+                               proposal_hash: str | None = None,
+                               expected_pci: str | None = None,
+                               expected_image_digest: str | None = None) -> dict[str, Any]:
+    """Require the immutable identity envelope before a candidate can compile."""
+    _require(isinstance(lineage, dict), "candidate lineage must be an object")
+    _require(set(lineage) == LINEAGE_FIELDS, "candidate lineage fields incomplete")
+    _require(lineage["operator"] == task, "candidate lineage operator mismatch")
+    _require(lineage["shape"] == shape, "candidate lineage shape mismatch")
+    _require(lineage["dtype"] == semantic.get("dtype"), "candidate lineage dtype mismatch")
+    _require(lineage["layout"] == semantic.get("layout"), "candidate lineage layout mismatch")
+    for key in ("parent_id", "controller_revision", "device_pci", "image_digest"):
+        _require(isinstance(lineage[key], str) and lineage[key],
+                 f"candidate lineage {key} missing")
+    _sha256(lineage["parent_source_hash"], "parent_source_hash")
+    _sha256(lineage["source_hash"], "source_hash")
+    _sha256(lineage["proposal_hash"], "proposal_hash")
+    if proposal_hash is not None:
+        _require(lineage["proposal_hash"] == proposal_hash, "proposal_hash does not match candidate")
+    if expected_pci is not None:
+        _require(lineage["device_pci"] == expected_pci, "candidate lineage PCI mismatch")
+    if expected_image_digest is not None:
+        _require(lineage["image_digest"] == expected_image_digest,
+                 "candidate lineage image mismatch")
+    return copy.deepcopy(lineage)
+
+
+def validate_hardware_evidence(evidence: dict[str, Any], *, expected_pci: str,
+                               expected_image_digest: str, expected_shape: str,
+                               expected_dtype: Any) -> dict[str, Any]:
+    """Validate the hardware packet without promoting predictions to measurements."""
+    _require(isinstance(evidence, dict), "hardware evidence must be an object")
+    _require(HARDWARE_EVIDENCE_FIELDS.issubset(evidence),
+             "hardware evidence fields incomplete")
+    _require(evidence["pci"] == expected_pci, "hardware evidence PCI mismatch")
+    _require(evidence["image_digest"] == expected_image_digest,
+             "hardware evidence image mismatch")
+    _require(evidence["shape"] == expected_shape, "hardware evidence shape mismatch")
+    _require(evidence["dtype"] == expected_dtype, "hardware evidence dtype mismatch")
+    _require(isinstance(evidence["grid"], (list, tuple)) and evidence["grid"],
+             "hardware grid is missing")
+    _require(isinstance(evidence["block"], (list, tuple)) and evidence["block"],
+             "hardware block is missing")
+    _require(isinstance(evidence["tile"], (list, tuple)) and evidence["tile"],
+             "hardware tile is missing")
+    _require(isinstance(evidence["elements_per_thread"], (int, float))
+             and evidence["elements_per_thread"] > 0,
+             "hardware elements_per_thread is invalid")
+    _require(isinstance(evidence["dynamic_shared_memory_bytes"], int)
+             and evidence["dynamic_shared_memory_bytes"] >= 0,
+             "hardware dynamic shared memory is invalid")
+    prediction = evidence["resource_prediction"]
+    _require(isinstance(prediction, dict)
+             and prediction.get("source") in {"prediction", "profile", "device_package"},
+             "resource_prediction source is invalid")
+    if prediction.get("source") == "prediction":
+        _require(prediction.get("measured") is not True,
+                 "prediction cannot be marked measured")
+    return copy.deepcopy(evidence)
+
+
+def validate_candidate(*, proposal: dict[str, Any], task: str, shape: str,
+                        hardware_evidence_ids: set[str] | list[str],
+                        parent_semantic: dict[str, Any],
+                        candidate_semantic: dict[str, Any],
+                        parent_schedule: dict[str, Any],
+                        candidate_schedule: dict[str, Any],
+                        lineage: dict[str, Any], hardware_evidence: dict[str, Any],
+                        expected_pci: str, expected_image_digest: str,
+                        source: str | None = None,
+                        shape_dims: list[int] | tuple[int, ...] | None = None) -> dict[str, Any]:
+    """Strict pre-compile admission combining semantics, schedule and lineage."""
+    checked = validate_proposal(
+        proposal, task=task, shape_ids={shape}, hardware_evidence_ids=hardware_evidence_ids,
+        parent_semantic=parent_semantic, candidate_semantic=candidate_semantic,
+        parent_schedule=parent_schedule, candidate_schedule=candidate_schedule)
+    _require(proposal["action"] == "noop" or proposal["route"] in ROUTES,
+             "candidate route is not registered")
+    if proposal["action"] != "noop":
+        delta = proposal.get("expected_schedule_delta") or {}
+        _require(delta, "candidate schedule delta is empty")
+        _require(not set(delta).issubset({"threads", "launch"}),
+                 "parameter_only schedule change rejected")
+        _require(checked["execution_schedule_fingerprint"] != fingerprint(parent_schedule),
+                 "candidate execution schedule is unchanged")
+    if source is not None and proposal.get("edits"):
+        edited_source = apply_exact_edits(source, proposal["edits"])
+        if shape_dims is not None:
+            _require(has_shape_guard(edited_source, shape_dims), "candidate shape guard missing")
+    validate_hardware_evidence(
+        hardware_evidence, expected_pci=expected_pci,
+        expected_image_digest=expected_image_digest, expected_shape=shape,
+        expected_dtype=parent_semantic.get("dtype"))
+    validate_candidate_lineage(
+        lineage, task=task, shape=shape, semantic=parent_semantic,
+        proposal_hash=checked["proposal_fingerprint"], expected_pci=expected_pci,
+        expected_image_digest=expected_image_digest)
+    return {**checked, "lineage": copy.deepcopy(lineage),
+            "hardware_evidence": copy.deepcopy(hardware_evidence)}
+
+
+def bind_candidate(**kwargs: Any) -> dict[str, Any]:
+    """Named candidate-binding entry point used by compile adapters."""
+    return validate_candidate(**kwargs)
+
+
 def apply_exact_edits(source: str, edits: list[dict[str, Any]]) -> str:
     """Apply only uniquely anchored, hash-checked edits; no source injection."""
     result = source
@@ -310,8 +437,11 @@ def aggregate_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-__all__ = ["PROPOSAL_FIELDS", "canonical", "fingerprint", "semantic_contract",
+__all__ = ["PROPOSAL_FIELDS", "LINEAGE_FIELDS", "HARDWARE_EVIDENCE_FIELDS",
+           "FAILURE_CLASSES", "canonical", "fingerprint", "semantic_contract",
            "execution_schedule", "contract_bundle", "schema", "validate_proposal",
+           "validate_candidate_lineage", "validate_hardware_evidence", "validate_candidate",
+           "bind_candidate",
            "apply_exact_edits", "has_shape_guard", "stable_edit",
            "extract_semantic_contract", "classify_failure",
            "aggregate_metrics"]

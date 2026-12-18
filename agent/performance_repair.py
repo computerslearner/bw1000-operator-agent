@@ -18,6 +18,16 @@ LayerNorm 禁止只改 threads/tile；必须在 row_cache/vectorized_load/reduct
 编辑必须包含 file、唯一上下文锚点、old_hash、new_text、expected_match_count=1 和 shape guard。若没有保持 semantic_contract 且有硬件依据的新机制，输出 action=noop、edits=[]、expected_schedule_delta={}。不得重复已有 execution_schedule fingerprint。"""
 
 
+FAILURE_CLASSES = {
+    "model_service_failure", "generation_schema_failure", "model_rejected",
+    "controller_binding_error", "compile", "numeric", "performance", "platform",
+}
+COST_FIELDS = (
+    "request_count", "input_tokens", "output_tokens", "thinking_tokens",
+    "service_seconds", "compile_seconds", "correctness_seconds", "performance_seconds",
+)
+
+
 PERFORMANCE_FIELDS = (
     "task", "shape", "pci", "parent_candidate", "candidate",
     "parent_median_us", "candidate_median_us", "speedup", "reference_iqr",
@@ -82,6 +92,77 @@ def gate(speedup: float, reference_iqr: float, candidate_iqr: float) -> dict[str
             "speedup": speedup, "reference_iqr": reference_iqr,
             "candidate_iqr": candidate_iqr,
             "reason": "stable_gain" if passed else "retained_parent"}
+
+
+def select_repair_parent(*, g0: dict[str, Any], feedback: dict[str, Any],
+                         frozen_f: dict[str, Any]) -> dict[str, Any]:
+    """Keep the frozen F parent when Feedback is slower or invalid."""
+    if not frozen_f or not frozen_f.get("candidate"):
+        raise ValueError("frozen F parent is required")
+    if feedback.get("candidate_median_us", float("inf")) <= feedback.get("parent_median_us", 0):
+        raise ValueError("repair parent selection requires a regressed Feedback candidate")
+    return {
+        "g0": copy.deepcopy(g0), "feedback": copy.deepcopy(feedback),
+        "f": copy.deepcopy(frozen_f), "repair_parent": copy.deepcopy(frozen_f),
+        "feedback_can_replace_f": False, "transition": "G0->Feedback->F->Repair",
+    }
+
+
+def classify_request_failure(*, http_status: int | None = None,
+                             error_type: str | None = None,
+                             stage: str = "", error: str = "") -> str:
+    """Classify service/protocol/controller/device failures without retry semantics."""
+    text = f"{stage} {error_type or ''} {error}".lower()
+    if ((http_status is not None and http_status >= 500)
+            or "httperror" in text or "timeout" in text):
+        return "model_service_failure" if stage in {"request", "generation", ""} else "platform"
+    if "schema" in text or "json" in text:
+        return "generation_schema_failure"
+    if "proposal" in text or "semantic" in text or "schedule" in text:
+        return "model_rejected"
+    if "anchor" in text or "binding" in text or "shape" in text:
+        return "controller_binding_error"
+    if "compile" in text:
+        return "compile"
+    if "numeric" in text or "correctness" in text:
+        return "numeric"
+    if "performance" in text or "iqr" in text:
+        return "performance"
+    if "device" in text or "docker" in text or "platform" in text:
+        return "platform"
+    return "controller_binding_error"
+
+
+def cost_record(*, request_count: int = 0, input_tokens: int | None = 0,
+                output_tokens: int | None = 0, thinking_tokens: int | None = 0,
+                service_seconds: float | None = 0.0, compile_seconds: float | None = 0.0,
+                correctness_seconds: float | None = 0.0,
+                performance_seconds: float | None = 0.0) -> dict[str, Any]:
+    values = locals().copy()
+    if request_count < 0 or request_count != int(request_count):
+        raise ValueError("request_count must be a non-negative integer")
+    for key in COST_FIELDS[1:]:
+        value = values[key]
+        if value is not None and value < 0:
+            raise ValueError(f"{key} cannot be negative")
+    return {key: values[key] for key in COST_FIELDS}
+
+
+def early_stop(*, cost: dict[str, Any], request_budget: int,
+               consecutive_failures: int = 0, service_available: bool = True,
+               mechanisms_seen: set[str] | list[str] = (),
+               proposed_mechanism: str | None = None) -> dict[str, Any]:
+    """Single decision point for budget/service/failure/no-new-mechanism stopping."""
+    reasons = []
+    if cost.get("request_count", 0) >= request_budget:
+        reasons.append("budget_exhausted")
+    if not service_available:
+        reasons.append("model_service_unavailable")
+    if consecutive_failures >= 2:
+        reasons.append("two_consecutive_failures")
+    if proposed_mechanism and proposed_mechanism in set(mechanisms_seen):
+        reasons.append("no_new_mechanism")
+    return {"stop": bool(reasons), "reasons": reasons, "retry": False}
 
 
 def repair_prompt_context(*, feedback: dict[str, Any], parent_semantic: dict[str, Any],
@@ -153,5 +234,6 @@ def validate_repair(proposal: dict[str, Any], *, task: str, shape: str,
     return {"status": "accepted", "performance_feedback": feedback, **checked}
 
 
-__all__ = ["PERFORMANCE_FIELDS", "performance_feedback", "validate_feedback", "gate",
-           "repair_prompt_context", "validate_repair"]
+__all__ = ["PERFORMANCE_FIELDS", "FAILURE_CLASSES", "COST_FIELDS", "performance_feedback",
+           "validate_feedback", "gate", "select_repair_parent", "classify_request_failure",
+           "cost_record", "early_stop", "repair_prompt_context", "validate_repair"]
