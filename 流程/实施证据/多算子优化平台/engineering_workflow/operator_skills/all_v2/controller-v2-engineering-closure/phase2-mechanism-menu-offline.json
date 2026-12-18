@@ -1,0 +1,63 @@
+{
+  "binding_status": "offline_only",
+  "compile_allowed": false,
+  "device_runs": 0,
+  "formal_performance_eligible": false,
+  "full_experiment_started": false,
+  "generation_source": "controller_generated",
+  "historical_evidence_untouched": true,
+  "implementation_files": [
+    {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\agent\\mechanism_menu.py",
+      "sha256": "b9e1dc2995512791938e779a5694d87fbc603fe4158f2bab7f164a35c93ffa34"
+    },
+    {
+      "path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\tests\\test_mechanism_menu.py",
+      "sha256": "01a4836b3d7e1b9e090013b803cfdb17389051515db7981ecc69b6fb30c3cb05"
+    }
+  ],
+  "mechanism_family_limits": {
+    "layernorm_compat_v1": 3,
+    "matmul_v1": 3,
+    "reduce_sum_v1": 2
+  },
+  "menu_counts": {
+    "layernorm_compat_v1": {
+      "L02": 3,
+      "L03": 3
+    },
+    "matmul_v1": {
+      "L01": 3,
+      "L02": 3
+    },
+    "reduce_sum_v1": {
+      "L01": 2,
+      "M03": 2
+    }
+  },
+  "menu_path": "C:\\Users\\34462\\.codex\\worktrees\\raw-g0-agent-study\\bw1000-operator-agent\\流程\\实施证据\\多算子优化平台\\engineering_workflow\\operator_skills\\all_v2\\controller-v2-engineering-closure\\mechanism-menu-v1.json",
+  "menu_sha256": "24b4ee20b078ff254bfa0af28a16b4e5fc8ae2f57b1e98da2bb8a30bb842d476",
+  "model_requests": 0,
+  "model_selected_field": "selection_source",
+  "model_selection_fields": [
+    "candidate_id",
+    "mechanism_id"
+  ],
+  "performance_runs": 0,
+  "phase": "2",
+  "reduce_sum_model_requests": 0,
+  "reduce_sum_model_selection_allowed": false,
+  "reduce_sum_policy": "G0-only",
+  "schema_version": "phase2-mechanism-menu-offline-v1",
+  "transport_unchanged": true,
+  "unresolved": [
+    "generation endpoint historical HTTPError; phase gate remains closed",
+    "compact_vllm_json inconsistency remains documented",
+    "ReduceSum has no registered feedback response and remains G0-only"
+  ],
+  "validation_commands": [
+    "python -m py_compile agent/mechanism_menu.py tests/test_mechanism_menu.py",
+    "python -m unittest -q tests.test_mechanism_menu tests.test_recovery_engineering tests.test_controller_v2 tests.test_controller_v2_stage2 tests.test_generation_contract_controller tests.test_posterior_validation",
+    "git diff --check"
+  ]
+}
