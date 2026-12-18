@@ -10,6 +10,8 @@
 
 随后仅派发一次 LayerNorm generation probe（新 request_id、parent=F），证据在 `controller-v2-engineering-probe-01/layernorm/`。服务返回 HTTP 500，分类 `model_service_failure`，request/error-body hash 和状态已保留；没有 response/model/usage，不重试，不派发 MatMul，不编译、不上卡。`controller-v2-engineering-probe-01/summary.json` 明确本轮 model_requests=1、GPU=0、候选=0，F 保留，阶段 3/4 停止。
 
+只读服务日志显示 qwen-vLLM/xgrammar 在 structured-output grammar 编译阶段报 `minItems is greater than the number of prefixItems`，不是代理或模型进程退出。新增 `agent/schema_compat.py` 对数组 schema 做递归 fail-closed 检查和最小 typed-items 变换；`controller-v2-model-service/diagnostics-01/schema-fix-01/schema-fix-evidence.json` 记录旧/新 hash、字段路径和未发送标记。controller-menu 无模型候选路线已按用户要求停止，不计入优化收益。
+
 adaptive-04（2026-12-18，已结项）只做针对性独立复核，不发模型。LayerNorm L02 两个既有候选独立配对 `2.7543×/2.5760×`，MatMul L02 `64×64×16` 候选两次独立配对 `2.4404×/2.4532×`，IQR 均合规；ReduceSum L01 离线 review 判定无新机制族，未发请求。MatMul 两次独立配对和第二类算子 LayerNorm 均通过，完整冻结实验资格门槛满足，但没有自动启动下一轮或冻结。证据入口为 `流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/adaptive04-summary.json`。
 
 adaptive-03（2026-12-18，已结项）已完成 LayerNorm L02（2048×4096）、MatMul L02（1024³）的 G0 与各两次结构化模型请求，并完成 ReduceSum L01（512×4096）G0 与两次模型请求；固定 PCI `0000:86:00.0`、CPU16、registry hash `c7c8e7e2…abf21b8`。MatMul 首轮 `64×64×16` 候选相对 G0 `2.350831×`、最大相对 IQR `4.62%`，仅为筛查保留；第二轮正确性失败，尚无独立确认。LayerNorm 两轮因 graph schema 控制器错误 `replay_blocked`，不计收益。ReduceSum 两候选均正确且图不同，相对 G0 `0.960736×/1.000000×`，均回退。累计6次请求输入20201、输出3137（思考2298）、服务203.539秒，候选进入计时率50%。未达到完整冻结实验门槛，生产未变、未启动 adaptive-04、全量、消融或替换。证据入口为 `流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-03/adaptive-03-summary.json`；服务器原始目录为 `shape-search/results/matrix-exploration/raw-g0-01/adaptive-03`。

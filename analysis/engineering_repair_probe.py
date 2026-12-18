@@ -10,6 +10,8 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+from agent.schema_compat import compatibilize_schema, validate_proposal_contract
+
 
 PROPOSAL_FIELDS = {"action", "mechanism", "route", "shape_ids", "hardware_evidence_ids",
                    "resource_prediction", "edits", "expected_schedule_delta", "proof_obligations"}
@@ -48,11 +50,12 @@ def schema(task: str) -> dict:
                 "action": {"type": "string", "enum": ["repair", "noop"]},
                 "mechanism": {"type": "string", "enum": mechanisms},
                 "route": {"const": "repair_performance"},
-                "shape_ids": {"type": "array", "const": [TASKS[task]["shape"]]},
-                "hardware_evidence_ids": {"type": "array", "minItems": 1},
-                "resource_prediction": {"type": "object"}, "edits": {"type": "array"},
+                "shape_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 1, "const": [TASKS[task]["shape"]]},
+                "hardware_evidence_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                "resource_prediction": {"type": "object"},
+                "edits": {"type": "array", "items": {"type": "object", "required": ["file", "unique_anchor", "old_hash", "new_text", "expected_match_count"]}},
                 "expected_schedule_delta": {"type": "object"},
-                "proof_obligations": {"type": "array"},
+                "proof_obligations": {"type": "array", "items": {"type": "string"}},
             }}
 
 
@@ -69,12 +72,13 @@ def request_body(config: dict, task: str, request_id: str) -> dict:
         "contract": "semantic contract unchanged; execution schedule may change",
         "stop": "output noop if no new legal mechanism; do not use threads-only or unknown API",
     }
+    proposal_schema, _ = compatibilize_schema(schema(task)); validate_proposal_contract(proposal_schema)
     return {"model": config["name"], "messages": [
         {"role": "system", "content": "只输出 Proposal v2 JSON，不输出 Markdown。保持 semantic contract 不变，只改变 execution schedule。"},
         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False, separators=(",", ":"))}],
         "max_tokens": 2048, "temperature": 0.2, "stream": False,
         "chat_template_kwargs": {"enable_thinking": True}, "thinking_token_budget": 384,
-        "structured_outputs": {"json": schema(task), "disable_any_whitespace": True}}
+        "structured_outputs": {"json": proposal_schema, "disable_any_whitespace": True}}
 
 
 def run(task: str, config_path: Path, out: Path) -> dict:
