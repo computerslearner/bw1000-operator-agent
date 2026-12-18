@@ -1,0 +1,124 @@
+{
+  "champion_id": "N1",
+  "nodes": {
+    "N0": {
+      "node_id": "N0",
+      "parent_id": null,
+      "generation": 0,
+      "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot2_2048_evolve_v3b/nodes/N0/kernel.hip",
+      "wall_us": 131.112,
+      "achieved_tflops": 131.03,
+      "speedup_vs_base": 1.0,
+      "algorithm_family": "base_seed",
+      "summary": "Initial baseline HIP MMAC seed kernel.",
+      "isa_registers": {
+        "vgpr": 121,
+        "sgpr": 19,
+        "agpr": 0,
+        "scratch_bytes": 0,
+        "static_lds_bytes": 25600
+      },
+      "isa_flags": [
+        "LOW_CU_RESIDENCY_1_BLK: blocks_per_cu=1 (block_threads=512, vgpr=121, lds=25600B) -> no 2nd block on CU to hide global/barrier stalls",
+        "SUBOPTIMAL_64B_GLOBAL_LOAD: vec2_64b=4 > vec4_128b=1 (use 128-bit uint4 loads to halve global load instructions)",
+        "NARROW_16B_LDS_WRITES: 64/69 LDS writes are 16-bit b16 instead of b64/b128",
+        "SERIALIZED_WAITCNT_STAIRCASE: 5 lgkmcnt waits directly stall v_mmac (max_burst=26); reorder/ping-pong LDS reads"
+      ],
+      "pmc_core": {
+        "kernel_name": "_Z21mmac_2048_base_kernelPK6__halfS1_PS_iii",
+        "grid_blocks": 128,
+        "workgroup_size": 512,
+        "kernel_us": 128.0,
+        "vgpr": 124,
+        "sgpr": 32,
+        "agpr": 0,
+        "lds_bytes": 25600,
+        "scratch_bytes": 0,
+        "alu_pct": 37.551,
+        "gflops": 4244.5,
+        "lds_bank_conflict_pct": 13.795,
+        "l1_active_pct": 38.95,
+        "l1_stall_pct": 0.311,
+        "l2_hit_pct": 88.011,
+        "l2_read_kb": 16388.44,
+        "l2_read_requests": 262215,
+        "l2_read_amplification": 1.0,
+        "l2_write_kb": 8192.0,
+        "l2_write_requests": 131072,
+        "l2_write_amplification": 1.0
+      }
+    },
+    "N1": {
+      "node_id": "N1",
+      "parent_id": "N0",
+      "generation": 1,
+      "hip_path": "/srv/shaowenjie-storage/hlk-learning/week5-opt-engine/v2_runs/pilot2_2048_evolve_v3b/nodes/N1/kernel.hip",
+      "wall_us": 120.34,
+      "achieved_tflops": 142.76,
+      "speedup_vs_base": 1.0895,
+      "algorithm_family": "warp_shuffle_epilogue",
+      "summary": "N0's epilogue performs 64 scalar 16-bit ds_write_b16 into C_epi plus 8 __syncthreads barriers per block, inflating lds_bank_conflict_pct to 13.8% and serializing the drain. Replacing the entire LDS-staged C_epi with the verified 3-shuffle X",
+      "isa_registers": {
+        "vgpr": 119,
+        "sgpr": 22,
+        "agpr": 0,
+        "scratch_bytes": 0,
+        "static_lds_bytes": 25600
+      },
+      "isa_flags": [
+        "LOW_CU_RESIDENCY_1_BLK: blocks_per_cu=1 (block_threads=512, vgpr=119, lds=25600B) -> no 2nd block on CU to hide global/barrier stalls",
+        "SUBOPTIMAL_64B_GLOBAL_LOAD: vec2_64b=4 > vec4_128b=1 (use 128-bit uint4 loads to halve global load instructions)",
+        "SERIALIZED_WAITCNT_STAIRCASE: 5 lgkmcnt waits directly stall v_mmac (max_burst=26); reorder/ping-pong LDS reads"
+      ],
+      "pmc_core": {
+        "kernel_name": "_Z21mmac_2048_base_kernelPK6__halfS1_PS_iii",
+        "grid_blocks": 128,
+        "workgroup_size": 512,
+        "kernel_us": 117.0,
+        "vgpr": 120,
+        "sgpr": 32,
+        "agpr": 0,
+        "lds_bytes": 25600,
+        "scratch_bytes": 0,
+        "alu_pct": 43.047,
+        "gflops": 5034.77,
+        "lds_bank_conflict_pct": 3.11,
+        "l1_active_pct": 50.929,
+        "l1_stall_pct": 5.986,
+        "l2_hit_pct": 88.487,
+        "l2_read_kb": 16394.69,
+        "l2_read_requests": 262315,
+        "l2_read_amplification": 1.001,
+        "l2_write_kb": 8194.94,
+        "l2_write_requests": 131166,
+        "l2_write_amplification": 1.0
+      }
+    }
+  },
+  "falsified_routes": [
+    {
+      "attempt_id": "N2",
+      "parent_id": "N1",
+      "algorithm_family": "tile256T_128x128x32_2blk_per_cu",
+      "hypothesis": "N1 is still 1 block/CU (512T x 119 VGPR -> max_blocks_per_cu_vgpr=1) so nothing hides global/barrier latency, and its A-loads are 64-bit vec2 while A_lds writes",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N3",
+      "parent_id": "N1",
+      "algorithm_family": "tile256T_128x128x32_2blk_per_cu",
+      "hypothesis": "Same 256T/128x128x32 2-blocks-per-CU design, but with a correct single-buffer REG_PF pipeline: the bk+1 global fetch is issued BEFORE the top-of-loop __syncthre",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    },
+    {
+      "attempt_id": "N4",
+      "parent_id": "N1",
+      "algorithm_family": "tile256T_128x128x32_2blk_per_cu",
+      "hypothesis": "Corrected split-role loader: the B half of the block needs 256 4x4-tile work-items (8 k4-groups x 32 col-tiles) but only 128 threads are assigned to B, so each ",
+      "outcome": "correctness_failed",
+      "wall_us": null
+    }
+  ]
+}

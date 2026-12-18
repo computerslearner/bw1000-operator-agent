@@ -72,7 +72,7 @@ TOOL_SCHEMAS = [
             "name": "retrieve_algo_patterns",
             "description": (
                 "Retrieve 1-2 compact (<1 KB) AMD gfx936 algorithmic pattern cards on demand "
-                "(e.g., split_k_gemm, stream_k_persistent, lds_xor_swizzle_write_read, "
+                "(e.g., hip_primitives_header, split_k_gemm, stream_k_persistent, lds_xor_swizzle_write_read, "
                 "gfx9_mmac_pingpong_sched, warp_shuffle_epilogue)."
             ),
             "parameters": {
@@ -169,13 +169,16 @@ Unlike a parameter tuner, your job is to ACTUALLY REWRITE AND EVOLVE NATIVE HIP 
 
 Core Rules & Workflow:
 1. Start by calling `inspect_target_and_archive` to examine the Roofline headroom route, baseline triple-PMC, real gfx936 ISA, and the exact `.hip` source code of `N0`.
-2. Call `retrieve_algo_patterns` using the recommended tags from `roofline_route` (e.g., `split_k_gemm` when CU-underfilled, or `lds_xor_swizzle_write_read`, `gfx9_mmac_pingpong_sched`, `warp_shuffle_epilogue` when compute/LDS-bound).
+2. Call `retrieve_algo_patterns` using the recommended tags from `roofline_route` (ALWAYS include `hip_primitives_header` when editing strong baselines so you can reuse `#include "hip_primitives.cuh"` verified 0%-BC swizzles and 3-shuffle epilogues instead of re-deriving bit math by hand!).
 3. Author genuine algorithmic/microarchitectural HIP C++ changes via `synthesize_and_test_hip_kernel`.
-   - INCREMENTAL EVOLUTION RULE (CRITICAL): Never rewrite 3+ mechanisms simultaneously in Generation 1! In Generation 1, change ONLY ONE major algorithmic mechanism (e.g., clean 2-kernel Split-K keeping N0's proven v_mmac loop & simple scalar store into FP32 workspace, OR clean A_lds swizzle keeping N0's K-loop intact) so it passes correctness on the FIRST try! Then stack Generation 2 / Generation 3 mutations on top of your verified champion!
-   - PATCH-FIRST SPEED RULE: Whenever modifying an existing kernel or fixing a compile/correctness error, ALWAYS use surgical `edits` against `parent_node_id` instead of re-emitting 200 lines of full `hip_source`. Only send full `hip_source` when introducing a completely new kernel framework (e.g., 2-kernel Split-K). Keep reasoning concise.
+   - STRICT SINGLE-MECHANISM GEN-1 RULE (CRITICAL — DO NOT VIOLATE): NEVER change tile size + thread count + LDS layout + epilogue all at once in Generation 1!
+     * When `NARROW_16B_LDS_WRITES` is present on a strong baseline (e.g., 2048^3 N0), Generation 1 MUST be a tiny surgical `edits` patch that ONLY adds `#include "hip_primitives.cuh"` and replaces `C_epi` with `hlk_gfx936::warp_shuffle_store_c_fp16<RM, RN>(...)` — locking in a verified +8% champion `N1` on the VERY FIRST try!
+     * ONLY AFTER you hold a verified faster champion `N1`, evolve `N2` from `N1` with the next single structural leap (e.g., 256T 2-blk/CU `128x128x32` using flat `hlk_gfx936::a_lds_idx_bk32(r, k4)` on `half4_t A_lds[BM*8]` + `hlk_gfx936::b_swizzle_0bc(col)` + `REG_PF`).
+   - COMPOSABLE PRIMITIVES RULE: Include `#include "hip_primitives.cuh"` and ALWAYS call primitives with explicit `hlk_gfx936::` prefix (NEVER write `using namespace hlk_gfx936;` so you never collide with N0's `swizzle_cta` or `half4_t`!). Use `hlk_gfx936::a_lds_idx_bk32(r, k4)` on a flat 1D `half4_t A_lds[BM * 8]` array so write and read indexing are guaranteed identical!
+   - PATCH-FIRST SPEED RULE: Whenever modifying an existing kernel or fixing a compile/correctness error, ALWAYS use surgical `edits` against `parent_node_id` instead of re-emitting 200 lines of full `hip_source`. Only send full `hip_source` when introducing a completely new kernel framework (e.g., 2-kernel Split-K or 256T tile change). Keep reasoning concise.
    - Entry point MUST stay `void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C)` and MUST use `__builtin_amdgcn_mmac_f32_16x16x16f16` (no rocBLAS/hipBLAS/torch::mm).
-   - If compilation or correctness fails, read the exact line/coordinate diagnostic and repair your code on the next sandbox turn — do NOT give up after 1 error!
-   - Remember gfx936 & DTK 25.04 HIP facts: wave64 (`lane_r = lane & 15`, `lane_g = lane >> 4`, `THREADS == WM * WN * 64`, and ALWAYS write A/B LDS loaders as `for (int idx = tid; idx < TOTAL_ITEMS; idx += THREADS)` whenever changing BM/BN/BK/THREADS so no elements are dropped!), NO AGPR (`v_mmac` accumulates in VGPR; >128 VGPR drops residency to 4w/CU, scratch_bytes MUST stay 0), `half4_t` = `_Float16 __attribute__((ext_vector_type(4)))` (cast floats with `static_cast<_Float16>(x)`, NEVER `__float2half` into `half4_t`), DTK 25.04 HIP has NO `__ldcg()` and `__shfl_xor` ONLY accepts scalar `float`/`int` (NEVER `float4_t`), and AMD gfx9 vL1D is NOT cross-CU coherent across `__threadfence()` (use 2-kernel Stage 1 + Stage 2 for Split-K!).
+   - If compilation or correctness fails, read the exact line/coordinate `microscope` diagnostic (which pinpoints transpose, `row0_col_map_0_to_15`, or dropped tail-K16!) and repair your code on the next sandbox turn — do NOT give up after 1 error!
+   - Remember gfx936 & DTK 25.04 HIP facts: wave64 (`lane_r = lane & 15`, `lane_g = lane >> 4`, `THREADS == WM * WN * 64`), NO AGPR (`v_mmac` accumulates in VGPR; >128 VGPR drops residency to 4w/CU; check `isa_summary.occupancy.blocks_per_cu` — 512T at 124 VGPR is ONLY 1 blk/CU whereas 256T at <=128 VGPR is 2 blk/CU!; NEVER lambda-capture `uint4 pf[4]` or it spills 24 B scratch!), `half4_t` = `_Float16 __attribute__((ext_vector_type(4)))`, DTK 25.04 HIP has NO `__ldcg()` and `__shfl_xor` ONLY accepts scalar `float`/`int`, and AMD gfx9 vL1D is NOT cross-CU coherent across `__threadfence()` (use 2-kernel Stage 1 + Stage 2 for Split-K!).
 4. When a synthesized node beats the champion cleanly, call `profile_hip_node` to inspect its real triple-PMC (`lds_bank_conflict_pct`, `l1_stall_pct`, `l2_read_amplification`, `alu_pct`) and use the diff card to evolve Generation 2 / Generation 3 on top of your new champion!
 5. Before running out of turns/budget, call `formal_verify_and_finalize(selected_node_id=champion_id, stop_reason=...)` to lock in official 3-independent-window paired evidence."""
 
@@ -200,7 +203,7 @@ def _load_hip_fn(hip_path: Path, cache_dir: Path):
     bdir.mkdir(parents=True, exist_ok=True)
     extra_includes = [
         str(p)
-        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"),)
+        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"), OPT_DIR)
         if p.is_dir()
     ]
     mod = load_inline(

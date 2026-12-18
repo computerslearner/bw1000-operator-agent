@@ -30,7 +30,44 @@ def _ratio(wide: int, total: int) -> float | None:
     return round(wide / total, 4)
 
 
-def analyze_gfx936_assembly(asm_text: str, *, operator_kind: str = "unknown") -> dict[str, Any]:
+def _estimate_gfx936_occupancy(
+    vgpr_count: int | None,
+    static_lds_bytes: int,
+    block_threads: int | None,
+) -> dict[str, Any]:
+    """Compute exact gfx936 residency (waves/SIMD and blocks/CU) from VGPR + LDS + block size."""
+    waves_per_simd_vgpr: int | None = None
+    max_waves_cu_vgpr: int | None = None
+    if vgpr_count is not None and vgpr_count > 0:
+        aligned = ((vgpr_count + 3) // 4) * 4
+        waves_per_simd_vgpr = max(1, min(10, 256 // aligned))
+        max_waves_cu_vgpr = 4 * waves_per_simd_vgpr
+
+    max_blocks_lds = (65536 // static_lds_bytes) if static_lds_bytes > 0 else 16
+    block_waves: int | None = None
+    max_blocks_vgpr: int | None = None
+    blocks_per_cu: int | None = None
+    if block_threads is not None and block_threads > 0:
+        block_waves = max(1, (block_threads + 63) // 64)
+        if max_waves_cu_vgpr is not None:
+            max_blocks_vgpr = max(1, max_waves_cu_vgpr // block_waves)
+            blocks_per_cu = min(max_blocks_vgpr, max(1, max_blocks_lds))
+    return {
+        "block_threads": block_threads,
+        "block_waves": block_waves,
+        "waves_per_simd_vgpr": waves_per_simd_vgpr,
+        "max_blocks_per_cu_vgpr": max_blocks_vgpr,
+        "max_blocks_per_cu_lds": max_blocks_lds,
+        "blocks_per_cu": blocks_per_cu,
+    }
+
+
+def analyze_gfx936_assembly(
+    asm_text: str,
+    *,
+    operator_kind: str = "unknown",
+    block_threads: int | None = None,
+) -> dict[str, Any]:
     """Parse gfx936 AMDGCN assembly into a compact, high-signal ISA summary."""
     text = asm_text or ""
 
@@ -57,12 +94,32 @@ def analyze_gfx936_assembly(asm_text: str, *, operator_kind: str = "unknown") ->
     wave_shfl_count = 0
     s_barrier_count = 0
     s_waitcnt_count = 0
+    cur_mmac_burst = 0
+    max_mmac_burst = 0
+    lgkm_waits_near_mmac = 0
+    recent_lgkm_wait = 0
 
     for raw_line in text.splitlines():
         line = raw_line.split(";")[0].strip()
         if not line or line.startswith((".", "/", "#")) or line.endswith(":"):
             continue
         tok = line.split()[0].lower()
+
+        # Track v_mmac burst & lgkmcnt wait interleaving
+        if tok.startswith(("v_mmac_", "v_mfma_")):
+            cur_mmac_burst += 1
+            if cur_mmac_burst > max_mmac_burst:
+                max_mmac_burst = cur_mmac_burst
+            if recent_lgkm_wait > 0:
+                lgkm_waits_near_mmac += 1
+                recent_lgkm_wait = 0
+        else:
+            if tok in ("s_waitcnt", "s_barrier"):
+                cur_mmac_burst = 0
+            if recent_lgkm_wait > 0:
+                recent_lgkm_wait -= 1
+            if tok == "s_waitcnt" and "lgkmcnt" in line.lower():
+                recent_lgkm_wait = 3
 
         # Global / buffer / flat loads
         if tok.startswith(("global_load_", "buffer_load_", "flat_load_")):
@@ -126,19 +183,36 @@ def analyze_gfx936_assembly(asm_text: str, *, operator_kind: str = "unknown") ->
     total_lds_w = sum(lds_w.values())
 
     gload_vec_ratio = _ratio(gload["vec4_128b"] + gload["vec2_64b"], total_gload)
+    gload_vec4_ratio = _ratio(gload["vec4_128b"], total_gload)
     gstore_vec_ratio = _ratio(gstore["vec4_128b"] + gstore["vec2_64b"], total_gstore)
     lds_r_wide_ratio = _ratio(lds_r["wide_64_128b"], total_lds_r)
     lds_w_wide_ratio = _ratio(lds_w["wide_64_128b"], total_lds_w)
+
+    if block_threads is None:
+        m_flat = re.findall(r"\.max_flat_workgroup_size:\s*(\d+)", text)
+        if m_flat:
+            cand_bt = max(int(x) for x in m_flat)
+            if 64 <= cand_bt <= 1024:
+                block_threads = cand_bt
+    occ = _estimate_gfx936_occupancy(vgpr_count, static_lds_bytes, block_threads)
 
     flags: list[str] = []
     if scratch_bytes > 0:
         flags.append(f"REGISTER_SPILL_IN_ISA: private_segment_fixed_size={scratch_bytes}B")
     if vgpr_count is not None and vgpr_count > 128:
         flags.append(f"HIGH_VGPR_CAPS_RESIDENCY: vgpr={vgpr_count} (>128 caps gfx936 residency to 4 waves/CU)")
+    if occ["blocks_per_cu"] == 1:
+        flags.append(
+            f"LOW_CU_RESIDENCY_1_BLK: blocks_per_cu=1 (block_threads={occ['block_threads']}, vgpr={vgpr_count}, lds={static_lds_bytes}B) -> no 2nd block on CU to hide global/barrier stalls"
+        )
     if sgpr_count is not None and sgpr_count > 80:
         flags.append(f"HIGH_SGPR_USAGE: sgpr={sgpr_count} (>80 approaches per-wave limit 104)")
     if total_gload > 0 and (gload["vec4_128b"] + gload["vec2_64b"]) == 0:
         flags.append("ZERO_WIDE_GLOBAL_LOAD: 100% scalar global loads (no dwordx4/dwordx2)")
+    elif operator_kind == "matmul" and total_gload >= 4 and gload["vec2_64b"] > gload["vec4_128b"]:
+        flags.append(
+            f"SUBOPTIMAL_64B_GLOBAL_LOAD: vec2_64b={gload['vec2_64b']} > vec4_128b={gload['vec4_128b']} (use 128-bit uint4 loads to halve global load instructions)"
+        )
     if total_lds_r >= 4 and lds_r["narrow_16b"] > lds_r["wide_64_128b"]:
         flags.append(
             f"NARROW_16B_LDS_READS: {lds_r['narrow_16b']}/{total_lds_r} LDS reads are 16-bit u16 instead of b64/b128"
@@ -149,6 +223,10 @@ def analyze_gfx936_assembly(asm_text: str, *, operator_kind: str = "unknown") ->
         )
     if operator_kind == "matmul" and v_mmac_count == 0:
         flags.append("MISSING_V_MMAC_IN_ISA: 0 v_mmac instructions emitted")
+    if operator_kind == "matmul" and v_mmac_count >= 16 and lgkm_waits_near_mmac >= 4:
+        flags.append(
+            f"SERIALIZED_WAITCNT_STAIRCASE: {lgkm_waits_near_mmac} lgkmcnt waits directly stall v_mmac (max_burst={max_mmac_burst}); reorder/ping-pong LDS reads"
+        )
     if operator_kind == "matmul" and total_gstore >= 4 and gstore["narrow_16b"] == total_gstore:
         flags.append("SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores")
 
@@ -161,14 +239,20 @@ def analyze_gfx936_assembly(asm_text: str, *, operator_kind: str = "unknown") ->
             "scratch_bytes": scratch_bytes,
             "static_lds_bytes": static_lds_bytes,
         },
-        "global_load": {**gload, "wide_ratio": gload_vec_ratio},
+        "occupancy": occ,
+        "global_load": {**gload, "wide_ratio": gload_vec_ratio, "vec4_128b_ratio": gload_vec4_ratio},
         "global_store": {**gstore, "wide_ratio": gstore_vec_ratio},
         "lds_read": {**lds_r, "wide_ratio": lds_r_wide_ratio},
         "lds_write": {**lds_w, "wide_ratio": lds_w_wide_ratio},
         "v_mmac_count": v_mmac_count,
+        "mmac_interleave": {
+            "max_mmac_burst": max_mmac_burst,
+            "lgkm_waits_near_mmac": lgkm_waits_near_mmac,
+            "mmac_per_waitcnt": round(v_mmac_count / max(s_waitcnt_count, 1), 2),
+        },
         "wave_shfl_count": wave_shfl_count,
         "sync": {"s_barrier": s_barrier_count, "s_waitcnt": s_waitcnt_count},
-        "isa_flags": flags[:4],
+        "isa_flags": flags[:5],
     }
 
 
@@ -202,7 +286,7 @@ def compile_and_analyze_hip_isa(
                 continue
             if ln.strip() in ("namespace {", "}  // namespace"):
                 continue
-            if ln.startswith(("void hip_reduce_sum_fp32(", "void hip_mmac_gemm_fp16(")):
+            if ln.startswith(("void hip_reduce_sum_fp32(", "void hip_mmac_gemm_fp16(", "static torch::Tensor ", "inline float* get_")):
                 in_host = True
             if in_host:
                 host_lines.append(ln)
@@ -260,6 +344,11 @@ def compile_and_analyze_hip_isa(
         if save_asm_path is not None:
             save_asm_path.parent.mkdir(parents=True, exist_ok=True)
             save_asm_path.write_text(asm_text, encoding="utf-8")
-        summary = analyze_gfx936_assembly(asm_text, operator_kind=operator_kind)
+        # Auto-infer block_threads from __launch_bounds__(N) when present
+        inferred_bt: int | None = None
+        lb_nums = [int(m) for m in re.findall(r"__launch_bounds__\(\s*(\d+)", hip_source)]
+        if lb_nums:
+            inferred_bt = max(lb_nums)
+        summary = analyze_gfx936_assembly(asm_text, operator_kind=operator_kind, block_threads=inferred_bt)
         summary["status"] = "ok"
         return summary

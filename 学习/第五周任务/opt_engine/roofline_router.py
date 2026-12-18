@@ -88,7 +88,11 @@ def analyze_roofline_headroom(
         if any("NARROW_16B_LDS" in f or "SCALAR_16B_C_STORE" in f for f in flags):
             tags.append("warp_shuffle_epilogue")
             reasons.append("16-bit narrow LDS writes or scalar C stores detected in ISA.")
+        if any("LOW_CU_RESIDENCY_1_BLK" in f for f in flags):
+            tags.append("hip_primitives_header")
+            reasons.append("1 block/CU residency stalls CU on global/barrier waits; switch to 256T 2-blk/CU + hip_primitives.cuh.")
         if effective_gap >= 1.5 and (grid_blocks is None or grid_blocks >= BW1000_CUS):
+            tags.append("hip_primitives_header")
             tags.append("gfx9_mmac_pingpong_sched")
             reasons.append(
                 f"Large {effective_gap:.2f}x gap vs library/roofline despite filling 80 CUs: "
@@ -125,7 +129,7 @@ def analyze_roofline_headroom(
         "gap_to_roofline": gap_to_roofline,
         "gap_to_library": gap_to_library,
         "route_mode": mode,
-        "recommended_pattern_tags": ordered_tags[:3],
+        "recommended_pattern_tags": ordered_tags[:4],
         "reasons": reasons[:3],
         "note": "estimated_roofline_us uses HCU4 empirical ceilings (1350 GB/s, 300 TF); never treat as measured DRAM bytes.",
     }

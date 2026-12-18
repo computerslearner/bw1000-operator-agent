@@ -1111,12 +1111,18 @@ def build_hip_mmac_module(
         bdir_str = None
 
     cpp_decl = "void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C);"
+    extra_inc = [
+        str(p)
+        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"), Path(__file__).resolve().parent)
+        if p.is_dir()
+    ]
     mod = load_inline(
         name=ext_name,
         cpp_sources=cpp_decl,
         cuda_sources=cuda_src,
         functions=["hip_mmac_gemm_fp16"],
         extra_cuda_cflags=["-O3", f"--offload-arch={arch}"],
+        extra_include_paths=extra_inc,
         build_directory=bdir_str,
         verbose=False,
     )
@@ -1170,12 +1176,18 @@ def build(m, k, n):
         bdir = Path(cache_root) / ext_name
         bdir.mkdir(parents=True, exist_ok=True)
         bdir_str = str(bdir)
+    extra_inc = [
+        str(p)
+        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"),)
+        if p.is_dir()
+    ]
     mod = load_inline(
         name=ext_name,
         cpp_sources="void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C);",
         cuda_sources=HIP_SOURCE,
         functions=["hip_mmac_gemm_fp16"],
         extra_cuda_cflags=["-O3", f"--offload-arch={{arch}}"],
+        extra_include_paths=extra_inc,
         build_directory=bdir_str,
         verbose=False,
     )
@@ -1183,4 +1195,668 @@ def build(m, k, n):
     _COMPILED_CACHE[arch] = fn
     return fn
 '''
+
+
+def generate_hip_mmac_h2_source() -> str:
+    """Generate unified H2 pure-HIP FP16->FP32->FP16 gfx936 MMAC backend.
+
+    Combines all Stage 1 + Stage 2 BW1000-verified winners with 0 B scratch spill
+    and 0.00% LDS bank conflict across all 10 layered shapes + arbitrary tails:
+    1. Large 2D/tall/wide (blocks_128 >= 128): 128x128x32 (256T, 128 VGPR, 2 blk/CU,
+       split-role 128-bit uint4 A+B loader, 0.00% BC swizzle, single-buf REG_PF,
+       3-shuffle warp_shuffle_epilogue).
+    2. Medium high-concurrency (blocks_64 >= 128, K % 64 == 0): 64x64x64 (256T,
+       64 VGPR, 4 blk/CU, 0.00% BC swizzle, warp_shuffle_epilogue).
+    3. Underfilled wide large-K (128x128 blocks < 64, K >= 1024): 2-Kernel Split-K
+       128x128x32 + static cached FP32 workspace + vectorized float4->half4 reduce.
+    4. Small / narrow / K%16==0 odd-K (e.g. 256^3, 64x1024x512, 512x1040x512):
+       2-Kernel Split-K 32x64x32 with zero-branch single BK=16 peel step.
+    5. Arbitrary non-16-divisible fallback: bounds-guarded 64x64x32 tail kernel.
+    """
+    primitives_text = (Path(__file__).resolve().parent / "hip_primitives.cuh").read_text(encoding="utf-8")
+    # Inline primitives (strip #pragma once & duplicate includes) so generated source is 100% standalone
+    prim_body = "\n".join(
+        ln for ln in primitives_text.splitlines()
+        if not ln.strip().startswith("#pragma once")
+    )
+    return f'''{prim_body}
+#include <torch/extension.h>
+#include <ATen/cuda/CUDAContext.h>
+
+namespace {{
+
+using namespace hlk_gfx936;
+
+// =========================================================================
+// Kernel 1 (L1/L2/L3/L4): 128x128x32 (256T, VGPR=128, 0 B spill, 2 blk/CU, 0.00% BC)
+// =========================================================================
+template <int PANEL>
+__global__ __launch_bounds__(256)
+void hip_mmac_h2_128x128x32_regpf_kernel(
+    const __half* __restrict__ A,
+    const __half* __restrict__ B,
+    __half* __restrict__ C,
+    int M, int K, int N
+) {{
+    constexpr int BM = 128, BN = 128, BK = 32, WM = 2, WN = 2, RM = 4, RN = 4;
+    __shared__ __align__(16) half4_t A_lds[BM / 2][16];
+    __shared__ __align__(16) half4_t B_lds[BK / 4][BN];
+
+    int bm, bn;
+    swizzle_cta(bm, bn, M / BM, N / BN, PANEL);
+
+    const int tid = threadIdx.x;
+    const int wid = tid >> 6;
+    const int lane = tid & 63;
+    const int warp_m = wid >> 1;
+    const int warp_n = wid & 1;
+    const int lane_r = lane & 15;
+    const int lane_g = lane >> 4;
+    const int m_base = bm * BM;
+    const int n_base = bn * BN;
+    const int wm_base = warp_m * RM * 16 + lane_r;
+    const int wn_base = warp_n * RN * 16 + lane_r;
+
+    float4_t acc[RM][RN];
+    #pragma unroll
+    for (int i = 0; i < RM; ++i)
+        #pragma unroll
+        for (int j = 0; j < RN; ++j)
+            acc[i][j] = {{0.0f, 0.0f, 0.0f, 0.0f}};
+
+    const bool is_a = (tid < 128);
+    const int lid = tid & 127;
+    const int a_r0 = lid >> 2;
+    const int a_c0 = (lid & 3) << 3;
+    const int b_k4 = lid >> 4;
+    const int b_col0 = (lid & 15) << 3;
+
+    const __half* a_ptr = A + static_cast<int64_t>(m_base + a_r0) * K + a_c0;
+    const __half* b_ptr = B + static_cast<int64_t>(b_k4 * 4) * N + (n_base + b_col0);
+    const int64_t a_row_step = static_cast<int64_t>(32) * K;
+    const int64_t b_k_step = static_cast<int64_t>(BK) * N;
+
+    auto issue_pf = [&](const __half* ap, const __half* bp, uint4 pf[4]) {{
+        if (is_a) {{
+            pf[0] = *reinterpret_cast<const uint4*>(ap);
+            pf[1] = *reinterpret_cast<const uint4*>(ap + a_row_step);
+            pf[2] = *reinterpret_cast<const uint4*>(ap + 2 * a_row_step);
+            pf[3] = *reinterpret_cast<const uint4*>(ap + 3 * a_row_step);
+        }} else {{
+            pf[0] = *reinterpret_cast<const uint4*>(bp);
+            pf[1] = *reinterpret_cast<const uint4*>(bp + N);
+            pf[2] = *reinterpret_cast<const uint4*>(bp + 2 * N);
+            pf[3] = *reinterpret_cast<const uint4*>(bp + 3 * N);
+        }}
+    }};
+
+    auto commit_pf = [&](const uint4 pf[4]) {{
+        if (is_a) {{
+            const int k4 = a_c0 >> 2;
+            #pragma unroll
+            for (int s = 0; s < 4; ++s) {{
+                const int r = a_r0 + s * 32;
+                const half4_t* hv = reinterpret_cast<const half4_t*>(&pf[s]);
+                A_lds[r >> 1][a_phys_bk32_0bc(r, k4 + 0)] = hv[0];
+                A_lds[r >> 1][a_phys_bk32_0bc(r, k4 + 1)] = hv[1];
+            }}
+        }} else {{
+            const _Float16* p0 = reinterpret_cast<const _Float16*>(&pf[0]);
+            const _Float16* p1 = reinterpret_cast<const _Float16*>(&pf[1]);
+            const _Float16* p2 = reinterpret_cast<const _Float16*>(&pf[2]);
+            const _Float16* p3 = reinterpret_cast<const _Float16*>(&pf[3]);
+            #pragma unroll
+            for (int e = 0; e < 8; ++e)
+                B_lds[b_k4][b_swizzle_0bc(b_col0 + e)] = {{p0[e], p1[e], p2[e], p3[e]}};
+        }}
+    }};
+
+    const int num_k = K / BK;
+    uint4 pf[4];
+    issue_pf(a_ptr, b_ptr, pf);
+    commit_pf(pf);
+    __syncthreads();
+    a_ptr += BK;
+    b_ptr += b_k_step;
+
+    for (int bk = 0; bk < num_k; ++bk) {{
+        if (bk + 1 < num_k) {{
+            issue_pf(a_ptr, b_ptr, pf);
+            a_ptr += BK;
+            b_ptr += b_k_step;
+        }}
+        #pragma unroll
+        for (int ki = 0; ki < 2; ++ki) {{
+            const int k4 = ki * 4 + lane_g;
+            half4_t b_frag[RN];
+            #pragma unroll
+            for (int j = 0; j < RN; ++j)
+                b_frag[j] = B_lds[k4][b_swizzle_0bc(wn_base + j * 16)];
+            #pragma unroll
+            for (int i = 0; i < RM; ++i) {{
+                const int r = wm_base + i * 16;
+                const half4_t af = A_lds[r >> 1][a_phys_bk32_0bc(r, k4)];
+                #pragma unroll
+                for (int j = 0; j < RN; ++j)
+                    acc[i][j] = __builtin_amdgcn_mmac_f32_16x16x16f16(af, b_frag[j], acc[i][j]);
+            }}
+        }}
+        if (bk + 1 < num_k) {{
+            __syncthreads();
+            commit_pf(pf);
+            __syncthreads();
+        }}
+    }}
+    warp_shuffle_store_c_fp16<RM, RN>(acc, C, M, N, m_base, n_base, warp_m, warp_n, lane_r, lane_g);
+}}
+
+// =========================================================================
+// Kernel 2 (M1/M3): 64x64x64 (256T, VGPR=64, 0 B spill, 4 blk/CU, 0.00% BC)
+// =========================================================================
+template <int PANEL>
+__global__ __launch_bounds__(256)
+void hip_mmac_h2_64x64x64_kernel(
+    const __half* __restrict__ A,
+    const __half* __restrict__ B,
+    __half* __restrict__ C,
+    int M, int K, int N
+) {{
+    constexpr int BM = 64, BN = 64, BK = 64, WM = 2, WN = 2, RM = 2, RN = 2;
+    __shared__ __align__(16) half4_t A_lds[BM][16];
+    __shared__ __align__(16) half4_t B_lds[BK / 4][BN];
+
+    int bm, bn;
+    swizzle_cta(bm, bn, M / BM, N / BN, PANEL);
+
+    const int tid = threadIdx.x;
+    const int wid = tid >> 6;
+    const int lane = tid & 63;
+    const int warp_m = wid >> 1;
+    const int warp_n = wid & 1;
+    const int lane_r = lane & 15;
+    const int lane_g = lane >> 4;
+    const int m_base = bm * BM;
+    const int n_base = bn * BN;
+    const int wm_base = warp_m * RM * 16 + lane_r;
+    const int wn_base = warp_n * RN * 16 + lane_r;
+
+    float4_t acc[RM][RN];
+    #pragma unroll
+    for (int i = 0; i < RM; ++i)
+        #pragma unroll
+        for (int j = 0; j < RN; ++j)
+            acc[i][j] = {{0.0f, 0.0f, 0.0f, 0.0f}};
+
+    const bool is_a = (tid < 128);
+    const int lid = tid & 127;
+    const int a_r0 = lid >> 3;
+    const int a_c0 = (lid & 7) << 3;
+    const int a_k4 = a_c0 >> 2;
+    const int b_k4 = lid >> 3;
+    const int b_col0 = (lid & 7) << 3;
+
+    const __half* a_ptr = A + static_cast<int64_t>(m_base + a_r0) * K + a_c0;
+    const __half* b_ptr = B + static_cast<int64_t>(b_k4 * 4) * N + (n_base + b_col0);
+    const int64_t a_row_step = static_cast<int64_t>(16) * K;
+    const int64_t b_k_step = static_cast<int64_t>(BK) * N;
+
+    const int num_k = K / BK;
+    for (int bk = 0; bk < num_k; ++bk) {{
+        if (is_a) {{
+            #pragma unroll
+            for (int s = 0; s < 4; ++s) {{
+                const uint4 u = *reinterpret_cast<const uint4*>(a_ptr + s * a_row_step);
+                const half4_t* h = reinterpret_cast<const half4_t*>(&u);
+                const int r = a_r0 + s * 16;
+                A_lds[r][a_phys_bk64_0bc(r, a_k4 + 0)] = h[0];
+                A_lds[r][a_phys_bk64_0bc(r, a_k4 + 1)] = h[1];
+            }}
+            a_ptr += BK;
+        }} else {{
+            const uint4 u0 = *reinterpret_cast<const uint4*>(b_ptr);
+            const uint4 u1 = *reinterpret_cast<const uint4*>(b_ptr + N);
+            const uint4 u2 = *reinterpret_cast<const uint4*>(b_ptr + 2 * N);
+            const uint4 u3 = *reinterpret_cast<const uint4*>(b_ptr + 3 * N);
+            b_ptr += b_k_step;
+            const _Float16* p0 = reinterpret_cast<const _Float16*>(&u0);
+            const _Float16* p1 = reinterpret_cast<const _Float16*>(&u1);
+            const _Float16* p2 = reinterpret_cast<const _Float16*>(&u2);
+            const _Float16* p3 = reinterpret_cast<const _Float16*>(&u3);
+            #pragma unroll
+            for (int e = 0; e < 8; ++e)
+                B_lds[b_k4][b_swizzle_0bc(b_col0 + e)] = {{p0[e], p1[e], p2[e], p3[e]}};
+        }}
+        __syncthreads();
+        #pragma unroll
+        for (int ki = 0; ki < 4; ++ki) {{
+            const int k4 = ki * 4 + lane_g;
+            half4_t a_f[RM], b_f[RN];
+            #pragma unroll
+            for (int i = 0; i < RM; ++i)
+                a_f[i] = A_lds[wm_base + i * 16][a_phys_bk64_0bc(wm_base + i * 16, k4)];
+            #pragma unroll
+            for (int j = 0; j < RN; ++j)
+                b_f[j] = B_lds[k4][b_swizzle_0bc(wn_base + j * 16)];
+            #pragma unroll
+            for (int i = 0; i < RM; ++i)
+                #pragma unroll
+                for (int j = 0; j < RN; ++j)
+                    acc[i][j] = __builtin_amdgcn_mmac_f32_16x16x16f16(a_f[i], b_f[j], acc[i][j]);
+        }}
+        __syncthreads();
+    }}
+    warp_shuffle_store_c_fp16<RM, RN>(acc, C, M, N, m_base, n_base, warp_m, warp_n, lane_r, lane_g);
+}}
+
+// =========================================================================
+// Kernel 3 (S1/S2/M2/M4): Unified 2-Kernel Split-K + Zero-Branch BK=16 Tail
+// =========================================================================
+template <int BM, int BN, int WM, int WN>
+__global__ __launch_bounds__(WM * WN * 64)
+void hip_mmac_h2_splitk_stage1_kernel(
+    const __half* __restrict__ A,
+    const __half* __restrict__ B,
+    float* __restrict__ W,
+    int M, int K, int N,
+    int split_k
+) {{
+    constexpr int BK = 32;
+    constexpr int THREADS = WM * WN * 64;
+    constexpr int RM = BM / (WM * 16);
+    constexpr int RN = BN / (WN * 16);
+    constexpr int A_VEC_TOTAL = (BM * BK) / 8;
+    constexpr int B_TILE_TOTAL = (BK / 4) * (BN / 4);
+    constexpr int A_LOADS = (A_VEC_TOTAL + THREADS - 1) / THREADS;
+    constexpr int B_LOADS = (B_TILE_TOTAL + THREADS - 1) / THREADS;
+
+    __shared__ __align__(16) half4_t A_lds[BM / 2][16];
+    __shared__ __align__(16) half4_t B_lds[BK / 4][BN];
+
+    const int bn = blockIdx.x;
+    const int bm = blockIdx.y;
+    const int sk = blockIdx.z;
+
+    const int total_k16 = K / 16;
+    const int k16_per = (total_k16 + split_k - 1) / split_k;
+    const int k16_aligned = (k16_per >= 2) ? ((k16_per + 1) & ~1) : k16_per;
+    const int k16_start = sk * k16_aligned;
+    const int k16_end = min(total_k16, k16_start + k16_aligned);
+
+    const int tid = threadIdx.x;
+    const int wid = tid >> 6;
+    const int lane = tid & 63;
+    const int warp_m = wid / WN;
+    const int warp_n = wid % WN;
+    const int lane_r = lane & 15;
+    const int lane_g = lane >> 4;
+    const int m_base = bm * BM;
+    const int n_base = bn * BN;
+    const int wm_base = warp_m * RM * 16 + lane_r;
+    const int wn_base = warp_n * RN * 16 + lane_r;
+
+    float4_t acc[RM][RN];
+    #pragma unroll
+    for (int i = 0; i < RM; ++i)
+        #pragma unroll
+        for (int j = 0; j < RN; ++j)
+            acc[i][j] = {{0.0f, 0.0f, 0.0f, 0.0f}};
+
+    if (k16_start < k16_end) {{
+        const int k_start = k16_start * 16;
+        const int k_len = (k16_end - k16_start) * 16;
+        const int num_k32 = k_len / 32;
+        const bool has_k16_tail = ((k_len & 31) == 16);
+
+        for (int bk = 0; bk < num_k32; ++bk) {{
+            const int k_off = k_start + bk * 32;
+            #pragma unroll
+            for (int s = 0; s < A_LOADS; ++s) {{
+                const int vidx = tid + s * THREADS;
+                if (A_VEC_TOTAL % THREADS == 0 || vidx < A_VEC_TOTAL) {{
+                    const int r = vidx >> 2;
+                    const int c = (vidx & 3) << 3;
+                    const uint4 v = *reinterpret_cast<const uint4*>(A + static_cast<int64_t>(m_base + r) * K + (k_off + c));
+                    const half4_t* hv = reinterpret_cast<const half4_t*>(&v);
+                    const int k4 = c >> 2;
+                    A_lds[r >> 1][a_phys_bk32_0bc(r, k4 + 0)] = hv[0];
+                    A_lds[r >> 1][a_phys_bk32_0bc(r, k4 + 1)] = hv[1];
+                }}
+            }}
+            #pragma unroll
+            for (int s = 0; s < B_LOADS; ++s) {{
+                const int tidx = tid + s * THREADS;
+                if (B_TILE_TOTAL % THREADS == 0 || tidx < B_TILE_TOTAL) {{
+                    const int k4 = tidx / (BN / 4);
+                    const int col0 = (tidx % (BN / 4)) * 4;
+                    const half4_t r0 = *reinterpret_cast<const half4_t*>(B + static_cast<int64_t>(k_off + k4 * 4 + 0) * N + (n_base + col0));
+                    const half4_t r1 = *reinterpret_cast<const half4_t*>(B + static_cast<int64_t>(k_off + k4 * 4 + 1) * N + (n_base + col0));
+                    const half4_t r2 = *reinterpret_cast<const half4_t*>(B + static_cast<int64_t>(k_off + k4 * 4 + 2) * N + (n_base + col0));
+                    const half4_t r3 = *reinterpret_cast<const half4_t*>(B + static_cast<int64_t>(k_off + k4 * 4 + 3) * N + (n_base + col0));
+                    B_lds[k4][b_swizzle_0bc(col0 + 0)] = {{r0[0], r1[0], r2[0], r3[0]}};
+                    B_lds[k4][b_swizzle_0bc(col0 + 1)] = {{r0[1], r1[1], r2[1], r3[1]}};
+                    B_lds[k4][b_swizzle_0bc(col0 + 2)] = {{r0[2], r1[2], r2[2], r3[2]}};
+                    B_lds[k4][b_swizzle_0bc(col0 + 3)] = {{r0[3], r1[3], r2[3], r3[3]}};
+                }}
+            }}
+            __syncthreads();
+            #pragma unroll
+            for (int ki = 0; ki < 2; ++ki) {{
+                const int k4 = ki * 4 + lane_g;
+                half4_t a_f[RM], b_f[RN];
+                #pragma unroll
+                for (int i = 0; i < RM; ++i) {{
+                    const int r = wm_base + i * 16;
+                    a_f[i] = A_lds[r >> 1][a_phys_bk32_0bc(r, k4)];
+                }}
+                #pragma unroll
+                for (int j = 0; j < RN; ++j)
+                    b_f[j] = B_lds[k4][b_swizzle_0bc(wn_base + j * 16)];
+                #pragma unroll
+                for (int i = 0; i < RM; ++i)
+                    #pragma unroll
+                    for (int j = 0; j < RN; ++j)
+                        acc[i][j] = __builtin_amdgcn_mmac_f32_16x16x16f16(a_f[i], b_f[j], acc[i][j]);
+            }}
+            __syncthreads();
+        }}
+
+        if (has_k16_tail) {{
+            const int k_off = k_start + num_k32 * 32;
+            constexpr int A16_VECS = (BM * 16) / 8;
+            constexpr int B16_TILES = 4 * (BN / 4);
+            #pragma unroll
+            for (int vidx = tid; vidx < A16_VECS; vidx += THREADS) {{
+                const int r = vidx >> 1;
+                const int c = (vidx & 1) << 3;
+                const uint4 v = *reinterpret_cast<const uint4*>(A + static_cast<int64_t>(m_base + r) * K + (k_off + c));
+                const half4_t* hv = reinterpret_cast<const half4_t*>(&v);
+                const int k4 = c >> 2;
+                A_lds[r >> 1][a_phys_bk32_0bc(r, k4 + 0)] = hv[0];
+                A_lds[r >> 1][a_phys_bk32_0bc(r, k4 + 1)] = hv[1];
+            }}
+            #pragma unroll
+            for (int tidx = tid; tidx < B16_TILES; tidx += THREADS) {{
+                const int k4 = tidx / (BN / 4);
+                const int col0 = (tidx % (BN / 4)) * 4;
+                const half4_t r0 = *reinterpret_cast<const half4_t*>(B + static_cast<int64_t>(k_off + k4 * 4 + 0) * N + (n_base + col0));
+                const half4_t r1 = *reinterpret_cast<const half4_t*>(B + static_cast<int64_t>(k_off + k4 * 4 + 1) * N + (n_base + col0));
+                const half4_t r2 = *reinterpret_cast<const half4_t*>(B + static_cast<int64_t>(k_off + k4 * 4 + 2) * N + (n_base + col0));
+                const half4_t r3 = *reinterpret_cast<const half4_t*>(B + static_cast<int64_t>(k_off + k4 * 4 + 3) * N + (n_base + col0));
+                B_lds[k4][b_swizzle_0bc(col0 + 0)] = {{r0[0], r1[0], r2[0], r3[0]}};
+                B_lds[k4][b_swizzle_0bc(col0 + 1)] = {{r0[1], r1[1], r2[1], r3[1]}};
+                B_lds[k4][b_swizzle_0bc(col0 + 2)] = {{r0[2], r1[2], r2[2], r3[2]}};
+                B_lds[k4][b_swizzle_0bc(col0 + 3)] = {{r0[3], r1[3], r2[3], r3[3]}};
+            }}
+            __syncthreads();
+            const int k4 = lane_g;
+            half4_t a_f[RM], b_f[RN];
+            #pragma unroll
+            for (int i = 0; i < RM; ++i) {{
+                const int r = wm_base + i * 16;
+                a_f[i] = A_lds[r >> 1][a_phys_bk32_0bc(r, k4)];
+            }}
+            #pragma unroll
+            for (int j = 0; j < RN; ++j)
+                b_f[j] = B_lds[k4][b_swizzle_0bc(wn_base + j * 16)];
+            #pragma unroll
+            for (int i = 0; i < RM; ++i)
+                #pragma unroll
+                for (int j = 0; j < RN; ++j)
+                    acc[i][j] = __builtin_amdgcn_mmac_f32_16x16x16f16(a_f[i], b_f[j], acc[i][j]);
+        }}
+    }}
+
+    warp_shuffle_store_w_fp32<RM, RN>(
+        acc, W + static_cast<int64_t>(sk) * M * N, M, N, m_base, n_base, warp_m, warp_n, lane_r, lane_g
+    );
+}}
+
+// =========================================================================
+// Kernel 4 (Arbitrary Non-16-Divisible Tail Fallback): Bounds-Guarded 64x64x32
+// =========================================================================
+__global__ __launch_bounds__(256)
+void hip_mmac_h2_generic_tail_kernel(
+    const __half* __restrict__ A,
+    const __half* __restrict__ B,
+    __half* __restrict__ C,
+    int M, int K, int N
+) {{
+    constexpr int BM = 64, BN = 64, BK = 32, WM = 2, WN = 2, RM = 2, RN = 2, THREADS = 256;
+    __shared__ __align__(16) _Float16 A_lds[BM][BK + 8];
+    __shared__ __align__(16) half4_t B_lds[BK / 4][BN];
+
+    const int bn = blockIdx.x;
+    const int bm = blockIdx.y;
+    const int tid = threadIdx.x;
+    const int wid = tid >> 6;
+    const int lane = tid & 63;
+    const int warp_m = wid >> 1;
+    const int warp_n = wid & 1;
+    const int lane_r = lane & 15;
+    const int lane_g = lane >> 4;
+    const int m_base = bm * BM;
+    const int n_base = bn * BN;
+    const int wm_base = warp_m * RM * 16 + lane_r;
+    const int wn_base = warp_n * RN * 16 + lane_r;
+
+    const _Float16* A_f16 = reinterpret_cast<const _Float16*>(A);
+    const _Float16* B_f16 = reinterpret_cast<const _Float16*>(B);
+    const _Float16 zero_h = static_cast<_Float16>(0.0f);
+
+    float4_t acc[RM][RN];
+    #pragma unroll
+    for (int i = 0; i < RM; ++i)
+        #pragma unroll
+        for (int j = 0; j < RN; ++j)
+            acc[i][j] = {{0.0f, 0.0f, 0.0f, 0.0f}};
+
+    const int num_k = (K + BK - 1) / BK;
+    for (int bk = 0; bk < num_k; ++bk) {{
+        const int k_off = bk * BK;
+        for (int idx = tid; idx < BM * BK; idx += THREADS) {{
+            const int r = idx / BK;
+            const int c = idx % BK;
+            const int gm = m_base + r;
+            const int gk = k_off + c;
+            A_lds[r][c] = (gm < M && gk < K) ? A_f16[static_cast<int64_t>(gm) * K + gk] : zero_h;
+        }}
+        for (int idx = tid; idx < (BK / 4) * BN; idx += THREADS) {{
+            const int k4 = idx / BN;
+            const int c = idx % BN;
+            const int gn = n_base + c;
+            const int gk0 = k_off + k4 * 4;
+            B_lds[k4][b_swizzle_0bc(c)] = {{
+                (gk0 + 0 < K && gn < N) ? B_f16[static_cast<int64_t>(gk0 + 0) * N + gn] : zero_h,
+                (gk0 + 1 < K && gn < N) ? B_f16[static_cast<int64_t>(gk0 + 1) * N + gn] : zero_h,
+                (gk0 + 2 < K && gn < N) ? B_f16[static_cast<int64_t>(gk0 + 2) * N + gn] : zero_h,
+                (gk0 + 3 < K && gn < N) ? B_f16[static_cast<int64_t>(gk0 + 3) * N + gn] : zero_h
+            }};
+        }}
+        __syncthreads();
+        #pragma unroll
+        for (int ki = 0; ki < 2; ++ki) {{
+            const int k4 = ki * 4 + lane_g;
+            half4_t a_f[RM], b_f[RN];
+            #pragma unroll
+            for (int i = 0; i < RM; ++i)
+                a_f[i] = *reinterpret_cast<const half4_t*>(&A_lds[wm_base + i * 16][k4 * 4]);
+            #pragma unroll
+            for (int j = 0; j < RN; ++j)
+                b_f[j] = B_lds[k4][b_swizzle_0bc(wn_base + j * 16)];
+            #pragma unroll
+            for (int i = 0; i < RM; ++i)
+                #pragma unroll
+                for (int j = 0; j < RN; ++j)
+                    acc[i][j] = __builtin_amdgcn_mmac_f32_16x16x16f16(a_f[i], b_f[j], acc[i][j]);
+        }}
+        __syncthreads();
+    }}
+    warp_shuffle_store_c_fp16<RM, RN>(acc, C, M, N, m_base, n_base, warp_m, warp_n, lane_r, lane_g);
+}}
+
+static torch::Tensor g_h2_workspace;
+
+inline float* get_h2_workspace(int64_t elems, const torch::Tensor& ref) {{
+    if (!g_h2_workspace.defined() || g_h2_workspace.numel() < elems || g_h2_workspace.device() != ref.device()) {{
+        g_h2_workspace = torch::empty({{elems}}, ref.options().dtype(torch::kFloat32));
+    }}
+    return g_h2_workspace.data_ptr<float>();
+}}
+
+inline void launch_splitk_reduce(const float* w, __half* c, int64_t mn4, int split_k, hipStream_t stream) {{
+    dim3 rg(static_cast<unsigned int>((mn4 + 255) / 256));
+    if (split_k == 2)      hipLaunchKernelGGL((splitk_reduce_vec4_kernel<2>), rg, dim3(256), 0, stream, w, c, mn4);
+    else if (split_k == 4) hipLaunchKernelGGL((splitk_reduce_vec4_kernel<4>), rg, dim3(256), 0, stream, w, c, mn4);
+    else if (split_k == 8) hipLaunchKernelGGL((splitk_reduce_vec4_kernel<8>), rg, dim3(256), 0, stream, w, c, mn4);
+}}
+
+}}  // namespace
+
+void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C) {{
+    TORCH_CHECK(A.is_cuda() && B.is_cuda() && C.is_cuda(), "CUDA/HCU tensors required");
+    TORCH_CHECK(A.scalar_type() == torch::kFloat16 && B.scalar_type() == torch::kFloat16 && C.scalar_type() == torch::kFloat16, "FP16 required");
+    TORCH_CHECK(A.is_contiguous() && B.is_contiguous() && C.is_contiguous(), "Contiguous tensors required");
+    const int M = static_cast<int>(A.size(0));
+    const int K = static_cast<int>(A.size(1));
+    const int N = static_cast<int>(B.size(1));
+    const __half* a = reinterpret_cast<const __half*>(A.data_ptr<at::Half>());
+    const __half* b = reinterpret_cast<const __half*>(B.data_ptr<at::Half>());
+    __half* c = reinterpret_cast<__half*>(C.data_ptr<at::Half>());
+    hipStream_t stream = at::cuda::getCurrentCUDAStream();
+
+    const int64_t mn = static_cast<int64_t>(M) * N;
+    const bool align_128_32 = ((M % 128) == 0 && (N % 128) == 0 && (K % 32) == 0);
+    const bool align_64_64  = ((M % 64) == 0  && (N % 64) == 0  && (K % 64) == 0);
+    const bool align_32x64_16 = ((M % 32) == 0 && (N % 64) == 0 && (K % 16) == 0 && K >= 128);
+
+    const int blocks_128 = align_128_32 ? ((M / 128) * (N / 128)) : 0;
+    const int blocks_64  = align_64_64  ? ((M / 64) * (N / 64))   : 0;
+
+    if (align_128_32 && blocks_128 >= 128) {{
+        // Large 2D/tall/wide (2048^3, L2_wide, L3_tall, L4_rect): 128x128x32 REG_PF 2 blk/CU, 0.00% BC
+        dim3 grid(static_cast<unsigned int>(N / 128), static_cast<unsigned int>(M / 128));
+        if ((M / 128) >= 8) {{
+            hipLaunchKernelGGL((hip_mmac_h2_128x128x32_regpf_kernel<8>), grid, dim3(256), 0, stream, a, b, c, M, K, N);
+        }} else {{
+            hipLaunchKernelGGL((hip_mmac_h2_128x128x32_regpf_kernel<0>), grid, dim3(256), 0, stream, a, b, c, M, K, N);
+        }}
+    }} else if (align_128_32 && blocks_128 >= 16 && blocks_128 < 64 && K >= 1024 && mn <= 1048576) {{
+        // Underfilled wide/tall large-K (e.g. M2_wide 128x2048x4096): 2-Kernel Split-K 128x128x32
+        const int sk = (blocks_128 <= 32) ? 4 : 2;
+        float* w = get_h2_workspace(static_cast<int64_t>(sk) * mn, A);
+        dim3 grid(static_cast<unsigned int>(N / 128), static_cast<unsigned int>(M / 128), static_cast<unsigned int>(sk));
+        hipLaunchKernelGGL((hip_mmac_h2_splitk_stage1_kernel<128, 128, 2, 2>), grid, dim3(256), 0, stream, a, b, w, M, K, N, sk);
+        launch_splitk_reduce(w, c, mn / 4, sk, stream);
+    }} else if (align_64_64 && blocks_64 >= 128) {{
+        // Medium high-concurrency (M1_sq 1024^3, M3_tall 4096x1024x256): 64x64x64 4 blk/CU
+        dim3 grid(static_cast<unsigned int>(N / 64), static_cast<unsigned int>(M / 64));
+        hipLaunchKernelGGL((hip_mmac_h2_64x64x64_kernel<8>), grid, dim3(256), 0, stream, a, b, c, M, K, N);
+    }} else if (align_32x64_16) {{
+        // Small / narrow / K%16==0 odd-K (S1_sq, S2_narrow, M4_oddK): 2-Kernel Split-K 32x64x32 + BK=16 peel
+        const int blocks_32x64 = (M / 32) * (N / 64);
+        int sk = 2;
+        if (blocks_32x64 * 8 <= 160 && K >= 512) sk = 8;
+        else if (blocks_32x64 * 4 <= 160 && K >= 256) sk = 4;
+        else sk = 2;
+        float* w = get_h2_workspace(static_cast<int64_t>(sk) * mn, A);
+        dim3 grid(static_cast<unsigned int>(N / 64), static_cast<unsigned int>(M / 32), static_cast<unsigned int>(sk));
+        hipLaunchKernelGGL((hip_mmac_h2_splitk_stage1_kernel<32, 64, 1, 2>), grid, dim3(128), 0, stream, a, b, w, M, K, N, sk);
+        launch_splitk_reduce(w, c, mn / 4, sk, stream);
+    }} else {{
+        // General non-16-divisible tail fallback (e.g., K=270, K=530, odd M/N)
+        dim3 grid(static_cast<unsigned int>((N + 63) / 64), static_cast<unsigned int>((M + 63) / 64));
+        hipLaunchKernelGGL(hip_mmac_h2_generic_tail_kernel, grid, dim3(256), 0, stream, a, b, c, M, K, N);
+    }}
+}}
+'''
+
+
+def build_hip_mmac_h2_module(*, build_dir: str | Path | None = None):
+    """Compile and load the unified H2 pure-HIP MMAC PyTorch extension."""
+    from torch.utils.cpp_extension import load_inline
+
+    arch = _detect_hcu_arch()
+    cuda_src = generate_hip_mmac_h2_source()
+    h = hashlib.sha256(f"{arch}:{cuda_src}".encode("utf-8")).hexdigest()[:12]
+    ext_name = f"hip_mmac_h2_fp16_{h}"
+    bdir_str = None
+    if build_dir is not None:
+        bdir = Path(build_dir) / ext_name
+        bdir.mkdir(parents=True, exist_ok=True)
+        bdir_str = str(bdir)
+    extra_inc = [
+        str(p)
+        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"), Path(__file__).resolve().parent)
+        if p.is_dir()
+    ]
+    mod = load_inline(
+        name=ext_name,
+        cpp_sources="void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C);",
+        cuda_sources=cuda_src,
+        functions=["hip_mmac_gemm_fp16"],
+        extra_cuda_cflags=["-O3", f"--offload-arch={arch}"],
+        extra_include_paths=extra_inc,
+        build_directory=bdir_str,
+        verbose=False,
+    )
+    return mod.hip_mmac_gemm_fp16, cuda_src
+
+
+def compose_hip_mmac_h2_module_source() -> str:
+    """Emit a standalone zero-wrapper H2 candidate.py module backed by unified pure-HIP MMAC."""
+    hip_src = generate_hip_mmac_h2_source()
+    return f'''"""Auto-composed zero-wrapper H2 Pure-HIP FP16->FP32->FP16 MMAC backend (BW1000 gfx936).
+
+Unified 5-regime C++ dispatcher with 0 B scratch spill and 0.00% LDS bank conflict:
+- Large 2D/tall/wide: 128x128x32 (256T, 2 blk/CU, REG_PF, split-role uint4, warp-shuffle epilogue)
+- Medium high-concurrency: 64x64x64 (256T, 4 blk/CU, 64 VGPR, warp-shuffle epilogue)
+- Underfilled large-K & odd-K%16: 2-Kernel Split-K + zero-branch BK=16 peel
+- Arbitrary non-16-divisible tails: bounds-guarded 64x64x32 fallback
+"""
+import hashlib
+import os
+from pathlib import Path
+import torch
+from torch.utils.cpp_extension import load_inline
+
+HIP_SOURCE = {hip_src!r}
+
+_COMPILED_CACHE = {{}}
+
+
+def build(m, k, n):
+    if any(type(v) is not int or v <= 0 for v in (m, k, n)):
+        raise ValueError("m, k, n must be positive integers")
+    arch = torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]
+    os.environ["PYTORCH_ROCM_ARCH"] = arch
+    if arch in _COMPILED_CACHE:
+        return _COMPILED_CACHE[arch]
+    h = hashlib.sha256(f"{{arch}}:{{HIP_SOURCE}}".encode("utf-8")).hexdigest()[:12]
+    ext_name = f"hip_mmac_h2_fp16_{{h}}"
+    cache_root = os.environ.get("HLK_HIP_CACHE_DIR")
+    bdir_str = None
+    if cache_root:
+        bdir = Path(cache_root) / ext_name
+        bdir.mkdir(parents=True, exist_ok=True)
+        bdir_str = str(bdir)
+    extra_inc = [
+        str(p)
+        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"),)
+        if p.is_dir()
+    ]
+    mod = load_inline(
+        name=ext_name,
+        cpp_sources="void hip_mmac_gemm_fp16(torch::Tensor A, torch::Tensor B, torch::Tensor C);",
+        cuda_sources=HIP_SOURCE,
+        functions=["hip_mmac_gemm_fp16"],
+        extra_cuda_cflags=["-O3", f"--offload-arch={{arch}}"],
+        extra_include_paths=extra_inc,
+        build_directory=bdir_str,
+        verbose=False,
+    )
+    fn = mod.hip_mmac_gemm_fp16
+    _COMPILED_CACHE[arch] = fn
+    return fn
+'''
+
 

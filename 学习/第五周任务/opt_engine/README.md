@@ -18,15 +18,18 @@
 | [algo_patterns.py](algo_patterns.py) | **Agent v2 Pillar 3**：面向 `gfx936` 的按需算法模式卡库（每次仅召回 1–2 张 `<1 KB` 卡：`split_k_gemm`、`stream_k_persistent`、`lds_xor_swizzle_write_read`、`gfx9_mmac_pingpong_sched`、`warp_shuffle_epilogue`、`multirow_wave_mlp`、`online_softmax_flash`） | 不灌大段教材却能精准供给纯算法蓝图与 `gfx936` 硬件约束（含 `vL1D` 跨 CU 非一致性铁律） |
 | [hip_sandbox.py](hip_sandbox.py) | **Agent v2 Pillar 2**：自由原生 HIP C++ 源码合成与廉价自修复沙箱（防作弊静态门禁 + 零行号偏移 `bdir/cuda.hip` 报错抽取 + 2-seed 首错坐标/模式诊断 + 自动 `gfx936` ISA + 快速交错测速，与正式三窗预算解耦） | 打破“模板舒适区”，让模型真正编写/修改原生 `.hip` 源码并自主看报错自修复 |
 | [evolution_archive.py](evolution_archive.py) | **Agent v2 Pillar 4**：多代源码演化精英池（保存各代已验证 `.hip` 节点、冠军追踪、`falsified_routes` 黑名单与 `<800 B` 摘要） | 从线性 2 候选升级为多代源码演化搜索 |
-| [hip_source_agent.py](hip_source_agent.py) | Agent v2 自主自由源码演化主入口（含独立进程 `--worker-sandbox` / `--worker-formal-time` / `--worker-profile` 与种子核 [seed_kernels/](seed_kernels/)） | 端到端检验“模型自己改源码实现纯算法跃迁” |
+| [hip_primitives.cuh](hip_primitives.cuh) | **Agent v3 可组合微架构原语头**：固化经 BW1000 实测 0.00% LDS 冲突、0 B 溢出的底层积木（`a_lds_idx_bk32` / `a_lds_idx_bk64`、`b_swizzle_0bc`、`swizzle_cta`、`warp_shuffle_store_c_fp16`、`warp_shuffle_store_w_fp32`、`splitk_reduce_vec4_kernel`） | 解决强基线上 LLM 手写 200 行位运算索引易错、一次正确率低的问题 |
+| [hip_source_agent.py](hip_source_agent.py) | Agent v2/v3 自主自由源码演化主入口（含独立进程 `--worker-sandbox` / `--worker-formal-time` / `--worker-profile`、首代单机制补丁护栏与种子核 [seed_kernels/](seed_kernels/)） | 端到端检验“模型自己改源码实现纯算法与微架构跃迁” |
 
 ---
 
-### Agent v2 实机试点成果与 4.5× 延迟提速改造
+### Agent v2/v3 实机试点与 H2 统一纯 HIP 后端成果
 
 1. **Pilot 1 v2（`S2_narrow 64×1024×512`，`HCU[6] 0000:bf:00.0`）**：落地 AMD `gfx936` `vL1D` 跨 CU 非一致性规则与单因素第 1 代演进纪律后，Agent **零模板第 1 次即自主合成出正确的两阶段 Split-K HIP C++ 内核（`N1`，`BM=64, BN=32, BK=32, SPLIT_K=8` → `128 blocks`）**，三独立进程配对 **`['gain','gain','gain']`**（`aa_d=0.00237, g=3.00%`, `max_abs_err=2.44e-4`, `0` 异常）：端到端 **`30.963 → 13.421 µs`（`2.259–2.307×` vs base、`2.03×` 快于 TileLang `C2`）**，核时 **`41.0 → 12.0 µs`（`3.42×`）**，`VGPR=39, SGPR=20, scratch=0, 0 ISA flags`。
-2. **Pilot 2（`L1_sq 2048³`，`HCU[7] 0000:9e:00.0`）**：在 `130.5 µs / 131.5 TF` 强手写微架构基线上，Agent 精准诊断出 `1.6 waves` 尾波量化与 `13.86%` LDS 冲突，沙盒耗尽后门禁安全回退至 `N0`（`0` 误晋升）。
-3. **LLM 延迟 4.51× 提速 + DTK 25.04 护栏升级**：针对首轮 `34.6 min` 模型等待耗时，落地补丁优先 `edits`、自适应 `thinking_token_budget`（`1024→512`）与 `max_tokens`（`8192→4096`）、`hip_sandbox.py` 静态拦截 `__ldcg()` 与向量 `__shfl_xor(acc[i][j], ...)`、精确 3-shuffle XOR 转置模式卡，以及自动注入 `/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include` 根治 `gflags/gflags.h` 缺失；同卡 `Pilot 2 v2` 实测 **LLM 耗时 `2076.88 s → 460.27 s`（`4.51×` 提速）、Token `256,606 → 103,882`（`-59.5%`）、`0` 异常**，21/21 单元测试全过。
+2. **Agent v3 升级 + Pilot 2 `2048³` 首次正收益突破（`HCU[4] 0000:86:00.0`）**：
+   - 新增 [hip_primitives.cuh](hip_primitives.cuh) 可组合原语、`isa_analyzer.py` 精确 `blocks_per_cu` / `vec4_128b_ratio` / `s_waitcnt` 交错密度审计、`hip_sandbox.py` `16×16` 坐标 + `tail_k16_probe` 显微镜诊断，以及首代单机制局部补丁规则；
+   - 同基线复测 `2048³`：**Gen 1 (`N1`) 一次编译通过、一次验对通过**，端到端 **`131.11 → 120.34 µs`（131.0 → 142.8 TF，+8.95%）**，LDS Bank Conflict **`13.80% → 3.11%`**，打破此前 v2 0/6 与 0/4 回退僵局；Gen 2 `tail_k16_probe` 精准定位预取双倍累加根因。
+3. **H2 统一纯 HIP 后端（`generate_hip_mmac_h2_source`，`HCU[4] 0000:86:00.0`）**：将 2-Kernel Split-K、零分支 `BK=16` 尾步、`64×64×64 (4 blk/CU)` 与 `128×128×32 REG_PF (2 blk/CU, 0.00% BC, 89.2% L2 hit)` 统一进纯 C++ 分派器，14/14 正确性通过、`max aa_d = 0.00237`，三独立进程配对 **10/10 全胜 H1（1.06×–3.95×）**，`2048³` 达 **`110.67 µs`（155.2 TF）**，`L4_large_rect` 达 **`165.1 TF`（1.86× 快于 `torch.mm`）**，`M3_tall` **`1.80×` 快于 `torch.mm`**。23/23 `opt_engine` 单元测试全过（全周 57/57 全过）。
 
 ---
 

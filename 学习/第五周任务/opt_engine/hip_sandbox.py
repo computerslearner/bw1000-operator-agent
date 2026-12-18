@@ -176,6 +176,85 @@ def diagnose_numerical_mismatch(actual_2d, expected_2d, atol: float, rtol: float
     }
 
 
+def run_coordinate_microscope_probe(
+    cand_fn,
+    target_dims: tuple[int, int, int],
+) -> dict[str, Any]:
+    """Run fast deterministic coordinate & tail-K probes to pinpoint exact indexing bugs."""
+    import torch
+
+    m, k, n = target_dims
+    probe: dict[str, Any] = {}
+    try:
+        # 1) Identity-B coordinate probe on (m, k, n) — checks transpose, lane_g shuffle, and tile offset
+        # Use target dims directly so kernels with fixed BM/BN/BK assumptions never crash on tiny shapes.
+        # Encode unique values inside the first 16x16 tile: A[r, c] = (r + 1) * 0.25 + (c + 1) * 0.015625 (exact in FP16!)
+        # With B = Identity on min(k, n), C[r, c] MUST equal A[r, c] for r < 16, c < 16!
+        a_id = torch.zeros((m, k), device="cuda", dtype=torch.float16)
+        b_id = torch.zeros((k, n), device="cuda", dtype=torch.float16)
+        side = min(16, m, k, n)
+        for r in range(side):
+            for c in range(side):
+                a_id[r, c] = (r + 1) * 0.25 + (c + 1) * 0.015625
+        idx = torch.arange(min(k, n), device="cuda")
+        b_id[idx, idx] = 1.0
+        c_id = torch.empty((m, n), device="cuda", dtype=torch.float16)
+        cand_fn(a_id, b_id, c_id)
+        torch.cuda.synchronize()
+
+        sub_c = c_id[:side, :side].float().cpu()
+        sub_a = a_id[:side, :side].float().cpu()
+        id_err = float((sub_c - sub_a).abs().max().item())
+        tr_err = float((sub_c - sub_a.T).abs().max().item())
+
+        if id_err <= 1e-3:
+            probe["identity_16x16"] = "pass"
+        elif tr_err <= 1e-3:
+            probe["identity_16x16"] = "TRANSPOSED_OUTPUT: C[:16,:16] == A[:16,:16].T (swap row/col in epilogue or A/B operands)"
+        else:
+            # Inspect row 0 across cols 0..15 to detect exact warp_shuffle lane_g permutation
+            row0_c = sub_c[0, :side].tolist()
+            row0_a = sub_a[0, :side].tolist()
+            col_map = []
+            for v in row0_c:
+                best_j = min(range(side), key=lambda j: abs(row0_a[j] - v))
+                col_map.append(best_j if abs(row0_a[best_j] - v) <= 2e-3 else -1)
+            probe["identity_16x16"] = "mismatch"
+            probe["row0_col_map_0_to_15"] = col_map
+            if sorted(col_map) == list(range(side)) and col_map != list(range(side)):
+                probe["diagnosis_hint"] = (
+                    f"Exact column permutation inside 16-col tile: row0_col_map={col_map}. "
+                    "Fix warp_shuffle_epilogue lane_g mapping or use hlk_gfx936::warp_shuffle_store_c_fp16!"
+                )
+            elif all(v == 0.0 for v in row0_c):
+                probe["diagnosis_hint"] = "First 16x16 output tile is all zeros; check CTA swizzle, block bounds, or Split-K merge."
+            else:
+                probe["diagnosis_hint"] = (
+                    f"Tile (0,0) corrupted (id_err={id_err:.4f}, row0_col_map={col_map}); "
+                    "check A_lds/B_lds swizzle write-vs-read formula or k4 indexing."
+                )
+
+        # 2) Tail-K probe: only last 16 K elements are 0.25 -> expected C = 16 * 0.0625 = 1.0 everywhere
+        if k >= 32:
+            a_tk = torch.zeros((m, k), device="cuda", dtype=torch.float16)
+            b_tk = torch.zeros((k, n), device="cuda", dtype=torch.float16)
+            a_tk[:, k - 16 :] = 0.25
+            b_tk[k - 16 :, :] = 0.25
+            c_tk = torch.empty((m, n), device="cuda", dtype=torch.float16)
+            cand_fn(a_tk, b_tk, c_tk)
+            torch.cuda.synchronize()
+            tk_mean = float(c_tk[:side, :side].float().mean().item())
+            if abs(tk_mean - 1.0) <= 5e-2:
+                probe["tail_k16_probe"] = "pass"
+            elif abs(tk_mean) <= 5e-2:
+                probe["tail_k16_probe"] = "DROPPED_TAIL_K16: last 16 K slices produced 0.0 (check num_k loop bound or Split-K last slice)"
+            else:
+                probe["tail_k16_probe"] = f"WRONG_TAIL_K16: expected 1.0 got mean={tk_mean:.4f} (check K-step stride / prefetch fence)"
+    except Exception as exc:
+        probe["probe_error"] = str(exc)[:200]
+    return probe
+
+
 def compile_and_sandbox_test_mmac(
     hip_source: str,
     *,
@@ -208,7 +287,10 @@ def compile_and_sandbox_test_mmac(
 
     extra_includes = [
         str(p)
-        for p in (Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"),)
+        for p in (
+            Path("/srv/shaowenjie-storage/hlk/runtime/sysroot/usr/include"),
+            Path(__file__).resolve().parent,
+        )
         if p.is_dir()
     ]
     t_c0 = time.perf_counter()
@@ -261,11 +343,13 @@ def compile_and_sandbox_test_mmac(
         tol = atol + rtol * ref.float().abs()
         cur_max = float(err.max().item()) if torch.isfinite(c).all() else float("inf")
         if not torch.isfinite(c).all() or bool((err > tol).any().item()):
+            diag = diagnose_numerical_mismatch(c, ref, atol=atol, rtol=rtol)
+            diag["microscope"] = run_coordinate_microscope_probe(cand_fn, (cm, ck, cn))
             return {
                 "status": "correctness_failed",
                 "compile_sec": compile_sec,
                 "failed_dims": [cm, ck, cn],
-                "diagnosis": diagnose_numerical_mismatch(c, ref, atol=atol, rtol=rtol),
+                "diagnosis": diag,
             }
         max_err_overall = max(max_err_overall, cur_max)
 
@@ -273,6 +357,7 @@ def compile_and_sandbox_test_mmac(
     isa = compile_and_analyze_hip_isa(
         hip_source,
         operator_kind="matmul",
+        include_dirs=extra_includes,
         save_asm_path=save_dir / "compiled.s",
     )
 

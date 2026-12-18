@@ -139,6 +139,73 @@ class SourceEvolutionV2Tests(unittest.TestCase):
         cards = retrieve_algo_patterns(tags=["warp_shuffle_epilogue"], operator_kind="matmul", max_cards=1)
         self.assertIn("out[lane_g ^ 3] = __shfl_xor(acc[lane_g ^ 3], 48, 64)", cards["cards"][0]["core_idea"])
 
+    def test_v3_isa_occupancy_vec4_ratio_and_waitcnt_interleave(self) -> None:
+        from opt_engine.isa_analyzer import analyze_gfx936_assembly
+
+        # 512T with 124 VGPR & 25600B LDS -> 1 blk/CU, 64b > 128b loads, lgkmcnt staircase
+        asm = """
+        .amdhsa_next_free_vgpr 124
+        .amdhsa_next_free_sgpr 24
+        .amdhsa_group_segment_fixed_size 25600
+        .amdhsa_private_segment_fixed_size 0
+        global_load_dwordx4 v[0:3], v[4:5], off
+        global_load_dwordx2 v[6:7], v[8:9], off
+        global_load_dwordx2 v[10:11], v[8:9], off
+        global_load_dwordx2 v[12:13], v[8:9], off
+        """ + "\n".join(
+            [
+                "s_waitcnt lgkmcnt(3)\nv_mmac_f32_16x16x16_f16 v[0:3], v[4:5], v[6:7], v[0:3]"
+                for _ in range(4)
+            ]
+            + [
+                "v_mmac_f32_16x16x16_f16 v[0:3], v[4:5], v[6:7], v[0:3]"
+                for _ in range(12)
+            ]
+        )
+        res = analyze_gfx936_assembly(asm, operator_kind="matmul", block_threads=512)
+        self.assertEqual(res["occupancy"]["blocks_per_cu"], 1)
+        self.assertEqual(res["occupancy"]["waves_per_simd_vgpr"], 2)
+        self.assertEqual(res["global_load"]["vec4_128b_ratio"], 0.25)
+        self.assertGreaterEqual(res["mmac_interleave"]["lgkm_waits_near_mmac"], 4)
+        joined_flags = " | ".join(res["isa_flags"])
+        self.assertIn("LOW_CU_RESIDENCY_1_BLK", joined_flags)
+        self.assertIn("SUBOPTIMAL_64B_GLOBAL_LOAD", joined_flags)
+        self.assertIn("SERIALIZED_WAITCNT_STAIRCASE", joined_flags)
+
+        # 256T with 128 VGPR & 16384B LDS -> 2 blk/CU!
+        res2 = analyze_gfx936_assembly(
+            ".amdhsa_next_free_vgpr 128\n.amdhsa_group_segment_fixed_size 16384\n",
+            operator_kind="matmul",
+            block_threads=256,
+        )
+        self.assertEqual(res2["occupancy"]["blocks_per_cu"], 2)
+
+    def test_v3_hip_primitives_header_and_h2_unified_source(self) -> None:
+        from opt_engine.hip_direct_backend import compose_hip_mmac_h2_module_source, generate_hip_mmac_h2_source
+
+        h2_src = generate_hip_mmac_h2_source()
+        ok, errs = validate_freeform_hip_source(h2_src, entry_function="hip_mmac_gemm_fp16", require_mmac=True)
+        self.assertTrue(ok, f"H2 source rejected: {errs}")
+        for sym in (
+            "b_swizzle_0bc",
+            "a_phys_bk32_0bc",
+            "a_phys_bk64_0bc",
+            "warp_shuffle_store_c_fp16",
+            "warp_shuffle_store_w_fp32",
+            "hip_mmac_h2_128x128x32_regpf_kernel",
+            "hip_mmac_h2_64x64x64_kernel",
+            "hip_mmac_h2_splitk_stage1_kernel",
+            "splitk_reduce_vec4_kernel",
+            "hip_mmac_h2_generic_tail_kernel",
+        ):
+            self.assertIn(sym, h2_src)
+        mod_py = compose_hip_mmac_h2_module_source()
+        compile(mod_py, "h2_candidate.py", "exec")
+
+        cards = retrieve_algo_patterns(tags=["hip_primitives_header"], operator_kind="matmul", max_cards=1)
+        self.assertEqual(cards["returned_tags"], ["hip_primitives_header"])
+        self.assertIn("hip_primitives.cuh", cards["cards"][0]["core_idea"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,27 @@ from __future__ import annotations
 from typing import Any
 
 PATTERN_LIBRARY: dict[str, dict[str, Any]] = {
+    "hip_primitives_header": {
+        "tag": "hip_primitives_header",
+        "operators": ["matmul", "reduce_sum", "softmax"],
+        "when_to_use": "ALWAYS prefer `#include \"hip_primitives.cuh\"` (`using namespace hlk_gfx936;`) on strong baselines so verified 0%-conflict swizzles & 3-shuffle epilogues pass on 1st try!",
+        "core_idea": (
+            "Pre-verified zero-spill gfx936 device primitives in `hip_primitives.cuh` (ALWAYS call with explicit `hlk_gfx936::` prefix; do NOT write `using namespace hlk_gfx936;` to avoid colliding with N0's local `swizzle_cta` or `half4_t`!):\n"
+            "  - `hlk_gfx936::a_lds_idx_bk32(r, k4)` -> flat 1D index into `half4_t A_lds[BM * 8]` (0.00% write+read BC, 0 padding!)\n"
+            "  - `hlk_gfx936::a_lds_idx_bk64(r, k4)` -> flat 1D index into `half4_t A_lds[BM * 16]` (0.00% write+read BC!)\n"
+            "  - `hlk_gfx936::b_swizzle_0bc(col)` -> col index into `half4_t B_lds[BK/4][BN]` (`col ^ ((col>>4)&7)`, 0.00% BC!)\n"
+            "  - `hlk_gfx936::warp_shuffle_store_c_fp16<RM, RN>(acc, C, M, N, m_base, n_base, warp_m, warp_n, lane_r, lane_g)` (0 LDS, 0 sync, coalesced half4; drop-in surgical replacement for N0's C_epi!)\n"
+            "  - `hlk_gfx936::warp_shuffle_store_w_fp32<RM, RN>(...)` + `hlk_gfx936::splitk_reduce_vec4_kernel<SPLIT_K>`"
+        ),
+        "gfx936_tips": [
+            "PROVEN BW1000 LAW: `128x128x32` with 256 threads (`WM=2, WN=2, RM=4, RN=4`, `VGPR<=128`, `LDS=16 KiB` -> **2 blocks/CU**) + split-role 128-bit `uint4` loaders (`tid<128` loads A, `tid>=128` loads B) + single-buf `REG_PF` hits 0.00% LDS BC, 89.2% L2 hit, 155+ TF on 2048^3 (beats 512T 1-blk/CU 128x256 by +17%!).",
+            "NEVER lambda-capture `uint4 pf[4]` inside a device lambda (causes 24 B scratch spill); pass `uint4 pf[4]` explicitly as a parameter!",
+            "`__launch_bounds__(512)` on gfx936 caps VGPR at 128 (causing heavy spill if `acc` > 64 VGPRs). Use 256 threads for 2-blk/CU (`VGPR<=128`) or large `acc` (`VGPR<=210`).",
+        ],
+        "pitfalls": [
+            "Keep `scratch_bytes == 0` and verify `occupancy.blocks_per_cu >= 2` when using 256-thread tiles.",
+        ],
+    },
     "split_k_gemm": {
         "tag": "split_k_gemm",
         "operators": ["matmul"],
