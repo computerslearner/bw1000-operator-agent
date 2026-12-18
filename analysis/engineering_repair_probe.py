@@ -1,0 +1,134 @@
+"""Issue one bounded real generation probe and fail closed on every error."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+
+
+PROPOSAL_FIELDS = {"action", "mechanism", "route", "shape_ids", "hardware_evidence_ids",
+                   "resource_prediction", "edits", "expected_schedule_delta", "proof_obligations"}
+TASKS = {
+    "layernorm_compat_v1": {"shape": "L02", "dims": [2048, 4096],
+                             "mechanisms": ["vectorized_load", "reduction_mapping"],
+                             "parent": "8760f256ceb51a3df34d6d43dd4d0ec12aebaf9452c861056b636644276930b4",
+                             "semantic": {"dtype": "fp16", "layout": "contiguous", "axis": 1}},
+    "matmul_v1": {"shape": "L02", "dims": [1024, 1024, 1024],
+                   "mechanisms": ["lds_reuse", "mma", "pipeline"],
+                   "parent": "b9cd9f4102301f835861ddd2b060189f5a2ade200b3f89903e5355d9fcf3b48f",
+                   "semantic": {"dtype": "fp16", "layout": "contiguous", "axis": "K"}},
+}
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _usage(value):
+    value = value if isinstance(value, dict) else {}
+    details = value.get("completion_tokens_details") or {}
+    result = {"input_tokens": value.get("prompt_tokens"),
+              "output_tokens": value.get("completion_tokens"),
+              "reasoning_tokens": details.get("reasoning_tokens"),
+              "total_tokens": value.get("total_tokens")}
+    if any(v is None or type(v) is not int or v < 0 for v in result.values()):
+        raise ValueError("generation usage fields incomplete")
+    return result
+
+
+def schema(task: str) -> dict:
+    mechanisms = TASKS[task]["mechanisms"]
+    return {"type": "object", "additionalProperties": False,
+            "required": sorted(PROPOSAL_FIELDS), "properties": {
+                "action": {"type": "string", "enum": ["repair", "noop"]},
+                "mechanism": {"type": "string", "enum": mechanisms},
+                "route": {"const": "repair_performance"},
+                "shape_ids": {"type": "array", "const": [TASKS[task]["shape"]]},
+                "hardware_evidence_ids": {"type": "array", "minItems": 1},
+                "resource_prediction": {"type": "object"}, "edits": {"type": "array"},
+                "expected_schedule_delta": {"type": "object"},
+                "proof_obligations": {"type": "array"},
+            }}
+
+
+def request_body(config: dict, task: str, request_id: str) -> dict:
+    spec = TASKS[task]
+    prompt = {
+        "request_id": request_id, "parent_candidate": "F", "parent_candidate_hash": spec["parent"],
+        "task": task, "shape": spec["shape"], "dims": spec["dims"],
+        "dtype": spec["semantic"]["dtype"], "layout": spec["semantic"]["layout"],
+        "reduction_axis": spec["semantic"]["axis"], "allowed_mechanisms": spec["mechanisms"],
+        "hardware_evidence": {"platform": "BW1000", "pci": "0000:86:00.0", "arch": "gfx936",
+            "wavefront": 64, "compute_units": 80, "image_digest": "sha256:1dcedaa3229a479a7345d3ee014966b9c24fbdeeebb8dee572665eaf0cbbd67d",
+            "grid_block_tile": "must be specified by proposal", "resource_source": "prediction or unavailable"},
+        "contract": "semantic contract unchanged; execution schedule may change",
+        "stop": "output noop if no new legal mechanism; do not use threads-only or unknown API",
+    }
+    return {"model": config["name"], "messages": [
+        {"role": "system", "content": "只输出 Proposal v2 JSON，不输出 Markdown。保持 semantic contract 不变，只改变 execution schedule。"},
+        {"role": "user", "content": json.dumps(prompt, ensure_ascii=False, separators=(",", ":"))}],
+        "max_tokens": 2048, "temperature": 0.2, "stream": False,
+        "chat_template_kwargs": {"enable_thinking": True}, "thinking_token_budget": 384,
+        "structured_outputs": {"json": schema(task), "disable_any_whitespace": True}}
+
+
+def run(task: str, config_path: Path, out: Path) -> dict:
+    config = json.loads(config_path.read_text(encoding="utf-8"))["model"]
+    spec = TASKS[task]; request_id = f"repair-probe-{task}-{uuid.uuid4().hex}"
+    out.mkdir(parents=True, exist_ok=False)
+    body = request_body(config, task, request_id); raw_body = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+    request_hash = _sha(raw_body); (out / "request.json").write_bytes(raw_body)
+    state = {"schema_version": "engineering-repair-probe-v1", "request_id": request_id,
+             "parent_id": spec["parent"], "task": task, "attempt": 1,
+             "request_sha256": request_hash, "response_sha256": None, "status": "dispatched",
+             "failure_class": None, "started_unix": time.time()}
+    (out / "request-state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    endpoint = config["base_url"].rstrip("/") + "/chat/completions"
+    headers = {"Content-Type": "application/json"}; req = urllib.request.Request(endpoint, data=raw_body, headers=headers)
+    started = time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=min(900, config.get("timeout_seconds", 900))) as response:
+            status = response.status; raw = response.read(2 * 1024 * 1024 + 1)
+            header_summary = {"content_type": response.headers.get("Content-Type"), "content_length": response.headers.get("Content-Length"), "server": response.headers.get("Server")}
+        response_hash = _sha(raw); (out / "response.json").write_bytes(raw)
+        data = json.loads(raw); usage = _usage(data.get("usage"))
+        if status != 200 or data.get("model") != config["name"]:
+            raise ValueError("generation response status/model mismatch")
+        choices = data.get("choices"); content = choices[0].get("message", {}).get("content") if isinstance(choices, list) and len(choices) == 1 else None
+        if not isinstance(content, str) or choices[0].get("finish_reason") != "stop":
+            raise ValueError("generation response choices schema failure")
+        proposal = json.loads(content)
+        if set(proposal) != PROPOSAL_FIELDS or proposal.get("mechanism") not in spec["mechanisms"] or proposal.get("route") != "repair_performance" or proposal.get("shape_ids") != [spec["shape"]]:
+            raise ValueError("generation Proposal v2 schema or mechanism rejected")
+        (out / "proposal.json").write_text(json.dumps(proposal, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        state.update(status="parsed", response_sha256=response_hash, model=data.get("model"), usage=usage,
+                     response_headers_summary=header_summary, service_seconds=time.monotonic() - started)
+        result = {"status": "parsed", "failure_class": None, "proposal": proposal, "usage": usage, "response_sha256": response_hash}
+    except urllib.error.HTTPError as exc:
+        body = exc.read(2 * 1024 * 1024 + 1) if hasattr(exc, "read") else b""; body_hash = _sha(body) if body else None
+        if body: (out / "error-body.bin").write_bytes(body)
+        state.update(status="model_service_failure", failure_class="model_service_failure", http_status=getattr(exc, "code", None), error_body_sha256=body_hash, error_body_summary=body.decode(errors="replace")[:500], service_seconds=time.monotonic() - started)
+        result = {"status": state["status"], "failure_class": state["failure_class"], "http_status": state.get("http_status"), "error_body_sha256": body_hash}
+    except TimeoutError as exc:
+        state.update(status="model_service_failure", failure_class="model_service_failure", error_body_summary=str(exc), service_seconds=time.monotonic() - started)
+        result = {"status": state["status"], "failure_class": state["failure_class"]}
+    except Exception as exc:
+        state.update(status="generation_schema_failure", failure_class="generation_schema_failure", error_body_summary=str(exc), service_seconds=time.monotonic() - started)
+        result = {"status": state["status"], "failure_class": state["failure_class"], "error": str(exc)}
+    state["service_seconds"] = state.get("service_seconds", time.monotonic() - started)
+    (out / "request-state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (out / "result.json").write_text(json.dumps({"task": task, "request_id": request_id, "parent_id": spec["parent"], "model_requests": 1, **result}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(); parser.add_argument("task", choices=sorted(TASKS)); parser.add_argument("--config", type=Path, required=True); parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args(); print(json.dumps(run(args.task, args.config.resolve(), args.out.resolve()), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__": main()
