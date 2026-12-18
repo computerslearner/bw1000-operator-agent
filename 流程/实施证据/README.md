@@ -1,5 +1,11 @@
 # 毕设工程证据与外部依赖索引
 
+## 阶段 H：模型服务隔离与离线 mock（2026-12-18）
+
+阶段 H 未发送新的真实 repair 请求，也未启动设备实验。只读端点诊断位于 `多算子优化平台/engineering_workflow/operator_skills/all_v2/controller-v2-model-service/diagnostics-01/`：健康端点与生成端点配置分别登记且实际共用同一 URL；retry-01 的 LayerNorm、MatMul 历史请求均为 `model_result_unknown`/`HTTPError`，因此归类为 `model_service_failure`，响应哈希、HTTP 状态和错误体按原始缺失保留为未知。离线生成回放继续通过 `health_response_v1` 与 `generation_response_v1`。
+
+完全离线的 mock 状态机位于 `.../controller-v2-model-service/mock-01/`，覆盖 LayerNorm `vectorized_load`、MatMul `lds_reuse` 合法候选，以及 HTTP 500、生成 schema 错误、threads-only、语义变化和重复 schedule 五类拒绝；7 个 fixture 均为 `synthetic_fixture=true`，没有模型请求、设备计时或正式性能资格。门禁汇总位于 `.../controller-v2-performance-repair/retry-02-gate/retry-02-gate.json`，明确 `model_health_pass=true`、`generation_schema_pass=true`、`endpoint_available=false`、`real_repair_allowed=false`。服务器 H2 写入受服务器文件系统 0 字节可用阻塞，mock 已在本地同一控制器依赖上完成；未删除或覆盖任何旧证据。关键摘要 SHA-256：diagnostics `3e89148130df2ec20392696dac052ebc217cbb8a10f32f17b079b115b270052`，mock `231378c85dc03e6429716a6a1762fb4dc9426aeb2394201def0df1ae0ecfab47`，gate `4cf4e3933ccfa171fda22d6cda43e52a635a056f1561de864267f42598a8e03`。
+
 ## 三轮探索与整版复测
 
 adaptive-04针对adaptive-03门槛缺口完成收尾，不发模型请求。LayerNorm L02 两个已有候选各一次独立配对为 `2.7543×/2.5760×`，MatMul L02 `64×64×16` 候选两次独立配对为 `2.4404×/2.4532×`，所有 IQR 均不超过10%，同卡 PCI `0000:86:00.0`，完整正确性和设备图审查通过。ReduceSum L01 review 判定没有新的机制族，未追加请求。adaptive-04 门槛已满足，但未自动启动完整冻结实验或下一轮。详见 [adaptive-04 summary](多算子优化平台/engineering_workflow/operator_skills/all_v2/adaptive-04/adaptive04-summary.json)。
