@@ -41,6 +41,14 @@ class BodyTests(unittest.TestCase):
         self.assertNotIn("response_format",compact)
         self.assertEqual(compact["structured_outputs"],{"json":schema,"disable_any_whitespace":True})
 
+    def test_legacy_transport_overrides_compact_flag(self):
+        from agent.model_backends import ChatCompletionsBackend
+        cfg = dict(name="mock", max_tokens=2600, temperature=0,
+                   compact_vllm_json=True, structured_output_transport="response_format_v1")
+        legacy = ChatCompletionsBackend().request(cfg, "", {}, {"type": "object"})
+        self.assertIn("response_format", legacy)
+        self.assertNotIn("structured_outputs", legacy)
+
     def test_explicit_matrix_dtype(self):
         with self.assertRaisesRegex(ValueError,"three positional"):
             validate('T.gemm(A,B,acc,dtype="float32")',True)
