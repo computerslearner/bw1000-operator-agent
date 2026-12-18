@@ -54,6 +54,7 @@ def _health():
 def run_fixture(name: str) -> dict[str, Any]:
     status, raw = fixture(name)
     record = {"fixture": name, "synthetic_fixture": True, "model_requests": 0,
+              "device_runs": 0,
               "request_sha256": hashlib.sha256(("mock-request:" + name).encode()).hexdigest(),
               "response_sha256": hashlib.sha256(raw).hexdigest(), "http_status": status,
               "service_seconds": 0.0, "input_tokens": 0, "output_tokens": 0,
@@ -98,6 +99,7 @@ def run_all() -> dict[str, Any]:
     results = {name: run_fixture(name) for name in names}
     valid = [r for r in results.values() if r.get("status_final") == "synthetic_pass"]
     return {"kind": "mock-model-service-chain", "synthetic_fixture": True, "model_requests": 0,
+            "device_runs": 0,
             "results": results, "metrics": {
                 "health_pass": len(names), "valid_feedback_proposal_rate": len(valid) / len(names),
                 "repair_candidate_compile_rate": len(valid) / len(names),

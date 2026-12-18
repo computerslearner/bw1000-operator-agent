@@ -9,6 +9,8 @@ class MockModelServiceTests(unittest.TestCase):
             result = run_fixture(name)
             self.assertEqual(result["status_final"], "synthetic_pass")
             self.assertTrue(result["synthetic_fixture"])
+            self.assertEqual(result["model_requests"], 0)
+            self.assertEqual(result["device_runs"], 0)
             self.assertTrue(result["candidate_entered_compile"])
             self.assertTrue(result["candidate_correctness"])
             self.assertTrue(result["candidate_pair"])
@@ -36,11 +38,13 @@ class MockModelServiceTests(unittest.TestCase):
         result = run_fixture("http_500")
         self.assertFalse(result["generation_schema_pass"])
         self.assertEqual(result["http_status"], 500)
+        self.assertEqual(result["device_runs"], 0)
 
     def test_all_metrics_are_synthetic_only(self):
         result = run_all()
         self.assertTrue(result["synthetic_fixture"])
         self.assertEqual(result["model_requests"], 0)
+        self.assertEqual(result["device_runs"], 0)
         self.assertFalse(result["formal_performance_eligible"])
         self.assertEqual(result["metrics"]["repair_candidate_compile_rate"], 2 / 7)
 
