@@ -16,6 +16,9 @@
 
 新的 LayerNorm probe 使用修复后的 xgrammar schema 返回 HTTP 200、response hash、模型和 usage，但模型输出 `edits=[{}]` 且 `resource_prediction` 缺少 `source=prediction`；原始 response 保留在 `controller-v2-engineering-probe-02/layernorm/`，单列为 `generation_schema_failure/controller_rejected`，未进入 binding/compile/GPU。该请求已耗尽唯一新 LayerNorm 验证机会，不重试、不派发 MatMul。
 
+阶段 0/1 的本地后验校验见 `controller-v2-engineering-closure/phase0-1-report.json` 和 `agent/posterior_validation.py`：主配置/`source_campaign` 使用 `response_format_v1`，旧 adaptive/raw 入口仍有显式 `compact_vllm_json` 的待清理不一致；严格校验覆盖 action、route、mechanism、shape、资源来源/范围、编辑字段、parent hash、禁止 API、语义契约和执行计划。16 项 focused tests 通过，模型/GPU 均为0。
+ `posterior_validation.validate_model_proposal` 是后验校验的最小 fail-closed 接口；`analysis/engineering_repair_probe.run` 在 response decode 后调用 `validate_generated_proposal`，进入 controller binding 前必须通过。当前阶段只完成本地接入点与回归，不进入阶段 2。
+
 完全离线的 mock 状态机位于 `.../controller-v2-model-service/mock-01/`，覆盖 LayerNorm `vectorized_load`、MatMul `lds_reuse` 合法候选，以及 HTTP 500、生成 schema 错误、threads-only、语义变化和重复 schedule 五类拒绝；7 个 fixture 均为 `synthetic_fixture=true`、`model_requests=0`、`device_runs=0`，没有模型请求、设备计时或正式性能资格。合法 fixture 均进入 candidate binding/compile/correctness/pair gate，但其合成反馈为 `0.952×`，因此性能晋升为 false，不制造收益。`analysis.verify_h2_mock` 已对这些字段和 fail-closed 条件作机器断言。门禁汇总位于 `.../controller-v2-performance-repair/retry-02-gate/retry-02-gate.json`，明确 `model_health_pass=true`、`generation_schema_pass=true`、`endpoint_available=false`、`real_repair_allowed=false`。服务器 H2 使用独立 H 源包绑定 retry-01 controller 依赖完成；未删除或覆盖任何旧证据。关键摘要 SHA-256：diagnostics-v2 `5161869a2e799556f588f90631717e1b8c64651f0ee07a3ffa9a1192644c8d3c`，mock-v2 `5e8258367e4f66854200e3e086bde8a1865dce2cb2636a137ba3546def3d1610`，gate `4fc62f61e119118acf430de40fc16e729f37c1ba5679557c409c0844ccc69d5a`。
 
 ## 三轮探索与整版复测
