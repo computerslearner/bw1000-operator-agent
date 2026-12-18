@@ -63,3 +63,5 @@
 $env:PYTHONDONTWRITEBYTECODE="1"
 python -m unittest discover -s "学习/第五周任务/opt_engine/tests" -v
 ```
+
+> **范围声明（2026-12-18 重审）**：本目录中的 `HIP-Direct`、Hybrid、H2 和自由 HIP 源码属于第五周的扩展研究，用于观察绕过 TileLang 编译器后的上限与硬件反例。它们不替代 `kernels/hcu` 的 TileLang/HCU 主线，不与主线候选混合排名，也不自动进入毕设正式版本。主线验收只看任务单规定的后端、形状、正确性和完整调用协议。

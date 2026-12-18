@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "experiment_id": "week5-mmac-fixed-config-v1",
+  "purpose": "single fixed TileLang mainline configuration; no shape/backend dispatch",
+  "device": {
+    "name": "BW1000_H",
+    "pci": "0000:86:00.0",
+    "runtime_index": 4
+  },
+  "software": {
+    "repo_root": "/srv/shaowenjie-storage/hlk",
+    "dtk": "25.04.2",
+    "pytorch": "2.5.1",
+    "tilelang_source": "week5-mmac-agent/harness_mmac"
+  },
+  "parent": "MMAC parent with generic CU dispatch",
+  "candidate": {
+    "source": "fixed_pipeline_128x128.py",
+    "sha256": "ec0a1538ef22caf1e7790c7b32bd60698b1e3da21f78413c9345c31442b86e62",
+    "config": "128x128x32, threads=256, swizzled LDS, T.Pipelined(num_stages=2)",
+    "dispatch": "none except divisible-vs-tail correctness path"
+  },
+  "protocol": {
+    "shape_suite": "v1",
+    "shapes": [
+      "1024^3",
+      "2048^3"
+    ],
+    "tails": [
+      "256x270x256",
+      "512x530x512",
+      "1024x1040x1024"
+    ],
+    "windows": 3,
+    "metric": "complete wall grouped mean median"
+  },
+  "correctness": {
+    "status": "passed",
+    "checks": 8,
+    "max_abs_err": 0.0009765625
+  },
+  "timing": {
+    "status": "completed",
+    "summary": "M1024 speedup 0.59-0.60x; M2048 speedup 0.57x",
+    "decision": "retain_parent"
+  },
+  "caveats": [
+    "TileLang emitted vectorization and data-race warnings during compile; correctness gate passed and warnings are retained as evidence.",
+    "No HIP-Direct or Hybrid code was used in this candidate."
+  ]
+}
