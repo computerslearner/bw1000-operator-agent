@@ -10,6 +10,8 @@
 
 阶段 0 只读检查见 `controller-v2-engineering-closure/stage0-check.json`：8 卡映射一致，`86/b8/bf/9e` 空闲且镜像存在；generation URL 的 GET 仅返回 405/Allow: POST，未产生 generation 响应，历史两个 HTTPError 继续 fail-closed，因此没有消耗新模型预算。`real_repair_allowed=false` 已与 retry-02 gate 对齐；文件 SHA-256 为 `c1ebba45a94e385dcd06279d0e9edf1e7ff7f856204a1441b856982ca6e5bca4`。当前项目按 single-researcher engineering evaluation 执行，`formal_performance_eligible=false` 仅表示没有外部盲评集，不阻塞工程测试；禁止把结果写成导师独立复核。
 
+阶段 2 的 LayerNorm 唯一 generation probe 已按新 request_id、parent=F 落盘于 `controller-v2-engineering-probe-01/`，返回 HTTP 500，分类 `model_service_failure`，保留 request/error-body hash，未收到 response/model/usage，未重试；MatMul、ReduceSum、binding、compile、correctness、配对和后续阶段均未启动。摘要 `summary.json` 明确本轮新请求 `1`、GPU `0`、候选 `0`，继续保留 F。
+
 完全离线的 mock 状态机位于 `.../controller-v2-model-service/mock-01/`，覆盖 LayerNorm `vectorized_load`、MatMul `lds_reuse` 合法候选，以及 HTTP 500、生成 schema 错误、threads-only、语义变化和重复 schedule 五类拒绝；7 个 fixture 均为 `synthetic_fixture=true`、`model_requests=0`、`device_runs=0`，没有模型请求、设备计时或正式性能资格。合法 fixture 均进入 candidate binding/compile/correctness/pair gate，但其合成反馈为 `0.952×`，因此性能晋升为 false，不制造收益。`analysis.verify_h2_mock` 已对这些字段和 fail-closed 条件作机器断言。门禁汇总位于 `.../controller-v2-performance-repair/retry-02-gate/retry-02-gate.json`，明确 `model_health_pass=true`、`generation_schema_pass=true`、`endpoint_available=false`、`real_repair_allowed=false`。服务器 H2 使用独立 H 源包绑定 retry-01 controller 依赖完成；未删除或覆盖任何旧证据。关键摘要 SHA-256：diagnostics-v2 `5161869a2e799556f588f90631717e1b8c64651f0ee07a3ffa9a1192644c8d3c`，mock-v2 `5e8258367e4f66854200e3e086bde8a1865dce2cb2636a137ba3546def3d1610`，gate `4fc62f61e119118acf430de40fc16e729f37c1ba5679557c409c0844ccc69d5a`。
 
 ## 三轮探索与整版复测
