@@ -42,6 +42,8 @@ class ModelEndpointDiagnosticsTests(unittest.TestCase):
         self.assertFalse(result["endpoint_available"])
         self.assertFalse(result["formal_repair_allowed"])
         self.assertEqual(result["diagnosis"]["generation_service_failures"], 2)
+        self.assertEqual(result["diagnosis"]["cause_assessment"]["wrong_endpoint"], "ruled_out_by_config_match")
+        self.assertIn("unknown", result["diagnosis"]["cause_assessment"]["proxy_layer"])
 
 
 if __name__ == "__main__":

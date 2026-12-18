@@ -75,6 +75,7 @@ def diagnostics(config: dict[str, Any], request_states: dict[str, dict[str, Any]
     generation = endpoint_descriptor(config, "generation")
     history = {name: classify_historical_request(state) for name, state in request_states.items()}
     failures = sum(v.get("failure_class") == "model_service_failure" for v in history.values())
+    endpoint_mismatch = health["endpoint_url"] != generation["endpoint_url"]
     model = _model_config(config)
     return {
         "kind": "model-endpoint-diagnostics",
@@ -83,10 +84,18 @@ def diagnostics(config: dict[str, Any], request_states: dict[str, dict[str, Any]
         "historical_requests": history,
         "model_id": model.get("name"), "model_version": model.get("version"),
         "diagnosis": {
-            "endpoint_mismatch": health["endpoint_url"] != generation["endpoint_url"],
+            "endpoint_mismatch": endpoint_mismatch,
             "generation_service_failures": failures,
             "error_body_available": any(bool(v.get("error_body_summary")) for v in history.values()),
             "endpoint_available": failures == 0,
+            "cause_assessment": {
+                "wrong_endpoint": "ruled_out_by_config_match" if not endpoint_mismatch else "possible",
+                "request_body_fields": "unknown_request_state_does_not_retain_body",
+                "rate_limit": "unknown_no_http_status_or_error_body",
+                "model_unavailable": "unknown_no_http_status_or_error_body",
+                "proxy_layer": "unknown_no_http_status_or_error_body",
+                "evidence_limit": "historical request-state contains HTTPError but omits status and response body",
+            },
             "next_action": "stop_until_generation_endpoint_recovers" if failures else "generation_schema_preflight_required",
         },
         "model_health_pass": None,
