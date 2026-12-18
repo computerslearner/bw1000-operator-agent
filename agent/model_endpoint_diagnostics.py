@@ -61,12 +61,43 @@ def classify_historical_request(state: dict[str, Any]) -> dict[str, Any]:
     return {
         "status": status, "failure_class": failure, "http_status": state.get("http_status"),
         "request_sha256": state.get("request_sha256"), "response_sha256": state.get("response_sha256"),
+        "raw_response_sha256": state.get("raw_response_sha256", state.get("response_sha256")),
+        "error_body_sha256": state.get("error_body_sha256"),
+        "request_time": state.get("request_time", state.get("started")),
+        "response_headers_summary": state.get("response_headers_summary"),
+        "request_id": state.get("request_id"),
         "error_body_summary": state.get("error_body_summary"),
         "service_seconds": state.get("service_seconds", state.get("seconds")),
         "input_tokens": state.get("input_tokens"),
         "output_tokens": state.get("output_tokens", 0),
         "reasoning_tokens": state.get("reasoning_tokens", 0),
         "model_id": state.get("model") or state.get("model_id"),
+    }
+
+
+def generation_recovery_gate(*, health: dict[str, Any] | None,
+                             generation: dict[str, Any] | None) -> dict[str, Any]:
+    """Allow real repair only after one complete, hash-bound generation response."""
+    health_pass = bool(health and health.get("schema_version") == "health_response_v1"
+                       and health.get("model_health_pass") is True)
+    generation_pass = bool(
+        generation
+        and generation.get("schema_version") == "generation_response_v1"
+        and generation.get("status") in {"parsed", "response_received"}
+        and isinstance(generation.get("request_sha256"), str)
+        and isinstance(generation.get("response_sha256"), str)
+        and len(generation["response_sha256"]) == 64
+        and isinstance(generation.get("model"), str) and generation["model"]
+        and isinstance(generation.get("usage"), dict)
+        and isinstance(generation.get("proposal_sha256"), str)
+        and len(generation["proposal_sha256"]) == 64
+    )
+    return {
+        "model_health_pass": health_pass,
+        "generation_response_pass": generation_pass,
+        "real_repair_allowed": health_pass and generation_pass,
+        "reason": "complete generation_response_v1 receipt required"
+        if not (health_pass and generation_pass) else "generation response receipt is complete",
     }
 
 
@@ -106,4 +137,4 @@ def diagnostics(config: dict[str, Any], request_states: dict[str, dict[str, Any]
     }
 
 
-__all__ = ["endpoint_descriptor", "classify_historical_request", "diagnostics"]
+__all__ = ["endpoint_descriptor", "classify_historical_request", "generation_recovery_gate", "diagnostics"]

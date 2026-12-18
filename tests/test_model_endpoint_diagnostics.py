@@ -1,6 +1,7 @@
 import unittest
 
-from agent.model_endpoint_diagnostics import classify_historical_request, diagnostics, endpoint_descriptor
+from agent.model_endpoint_diagnostics import (classify_historical_request, diagnostics,
+                                               endpoint_descriptor, generation_recovery_gate)
 
 
 class ModelEndpointDiagnosticsTests(unittest.TestCase):
@@ -33,6 +34,17 @@ class ModelEndpointDiagnosticsTests(unittest.TestCase):
         self.assertEqual(record["failure_class"], "model_service_failure")
         self.assertIsNone(record["response_sha256"])
 
+    def test_diagnostic_receipt_fields_keep_headers_and_body_hashes_separate(self):
+        record = classify_historical_request({
+            "status": "model_result_unknown", "error_type": "HTTPError", "http_status": 500,
+            "request_sha256": "a" * 64, "response_sha256": None, "raw_response_sha256": None,
+            "error_body_sha256": "b" * 64, "request_time": 123.0,
+            "response_headers_summary": {"content_type": "application/json"},
+        })
+        self.assertEqual(record["error_body_sha256"], "b" * 64)
+        self.assertIsNone(record["raw_response_sha256"])
+        self.assertEqual(record["response_headers_summary"]["content_type"], "application/json")
+
     def test_diagnostics_is_read_only_and_fail_closed_when_history_failed(self):
         result = diagnostics(self.config, {
             "layernorm": {"status": "model_result_unknown", "error_type": "HTTPError", "http_status": 500},
@@ -44,6 +56,15 @@ class ModelEndpointDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["diagnosis"]["generation_service_failures"], 2)
         self.assertEqual(result["diagnosis"]["cause_assessment"]["wrong_endpoint"], "possible")
         self.assertIn("unknown", result["diagnosis"]["cause_assessment"]["proxy_layer"])
+
+    def test_health_200_never_implies_generation_available(self):
+        health = {"schema_version": "health_response_v1", "model_health_pass": True}
+        self.assertFalse(generation_recovery_gate(health=health, generation=None)["real_repair_allowed"])
+        generation = {"schema_version": "generation_response_v1", "status": "parsed",
+                      "request_sha256": "a" * 64, "response_sha256": "b" * 64,
+                      "model": "Qwen3.8-Flash-Next", "usage": {"input_tokens": 1},
+                      "proposal_sha256": "c" * 64}
+        self.assertTrue(generation_recovery_gate(health=health, generation=generation)["real_repair_allowed"])
 
 
 if __name__ == "__main__":
