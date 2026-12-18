@@ -13,7 +13,7 @@ class MechanismMenuTests(unittest.TestCase):
         snapshot = build_snapshot(
             run_id="menu-run", pci="0000:86:00.0", image_digest="sha256:" + "d" * 64,
             model="BW1000", arch=arch, shape=shape, dims=dims, dtype="fp16",
-            layout="contiguous", grid=[16, 16, 1], block=[64, 64], tile=[64, 64, 32],
+            layout="contiguous", grid=[16, 16, 1], block=[128, 1, 1], tile=[64, 64, 32],
             elements_per_thread=8, dynamic_lds_bytes=32768,
             registers={"source": "prediction", "status": "predicted", "range": [32, 128]},
             occupancy={"source": "unavailable", "status": "unknown", "value": None},
@@ -128,6 +128,45 @@ class MechanismMenuTests(unittest.TestCase):
                 selection={"candidate_id": candidate["candidate_id"]}, hardware_snapshot=self.snapshot(dims=[2048, 4096]),
                 parent_id="F", parent_source_hash="a" * 64, semantic_contract={},
                 parent_schedule={"g0": True}, controller_revision="menu-test-v1")
+
+    def test_seven_independent_admission_counterexamples(self):
+        menu = menu_for("matmul_v1", "L02", [1024, 1024, 1024])
+        candidate = menu["candidates"][0]
+        base = dict(task="matmul_v1", shape_id="L02", dims=menu["dims"],
+                    selection={"candidate_id": candidate["candidate_id"]},
+                    hardware_snapshot=self.snapshot(), parent_id="F", parent_source_hash="a" * 64,
+                    semantic_contract=self.semantic(), parent_schedule={"mechanism": "g0"},
+                    controller_revision="test")
+        changes = [
+            ("device arch", lambda k: k["hardware_snapshot"]["device"].update(arch="gfx000")),
+            ("LDS", lambda k: k["hardware_snapshot"]["launch"].update(dynamic_lds_bytes=65537)),
+            ("dtype", lambda k: k["hardware_snapshot"]["workload"].update(dtype="fp64")),
+            ("semantic task", lambda k: k["semantic_contract"].update(task="reduce_sum_v1")),
+            ("parent schedule", lambda k: k.update(parent_schedule=candidate["execution_schedule"])),
+            ("unverified", lambda k: k.update(selection={"mechanism_id": "mm.pipeline"})),
+        ]
+        for name, change in changes:
+            with self.subTest(name=name):
+                kwargs = copy.deepcopy(base)
+                change(kwargs)
+                with self.assertRaises(ValueError):
+                    bind_menu_candidate(**kwargs)
+        tampered = copy.deepcopy(candidate)
+        tampered["parameters"]["block_m"] = 47
+        fake_menu = copy.deepcopy(menu)
+        fake_menu["candidates"][0] = tampered
+        with self.assertRaisesRegex(ValueError, "canonical"):
+            validate_menu_candidate(tampered, menu=fake_menu,
+                                    hardware_snapshot=self.snapshot(), parent_source_hash="a" * 64)
+
+    def test_offline_binding_never_fabricates_source_hash(self):
+        result = bind_menu_candidate(
+            task="matmul_v1", shape_id="L02", dims=[1024, 1024, 1024],
+            selection={"mechanism_id": "mm.mma"}, hardware_snapshot=self.snapshot(),
+            parent_id="F", parent_source_hash="a" * 64, semantic_contract=self.semantic(),
+            parent_schedule={"g0": True}, controller_revision="test")
+        self.assertIsNone(result["lineage"]["source_hash"])
+        self.assertFalse(result["source_materialized"])
 
 
 if __name__ == "__main__":

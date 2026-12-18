@@ -10,10 +10,10 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
-from agent.controller_v2 import validate_candidate_lineage
 from agent.hardware_evidence import snapshot_digest, validate_snapshot
 
 
@@ -302,7 +302,14 @@ def validate_menu_candidate(candidate: dict[str, Any], *, menu: dict[str, Any],
     if list(candidate.get("dims", [])) != menu["dims"]:
         raise ValueError("candidate dimensions mismatch")
     record = _mechanism(menu["task"], candidate.get("mechanism_id", ""))
+    if record["status"] == "unverified":
+        raise ValueError("unverified mechanism is not selectable")
     _validate_parameters(record, candidate.get("parameters", {}))
+    registered = menu_for(menu["task"], menu["shape_id"], menu["dims"])
+    canonical = next((c for c in registered["candidates"]
+                      if c["candidate_id"] == candidate.get("candidate_id")), None)
+    if canonical is None or candidate != canonical:
+        raise ValueError("candidate differs from canonical registered record")
     if candidate.get("shape_guard") != {"shape_id": menu["shape_id"], "dims": menu["dims"]}:
         raise ValueError("candidate shape guard mismatch")
     validate_snapshot(hardware_snapshot, expected_pci=hardware_snapshot["device"]["pci"])
@@ -313,6 +320,16 @@ def validate_menu_candidate(candidate: dict[str, Any], *, menu: dict[str, Any],
         raise ValueError("wrong hardware family for mechanism")
     if hardware_snapshot["platform"].get("arch") != record["hardware_preconditions"]["arch"]:
         raise ValueError("wrong hardware architecture for mechanism")
+    if hardware_snapshot["device"].get("arch") != hardware_snapshot["platform"]["arch"]:
+        raise ValueError("device/platform architecture mismatch")
+    launch = hardware_snapshot["launch"]
+    for field in ("grid", "block", "tile"):
+        if not 1 <= len(launch[field]) <= 3 or any(type(v) is not int or v <= 0 for v in launch[field]):
+            raise ValueError(f"invalid {field} geometry")
+    if not 64 <= math.prod(launch["block"]) <= 256 or math.prod(launch["block"]) % 64:
+        raise ValueError("block threads violate Wave64 menu constraints")
+    if launch["dynamic_lds_bytes"] > record["hardware_preconditions"]["max_lds_bytes"]:
+        raise ValueError("dynamic LDS exceeds menu limit")
     if not isinstance(parent_source_hash, str) or len(parent_source_hash) != 64 \
             or any(char not in "0123456789abcdef" for char in parent_source_hash):
         raise ValueError("parent_source_hash must be a lowercase SHA-256")
@@ -338,27 +355,31 @@ def bind_menu_candidate(*, task: str, shape_id: str, dims: list[int], selection:
         raise ValueError("semantic contract is required")
     if not isinstance(parent_schedule, dict) or not parent_schedule:
         raise ValueError("parent execution schedule is required")
+    if semantic_contract.get("task") != task:
+        raise ValueError("semantic task mismatch")
+    if semantic_contract.get("shape_spec", {}).get("dims") != list(dims):
+        raise ValueError("semantic shape mismatch")
+    workload = hardware_snapshot["workload"]
+    if semantic_contract.get("dtype") != workload["dtype"] or semantic_contract.get("layout") != workload["layout"]:
+        raise ValueError("semantic dtype/layout conflicts with hardware workload")
+    if parent_schedule == candidate["execution_schedule"]:
+        raise ValueError("duplicate parent execution schedule")
     if not parent_id or not controller_revision:
         raise ValueError("parent identity is incomplete")
-    candidate_source_hash = _sha({"parent_source_hash": parent_source_hash,
-                                  "candidate_id": candidate["candidate_id"]})
     proposal_hash = _sha({"selection": parse_model_selection(selection),
                           "candidate_id": candidate["candidate_id"]})
     lineage = {
         "operator": task, "shape": shape_id,
         "dtype": semantic_contract.get("dtype"), "layout": semantic_contract.get("layout"),
         "parent_id": parent_id, "parent_source_hash": parent_source_hash,
-        "source_hash": candidate_source_hash, "proposal_hash": proposal_hash,
+        "source_hash": None, "proposal_hash": proposal_hash,
         "device_pci": hardware_snapshot["device"]["pci"],
         "image_digest": hardware_snapshot["device"]["image_digest"],
         "controller_revision": controller_revision,
     }
-    validate_candidate_lineage(lineage, task=task, shape=shape_id,
-                               semantic=semantic_contract, proposal_hash=proposal_hash,
-                               expected_pci=hardware_snapshot["device"]["pci"],
-                               expected_image_digest=hardware_snapshot["device"]["image_digest"])
     return {
         "status": "bound_offline",
+        "source_materialized": False,
         "candidate_id": candidate["candidate_id"],
         "task": task,
         "shape_id": shape_id,

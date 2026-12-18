@@ -1,0 +1,120 @@
+{
+  "cases": [
+    {
+      "compile_allowed": false,
+      "device_runs": 0,
+      "model_requests": 0,
+      "rounds": [
+        {
+          "compile_allowed": false,
+          "device_runs": 0,
+          "execution_schedule_fingerprint": "9839b276daa9b185c155748a3feac5c27bc6f52f286da07384e1c7c5c21ebdbe",
+          "failure": null,
+          "hardware_snapshot_digest": "79c49e7a8244d6ca8f3106924993e34704be1767bd7ed61ad4a61bd9a0106123",
+          "model_selected_real": false,
+          "parent_id": "F",
+          "round": 1,
+          "selection": {
+            "candidate_id": "menu-dd3f0aabcb6a4cad96be4ead"
+          },
+          "semantic_contract_fingerprint": "934256e13eb56b078f9bc27ce519712b23767db5a2a0d5f7c7ce12dfa3b68169",
+          "simulated": true,
+          "status": "simulated_bound"
+        },
+        {
+          "compile_allowed": false,
+          "device_runs": 0,
+          "execution_schedule_fingerprint": "83c3125e1fb087e196348b4cc96763f196ace5353bd318f4715ab44e266a971d",
+          "failure": null,
+          "hardware_snapshot_digest": "79c49e7a8244d6ca8f3106924993e34704be1767bd7ed61ad4a61bd9a0106123",
+          "model_selected_real": false,
+          "parent_id": "F",
+          "round": 2,
+          "selection": {
+            "candidate_id": "menu-788a687ac6f9a5fc52889709"
+          },
+          "semantic_contract_fingerprint": "934256e13eb56b078f9bc27ce519712b23767db5a2a0d5f7c7ce12dfa3b68169",
+          "simulated": true,
+          "status": "simulated_bound"
+        }
+      ],
+      "shape_id": "L02",
+      "simulated_rounds": 2,
+      "stop_reason": "budget_exhausted_parent_retained",
+      "task": "layernorm_compat_v1"
+    },
+    {
+      "compile_allowed": false,
+      "device_runs": 0,
+      "model_requests": 0,
+      "rounds": [
+        {
+          "compile_allowed": false,
+          "device_runs": 0,
+          "execution_schedule_fingerprint": "88f51a77005011e97af1a185dc7cd731ed02657951c2e4a4e2f550596fef1ac1",
+          "failure": null,
+          "hardware_snapshot_digest": "3bc512bac9b4409dc14f893efc0ec2575b76f7673e4c322cce79674cb8b8910f",
+          "model_selected_real": false,
+          "parent_id": "F",
+          "round": 1,
+          "selection": {
+            "candidate_id": "menu-24c71fbedd268dd114c4e775"
+          },
+          "semantic_contract_fingerprint": "1a1afe8f0bcb0b8c4ab99ae1c19bd5f9dde01e98360bb801b1ad1e8d1f1a1ee2",
+          "simulated": true,
+          "status": "simulated_bound"
+        }
+      ],
+      "shape_id": "L02",
+      "simulated_rounds": 1,
+      "stop_reason": "qualified_early_stop",
+      "task": "matmul_v1"
+    },
+    {
+      "compile_allowed": false,
+      "device_runs": 0,
+      "model_requests": 0,
+      "rounds": [],
+      "shape_id": "L01",
+      "simulated_rounds": 0,
+      "stop_reason": "no_registered_feedback_response",
+      "task": "reduce_sum_v1"
+    }
+  ],
+  "compile_runs": 0,
+  "device_runs": 0,
+  "error_fixture": {
+    "failure_class": "model_service_failure",
+    "http_status": 500,
+    "model_requests": 0,
+    "retry": false,
+    "simulated": true
+  },
+  "formal_performance_eligible": false,
+  "model_requests": 0,
+  "performance_runs": 0,
+  "provenance_note": "Injected responses exercise request builder and decoder only; no real tokens, service latency, source materialization, compile, device timing, or performance claim.",
+  "real_latency": false,
+  "real_performance": false,
+  "real_tokens": false,
+  "reduce_sum_zero_round": true,
+  "request_byte_comparison": {
+    "new_request_bytes": 839,
+    "new_request_sha256": "fa3b8681d271dd544b2f3ad07539379ee66ff394197e0f23a2ffd94912937f73",
+    "new_required_fields": 1,
+    "new_response_format": true,
+    "new_transport": "response_format_v1",
+    "old_request_bytes": 2490,
+    "old_request_sha256": "6d07e848a5d7e745e9edbf7532b5479de9a10213038ae98a7b71749d1c1527cb",
+    "old_required_fields": 9,
+    "old_response_format": true,
+    "old_transport": "response_format_v1",
+    "performance_claim": false,
+    "token_and_latency_real": false
+  },
+  "schema_version": "phase3-lightweight-selector-offline-v1",
+  "selector_transport_verified": true,
+  "simulated": true,
+  "simulated_rounds": 3,
+  "transport": "response_format_v1"
+}
