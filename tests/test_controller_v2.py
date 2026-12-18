@@ -113,6 +113,24 @@ class ProposalV2Tests(unittest.TestCase):
                 ]), task="matmul_v1", shape_ids={"L02"}, hardware_evidence_ids=EVIDENCE,
                 parent_semantic=self.mm)
 
+    def test_execution_word_is_not_confused_with_exec_identifier(self):
+        edit = {
+            "file": "kernel.py", "unique_anchor": "old",
+            "old_hash": hashlib.sha256(b"old").hexdigest(),
+            "new_text": "# execution schedule\nvalue = 1",
+            "expected_match_count": 1,
+        }
+        validate_proposal(
+            proposal("matmul_v1", "tile", edits=[edit]), task="matmul_v1",
+            shape_ids={"L02"}, hardware_evidence_ids=EVIDENCE,
+            parent_semantic=self.mm)
+        bad = dict(edit, new_text="exec(value)")
+        with self.assertRaisesRegex(ValueError, "forbidden"):
+            validate_proposal(
+                proposal("matmul_v1", "tile", edits=[bad]), task="matmul_v1",
+                shape_ids={"L02"}, hardware_evidence_ids=EVIDENCE,
+                parent_semantic=self.mm)
+
     def test_exact_edit_and_failure_metrics(self):
         old = "threads = 64"
         edit = {"file": "kernel.py", "unique_anchor": old,
