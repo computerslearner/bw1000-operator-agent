@@ -97,6 +97,13 @@ class PerformanceRepairTests(unittest.TestCase):
             parent_schedule={"threads": 128}, candidate_schedule={"LDS": 8192, "tile": [64, 64, 32]},
             historical_fingerprints=set(), performance=self.mm_feedback)
         self.assertEqual(result["status"], "accepted")
+        grid_result = validate_repair(
+            p("matmul_v1", "pipeline", {"grid_block_tile": [128, 128, 32], "threads": 256, "wave": 64}),
+            task="matmul_v1", shape="L02", hardware_evidence_ids={"bw1000", "pair"},
+            parent_semantic=self.mm, candidate_semantic=self.mm,
+            parent_schedule={"threads": 128}, candidate_schedule={"grid_block_tile": [128, 128, 32]},
+            historical_fingerprints=set(), performance=self.mm_feedback)
+        self.assertEqual(grid_result["status"], "accepted")
         noop = p("matmul_v1", "lds_reuse", {}, action="noop", edits=[])
         noop_result = validate_repair(
             noop, task="matmul_v1", shape="L02", hardware_evidence_ids={"bw1000", "pair"},

@@ -226,7 +226,7 @@ def validate_repair(proposal: dict[str, Any], *, task: str, shape: str,
     if task == "layernorm_compat_v1" and set(delta).issubset(parameter_keys):
         raise ValueError("LayerNorm parameter_only repair rejected")
     if task == "matmul_v1":
-        structural = {"mma", "mfma", "lds", "LDS", "tile", "block", "pipeline", "stage", "grid"}
+        structural = {"mma", "mfma", "lds", "LDS", "tile", "block", "pipeline", "stage", "grid", "grid_block_tile"}
         if not set(delta).intersection(structural):
             raise ValueError("MatMul threads-only repair rejected")
     if proposal.get("mechanism") in set():
