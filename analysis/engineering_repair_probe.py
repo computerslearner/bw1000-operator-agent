@@ -66,16 +66,6 @@ def schema(task: str) -> dict:
         "type": "array", "items": {"type": "string", "enum": [TASKS[task]["shape"]]},
         "minItems": 1, "maxItems": 1,
     }
-    prediction = properties["resource_prediction"]
-    bounds = {
-        "waves": (1, 80), "threads": (1, 1024), "LDS": (0, 65536),
-        "registers": (1, 512), "occupancy": (0, 1),
-    }
-    for key, (minimum, maximum) in bounds.items():
-        prediction["properties"][key] = {
-            "type": "array", "items": {"type": "number", "minimum": minimum, "maximum": maximum},
-            "minItems": 2, "maxItems": 2,
-        }
     schedule_keys = {
         "tile", "wave", "block", "grid", "vectorization", "lds", "LDS",
         "mma", "mfma", "pipeline", "stage", "stages", "register",
@@ -102,7 +92,6 @@ def request_body(config: dict, task: str, request_id: str) -> dict:
             "grid_block_tile": "must be specified by proposal", "resource_source": "prediction or unavailable"},
         "contract": "semantic contract unchanged; execution schedule may change",
         "stop": "output noop if no new legal mechanism; do not use threads-only or unknown API",
-        "resource_prediction_rule": "waves, threads, LDS, registers and occupancy must each be [lower, upper] with lower <= upper. Legal ranges are waves 1..80, threads 1..1024, LDS 0..65536 bytes, registers 1..512, occupancy 0..1. Never reverse a range.",
         "proposal_may_include": sorted(CONTEXT_FIELDS),
     }
     proposal_schema, _ = compatibilize_schema(schema(task)); validate_proposal_contract(proposal_schema)
