@@ -10,7 +10,10 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from agent.schema_compat import compatibilize_schema, validate_proposal_contract
+try:
+    from agent.schema_compat import compatibilize_schema, validate_proposal_contract
+except ModuleNotFoundError:  # isolated server probe source package
+    from schema_compat import compatibilize_schema, validate_proposal_contract
 
 
 PROPOSAL_FIELDS = {"action", "mechanism", "route", "shape_ids", "hardware_evidence_ids",
