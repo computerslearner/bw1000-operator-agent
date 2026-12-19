@@ -15,7 +15,7 @@ from runner.device_package import PACKAGES, checked_graph, prepared_launch_bindi
 from runner.observation import digest, evidence_path, evaluation_report, observation_task
 from runner.process import run_command, save
 
-BOOT = ENTRYPOINT.split("exec python")[0] + 'export TILELANG_DISABLE_CACHE=1\nexec python "$@"'
+BOOT = ENTRYPOINT.split('exec "$HLK_ROOT/.venv/bin/python"')[0] + 'export TILELANG_DISABLE_CACHE=1\nexec "$HLK_ROOT/.venv/bin/python" "$@"'
 RUNTIME = ("runner","env","runtime",".venv","third_party","optimization")
 CACHE = ROOT/"results/source_optimization/device_packages"
 
@@ -23,7 +23,7 @@ def run_container(work, command, arguments, seconds, slot):
     cid = work / "container.cid"
     log = work/"process.log"
     try:
-        process = run_command([*command,"--entrypoint","/usr/bin/bash",IMAGE,"-c",BOOT,"worker",*arguments],
+        process = run_command([*command,"--entrypoint","/bin/bash",IMAGE,"-c",BOOT,"worker",*arguments],
                               log,timeout_seconds=seconds,output_limit_bytes=32*1024**2,pass_fds=(slot,))
         save(work/"process.json",process)
     finally:

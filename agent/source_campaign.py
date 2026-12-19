@@ -218,6 +218,19 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
     if shape_spec_binding is not None:
         spec["shape_spec"] = shape_spec_binding
         spec["active_stage"] = stage
+    elif continuous_inheritance:
+        # Older v1 reports do not carry the ten-shape registry binding, but a
+        # staged campaign still needs an explicit stage card.  Bind the card
+        # to the immutable baseline report and task-contract shape IDs so the
+        # model cannot silently fall back to an unrestricted parameter search.
+        spec["shape_spec"] = {
+            "version": "task-contract-stage-v1",
+            "source": str(Path(base_path).resolve()),
+            "sha256": digest(base_path),
+            "task_key": task.key,
+            "shape_ids": [row["shape_id"] for row in rows],
+        }
+        spec["active_stage"] = stage
     if hardware_snapshot is not None:
         hardware_path = Path(hardware_snapshot).resolve()
         expected_pci = base.get("device", {}).get("pci_bus_id") if isinstance(base.get("device"), dict) else None
@@ -478,7 +491,7 @@ def context(s):
         guidance_shapes.append({"shape_id": row.get("shape_id") or row.get("case_id"), **row})
     parent_bindings = {}
     profiles = {}
-    if spec.get("shape_spec"):
+    if spec.get("shape_spec") or continuous_enabled(spec):
         payload["stage_card"] = build_stage_card(
             spec.get("active_stage", "algorithm_structure"), task.key, s["shape_ids"],
             hardware_evidence_ids=[hardware_evidence] if hardware_evidence else [])
@@ -494,7 +507,11 @@ def context(s):
         route["single_change_axes"] = [axis for axis in card["allowed_changes"] if axis in axes]
         card["allowed_changes"] = route["single_change_axes"]
         payload["role_prompts"] = build_role_prompts(payload["stage_card"])
-        payload["shape_registry"] = spec["shape_spec"]
+        payload["shape_registry"] = spec.get("shape_spec", {
+            "version": "task-contract-stage-v1",
+            "task_key": task.key,
+            "shape_ids": list(s["shape_ids"]),
+        })
     if hardware is not None:
         bindings = {}
         for candidate_id, row in s["candidates"].items():
@@ -861,7 +878,9 @@ def ask(s, folder):
                                infer_line_endings=s.get("feedback_version", 1) >= 3)
         (folder/"proposal.diff").write_bytes(patch)
         shape_binding = s.get("spec", {}).get("shape_spec")
-        shape_spec = shape_binding.get("source") if isinstance(shape_binding, dict) else None
+        shape_spec = (shape_binding.get("source")
+                      if isinstance(shape_binding, dict)
+                      and shape_binding.get("version") == "thesis-dev-v2-shapes" else None)
         child = CandidateStore().apply(s["task"], cid, patch, shape_spec=shape_spec)
         from agent.source_preflight import validate_sources
         checked_source=validate_sources(child.files,child.manifest["entry"])
