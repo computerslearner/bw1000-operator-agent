@@ -22,6 +22,17 @@ from optimization.hardware_snapshot import load_snapshot, legacy_snapshot_digest
 from optimization.hardware_guidance import build_hardware_plan
 from optimization.shape_registry import load_shape_spec, shape_set_digest, task_shapes, validate_shape_set
 from optimization.stage_protocol import CANDIDATE_SCOPES, STAGES, build_stage_card
+from optimization.continuous_inheritance import (
+    VERSION as CONTINUOUS_INHERITANCE,
+    begin_round,
+    current_parent,
+    advance_stage,
+    enabled as continuous_enabled,
+    finish_round,
+    handoff as inheritance_handoff,
+    initial_lineage,
+    require_parent,
+)
 from agent.role_prompts import build_role_prompts
 
 CAMPAIGNS = SESSIONS / "campaigns"
@@ -51,6 +62,7 @@ single_change、dispatch_predicate、fallback、stop_if 和逐形状 expected_ob
 hardware_plan.shape_policy 内各 shape_ids 的并集必须恰好等于回答的 shape_ids。其余形状只列入 unchanged_shapes，保持父版回退。
 target_speedup 若为 1.5，指相对 campaign 起始基线的完整调用 wall 时间逐形状至少 1.5 倍，不能用 geomean 或 kernel-only 时间替代。
 相对 PyTorch/库的结果必须单独报告。若某形状达不到目标，明确写 infeasible 并保留回退路径。
+若 inheritance.version=continuous-inheritance-v1，parent_id 必须等于 inheritance.incumbent_id。上一轮未确认的候选只能作为失败证据，不能重新作为父版。必须说明本轮继承的父版源码哈希和当前阶段。
 不要返回 Markdown，不要捏造测量。"""
 
 def read(path):
@@ -141,7 +153,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None, hardware_snapshot=None, target_speedup=None, shape_spec_version=None, stage="algorithm_structure"):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None, hardware_snapshot=None, target_speedup=None, shape_spec_version=None, stage="algorithm_structure", continuous_inheritance=False):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -151,6 +163,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         raise ValueError("invalid focus or review mode")
     if stage not in STAGES:
         raise ValueError("unknown optimization stage")
+    if type(continuous_inheritance) is not bool:
+        raise ValueError("continuous_inheritance must be boolean")
     if target_speedup is not None and (isinstance(target_speedup, bool) or not isinstance(target_speedup, (int, float))
                                        or target_speedup <= 1.0 or target_speedup > 100.0):
         raise ValueError("target_speedup must be greater than one")
@@ -264,6 +278,11 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         spec["repair_feedback"] = "v1" if repair_feedback is True else "v2"
     if canonical_context:
         spec["canonical_context"] = True
+    if continuous_inheritance:
+        # Keep campaign configuration immutable.  Mutable round history lives
+        # in state["lineage"], so resuming the same campaign does not look like
+        # a different set of start arguments.
+        spec["inheritance"] = {"mode": CONTINUOUS_INHERITANCE, "stage": stage}
     if deterministic_stop:
         spec["deterministic_stop"] = True
     if lifecycle_feedback:
@@ -330,6 +349,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
                  "shape_ids": [r["shape_id"] for r in rows], "started": time.time(), "status": "ready",
                  "used": {k:0 for k in LIMITS if k != "wall"}, "candidates": candidates,
                  "history": history, "turns": [], "pending": None}
+        if continuous_inheritance:
+            state["lineage"] = initial_lineage(parent.id, stage)
         save(path, state)
         return state
 
@@ -372,9 +393,23 @@ def allowed(s):
 
 def context(s):
     spec = s["spec"]
-    base_path, base, _ = evaluation_report(checked(spec["baseline"]))
-    task, shape_rows = observation_task(base, full=True)
-    parent = CandidateStore().load(s["baseline"], task_key=task.key, task_hash=base["task_hash"])
+    root_base_path, root_base, _ = evaluation_report(checked(spec["baseline"]))
+    parent_id = current_parent(s) if continuous_enabled(s.get("spec")) else s["baseline"]
+    task, shape_rows = observation_task(root_base, full=True)
+    parent = CandidateStore().load(parent_id, task_key=task.key, task_hash=root_base["task_hash"])
+    # The initial report remains the attribution baseline.  The model context
+    # must use the current incumbent's own evaluation and timing so that every
+    # stage reasons about the code it actually inherits.
+    base_path = root_base_path
+    base = root_base
+    if continuous_enabled(s.get("spec")) and parent_id != s["baseline"]:
+        parent_report_ref = s["candidates"].get(parent_id, {}).get("evaluation")
+        if not parent_report_ref:
+            raise ValueError("continuous incumbent has no evaluation evidence")
+        current_path, current_report, _ = evaluation_report(checked(parent_report_ref))
+        if current_report.get("task_hash") != root_base.get("task_hash"):
+            raise ValueError("continuous incumbent evaluation belongs to another task")
+        base_path, base = current_path, current_report
     hardware = None
     hardware_evidence = None
     if spec.get("hardware_snapshot"):
@@ -387,8 +422,21 @@ def context(s):
         hardware_evidence = "hardware:" + bound["canonical_sha256"][:16]
     profile, facts = None, None
     if spec["profile"]:
-        profile = checked(spec["profile"]).parent
-        facts = load_profile_context(profile)[-1]
+        candidate_profile = checked(spec["profile"]).parent
+        profile_task, _, _, _, profile_parent, profile_facts = load_profile_context(candidate_profile)
+        if profile_parent.id == parent.id:
+            profile, facts = candidate_profile, profile_facts
+        elif continuous_enabled(spec):
+            # A Profile from an older parent is diagnostic history, not current
+            # parent evidence.  Force a fresh profile after promotion.
+            payload_profile_binding = {
+                "status": "stale_parent",
+                "profile_candidate_id": profile_parent.id,
+                "current_parent_id": parent.id,
+                "refresh_required": True,
+            }
+        else:
+            raise ValueError("Profile owner differs from the campaign parent")
     mode = spec["mode"]
     view = "F1" if mode in ("F2","F3") and profile is None else mode
     payload, ids = proposal_context(task, base, parent, facts, mode=view, profile=profile,
@@ -477,8 +525,19 @@ def context(s):
     if spec.get("frozen_library") is not None:
         payload["external_library_comparison"] = spec["frozen_library"]
     payload.update(feedback_mode=mode, allowed_actions=allowed(s), shape_ids=s["shape_ids"],
-                   baseline_id=parent.id, files_parent_id=parent.id, candidates={}, history=[],
+                   baseline_id=s["baseline"], initial_baseline_id=s["baseline"],
+                   incumbent_id=parent.id, files_parent_id=parent.id, candidates={}, history=[],
                    remaining={k:spec["limits"][k]-v for k,v in s["used"].items()})
+    if continuous_enabled(spec):
+        payload["inheritance"] = {
+            "version": CONTINUOUS_INHERITANCE,
+            "root_g0_id": s["lineage"]["root_g0_id"],
+            "incumbent_id": parent.id,
+            "stage": s["lineage"]["stage"],
+            "rounds": len(s["lineage"]["rounds"]),
+            "profile_binding": locals().get("payload_profile_binding", {"status": "current_parent"}),
+            "rule": "patch and repair must use incumbent_id as parent_id; rejected candidates never become parents",
+        }
     if spec.get("shape_spec") and not payload["stage_card"]["allowed_changes"]:
         payload["allowed_actions"] = [a for a in payload["allowed_actions"] if a not in ("patch", "repair")]
     if mode == "F0":
@@ -587,6 +646,9 @@ def validate(decision, payload):
     kind, cid = decision["action"], decision.get("parent_id")
     if not isinstance(cid,str) or cid not in payload["candidates"]:
         raise ValueError("parent_id must identify one supplied candidate")
+    if (kind in ("patch", "repair") and payload.get("inheritance", {}).get("version") == CONTINUOUS_INHERITANCE
+            and cid != payload.get("incumbent_id")):
+        raise ValueError("continuous campaign requires the current incumbent parent")
     choices = payload["candidates"][cid].get("allowed_actions",payload["allowed_actions"])
     if kind not in choices:
         raise ValueError("available actions for this parent: "+", ".join(choices))
@@ -824,6 +886,8 @@ def perform(s, folder, item):
         s.update(status="stopped",reason=item["reason"])
         return
     if kind in ("patch","repair"):
+        if continuous_enabled(s.get("spec")):
+            require_parent(s, cid)
         child = CandidateStore().load(item["child"])
         checked(item["patch"])
         match = next((key for key,row in s["candidates"].items() if row["files"]==child.manifest["files"]
@@ -832,16 +896,29 @@ def perform(s, folder, item):
             s["history"].append({"kind":"duplicate","candidate_id":cid,"visible":{"existing_candidate":match,
                                  "message":"identical source already attempted; choose another edit"}})
             return
+        if continuous_enabled(s.get("spec")):
+            rounds = s["lineage"]["rounds"]
+            if not rounds or rounds[-1].get("outcome") != "pending":
+                begin_round(s, parent_id=cid, stage=s["lineage"]["stage"], action=kind)
         if s["spec"].get("review") and item.get("approved_sha256") != item["patch"]["sha256"]:
             s.update(status="awaiting_review")
             return
-        with device_slot(wait_seconds=min(900, max(0.1, remaining(s)))) as slot:
-            checkpoint = lambda: save(location(s["id"])/"campaign.json",s)
-            event = source_scoring.assess(s,folder,item,slot,checkpoint)
+        try:
+            with device_slot(wait_seconds=min(900, max(0.1, remaining(s)))) as slot:
+                checkpoint = lambda: save(location(s["id"])/"campaign.json",s)
+                event = source_scoring.assess(s,folder,item,slot,checkpoint)
+        except Exception:
+            if continuous_enabled(s.get("spec")):
+                finish_round(s, parent_id=cid, child_id=item.get("child"), outcome="operation_failed")
+            raise
         if s["spec"]["mode"] != "F0":
             outcome = s["candidates"][item["child"]].get("outcome")
             if outcome:
                 event["visible"]["outcome"] = outcome
+        if continuous_enabled(s.get("spec")):
+            outcome = s["candidates"][item["child"]].get("outcome", "unmeasured")
+            finish_round(s, parent_id=cid, child_id=item.get("child"), outcome=outcome,
+                         evidence=event.get("evidence"))
         s["history"].append(event)
         return
     with device_slot(wait_seconds=min(900, max(0.1, remaining(s)))) as slot:
@@ -985,7 +1062,20 @@ def summary(s):
         "target_speedup":s.get("spec", {}).get("target_speedup"),
         "active_stage":s.get("spec", {}).get("active_stage"),
         "shape_spec":s.get("spec", {}).get("shape_spec"),
+        "incumbent_id":s.get("lineage", {}).get("incumbent_id", s.get("best")),
+        "inheritance":s.get("lineage"),
         "trajectory":str(location(s["id"])/"campaign.json")}
+
+
+def transition(task_id):
+    """Advance an opt-in campaign while preserving its accepted incumbent."""
+
+    path = location(task_id) / "campaign.json"
+    with device_slot(path.parent / ".lock"):
+        state = record(path)
+        advance_stage(state)
+        save(path, state)
+    return state
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
@@ -1010,6 +1100,8 @@ def main():
                      help="bind the versioned ten-shape development registry after the task contract is migrated")
     new.add_argument("--stage", choices=list(STAGES), default="algorithm_structure",
                      help="active EGG-inspired optimization stage")
+    new.add_argument("--continuous-inheritance", action="store_true",
+                     help="make every new patch inherit the currently confirmed winner")
     new.add_argument("--operator-skill", action="store_true", help="include the task-specific BW1000 optimization guidance")
     repair = new.add_mutually_exclusive_group()
     repair.add_argument("--repair-feedback", action="store_true", help="use version 1 repair diagnostics")
@@ -1023,12 +1115,18 @@ def main():
     review = commands.add_parser("approve")
     review.add_argument("id")
     review.add_argument("sha256")
-    for command in ("show","resume"):
+    for command in ("show","resume","handoff","advance-stage"):
         commands.add_parser(command).add_argument("id")
     args = cli.parse_args()
     if args.cmd == "start":
         start(args.id,baseline=args.baseline,profile=args.profile,comparison_profile=args.comparison_profile,session=args.session,mode=args.mode,
-              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,hardware_snapshot=args.hardware_snapshot,target_speedup=args.target_speedup,shape_spec_version=args.shape_spec_version,stage=args.stage,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
+              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,hardware_snapshot=args.hardware_snapshot,target_speedup=args.target_speedup,shape_spec_version=args.shape_spec_version,stage=args.stage,continuous_inheritance=args.continuous_inheritance,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
+    if args.cmd == "handoff":
+        print(json.dumps(inheritance_handoff(record(location(args.id)/"campaign.json")),ensure_ascii=False))
+        return
+    if args.cmd == "advance-stage":
+        print(json.dumps(summary(transition(args.id)),ensure_ascii=False))
+        return
     s = record(location(args.id)/"campaign.json") if args.cmd == "show" else (approve(args.id,args.sha256) if args.cmd=="approve" else resume(args.id))
     print(json.dumps(summary(s),ensure_ascii=False))
 

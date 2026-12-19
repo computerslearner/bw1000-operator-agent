@@ -864,3 +864,61 @@ K.7 本次 IR 复核确认，条件内重绑定的不可变循环上界在条件
 K.7 收敛补充：先离线重放真实回复与局部编辑，保留旧候选原协议；最终配置 source_generation_projection_flexible.json 冻结 46403/46427/46451/46477 四个新种子，每个至多三次请求，整组不换种子。先前格式 v1/v2 的实际 2/1 个起点、未派发 2/3 个起点及更早 4 个未发计划分别登记。若最终仍失败，按 K.7 报告可靠性边界，不因个别结果重开批次。逐题提供八项验收字段、正常入口、原始候选导出及 SHA-256。
 
 K.7 本轮完成：最终固定配置四种子首稿与预算内均为 4/4，4 请求、40460 tokens；前期两完整组和格式 v1/v2 探针独列，本阶段实际 32 请求、409081 tokens，另 9 起点未派发且零调用。七题历史首稿 14/28、预算内 25/28，当前版本回执与重建审计通过；SwiGLU 1/1 单列。502 项软件回归通过，八题原始源码经正常 deliver 导出至 results/engineering/p2/generation_release/sources，汇总为同目录 summary.json 与 sources.zip。旧失败导出拒绝、完整源码及 JSON 编辑回放均保留；四种子不是每次正确或全形状保证，正式跨模块交接仍待指导对话。
+
+## 连续继承与阶段化优化改造（2026-12-15）
+
+### 目标
+
+解决多轮 Agent 每轮重新读取初始 G0、上一轮源码修改无法稳定累积、旧 Profile 被继续沿用以及失败候选可能重新成为父版的问题。该改造只在显式开启 `--continuous-inheritance` 时生效，默认流程保持兼容。
+
+### 设计
+
+1. **连续父版。** campaign 保留 `baseline` 作为归因用根 G0，新增 `lineage.incumbent_id` 作为当前可编辑父版。模型请求的源码、文件证据、硬件绑定和阶段卡全部来自当前 incumbent。
+2. **严格继承。** patch/repair 的 `parent_id` 必须等于当前 incumbent。编译失败、数值失败、同图、退化和 `confirmed_target_only` 候选只记录在轨迹中，不能进入下一轮。
+3. **确认晋升。** 只有 `source_scoring` 给出完整确认结果 `confirmed` 时，候选才晋升为 incumbent，并同步 `best`。根 G0 永久保留。
+4. **Profile 新鲜度。** 发现 Profile 属于旧父版时，将其标记为 `stale_parent`，模型不会继续把旧 Profile 当作当前父版实测，下一阶段要求重新采集。
+5. **阶段化。** 阶段顺序固定为 `algorithm_structure → parallel_mapping → tiling_resource → memory_pipeline → dispatch_validation`。`advance-stage` 只允许在没有 pending 动作的 ready/stopped campaign 上执行，切换后重置该阶段预算，保留根 G0、当前 incumbent 和轮次历史。
+6. **证据链。** 每轮保存 stage、parent_id、child_id、outcome、是否晋升和证据引用。`handoff` 输出下一阶段、当前胜者和 Profile 刷新要求。
+
+### 工程入口
+
+```text
+optimization/continuous_inheritance.py
+agent/source_campaign.py
+tests/test_continuous_inheritance.py
+```
+
+启动连续模式：
+
+```text
+python -m agent.source_campaign start <id> ... --continuous-inheritance --stage algorithm_structure
+```
+
+查看阶段交接：
+
+```text
+python -m agent.source_campaign handoff <id>
+```
+
+切换到下一阶段：
+
+```text
+python -m agent.source_campaign advance-stage <id>
+```
+
+### 验收标准
+
+- [x] 默认 campaign 行为不改变。
+- [x] 连续模式请求读取当前 `best/incumbent`，保留初始 `baseline` 作为归因基线。
+- [x] 旧父版 patch 在控制器层被拒绝。
+- [x] 未确认候选不会晋升。
+- [x] 确认候选会更新 incumbent，并被下一轮继承。
+- [x] 旧父版 Profile 不再作为当前父版 Profile 使用。
+- [x] 阶段切换保留 lineage 并重置阶段预算。
+- [x] 纯逻辑回归 6 项通过，Python 语法编译通过。
+- [ ] BW1000 上使用真实模型、编译、正确性和同卡计时验证连续模式。
+- [ ] BW1000 上对算法重构、硬件映射、访存流水三个阶段做代表形状实验。
+
+### 当前限制
+
+本次工程改造已经完成控制器、状态和证据链建设，尚未声称性能收益。Windows 开发环境缺少 Linux `fcntl` 和 PyTorch 运行时，源 campaign 集成测试需在现有 BW1000/项目运行环境中执行。没有真实 GPU 证据前，不把连续继承标记为性能改进已经成立。
