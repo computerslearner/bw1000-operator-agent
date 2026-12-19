@@ -29,6 +29,11 @@ done
 
 shape_spec="${HLK_SHAPE_SPEC:-configs/thesis_dev_v2_shapes.json}"
 [[ -f "$shape_spec" ]] || { echo "missing shape spec $shape_spec" >&2; exit 2; }
+candidate_bindings="${HLK_CANDIDATE_BINDINGS:-}"
+if [[ -n "$candidate_bindings" && ! -f "$candidate_bindings" ]]; then
+  echo "missing candidate binding table $candidate_bindings" >&2
+  exit 2
+fi
 out="${HLK_FULL_WINDOW_OUT:-$ROOT/reports/full-window-bound-$(date +%Y%m%d_%H%M%S)}"
 mkdir -p "$out"
 : > "$out/summary.tsv"
@@ -38,7 +43,24 @@ run_one() {
   local task="$1" source="$2" rc report
   echo "START $task $(date -Is)" | tee -a "$out/progress.log"
   set +e
-  python -m runner.evaluate --task "$task" --candidate "$source" --scope all --shape-spec "$shape_spec" >"$out/${task}.stdout" 2>&1
+  if [[ -n "$candidate_bindings" ]]; then
+    candidate_id=$(python - "$candidate_bindings" "$task" <<'PY'
+import json, sys
+table = json.loads(open(sys.argv[1], encoding="utf-8").read())
+table = table.get("tasks", table)
+task = sys.argv[2]
+value = table.get(task)
+if isinstance(value, dict):
+    value = value.get("candidate_id")
+if not isinstance(value, str) or len(value) != 64:
+    raise SystemExit(f"missing 64-hex candidate_id for {task}")
+print(value)
+PY
+    )
+    python -m runner.evaluate --task "$task" --candidate-id "$candidate_id" --scope all --shape-spec "$shape_spec" >"$out/${task}.stdout" 2>&1
+  else
+    python -m runner.evaluate --task "$task" --candidate "$source" --scope all --shape-spec "$shape_spec" >"$out/${task}.stdout" 2>&1
+  fi
   rc=$?
   set -e
   report=$(grep -o '/home/ubuntu/tmp/[^ ]*/report.json' "$out/${task}.stdout" | tail -1 || true)

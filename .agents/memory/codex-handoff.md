@@ -451,3 +451,11 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 窗口 3 通过仓库入口 `scripts/run_full_window_bound.sh` 执行，汇总目录为 `experiments/full-window-bound-3/`，最低 wall speedup 为 ReduceSum L02 `1.512792×`。
 - 三轮所有任务报告的源码哈希一致，均绑定 `0000:b8:00.0`。源码和设备库 SHA-256 已写入 `final-preflight/development-freeze-preflight.json`。
 - 该结果是开发冻结候选。报告仍处于 `formal_performance_eligible=false`，因为当前环境没有官方隔离发布镜像和正式发布入口。未绑定后端库的窗口不纳入本候选。
+
+## 2026-12-20 候选绑定全形状冻结前复核（PCI 0000:bf:00.0）
+
+- 在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 将十个当前维护源码按各自 v2 任务哈希登记到 `CandidateStore`。候选评测使用 64 位 `source_candidate_id`，报告同时记录 `source_manifest_sha256`，不再使用只有 16 位运行候选标识的直接源码证据。
+- 绑定 runtime index 6、PCI `0000:bf:00.0` 和六个原生库后，候选绑定窗口 1 与窗口 3 均为 10 个算子、100 个形状，编译 100/100、正确性 100/100、wall speedup 100/100 严格大于 1.5。两个可纳入冻结统计的窗口最低 wall speedup 为 `1.5207309678×` 和 `1.5155069319×`。
+- 候选绑定窗口 2 原始结果为 99/100，只有 ReduceSum L03 为 `1.4891196701×`。该原始事件已保留，没有改写。随后同卡独立重跑三次 L03 为 `1.5145578017×`、`1.5232599899×`、`1.5517229800×`，用于说明临界形状存在计时波动。
+- 候选绑定证据和三次窗口汇总位于 `tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/`。新的冻结前账本位于 `tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-optimization-round2/final-preflight/development-freeze-preflight.json`，schema `development-freeze-preflight-v3`。
+- 当前仍是 `development_freeze_candidate`，不能称为正式 P7/P8。原因是官方隔离发布镜像、gfx936 设备包导出审计、v2 source-bundle 父版配对入口和正式 operator release manifest 尚未完成。Windows 本地 CandidateStore 定向测试仍有既有 CRLF/LF 环境失败，服务器实测候选绑定与 manifest 审计已通过。
