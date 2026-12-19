@@ -40,7 +40,7 @@ mkdir -p "$out"
 : > "$out/progress.log"
 
 run_one() {
-  local task="$1" source="$2" rc report
+  local task="$1" source="$2" rc report candidate_id
   echo "START $task $(date -Is)" | tee -a "$out/progress.log"
   set +e
   if [[ -n "$candidate_bindings" ]]; then
