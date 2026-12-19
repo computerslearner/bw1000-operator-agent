@@ -106,7 +106,7 @@ def operator_prior(task_key):
 # model cannot hide several independent changes behind a free-form sentence.
 MECHANISMS = (
     "isa_path", "resource_pressure", "memory_supply", "parallelism",
-    "launch_overhead", "tail_handling", "measurement",
+    "launch_overhead", "tail_handling", "reduction_structure", "fusion", "measurement",
 )
 
 
@@ -132,6 +132,8 @@ def hardware_route(task_key: str, snapshot: Mapping[str, Any] | None,
         route = "isa_path" if arch == "gfx936" else "measurement"
         mechanisms = ["isa_path", "resource_pressure", "memory_supply", "parallelism",
                       "tail_handling", "measurement"]
+        if task_family == "matmul-bias-silu":
+            mechanisms.insert(1, "fusion")
         direction = (
             "Compile and disassemble a gfx936 FP16 path before attributing a gain to MMAC. "
             "Keep static MMAC opcode evidence separate from dynamic execution counters."
@@ -140,11 +142,16 @@ def hardware_route(task_key: str, snapshot: Mapping[str, Any] | None,
         )
     elif task_family in {"reduce-sum", "softmax", "rmsnorm", "layernorm", "residual-rmsnorm"}:
         route = "resource_pressure"
-        mechanisms = ["resource_pressure", "memory_supply", "parallelism", "tail_handling", "measurement"]
+        mechanisms = ["resource_pressure", "memory_supply", "parallelism", "reduction_structure",
+                      "tail_handling", "measurement"]
+        if task_family == "residual-rmsnorm":
+            mechanisms.insert(0, "fusion")
         direction = "Use wavefront, LDS and register limits to choose a reduction and reuse strategy."
     else:
         route = "memory_supply"
         mechanisms = ["memory_supply", "parallelism", "launch_overhead", "tail_handling", "measurement"]
+        if task_family == "swiglu":
+            mechanisms.insert(0, "fusion")
         direction = "Use the memory path and launch geometry measured for the current device."
 
     unknown_dynamic = sorted(key for key, value in dynamic.items() if value is None)

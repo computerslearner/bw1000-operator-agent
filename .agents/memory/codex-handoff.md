@@ -359,3 +359,14 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 以父版报告 `20261219_203727_982345_6742a3` 与独立复测候选做 `source-bundle` 配对，三项代表形状均重新采样。D04 父版 24.506 µs、候选 12.969 µs，候选相对父版约 `1.919×`。D07 父版 12.691 µs、候选 12.659 µs，约 `0.981×`。D08 父版 46.052 µs、候选 46.046 µs，约 `0.999×`。配对报告分别为 `reports/comparisons/20261219_213610_486532_d0d107/report.json`、`20261219_213616_676409_2b793e/report.json` 和 `20261219_213623_054240_571e47/report.json`。
 - 这轮结果支持算法结构改写在 D04 有实测收益，并且没有扩散到 D07、D08。该结果仍是开发阶段的同卡复测，未晋升正式 incumbent，未完成独立冻结验收，也没有进入 ReduceSum 或 MatMul 下一轮。
 - 下一动作保持暂停。若继续，先对 D04 结构改写做一次近常量、常量和尾列数值回归及设备图复核，再决定是否晋升候选。若 D04 回归保持通过，才将同样的阶段约束推广到其他算子。
+
+## 2026-12-19 有限策略空间实施结果
+
+- 新增 `optimization/strategy_space.py`，版本 `operator-strategy-space-v1`。它把多轮源码优化约束为按算子族和阶段登记的有限策略，包含 LayerNorm、ReduceSum、MatMul 及其余已登记算子族的最小菜单。策略带有机制、允许轴、适用形状、收益机制和反证条件，空适用形状不会进入模型菜单。
+- 新增 `optimization/cost_model.py`，版本 `strategy-cost-model-v1`。它用正确性优先的离散里程碑奖励和有限探索优先级压缩历史，不能替代同卡完整调用。
+- `agent/source_campaign.py` 新增 `--strategy-space`。启用时必须同时绑定硬件快照、operator skill 和 continuous inheritance，模型必须返回注册 `strategy_id`。控制器校验策略、机制、单轴和形状交集，并冻结策略空间版本。patch/repair/duplicate/operation_failed 事件保存 strategy_id，下一轮上下文可据此更新排序。
+- 归约机制菜单加入 `reduction_structure`，融合类算子加入 `fusion`。硬件快照、预测/实测边界、正确性和同卡配对门禁不变。
+- 定向验证通过：`python -m unittest tests.test_strategy_space tests.test_cost_model tests.test_hardware_route tests.test_hardware_guidance tests.test_continuous_inheritance tests.test_dispatch_stage_protocol tests.test_role_prompts`，25 项通过、1 项既有跳过；新增文件和修改文件通过 `py_compile` 与 `git diff --check`（MMAC 人工修改文件未纳入本轮 check）。
+- 完整 Windows `unittest discover` 仍有既有环境阻断，主要是 Linux-only `fcntl`、PCI 路径冒号和 symlink 权限，另有一个无关的 CRLF/LF 断言失败。尚未启动 GPU campaign，策略空间上线后的第一次 BW1000 运行不作为正式冻结证据。
+- 下一动作：在 BW1000 绑定真实硬件快照，先用 LayerNorm `ln.cache_reuse`、ReduceSum `rs.wave_tree/rs.multirow`、MatMul `mm.mmac_intrinsic` 做少量代表形状同卡测试。命令模板：
+  `python -m agent.source_campaign start <id> --baseline <report> --hardware-snapshot <hardware.json> --operator-skill --continuous-inheritance --strategy-space --stage algorithm_structure`

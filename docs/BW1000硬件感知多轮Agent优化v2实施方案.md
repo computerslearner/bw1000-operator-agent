@@ -1494,3 +1494,14 @@ EGG 提供阶段化 Profile、Code、Debug 协作和结构化提示词的参考�
 资源模型还为每个 MatMul tile 计算填充后的 M/N/K、填充 FLOP 与有效 FLOP 的比例以及尾部浪费等级。`irregular_tail` 形状优先按浪费比例排序，并明确要求主 tile 与残余 tile 的分派路线。这个值是预测，用于缩小 Agent 搜索空间，不能替代同卡测量。
 
 在同一物理卡上完成的单轴搜索表明，L01 的 `128×64×32` 路线比 `64×128×16` 稳定，但相对 runner reference 只有 `1.138×`。M04 的专用 `launch_threads=256` 路线达到 `1.527×`，比直接缩小 tile 的方案可靠。当前最佳组合保留父版回退，尚未晋升正式父版，后续必须补独立进程与 `runner.compare --experiment source-bundle` 配对确认。
+
+## 2026-12-19 有限策略空间与代价模型加固
+
+前述阶段化流程仍允许模型在同一阶段自由描述源码改法，低收益的主要原因是模型经常退化为线程数或单个 tile 微调，且历史结果没有反哺下一轮策略选择。本轮在不移除多轮 Agent 的前提下增加两个控制层。
+
+1. `optimization/strategy_space.py` 登记 `operator-strategy-space-v1`。每个阶段只暴露有限策略族，分别绑定机制、允许修改轴、适用形状类别、收益机制和反证条件。LayerNorm、ReduceSum、MatMul 具有专门策略，逐元素、SwiGLU、Softmax、RMSNorm、Residual+RMSNorm 和 MatMul+Bias+SiLU 也有最小可执行菜单。没有匹配登记形状的策略会从本轮菜单剔除，不能借空集合绕过形状分派。
+2. `optimization/cost_model.py` 登记 `strategy-cost-model-v1`。它只承担下一轮预算排序，不替代设备测量。编译或数值失败奖励为 `-1`，`0.97–1.03×` 视为噪声区，1.10×、1.5×分别对应阶段里程碑和目标奖励，未探索策略获得有限探索机会。
+3. `agent/source_campaign.py` 在显式传入 `--strategy-space` 时要求硬件快照、任务 Skill 和连续继承同时开启。模型输出必须包含注册的 `strategy_id`，并且与 `mechanism`、`hardware_plan.single_change.axis`、shape_ids 交叉校验。策略空间版本写入 campaign，恢复时发生版本变化会拒绝继续。每个 patch/repair 的历史事件保存 strategy_id，下一轮上下文同时收到策略历史和代价排序。
+4. 归约类机制补充 `reduction_structure`，融合类算子登记 `fusion`。该字段只表示本轮唯一修改轴，预测字段仍明确标记为 `source=prediction`，同卡完整调用、正确性和 A/A 稳定门禁保持不变。
+
+离线验证通过 25 项定向单元测试和 Python 语法检查。完整 Windows 测试集仍受既有 Linux-only `fcntl` 依赖、PCI 路径命名和 symlink 权限阻断，另有一个与本轮无关的 CRLF/LF 历史断言失败。未把这些环境失败写成策略收益，也未启动 GPU campaign。下一步先在 BW1000 用 LayerNorm 的 `ln.cache_reuse`、ReduceSum 的 `rs.wave_tree/rs.multirow`、MatMul 的 `mm.mmac_intrinsic` 代表策略做同卡小样本验证，再决定是否冻结全形状实验。

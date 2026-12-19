@@ -37,6 +37,11 @@ class HardwareRouteTests(unittest.TestCase):
         self.assertEqual(route["selected_route"], "measurement")
         self.assertIsNone(route["device_constraints"]["lds_bytes_per_block"])
 
+    def test_fused_families_expose_fusion_as_a_registered_mechanism(self):
+        for task in ("swiglu_fp16_v1", "residual_rmsnorm_v1", "matmul_bias_silu_v1"):
+            with self.subTest(task=task):
+                self.assertIn("fusion", hardware_route(task, self.snapshot())["allowed_mechanisms"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,36 @@ from runner.process import save
 
 
 class CampaignTests(unittest.TestCase):
+    def test_strategy_space_schema_and_runtime_gate(self):
+        payload = {
+            "allowed_actions": ["patch"],
+            "candidates": {"parent": {"allowed_actions": ["patch"]}},
+            "evidence_ids": ["parent-evidence"],
+            "evidence_owners": {"parent-evidence": ["parent"]},
+            "shape_ids": ["D04"],
+            "hardware_context": {"status": "unknown"},
+            "strategy_space": {
+                "strategies": [{
+                    "id": "ln.cache_reuse", "mechanism": "memory_supply",
+                    "allowed_axes": ["reduction_structure"],
+                    "available_shape_ids": ["D04"],
+                }]
+            },
+        }
+        branch = campaign.decision_schema(payload)["anyOf"][0]
+        self.assertEqual(branch["properties"]["strategy_id"]["enum"], ["ln.cache_reuse"])
+        decision = {
+            "action": "patch", "parent_id": "parent", "reason": "reuse one row load",
+            "evidence_ids": ["parent-evidence"], "comparison_evidence_ids": [],
+            "strategy_id": "ln.cache_reuse", "shape_ids": ["D04"],
+            "mechanism": "memory_supply",
+            "hardware_plan": {"single_change": {"axis": "reduction_structure"}},
+        }
+        self.assertEqual(campaign.validate(decision, payload), ("patch", "parent"))
+        decision["strategy_id"] = "unregistered"
+        with self.assertRaisesRegex(ValueError, "registered"):
+            campaign.validate(decision, payload)
+
     def test_image_switch_is_rejected_before_resuming_or_qualifying(self):
         from optimization import qualification as q
         with tempfile.TemporaryDirectory() as tmp:

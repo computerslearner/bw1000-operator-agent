@@ -20,6 +20,9 @@ from runner.observation import digest, evaluation_report, observation_task
 from runner.process import save
 from optimization.hardware_snapshot import load_snapshot, legacy_snapshot_digest, snapshot_digest
 from optimization.hardware_guidance import build_hardware_plan
+from optimization.strategy_space import VERSION as STRATEGY_SPACE_VERSION
+from optimization.strategy_space import build_strategy_space, validate_strategy_decision
+from optimization.cost_model import build_cost_context
 from optimization.shape_registry import load_shape_spec, shape_set_digest, task_shapes, validate_shape_set
 from optimization.stage_protocol import CANDIDATE_SCOPES, STAGES, build_stage_card
 from optimization.continuous_inheritance import (
@@ -60,8 +63,11 @@ single_change、dispatch_predicate、fallback、stop_if 和逐形状 expected_ob
 并保持 locked_decisions 不变。阶段之间只交接已接受源码、数值契约、资源摘要、风险和证据 ID。
 回答中的 shape_ids 只列本轮实际修改的形状，必须与 affected_shapes 相同。输入的 shape_ids 是全部登记形状，不能原样复制为回答的修改范围。
 hardware_plan.shape_policy 内各 shape_ids 的并集必须恰好等于回答的 shape_ids。其余形状只列入 unchanged_shapes，保持父版回退。
+若请求包含 strategy_space，patch 或 repair 必须选择一个 strategy_id。strategy_id、mechanism 和
+hardware_plan.single_change.axis 必须与登记策略一致。策略菜单用于限制搜索空间，不能替代同卡完整调用。
 target_speedup 若为 1.5，指相对 campaign 起始基线的完整调用 wall 时间逐形状至少 1.5 倍，不能用 geomean 或 kernel-only 时间替代。
 相对 PyTorch/库的结果必须单独报告。若某形状达不到目标，明确写 infeasible 并保留回退路径。
+strategy_space 中的 ranking 是下一轮预算分配建议。优先选择尚未探索且适用当前形状的策略，已观测策略只能在其证据支持时继续；它不能替代编译、正确性和同卡完整调用门禁。
 若 inheritance.version=continuous-inheritance-v1，parent_id 必须等于 inheritance.incumbent_id。上一轮未确认的候选只能作为失败证据，不能重新作为父版。必须说明本轮继承的父版源码哈希和当前阶段。
 不要返回 Markdown，不要捏造测量。"""
 
@@ -125,8 +131,8 @@ def _validate_hardware_plan(plan, payload, route, selected_shapes):
             if not isinstance(item.get(key), str) or not item[key].strip():
                 raise ValueError(f"hardware_plan shape_policy requires {key}")
         covered.update(ids)
-    if not selected.issubset(covered):
-        raise ValueError("hardware_plan shape_policy must cover every changed shape")
+    if covered != selected:
+        raise ValueError("hardware_plan shape_policy must cover exactly the changed shapes")
     dispatch = plan["dispatch"]
     if not isinstance(dispatch, dict):
         raise ValueError("hardware_plan dispatch must be an object")
@@ -153,7 +159,7 @@ def location(task_id):
         raise ValueError("invalid campaign ID")
     return CAMPAIGNS / task_id
 
-def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None, hardware_snapshot=None, target_speedup=None, shape_spec_version=None, stage="algorithm_structure", continuous_inheritance=False):
+def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limits=None, focus="", review=False, config_path=CONFIG, matched_actions=False, model_seed=None, lifecycle_feedback=False, deterministic_stop=False, canonical_context=False, operator_skill=False, repair_feedback=False, repair_first=False, target_shape=None, history_record=None, history_feedback=False, library_feedback=False, comparison_profile=None, hardware_snapshot=None, target_speedup=None, shape_spec_version=None, stage="algorithm_structure", continuous_inheritance=False, strategy_space=False):
     folder = location(task_id)
     budgets = {**LIMITS, **(limits or {})}
     if (mode not in ("F0","F1","F2","F3") or set(budgets) != set(LIMITS)
@@ -165,6 +171,8 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         raise ValueError("unknown optimization stage")
     if type(continuous_inheritance) is not bool:
         raise ValueError("continuous_inheritance must be boolean")
+    if type(strategy_space) is not bool:
+        raise ValueError("strategy_space must be boolean")
     if target_speedup is not None and (isinstance(target_speedup, bool) or not isinstance(target_speedup, (int, float))
                                        or target_speedup <= 1.0 or target_speedup > 100.0):
         raise ValueError("target_speedup must be greater than one")
@@ -182,8 +190,14 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
             previous = old.get("spec", {}).get("hardware_snapshot")
             if isinstance(previous, dict):
                 hardware_snapshot = previous.get("source", {}).get("path")
+        strategy_space = bool(old.get("spec", {}).get("strategy_space", strategy_space))
+        previous_strategy_version = old.get("spec", {}).get("strategy_space_version")
+        if strategy_space and previous_strategy_version not in (None, STRATEGY_SPACE_VERSION):
+            raise ValueError("strategy space version changed")
     if hardware_snapshot is None:
         hardware_snapshot = os.environ.get(HARDWARE_PATH_ENV)
+    if strategy_space and hardware_snapshot is None:
+        raise ValueError("strategy_space requires a bound hardware snapshot")
     base_path, base, _ = evaluation_report(baseline)
     from optimization.isolation import IMAGE
     if base.get("scoring_image", IMAGE) != IMAGE:
@@ -296,6 +310,11 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
         # in state["lineage"], so resuming the same campaign does not look like
         # a different set of start arguments.
         spec["inheritance"] = {"mode": CONTINUOUS_INHERITANCE, "stage": stage}
+    if strategy_space:
+        if not operator_skill or not continuous_inheritance:
+            raise ValueError("strategy_space requires operator_skill and continuous_inheritance")
+        spec["strategy_space"] = True
+        spec["strategy_space_version"] = STRATEGY_SPACE_VERSION
     if deterministic_stop:
         spec["deterministic_stop"] = True
     if lifecycle_feedback:
@@ -536,9 +555,19 @@ def context(s):
         if facts and mode in ("F2", "F3"):
             profiles[facts["shape_id"]] = {"candidate_id": parent.id,
                                            "metadata_sha256": spec["profile"]["sha256"]}
-    payload["hardware_context"]["hardware_plan"] = build_hardware_plan(
+    hardware_plan = build_hardware_plan(
         hardware, task.key, guidance_shapes, parent_bindings=parent_bindings, profiles=profiles,
         target_speedup=spec.get("target_speedup"))
+    payload["hardware_context"]["hardware_plan"] = hardware_plan
+    if spec.get("strategy_space"):
+        payload["strategy_space"] = build_strategy_space(
+            task.key,
+            payload.get("stage_card", {}).get("stage", spec.get("active_stage", "algorithm_structure")),
+            shape_policy=hardware_plan.get("shape_policy", ()),
+            hardware_route=payload["hardware_context"]["route"],
+        )
+        payload["cost_model_context"] = build_cost_context(
+            payload["strategy_space"], s.get("history", ()), target=spec.get("target_speedup"))
     if spec.get("frozen_library") is not None:
         payload["external_library_comparison"] = spec["frozen_library"]
     payload.update(feedback_mode=mode, allowed_actions=allowed(s), shape_ids=s["shape_ids"],
@@ -613,7 +642,9 @@ def context(s):
             checked(event["evidence"])
         evidence_id = "history:" + str(i+1)
         payload["history"].append({"id":evidence_id, "kind":event["kind"],
-                                   "candidate_id":event.get("candidate_id"), "result":event["visible"]})
+                                   "candidate_id":event.get("candidate_id"),
+                                   "strategy_id":event.get("strategy_id"),
+                                   "result":event["visible"]})
         ids.add(evidence_id)
         owner = event.get("candidate_id")
         owners[evidence_id] = ([parent.id,owner] if event["kind"] in ("reviewed_round","remeasure")
@@ -720,6 +751,9 @@ def validate(decision, payload):
                 raise ValueError("shape_ids must match affected_shapes")
             if any(row["mechanism"] != mechanism for row in decision["hardware_plan"]["shape_policy"]):
                 raise ValueError("all shape policies must use the selected mechanism")
+    if kind in ("patch", "repair") and payload.get("strategy_space"):
+        validate_strategy_decision(decision, payload["strategy_space"],
+                                   shape_ids=decision.get("shape_ids", ()))
     if kind in ("patch", "repair") and payload.get("shape_registry"):
         from optimization.stage_protocol import validate_stage_decision
         validate_stage_decision(decision, payload["stage_card"])
@@ -825,6 +859,10 @@ def decision_schema(payload):
                     hardware_plan=hardware_plan,
                 )
                 required.extend(("mechanism","route","shape_ids","hardware_evidence_ids","resource_prediction", "hardware_plan"))
+            if payload.get("strategy_space"):
+                strategy_ids = [row["id"] for row in payload["strategy_space"]["strategies"]]
+                fields["strategy_id"] = {"enum": strategy_ids}
+                required.append("strategy_id")
             if payload.get("repair_feedback", {}).get("version") != 2:
                 fields["comparison_evidence_ids"] = {"type":"array","items":citations["items"]}
                 if payload.get("repair_feedback"):
@@ -861,7 +899,7 @@ def ask(s, folder):
         decision, _ = advisor.propose(payload, folder, remaining(s))
     kind, cid = validate(decision, payload)
     item = {"kind":kind,"candidate_id":cid,"reason":decision["reason"],"decision":ref(response)}
-    for field in ("mechanism", "route", "shape_ids", "hardware_evidence_ids", "resource_prediction", "hardware_plan",
+    for field in ("mechanism", "route", "strategy_id", "shape_ids", "hardware_evidence_ids", "resource_prediction", "hardware_plan",
                   "stage", "role", "affected_shapes", "unchanged_shapes", "risk_shapes", "candidate_scope", "stop_if"):
         if field in decision:
             item[field] = decision[field]
@@ -912,7 +950,9 @@ def perform(s, folder, item):
         match = next((key for key,row in s["candidates"].items() if row["files"]==child.manifest["files"]
                       and row.get("introduced_by") != str(folder)),None)
         if match is not None:
-            s["history"].append({"kind":"duplicate","candidate_id":cid,"visible":{"existing_candidate":match,
+            s["history"].append({"kind":"duplicate","candidate_id":cid,
+                                 "strategy_id":item.get("strategy_id"),
+                                 "visible":{"existing_candidate":match,
                                  "message":"identical source already attempted; choose another edit"}})
             return
         if continuous_enabled(s.get("spec")):
@@ -938,6 +978,8 @@ def perform(s, folder, item):
             outcome = s["candidates"][item["child"]].get("outcome", "unmeasured")
             finish_round(s, parent_id=cid, child_id=item.get("child"), outcome=outcome,
                          evidence=event.get("evidence"))
+        if item.get("strategy_id"):
+            event["strategy_id"] = item["strategy_id"]
         s["history"].append(event)
         return
     with device_slot(wait_seconds=min(900, max(0.1, remaining(s)))) as slot:
@@ -1036,7 +1078,9 @@ def resume(task_id, *, model_turn=nullcontext, checkpoint=None, device_turn=null
                 failed_id = turn["action"].get("child",turn["action"]["candidate_id"])
                 if failed_id in s["candidates"]:
                     s["candidates"][failed_id]["last_error"] = str(exc)[:500]
-                event = {"kind":"operation_failed","candidate_id":failed_id,"visible":str(exc)[:500]}
+                event = {"kind":"operation_failed","candidate_id":failed_id,
+                         "strategy_id":turn.get("action", {}).get("strategy_id"),
+                         "visible":str(exc)[:500]}
                 if s["spec"].get("repair_feedback") in ("v1", "v2"):
                     event["visible"] = {"stage":turn["action"]["kind"],"category":"operation_failed"}
                     for owner, candidate in s["candidates"].items():
@@ -1121,6 +1165,8 @@ def main():
                      help="active EGG-inspired optimization stage")
     new.add_argument("--continuous-inheritance", action="store_true",
                      help="make every new patch inherit the currently confirmed winner")
+    new.add_argument("--strategy-space", action="store_true",
+                     help="bind the finite operator strategy menu and robust cost model")
     new.add_argument("--operator-skill", action="store_true", help="include the task-specific BW1000 optimization guidance")
     repair = new.add_mutually_exclusive_group()
     repair.add_argument("--repair-feedback", action="store_true", help="use version 1 repair diagnostics")
@@ -1139,7 +1185,7 @@ def main():
     args = cli.parse_args()
     if args.cmd == "start":
         start(args.id,baseline=args.baseline,profile=args.profile,comparison_profile=args.comparison_profile,session=args.session,mode=args.mode,
-              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,hardware_snapshot=args.hardware_snapshot,target_speedup=args.target_speedup,shape_spec_version=args.shape_spec_version,stage=args.stage,continuous_inheritance=args.continuous_inheritance,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
+              focus=args.focus,target_shape=args.target_shape,history_record=args.history_record,history_feedback=args.history_feedback,library_feedback=args.library_feedback,operator_skill=args.operator_skill,repair_feedback=args.repair_feedback,repair_first=args.repair_first,review=args.review,config_path=args.config,lifecycle_feedback=args.lifecycle_feedback,hardware_snapshot=args.hardware_snapshot,target_speedup=args.target_speedup,shape_spec_version=args.shape_spec_version,stage=args.stage,continuous_inheritance=args.continuous_inheritance,strategy_space=args.strategy_space,limits={k:getattr(args,"limit_"+k) for k in LIMITS})
     if args.cmd == "handoff":
         print(json.dumps(inheritance_handoff(record(location(args.id)/"campaign.json")),ensure_ascii=False))
         return

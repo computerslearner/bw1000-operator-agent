@@ -48,15 +48,15 @@ _DTYPE_BYTES = {
 
 _MECHANISM_MENU = {
     "elementwise": ["memory_supply", "parallelism", "launch_overhead", "tail_handling"],
-    "swiglu": ["memory_supply", "parallelism", "launch_overhead", "tail_handling"],
-    "reduce-sum": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
-    "softmax": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
-    "rmsnorm": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
-    "qwen2-rmsnorm-bf16": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
-    "layernorm": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
-    "residual-rmsnorm": ["parallelism", "memory_supply", "resource_pressure", "tail_handling"],
+    "swiglu": ["fusion", "memory_supply", "parallelism", "launch_overhead", "tail_handling"],
+    "reduce-sum": ["parallelism", "reduction_structure", "memory_supply", "resource_pressure", "tail_handling"],
+    "softmax": ["parallelism", "reduction_structure", "memory_supply", "resource_pressure", "tail_handling"],
+    "rmsnorm": ["parallelism", "reduction_structure", "memory_supply", "resource_pressure", "tail_handling"],
+    "qwen2-rmsnorm-bf16": ["parallelism", "reduction_structure", "memory_supply", "resource_pressure", "tail_handling"],
+    "layernorm": ["parallelism", "reduction_structure", "memory_supply", "resource_pressure", "tail_handling"],
+    "residual-rmsnorm": ["fusion", "parallelism", "reduction_structure", "memory_supply", "resource_pressure", "tail_handling"],
     "matmul": ["isa_path", "resource_pressure", "memory_supply", "parallelism", "tail_handling"],
-    "matmul-bias-silu": ["isa_path", "resource_pressure", "memory_supply", "parallelism",
+    "matmul-bias-silu": ["isa_path", "fusion", "resource_pressure", "memory_supply", "parallelism",
                          "launch_overhead", "tail_handling"],
 }
 
