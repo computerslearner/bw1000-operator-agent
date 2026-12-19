@@ -34,9 +34,10 @@ def build(n, *, block=256, threads=128):
 
     native = _native_silu()
     if native is not None:
+        stream_handle = torch.cuda.current_stream().cuda_stream
         def call(x, y):
             status = native(x.data_ptr(), y.data_ptr(), n,
-                            torch.cuda.current_stream().cuda_stream)
+                            stream_handle)
             if status:
                 raise RuntimeError(f"native SiLU kernel failed with status {status}")
         call.get_kernel_source = lambda: "native HIP silu_fp16"

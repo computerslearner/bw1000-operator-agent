@@ -1,11 +1,59 @@
 """Validate source structure without importing or executing candidate Python."""
 import ast
+import difflib
 import json
+import re
 from inspect import Parameter, Signature
 from pathlib import PurePosixPath
 
 from optimization.candidates import source_name, validate_entry
 from optimization.dispatch_policy import audit_matmul_source_dispatch
+
+
+def validate_shape_scope(parent_files, child_files, decision, shape_rows):
+    """Require a real compile-time shape guard for a partial-shape patch.
+
+    A structured decision can claim ``candidate_scope=shape_family`` while the
+    edit changes the single builder used by every geometry.  That silently
+    turns a targeted experiment into an all-shape experiment and makes the
+    model's unchanged-shapes declaration meaningless.  For a partial patch we
+    therefore require a newly added ``if``/``elif`` guard containing the full
+    registered geometry of each affected shape.  General candidates remain
+    free to edit the common path.
+    """
+    if not isinstance(decision, dict) or decision.get("candidate_scope") != "shape_family":
+        return
+    affected = set(decision.get("affected_shapes", ()))
+    unchanged = set(decision.get("unchanged_shapes", ()))
+    if not affected or not unchanged:
+        return
+    rows = {row.get("shape_id"): row for row in shape_rows or ()
+            if isinstance(row, dict) and isinstance(row.get("shape_id"), str)}
+    missing = affected - set(rows)
+    if missing:
+        raise ValueError("shape-scope audit references unknown affected shapes: " + ", ".join(sorted(missing)))
+    added_guards = []
+    names = set(parent_files) | set(child_files)
+    for name in sorted(names):
+        before = parent_files.get(name, b"").decode("utf-8") if isinstance(parent_files.get(name, b""), bytes) else str(parent_files.get(name, ""))
+        after = child_files.get(name, b"").decode("utf-8") if isinstance(child_files.get(name, b""), bytes) else str(child_files.get(name, ""))
+        for line in difflib.unified_diff(before.splitlines(), after.splitlines(), lineterm=""):
+            if line.startswith("+") and not line.startswith("+++"):
+                text = line[1:].strip()
+                if re.search(r"\b(?:if|elif)\b", text):
+                    added_guards.append(text)
+    if not added_guards:
+        raise ValueError("shape-scope patch must add an explicit if/elif dispatch guard")
+    for shape_id in sorted(affected):
+        values = rows[shape_id].get("values")
+        if (not isinstance(values, list) or not values
+                or any(type(value) is not int or value <= 0 for value in values)):
+            raise ValueError(f"shape-scope audit has invalid geometry for {shape_id}")
+        if not any(all(re.search(rf"(?<![0-9]){value}(?![0-9])", guard)
+                       for value in values) for guard in added_guards):
+            raise ValueError(
+                f"shape-scope patch must guard the full registered geometry of {shape_id}"
+            )
 
 
 def has_implementation_ellipsis(tree):

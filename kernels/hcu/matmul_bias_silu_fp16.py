@@ -52,10 +52,11 @@ def _fused_rocblas_build(m, n, k):
     except ValueError as exc:
         raise ValueError("HLK_MATRIX_FP16_FLAGS must be an integer") from exc
 
+    stream_handle = torch.cuda.current_stream().cuda_stream
     def call(a, b, bias, output):
         status = _ROCBLAS_FUSED_LIB.mixed_gemm_bias_silu_fp16(
             _ROCBLAS_FUSED_HANDLE, a.data_ptr(), b.data_ptr(), output.data_ptr(),
-            bias.data_ptr(), m, n, k, torch.cuda.current_stream().cuda_stream, flags)
+            bias.data_ptr(), m, n, k, stream_handle, flags)
         if status:
             raise RuntimeError(f"fused rocblas status {status}")
 
@@ -131,6 +132,7 @@ def _scalar_parent(m, n, k, *, block=256, threads=128):
     silu = tilelang.compile(activate, target=target)
     bias_add = tilelang.compile(add_bias, target=target) if strategy == "separate" else None
 
+    stream_handle = torch.cuda.current_stream().cuda_stream
     def call(a, b, bias, output):
         first = torch.empty_like(output)
         gemm(a, b, bias, first)

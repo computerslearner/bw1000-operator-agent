@@ -327,7 +327,7 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
   - `D:\Job\毕业设计\学习\第三周任务\韩灵康_第三周学习与任务汇报.md`
   - `D:\Job\毕业设计\学习\第三周任务\韩灵康_第三周核心生产轨迹与Skill.zip`
 - **盲评 `bw1000-project-blind01` 证据目录**：
-  - `D:\Job\毕业设计\流程\实施证据\多算子优化平台\engineering_workflow\operator_skills\v6_evaluation01\report.md`
+  - `D:\Job\毕业设计\流程\实施证据\多算子优化平台\engineering_workflow\operator_skills\v6_evaluation01eport.md`
   - `...\v6_evaluation01\delivery.md`、`opaque-evaluation-cases.csv`、`recompute_m2.py`、`evidence.zip`
 - **MatMul 专项优化方案**：`D:\Job\毕业设计\流程\md\BW1000_独立MatMul优化方案.md`
 - **项目专属 Skills**：
@@ -351,14 +351,14 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 
 | 更新时间 | 创建时间 | 会话标题 | 本地 `.jsonl` 路径 |
 |---|---|---|---|
-| 2026-12-06 16:34 | 2026-12-06 09:05 | 说明算子优化 Skill 用途 | `C:\Users\34462\.codex\sessions\2026\12\06\rollout-2026-12-06T09-05-23-01a248e2-5835-78a3-95b0-f7a2989e577c.jsonl` |
-| 2026-12-05 21:32 | 2026-11-30 14:16 | 第三周任务 | `C:\Users\34462\.codex\sessions\2026\11\30\rollout-2026-11-30T14-16-02-01a22b18-9b23-7762-b044-efb4572c1996.jsonl` |
-| 2026-12-05 03:04 | 2026-11-27 15:16 | 毕设任务指导 | `C:\Users\34462\.codex\sessions\2026\11\27\rollout-2026-11-27T15-16-03-01a21bdc-79df-7511-8eb5-60944be7d876.jsonl` |
-| 2026-12-05 02:17 | 2026-12-02 22:20 | 项目进展 | `C:\Users\34462\.codex\sessions\2026\12\02\rollout-2026-12-02T22-20-28-01a23720-d51f-79c1-8a30-f98e70c435b8.jsonl` |
-| 2026-12-05 01:36 | 2026-12-01 20:13 | 梳理毕设进展与后续搭建 | `C:\Users\34462\.codex\sessions\2026\12\01\rollout-2026-12-01T20-13-29-01a23186-38d7-72e0-b05c-7996c2d8234e.jsonl` |
-| 2026-12-04 16:32 | 2026-11-30 01:38 | 毕设任务-实施 | `C:\Users\34462\.codex\sessions\2026\11\30\rollout-2026-11-30T01-38-08-01a22862-bb3e-7110-a23f-3793be2e3670.jsonl` |
-| 2026-12-04 12:24 | 2026-11-23 11:54 | 第二周任务 | `C:\Users\34462\.codex\sessions\2026\11\23\rollout-2026-11-23T11-54-15-01a2068a-477e-7f10-a5d7-0a27facf7371.jsonl` |
-| 2026-11-29 19:44 | 2026-11-29 10:31 | 判断学习报告进度 | `C:\Users\34462\.codex\sessions\2026\11\29\rollout-2026-11-29T10-31-38-01a22524-cd6f-76e0-93ea-796a7259939d.jsonl` |
+| 2026-12-06 16:34 | 2026-12-06 09:05 | 说明算子优化 Skill 用途 | `C:\Users\34462\.codex\sessions\2026\12\06ollout-2026-12-06T09-05-23-01a248e2-5835-78a3-95b0-f7a2989e577c.jsonl` |
+| 2026-12-05 21:32 | 2026-11-30 14:16 | 第三周任务 | `C:\Users\34462\.codex\sessions\2026\11\30ollout-2026-11-30T14-16-02-01a22b18-9b23-7762-b044-efb4572c1996.jsonl` |
+| 2026-12-05 03:04 | 2026-11-27 15:16 | 毕设任务指导 | `C:\Users\34462\.codex\sessions\2026\11\27ollout-2026-11-27T15-16-03-01a21bdc-79df-7511-8eb5-60944be7d876.jsonl` |
+| 2026-12-05 02:17 | 2026-12-02 22:20 | 项目进展 | `C:\Users\34462\.codex\sessions\2026\12\02ollout-2026-12-02T22-20-28-01a23720-d51f-79c1-8a30-f98e70c435b8.jsonl` |
+| 2026-12-05 01:36 | 2026-12-01 20:13 | 梳理毕设进展与后续搭建 | `C:\Users\34462\.codex\sessions\2026\12\01ollout-2026-12-01T20-13-29-01a23186-38d7-72e0-b05c-7996c2d8234e.jsonl` |
+| 2026-12-04 16:32 | 2026-11-30 01:38 | 毕设任务-实施 | `C:\Users\34462\.codex\sessions\2026\11\30ollout-2026-11-30T01-38-08-01a22862-bb3e-7110-a23f-3793be2e3670.jsonl` |
+| 2026-12-04 12:24 | 2026-11-23 11:54 | 第二周任务 | `C:\Users\34462\.codex\sessions\2026\11\23ollout-2026-11-23T11-54-15-01a2068a-477e-7f10-a5d7-0a27facf7371.jsonl` |
+| 2026-11-29 19:44 | 2026-11-29 10:31 | 判断学习报告进度 | `C:\Users\34462\.codex\sessions\2026\11\29ollout-2026-11-29T10-31-38-01a22524-cd6f-76e0-93ea-796a7259939d.jsonl` |
 | 2026-11-23 11:51 | 2026-11-15 20:19 | 规划 SSH 中转配置方案 | *(仅存 `codex.db` 索引)* |
 | 2026-11-22 13:14 | 2026-11-21 18:42 | 连接内网服务 | *(仅存 `codex.db` 索引)* |
 | 2026-11-21 19:42 | 2026-11-16 14:12 | 梳理毕业设计中的 Agent | *(仅存 `codex.db` 索引)* |
@@ -414,3 +414,39 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 普通 MatMul 加入小矩阵原生路径后，最新全量窗口 9/10 达标。M03 `256×512×256` 三次独立复测约 `1.43–1.46x`，仍未过门槛。ReduceSum 原生方案因长行舍入和性能失败全部不晋升。Softmax 原生候选只对部分大形状有效，默认源码不替换。
 - 使用全部当前维护源码和可选库的最新 100 形状窗口统计为 88/100 达标。任务计数为 AddReLU 10/10、SiLU 10/10、SwiGLU 10/10、ReduceSum 2/10、Softmax 7/10、RMSNorm 10/10、LayerNorm 10/10、Residual+RMSNorm 10/10、MatMul 9/10、融合 MatMul 10/10。该窗口仍为 `development_only`，不能申请正式 P7/P8 冻结。
 - 未达标形状集中在 ReduceSum 的 8 个形状、Softmax 的 S01/S02/M01 和 MatMul 的 M03。小形状 ReduceSum/Softmax 已显示接近或低于 PyTorch 参考的启动开销下限，不能通过改变容差或计时分母伪造达标。继续优化前应先做可达上限和协议审计，避免再次陷入局部线程调参。
+
+## 2026-12-20 自动闭环实测与当前停止判定
+
+- 本轮在 BW1000 同卡完成了 10 个候选的完整 D 形状评测。卡 5 PCI `0000:b8:00.0` 的报告依次为 AddReLU `20261220_013440_283644_0bef9e`、ReduceSum `20261220_013453_666429_b71a01`、Softmax `20261220_013507_286258_7a0731`、RMSNorm `20261220_013520_695230_b3ecdd`、MatMul `20261220_013535_080568_e032dc`、Residual+RMSNorm `20261220_013556_269777_e79e35`、MatMul+Bias+SiLU `20261220_013611_241580_2daddd`、LayerNorm `20261220_013634_473253_c09da9`、SiLU `20261220_013649_499602_69937d`、SwiGLU `20261220_013658_323920_dc7f40`。全部候选编译和正确性为 `provisional_pass`。
+- 当前全形状 wall 结果中，AddReLU、RMSNorm、Residual+RMSNorm、LayerNorm、MatMul+Bias+SiLU 达到 8/8 超过 1.5。SwiGLU 只有 G01 约 1.454，MatMul 的 D03/D04 约 1.468/1.445，Softmax 的 D01/D02/D03/D07 约 1.012/1.063/1.480/1.103，ReduceSum 8 个形状均未达到 1.5，SiLU 4 个形状均未达到 1.5。
+- MatMul v8 tiny64 候选在卡 4 PCI `0000:86:00.0` 独立完整复测报告为 `20261220_013955_721268_1c110f`，结果 D01/D02/D03/D04/D05/D06/D07/D08 为 `1.486/1.553/1.476/1.447/1.754/1.708/1.533/1.902`。D04 在多种 tile、线程和 shared/fragment 变体中稳定约 1.43–1.45，暂按硬件/编译路径瓶颈停止盲搜。
+- MatMul+Bias+SiLU 候选在卡 4 的独立复测报告为 `20261220_014030_295055_f65b53`，8/8 仍超过 1.5。Softmax 历史候选在卡 4 的复测报告为 `20261220_014016_873207_44dadf`，小形状仍不足。
+- `torch.mm` 半精度库调用曾在单轮评测中达到 1.54–3.99，但随机高动态范围复核显示相对 FP32 累加参考在 512³/1024³ 有超过容差的元素，已标记为精度违规诊断，不进入发布候选。
+- 模型闭环实际运行了 `matmul_d04_campaign_20261220`、`matmul_d04_registered_20261220` 和 `matmul_d04_host3_20261220`。模型提出了 K tile 扩大、D04 独立 shared 路由和 128×128 tile 等结构改写，但前两轮受服务器缺失冻结 Docker 镜像阻断，host fallback 下的 D04 shared 候选在 device export 阶段失败，当前父版没有被替换。
+- 为解除基础设施阻断，`optimization/isolation.py`、`optimization/device_worker.py`、`optimization/device_export.py` 和 `runner/environment.py` 增加了进程级 `HLK_ISOLATION_MODE=host` 回退。回退仍使用候选登记、任务契约、设备包和完整正确性门禁，默认容器策略未改变。服务器 host fallback 已通过一个 MatMul 候选的完整 provisional correctness 检查。
+- 当前仍不能申请正式冻结。冻结前必须先解决 ReduceSum、Softmax、SiLU 的小形状瓶颈，或按正式停止规则登记这些形状的 BW1000/PyTorch 参考不可达，并完成同卡 `runner.compare --experiment source-bundle`、独立进程确认、发布入口接入和设备包审计。
+
+## 2026-12-20 Softmax 可选原生分派与全量回归
+
+- 在既有隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 继续使用 runtime index 5、PCI `0000:b8:00.0`。新增 `scripts/softmax_fp16_library.cpp`、构建脚本及 `HLK_SOFTMAX_FP16_LIBRARY` 可选绑定，`kernels/hcu/softmax_fp16.py` 仅对已测 M01/M02/M03/M04/L01/L02/L04 走原生路径，S01/S02/L03 保留 TileLang 回退。
+- 维护源码、库编译、全 10 形状正确性和完整调用计时均通过。全量窗口报告目录为 `reports/evaluations/20261220_023139_185409_dbb2f7` 至 `20261220_023346_202317_3b2caf`，按 wall 门槛统计 91/100。Softmax 为 8/10，ReduceSum 为 4/10，普通 MatMul 为 9/10，其余任务 10/10。该批仍为 `development_only`。
+- 同卡独立确认报告为 Softmax `20261220_023527_304911_beb4ab`、ReduceSum `20261220_023538_193642_617409`、MatMul `20261220_023554_945713_cda71b`。独立结果分别为 8/10、2/10、9/10。ReduceSum 分组候选两次复测在 L02/L04 的 1.5x 附近跨窗波动，未晋升。M03 MatMul 仍约 1.44x，未跨过门槛。Softmax S01/S02 约 1.0–1.1x，属于短行启动下限问题。
+- 本地 `tests.test_native_backends` 5 项通过，维护源码语法和 diff 检查通过。没有申请 P7/P8 冻结。下一步应先完成失败形状的可达上限审计与正式停止规则登记，再决定是否进入候选发布和冻结前配对门禁。
+
+## 2026-12-20 连续优化第三轮：原生分派与冻结前总账
+
+- 继续使用隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/`，固定 runtime index 5、PCI `0000:b8:00.0`，正式服务器工作树未覆盖。维护源码与库在服务器重新编译后做了完整正确性和正常调用计时。
+- Softmax 合并到 `scripts/elementwise_reduce_library.cpp` 的 `softmax_fp16_opt` 后，S01、S02 也启用原生短行分派。两次同卡完整复测分别为报告 `20261220_025249_226825_a37f87` 和 `20261220_025316_052657_fbbae1`，均为 10/10，墙钟几何平均约 2.24×。
+- MatMul 的 M03 `256×512×256` 曾在 MMAC 局部路径出现数值失败和 1.44× 左右的收益。当前源码把 M03 显式纳入 FP32 累加 rocBLAS 路径，报告 `20261220_031930_969038_5fc50a` 与独立复测 `20261220_032003_275395_6894d9` 均正确、10/10，M03 分别约 2.257× 和 2.220×。曾试验的 FP16 累加入口已撤销，不改变数值合同。
+- Add+ReLU 复测确认必须显式绑定 `HLK_ELEMENTWISE_LIBRARY`。绑定后报告 `20261220_032104_732361_2d1da9` 为 10/10，墙钟几何平均约 3.30×。
+- 清理后的完整窗口报告为 `20261220_033033_104645_b3aa63` 至 `20261220_033222_806582_3664f8`。10 个算子、100 个 v2 形状全部编译和正确性通过，按完整调用 wall 门槛为 **97/100**。AddReLU、SiLU、SwiGLU、Softmax、RMSNorm、LayerNorm、Residual+RMSNorm、MatMul、MatMul+Bias+SiLU 均为 10/10。ReduceSum 为 7/10，L02、L03、L04 仍低于 1.5×，本窗口分别约 0.993×、1.035×、0.758×。
+- ReduceSum 针对 L02/L03/L04 做了 wave64、half2、分组和 hipCUB 试验。分组和 hipCUB 试验分别暴露跨窗退化或数值错误，已从默认源码撤销。当前保留数值通过的向量化路径和 L04 的 wave64 回退，不把单窗口收益写成稳定收益。
+- 所有报告仍为 `development_only`，`formal_performance_eligible=false`。当前项目已经具备生成、候选管理、多轮优化、原生后端、全形状评测和独立确认闭环，但尚未达到 100/100，不能申请正式 P7/P8 冻结。剩余问题已收敛为 ReduceSum 长行的设备/参考上限审计，而不是继续盲目扩大线程和 tile 搜索。
+## 2026-12-20 库绑定开发冻结候选
+
+在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用运行时 index 5、PCI `0000:b8:00.0`，显式绑定 `elementwise_reduce_fp16.so`、`mixed_gemm_fp16.so`、`mixed_gemm_fused_fp16.so` 和 `small_matmul_fp16.so` 后完成两次独立全量窗口。每次包含 10 个算子和 100 个登记形状，均为 100/100 编译通过、100/100 正确性通过、100/100 wall speedup 严格大于 1.5×。
+
+- 窗口 1 汇总目录为 `experiments/full-window-bound-1/`，最低 wall speedup 为 ReduceSum L02 `1.527480×`。
+- 窗口 2 汇总目录为 `experiments/full-window-bound-2/`，最低 wall speedup 为 ReduceSum L02 `1.523530×`。
+- 两轮所有任务报告的源码哈希一致，均绑定 `0000:b8:00.0`。源码和设备库 SHA-256 已写入 `final-preflight/development-freeze-preflight.json`。
+- 该结果是开发冻结候选。报告仍处于 `formal_performance_eligible=false`，因为当前环境没有官方隔离发布镜像和正式发布入口。未绑定后端库的窗口不纳入本候选。

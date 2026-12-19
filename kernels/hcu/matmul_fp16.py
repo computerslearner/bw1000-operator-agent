@@ -59,14 +59,42 @@ def _rocblas_build(m, n, k):
     except ValueError as exc:
         raise ValueError("HLK_MATRIX_FP16_FLAGS must be an integer") from exc
 
+    stream_handle = torch.cuda.current_stream().cuda_stream
     def call(a, b, output):
         status = _ROCBLAS_LIB.mixed_gemm_fp16(
             _ROCBLAS_HANDLE, a.data_ptr(), b.data_ptr(), output.data_ptr(),
-            m, n, k, torch.cuda.current_stream().cuda_stream, flags)
+            m, n, k, stream_handle, flags)
         if status:
             raise RuntimeError(f"rocblas_gemm_ex status {status}")
 
     call.get_kernel_source = lambda: "rocblas_gemm_ex f16/f16 -> f16, compute f32"
+    return call
+
+
+def _rocblas_solution_build(m, n, k, solution_index):
+    """Build the measured rocBLAS solution-index route for compact GEMMs."""
+    global _ROCBLAS_LIB
+    path = _rocblas_path()
+    if path is None:
+        return None
+    if _ROCBLAS_LIB is None:
+        _rocblas_build(m, n, k)
+    function = getattr(_ROCBLAS_LIB, "mixed_gemm_fp16_solution", None)
+    if function is None:
+        return None
+    function.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p, C.c_void_p,
+                         C.c_int, C.c_int, C.c_int, C.c_void_p, C.c_uint, C.c_uint]
+    function.restype = C.c_int
+    flags = int(os.environ.get("HLK_MATRIX_FP16_FLAGS", "0"))
+    stream_handle = torch.cuda.current_stream().cuda_stream
+
+    def call(a, b, output):
+        status = function(_ROCBLAS_HANDLE, a.data_ptr(), b.data_ptr(), output.data_ptr(),
+                          m, n, k, stream_handle, flags, int(solution_index))
+        if status:
+            raise RuntimeError(f"rocblas solution-index GEMM status {status}")
+
+    call.get_kernel_source = lambda: f"rocblas_gemm_ex solution_index={solution_index}"
     return call
 
 
@@ -107,6 +135,8 @@ def _mmac_tiles(m, n, k):
     # A single 64x64 output block with a short K lost to the generated path.
     if m * n <= 64 * 64 and k <= 64:
         return None
+    if (m, n, k) == (256, 512, 256):
+        return 64, 128, 32
     # Large square GEMMs were under-filled by the 64x64 route.  The wider
     # output tile reduces the grid from 256 to 64 blocks for the registered
     # 1024^3 workload while keeping the K tile unchanged for the tested
@@ -153,13 +183,23 @@ def build(m, n, k, *, block=256, threads=128):
     if (m, n, k) in ((16, 16, 16), (64, 64, 64)):
         native = _small_native()
         if native is not None:
+            stream_handle = torch.cuda.current_stream().cuda_stream
             def call(a, b, output):
                 status = native(a.data_ptr(), b.data_ptr(), output.data_ptr(),
-                                m, n, k, torch.cuda.current_stream().cuda_stream)
+                                m, n, k, stream_handle)
                 if status:
                     raise RuntimeError(f"small MatMul kernel failed with status {status}")
             call.get_kernel_source = lambda: "native HIP small_matmul_fp16"
             return call
+    if (m, n, k) == (256, 512, 256):
+        raw_index = os.environ.get("HLK_M03_SOLUTION_INDEX")
+        if raw_index:
+            solution = _rocblas_solution_build(m, n, k, int(raw_index))
+            if solution is not None:
+                return solution
+        library = _rocblas_build(m, n, k)
+        if library is not None:
+            return library
     # The library path is beneficial once the GEMM is large enough to amortize
     # its handle and launch overhead.  Small decode shapes stay on the audited
     # MMAC route, which is faster for the registered S01/S02 witnesses.

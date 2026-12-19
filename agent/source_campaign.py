@@ -47,6 +47,7 @@ SYSTEM = """你在 HCU 上优化给定源码。只输出一个 JSON 对象，解
 必填 action, parent_id, evidence_ids (非空，精确引用), reason。parent_id 从 candidates 中复制。
 profile 和 remeasure 另填 shape_id，从 shape_ids 精确复制。remeasure 比较该候选与起始基线。
 若使用另一父版本的观测作对照，请逐条列入 comparison_evidence_ids，且引用当前父版本至少一项证据。
+对 patch/repair，evidence_ids 必须同时包含所选 parent 的证据和实际使用的其他版本证据；comparison_evidence_ids 必须精确等于 evidence_ids 中不属于 parent 的集合。hardware:*、evaluation:* 和其他候选的 source:* 都属于 comparison，parent 的 source:* 只能留在 evidence_ids。
 patch 或 repair 另填 hypothesis, expected_observation, falsification, edits。每个 edit 是 path,before,after，
 before 为 files 中唯一匹配的连续完整行，before 和非空 after 都含末尾换行。可重组计算与线程映射。
 stop 说明依据。Profile 只作诊断，不能据此宣称加速。复测所得单形状数据不能晋升。
@@ -68,6 +69,10 @@ hardware_plan.single_change.axis 必须与登记策略一致。策略菜单用�
 target_speedup 若为 1.5，指相对 campaign 起始基线的完整调用 wall 时间逐形状至少 1.5 倍，不能用 geomean 或 kernel-only 时间替代。
 相对 PyTorch/库的结果必须单独报告。若某形状达不到目标，明确写 infeasible 并保留回退路径。
 strategy_space 中的 ranking 是下一轮预算分配建议。优先选择尚未探索且适用当前形状的策略，已观测策略只能在其证据支持时继续；它不能替代编译、正确性和同卡完整调用门禁。
+在 strategy_space 非空且当前父版仍允许 patch/repair 时，必须先选择一个尚未确认的合法策略并提交 patch；此时 stop 不是合法动作。
+没有 Profile 不能成为停止理由。可以依据源码、硬件快照、算子指引和历史失败证据提交结构性补丁，随后由编译、正确性和同卡完整调用决定是否保留。
+只有所有适用策略均已尝试、没有可编辑的合法源码路径、策略与数值契约冲突，或发生基础设施阻断时才允许 stop，并在 reason 中明确写出对应事实和证据 ID。
+算法结构阶段必须优先尝试算法族或数据流/归约结构改变；不能把“暂无 Profile”或“线程参数仍可调”作为保守早停理由，也不能只提交没有源码改变的性能猜测。
 若 inheritance.version=continuous-inheritance-v1，parent_id 必须等于 inheritance.incumbent_id。上一轮未确认的候选只能作为失败证据，不能重新作为父版。必须说明本轮继承的父版源码哈希和当前阶段。
 不要返回 Markdown，不要捏造测量。"""
 
@@ -768,7 +773,23 @@ def decision_schema(payload):
     edit = {"type":"object","properties":{k:text for k in ("path","before","after")},
             "required":["path","before","after"],"additionalProperties":False}
     branches = []
-    for kind in payload["allowed_actions"]:
+    # A strategy-bound campaign is an active search, rather than an advisory
+    # conversation.  When at least one registered strategy is available and
+    # the current parent can still be edited, guided decoding must not expose
+    # ``stop`` as a choice.  The old schema allowed the model to spend its
+    # entire budget returning a well-formed but useless early stop.  We still
+    # expose stop after the patch budget is exhausted, or when the strategy
+    # menu is empty, so infrastructure and exhausted-search exits remain
+    # representable.
+    strategy_patch_required = bool(
+        payload.get("strategy_space", {}).get("strategies")
+        and "patch" in payload.get("allowed_actions", ())
+        and any("patch" in row.get("allowed_actions", payload.get("allowed_actions", ()))
+                for row in payload.get("candidates", {}).values())
+    )
+    schema_actions = [kind for kind in payload["allowed_actions"]
+                      if not (strategy_patch_required and kind == "stop")]
+    for kind in schema_actions:
         parents = [cid for cid,row in payload["candidates"].items() if kind in row["allowed_actions"]]
         if not parents:
             continue
@@ -859,50 +880,70 @@ def decision_schema(payload):
                     hardware_plan=hardware_plan,
                 )
                 required.extend(("mechanism","route","shape_ids","hardware_evidence_ids","resource_prediction", "hardware_plan"))
+            strategy_variants = None
             if payload.get("strategy_space"):
                 strategies = payload["strategy_space"]["strategies"]
                 strategy_ids = [row["id"] for row in strategies]
                 fields["strategy_id"] = {"enum": strategy_ids}
                 required.append("strategy_id")
-                # Bind strategy_id to its mechanism, route, shape set and
-                # parameter axes during guided decoding. Runtime validation
-                # remains authoritative, but invalid cross-field combinations
-                # should not consume a model turn first.
-                variants = []
+                # Keep each strategy alternative as a complete root object.
+                # A nested oneOf made the Qwen/vLLM guided decoder emit only
+                # strategy fields and omit the outer action/parent/edits.
+                strategy_variants = []
                 for strategy in strategies:
                     available = list(strategy.get("available_shape_ids", ()))
-                    variant = {
-                        "type": "object",
-                        "properties": {
-                            "strategy_id": {"const": strategy["id"]},
-                            "mechanism": {"const": strategy["mechanism"]},
-                            "route": {"const": strategy["mechanism"]},
-                            "shape_ids": {"type": "array", "items": {"enum": available}, "minItems": 1},
-                            "hardware_plan": {
-                                "type": "object",
-                                "properties": {
-                                    "single_change": {
-                                        "type": "object",
-                                        "properties": {"axis": {"enum": strategy.get("allowed_axes", ())}},
-                                    }
-                                }
-                            },
-                        },
-                        "required": ["strategy_id", "mechanism", "route", "shape_ids", "hardware_plan"],
-                    }
-                    variants.append(variant)
-                branch_one_of = variants
+                    variant_fields = dict(fields)
+                    variant_fields.update({
+                        "strategy_id": {"const": strategy["id"]},
+                        "mechanism": {"const": strategy["mechanism"]},
+                        "route": {"const": strategy["mechanism"]},
+                        # Bind the complete registered group instead of only
+                        # constraining its members.  The model previously
+                        # mixed a subset into shape_ids while describing a
+                        # different affected group in hardware_plan.
+                        "shape_ids": {"const": available},
+                    })
+                    if payload.get("shape_registry"):
+                        variant_fields["affected_shapes"] = {"const": available}
+                        variant_fields["unchanged_shapes"] = {
+                            "const": [shape for shape in payload["shape_ids"] if shape not in available]
+                        }
+                    if "hardware_plan" in variant_fields:
+                        import copy
+                        plan = copy.deepcopy(variant_fields["hardware_plan"])
+                        single_change = plan.setdefault("properties", {}).setdefault("single_change", {})
+                        single_change.setdefault("properties", {})["axis"] = {
+                            "enum": list(strategy.get("allowed_axes", ()))
+                        }
+                        variant_fields["hardware_plan"] = plan
+                    strategy_variants.append((variant_fields, list(required)))
             if payload.get("repair_feedback", {}).get("version") != 2:
                 fields["comparison_evidence_ids"] = {"type":"array","items":citations["items"]}
-                if payload.get("repair_feedback"):
-                    required.append("comparison_evidence_ids")
+                # The runtime validator always needs the foreign-evidence
+                # partition for a patch.  Making it mandatory in guided
+                # decoding prevents a valid source proposal from being
+                # discarded merely because the model omitted an empty list.
+                required.append("comparison_evidence_ids")
+            if strategy_variants:
+                # The comparison citation field is added after the strategy
+                # alternatives are assembled.  Copy it into every complete
+                # root branch so the expanded schema keeps the same contract
+                # as the non-strategy patch branch.
+                for variant_fields, variant_required in strategy_variants:
+                    if "comparison_evidence_ids" in fields:
+                        variant_fields["comparison_evidence_ids"] = fields["comparison_evidence_ids"]
+                    for field in required:
+                        if field not in variant_required:
+                            variant_required.append(field)
         if kind in ("profile","remeasure"):
             fields["shape_id"] = {"enum":payload["shape_ids"]}
             required.append("shape_id")
-        branch = {"type":"object","properties":fields,"required":required,"additionalProperties":False}
-        if kind in ("patch", "repair") and payload.get("strategy_space"):
-            branch["oneOf"] = branch_one_of
-        branches.append(branch)
+        if kind in ("patch", "repair") and strategy_variants:
+            for variant_fields, variant_required in strategy_variants:
+                branches.append({"type": "object", "properties": variant_fields,
+                                 "required": variant_required, "additionalProperties": False})
+        else:
+            branches.append({"type":"object","properties":fields,"required":required,"additionalProperties":False})
     return {"anyOf":branches}
 
 
@@ -952,7 +993,18 @@ def ask(s, folder):
                       if isinstance(shape_binding, dict)
                       and shape_binding.get("version") == "thesis-dev-v2-shapes" else None)
         child = CandidateStore().apply(s["task"], cid, patch, shape_spec=shape_spec)
-        from agent.source_preflight import validate_sources
+        from agent.source_preflight import validate_shape_scope, validate_sources
+        shape_binding = s.get("spec", {}).get("shape_spec")
+        if (isinstance(shape_binding, dict)
+                and shape_binding.get("version") == "thesis-dev-v2-shapes"
+                and decision.get("candidate_scope") == "shape_family"):
+            shape_registry = load_shape_spec(shape_binding["source"])
+            validate_shape_scope(
+                parent.files,
+                child.files,
+                decision,
+                task_shapes(s["task"], spec=shape_registry),
+            )
         checked_source=validate_sources(child.files,child.manifest["entry"])
         if enhanced:
             from agent.source_repair_feedback import grid_binding_hints

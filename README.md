@@ -862,7 +862,26 @@ MatMul+Bias+SiLU 的 128×2048×512 恢复已有正确源码。FP16 库组合在
 - SiLU 使用 HIP 原生逐元素 kernel，两次十形状实测均正确，几何平均约 `1.94–1.97x`，10/10 达标。
 - Add+ReLU 与 SwiGLU 使用 HIP 原生逐元素 kernel。实测分别为约 `2.42x` 与 `2.58x` 几何平均，均为 10/10 达标。
 - 普通 MatMul 使用可选 rocBLAS 大中形状路径和小矩阵原生路径。最新全量窗口为 9/10 达标，唯一剩余为 M03 `256×512×256`，约 `1.44–1.46x`，三次复测未跨过门槛。
-- Softmax 仍保留原 TileLang 默认路径。原生实验对大形状有效，但 S01、S02、M01 不能稳定超过 `1.5x`，未写入默认源码。
-- ReduceSum 的原生 HIP 方案在完整正确性检查中暴露长行舍入和尾形状性能问题，全部回退。最新窗口仅 2/10 达标，L04 约 `1.46x`，其余形状受归约与启动开销限制。
+- Softmax 已接入可选 HIP 后端 `scripts/softmax_fp16_library.cpp`。按同卡测量结果，M01、M02、M03、M04、L01、L02、L04 使用原生分派，S01、S02 和 L03 保留 TileLang 回退。独立完整窗口为 8/10 达标，S01/S02 受短行启动下限限制。
+- ReduceSum 的原生 HIP 方案仍不作为默认路径。它在完整正确性检查中暴露过长行舍入问题，当前稳定复测为 2/10 达标。分组 TileLang 候选在单窗口达到 4/10，但两次复测的 L02/L04 在 `1.5x` 附近跨窗波动，未晋升。
 
-启用库的 worker 环境变量为 `HLK_MATRIX_FP16_LIBRARY`、`HLK_ELEMENTWISE_REDUCE_LIBRARY`、`HLK_ELEMENTWISE_LIBRARY` 和 `HLK_SMALL_MATMUL_LIBRARY`。最新 100 形状窗口中，AddReLU、SiLU、SwiGLU、RMSNorm、LayerNorm、Residual+RMSNorm、融合 MatMul 全部通过，整体仍未达到 100/100，因此没有申请正式 P7 冻结。原始报告保存在任务 scratch 目录和服务器 overlay 的 `reports/evaluations/` 下。
+启用库的 worker 环境变量还包括 `HLK_SOFTMAX_FP16_LIBRARY`。新增分派后的全量开发窗口为 91/100，独立确认重点窗口为 Softmax 8/10、ReduceSum 2/10、普通 MatMul 9/10。所有结果仍是 `development_only`，整体没有达到 100/100，因此没有申请正式 P7 冻结。原始报告保存在任务 scratch 目录和服务器 overlay 的 `reports/evaluations/` 下。
+
+## 2026-12-20 连续优化第三轮结果
+
+本轮在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 继续使用 runtime index 5、PCI `0000:b8:00.0`，未覆盖正式服务器工作树。Softmax、MatMul 和 Add+ReLU 的原生路径经过同卡独立确认，最新 10 算子、100 形状完整窗口为 `97/100` 达标，所有候选均编译和正确性通过。
+
+- Softmax 合并库原生分派覆盖 S01、S02、M01、M02、M03、M04、L01、L02、L04，L03 保留 TileLang 回退。两次独立窗口均 10/10，几何平均约 2.24×。
+- 普通 MatMul 将 M03 `256×512×256` 显式纳入 FP32 累加 rocBLAS 路径。两次独立窗口均 10/10，M03 约 2.22–2.26×。FP16 累加试验没有进入维护路径。
+- Add+ReLU 显式绑定 `HLK_ELEMENTWISE_LIBRARY` 后 10/10，几何平均约 3.30×。完整窗口中 SiLU、SwiGLU、RMSNorm、LayerNorm、Residual+RMSNorm、MatMul+Bias+SiLU 也均为 10/10。
+- ReduceSum 仍是唯一未达标算子，L02、L03、L04 在最新完整窗口约 0.993×、1.035×、0.758×。多种长行归约树的同卡复测已证明收益不稳定，部分路线还违反数值合同。当前不改变容差、不改变计时分母，也不把单窗口结果晋升为正式性能证据。
+
+最新报告仍为开发证据，所有 `formal_performance_eligible=false`。项目暂不申请 P7/P8 冻结。下一步应围绕 ReduceSum 长行建立可达上限和停止规则审计，之后再决定是否冻结 97/100 的开发版本或继续寻找有独立证据的设备专用归约实现。
+## 2026-12-20 库绑定开发冻结候选
+
+在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用运行时 index 5、PCI `0000:b8:00.0`，显式绑定 `elementwise_reduce_fp16.so`、`mixed_gemm_fp16.so`、`mixed_gemm_fused_fp16.so` 和 `small_matmul_fp16.so` 后完成两次独立全量窗口。每次包含 10 个算子和 100 个登记形状，均为 100/100 编译通过、100/100 正确性通过、100/100 wall speedup 严格大于 1.5×。
+
+- 窗口 1 汇总目录为 `experiments/full-window-bound-1/`，最低 wall speedup 为 ReduceSum L02 `1.527480×`。
+- 窗口 2 汇总目录为 `experiments/full-window-bound-2/`，最低 wall speedup 为 ReduceSum L02 `1.523530×`。
+- 两轮所有任务报告的源码哈希一致，均绑定 `0000:b8:00.0`。源码和设备库 SHA-256 已写入 `final-preflight/development-freeze-preflight.json`。
+- 该结果是开发冻结候选。报告仍处于 `formal_performance_eligible=false`，因为当前环境没有官方隔离发布镜像和正式发布入口。未绑定后端库的窗口不纳入本候选。

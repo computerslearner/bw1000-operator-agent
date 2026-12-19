@@ -33,6 +33,30 @@ extern "C" int mixed_gemm_fp16(void* handle, const void* a, const void* b, void*
         rocblas_gemm_algo_standard, 0, flags));
 }
 
+// Explicit rocBLAS solution-index entry point for the compact M03 geometry.
+// The ordinary path remains unchanged.  The solution index is selected by
+// the controller only after the candidate has passed correctness.
+extern "C" int mixed_gemm_fp16_solution(void* handle, const void* a, const void* b,
+                                         void* c, int m, int n, int k,
+                                         hipStream_t stream, unsigned flags,
+                                         unsigned solution_index) {
+    auto h = (rocblas_handle)handle;
+    auto status = rocblas_set_stream(h, stream);
+    if (status) return int(status);
+    float alpha = 1.0f;
+    float beta = 0.0f;
+    return int(rocblas_gemm_ex(
+        h, rocblas_operation_none, rocblas_operation_none,
+        n, m, k, &alpha,
+        b, rocblas_datatype_f16_r, n,
+        a, rocblas_datatype_f16_r, k,
+        &beta,
+        c, rocblas_datatype_f16_r, n,
+        c, rocblas_datatype_f16_r, n,
+        rocblas_datatype_f32_r,
+        rocblas_gemm_algo_solution_index, solution_index, flags));
+}
+
 __global__ void bias_silu_inplace(__half* c, const __half* bias, int m, int n) {
     int idx = int(blockIdx.x) * int(blockDim.x) + int(threadIdx.x);
     int total = m * n;

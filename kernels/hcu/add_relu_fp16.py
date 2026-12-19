@@ -33,9 +33,10 @@ def build(n, *, block=256, threads=128):
 
     native = _native_add_relu()
     if native is not None:
+        stream_handle = torch.cuda.current_stream().cuda_stream
         def call(a, b, output):
             status = native(a.data_ptr(), b.data_ptr(), output.data_ptr(), n,
-                            torch.cuda.current_stream().cuda_stream)
+                            stream_handle)
             if status:
                 raise RuntimeError(f"native AddReLU kernel failed with status {status}")
         call.get_kernel_source = lambda: "native HIP add_relu_fp16"

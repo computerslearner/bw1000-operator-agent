@@ -31,9 +31,10 @@ def build(t, width, *, block=256, threads=128):
 
     native = _native_swiglu()
     if native is not None:
+        stream_handle = torch.cuda.current_stream().cuda_stream
         def call(gate, up, output):
             status = native(gate.data_ptr(), up.data_ptr(), output.data_ptr(), t * width,
-                            torch.cuda.current_stream().cuda_stream)
+                            stream_handle)
             if status:
                 raise RuntimeError(f"native SwiGLU kernel failed with status {status}")
         call.get_kernel_source = lambda: "native HIP swiglu_fp16"

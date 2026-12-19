@@ -14,6 +14,40 @@ from runner.process import save
 
 
 class CampaignTests(unittest.TestCase):
+    def test_strategy_campaign_hides_stop_while_patch_is_available(self):
+        payload = {
+            "allowed_actions": ["stop", "patch", "profile"],
+            "candidates": {"parent": {"allowed_actions": ["stop", "patch", "profile"]}},
+            "evidence_ids": ["parent-evidence"],
+            "evidence_owners": {"parent-evidence": ["parent"]},
+            "shape_ids": ["D04"],
+            "strategy_space": {"strategies": [{
+                "id": "rs.wave_tree", "mechanism": "parallelism",
+                "allowed_axes": ["reduction_structure"],
+                "available_shape_ids": ["D04"],
+            }]},
+        }
+        branches = campaign.decision_schema(payload)["anyOf"]
+        actions = [branch["properties"]["action"]["enum"] for branch in branches]
+        self.assertIn(["patch"], actions)
+        self.assertNotIn(["stop"], actions)
+
+    def test_strategy_campaign_restores_stop_after_patch_budget(self):
+        payload = {
+            "allowed_actions": ["stop"],
+            "candidates": {"parent": {"allowed_actions": ["stop"]}},
+            "evidence_ids": ["parent-evidence"],
+            "evidence_owners": {"parent-evidence": ["parent"]},
+            "shape_ids": ["D04"],
+            "strategy_space": {"strategies": [{
+                "id": "rs.wave_tree", "mechanism": "parallelism",
+                "allowed_axes": ["reduction_structure"],
+                "available_shape_ids": ["D04"],
+            }]},
+        }
+        branches = campaign.decision_schema(payload)["anyOf"]
+        self.assertEqual(branches[0]["properties"]["action"]["enum"], ["stop"])
+
     def test_strategy_space_schema_and_runtime_gate(self):
         payload = {
             "allowed_actions": ["patch"],
@@ -31,9 +65,9 @@ class CampaignTests(unittest.TestCase):
             },
         }
         branch = campaign.decision_schema(payload)["anyOf"][0]
-        self.assertEqual(branch["properties"]["strategy_id"]["enum"], ["ln.cache_reuse"])
-        self.assertEqual(branch["oneOf"][0]["properties"]["mechanism"]["const"], "memory_supply")
-        self.assertEqual(branch["oneOf"][0]["properties"]["route"]["const"], "memory_supply")
+        self.assertEqual(branch["properties"]["strategy_id"]["const"], "ln.cache_reuse")
+        self.assertEqual(branch["properties"]["mechanism"]["const"], "memory_supply")
+        self.assertEqual(branch["properties"]["route"]["const"], "memory_supply")
         decision = {
             "action": "patch", "parent_id": "parent", "reason": "reuse one row load",
             "evidence_ids": ["parent-evidence"], "comparison_evidence_ids": [],

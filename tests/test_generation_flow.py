@@ -12,6 +12,23 @@ from runner.process import save
 
 
 class GenerationFlowTests(unittest.TestCase):
+    def test_partial_shape_patch_requires_new_geometry_guard(self):
+        from agent.source_preflight import validate_shape_scope
+        rows = [
+            {"shape_id": "M03", "values": [1024, 256]},
+            {"shape_id": "L03", "values": [4096, 1024]},
+            {"shape_id": "S01", "values": [1, 128]},
+        ]
+        decision = {"candidate_scope": "shape_family",
+                    "affected_shapes": ["M03", "L03"],
+                    "unchanged_shapes": ["S01"]}
+        parent = {"kernel.py": b"def build(m,n,block=1,threads=1):\n    return m+n\n"}
+        child = {"kernel.py": b"def build(m,n,block=1,threads=1):\n    rows_per_block=2\n    return m+n\n"}
+        with self.assertRaisesRegex(ValueError, "explicit if/elif"):
+            validate_shape_scope(parent, child, decision, rows)
+        guarded = {"kernel.py": b"def build(m,n,block=1,threads=1):\n    if (m,n) in ((1024,256),(4096,1024)):\n        rows_per_block=2\n    return m+n\n"}
+        self.assertIsNone(validate_shape_scope(parent, guarded, decision, rows))
+
     def test_bad_patch_is_a_recoverable_decision_error(self):
         from agent.source_preflight import validate_sources
         with self.assertRaisesRegex(ValueError, "invalid candidate generated.py:3:"):

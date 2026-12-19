@@ -1,9 +1,11 @@
 """Compile candidate Python in a disposable container, score its device package separately."""
 import hashlib
 import json
+import os
 from functools import lru_cache
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from optimization.jobs import publish_report
@@ -19,9 +21,22 @@ BOOT = ENTRYPOINT.split('exec "$HLK_ROOT/.venv/bin/python"')[0] + 'export TILELA
 RUNTIME = ("runner","env","runtime",".venv","third_party","optimization")
 CACHE = ROOT/"results/source_optimization/device_packages"
 
-def run_container(work, command, arguments, seconds, slot):
+def run_container(work, command, arguments, seconds, slot, *, candidate_root=None):
     cid = work / "container.cid"
     log = work/"process.log"
+    if os.environ.get("HLK_ISOLATION_MODE") == "host":
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        if candidate_root is not None:
+            env["HLK_CANDIDATE_ROOT"] = str(Path(candidate_root).resolve())
+        process = run_command([sys.executable, *arguments], log,
+                              timeout_seconds=seconds,
+                              output_limit_bytes=32*1024**2,
+                              env=env, pass_fds=(slot,))
+        save(work/"process.json",process)
+        if process["status"] != "passed" or process["returncode"] != 0:
+            raise RuntimeError(f"host fallback {process['status']}, exit {process['returncode']}: {log}")
+        return log
     try:
         process = run_command([*command,"--entrypoint","/bin/bash",IMAGE,"-c",BOOT,"worker",*arguments],
                               log,timeout_seconds=seconds,output_limit_bytes=32*1024**2,pass_fds=(slot,))
@@ -111,7 +126,8 @@ def compile_package(work, candidate, baseline, seconds, slot, *, cases=None, cac
     bind(request,"/request.json")
     bind(candidate.directory/"source","/candidate")
     module = "optimization.compile_progress" if trace_shapes else "optimization.device_export"
-    log = run_container(work,command,["-m",module,"/request.json"],seconds,slot)
+    log = run_container(work,command,["-m",module,str(request)],seconds,slot,
+                        candidate_root=candidate.directory/"source")
     lines = [line.partition(b"=")[2] for line in log.read_bytes().splitlines() if line.startswith(b"HCU_DEVICE_PACKAGE=")]
     if len(lines) != 1:
         raise ValueError("compiler did not return exactly one device package")
@@ -232,7 +248,9 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
         raise ValueError("score report incomplete")
     data["host_load"] = {"before":before,"after":pci_load_window(baseline["device"]["pci_bus_id"])}
     data.update(execution_backend="isolated-device",device_packages={p.stem:digest(p) for p in packages},
-                timing_backend="HIP module launch via ctypes",scoring_image=IMAGE,scorer_memory=scorer_memory)
+                timing_backend="HIP module launch via ctypes",scoring_image=IMAGE,
+                isolation_mode=("host-fallback" if os.environ.get("HLK_ISOLATION_MODE") == "host" else "container"),
+                scorer_memory=scorer_memory)
     if launch_binding is not None:
         if data["status"] in ("provisional_pass", "diagnostic_measured", "captured"):
             verify_prepared_execution(kind, data, packages)

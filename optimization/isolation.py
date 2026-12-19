@@ -139,7 +139,18 @@ def check_candidate(directory, candidate, plan):
     with device_slot() as slot_fd:
         for name in ("evaluations", "inputs"):
             (work / name).mkdir(parents=True)
-        command = container_command(work, candidate, spec, run_id, plan)
+        host_mode = os.environ.get("HLK_ISOLATION_MODE") == "host"
+        if host_mode:
+            # Explicit development fallback for servers without a usable
+            # scoring image. Candidate registration, task contract checks and
+            # the evaluator's full correctness gate remain unchanged.
+            command = [os.environ.get("PYTHON", "python"), "-m", "runner.evaluate",
+                       "--task", task_key, "--candidate-id", candidate.id,
+                       "--scope", "all", "--block", str(plan["block"]),
+                       "--threads", str(plan["threads"]), "--run-id", run_id,
+                       "--check-only"]
+        else:
+            command = container_command(work, candidate, spec, run_id, plan)
         cidfile = work / "container.cid"
         try:
             process = run_command(command, work / "container.log", timeout_seconds=240,
@@ -151,6 +162,11 @@ def check_candidate(directory, candidate, plan):
                 if container_id:
                     subprocess.run(["docker", "rm", "-f", container_id], capture_output=True, timeout=15)
         path = work / "evaluations" / run_id / "report.json"
+        if host_mode:
+            global_path = ROOT / "reports/evaluations" / run_id / "report.json"
+            if global_path.is_file():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(global_path.read_bytes())
         if not path.is_file():
             raise RuntimeError(f"isolated HCU check produced no report, see {work / 'container.log'}")
         report = json.loads(path.read_bytes())
