@@ -10,6 +10,8 @@ class CostModelTests(unittest.TestCase):
         self.assertEqual(milestone_reward(correctness="provisional_pass", compile_status="passed", speedup=1.02), 0)
         self.assertEqual(milestone_reward(correctness="provisional_pass", compile_status="passed", speedup=1.10), 2)
         self.assertEqual(milestone_reward(correctness="provisional_pass", compile_status="passed", speedup=1.6), 3)
+        self.assertEqual(milestone_reward(correctness="provisional_pass", compile_status="passed",
+                                          speedup=1.6, worst_time_regression=0.08), -1)
 
     def test_unseen_strategy_gets_exploration_priority(self):
         space = {"strategies": [{"id": "a"}, {"id": "b"}]}

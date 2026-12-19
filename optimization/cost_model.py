@@ -17,11 +17,18 @@ VERSION = "strategy-cost-model-v1"
 
 
 def milestone_reward(*, correctness: str | None, compile_status: str | None,
-                     speedup: float | None, target: float | None = None) -> int:
+                     speedup: float | None, target: float | None = None,
+                     worst_time_regression: float | None = None) -> int:
     """Return a discrete reward that is stable around timing noise."""
     if correctness not in ("passed", "provisional_pass"):
         return -1
     if compile_status not in (None, "passed"):
+        return -1
+    # A geomean can hide one badly regressed shape.  Keep the threshold aligned
+    # with the existing paired-screen noise budget and let unknown remain
+    # unknown instead of inventing a penalty.
+    regression = _finite(worst_time_regression)
+    if regression is not None and regression > 0.03:
         return -1
     if speedup is None or not math.isfinite(float(speedup)):
         return 0
@@ -52,7 +59,9 @@ def _observation_reward(row: Mapping[str, Any], target: float | None) -> int:
     correctness = row.get("correctness") or row.get("visible", {}).get("correctness")
     compile_status = row.get("compile") or row.get("visible", {}).get("compile")
     return milestone_reward(correctness=correctness, compile_status=compile_status,
-                           speedup=speedup, target=target)
+                           speedup=speedup, target=target,
+                           worst_time_regression=_finite(timing.get("worst_time_regression"))
+                           if isinstance(timing, Mapping) else None)
 
 
 def summarize_history(history: Sequence[Mapping[str, Any]], *, target: float | None = None) -> list[dict[str, Any]]:
@@ -76,6 +85,7 @@ def summarize_history(history: Sequence[Mapping[str, Any]], *, target: float | N
                 compile_status=visible.get("compile"),
                 speedup=speedup,
                 target=target,
+                worst_time_regression=worst,
             ),
         })
     return result
