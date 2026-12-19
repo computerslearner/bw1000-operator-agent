@@ -18,6 +18,17 @@
 - Windows 本地 `tests.test_matrix_mmac` 仍受既有 `optimization.jobs` 的 Unix-only `fcntl` 导入阻断。直接路由断言和 `git diff --check` 已通过。服务器候选使用独立 runner 完成真实编译、正确性和计时，未修改正式服务器工作树。
 - 对 D08 进一步做同卡 BK 参数筛选，BK16 报告 `20261219_210957_057734_29cbdb`，BK64 报告 `20261219_211025_667018_64617c`，两者均正确。八形状 wall 几何平均分别约 1.307x 和 1.275x，D08 分别为 1.183x 和 1.051x，均低于 BK32 的约 1.312x 和 1.247x。BK32 因此保留，BK16/BK64 不晋升，停止继续扩大该局部搜索。
 
+## 2026-12-19 全算子 v2 形状验收批
+
+- 按持续规则扫描 8 张卡，两次采样均显示 card4–card7 空闲，选择 card5，runtime index 5，PCI `0000:b8:00.0`。本批所有基线、候选和复测设置 `HIP_VISIBLE_DEVICES=5`、`HLK_DEVICE_INDEX=5`、`HLK_DEVICE_PCI=0000:b8:00.0`。设备记录保存在服务器 `runner-project-round3-allops/device-selection.json`。
+- 在独立 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 中同步当前 HEAD `b8a951630863fcff2b400daeae904b87ef9d9062` 的 runner、任务契约、v2 shape registry 和算子源码，未修改正式服务器工作树。
+- 10 个核心 v2 任务共 100 个形状完成编译和正确性检查，全部 `provisional_pass`。任务包括 AddReLU、SiLU、SwiGLU、ReduceSum、Softmax、RMSNorm、LayerNorm、Residual+RMSNorm、MatMul 和 MatMul+Bias+SiLU。阶段报告位于 `reports/v2_check`，逐任务报告为 `20261219_212715_440599_486826`、`20261219_212731_086526_392a23`、`20261219_212746_350210_d1b283`、`20261219_212802_507625_8c9c4a`、`20261219_212818_626349_23134e`、`20261219_212836_298828_d42f34`、`20261219_212852_800062_00225d`、`20261219_212910_303411_6125a0`、`20261219_212928_021102_de41b1`、`20261219_212949_089161_bdd9e6`。
+- 默认源码 v2 全形状完整调用计时均完成。wall 几何平均分别为 AddReLU `2.036x`、SiLU `1.741x`、SwiGLU `2.240x`、ReduceSum `1.065x`、Softmax `2.275x`、RMSNorm `5.891x`、LayerNorm `3.327x`、Residual+RMSNorm `7.017x`、MatMul `0.417x`、MatMul+Bias+SiLU `0.744x`。默认 MatMul 的 L03 仅 `0.061x`，默认融合 MatMul 的 L03 仅 `0.074x`，确认 Scalar G0 算法起点不足以支撑全形状优化。
+- 已验证 MMAC MatMul 候选完成 v2 十形状正确性，两次同卡计时报告为 `20261219_213605_570524_78d207` 和 `20261219_213653_919830_5e268f`，wall 几何平均分别约 `1.074x`、`1.071x`。相对默认 Scalar，L03 约 `15.48x`，L02 约 `5.99x`，L04 约 `6.42x`，M04 尾部形状仍回退 Scalar，约 `0.453x`。
+- 首次 FP16 中间累加的融合 MMAC 候选在大形状数值失败，报告 `20261219_213743_428559_70456d`。失败集中在 L01–L04，表现为 FP16 舍入顺序超出原容差。使用显式路由和 FP32 中间累加后，候选报告 `20261219_213841_824313_e52fb9` 通过十形状正确性，两次完整计时报告为 `20261219_213912_563205_7533ba` 和 `20261219_214009_917327_f4610c`，wall 几何平均约 `1.257x`、`1.252x`。相对融合 Scalar，L03 约 `10.36x`，L04 约 `3.47x`。
+- v1 runner 的历史开发形状批也已完成 10 个任务计时，实际覆盖 72 个形状。此前进度消息把它写成 80 个，已按报告修正。v1 报告位于 `reports/allops_check` 和 `reports/allops_timing`。
+- 原始证据归档为本地 `tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-all-operator-v2/allops-v2-evidence-20261219.tar.gz`，SHA-256 为 `9dc75c9837e0e078b6cb137a95a2f43fe905c32d2557e0be3e20a0a39f3e1a51`。本批仍是开发验收证据，未申请 P7 冻结。下一步优先处理 MatMul/融合算子的尾部路由和数值合同，再考虑将 MMAC 候选纳入正式默认路径。
+
 ## 2026-12-19 双 G0 模型实测增量
 
 - 已连接 `dcu-hlk` 并重新扫描 8 张 HCU，选择 runtime index 7、PCI `0000:9e:00.0`。五次采样均满足 0% GPU busy 和约 63.97 GiB 空闲显存。设备选择记录在服务器 `/home/ubuntu/tmp/diverse-g0-v1-server-run-20261219-matmul/device-selection.json`。
