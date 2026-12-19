@@ -370,3 +370,4 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 完整 Windows `unittest discover` 仍有既有环境阻断，主要是 Linux-only `fcntl`、PCI 路径冒号和 symlink 权限，另有一个无关的 CRLF/LF 断言失败。尚未启动 GPU campaign，策略空间上线后的第一次 BW1000 运行不作为正式冻结证据。
 - 下一动作：在 BW1000 绑定真实硬件快照，先用 LayerNorm `ln.cache_reuse`、ReduceSum `rs.wave_tree/rs.multirow`、MatMul `mm.mmac_intrinsic` 做少量代表形状同卡测试。命令模板：
   `python -m agent.source_campaign start <id> --baseline <report> --hardware-snapshot <hardware.json> --operator-skill --continuous-inheritance --strategy-space --stage algorithm_structure`
+- 追加提交 `b36a37e` 将最差形状回归纳入代价模型。已记录的 `worst_time_regression > 3%` 会把该策略奖励置为 `-1`，防止几何平均掩盖单形状退化。

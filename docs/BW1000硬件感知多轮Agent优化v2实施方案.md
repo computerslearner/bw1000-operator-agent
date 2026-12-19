@@ -1501,6 +1501,7 @@ EGG 提供阶段化 Profile、Code、Debug 协作和结构化提示词的参考�
 
 1. `optimization/strategy_space.py` 登记 `operator-strategy-space-v1`。每个阶段只暴露有限策略族，分别绑定机制、允许修改轴、适用形状类别、收益机制和反证条件。LayerNorm、ReduceSum、MatMul 具有专门策略，逐元素、SwiGLU、Softmax、RMSNorm、Residual+RMSNorm 和 MatMul+Bias+SiLU 也有最小可执行菜单。没有匹配登记形状的策略会从本轮菜单剔除，不能借空集合绕过形状分派。
 2. `optimization/cost_model.py` 登记 `strategy-cost-model-v1`。它只承担下一轮预算排序，不替代设备测量。编译或数值失败奖励为 `-1`，`0.97–1.03×` 视为噪声区，1.10×、1.5×分别对应阶段里程碑和目标奖励，未探索策略获得有限探索机会。
+   若配对结果记录的最差形状回归超过 3%，即使几何平均变快也按失败奖励处理，避免平均值掩盖泛化退化。
 3. `agent/source_campaign.py` 在显式传入 `--strategy-space` 时要求硬件快照、任务 Skill 和连续继承同时开启。模型输出必须包含注册的 `strategy_id`，并且与 `mechanism`、`hardware_plan.single_change.axis`、shape_ids 交叉校验。策略空间版本写入 campaign，恢复时发生版本变化会拒绝继续。每个 patch/repair 的历史事件保存 strategy_id，下一轮上下文同时收到策略历史和代价排序。
 4. 归约类机制补充 `reduction_structure`，融合类算子登记 `fusion`。该字段只表示本轮唯一修改轴，预测字段仍明确标记为 `source=prediction`，同卡完整调用、正确性和 A/A 稳定门禁保持不变。
 
