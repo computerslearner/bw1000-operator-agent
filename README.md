@@ -76,6 +76,10 @@ python -m runner.evaluate --candidate kernels/hcu/add_relu_fp32.py --block 256 -
 
 第一条只检查正确性；第二条在正确性通过后计时。终端打印report.json的绝对路径。报告目录唯一，不覆盖先前运行。默认旧任务固定读取tasks/add_relu_fp32_v1四件套，CLI不能传入更宽松容差或最终测试路径。
 
+### MatMul 的可选库后端
+
+BW1000 环境可以用 `scripts/build_matrix_fp16_library.sh` 编译 rocBLAS 后端，再设置 `HLK_MATRIX_FP16_LIBRARY` 指向生成的 `.so`。MatMul 的中大形状会在库可用时使用 FP16 输入、FP32 累加、FP16 输出的 rocBLAS 路径，短形状和未绑定库时保留 MMAC 及标量回退。库路径仍需按同卡完整正确性和计时协议重新验证。
+
 错误反例：
 
 ```bash
@@ -849,3 +853,16 @@ MatMul+Bias+SiLU 的 128×2048×512 恢复已有正确源码。FP16 库组合在
 
 这是受控形状与有限种子的生成工程验收，不能保证任意输入或每次生成都正确。生产调用频率、跨服务权重认证和更广的形状可靠性仍有边界；性能提升不属于本模块本轮门槛。正式跨模块交接由指导对话协调，本轮未调用优化消费者。
 <!-- generation-release-end -->
+
+## 2026-12-20 连续优化循环与原生后端实测
+
+本轮继续在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用 runtime index 5、PCI `0000:b8:00.0`，未覆盖正式服务器工作树。新增并验证了可选原生后端。
+
+- 融合 MatMul 使用 rocBLAS FP16 输入/输出、FP32 累加，随后在同一 stream 执行 HIP Bias+SiLU epilogue。两次十形状实测均正确，几何平均约 `3.69x`，10/10 形状达到 `1.5x`。
+- SiLU 使用 HIP 原生逐元素 kernel，两次十形状实测均正确，几何平均约 `1.94–1.97x`，10/10 达标。
+- Add+ReLU 与 SwiGLU 使用 HIP 原生逐元素 kernel。实测分别为约 `2.42x` 与 `2.58x` 几何平均，均为 10/10 达标。
+- 普通 MatMul 使用可选 rocBLAS 大中形状路径和小矩阵原生路径。最新全量窗口为 9/10 达标，唯一剩余为 M03 `256×512×256`，约 `1.44–1.46x`，三次复测未跨过门槛。
+- Softmax 仍保留原 TileLang 默认路径。原生实验对大形状有效，但 S01、S02、M01 不能稳定超过 `1.5x`，未写入默认源码。
+- ReduceSum 的原生 HIP 方案在完整正确性检查中暴露长行舍入和尾形状性能问题，全部回退。最新窗口仅 2/10 达标，L04 约 `1.46x`，其余形状受归约与启动开销限制。
+
+启用库的 worker 环境变量为 `HLK_MATRIX_FP16_LIBRARY`、`HLK_ELEMENTWISE_REDUCE_LIBRARY`、`HLK_ELEMENTWISE_LIBRARY` 和 `HLK_SMALL_MATMUL_LIBRARY`。最新 100 形状窗口中，AddReLU、SiLU、SwiGLU、RMSNorm、LayerNorm、Residual+RMSNorm、融合 MatMul 全部通过，整体仍未达到 100/100，因此没有申请正式 P7 冻结。原始报告保存在任务 scratch 目录和服务器 overlay 的 `reports/evaluations/` 下。

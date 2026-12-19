@@ -385,3 +385,32 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 下一动作：在 BW1000 绑定真实硬件快照，先用 LayerNorm `ln.cache_reuse`、ReduceSum `rs.wave_tree/rs.multirow`、MatMul `mm.mmac_intrinsic` 做少量代表形状同卡测试。命令模板：
   `python -m agent.source_campaign start <id> --baseline <report> --hardware-snapshot <hardware.json> --operator-skill --continuous-inheritance --strategy-space --stage algorithm_structure`
 - 追加提交 `b36a37e` 将最差形状回归纳入代价模型。已记录的 `worst_time_regression > 3%` 会把该策略奖励置为 `-1`，防止几何平均掩盖单形状退化。
+
+## 2026-12-19 策略空间模型补丁与 shape-scope 门禁
+
+- `agent/source_campaign.py` 的策略 schema 已从嵌套 `oneOf` 改为每个策略一个完整顶层分支。实测证明旧嵌套 schema 会让 Qwen/vLLM 只输出 strategy 字段而丢失 action、parent_id 和 edits，新的 33 项服务器定向测试通过。
+- 当策略空间非空且仍有 patch 预算时，guided decoding 不再暴露 stop。系统提示明确要求先选择适用 strategy_id 提交源码补丁，缺少 Profile 不能作为停止理由。
+- 新增 `agent/source_preflight.py::validate_shape_scope`。当模型声明 `candidate_scope=shape_family` 且只改部分形状时，源码必须新增包含每个受影响登记几何的 `if/elif` dispatch guard，避免把局部实验误写成全局修改。`tests/test_generation_flow.py` 增加正反例。
+- 服务器独立测试 `34` 项通过。完整 GenerationFlow 批次另有 `docs/hcu_generation_api.md` 未同步导致的既有环境错误，未计入本轮代码失败。
+- 真实模型 ReduceSum 小试 `strat-rs-forcepatch-v2` 选择 `rs.multirow` 并生成可编译源码。直接 runner 同卡 PCI `0000:9e:00.0` 十形状正确性通过。父版/候选配对报告 `20261219_231856_302196_33206d` 与独立复测 `20261219_232003_962865_3a3179`，相对父版几何平均约 `1.036x/1.032x`，L03 约 `1.411x/1.403x`，其他形状约 `0.989–1.017x`。候选未晋升默认路径，因官方冻结 Docker 镜像缺失而保留 development-only。
+- 第二次强制 `rs.wave_tree` 生成候选 `983a9ced...`，直接 runner 在首个形状编译阶段被 TileLang 数据竞争与 ReduceOp layout 检查拒绝。该失败确认了编译门禁能过滤不合法的 wave-local 归约，未进入计时。
+- 下一步优先用新 shape-scope 门禁重试具有明确 dispatch 的 ReduceSum 策略，随后再把同一控制器迁移到 LayerNorm/MatMul。官方隔离镜像恢复前，直接 runner 证据只能作为开发证据，不能晋升正式冻结。
+
+## 2026-12-20 全量优化循环与冻结前验收
+
+- 继续使用隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/`，固定 runtime index 5、PCI `0000:b8:00.0`，正式服务器工作树未覆盖。
+- ReduceSum 新增 `kernels/hcu/reduce_sum_fp16.py` 的精确 `4096×1024` 四行归约路由。两次同卡复测 L03 约 `1.56–1.58×`，L04 四行分组退化到约 `0.64×`，dual-load 也无收益，因此只保留 L03。
+- MatMul 新增 MMAC 路由进入默认维护源码，并增加可选 rocBLAS 后端。新增 `scripts/matrix_fp16_library.cpp`、`scripts/build_matrix_fp16_library.sh`，`HLK_MATRIX_FP16_LIBRARY` 与 `HLK_MATRIX_FP16_FLAGS` 由 `runner/environment.py` 传给 worker。未绑定库时自动回退 MMAC。
+- rocBLAS FP16 输出路径在同卡全量正确性通过。独立报告 `20261219_234937_174381_60ab04`、`20261219_235013_047906_016dcd`。绑定库后的 MatMul 大中形状达到约 `1.9–7.4×`，S01/S02/M03 保持 MMAC 形状分派。
+- flags=4 试验使 M03 退化到约 `1.29×`，已回退到 flags=0。融合 rocBLAS+epilogue 的数值版失败，持久 FP32 workspace 版本虽正确但大形状明显退化，均不进入默认融合源码。
+- 最终全量窗口执行 `run_v2_timing.sh`，10 个任务、100 个 v2 形状全部编译和正确性通过，73/100 形状达到相对 PyTorch `1.5×`，27 个未达标。冻结前机器汇总位于本地 `tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-optimization-round2/final-preflight/development-freeze-preflight.json`，判定 `development_preflight_failed_target`，所有报告仍 `formal_performance_eligible=false`。
+- 当前未达标集中在 SiLU 小中形状、ReduceSum 9 个形状、Softmax S01/S02/M01、普通 MatMul S01/M03、融合 MatMul M01/M02/M04/L01–L04。不能宣称达到“所有形状至少 1.5×”，也不能申请正式 P7 冻结。
+- 下一步不再继续无证据微调已反证的 tile/线程轴。优先方向是为融合 MatMul 建立数值保持的单发射库或设备专用后端，为 ReduceSum/Softmax/SiLU 评估宿主调用与小形状可达上限，并在满足全形状门槛后再做正式冻结。
+
+## 2026-12-20 原生后端连续优化结果
+
+- 继续在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用 runtime index 5、PCI `0000:b8:00.0`，未覆盖正式服务器工作树。新增 `scripts/elementwise_reduce_library.cpp`、`scripts/build_elementwise_reduce_library.sh`、`scripts/small_matmul_library.cpp` 和 `scripts/build_small_matmul_library.sh`，并把可选库环境变量接入 `runner/environment.py`。
+- 融合 MatMul 的 rocBLAS + HIP Bias/SiLU epilogue 两次十形状窗口均正确，几何平均约 `3.69x`，10/10 达标。SiLU 原生 HIP kernel 两次窗口约 `1.94–1.97x`，10/10 达标。Add+ReLU 与 SwiGLU 原生 HIP kernel 分别约 `2.42x` 与 `2.58x`，均 10/10 达标。
+- 普通 MatMul 加入小矩阵原生路径后，最新全量窗口 9/10 达标。M03 `256×512×256` 三次独立复测约 `1.43–1.46x`，仍未过门槛。ReduceSum 原生方案因长行舍入和性能失败全部不晋升。Softmax 原生候选只对部分大形状有效，默认源码不替换。
+- 使用全部当前维护源码和可选库的最新 100 形状窗口统计为 88/100 达标。任务计数为 AddReLU 10/10、SiLU 10/10、SwiGLU 10/10、ReduceSum 2/10、Softmax 7/10、RMSNorm 10/10、LayerNorm 10/10、Residual+RMSNorm 10/10、MatMul 9/10、融合 MatMul 10/10。该窗口仍为 `development_only`，不能申请正式 P7/P8 冻结。
+- 未达标形状集中在 ReduceSum 的 8 个形状、Softmax 的 S01/S02/M01 和 MatMul 的 M03。小形状 ReduceSum/Softmax 已显示接近或低于 PyTorch 参考的启动开销下限，不能通过改变容差或计时分母伪造达标。继续优化前应先做可达上限和协议审计，避免再次陷入局部线程调参。
