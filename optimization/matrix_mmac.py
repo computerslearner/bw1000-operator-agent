@@ -10,6 +10,12 @@ def tiles(m, n, k):
     # A single 64x64 output block with a short K lost to the generated path.
     if m * n <= 64 * 64 and k <= 64:
         return None
+    # Large square GEMMs were under-filled by the 64x64 route.  The wider
+    # output tile reduces the grid from 256 to 64 blocks for the registered
+    # 1024^3 workload while keeping the K tile unchanged for the tested
+    # accumulation contract.
+    if m >= 1024 and n >= 1024 and k >= 1024 and m % 128 == 0 and n % 128 == 0:
+        return 128, 128, 32
     if n >= 4*m and not n % 128:
         return 64, 128, 32
     if m >= 4*n and not m % 128:

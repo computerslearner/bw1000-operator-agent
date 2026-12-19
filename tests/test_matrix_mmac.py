@@ -32,6 +32,7 @@ class StaticTests(unittest.TestCase):
             self.assertEqual("Bias" in code, task == "matmul_bias_silu_v1")
             self.assertIn("return _scalar_parent", code)
         self.assertEqual(tiles(64,320,32), (64,64,32))
+        self.assertEqual(tiles(1024,1024,1024), (128,128,32))
 
     def test_exact_symbol_extent(self):
         table = (" [ 7] .text PROGBITS 001600 000002 000006 00 AX 0 0 256\n"

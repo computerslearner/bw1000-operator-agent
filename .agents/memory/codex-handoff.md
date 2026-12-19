@@ -6,6 +6,18 @@
 - 默认至少覆盖三个算子，每个算子至少包含一个小形状和一个中或大形状。形状必须记录任务来源、dtype、布局和测试用途。实卡测试前扫描八张卡并绑定同一物理 PCI，基线、候选和复测保持同卡。
 - 方案尚未修改算子内核时，优先做接口、预检、编译和已有正确源码回归。方案涉及性能路径时，增加同卡完整调用计时和独立确认。基础设施阻断、源码失败、数值失败和性能退化分别记录，不把未完成测试写成收益。
 
+## 2026-12-19 D08 大方阵 MMAC 路由优化
+
+- 在 `optimization/matrix_mmac.py` 中加入受控的大方阵路由。对 `M,N,K >= 1024` 且 `M,N` 为 128 倍数的 MatMul 使用 `128x128x32` MMAC tile，其他已验证路由保持不变，小形状仍回退 Scalar FMA。新增静态断言覆盖 `1024^3 -> (128,128,32)`。
+- 服务器重新扫描 8 张卡后，card4–card7 空闲，沿用 card5，runtime index 5，PCI `0000:b8:00.0`。基线、候选和独立复测均设置 `HIP_VISIBLE_DEVICES=5`、`HLK_DEVICE_INDEX=5`、`HLK_DEVICE_PCI=0000:b8:00.0`。
+- 新候选在独立目录 `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round2-d08/` 完成 MatMul 八形状编译和正确性验证。候选报告 `20261219_210420_520447_0b4c48`，状态 `provisional_pass`，八形状均通过。
+- MatMul 相对 PyTorch/reference 的 wall speedup 为 D01 1.491x、D02 1.528x、D03 1.453x、D04 1.451x、D05 1.140x、D06 1.028x、D07 1.253x、D08 1.248x，几何平均约 1.312x。D08 从上一版约 0.708x 提升到 1.248x。独立复测报告 `20261219_210515_351511_bcef60`，几何平均同为约 1.312x。
+- 同卡 Scalar FMA 基线报告 `20261219_210450_090507_af7673`。MMAC 相对 Scalar 的 wall 比值为 D04 3.194x、D05 2.091x、D06 1.917x、D08 6.010x，D01/D02/D07 约 1.00x，说明主要收益来自大形状算法路径而非计时噪声。
+- 复查生成 HIP 产物 `.../20261219_210420_520447_0b4c48/generated/kernel_1024_1024_1024.hip`，确认包含 `__builtin_hcu_mmac_f32_16x16x16_f16`，输出索引按 128 tile 展开。当前报告没有动态 occupancy、LDS 或寄存器字段，因此不把静态源码推断写成资源实测。
+- 按持续规则在同卡完成 ReduceSum 和 LayerNorm 全 8 形状回归。ReduceSum 报告 `20261219_210728_497884_faac37`，八形状正确，wall 几何平均约 0.931x，短形状仍退化。LayerNorm 报告 `20261219_210748_535041_cb98fc`，八形状正确，wall 几何平均约 2.452x，继续作为正对照。
+- Windows 本地 `tests.test_matrix_mmac` 仍受既有 `optimization.jobs` 的 Unix-only `fcntl` 导入阻断。直接路由断言和 `git diff --check` 已通过。服务器候选使用独立 runner 完成真实编译、正确性和计时，未修改正式服务器工作树。
+- 对 D08 进一步做同卡 BK 参数筛选，BK16 报告 `20261219_210957_057734_29cbdb`，BK64 报告 `20261219_211025_667018_64617c`，两者均正确。八形状 wall 几何平均分别约 1.307x 和 1.275x，D08 分别为 1.183x 和 1.051x，均低于 BK32 的约 1.312x 和 1.247x。BK32 因此保留，BK16/BK64 不晋升，停止继续扩大该局部搜索。
+
 ## 2026-12-19 双 G0 模型实测增量
 
 - 已连接 `dcu-hlk` 并重新扫描 8 张 HCU，选择 runtime index 7、PCI `0000:9e:00.0`。五次采样均满足 0% GPU busy 和约 63.97 GiB 空闲显存。设备选择记录在服务器 `/home/ubuntu/tmp/diverse-g0-v1-server-run-20261219-matmul/device-selection.json`。
