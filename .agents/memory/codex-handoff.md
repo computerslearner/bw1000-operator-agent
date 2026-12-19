@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 持续执行规则
+
+- 每次优化方案或控制器增量搭建完成后，自动选择若干具有代表性的算子和多个形状进行验证，再向用户反馈实测结果、比较分母、正确性状态、性能稳定性、失败分类和下一步问题。
+- 默认至少覆盖三个算子，每个算子至少包含一个小形状和一个中或大形状。形状必须记录任务来源、dtype、布局和测试用途。实卡测试前扫描八张卡并绑定同一物理 PCI，基线、候选和复测保持同卡。
+- 方案尚未修改算子内核时，优先做接口、预检、编译和已有正确源码回归。方案涉及性能路径时，增加同卡完整调用计时和独立确认。基础设施阻断、源码失败、数值失败和性能退化分别记录，不把未完成测试写成收益。
+
 ## 2026-12-19 双 G0 模型实测增量
 
 - 已连接 `dcu-hlk` 并重新扫描 8 张 HCU，选择 runtime index 7、PCI `0000:9e:00.0`。五次采样均满足 0% GPU busy 和约 63.97 GiB 空闲显存。设备选择记录在服务器 `/home/ubuntu/tmp/diverse-g0-v1-server-run-20261219-matmul/device-selection.json`。
@@ -16,6 +22,13 @@
 - 聚焦测试 `tests/test_generation_kernel_strict.py`、`tests/test_generation_family_contract.py`、`tests/test_generation_failure.py`、`tests/test_diverse_generation.py` 共 15 项通过。Windows 本地运行全部 generation 测试仍被既有 `optimization.jobs` 对 Unix `fcntl` 的依赖阻断，未将该环境问题计为代码失败。尚未重新派发模型或覆盖正式服务器工作树。
 - 同一改动已复制到既有服务器临时 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/`，未写正式工作树。服务器 overlay 的新增测试 15 项、既有 `test_generation_flow.py` 9 项、`test_generation.py` 7 项、`test_generation_checked_repair.py` 11 项和 `test_generation_contract.py` 19 项均通过。仅做了 family prompt 离线构造检查，没有重新派发模型或运行 GPU 候选。
 - 使用服务器已保存的两个模型响应做离线回放，新严格预检准确重现了 scalar 分支的 `fragment_allocation_inside_parallel` 和 `tile_fill_inside_parallel`，以及 MMAC 分支的三个 `parallel_context_manager`。两个源码都满足各自算法家族标记，说明新门禁能区分“结构差异存在”和“TileLang 作用域非法”。
+
+## 2026-12-19 方案完成后的多算子回归
+
+- 按持续执行规则扫描并绑定 BW1000_H 的 PCI `0000:b8:00.0`，设备映射 runtime index 为 5。一次只设置 PCI 的运行被准入检查拒绝，记录为 `platform_error`，随后按 `HIP_VISIBLE_DEVICES=5`、`HLK_DEVICE_INDEX=5`、`HLK_DEVICE_PCI=0000:b8:00.0` 重跑，未计入算子失败。
+- MatMul、ReduceSum、LayerNorm 各自完整 8 形状正确性回归通过。报告分别为 `20261219_204712_244640_70ca0f`、`20261219_204738_633546_819535` 和 `20261219_204751_787665_ffbb51`。
+- 同卡完整调用计时也通过，当前默认实现相对参考的 wall 几何平均比分别为 MatMul `0.747x`、ReduceSum `0.948x`、LayerNorm `2.423x`。MatMul 最差 D08 为 `0.210x`，D04–D06 约 `0.46–0.55x`，显示大形状和尾部路径是首要问题。ReduceSum 只有 D04、D08 超过参考，最差 D07 为 `0.788x`。LayerNorm 八个形状均超过参考，最低 D01 为 `1.645x`。
+- 这些是当前默认实现的回归基线，不能归因于本次双 G0 控制器改造。下一轮优先用 MatMul 的 scalar/MMAC 双家族做真实结构候选，先解决 D04–D08 的正确性、尾部覆盖和 MMAC 设备图，再对 ReduceSum 检查分段归约和启动开销。LayerNorm 暂作正确性和性能正对照。
 
 ## 自适应多轮优化开发小试
 
