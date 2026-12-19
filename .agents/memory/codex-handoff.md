@@ -16,6 +16,7 @@
 - 本地 `optimization/matrix_mmac.py` 现在区分 `tiles()` 与 `fused_tiles()`，普通长 K 路由允许 `128×256`、`256×128`，融合保持 `128×128`。`tests/test_matrix_mmac.py` 增加两类路由断言。Windows 定向 unittest 仍受既有 Linux-only `fcntl` 导入阻断，直接路由断言、Python 语法检查和 `git diff --check` 已通过。
 - 最终普通 MatMul 生产策略候选报告 `20261219_224255_281315_e730ae`，正确性为 `provisional_pass`，十形状 timing 完成。当前仍是 `development_only`，未晋升 P7 冻结或正式默认发布。下一步应做 `runner.compare --experiment source-bundle` 的候选/父版配对确认，并在确认前保持融合与普通路由分离。
 - 按持续规则做跨算子健康检查。ReduceSum 十形状报告 `20261219_224922_512146_59631d` 和 LayerNorm 十形状报告 `20261219_224950_550170_3a7f5c` 均编译、正确性和 timing 通过，wall 几何平均分别约 `1.059x` 和 `3.328x`。它们未修改源码，只用于确认本轮矩阵路由改动没有造成旁路回归。
+- 尝试使用 `runner.compare --experiment source-bundle` 做普通 MatMul 候选/父版正式配对时，工具因直接 runner 报告缺少 `source_candidate_id` 和同一 prepared launcher binding 而拒绝。这是评测协议门禁，不是算子失败。当前保留两次同卡完整复测作为开发证据，正式配对仍待通过登记候选入口重跑。
 
 ## 2026-12-19 D08 大方阵 MMAC 路由优化
 
