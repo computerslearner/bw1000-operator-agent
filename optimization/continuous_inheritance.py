@@ -176,4 +176,3 @@ def handoff(state: Mapping[str, Any]) -> dict[str, Any]:
         "rounds": len(current["rounds"]),
         "stage_history": list(state.get("stage_history", [])),
     }
-
