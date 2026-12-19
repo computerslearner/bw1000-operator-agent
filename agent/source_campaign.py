@@ -860,9 +860,38 @@ def decision_schema(payload):
                 )
                 required.extend(("mechanism","route","shape_ids","hardware_evidence_ids","resource_prediction", "hardware_plan"))
             if payload.get("strategy_space"):
-                strategy_ids = [row["id"] for row in payload["strategy_space"]["strategies"]]
+                strategies = payload["strategy_space"]["strategies"]
+                strategy_ids = [row["id"] for row in strategies]
                 fields["strategy_id"] = {"enum": strategy_ids}
                 required.append("strategy_id")
+                # Bind strategy_id to its mechanism, route, shape set and
+                # parameter axes during guided decoding. Runtime validation
+                # remains authoritative, but invalid cross-field combinations
+                # should not consume a model turn first.
+                variants = []
+                for strategy in strategies:
+                    available = list(strategy.get("available_shape_ids", ()))
+                    variant = {
+                        "type": "object",
+                        "properties": {
+                            "strategy_id": {"const": strategy["id"]},
+                            "mechanism": {"const": strategy["mechanism"]},
+                            "route": {"const": strategy["mechanism"]},
+                            "shape_ids": {"type": "array", "items": {"enum": available}, "minItems": 1},
+                            "hardware_plan": {
+                                "type": "object",
+                                "properties": {
+                                    "single_change": {
+                                        "type": "object",
+                                        "properties": {"axis": {"enum": strategy.get("allowed_axes", ())}},
+                                    }
+                                }
+                            },
+                        },
+                        "required": ["strategy_id", "mechanism", "route", "shape_ids", "hardware_plan"],
+                    }
+                    variants.append(variant)
+                branch_one_of = variants
             if payload.get("repair_feedback", {}).get("version") != 2:
                 fields["comparison_evidence_ids"] = {"type":"array","items":citations["items"]}
                 if payload.get("repair_feedback"):
@@ -870,7 +899,10 @@ def decision_schema(payload):
         if kind in ("profile","remeasure"):
             fields["shape_id"] = {"enum":payload["shape_ids"]}
             required.append("shape_id")
-        branches.append({"type":"object","properties":fields,"required":required,"additionalProperties":False})
+        branch = {"type":"object","properties":fields,"required":required,"additionalProperties":False}
+        if kind in ("patch", "repair") and payload.get("strategy_space"):
+            branch["oneOf"] = branch_one_of
+        branches.append(branch)
     return {"anyOf":branches}
 
 

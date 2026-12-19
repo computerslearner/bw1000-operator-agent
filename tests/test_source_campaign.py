@@ -32,6 +32,8 @@ class CampaignTests(unittest.TestCase):
         }
         branch = campaign.decision_schema(payload)["anyOf"][0]
         self.assertEqual(branch["properties"]["strategy_id"]["enum"], ["ln.cache_reuse"])
+        self.assertEqual(branch["oneOf"][0]["properties"]["mechanism"]["const"], "memory_supply")
+        self.assertEqual(branch["oneOf"][0]["properties"]["route"]["const"], "memory_supply")
         decision = {
             "action": "patch", "parent_id": "parent", "reason": "reuse one row load",
             "evidence_ids": ["parent-evidence"], "comparison_evidence_ids": [],
