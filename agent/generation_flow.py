@@ -52,7 +52,8 @@ def setup(folder,state):
     adapter=get_task_adapter(state["task"])
     config=read(bound_config(state))["model"]
     advisor=generation.generation_advisor(config)
-    prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
+    prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"),
+                              feedback=config.get("generation_feedback"), algorithm_family=config.get("algorithm_family"))
     if config.get("generation_public_projection") is not None:
         from agent.generation_projection import context as projection_context
         prompt = projection_context(prompt, config["generation_public_projection"])
@@ -90,9 +91,9 @@ def allocate(folder,state,prompt,work,*,kind="source"):
     save(folder/"generation.json",state)
 
 
-def repair_bundle(state,response,work):
+def repair_bundle(state,response,work, *, algorithm_family=None):
     from agent import generation
-    candidate=generation.register(state["task"],response,work)
+    candidate=generation.register(state["task"],response,work,algorithm_family=algorithm_family)
     parent_id=state.get("parent_candidate")
     if parent_id is None:
         return candidate
@@ -216,11 +217,13 @@ def execute(folder,state,*,defer_device=False):
             save(path,state)
         if state["stage"]=="register":
             response=read(work/"normalized.json")
-            if config.get("generation_repair") in ("projection_checked_v3","projection_grouped_fragment_v1","projection_grouped_schema_v1","projection_adaptive_edits_v1"):
+            if (config.get("generation_policy") == "contract_source_v6"
+                    or config.get("generation_repair") in ("projection_checked_v3","projection_grouped_fragment_v1","projection_grouped_schema_v1","projection_adaptive_edits_v1")):
                 from agent.generation_kernel_checks import precheck
                 precheck(response, work, check_tile_fill=config.get("generation_repair") == "projection_adaptive_edits_v1",
-                         check_loop_bounds=config.get("generation_loop_bound_check",False))
-            candidate=repair_bundle(state,response,work)
+                         check_loop_bounds=config.get("generation_loop_bound_check",False),
+                         strict=config.get("generation_policy") == "contract_source_v6")
+            candidate=repair_bundle(state,response,work, algorithm_family=config.get("algorithm_family"))
             state.update(candidate=candidate.id,manifest_sha256=candidate.manifest_sha256,stage="evaluate")
             save(path,state)
         if state["stage"]=="evaluate":
@@ -247,13 +250,22 @@ def execute(folder,state,*,defer_device=False):
 
     except Exception as error:
         unknown=state["stage"]=="generate" and (work/"request.json").exists() and not (work/"response.json").exists()
-        failure_status="model_result_unknown" if unknown else "failed"
+        from agent.generation_failure import classify_failure
+        failure_class=classify_failure(error, stage=state["stage"], unknown_response=unknown)
+        # Keep the historical recoverable `failed` status for source/model
+        # errors.  The new failure_kind carries the finer taxonomy used by the
+        # diverse-family controller.  Infrastructure failures remain terminal
+        # and are intentionally visible as their own status.
+        failure_status = ("failed" if failure_class in {"candidate_invalid", "model_response_invalid", "pipeline_failed"}
+                          else failure_class)
         if isinstance(error, ReportPublicationError) and state["stage"]=="evaluate":
+            failure_class="infrastructure_blocked"
             failure_status="report_pending"
         if isinstance(error, generation.EvaluationBindingError) or (state.get('requires_direct_source') and state['stage']=='completed'):
+            failure_class="validation_unknown"
             failure_status="validation_unknown"
         state.update(status=failure_status,
-                     failure_kind="model_response" if state["stage"]=="generate" else state["stage"],
+                     failure_kind=failure_class,
                      error=type(error).__name__+": "+str(error)[:1800])
         if state["stage"]=="register" and not (work/"preflight.json").exists():
             save(work/"preflight.json",{"status":"failed","error":state["error"],"task_hash":adapter.contract_descriptor()["task_hash"]})

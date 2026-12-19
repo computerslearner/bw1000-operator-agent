@@ -1,0 +1,39 @@
+{
+  "schema_version": "matmul-generation-families-v1",
+  "task": "matmul_v1",
+  "selection": {
+    "mode": "two_family_structural_probe",
+    "shape_score": "stable_per_shape_then_geomean_then_worst_shape",
+    "require_all_shapes_correct": true,
+    "same_physical_pci": true,
+    "infrastructure_failures_consume_source_budget": false
+  },
+  "families": [
+    {
+      "family_id": "scalar_fma",
+      "algorithm": "explicit_fp32_fma",
+      "required_markers": ["T.serial", "T.Cast"],
+      "forbidden_markers": ["T.gemm", "gemm("],
+      "repair_budget": {"initial": 1, "compile_repairs": 2, "structural_probe": 1},
+      "scaffold_rules": [
+        "T.Parallel must be a for-loop with explicit targets",
+        "whole-tile allocation and fill must be outside the elementwise parallel body",
+        "tail loads use neutral padding and output stores use guards",
+        "FP16 input values are accumulated in FP32 according to the task contract"
+      ]
+    },
+    {
+      "family_id": "mmac_fragment",
+      "algorithm": "fragment_gemm",
+      "required_markers": ["T.gemm", "T.alloc_fragment"],
+      "forbidden_markers": [],
+      "repair_budget": {"initial": 1, "compile_repairs": 2, "structural_probe": 1},
+      "scaffold_rules": [
+        "T.Parallel must be a for-loop with explicit targets",
+        "fragment allocation and clear occur outside the elementwise parallel body",
+        "physical tiles are padded for tail shapes and stores are guarded",
+        "MMAC use is confirmed by compiled output or device package evidence"
+      ]
+    }
+  ]
+}

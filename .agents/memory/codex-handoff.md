@@ -1,5 +1,22 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 2026-12-19 双 G0 模型实测增量
+
+- 已连接 `dcu-hlk` 并重新扫描 8 张 HCU，选择 runtime index 7、PCI `0000:9e:00.0`。五次采样均满足 0% GPU busy 和约 63.97 GiB 空闲显存。设备选择记录在服务器 `/home/ubuntu/tmp/diverse-g0-v1-server-run-20261219-matmul/device-selection.json`。
+- 在独立 overlay 中派发两个模型请求。MatMul scalar FMA 候选为 `9fedb48db4827508ba51933f2f1a36c905242e58286dfa3943242d3bd78bc59a`，MMAC fragment 候选为 `7e938452162623906a6ab6d353637d9fef43ed1bcea77a7694fbbcb73e2abf27`。两份源码的算法族结构审计通过，源码哈希和指纹见服务器 `structural-audit.json`。
+- 两个候选的同卡直接 runner 编译均失败，未进入数值或计时。scalar FMA 报 TileLang 语义检查拒绝并行循环中的 `tl.tileop.fill`，报告为 `/srv/hlk/reports/evaluations/20261219_201405_554446_d5cd0b/report.json`。MMAC fragment 报 `NameError: name 'i' is not defined`，报告为 `/srv/hlk/reports/evaluations/20261219_201425_914084_796db0/report.json`。
+- 隔离 generation 流程另受冻结 Docker 镜像缺失影响，错误为 `No such image: sha256:1d458166e8ae521516dd9a025f100685cf5d2809eeb419539a11d8b66f340242`。group 已记录为 `evaluation_blocked`，没有选出胜者，也没有启动后续 optimization campaign。两个模型响应和失败日志保留在服务器 `/home/ubuntu/tmp/diverse-g0-v1-server-run-20261219-matmul/`。
+
+## 2026-12-19 双 G0 控制器搭建增量
+
+- 本地已把双 G0 改造落成可测试的最小协议。`agent/generation_kernel_checks.py` 增加严格模式，统一拒绝 `with T.Parallel(...)`、未绑定并行索引、并行体内 `T.alloc_fragment/T.alloc_shared` 以及 `T.clear/T.fill`。
+- `agent/generation_family_contract.py` 登记 `scalar_fma` 和 `mmac_fragment` 两个 MatMul 算法家族，并提供无执行的源码标记检查和稳定逐形状选择函数。`agent/diverse_generation.py` 保存双家族组状态、等预算候选、基础设施阻断和继承交接。
+- `agent/generation_failure.py` 把候选源码错误与基础设施阻断分开记录。`contract_source_v6` 生成流程现在会在 CandidateStore 登记前执行严格预检，配置可通过 `algorithm_family` 注入家族约束。
+- 新增配置 `configs/matmul_generation_families_v1.json`、`configs/source_generation_matmul_scalar_fma.json` 和 `configs/source_generation_matmul_mmac_fragment.json`。API 文档与诊断事实补充了 `T.Parallel` 绑定语法和 whole-tile 作用域规则。
+- 聚焦测试 `tests/test_generation_kernel_strict.py`、`tests/test_generation_family_contract.py`、`tests/test_generation_failure.py`、`tests/test_diverse_generation.py` 共 15 项通过。Windows 本地运行全部 generation 测试仍被既有 `optimization.jobs` 对 Unix `fcntl` 的依赖阻断，未将该环境问题计为代码失败。尚未重新派发模型或覆盖正式服务器工作树。
+- 同一改动已复制到既有服务器临时 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/`，未写正式工作树。服务器 overlay 的新增测试 15 项、既有 `test_generation_flow.py` 9 项、`test_generation.py` 7 项、`test_generation_checked_repair.py` 11 项和 `test_generation_contract.py` 19 项均通过。仅做了 family prompt 离线构造检查，没有重新派发模型或运行 GPU 候选。
+- 使用服务器已保存的两个模型响应做离线回放，新严格预检准确重现了 scalar 分支的 `fragment_allocation_inside_parallel` 和 `tile_fill_inside_parallel`，以及 MMAC 分支的三个 `parallel_context_manager`。两个源码都满足各自算法家族标记，说明新门禁能区分“结构差异存在”和“TileLang 作用域非法”。
+
 ## 自适应多轮优化开发小试
 
 [三点开发小试](../../tasks/plan.md#三点开发小试结论)已结束。项目进展2在独立分支 `codex/raw-g0-agent-study` 实施，服务器 `adaptive-01` 已用完 6 次请求，三题均保留初版。MatMul L01 的强版本采用空闲窗口补核。分块编辑修正仅离线回放，未测性能。本次结论未达到冻结申请条件。用户要求只做小试，冻结与完整实验须事先获得明确授权。

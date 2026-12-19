@@ -89,7 +89,7 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def context(adapter, *, include_contract=False, policy=None, feedback=None):
+def context(adapter, *, include_contract=False, policy=None, feedback=None, algorithm_family=None):
     generation_policy=policy
     _, policy = adapter.load_contract("all")
     contract = read(adapter.directory / "cases.json")
@@ -160,6 +160,17 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
         payload['platform_api']={'text':text,'sha256':sha256(text.encode()).hexdigest()}
         payload['output_protocol']='Entire reply must be a complete original Python module, stop + AST + unique build + interface + isolation/numerics/evaluation validation. End comment optional; no trimming, extraction, byte completion or library fallback.'
         payload['independent_generation']='No complete kernel examples, target implementations, source retrieval, or registered answers. Public API and mathematical reference only. Speed is not an acceptance gate.'
+        if algorithm_family is not None:
+            from agent.generation_family_contract import family_contract
+            family = family_contract(algorithm_family)
+            payload['algorithm_family'] = {
+                'family_id': algorithm_family,
+                'description': family['description'],
+                'required_markers': list(family['required_markers']),
+                'forbidden_markers': list(family['forbidden_markers']),
+                'scaffold_rules': list(family['scaffold']),
+                'instruction': 'Keep the algorithm family distinction while satisfying all API and numerical rules. Do not use the other family as a fallback.'
+            }
     if feedback is not None:
         if feedback not in ('targeted_v1','source_v2','ownership_v1','device_overload_v1'):raise ValueError('unknown generation feedback')
         hints=ROOT/'docs/hcu_generation_diagnostics.md'
@@ -175,7 +186,7 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
     return payload
 
 
-def register(task_key, response, directory):
+def register(task_key, response, directory, *, algorithm_family=None):
     if not isinstance(response, dict) or set(response) != set(SCHEMA["required"]):
         raise ValueError("incomplete generation response")
     for key in ("entry", "build_notes", "reason"):
@@ -198,6 +209,12 @@ def register(task_key, response, directory):
     validate_entry(entry, files)
     from agent.source_preflight import validate_sources
     adapter=get_task_adapter(task_key)
+    if algorithm_family is not None:
+        from agent.generation_family_contract import validate_family_source
+        family_rows = validate_family_source(files[entry], algorithm_family)
+        if family_rows:
+            first = family_rows[0]
+            raise ValueError(f"algorithm family {algorithm_family} {first['kind']}: {first['detail']}")
     result=validate_sources(files,entry,len(adapter.task.dimensions))
     save(Path(directory)/"preflight.json",{**result,"contract":adapter.contract_descriptor()})
     with TemporaryDirectory(dir=directory) as staging:
@@ -249,7 +266,8 @@ def prepare(task, *, run_id=None, config_path=None, replay=None):
     adapter = get_task_adapter(task)
     config_path = config_for(task,mode='replay' if replay is not None else 'model',config_path=config_path)
     config = read(config_path)["model"]
-    prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
+    prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"),
+                     feedback=config.get("generation_feedback"), algorithm_family=config.get("algorithm_family"))
     if config.get("generation_public_projection") is not None:
         from agent.generation_projection import context as projection_context
         prompt = projection_context(prompt, config["generation_public_projection"])
