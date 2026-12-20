@@ -76,6 +76,8 @@ def analyze_kernel_bottleneck(
     allreduce_count: int | None = None,
     mmac_call_count: int | None = None,
     isa_summary: Mapping[str, Any] | None = None,
+    pure_tilelang: bool = False,
+    elements_per_block: int | None = None,
 ) -> dict[str, Any]:
     """Classify primary & secondary bottlenecks and emit concrete engineering actions.
 
@@ -128,9 +130,31 @@ def analyze_kernel_bottleneck(
         })
         forbidden_actions.append("DO NOT add multi-stage split-K or extra kernel launches (2nd launch adds ~4-6 us floor).")
         forbidden_actions.append("DO NOT wrap single-kernel dispatch in extra Python callable/class layers (~1.5-2 us overhead).")
+        if pure_tilelang:
+            prescriptions.append(
+                "Keep single-kernel TileLang path (avoid 2-stage split); reduce per-block loop latency via branch-free T.copy vectorization or multi-row merge if grid >> 80."
+            )
+        else:
+            prescriptions.append(
+                "Use zero-wrapper C++/HIP binding (HIP-Direct backend) to minimize host dispatch overhead, "
+                "or benchmark on bandwidth-heavy shapes (wall >= 50 us) to isolate kernel-level gains."
+            )
+
+    # 2b. Excess tiny blocks on tall-narrow reductions (e.g. 8192x128 or 32768x256)
+    if (
+        operator_kind == "reduce_sum"
+        and grid_blocks is not None
+        and grid_blocks >= BW1000_CU_COUNT * 8
+        and elements_per_block is not None
+        and elements_per_block <= 512
+    ):
+        bottlenecks.append({
+            "code": "TINY_BLOCK_SCHEDULING_OVERHEAD",
+            "severity": "critical",
+            "evidence": f"grid_blocks={grid_blocks} ({grid_blocks / BW1000_CU_COUNT:.1f} blk/CU) with only {elements_per_block} elements/block",
+        })
         prescriptions.append(
-            "Use zero-wrapper C++/HIP binding (HIP-Direct backend) to minimize host dispatch overhead, "
-            "or benchmark on bandwidth-heavy shapes (wall >= 50 us) to isolate kernel-level gains."
+            "Merge multiple rows per block in TileLang (e.g. rows_per_block=4/8/16 with 2D T.Parallel and dim=1 T.reduce_sum) to cut block-launch & barrier overhead while keeping grid >= 80 CUs."
         )
 
     # 3. CU underfill check
@@ -154,10 +178,16 @@ def analyze_kernel_bottleneck(
             "evidence": f"VGPR={vgpr_count} caps theoretical residency to {vgpr_waves} waves/CU ({theo_max_blocks_per_cu} block/CU), ALU={alu_pct}%",
         })
         forbidden_actions.append("DO NOT widen output tile or increase num_stages while VGPR > 192 (will spill or stay at 1 block/CU).")
-        prescriptions.append(
-            "Reduce VGPR <= 128 (doubles residency from 4 -> 8 waves/CU) via WarpPolicy / smaller per-thread fragment / "
-            "more threads per block (e.g., 512 threads for 128x256), or use HIP-Direct explicit register-scheduled MMAC."
-        )
+        if pure_tilelang:
+            prescriptions.append(
+                "Reduce VGPR <= 128 in TileLang (doubles residency from 4 -> 8 waves/CU) via tile_m/tile_n/tile_k tuning, "
+                "threads=128/256, or policy=T.GemmWarpPolicy.Square/FullRow/FullCol."
+            )
+        else:
+            prescriptions.append(
+                "Reduce VGPR <= 128 (doubles residency from 4 -> 8 waves/CU) via WarpPolicy / smaller per-thread fragment / "
+                "more threads per block (e.g., 512 threads for 128x256), or use HIP-Direct explicit register-scheduled MMAC."
+            )
 
     # 5. LDS residency bound
     if lds_waves is not None and lds_waves <= 8 and occupancy_limiter in ("lds", "vgpr_and_lds_tied"):
@@ -185,10 +215,16 @@ def analyze_kernel_bottleneck(
             "evidence": f"L1_stall={l1_stall_pct:.2f}%, L2_hit={l2_hit_pct}%",
         })
         if operator_kind == "matmul":
-            prescriptions.append(
-                "Enable L2 CTA rasterization swizzle (`T.use_swizzle(panel_size=4/8/16)`) to boost L2 reuse across adjacent blocks, "
-                "and decouple memory latency with higher wave occupancy (VGPR <= 128) or HIP-Direct register prefetch."
-            )
+            if pure_tilelang:
+                prescriptions.append(
+                    "Enable L2 CTA rasterization swizzle (`T.use_swizzle(panel_size=4/8)`), LDS `make_swizzled_layout`, "
+                    "or adjust tile/threads to keep VGPR <= 128 and LDS <= 32 KiB."
+                )
+            else:
+                prescriptions.append(
+                    "Enable L2 CTA rasterization swizzle (`T.use_swizzle(panel_size=4/8/16)`) to boost L2 reuse across adjacent blocks, "
+                    "and decouple memory latency with higher wave occupancy (VGPR <= 128) or HIP-Direct register prefetch."
+                )
 
     # 7b. SGPR pressure, L2 read amplification, and ISA instruction-width checks
     if sgpr_count is not None and sgpr_count > 80:
@@ -237,7 +273,12 @@ def analyze_kernel_bottleneck(
             "severity": "high",
             "evidence": "compiled_hip_audit reports global_vec_loads=0 (TileLang emitted scalar float loads)",
         })
-        prescriptions.append("Switch to HIP-Direct backend with explicit float4 (128-bit) vectorized global loads and wave64 __shfl_xor reduction.")
+        if pure_tilelang:
+            prescriptions.append(
+                "Split column loop into a branch-free full-tile main loop using T.copy into shared/fragment (enabling wide vector loads) plus a scalar '< n' tail loop."
+            )
+        else:
+            prescriptions.append("Switch to HIP-Direct backend with explicit float4 (128-bit) vectorized global loads and wave64 __shfl_xor reduction.")
 
     if operator_kind == "reduce_sum" and allreduce_count is not None and allreduce_count > 1:
         bottlenecks.append({
@@ -297,6 +338,7 @@ def diff_parent_vs_candidate(
     cand_metrics: Mapping[str, Any],
     parent_isa: Mapping[str, Any] | None = None,
     cand_isa: Mapping[str, Any] | None = None,
+    pure_tilelang: bool = False,
 ) -> dict[str, Any]:
     """Produce a compact (<1 KB), high-signal parent-vs-candidate hardware diff card.
 
@@ -370,6 +412,7 @@ def diff_parent_vs_candidate(
         l2_hit_pct=cand_metrics.get("l2_hit_pct"),
         l2_read_amplification=cand_metrics.get("l2_read_amplification"),
         isa_summary=cand_isa,
+        pure_tilelang=pure_tilelang,
     )
 
     return {

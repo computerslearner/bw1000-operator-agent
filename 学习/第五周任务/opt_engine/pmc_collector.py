@@ -145,7 +145,9 @@ def collect_triple_pmc(
     """Run --pmc, --pmc-read, and --pmc-write on `worker_cmd` and return compact view."""
     out_dir.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
-    env.setdefault("TMPDIR", str(out_dir))
+    env["TMPDIR"] = str(out_dir)
+    env["TMP"] = str(out_dir)
+    env["TEMP"] = str(out_dir)
 
     texts: dict[str, str] = {}
     for flag, sub in (("--pmc", "pmc"), ("--pmc-read", "pmc_read"), ("--pmc-write", "pmc_write")):

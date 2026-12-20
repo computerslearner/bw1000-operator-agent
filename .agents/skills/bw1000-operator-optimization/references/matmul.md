@@ -1,24 +1,24 @@
 # MatMul
 
-## BW1000 MMAC 硬件驱动优化规则（第五周更新）
+## BW1000 纯 TileLang MMAC 硬件驱动优化手册
 
-在 BW1000（`gfx936`、80 CU、wave64、64 KiB LDS/块、FP16 输入 / FP32 累加 / FP16 输出，必须含 `_GFX936_FP16_MMAC` 兼容宏）上，周一 HCU4（`0000:86:00.0`）实测基线显示：
-- **`1024³` 分块反转**：`MMAC64`（`16×16=256` 块，每 CU 3.2 块）wall **`44.86 µs`** 快于 `MMAC128`（仅 `8×8=64` 块，填不满 80 CU）**`51.16 µs`**，同卡 `torch.mm` 为 `16.47 µs`；
-- **`2048³` 大方阵**：`MMAC128`（`16×16=256` 块填满 80 CU 且复用更高）wall **`183.82 µs`** 快于 `MMAC64` **`234.96 µs`**，同卡 `torch.mm` 为 `58.30 µs`；
-- **`MMAC128 2048³` PMC 病灶**：`VGPR=136`、`SGPR=32`、`LDS=16 KiB`、`scratch=0`，但 **`L1 stall = 14.52%`**、**`LDS bank conflict = 8.57%`**（`L2 命中率 = 90.74%`），且核时间占总耗时 98% 以上。
+在 BW1000（`gfx936`：80 CU、Wave64、64 KiB LDS/块、**无独立 AGPR**、`v_mmac_f32_16x16x16_f16` 累加占用 VGPR，**128 VGPR 为驻留悬崖**：`<=128` 时 8 waves/CU，`>128` 跌至 4 waves/CU）上，FP16 输入 / FP32 累加 / FP16 输出的 TileLang GEMM 必须包含 `_GFX936_FP16_MMAC` 兼容宏。周一实测参考：
+- **`1024³` 分块反转**：`MMAC64`（256 块，3.2 块/CU）wall **`44.86 µs`** 快于 `MMAC128`（仅 64 块，填不满 80 CU）**`51.16 µs`**，同卡 `torch.mm` 为 `16.47 µs`；
+- **`2048³` 大方阵**：`MMAC128`（256 块填满 80 CU 且数据复用高）wall **`183.82 µs`** 快于 `MMAC64` **`234.96 µs`**，同卡 `torch.mm` 为 `58.30 µs`；
+- **`MMAC128 2048³` PMC 病灶**：`VGPR=136`（刚好越过 128 红线仅 4w/CU）、`SGPR=32`、`LDS=16 KiB`、`scratch=0`，**`L1 stall = 14.52%`**、**`LDS bank conflict = 8.57%`**（`L2 命中 = 90.74%`）。
 
-| 结构方向 | 适用形状 | 触发硬件证据 | 建议源码改动（单因素优先） | 反例与风险 | 停止 / 回退条件 |
+| 优化方向（纯 TileLang） | 适用形状特征 | 触发硬件信号 | 纯 TileLang 实现思路（原则） | 预期指标变化与避坑 | 停止 / 回退条件 |
 |---|---|---|---|---|---|
-| 1. K 维软件流水 / 预取与双缓冲 | `1024³`、`2048³`（以 `2048³` 为主） | `L1 stall = 14.52%` 且 `L2 命中率 = 90.74%`，计算与 A/B 搬运串行等待 | 先将 `for bk in T.serial(...)` 改为 `for bk in T.Pipelined(..., num_stages=2)`（或按资源余量试 `num_stages=2` 双缓冲 + 调整 `tile_k=32/64`），同时监控 `LDS`（16→32 KiB）与 `VGPR`/`scratch` | `MMAC128` 已有 `136 VGPR`，过度流水或三级缓冲易引发寄存器溢出（`scratch > 0`）或活跃 wave 下降抵消收益（见下方 `depth06` 三级退化 `0.566×`） | 若出现 `scratch > 0` 或完整调用三窗未胜过对应形状较快父版，立即回退并换另一路线 |
-| 2. LDS 布局 / Padding / Swizzle 对照 | `1024³`、`2048³` | `MMAC128 2048³` 实测 `LDS bank conflict = 8.57%` | 固定计算 tile（如 `64×64×32` 或 `128×128×32`），单因素对比 `make_swizzled_layout`、显式 LDS padding 或 `T.copy` 向量宽度，核查 `bank conflict` 与完整调用 | 不可同时大改 tile、线程和布局导致无法归因 | `bank conflict` 未下降或完整调用持平/退化则回退 |
-| 3. 按 `grid / CU` 分派 + 非整除 `K` 尾块保护 | 全形状（含 `K % 32 != 0` 如 `256×270×256`、`1024×1040×1024`） | `1024³` 上 `MMAC128` 仅 64 块填不满 80 CU，而 `2048³` 上 256 块填满 | 按通用块数条件（如 `ceildiv(M,128)*ceildiv(N,128) >= 80` 选 `128×128`，否则选 `64×64`，严禁硬编码 `1024/2048`）分派；对 `K % tile_k != 0` 用 `T.ceildiv(k, tile_k)` + 越界补零/有界 `T.copy` 或合法尾块路径 | 忽略 `K` 尾块补零会直接导致数值错误；必须核查编译产物仍含 `v_mmac` 指令（防静默退回标量） | 任一形状（含 `K` 非 32 整除）误差超 `atol=rtol=5e-3` 或 `compiled_hip_audit` 报告 `mmac_call_count == 0` 立即拦截 |
+| **1. 算法更换：纯 TileLang 2-Stage Split-K** | 严重欠填充的窄/小输出深 K 矩阵：`ceildiv(M,64)*ceildiv(N,64) < 40` 且 `K >= 512`（如 `S2_narrow 64×1024×512` 仅 8 块占 10% CU） | `grid_blocks << 80 CU`（缩小 Tile 仍填不满 80 CU），且 `K` 维循环迭代深 | 写两个纯 TileLang `@T.prim_func`：① `gemm_splitk` 使用 3D 网格 `(ceildiv(n,BN), ceildiv(m,BM), split_k)`，每段沿 `K` 切块用 `T.gemm` 做 FP32 累加，把局部和写入 FP32 临时张量 `partial[sk, gm, gn]`；② `reduce_splitk` 沿 `split_k` 归约后转 FP16 写回 `C[m, n]`。选 `split_k` 使总块数落在 `80–240` 之间且每段 `k_chunk >= 4 * tile_k` | 总块数从个位数拉满至 >= 80 CU，显著压低欠填充耗时；**务必用 FP32 存局部和**保证精度与抵消正确性，避免跨 CU 原子/内存一致性坑 | 若 `K` 太短或 `split_k` 过大导致 Stage 2 写读与二次发射反噬完整调用，调小 `split_k` 或回退单核 |
+| **2. 输出 Tile / `tile_k` / `threads` 与 `WarpPolicy` 匹配** | 轻度欠填充、尾波空转（wave quantization）或 VGPR 卡在 `>128` 悬崖（如 `1024³`、`M2_wide`、`M3_tall`、`L1_sq`、`L2_wide`） | ① `grid < 80` 或 `grid` 略超 80 倍数形成尾波空转；<br>② `VGPR > 128` 导致 `max_blocks_per_cu == 1` | 按 `(M, N)` 比例选用匹配 Tile（`64×64`、`64×128`、`128×64`、`128×128`），搭配 `tile_k=16/32`、`threads=128/256` 及 `policy=T.GemmWarpPolicy.Square/FullRow/FullCol`：目标是**填满 80 CU、降低尾波浪费、同时尽量将 `VGPR` 压回 `<= 128`（双倍驻留至 8 waves/CU）** | 宽投影（如 `128×3584×18944`）上 `64×128×16` + `128T` 可将 VGPR 压至 ~62–116 并显著提速；非对称长宽矩阵用对应非对称 Tile 提高 L2 复用 | 若扩大 Tile 致 `VGPR > 192` / `scratch > 0` 或缩小 Tile 致算术强度暴跌，立即回退 |
+| **3. L2 CTA 光栅重排（`T.use_swizzle`）+ LDS Swizzle 消冲突** | 大中矩阵：`LDS_bank_conflict_pct >= 5%`、`L1_stall >= 10%` 或 `L2_read_amplification` 偏高（如 `1024³`、`2048³`、`L4_large_rect`） | `LDS BC >= 5%`、`L1_stall >= 10%` 或 `L2_read_amp` 偏高 | ① 在 `with T.Kernel(...)` 内加 `T.use_swizzle(panel_size=4)` 或 `panel_size=8`（参考 Triton/TileLang 官方 grouped ordering），按面板重排 Block 发射顺序提升 A/B 的 L2 命中与复用；<br>② 对 `left`/`right` 共享内存显式 `T.annotate_layout({left: tilelang.layout.make_swizzled_layout(left), right: tilelang.layout.make_swizzled_layout(right)})` 消除 32-bank LDS 冲突 | `LDS_bank_conflict_pct` 明显下降、`L2_hit_pct` 上升、`L2_read_amp` 下降；单因素修改便于验证真实因果 | 若 `bank conflict` 未降或 `panel_size` 过大引发负效应，调整 `panel_size`（4/8/16）或回退 |
+| **4. 谨慎软件流水（`T.Pipelined`）与 Shared Epilogue 向量写回** | 仅当 `LDS * 2 <= 32 KiB` 且 `VGPR` 有充足余量时，或 ISA 显示 C 写回全为 16-bit 标量存储时 | `L1_stall` 高且当前 LDS <= 16 KiB、VGPR <= 96；或 `global_store` 宽指令占比 = `0%` | ① **仅在资源充裕的 Tile（如 `64×64×16`、`64×128×16`）尝试 `for bk in T.Pipelined(k_tiles, num_stages=2):`**；<br>② 尝试通过 `C_shared = T.alloc_shared((tile_m, tile_n), "float16")` 先 `T.copy(acc, C_shared)` 再 `T.copy(C_shared, C[...])` 合并写回带宽（核查总 LDS 不超过驻留门槛） | 掩盖访存延迟或提升写回指令宽度；每次必须核对 `VGPR`、`LDS`、`scratch` 与 `compiled_hip_audit` | **双缓冲硬反例**：在 `128×128×32` 上开 `num_stages=2` 会使 LDS `16→32 KiB` 驻留减半，实测 `2048³` 退化至 **`0.569×`**；`num_stages=3` 极易触发 `scratch > 0`。一旦溢出或退化立刻回退 |
+| **5. 非整除 `K` 快主循环 + 单尾块保护** | `K % tile_k != 0` 的形状（如 `M4_oddK 512×1040×512`、`K270/K530/K1040`） | 父版 `gemm_tail` 把全部 `K` 迭代都放入带 `T.if_then_else` 的逐元素标量拷贝，导致耗时暴涨 | 当 `M % tile_m == 0` 且 `N % tile_n == 0` 但 `K % tile_k != 0` 时，将 `K` 拆分为**前 `k // tile_k` 轮走无分支快路径 `T.copy` + `T.gemm`**，仅最后 1 块 `rem_k` 用带 `gk < k` 补零保护的尾块循环完成累加 | 主循环恢复宽加载与 Swizzle，奇 `K` 形状大幅提速，同时全量通过 `K=270/530/1040` 精度门禁 | 若遗漏最后 1 个尾块补零导致数值超 `atol=rtol=5e-3`，或 `v_mmac` 计数归零，立即修复 |
 
-### 第五周实测反证、原生 HIP 突破与自主 Split-K 规则
-
-1. **双缓冲 LDS 驻留反证（必读）**：在 `128×128×32` 上直接开 `T.Pipelined(num_stages=2)` 会把单块 LDS 从 `16 KiB` 翻倍至 `32 KiB`，每 CU 最大驻留块数从 `4` 砍半为 `2`，实测 `2048³` 退化至 **`0.569×`**（`325.10 µs vs 185.15 µs`）；在原生 HIP 上 `BK=16` 双缓冲同样退化至 `153 µs`，盲目加 `__launch_bounds__` 会触发寄存器溢出。**正确替代方案**：采用**不翻倍 LDS 的单缓冲 + 寄存器级预取（`REG_PF`）**，在超宽流式 `L2_wide (128×3584×18944)` 实测提速 **`+16%`（`182.9 → 155.7 µs`）**且 `scratch = 0`。
-2. **原生 HIP 零冲突布局与 128-bit 写回（实测 10/10 加速）**：`gfx936` 无独立 AGPR，须严控 `VGPR <= 128`（8 waves/CU）。在 `128×256×32` 上采用 `A_lds` 零读冲突步长（`BK/4 + 1 = 9`，单项再提 `+10.2%`）+ XOR-swizzled `B_lds` + `union` 复用 128-bit `uint4 C_epi`，可将 `2048³` 的 `VGPR 136→124`、`L1 stall 14.52%→0.34%`、`L2 读放大 1.392×→1.000×`，完整调用 **`190.85 → 133.38 µs`（`1.43×` / `128.8 TF`）**，`L4_large_rect` 达 **`148.2 TF`**（反超 `torch.mm` **`1.686×`**）。
-3. **窄矩阵欠填充的 2-Kernel Split-K 铁律（AMD `vL1D` 非一致性）**：当输出网格远小于 80 CU 且 `K >= 512`（如 `64×1024×512` 仅 8 块），调 tile 无法填满 CU，必须沿 `K` 维并行。**注意 AMD `gfx936` 上 `__threadfence()` 不跨 CU 失效 `vL1D`**（且 DTK 25.04 无 `__ldcg()`，标量 `__shfl_xor` 不支持向量重载），第 1 代应先用确定性 **2-Kernel Split-K**（核边界自动刷 `vL1D`）；Agent 自主生成的 `BM=64, BN=32, BK=32, SPLIT_K=8`（128 块）实测将 `S2_narrow` 从 `30.96 → 13.42 µs`（**`2.26–2.31×`**，比 TileLang `C2` 快 `2.03×`）。
-4. **单模板覆盖陷阱与按稳定分界分派**：`128×64×32` 在 `1024³` 胜出 `1.062×`，但强套 `2048³` 会退化至 `0.537×`；固定 tile 消冲突并验证形状分界稳定后，再按纯硬件网格规则做混合分派（大 2D 密集 → `128×256×32`，大 1D 超宽 → `128×128×32 REG_PF`，小/中/奇 K → `64×64` swizzled + 快尾块）。
+**TileLang-Hygon 0.1.12 实证反例与编写红线**：
+1. **双缓冲 LDS 驻留反证（必读）**：在 `128×128×32` 上直接开 `T.Pipelined(num_stages=2)` 会把单块 LDS 从 `16 KiB` 翻倍至 `32 KiB`，每 CU 最大驻留块数从 `4` 砍半为 `2`，实测 `2048³` 退化至 **`0.569×`**（`325.10 µs vs 185.15 µs`）；`num_stages=3` 在 `64×128×16` 上也退化至 `0.566×`。开流水线前务必先用资源估算器核算 `LDS × num_stages` 与 `VGPR` 驻留台阶！
+2. **必须保留 `v_mmac`**：每份候选都必须在 `with T.Kernel(...)` 内 `T.import_source(_GFX936_FP16_MMAC)` 并核查 `compiled_hip_audit` 中 `mmac_call_count > 0`，防止 TileLang 静默退回标量 FMA。
+3. **单形状分界稳定原则**：`128×64×32` 等非对称分块在 `1024³` 可胜出，但直接套到 `2048³` 会退化至 `0.537×`；针对当前目标形状做单因素深度优化时，只关注当前形状的硬件病灶，但仍须通过全部通用边界（含 `K % 32 != 0` 与生命周期）正确性检查，严禁硬编码测试维度常数或调用 `torch.mm` / 内联 C++ 内核。
 
 ---
 

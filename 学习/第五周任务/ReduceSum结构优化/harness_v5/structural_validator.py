@@ -10,6 +10,7 @@ from typing import Any, Mapping
 
 VALID_MECHANISM_FAMILIES = {
     "multi_block_split",
+    "multi_row_block",
     "register_wave_shuffle",
     "vectorized_load_aligned",
     "hybrid_structural",
@@ -17,9 +18,12 @@ VALID_MECHANISM_FAMILIES = {
     "mmac_lds_layout",
     "mmac_shape_dispatch",
     "mmac_k_tail",
+    "mmac_split_k",
+    "mmac_tile_and_warp",
 }
 
-TEST_SHAPE_CONSTANTS = {33, 64, 128, 256, 1003, 1024, 4097, 16384}
+TEST_SHAPE_CONSTANTS = {33, 64, 128, 256, 1003, 1024, 2048, 4097, 16384, 16387, 270, 530, 1040}
+ODD_TEST_SHAPE_CONSTANTS = {33, 1003, 4097, 16387, 270, 530, 1040}
 
 DISALLOWED_TORCH_ATTRS = {
     "sum", "nansum", "mean", "std", "var", "amax", "amin", "max", "min",
@@ -94,7 +98,8 @@ def _check_ast_safety(tree: ast.AST, *, require_tail_guard: bool = True) -> list
                         if isinstance(op, ast.Constant) and isinstance(op.value, int) and not isinstance(op.value, bool)
                     }
                     hit_names = names & shape_params
-                    hit_consts = consts & TEST_SHAPE_CONSTANTS
+                    is_eq = any(isinstance(op, (ast.Eq, ast.NotEq)) for op in sub.ops)
+                    hit_consts = (consts & TEST_SHAPE_CONSTANTS) if is_eq else (consts & ODD_TEST_SHAPE_CONSTANTS)
                     if hit_names and hit_consts:
                         errors.append(
                             f"shape_hardcoding at line {sub.lineno}: branching on {sorted(hit_names)} against test constant {sorted(hit_consts)}"
@@ -223,6 +228,8 @@ def validate_week5_proposal(
     candidate_source: str,
     proposal: Mapping[str, Any],
     registered_evidence_ids: set[str],
+    *,
+    pure_tilelang: bool = False,
 ) -> tuple[bool, list[str], dict[str, Any]]:
     errors: list[str] = []
     if not isinstance(proposal, Mapping):
@@ -266,6 +273,9 @@ def validate_week5_proposal(
         )
 
     errors.extend(_check_ast_safety(cand_tree))
+    if pure_tilelang:
+        from opt_engine.pure_source_helpers import check_pure_tilelang_boundary
+        errors.extend(check_pure_tilelang_boundary(candidate_source))
 
     info = {
         "structural_change_detected": structural_change,

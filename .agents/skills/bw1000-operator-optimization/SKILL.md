@@ -7,23 +7,24 @@ description: 为 BW1000 上已有正确源码选择算子优化方向。覆盖�
 
 按任务选取下表的一份指引。先读父源码和当前反馈级别允许看到的证据，核对有效 plan 与实际启动。每轮说明哪个开销可能随形状放大、打算改变哪段源码、什么现象会推翻假设。指引提供公共先验；具体测量需要引用当前候选的证据 ID。沿用当前运行的任务契约、完整调用和配对确认协议。
 
-## 四层硬件诊断顺序（提案前必查）
+## 四层硬件诊断顺序（纯 TileLang 提案前必查）
 
-每次提出候选前，按以下四层依次核对本卡实测硬件快照（80 CU、wave64、64 KiB LDS/块、1024 线程/块）与父版证据，并明确引用对应 `evidence_id`：
+每次提出纯 TileLang 源码改动前，先阅读当前目标形状的硬件体检卡（BW1000 `gfx936`：80 CU、Wave64、64 KiB LDS/块、1024 线程/块、**无独立 AGPR**、VGPR 驻留阶梯 `<=64 / <=128 / <=256`）与父版实测证据，按以下四层逐项定位瓶颈并显式引用 `evidence_id`：
 
-| 诊断层级 | 必调工具 / 证据来源 | 核心判断依据 | 越过/停止条件 |
+| 诊断层级 | 核心硬件指标（当前卡 + 当前形状） | 异常信号 → 首选纯 TileLang 优化方向 | 停止 / 避坑条件 |
 |---|---|---|---|
-| 1. 调用开销 | 正常完整调用 wall（含正常输出分配）+ 独立 `hipprof` 核时间 | 若核时间远小于完整调用（如 ReduceSum 核 `4.7–5.7 µs` vs wall `9.2–9.4 µs`），小改动或引入二次发射/临时分配极易被启动与分配底噪抵消 | 若预期核内节省小于新增发射/分配代价，禁止盲目拆分，保留单核路径 |
-| 2. 并行度 | 父版 `grid / block` + 设备 `compute_units (80)` / `wavefront_size (64)` | 计算总块数与每 CU 分配块数（如 `R07` 仅 4 块/80 CU 占 5%；`MMAC128 1024³` 仅 64 块填不满 80 CU） | 已填满 CU 时不盲目缩小 tile；总块数严重不足时优先考虑并行映射或形状分派 |
-| 3. 访存与同步 | 三联 `hipprof`（`--pmc` + `--pmc-read` + `--pmc-write`，重点看 `l2_read_amplification`、L1 stall、L2 命中、LDS bank conflict）+ 真实 ISA 宽指令比 | 查清是否受长行串行访存、频繁 LDS 读写/块同步、16-bit 窄读窄写或 LDS bank conflict 限制；区分有效带宽与未校准的真实 DRAM 流量 | `measured_dram_bytes` 缺失时标 `unknown`，禁止把有效带宽写成真实显存带宽 |
-| 4. 计算与资源 | `hipprof --pmc` / 真实 `gfx936` ISA（VGPR、SGPR、**无独立 AGPR**、LDS、`scratch/spill`、`v_mmac`） | `gfx936` 无独立 AGPR（`v_mmac` 累加占用 VGPR，超 128 VGPR 驻留降至 4w/CU）；检查 `scratch > 0` 或 LDS 翻倍是否挤压驻留块数 | 静态 VGPR 不能直接推导实际占用率；若双缓冲/强锁并发引发溢出或完整调用退化立即回退；若 `gap_to_library >= 1.5×` 且网格欠填充，跳出参数微调转向算法级源码重写（如 Split-K） |
+| **1. 启动底噪与网格粒度** | `wall_us` vs `kernel_us`、`launch_count`、`grid / 80 CU`、`blocks_per_cu`、`work_per_block` | ① `grid < 80` 且 `kernel_us >= 20 µs` → 缩小输出 Tile 或算法更换为 **2-Stage Split-K / 拆行**；<br>② `grid >> 80` 且每块工作极小（如高窄归约 `N <= 512`）→ **每块多行合并（Multi-Row per Block）**；<br>③ `kernel_us << wall_us`（如 `< 10 µs`）→ 保持单核，禁止拆双核 | 若预期核内节省小于二次发射与临时缓冲代价，严禁盲目拆两阶段 |
+| **2. 访存效率与缓存复用** | `L1_stall_pct`、`L2_hit_pct`、`L2_read_amplification`、`L2_write_amplification`、ISA 宽访存占比（`dwordx2/x4`）、`eff_bw` | ① 归约逐元素分支读致 `global_vec_loads == 0` → **主段无分支 `T.copy` 向量化 + 奇尾标量保护** / 寄存器多路展开；<br>② 矩阵乘 `L2_read_amp` 高或 `L1_stall > 10%` → **`T.use_swizzle(panel_size=4/8)`**（L2 CTA 光栅重排）或调大复用 Tile；<br>③ 奇 `K` 全循环带分支 → **快主循环 `T.copy` + 末尾单尾块保护** | `measured_dram_bytes` 缺失时标 `unknown`，禁止把有效带宽当真实显存带宽；严禁在奇数行距强行忽略对齐与 `< n` 保护 |
+| **3. 同步与片上共享内存** | `LDS_bank_conflict_pct`、`LDS_bytes`、`AllReduce` / `s_barrier` 次数、`wave_shfl` 计数 | ① `LDS_bank_conflict_pct >= 5%` → **`T.annotate_layout({buf: tilelang.layout.make_swizzled_layout(buf)})`**；<br>② 归约多次 `AllReduce` 或不必要跨 Wave 同步 → **寄存器先合并再单次 `T.reduce_sum`**，或单 Wave64 内用 `T.warp_reduce_sum` | 改布局时固定计算 Tile 便于归因；禁止多 lane 写同一槽或漏屏障 |
+| **4. 算力、寄存器与流水线** | `VGPR`、`SGPR`、`scratch_bytes`、`max_blocks_per_cu`、`v_mmac` 计数、`alu_pct` | ① `scratch > 0` → 立即降 Tile、`tile_k`、流水级数或切换重读/分段归约；<br>② `VGPR > 128` 卡死在 `4 waves/CU`（1 块/CU）→ 调整 `tile_m/tile_n/tile_k`、`threads` 或 `policy=T.GemmWarpPolicy.*` 压回 `<= 128 VGPR`；<br>③ LDS 与 VGPR 均有余量且 `L1_stall` 高 → 试 `T.Pipelined(..., num_stages=2)` | 静态 VGPR 不能直接推导动态占用率；双缓冲导致 LDS 翻倍挤压驻留或 `scratch > 0` 立即回退；绝不允许静默丢失 `v_mmac` |
 
-**通用反例与门禁**：
+**纯 TileLang 通用红线与实证反例**：
+- **纯源码边界**：所有改动必须在 TileLang Python DSL（`@T.prim_func`、`T.Kernel`、`T.copy`、`T.Parallel`、`T.gemm`、`T.reduce_sum`、`T.Pipelined`、`T.use_swizzle`、`T.annotate_layout`）内完成；严禁调用 `torch.sum`/`torch.mm` 回退、严禁内联 `load_inline`/自定义 `__global__` C++ 内核、严禁硬编码测试形状常数（如 `if n == 16384:`）。
 - **单改线程数/列块不构成结构优化**（第四周 ReduceSum `1024 列/1024 线程` 与 `64 线程` 完整调用均持平；Softmax `512` 线程在大形状退化至 `0.255×`）。
-- **分块越大不代表越快**（MMAC `1024³` 上 `MMAC64` `44.86 µs` 快于 `MMAC128` `51.16 µs`，到 `2048³` 才反转）。
-- **核时间下降不等于完整调用获益**（R08 核时间降 `12.5%` 但完整调用持平），最终取舍一律以同卡 A/A + 三独立进程完整调用配对（含正常输出分配）为准。
-- **严禁纸面劝退**：历史负结果只作为“实测监控风险项”；只要有效候选预算尚未用完且尚未晋升，禁止仅凭纸面估算提前放弃，必须切换另一条未实测的结构路线验证后再裁决。
-- **TileLang-Hygon 编写与审计红线**：禁写 `from __future__ import annotations`；`T.Parallel` 内所有写入下标必须包含全部并行循环变量；多累加器先在线程内合并成单个 1D 片段再做 **1 次** `T.reduce_sum`（避免多做 `AllReduce`）；每次编译后核对 `compiled_hip_audit`（真实全局向量加载 / `AllReduce` 次数 / `v_mmac` 计数）。
+- **分块越大不代表越快**（MMAC `1024³` 上 `MMAC64` `44.86 µs` 快于 `MMAC128` `51.16 µs`，到 `2048³` 才反转；`128×128×32` 盲开 `num_stages=2` 使 LDS 从 `16→32 KiB` 驻留砍半，实测退化至 `0.569×`）。
+- **核时间下降不等于完整调用获益**（R08 核时间降 `12.5%` 但完整调用持平；R07 拆 16 块核时间降 `43%` 但二次发射与临时缓冲使完整调用退化至 `0.52–0.58×`），一律以**同卡 A/A + 三独立进程完整调用配对**（含正常输出分配）为准。
+- **TileLang-Hygon 0.1.12 编写与审计红线**：禁写 `from __future__ import annotations`；`T.Parallel` 内所有写入下标必须包含全部并行循环变量；多累加器先在线程内合并成单个 1D/按行片段再做 **1 次** `T.reduce_sum`；MMAC 必须保留 `_GFX936_FP16_MMAC` 兼容宏并核对 `compiled_hip_audit`（真实向量加载 / `AllReduce` 次数 / `v_mmac` 计数）。
+- **严禁纸面劝退**：历史负结果只作风险监测项；在正式候选预算用完前，应根据上一轮的 **Profile Diff 卡**切换另一条有硬件依据的纯 TileLang 路线验证后再裁决。
 
 | 任务 | 可供检验的方向 |
 |---|---|

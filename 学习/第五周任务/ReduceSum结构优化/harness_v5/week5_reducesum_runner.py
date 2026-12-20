@@ -38,6 +38,13 @@ from opt_engine.gfx936_microarch import get_compact_microarch_card
 from opt_engine.hip_direct_backend import compose_hip_reduce_module_source
 from opt_engine.isa_analyzer import compile_and_analyze_hip_isa
 from opt_engine.pmc_collector import collect_triple_pmc
+from opt_engine.pure_source_helpers import (
+    apply_source_patches,
+    build_per_shape_health_card,
+    diagnose_tensor_mismatch,
+    extract_tilelang_hip_source,
+    validate_pure_source_causal_chain,
+)
 
 TILELANG_HYGON_CHEATSHEET = """TileLang-Hygon (0.1.12 / gfx936) Verified Syntax Quick-Card:
 1. NEVER write `from __future__ import annotations` (breaks eager T.Tensor annotations).
@@ -89,10 +96,20 @@ GATE_SHAPES = [
 ]
 
 
-def _get_target_shapes(suite: str) -> list[tuple[str, int, int]]:
+def _get_target_shapes(suite: str, target_shape: str | None = None) -> list[tuple[str, int, int]]:
     if suite not in SHAPE_SUITES:
         raise ValueError(f"Unknown shape_suite {suite!r}; expected one of {sorted(SHAPE_SUITES)}")
-    return list(SHAPE_SUITES[suite])
+    shapes = list(SHAPE_SUITES[suite])
+    if target_shape:
+        for sid, m, n in shapes:
+            if sid == target_shape:
+                return [(sid, m, n)]
+        for s_list in SHAPE_SUITES.values():
+            for sid, m, n in s_list:
+                if sid == target_shape:
+                    return [(sid, m, n)]
+        raise ValueError(f"Unknown target_shape {target_shape!r}")
+    return shapes
 
 TOOL_SCHEMAS = [
     {
@@ -312,6 +329,197 @@ TOOL_SCHEMAS = [
     },
 ]
 
+def _get_pure_source_tool_schemas(ablation_arm: str = "hw_profile_skill") -> list[dict[str, Any]]:
+    """Build pure-TileLang tool schemas (zero micro_sweep / zero compose_and_verify shortcuts)."""
+    mech_enum = ["multi_row_block", "multi_block_split", "register_wave_shuffle", "vectorized_load_aligned", "hybrid_structural"]
+    causal_props = {
+        "parent_evidence_ids": {"type": "array", "items": {"type": "string"}},
+        "bottleneck_hypothesis": {"type": "string"},
+        "selected_skill_strategy": {"type": "string"},
+        "expected_metric_change": {"type": "string"},
+        "falsification": {"type": "string"},
+        "mechanism_family": {"type": "string", "enum": mech_enum},
+    }
+    req_causal = [
+        "parent_evidence_ids", "bottleneck_hypothesis", "expected_metric_change",
+        "falsification", "mechanism_family",
+    ]
+    if ablation_arm != "wall_only":
+        req_causal.append("selected_skill_strategy")
+
+    tools: list[dict[str, Any]] = [
+        {
+            "type": "function",
+            "function": {
+                "name": "inspect_hardware_and_parent",
+                "description": (
+                    "Read target-shape parent TileLang source, live same-card parent baseline & hardware health card "
+                    "(scoped to the active ablation arm), budgets, registered evidence_ids, and Skill guidance."
+                ),
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            },
+        },
+    ]
+    if ablation_arm != "wall_only":
+        tools.append({
+            "type": "function",
+            "function": {
+                "name": "estimate_reduce_config",
+                "description": (
+                    "Zero-GPU pre-launch hardware resource estimator for BW1000 (80 CU, Wave64, 64 KiB LDS/block). "
+                    "Evaluates candidate pure-TileLang (strategy, threads, unroll, split_k) plans on the target shape before editing code."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "configs": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "label": {"type": "string"},
+                                    "strategy": {"type": "string", "enum": ["reg_unroll", "shared_vec", "two_stage_split"]},
+                                    "threads": {"type": "integer"},
+                                    "unroll": {"type": "integer"},
+                                    "split_k": {"type": "integer"},
+                                },
+                                "required": ["strategy", "threads", "unroll"],
+                                "additionalProperties": False,
+                            },
+                        }
+                    },
+                    "required": ["configs"],
+                    "additionalProperties": False,
+                },
+            },
+        })
+    tools.extend([
+        {
+            "type": "function",
+            "function": {
+                "name": "submit_structural_candidate",
+                "description": (
+                    "Submit a complete pure-TileLang Python module defining build(m, n, *, block=256, threads=128) "
+                    "using @T.prim_func and tilelang.compile(...). No inline HIP C++ or torch.sum fallback. "
+                    "Runs AST safety, pure-TileLang checks, HCU compilation, full correctness gate (with coordinate diagnostics on failure), and compiled HIP/ISA audit."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {**causal_props, "candidate_source": {"type": "string"}},
+                    "required": [*req_causal, "candidate_source"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "patch_candidate_source",
+                "description": (
+                    "Apply surgical search/replace edits to 'parent' or a previous candidate_id (including a failed candidate during self-repair) "
+                    "to produce a pure-TileLang candidate, then compile, verify correctness, and audit HIP/ISA."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        **causal_props,
+                        "base_candidate_id": {"type": "string", "description": "'parent' or a previous candidate ID like 'C1'"},
+                        "edits": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "target": {"type": "string"},
+                                    "replacement": {"type": "string"},
+                                    "replace_all": {"type": "boolean"},
+                                },
+                                "required": ["target", "replacement"],
+                                "additionalProperties": False,
+                            },
+                        },
+                    },
+                    "required": [*req_causal, "base_candidate_id", "edits"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "run_paired_benchmark",
+                "description": "Run same-card A/A calibration and 3 independent paired processes (screen, confirm-1, confirm-2) measuring full-call wall against parent and PyTorch on the target shape.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"candidate_id": {"type": "string"}},
+                    "required": ["candidate_id"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+    ])
+    if ablation_arm != "wall_only":
+        tools.append({
+            "type": "function",
+            "function": {
+                "name": "profile_candidate",
+                "description": "Run independent hipprof --hip-trace --stats and triple PMC (--pmc/--pmc-read/--pmc-write) on the target shape for a valid candidate_id and return a compact parent-vs-candidate hardware diff card.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"candidate_id": {"type": "string"}},
+                    "required": ["candidate_id"],
+                    "additionalProperties": False,
+                },
+            },
+        })
+    tools.append({
+        "type": "function",
+        "function": {
+            "name": "finalize_decision",
+            "description": "Finish the session by archiving a 3-window confirmed gain candidate or retaining parent after exhausting valid candidate budget.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["archive_candidate", "retain_parent"]},
+                    "selected_candidate_id": {"type": "string"},
+                    "stop_reason": {"type": "string"},
+                },
+                "required": ["action", "stop_reason"],
+                "additionalProperties": False,
+            },
+        },
+    })
+    return tools
+
+
+def _build_pure_source_system_prompt(target_sid: str, m: int, n: int, ablation_arm: str) -> str:
+    if ablation_arm == "wall_only":
+        return f"""You are a GPU operator optimization agent optimizing FP32 ReduceSum (Y[m,1] = sum_j X[m,j]) strictly in pure TileLang Python DSL (`@T.prim_func` + `tilelang.compile`).
+Target shape: `{target_sid}` (`{m}x{n}`).
+Rules:
+1. Call `inspect_hardware_and_parent` to read the parent TileLang source and target-shape wall time.
+2. Propose genuine structural optimizations in pure TileLang (`submit_structural_candidate` or `patch_candidate_source`). Do NOT use inline HIP C++, `torch.sum`, or hardcoded test constants, and do NOT only change `threads`/`block` defaults.
+3. If compilation or correctness fails, read the returned traceback / coordinate mismatch diagnostic and repair via `patch_candidate_source` (up to 2 repairs per slot without consuming valid candidate budget).
+4. For each valid candidate, call `run_paired_benchmark` (A/A + 3 independent windows). After exploring your valid candidate budget (or confirming a strong gain), call `finalize_decision`."""
+
+    skill_note = (
+        "Read the loaded BW1000 pure-TileLang operator Skill and select a targeted optimization strategy matching the measured hardware symptoms."
+        if ablation_arm == "hw_profile_skill"
+        else "Analyze the measured hardware health card (grid/80 CU, VGPR/LDS/scratch, L1 stall, L2 hit/amp, ISA vector load ratio) and design a targeted pure-TileLang optimization."
+    )
+    return f"""You are a hardware-guided BW1000 (`gfx936`: 80 CU, Wave64, 64 KiB LDS/block, no independent AGPR) pure-TileLang GPU operator optimization agent.
+Task: Optimize FP32 ReduceSum (row-wise sum `Y[m,1] = sum_j X[m,j]`) for target shape `{target_sid}` (`{m}x{n}`) strictly by editing TileLang Python source (`@T.prim_func` + `tilelang.compile`).
+Strict Rules:
+- **100% Pure TileLang**: Never use `load_inline`, `cpp_extension`, inline `__global__` HIP C++, `torch.sum`, or hardcoded test dimensions (e.g. `if n == 16384:`).
+- **Causal Chain Discipline**: Every submission must cite registered `parent_evidence_ids`, state the measured hardware bottleneck, name the chosen optimization strategy, explain the TileLang code edit, and give the falsification condition.
+- **Workflow**:
+  1. Call `inspect_hardware_and_parent` to read the live target-shape hardware health card, parent TileLang source, TileLang syntax quick-card, and Skill.
+  2. {skill_note} Optionally sanity-check grid/LDS via `estimate_reduce_config`.
+  3. Implement the optimization directly in TileLang via `submit_structural_candidate` or `patch_candidate_source` (keeping full generality and `< n` tail guards for odd columns like `4097`).
+  4. If compilation or correctness fails, use the returned error / first-bad-coordinate diagnostic to repair with `patch_candidate_source` (up to 2 repair turns per candidate slot without consuming formal candidate budget).
+  5. Once a candidate passes correctness, call `run_paired_benchmark` (A/A + 3 independent paired windows) AND `profile_candidate` (live target-shape triple PMC + `parent_vs_cand_diff`).
+  6. Use the `parent_vs_cand_diff` card to decide whether to iterate further in C2 (e.g. switch strategy or refine TileLang structure) before calling `finalize_decision`."""
+
+
 SYSTEM_PROMPT = """You are an autonomous BW1000 (gfx936, 80 CU, wave64, 64 KiB LDS/block) GPU operator optimization agent.
 Task: Perform structural optimization of FP32 ReduceSum (row-wise sum, Y[m,1] = sum_j X[m,j]) targeting R07 (4x16384), while checking side effects on R05 (1x4097) and R06 (128x4097).
 Recommended Architecture-Guided Dual-Backend Workflow:
@@ -359,7 +567,7 @@ def _classify_window(speedup: float, min_gain: float, rel_iqr: float, max_iqr: f
     return "tie"
 
 
-def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
+def _run_correctness_gate(candidate_path: Path, target_shape: str | None = None) -> dict[str, Any]:
     import torch
 
     mod = _load_module_from_path(candidate_path, f"cand_{candidate_path.stem}_{int(time.time()*1000)}")
@@ -367,60 +575,68 @@ def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
     hip_sources: dict[str, str] = {}
     atol, rtol = 1e-3, 1e-5
 
-    def _check_one(name: str, x: "torch.Tensor", fn) -> None:
+    def _check_one(name: str, x: "torch.Tensor", fn) -> dict[str, Any] | None:
         x_orig = x.clone()
         y = torch.empty((x.shape[0], 1), device=x.device, dtype=torch.float32)
         fn(x, y)
         torch.cuda.synchronize()
         ref = torch.sum(x_orig, dim=-1, keepdim=True)
         if tuple(y.shape) != tuple(ref.shape) or y.dtype != torch.float32 or not y.is_contiguous():
-            raise AssertionError(f"{name}: invalid output shape/dtype/contiguity")
-        if not torch.isfinite(y).all():
-            raise AssertionError(f"{name}: non-finite output")
+            return {"case": name, "pattern_hint": "invalid_output_shape_dtype_or_contiguity", "got_shape": list(y.shape), "ref_shape": list(ref.shape)}
         if not torch.equal(x, x_orig):
-            raise AssertionError(f"{name}: input tensor mutated")
+            return {"case": name, "pattern_hint": "input_tensor_mutated"}
         if y.data_ptr() == x.data_ptr():
-            raise AssertionError(f"{name}: output aliases input")
+            return {"case": name, "pattern_hint": "output_aliases_input"}
+        if not torch.isfinite(y).all():
+            return diagnose_tensor_mismatch(case_name=name, got_tensor=y, ref_tensor=ref, atol=atol, rtol=rtol)
         err = (y - ref).abs()
         tol = atol + rtol * ref.abs()
         max_abs = float(err.max().item())
         if bool((err > tol).any().item()):
-            raise AssertionError(f"{name}: max_abs_err={max_abs:.6g} exceeds atol={atol}, rtol={rtol}")
+            return diagnose_tensor_mismatch(case_name=name, got_tensor=y, ref_tensor=ref, atol=atol, rtol=rtol)
         checks.append({"case": name, "passed": True, "max_abs_err": max_abs})
+        return None
 
     built: dict[tuple[int, int], Any] = {}
-    for shape_id, m, n in GATE_SHAPES:
+    capture_ids = {"R05", "R06", "R07"}
+    gate_list = list(GATE_SHAPES)
+    if target_shape:
+        capture_ids.add(target_shape)
+        if all(sid != target_shape for sid, _, _ in gate_list):
+            gate_list.extend(_get_target_shapes("layered10", target_shape))
+
+    for shape_id, m, n in gate_list:
         fn = mod.build(m, n)
         built[(m, n)] = fn
-        if shape_id in ("R05", "R06", "R07"):
-            if hasattr(fn, "get_kernel_source"):
-                try:
-                    hip_sources[shape_id] = str(fn.get_kernel_source() or "")
-                except Exception:
-                    hip_sources[shape_id] = ""
-            elif hasattr(mod, "HIP_SOURCE"):
-                hip_sources[shape_id] = str(getattr(mod, "HIP_SOURCE") or "")
-            else:
-                hip_sources[shape_id] = f"wrapper:{type(fn).__name__}"
+        if shape_id in capture_ids:
+            hip_sources[shape_id] = extract_tilelang_hip_source(fn, mod)
         for seed in (2026, 2027):
             torch.manual_seed(seed)
             x = torch.randn((m, n), device="cuda", dtype=torch.float32)
-            _check_one(f"{shape_id}_rand_s{seed}", x, fn)
+            fail = _check_one(f"{shape_id}_rand_s{seed}", x, fn)
+            if fail is not None:
+                return {"passed": False, "checks_passed": len(checks), "failure_diagnostics": fail, "hip_sources": hip_sources}
 
     # Tail impulse on R06 (128x4097)
     x_tail = torch.zeros((128, 4097), device="cuda", dtype=torch.float32)
     x_tail[:, -1] = 7.5
-    _check_one("R06_tail_impulse", x_tail, built[(128, 4097)])
+    fail = _check_one("R06_tail_impulse", x_tail, built[(128, 4097)])
+    if fail is not None:
+        return {"passed": False, "checks_passed": len(checks), "failure_diagnostics": fail, "hip_sources": hip_sources}
 
     # Cancellation on R07 (4x16384)
     x_cancel = torch.zeros((4, 16384), device="cuda", dtype=torch.float32)
     x_cancel[:, 0::2] = 100.0
     x_cancel[:, 1::2] = -100.0
     x_cancel[:, -1] += 3.25
-    _check_one("R07_cancellation", x_cancel, built[(4, 16384)])
+    fail = _check_one("R07_cancellation", x_cancel, built[(4, 16384)])
+    if fail is not None:
+        return {"passed": False, "checks_passed": len(checks), "failure_diagnostics": fail, "hip_sources": hip_sources}
 
     # All-zero on R05 (1x4097)
-    _check_one("R05_all_zero", torch.zeros((1, 4097), device="cuda", dtype=torch.float32), built[(1, 4097)])
+    fail = _check_one("R05_all_zero", torch.zeros((1, 4097), device="cuda", dtype=torch.float32), built[(1, 4097)])
+    if fail is not None:
+        return {"passed": False, "checks_passed": len(checks), "failure_diagnostics": fail, "hip_sources": hip_sources}
 
     # Lifecycle check on R06: mutate input and verify fresh output & old output intact
     fn_r06 = built[(128, 4097)]
@@ -433,10 +649,11 @@ def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
     fn_r06(x_life, y2)
     torch.cuda.synchronize()
     if not torch.equal(y1, y1_snap):
-        raise AssertionError("lifecycle: old output overwritten")
-    if float((y2 - 8194.0).abs().max().item()) > 1e-2:
-        raise AssertionError("lifecycle: updated input not reflected")
-    checks.append({"case": "R06_lifecycle", "passed": True, "max_abs_err": float((y2 - 8194.0).abs().max().item())})
+        return {"passed": False, "checks_passed": len(checks), "failure_diagnostics": {"case": "R06_lifecycle", "pattern_hint": "old_output_overwritten"}, "hip_sources": hip_sources}
+    life_err = float((y2 - 8194.0).abs().max().item())
+    if life_err > 1e-2:
+        return {"passed": False, "checks_passed": len(checks), "failure_diagnostics": {"case": "R06_lifecycle", "pattern_hint": "updated_input_not_reflected", "max_abs_err": life_err}, "hip_sources": hip_sources}
+    checks.append({"case": "R06_lifecycle", "passed": True, "max_abs_err": life_err})
 
     return {
         "passed": True,
@@ -449,7 +666,8 @@ def _run_correctness_gate(candidate_path: Path) -> dict[str, Any]:
 
 
 def _time_pair_worker(
-    parent_path: Path, cand_path: Path, mode: str, csv_path: Path, seed: int, shape_suite: str = "layered10"
+    parent_path: Path, cand_path: Path, mode: str, csv_path: Path, seed: int,
+    shape_suite: str = "layered10", target_shape: str | None = None,
 ) -> dict[str, Any]:
     """Run one independent paired timing window in the current process."""
     import torch
@@ -459,7 +677,7 @@ def _time_pair_worker(
 
     rows_csv: list[dict[str, Any]] = []
     shapes_summary: dict[str, Any] = {}
-    shapes = _get_target_shapes(shape_suite)
+    shapes = _get_target_shapes(shape_suite, target_shape=target_shape)
 
     for shape_id, m, n in shapes:
         big = (m * n) >= 4_000_000
@@ -629,19 +847,20 @@ def _sweep_worker(parent_path: Path, spec_path: Path) -> dict[str, Any]:
     return {"shape_id": shape_id, "m": m, "n": n, "results": results}
 
 
-def _profile_r07_worker(cand_path: Path) -> int:
+def _profile_r07_worker(cand_path: Path, m: int = 4, n: int = 16384) -> int:
     import torch
 
     mod = _load_module_from_path(cand_path, "prof_cand")
     torch.manual_seed(2026)
-    x = torch.randn((4, 16384), device="cuda", dtype=torch.float32)
-    fn = mod.build(4, 16384)
+    x = torch.randn((m, n), device="cuda", dtype=torch.float32)
+    fn = mod.build(m, n)
     for _ in range(5):
-        y = torch.empty((4, 1), device="cuda", dtype=torch.float32)
+        y = torch.empty((m, 1), device="cuda", dtype=torch.float32)
         fn(x, y)
     torch.cuda.synchronize()
-    for _ in range(20):
-        y = torch.empty((4, 1), device="cuda", dtype=torch.float32)
+    iters = 15 if (m * n) >= 4_000_000 else 20
+    for _ in range(iters):
+        y = torch.empty((m, 1), device="cuda", dtype=torch.float32)
         fn(x, y)
     torch.cuda.synchronize()
     return 0
@@ -668,18 +887,41 @@ def _parse_pmc_trace(path: Path) -> list[dict[str, str]]:
     return parsed
 
 
-def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path, cid: str, cand_isa: dict[str, Any] | None = None) -> dict[str, Any]:
+def _run_hipprof_for_candidate(
+    script_path: Path,
+    cand_path: Path,
+    out_dir: Path,
+    cid: str,
+    cand_isa: dict[str, Any] | None = None,
+    *,
+    shape_id: str = "R07",
+    m: int = 4,
+    n: int = 16384,
+    parent_ref: dict[str, Any] | None = None,
+    parent_isa: dict[str, Any] | None = None,
+    pure_tilelang: bool = False,
+) -> dict[str, Any]:
     prof_dir = out_dir / "profiles" / cid
     prof_dir.mkdir(parents=True, exist_ok=True)
+    worker_cmd = [
+        sys.executable, str(script_path),
+        "--worker-profile", str(cand_path),
+        "--profile-m", str(m),
+        "--profile-n", str(n),
+    ]
+    env = dict(os.environ)
+    env["TMPDIR"] = str(prof_dir)
+    env["TMP"] = str(prof_dir)
+    env["TEMP"] = str(prof_dir)
 
     # 1) hip-trace --stats
     cmd_stats = [
         "/opt/dtk/bin/hipprof", "--hip-trace", "--stats",
         "-d", str(prof_dir / "stats"),
         "-o", str(prof_dir / "stats" / "trace"),
-        sys.executable, str(script_path), "--worker-profile", str(cand_path),
+        *worker_cmd,
     ]
-    r_stats = subprocess.run(cmd_stats, capture_output=True, text=True, timeout=180, check=False)
+    r_stats = subprocess.run(cmd_stats, capture_output=True, text=True, timeout=180, check=False, env=env)
     (prof_dir / "hipprof_stats.log").write_text(
         f"RC={r_stats.returncode}\nSTDOUT:\n{r_stats.stdout}\nSTDERR:\n{r_stats.stderr}\n", encoding="utf-8"
     )
@@ -715,27 +957,31 @@ def _run_hipprof_for_candidate(script_path: Path, cand_path: Path, out_dir: Path
 
     # 2) Triple-PMC (--pmc, --pmc-read, --pmc-write) compacted to 9 high-signal metrics (drops PID/handle/setup noise)
     triple = collect_triple_pmc(
-        worker_cmd=[sys.executable, str(script_path), "--worker-profile", str(cand_path)],
+        worker_cmd=worker_cmd,
         out_dir=prof_dir,
-        logical_input_bytes=4 * 16384 * 4,
-        logical_output_bytes=4 * 1 * 4,
+        logical_input_bytes=m * n * 4,
+        logical_output_bytes=m * 1 * 4,
     )
     cand_k = (triple.get("kernels") or [{}])[0]
-    parent_ref = {
-        "wall_us": 9.35, "kernel_us": 4.69, "grid_blocks": 4, "workgroup_size": 128,
-        "vgpr": 24, "sgpr": 16, "lds_bytes": 512, "scratch_bytes": 0,
-        "alu_pct": 0.048, "lds_bank_conflict_pct": 0.0, "l1_stall_pct": 0.05, "l2_hit_pct": 2.57,
-    }
+    if parent_ref is None:
+        parent_ref = {
+            "wall_us": 9.35, "kernel_us": 4.69, "grid_blocks": 4, "workgroup_size": 128,
+            "vgpr": 24, "sgpr": 16, "lds_bytes": 512, "scratch_bytes": 0,
+            "alu_pct": 0.048, "lds_bank_conflict_pct": 0.0, "l1_stall_pct": 0.05, "l2_hit_pct": 2.57,
+        }
     diff_card = diff_parent_vs_candidate(
         operator_kind="reduce_sum",
         parent_metrics=parent_ref,
         cand_metrics=cand_k,
+        parent_isa=parent_isa,
         cand_isa=cand_isa,
+        pure_tilelang=pure_tilelang,
     ) if cand_k else None
 
     return {
         "candidate_id": cid,
-        "shape_id": "R07",
+        "shape_id": shape_id,
+        "dims": {"m": m, "n": n},
         "sum_kernel_avg_us": kernel_us,
         "total_profiled_launches": total_launches,
         "kernel_breakdown": kernel_breakdown,
@@ -752,6 +998,7 @@ def _call_model(
     messages: list[dict[str, Any]],
     ledger: dict[str, Any],
     step: int,
+    tools_schema: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     base_url = model_cfg["base_url"].rstrip("/")
     url = base_url + "/chat/completions"
@@ -790,7 +1037,7 @@ def _call_model(
             "temperature": float(model_cfg.get("temperature", 0.3)),
             "stream": False,
             "chat_template_kwargs": {"enable_thinking": enable_thinking},
-            "tools": TOOL_SCHEMAS,
+            "tools": tools_schema if tools_schema is not None else TOOL_SCHEMAS,
             "tool_choice": "auto",
         }
         if enable_thinking:
@@ -865,8 +1112,15 @@ def run_session(
     max_turns: int = 20,
     self_check: bool = False,
     shape_suite: str = "layered10",
+    session_mode: str = "legacy",
+    target_shape: str | None = None,
+    ablation_arm: str = "hw_profile_skill",
 ) -> dict[str, Any]:
-    active_shapes = _get_target_shapes(shape_suite)
+    is_pure = session_mode == "pure_source"
+    if is_pure and not target_shape:
+        target_shape = _get_target_shapes(shape_suite)[0][0]
+    active_shapes = _get_target_shapes(shape_suite, target_shape=target_shape if is_pure else None)
+    target_sid, target_m, target_n = active_shapes[0]
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
     from runner.device import verify_assigned_device
@@ -899,12 +1153,16 @@ def run_session(
         "pmc_reduce_R07",
         "parent_source_reduce_sum_fp32",
     }
+    if is_pure:
+        registered_evidence_ids.add(f"parent_profile_{target_sid}" if ablation_arm != "wall_only" else f"parent_wall_{target_sid}")
 
     if self_check:
-        gate = _run_correctness_gate(parent_path)
-        aa = _time_pair_worker(parent_path, parent_path, "aa", out / "self_check_aa.csv", 2026)
+        gate = _run_correctness_gate(parent_path, target_shape=target_sid if is_pure else None)
+        aa = _time_pair_worker(parent_path, parent_path, "aa", out / "self_check_aa.csv", 2026, shape_suite, target_sid if is_pure else None)
         res = {
             "mode": "self_check",
+            "session_mode": session_mode,
+            "target_shape": target_sid if is_pure else None,
             "pci_bus_id": dev["pci_bus_id"],
             "skill_bundle_sha256": skill_bundle["bundle_sha256"],
             "parent_correctness": {"passed": gate["passed"], "checks": gate["checks_passed"], "max_abs_err": gate["max_abs_err"]},
@@ -925,6 +1183,9 @@ def run_session(
     ledger: dict[str, Any] = {
         "model": model_cfg["name"],
         "pci_bus_id": dev["pci_bus_id"],
+        "session_mode": session_mode,
+        "target_shape": target_sid if is_pure else None,
+        "ablation_arm": ablation_arm if is_pure else None,
         "skill_bundle_sha256": skill_bundle["bundle_sha256"],
         "model_calls": [],
         "tool_calls": [],
@@ -933,23 +1194,35 @@ def run_session(
     candidates: dict[str, dict[str, Any]] = {}
     seen_device_keys: dict[str, str] = {}
     aa_cache: dict[str, Any] | None = None
+    parent_live_cache: dict[str, Any] | None = None
+    repairs_in_current_slot = 0
+    max_repairs_per_slot = 2
     sweep_count = 0
     sweep_records: list[dict[str, Any]] = []
     finished = False
     final_decision: dict[str, Any] | None = None
 
+    active_tools_schema = _get_pure_source_tool_schemas(ablation_arm) if is_pure else TOOL_SCHEMAS
     shapes_desc = ", ".join(f"{sid}({m}x{n})" for sid, m, n in active_shapes)
+    if is_pure:
+        sys_prompt = _build_pure_source_system_prompt(target_sid, target_m, target_n, ablation_arm)
+        user_prompt = (
+            f"Begin pure-TileLang ReduceSum optimization on BW1000 ({dev['pci_bus_id']}) for target shape "
+            f"{target_sid} ({target_m}x{target_n}), ablation_arm='{ablation_arm}'. "
+            f"Budget: at most {max_candidates} valid pure-TileLang candidates (with up to {max_repairs_per_slot} syntax/correctness repair turns per slot). "
+            "Start by calling inspect_hardware_and_parent."
+        )
+    else:
+        sys_prompt = SYSTEM_PROMPT
+        user_prompt = (
+            f"Begin the Week 5 ReduceSum structural optimization session on BW1000 HCU4 (0000:86:00.0) using shape_suite='{shape_suite}'. "
+            f"Active benchmark shapes ({len(active_shapes)} total — 2 small, 4 medium, 4 large, mixing square and tall/wide narrow): {shapes_desc}. "
+            f"Budget: at most {max_candidates} valid structural candidates and 6 micro-sweeps. "
+            "Start by calling inspect_hardware_and_parent."
+        )
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {
-            "role": "user",
-            "content": (
-                f"Begin the Week 5 ReduceSum structural optimization session on BW1000 HCU4 (0000:86:00.0) using shape_suite='{shape_suite}'. "
-                f"Active benchmark shapes ({len(active_shapes)} total — 2 small, 4 medium, 4 large, mixing square and tall/wide narrow): {shapes_desc}. "
-                f"Budget: at most {max_candidates} valid structural candidates and 6 micro-sweeps. "
-                "Start by calling inspect_hardware_and_parent."
-            ),
-        },
+        {"role": "system", "content": sys_prompt},
+        {"role": "user", "content": user_prompt},
     ]
 
     def _run_subprocess_timing(cand_p: Path, mode: str, csv_p: Path, seed: int) -> dict[str, Any]:
@@ -965,16 +1238,104 @@ def run_session(
             "--out-json", str(res_json),
             "--seed", str(seed),
         ]
+        if is_pure:
+            cmd.extend(["--target-shape", target_sid])
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=480, check=False)
         if p.returncode != 0 or not res_json.is_file():
             raise RuntimeError(f"timing worker failed ({mode}, rc={p.returncode}): {(p.stderr or p.stdout)[-500:]}")
         return json.loads(res_json.read_text(encoding="utf-8"))
 
+    def _ensure_parent_live_profile() -> dict[str, Any]:
+        nonlocal parent_live_cache
+        if parent_live_cache is not None:
+            return parent_live_cache
+        p_dir = out / "parent_live"
+        p_dir.mkdir(parents=True, exist_ok=True)
+        wt = _run_subprocess_timing(parent_path, "vs_pytorch", p_dir / "parent_vs_pytorch.csv", 2026)
+        s_timing = wt["shapes"][target_sid]
+        parent_wall_us = float(s_timing["cand_median_us"])
+        pytorch_wall_us = float(s_timing["ref_median_us"])
+
+        pmc_k: dict[str, Any] | None = None
+        parent_hip_audit: dict[str, Any] | None = None
+        parent_isa: dict[str, Any] | None = None
+        if ablation_arm != "wall_only":
+            p_gate_json = p_dir / "parent_gate.json"
+            g_cmd = [
+                sys.executable, str(script_path),
+                "--worker-gate", str(parent_path),
+                "--target-shape", target_sid,
+                "--out-json", str(p_gate_json),
+            ]
+            subprocess.run(g_cmd, capture_output=True, text=True, timeout=300, check=False)
+            if p_gate_json.is_file():
+                pg = json.loads(p_gate_json.read_text(encoding="utf-8"))
+                p_hip = (pg.get("hip_sources") or {}).get(target_sid) or ""
+                if p_hip:
+                    (p_dir / "parent_compiled.hip").write_text(p_hip, encoding="utf-8")
+                    parent_hip_audit = audit_compiled_hip(p_hip)
+                    parent_isa = compile_and_analyze_hip_isa(
+                        p_hip,
+                        operator_kind="reduce_sum",
+                        include_dirs=[str(repo_root / "third_party" / "tilelang-hygon" / "src")],
+                        save_asm_path=p_dir / "parent_compiled.s",
+                    )
+                    p_fp = compute_compiled_fingerprint(
+                        "\n".join(f"### {k}\n{v}" for k, v in sorted((pg.get("hip_sources") or {}).items())),
+                        {"shapes": [target_sid]},
+                        parent_source,
+                    )
+                    seen_device_keys[p_fp["combined_device_key"]] = "parent"
+            p_prof = _run_hipprof_for_candidate(
+                script_path, parent_path, out, "parent_live",
+                cand_isa=parent_isa,
+                shape_id=target_sid, m=target_m, n=target_n,
+                pure_tilelang=True,
+            )
+            pmc_k = (p_prof.get("pmc_compact") or [None])[0]
+            if pmc_k is not None:
+                pmc_k = dict(pmc_k, wall_us=round(parent_wall_us, 3))
+
+        health_card = build_per_shape_health_card(
+            operator_kind="reduce_sum",
+            shape_id=target_sid,
+            dims={"m": target_m, "n": target_n},
+            parent_wall_us=parent_wall_us,
+            pytorch_wall_us=pytorch_wall_us,
+            pmc_kernel=pmc_k,
+            hip_audit=parent_hip_audit,
+            isa_summary=parent_isa,
+            ablation_arm=ablation_arm,
+        )
+        parent_live_cache = {
+            "health_card": health_card,
+            "pmc_kernel": pmc_k,
+            "isa_summary": parent_isa,
+            "hip_audit": parent_hip_audit,
+        }
+        _save_json(out / "parent_health_card.json", health_card)
+        return parent_live_cache
+
     def _register_and_verify_candidate(cand_src: str, proposal_meta: dict[str, Any]) -> dict[str, Any]:
+        nonlocal repairs_in_current_slot
         valid_count = len([c for c in candidates.values() if c.get("valid")])
         if valid_count >= max_candidates:
             return {"status": "rejected_budget", "error": f"Already reached max_valid_candidates={max_candidates}"}
-        ok, errs, info = validate_week5_proposal(parent_source, cand_src, proposal_meta, registered_evidence_ids)
+        if is_pure and repairs_in_current_slot >= max_repairs_per_slot + 1:
+            return {
+                "status": "rejected_repair_limit",
+                "error": (
+                    f"Exceeded {max_repairs_per_slot} self-repair attempts for current candidate slot. "
+                    "Submit a fresh distinct optimization approach from 'parent' or finalize."
+                ),
+            }
+        ok, errs, info = validate_week5_proposal(
+            parent_source, cand_src, proposal_meta, registered_evidence_ids,
+            pure_tilelang=is_pure,
+        )
+        if is_pure:
+            errs = list(errs) + validate_pure_source_causal_chain(proposal_meta, ablation_arm=ablation_arm)
+            ok = len(errs) == 0
         cid = f"C{len(candidates) + 1}"
         c_dir = out / "candidates" / cid
         c_dir.mkdir(parents=True, exist_ok=True)
@@ -987,42 +1348,75 @@ def run_session(
         (c_dir / "proposal.diff").write_text(diff_txt, encoding="utf-8")
         _save_json(c_dir / "proposal.json", {k: v for k, v in proposal_meta.items() if k != "candidate_source"})
         if not ok:
-            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "preflight", "errors": errs}
-            return {"candidate_id": cid, "status": "preflight_rejected", "errors": errs}
+            repairs_in_current_slot += 1
+            candidates[cid] = {"candidate_id": cid, "valid": False, "path": str(cand_file), "stage": "preflight", "errors": errs, "repair_attempt": repairs_in_current_slot}
+            return {
+                "candidate_id": cid,
+                "status": "preflight_rejected",
+                "errors": errs,
+                "repairs_remaining": max(0, max_repairs_per_slot + 1 - repairs_in_current_slot) if is_pure else None,
+            }
 
         gate_json = c_dir / "correctness.json"
         cmd = [sys.executable, str(script_path), "--worker-gate", str(cand_file), "--out-json", str(gate_json)]
+        if is_pure:
+            cmd.extend(["--target-shape", target_sid])
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
         if p.returncode != 0 or not gate_json.is_file():
+            repairs_in_current_slot += 1
             err_tail = (p.stderr or p.stdout or "")[-2000:]
-            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "compile_or_correctness", "error": err_tail}
-            return {"candidate_id": cid, "status": "compile_or_correctness_failed", "error_tail": err_tail}
+            candidates[cid] = {"candidate_id": cid, "valid": False, "path": str(cand_file), "stage": "compile_or_runtime", "error": err_tail, "repair_attempt": repairs_in_current_slot}
+            return {
+                "candidate_id": cid,
+                "status": "compile_or_correctness_failed",
+                "error_tail": err_tail,
+                "repair_hint": f"Use patch_candidate_source(base_candidate_id='{cid}', edits=[...]) to fix the error.",
+                "repairs_remaining": max(0, max_repairs_per_slot + 1 - repairs_in_current_slot) if is_pure else None,
+            }
 
         gate = json.loads(gate_json.read_text(encoding="utf-8"))
+        if not gate.get("passed"):
+            repairs_in_current_slot += 1
+            fdiag = gate.get("failure_diagnostics") or {}
+            candidates[cid] = {"candidate_id": cid, "valid": False, "path": str(cand_file), "stage": "numerical_mismatch", "failure_diagnostics": fdiag, "repair_attempt": repairs_in_current_slot}
+            return {
+                "candidate_id": cid,
+                "status": "numerical_mismatch",
+                "failure_diagnostics": fdiag,
+                "repair_hint": f"Use patch_candidate_source(base_candidate_id='{cid}', edits=[...]) to fix the numerical bug.",
+                "repairs_remaining": max(0, max_repairs_per_slot + 1 - repairs_in_current_slot) if is_pure else None,
+            }
         hip_blob = "\n".join(f"### {k}\n{v}" for k, v in sorted((gate.get("hip_sources") or {}).items()))
         (c_dir / "compiled.hip").write_text(hip_blob, encoding="utf-8")
         hip_audit = {
             sid: audit_compiled_hip(hsrc, claimed_mechanism=proposal_meta.get("mechanism_family"))
             for sid, hsrc in sorted((gate.get("hip_sources") or {}).items())
         }
-        rep_hip = (gate.get("hip_sources") or {}).get("R07") or next(iter((gate.get("hip_sources") or {}).values()), "")
+        rep_hip = (
+            (gate.get("hip_sources") or {}).get(target_sid)
+            or (gate.get("hip_sources") or {}).get("R07")
+            or next(iter((gate.get("hip_sources") or {}).values()), "")
+        )
         isa_summary = compile_and_analyze_hip_isa(
             rep_hip,
             operator_kind="reduce_sum",
             include_dirs=[str(repo_root / "third_party" / "tilelang-hygon" / "src")],
             save_asm_path=c_dir / "compiled.s",
         )
-        fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in TARGET_SHAPES]}, cand_src)
+        fp = compute_compiled_fingerprint(hip_blob, {"shapes": [s[0] for s in active_shapes]}, cand_src)
         dup_of = seen_device_keys.get(fp["combined_device_key"])
         if dup_of and hip_blob and not hip_blob.startswith("### R05\nwrapper:"):
-            candidates[cid] = {"candidate_id": cid, "valid": False, "stage": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
+            repairs_in_current_slot += 1
+            candidates[cid] = {"candidate_id": cid, "valid": False, "path": str(cand_file), "stage": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
             return {"candidate_id": cid, "status": "duplicate_device_code", "duplicate_of": dup_of, "fingerprint": fp}
         seen_device_keys[fp["combined_device_key"]] = cid
+        repairs_in_current_slot = 0
         candidates[cid] = {
             "candidate_id": cid,
             "valid": True,
             "path": str(cand_file),
             "mechanism_family": proposal_meta.get("mechanism_family"),
+            "selected_skill_strategy": proposal_meta.get("selected_skill_strategy"),
             "parent_evidence_ids": proposal_meta.get("parent_evidence_ids"),
             "bottleneck_hypothesis": proposal_meta.get("bottleneck_hypothesis"),
             "expected_metric_change": proposal_meta.get("expected_metric_change"),
@@ -1035,23 +1429,50 @@ def run_session(
             "paired_benchmark": None,
             "profile": None,
         }
-        return {
+        res_out: dict[str, Any] = {
             "candidate_id": cid,
             "status": "correctness_passed",
             "checks_passed": gate["checks_passed"],
             "max_abs_err": gate["max_abs_err"],
             "fingerprint": fp,
-            "hip_audit": hip_audit,
-            "isa_summary": isa_summary,
             "valid_candidates_used": len([c for c in candidates.values() if c.get("valid")]),
             "valid_candidates_budget": max_candidates,
         }
+        if not (is_pure and ablation_arm == "wall_only"):
+            res_out["hip_audit"] = hip_audit
+            res_out["isa_summary"] = isa_summary
+        return res_out
 
     def _handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         nonlocal aa_cache, finished, final_decision, sweep_count
         t0 = time.time()
         try:
             if name == "inspect_hardware_and_parent":
+                if is_pure:
+                    p_live = _ensure_parent_live_profile()
+                    payload: dict[str, Any] = {
+                        "pci_bus_id": dev["pci_bus_id"],
+                        "session_mode": session_mode,
+                        "ablation_arm": ablation_arm,
+                        "target_shape": {"shape_id": target_sid, "m": target_m, "n": target_n},
+                        "registered_evidence_ids": sorted(registered_evidence_ids),
+                        "budgets": {
+                            "max_valid_candidates": max_candidates,
+                            "used_valid_candidates": len([c for c in candidates.values() if c.get("valid")]),
+                            "max_repairs_per_slot": max_repairs_per_slot,
+                        },
+                        "target_shape_health_card": p_live["health_card"],
+                        "parent_source": parent_source,
+                        "tilelang_cheatsheet": TILELANG_HYGON_CHEATSHEET,
+                    }
+                    if ablation_arm != "wall_only":
+                        payload["hardware"] = hw_env["device"]
+                        payload["gfx936_microarch_card"] = get_compact_microarch_card()
+                    if ablation_arm == "hw_profile_skill":
+                        payload["skill_bundle_sha256"] = skill_bundle["bundle_sha256"]
+                        payload["skill_guidance"] = skill_bundle["combined_text"]
+                    return payload
+
                 parent_diag = analyze_kernel_bottleneck(
                     operator_kind="reduce_sum",
                     wall_us=9.35,
@@ -1212,6 +1633,22 @@ def run_session(
             if name == "submit_structural_candidate":
                 return _register_and_verify_candidate(args.get("candidate_source", ""), dict(args))
 
+            if name == "patch_candidate_source":
+                base_id = str(args.get("base_candidate_id") or "parent")
+                if base_id == "parent":
+                    base_src = parent_source
+                else:
+                    base_rec = candidates.get(base_id)
+                    if not base_rec or not base_rec.get("path") or not Path(base_rec["path"]).is_file():
+                        return {"status": "patch_error", "error": f"Unknown base_candidate_id {base_id!r}"}
+                    base_src = Path(base_rec["path"]).read_text(encoding="utf-8")
+                ok_p, patched_src, p_errs = apply_source_patches(base_src, list(args.get("edits") or []))
+                if not ok_p:
+                    return {"status": "patch_failed", "errors": p_errs}
+                meta = dict(args)
+                meta["patched_from"] = base_id
+                return _register_and_verify_candidate(patched_src, meta)
+
             if name == "run_paired_benchmark":
                 cid = args.get("candidate_id", "")
                 cand = candidates.get(cid)
@@ -1282,11 +1719,24 @@ def run_session(
                 }
 
             if name == "profile_candidate":
+                if is_pure and ablation_arm == "wall_only":
+                    return {"status": "disabled_in_ablation_arm", "error": "profile_candidate is hidden in Arm A (wall_only)."}
                 cid = args.get("candidate_id", "")
                 cand = candidates.get(cid)
                 if not cand or not cand.get("valid"):
                     return {"status": "error", "error": f"candidate {cid!r} not found or invalid"}
-                prof = _run_hipprof_for_candidate(script_path, Path(cand["path"]), out, cid, cand_isa=cand.get("isa_summary"))
+                if is_pure:
+                    p_live = _ensure_parent_live_profile()
+                    prof = _run_hipprof_for_candidate(
+                        script_path, Path(cand["path"]), out, cid,
+                        cand_isa=cand.get("isa_summary"),
+                        shape_id=target_sid, m=target_m, n=target_n,
+                        parent_ref=p_live.get("pmc_kernel"),
+                        parent_isa=p_live.get("isa_summary"),
+                        pure_tilelang=True,
+                    )
+                else:
+                    prof = _run_hipprof_for_candidate(script_path, Path(cand["path"]), out, cid, cand_isa=cand.get("isa_summary"))
                 cand["profile"] = prof
                 return prof
 
@@ -1321,7 +1771,10 @@ def run_session(
 
     trajectory: list[dict[str, Any]] = []
     for step in range(1, max_turns + 1):
-        msg = _call_model(model_cfg=model_cfg, messages=messages, ledger=ledger, step=step)
+        msg = _call_model(
+            model_cfg=model_cfg, messages=messages, ledger=ledger, step=step,
+            tools_schema=active_tools_schema,
+        )
         messages.append(msg)
         trajectory.append({"step": step, "assistant_content": msg.get("content"), "tool_calls": msg.get("tool_calls")})
         tcalls = msg.get("tool_calls") or []
@@ -1347,7 +1800,10 @@ def run_session(
     total_tokens = sum(int(c.get("total_tokens") or 0) for c in ledger["model_calls"])
     total_model_sec = round(sum(float(c.get("elapsed_sec") or 0.0) for c in ledger["model_calls"]), 2)
     summary = {
-        "schema_version": "week5-reducesum-agent-v2",
+        "schema_version": "week5-reducesum-agent-v3-pure-source" if is_pure else "week5-reducesum-agent-v2",
+        "session_mode": session_mode,
+        "target_shape": target_sid if is_pure else None,
+        "ablation_arm": ablation_arm if is_pure else None,
         "shape_suite": shape_suite,
         "active_shapes": [{"shape_id": sid, "m": m, "n": n} for sid, m, n in active_shapes],
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -1383,6 +1839,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-candidates", type=int, default=2)
     parser.add_argument("--max-turns", type=int, default=24)
     parser.add_argument("--shape-suite", type=str, default="layered10", choices=sorted(SHAPE_SUITES))
+    parser.add_argument("--session-mode", type=str, default="legacy", choices=["legacy", "pure_source"])
+    parser.add_argument("--target-shape", type=str, default=None)
+    parser.add_argument("--ablation-arm", type=str, default="hw_profile_skill", choices=["hw_profile_skill", "hw_profile", "wall_only"])
     parser.add_argument("--self-check", action="store_true")
     # Worker modes
     parser.add_argument("--worker-gate", type=Path, default=None)
@@ -1390,6 +1849,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--worker-sweep", action="store_true")
     parser.add_argument("--sweep-spec", type=Path, default=None)
     parser.add_argument("--worker-profile", type=Path, default=None)
+    parser.add_argument("--profile-m", type=int, default=4)
+    parser.add_argument("--profile-n", type=int, default=16384)
     parser.add_argument("--parent-path", type=Path, default=None)
     parser.add_argument("--cand-path", type=Path, default=None)
     parser.add_argument("--mode", type=str, default=None)
@@ -1400,14 +1861,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.worker_gate is not None:
         try:
-            res = _run_correctness_gate(args.worker_gate)
+            res = _run_correctness_gate(args.worker_gate, target_shape=args.target_shape)
             _save_json(args.out_json, res)
             return 0
         except Exception:
             traceback.print_exc()
             return 1
     if args.worker_time:
-        res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed, args.shape_suite)
+        res = _time_pair_worker(args.parent_path, args.cand_path, args.mode, args.csv, args.seed, args.shape_suite, target_shape=args.target_shape)
         _save_json(args.out_json, res)
         return 0
     if args.worker_sweep:
@@ -1415,7 +1876,7 @@ def main(argv: list[str] | None = None) -> int:
         _save_json(args.out_json, res)
         return 0
     if args.worker_profile is not None:
-        return _profile_r07_worker(args.worker_profile)
+        return _profile_r07_worker(args.worker_profile, m=args.profile_m, n=args.profile_n)
 
     summary = run_session(
         out_dir=args.out,
@@ -1426,6 +1887,9 @@ def main(argv: list[str] | None = None) -> int:
         max_turns=args.max_turns,
         self_check=args.self_check,
         shape_suite=args.shape_suite,
+        session_mode=args.session_mode,
+        target_shape=args.target_shape,
+        ablation_arm=args.ablation_arm,
     )
     print(json.dumps({
         "out": str(args.out),
