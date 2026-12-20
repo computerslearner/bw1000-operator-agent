@@ -1,0 +1,70 @@
+{
+  "shape_id": "S2_narrow",
+  "dims": {
+    "m": 64,
+    "k": 1024,
+    "n": 512
+  },
+  "parent_wall_us": 30.683,
+  "pytorch_wall_us": 7.774,
+  "gap_vs_pytorch": 3.947,
+  "launch_and_parallelism": {
+    "kernel_us": 36.0,
+    "kernel_wall_ratio": 1.1733,
+    "grid_blocks": 8,
+    "blocks_per_cu_80": 0.1,
+    "workgroup_size": 128,
+    "waves_per_block": 2,
+    "elements_per_block": null
+  },
+  "resources_and_residency": {
+    "vgpr": 88,
+    "sgpr": 32,
+    "agpr": 0,
+    "lds_bytes": 8192,
+    "scratch_bytes": 0,
+    "theoretical_max_waves_per_cu": 8,
+    "theoretical_max_blocks_per_cu": 4,
+    "occupancy_limiter": "vgpr"
+  },
+  "memory_and_sync_pmc": {
+    "eff_bw_GBs_logical": 34.59,
+    "alu_pct": 0.53,
+    "lds_bank_conflict_pct": 0.0,
+    "l1_stall_pct": 1.072,
+    "l2_hit_pct": 52.888,
+    "l2_read_amplification": 1.002,
+    "l2_write_amplification": 1.0,
+    "measured_dram_bytes": null,
+    "measured_occupancy": null
+  },
+  "compiled_code_audit": {
+    "global_vec_loads": 0,
+    "allreduce_count": 0,
+    "syncthreads_count": 2,
+    "mmac_call_count": 5,
+    "isa_global_load_wide_ratio": 1.0,
+    "isa_lds_read_wide_ratio": 0.0588,
+    "isa_v_mmac_count": 16
+  },
+  "bottleneck_diagnosis": {
+    "primary_bottleneck": "CU_UNDERFILL",
+    "bottlenecks": [
+      {
+        "code": "CU_UNDERFILL",
+        "severity": "high",
+        "evidence": "grid_blocks=8 < 80 CUs (10.0% fill)"
+      },
+      {
+        "code": "SCALAR_LDS_READ_IN_ISA",
+        "severity": "high",
+        "evidence": "ISA shows narrow 16b LDS reads (32 narrow vs 2 wide b64/b128)"
+      }
+    ],
+    "prescriptions": [
+      "Use smaller M/N output tile on this shape regime (e.g. 64x64 or 128x64) or split-K if kernel_us >> 20 us.",
+      "Change LDS operand layout/swizzle so matrix-core operands load via 64-bit ds_read_b64 instead of 16-bit ds_read_u16."
+    ],
+    "forbidden_actions": []
+  }
+}

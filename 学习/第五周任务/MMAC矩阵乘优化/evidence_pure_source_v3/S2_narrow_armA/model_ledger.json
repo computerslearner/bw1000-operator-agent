@@ -1,0 +1,118 @@
+{
+  "model": "Qwen3.8-Flash-Next",
+  "pci_bus_id": "0000:b8:00.0",
+  "session_mode": "pure_source",
+  "target_shape": "S2_narrow",
+  "ablation_arm": "wall_only",
+  "skill_bundle_sha256": "de0b7941216b7bd7904b888a2edda9078ee681854847183433f11363c760892a",
+  "model_calls": [
+    {
+      "step": 1,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 1537,
+      "completion_tokens": 33,
+      "total_tokens": 1570,
+      "elapsed_sec": 1.61,
+      "response_id": "chatcmpl-82bbbc64ce2c6e7c"
+    },
+    {
+      "step": 2,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 3761,
+      "completion_tokens": 2664,
+      "total_tokens": 6425,
+      "elapsed_sec": 102.595,
+      "response_id": "chatcmpl-937b78b4e70573c9"
+    },
+    {
+      "step": 3,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 6760,
+      "completion_tokens": 49,
+      "total_tokens": 6809,
+      "elapsed_sec": 3.466,
+      "response_id": "chatcmpl-b9ecdee5ecc78e5a"
+    },
+    {
+      "step": 4,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 6975,
+      "completion_tokens": 3025,
+      "total_tokens": 10000,
+      "elapsed_sec": 106.785,
+      "response_id": "chatcmpl-9a64a243b08eaec1"
+    },
+    {
+      "step": 5,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 10335,
+      "completion_tokens": 62,
+      "total_tokens": 10397,
+      "elapsed_sec": 3.49,
+      "response_id": "chatcmpl-80f4f39ad88f5115"
+    },
+    {
+      "step": 6,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 10564,
+      "completion_tokens": 3206,
+      "total_tokens": 13770,
+      "elapsed_sec": 113.08,
+      "response_id": "chatcmpl-bcef347950764f6d"
+    },
+    {
+      "step": 7,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 13805,
+      "completion_tokens": 1361,
+      "total_tokens": 15166,
+      "elapsed_sec": 49.114,
+      "response_id": "chatcmpl-a19fe71914dd5e7d"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "inspect_hardware_and_parent",
+      "elapsed_sec": 7.186
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 11.879
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 32.056
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 12.135
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 29.305
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "finalize_decision",
+      "elapsed_sec": 0.0
+    }
+  ],
+  "anomalies": []
+}

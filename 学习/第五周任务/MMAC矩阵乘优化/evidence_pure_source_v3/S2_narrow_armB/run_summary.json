@@ -1,0 +1,522 @@
+{
+  "schema_version": "week5-mmac-agent-v3-pure-source",
+  "session_mode": "pure_source",
+  "target_shape": "S2_narrow",
+  "ablation_arm": "hw_profile",
+  "shape_suite": "layered10",
+  "active_shapes": [
+    {
+      "shape_id": "S2_narrow",
+      "m": 64,
+      "k": 1024,
+      "n": 512
+    }
+  ],
+  "finished_at": "2026-12-18T19:28:40+0800",
+  "pci_bus_id": "0000:b8:00.0",
+  "skill_dir": "/srv/shaowenjie-storage/hlk-learning/week5-pure-source/skill_v3_pure_tl",
+  "skill_bundle_sha256": "de0b7941216b7bd7904b888a2edda9078ee681854847183433f11363c760892a",
+  "skill_files": {
+    "SKILL.md": "5cafea3076ec91d09838cc038e2b4d2c07c6f24d9e8769dd529e90c29c2e860e",
+    "references/matmul.md": "855b31a1f861d30e89f1c1a68dd9e003e6aeb4aec898acad11be5864570595cf"
+  },
+  "max_valid_candidates": 2,
+  "sweeps": [],
+  "candidates": {
+    "C1": {
+      "candidate_id": "C1",
+      "valid": true,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C1/candidate.py",
+      "mechanism_family": "mmac_pipeline",
+      "selected_skill_strategy": "Quick-card knob #4: software pipeline `for bk in T.Pipelined(k // tile_k, num_stages=2)` (watch LDS 8->16 KiB and VGPR/scratch; num_stages=3 often spills)",
+      "parent_evidence_ids": [
+        "parent_source_mmac",
+        "parent_profile_S2_narrow",
+        "monday_parent_baselines",
+        "monday_hardware_snapshot"
+      ],
+      "reversal_explanation": null,
+      "bottleneck_hypothesis": "On S2_narrow the parent kernel (37.0 us) is latency-bound on a serial 32-iteration copy->syncthreads->gemm dependency chain: only 8 blocks on 80 CUs (10% fill) with zero load/compute overlap, evidenced by alu_pct=0.53, l1_stall_pct=1.6, LDS bank conflicts 0%, and effective BW ~57 GB/s vs ~921 GB/s peak (2 MiB moved in 37 us). The K-loop never overlaps the next global->LDS copy with the current MMAC, so each of 32 serial iterations pays full global latency.",
+      "expected_metric_change": "Target-shape wall time drops from 30.8 us toward ~15 us (kernel_us 37 -> <25) because num_stages=2 double-buffers LDS (8->16 KiB, fits 4 blocks/CU) and overlaps global loads with MMAC; grid stays 8x128t so VGPR should stay <=128 with no scratch; 1024^3/2048^3 dispatch paths unchanged (same 128x128 branch, same 64x64 branch now pipelined).",
+      "falsification": "If paired-benchmark wall does not drop >5% vs parent, or hipprof shows kernel_us flat with scratch>0 / VGPR>128 spills, or v_mmac disappears, then software-pipeline overlap of the K chain is NOT the dominant stall and C2 must pivot to split-K to attack CU_UNDERFILL (8/80 blocks).",
+      "composed_dispatch": null,
+      "correctness": {
+        "passed": true,
+        "checks_passed": 6,
+        "max_abs_err": 0.00048828125
+      },
+      "fingerprint": {
+        "device_code_sha256": "aae51591d0ac28533f1aded55c8533d690dcd3ff139d91ca383b73356ae189c2",
+        "launch_sha256": "2d77d2ba5e64d914aad4797df11d7c1039bd6f3aa6355d7df93e860e404620c3",
+        "source_sha256": "909eacca7d74e9365ed9ac85f3ec492778a810bd39c91115716df4afed82a11c",
+        "combined_device_key": "0fcdfbc05ae1efd67bd5892490c379a4da90cee61622b2d628eff4ef90c23b1c"
+      },
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "S2_narrow": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        }
+      },
+      "isa_summary": {
+        "isa_arch": "gfx936",
+        "registers": {
+          "vgpr": 105,
+          "sgpr": 24,
+          "agpr": 0,
+          "scratch_bytes": 0,
+          "static_lds_bytes": 0
+        },
+        "occupancy": {
+          "block_threads": 128,
+          "block_waves": 2,
+          "waves_per_simd_vgpr": 2,
+          "max_blocks_per_cu_vgpr": 4,
+          "max_blocks_per_cu_lds": 16,
+          "blocks_per_cu": 4
+        },
+        "global_load": {
+          "vec4_128b": 0,
+          "vec2_64b": 16,
+          "scalar_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0,
+          "vec4_128b_ratio": 0.0
+        },
+        "global_store": {
+          "vec4_128b": 0,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 32,
+          "wide_ratio": 0.0
+        },
+        "lds_read": {
+          "wide_64_128b": 4,
+          "word_32b": 0,
+          "narrow_16b": 64,
+          "wide_ratio": 0.0588
+        },
+        "lds_write": {
+          "wide_64_128b": 12,
+          "word_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0
+        },
+        "v_mmac_count": 32,
+        "mmac_interleave": {
+          "max_mmac_burst": 8,
+          "lgkm_waits_near_mmac": 4,
+          "mmac_per_waitcnt": 0.94
+        },
+        "wave_shfl_count": 0,
+        "sync": {
+          "s_barrier": 2,
+          "s_waitcnt": 34
+        },
+        "isa_flags": [
+          "SUBOPTIMAL_64B_GLOBAL_LOAD: vec2_64b=16 > vec4_128b=0 (use 128-bit uint4 loads to halve global load instructions)",
+          "NARROW_16B_LDS_READS: 64/68 LDS reads are 16-bit u16 instead of b64/b128",
+          "SERIALIZED_WAITCNT_STAIRCASE: 4 lgkmcnt waits directly stall v_mmac (max_burst=8); reorder/ping-pong LDS reads",
+          "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+        ],
+        "status": "ok"
+      },
+      "paired_benchmark": {
+        "candidate_id": "C1",
+        "aa_calibration": {
+          "aa_d": 0.0011478665260804544,
+          "max_rel_iqr": 0.005568959276166384,
+          "gate_g": 0.03,
+          "attempts": 1,
+          "shapes": {
+            "S2_narrow": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 30.52635,
+              "ref_p90_us": 33.5753,
+              "ref_rel_iqr": 0.005568959276166384,
+              "cand_median_us": 30.49135,
+              "cand_p90_us": 32.6258,
+              "cand_rel_iqr": 0.0015742169500528745,
+              "speedup": 1.0011478665260805
+            }
+          },
+          "history": [
+            {
+              "attempt": 1,
+              "aa_d": 0.001148,
+              "max_rel_iqr": 0.005569,
+              "passed": true
+            }
+          ]
+        },
+        "per_shape": {
+          "S2_narrow": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.0982,
+              1.1056
+            ],
+            "pytorch_over_cand_range": [
+              0.2776,
+              0.2885
+            ],
+            "parent_median_us_screen": 30.501,
+            "cand_median_us_screen": 27.711,
+            "cand_p90_us_screen": 30.26
+          }
+        },
+        "promotion_eligible": true,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/timing/C1/01_screen_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.500850000000003,
+                "ref_p90_us": 33.658300000000004,
+                "ref_rel_iqr": 0.003917923598850478,
+                "cand_median_us": 27.711399999999998,
+                "cand_p90_us": 30.26035,
+                "cand_rel_iqr": 0.0011006300656047682,
+                "speedup": 1.1006607389016796,
+                "window_class": "gain"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/timing/C1/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.559350000000002,
+                "ref_p90_us": 33.57925,
+                "ref_rel_iqr": 0.00040904011374585155,
+                "cand_median_us": 27.8279,
+                "cand_p90_us": 30.69885,
+                "cand_rel_iqr": 0.0062527175963690935,
+                "speedup": 1.0981550889574851,
+                "window_class": "gain"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/timing/C1/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.553350000000002,
+                "ref_p90_us": 33.591750000000005,
+                "ref_rel_iqr": 0.008426244585291046,
+                "cand_median_us": 27.635399999999997,
+                "cand_p90_us": 28.6479,
+                "cand_rel_iqr": 0.000705616709003696,
+                "speedup": 1.1055873987711415,
+                "window_class": "gain"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/timing/C1/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.7898499999999995,
+                "ref_p90_us": 8.027800000000001,
+                "ref_rel_iqr": 0.057568502602745916,
+                "cand_median_us": 28.0619,
+                "cand_p90_us": 28.474349999999998,
+                "cand_rel_iqr": 0.002939929227885481,
+                "speedup": 0.277595244798107
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/timing/C1/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.766299999999999,
+                "ref_p90_us": 8.30035,
+                "ref_rel_iqr": 0.04460940216061702,
+                "cand_median_us": 27.889400000000002,
+                "cand_p90_us": 28.2669,
+                "cand_rel_iqr": 0.00987830501911111,
+                "speedup": 0.27846780497249846
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/timing/C1/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 8.08335,
+                "ref_p90_us": 8.35285,
+                "ref_rel_iqr": 0.062096779181898584,
+                "cand_median_us": 28.0199,
+                "cand_p90_us": 28.5409,
+                "cand_rel_iqr": 0.014061434908761215,
+                "speedup": 0.2884860402785163
+              }
+            }
+          }
+        ]
+      },
+      "profile": {
+        "candidate_id": "C1",
+        "shape_id": "S2_narrow",
+        "shapes": {
+          "S2_narrow": {
+            "dims": {
+              "m": 64,
+              "k": 1024,
+              "n": 512
+            },
+            "pmc_compact": [
+              {
+                "kernel_name": "gemm_kernel",
+                "grid_blocks": 8,
+                "workgroup_size": 128,
+                "kernel_us": 34.0,
+                "vgpr": 108,
+                "sgpr": 32,
+                "agpr": 0,
+                "lds_bytes": 16384,
+                "scratch_bytes": 0,
+                "alu_pct": 1.033,
+                "gflops": 148.36,
+                "lds_bank_conflict_pct": 0.0,
+                "l1_active_pct": 8.084,
+                "l1_stall_pct": 1.696,
+                "l2_hit_pct": 53.041,
+                "l2_read_kb": 1155.94,
+                "l2_read_requests": 18495,
+                "l2_read_amplification": 1.003,
+                "l2_write_kb": 64.0,
+                "l2_write_requests": 1024,
+                "l2_write_amplification": 1.0
+              }
+            ],
+            "raw_dir": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/profiles/C1/S2_narrow",
+            "parent_vs_cand_diff": {
+              "primary_bottleneck": "CU_UNDERFILL",
+              "occupancy_limiter": "vgpr_and_lds",
+              "residency_delta": {
+                "vgpr": "88 (8w/CU) -> 108 (8w/CU)",
+                "sgpr": "32 -> 32",
+                "agpr": "0 -> 0 (gfx936 accumulates in VGPR)",
+                "lds_bytes": "8192 (16w/CU) -> 16384 (8w/CU)",
+                "scratch_bytes": "0 -> 0"
+              },
+              "pmc_delta": {
+                "kernel_us": "37.0 -> 34.0",
+                "alu_pct": "0.528 -> 1.033",
+                "lds_bank_conflict_pct": "0.0 -> 0.0",
+                "l1_stall_pct": "1.603 -> 1.696",
+                "l2_hit_pct": "52.891 -> 53.041",
+                "l2_read_kb": "1154.75 -> 1155.94",
+                "l2_read_amplification": "1.002 -> 1.003",
+                "l2_write_kb": "64.0 -> 64.0"
+              },
+              "isa_delta": {
+                "global_load_wide_ratio": "1.0 -> 1.0",
+                "lds_read_wide_ratio": "0.0588 -> 0.0588",
+                "v_mmac_count": "16 -> 32",
+                "wave_shfl_count": "0 -> 0",
+                "isa_flags": [
+                  "SUBOPTIMAL_64B_GLOBAL_LOAD: vec2_64b=16 > vec4_128b=0 (use 128-bit uint4 loads to halve global load instructions)",
+                  "NARROW_16B_LDS_READS: 64/68 LDS reads are 16-bit u16 instead of b64/b128"
+                ]
+              },
+              "next_action_hints": [
+                "Use smaller M/N output tile on this shape regime (e.g. 64x64 or 128x64) or split-K if kernel_us >> 20 us.",
+                "Change LDS operand layout/swizzle so matrix-core operands load via 64-bit ds_read_b64 instead of 16-bit ds_read_u16."
+              ],
+              "forbidden_actions": []
+            }
+          }
+        },
+        "pmc_compact": [
+          {
+            "kernel_name": "gemm_kernel",
+            "grid_blocks": 8,
+            "workgroup_size": 128,
+            "kernel_us": 34.0,
+            "vgpr": 108,
+            "sgpr": 32,
+            "agpr": 0,
+            "lds_bytes": 16384,
+            "scratch_bytes": 0,
+            "alu_pct": 1.033,
+            "gflops": 148.36,
+            "lds_bank_conflict_pct": 0.0,
+            "l1_active_pct": 8.084,
+            "l1_stall_pct": 1.696,
+            "l2_hit_pct": 53.041,
+            "l2_read_kb": 1155.94,
+            "l2_read_requests": 18495,
+            "l2_read_amplification": 1.003,
+            "l2_write_kb": 64.0,
+            "l2_write_requests": 1024,
+            "l2_write_amplification": 1.0
+          }
+        ],
+        "parent_vs_cand_diff": {
+          "primary_bottleneck": "CU_UNDERFILL",
+          "occupancy_limiter": "vgpr_and_lds",
+          "residency_delta": {
+            "vgpr": "88 (8w/CU) -> 108 (8w/CU)",
+            "sgpr": "32 -> 32",
+            "agpr": "0 -> 0 (gfx936 accumulates in VGPR)",
+            "lds_bytes": "8192 (16w/CU) -> 16384 (8w/CU)",
+            "scratch_bytes": "0 -> 0"
+          },
+          "pmc_delta": {
+            "kernel_us": "37.0 -> 34.0",
+            "alu_pct": "0.528 -> 1.033",
+            "lds_bank_conflict_pct": "0.0 -> 0.0",
+            "l1_stall_pct": "1.603 -> 1.696",
+            "l2_hit_pct": "52.891 -> 53.041",
+            "l2_read_kb": "1154.75 -> 1155.94",
+            "l2_read_amplification": "1.002 -> 1.003",
+            "l2_write_kb": "64.0 -> 64.0"
+          },
+          "isa_delta": {
+            "global_load_wide_ratio": "1.0 -> 1.0",
+            "lds_read_wide_ratio": "0.0588 -> 0.0588",
+            "v_mmac_count": "16 -> 32",
+            "wave_shfl_count": "0 -> 0",
+            "isa_flags": [
+              "SUBOPTIMAL_64B_GLOBAL_LOAD: vec2_64b=16 > vec4_128b=0 (use 128-bit uint4 loads to halve global load instructions)",
+              "NARROW_16B_LDS_READS: 64/68 LDS reads are 16-bit u16 instead of b64/b128"
+            ]
+          },
+          "next_action_hints": [
+            "Use smaller M/N output tile on this shape regime (e.g. 64x64 or 128x64) or split-K if kernel_us >> 20 us.",
+            "Change LDS operand layout/swizzle so matrix-core operands load via 64-bit ds_read_b64 instead of 16-bit ds_read_u16."
+          ],
+          "forbidden_actions": []
+        },
+        "dynamic_unknown": {
+          "measured_occupancy": null,
+          "measured_dram_bytes": null,
+          "per_reason_stall_breakdown": null
+        }
+      }
+    },
+    "C2": {
+      "candidate_id": "C2",
+      "valid": false,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C2/candidate.py",
+      "stage": "compile_or_runtime",
+      "error": "Loading tilelang libs from dev root: /srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/build\nTraceback (most recent call last):\n  File \"/srv/hlk-learning/week5-pure-source/MMAC矩阵乘优化/harness_mmac/week5_mmac_runner.py\", line 1989, in main\n    res = _run_correctness_gate(args.worker_gate, args.shape_suite, target_shape=args.target_shape)\n  File \"/srv/hlk-learning/week5-pure-source/MMAC矩阵乘优化/harness_mmac/week5_mmac_runner.py\", line 712, in _run_correctness_gate\n    fn = mod.build(m, k, n)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C2/candidate.py\", line 47, in build\n    def gemm(A: T.Tensor((m, k), \"float16\"), B: T.Tensor((k, n), \"float16\"), C: T.Tensor((m, n), \"float16\")):\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1545, in prim_func\n    return impl(func) if func is not None else impl\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1543, in impl\n    raise e\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1536, in impl\n    ir_gen.gen(builder)(**annot)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C2/candidate.py\", line 57, in gemm\n    T.copy(A[bm * tile_m + w * warp_rows, (k // tile_k // 4) * w * tile_k],\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/copy_op.py\", line 398, in copy\n    src, dst = _normalize_copy_regions(src, dst)\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/copy_op.py\", line 337, in _normalize_copy_regions\n    src = to_buffer_region(src, access_type=\"r\", extents=src_extent)\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/utils/language.py\", line 237, in to_buffer_region\n    assert len(obj.indices) == len(exts)\nAssertionError\n",
+      "repair_attempt": 1
+    },
+    "C3": {
+      "candidate_id": "C3",
+      "valid": false,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C3/candidate.py",
+      "stage": "compile_or_runtime",
+      "error": "矩阵乘优化/harness_mmac/week5_mmac_runner.py\", line 1989, in main\n    res = _run_correctness_gate(args.worker_gate, args.shape_suite, target_shape=args.target_shape)\n  File \"/srv/hlk-learning/week5-pure-source/MMAC矩阵乘优化/harness_mmac/week5_mmac_runner.py\", line 712, in _run_correctness_gate\n    fn = mod.build(m, k, n)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C3/candidate.py\", line 50, in build\n    def gemm(A: T.Tensor((m, k), \"float16\"), B: T.Tensor((k, n), \"float16\"), C: T.Tensor((m, n), \"float16\")):\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1545, in prim_func\n    return impl(func) if func is not None else impl\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1543, in impl\n    raise e\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1536, in impl\n    ir_gen.gen(builder)(**annot)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C3/candidate.py\", line 66, in gemm\n    nxt = left1 if i % 2 == 0 else left0\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 637, in ifexp\n    return tirx.if_then_else(cond, then(), otherwise())\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/3rdparty/tvm/python/tvm/tirx/script/builder/ir.py\", line 2050, in wrapped\n    return func(*args, **kwargs)\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/3rdparty/tvm/python/tvm/tirx/op.py\", line 3166, in if_then_else\n    return _ffi_api._OpIfThenElse(cond, t, f, span)  # type: ignore\n  File \"python/tvm_ffi/cython/function.pxi\", line 968, in tvm_ffi.core.Function.__call__\nTypeError: Mismatched type on argument #2 when calling: `tirx._OpIfThenElse(0: ir.PrimExpr, 1: ir.PrimExpr, 2: ir.PrimExpr, 3: ir.Span) -> ir.PrimExpr`. Expected `ir.PrimExpr` but got `tirx.Buffer`\n",
+      "repair_attempt": 2
+    },
+    "C4": {
+      "candidate_id": "C4",
+      "valid": false,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C4/candidate.py",
+      "stage": "compile_or_runtime",
+      "error": "Loading tilelang libs from dev root: /srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/build\nTraceback (most recent call last):\n  File \"/srv/hlk-learning/week5-pure-source/MMAC矩阵乘优化/harness_mmac/week5_mmac_runner.py\", line 1989, in main\n    res = _run_correctness_gate(args.worker_gate, args.shape_suite, target_shape=args.target_shape)\n  File \"/srv/hlk-learning/week5-pure-source/MMAC矩阵乘优化/harness_mmac/week5_mmac_runner.py\", line 712, in _run_correctness_gate\n    fn = mod.build(m, k, n)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C4/candidate.py\", line 50, in build\n    def gemm(A: T.Tensor((m, k), \"float16\"), B: T.Tensor((k, n), \"float16\"), C: T.Tensor((m, n), \"float16\")):\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1545, in prim_func\n    return impl(func) if func is not None else impl\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1543, in impl\n    raise e\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1536, in impl\n    ir_gen.gen(builder)(**annot)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armB/candidates/C4/candidate.py\", line 69, in gemm\n    T.gemm(left0[w * warp_rows:(w + 1) * warp_rows, :], right0, warp_acc[w, :, :], clear_accum=False)\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/gemm_op.py\", line 194, in gemm\n    return _gemm_impl(\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/gemm_op.py\", line 71, in _gemm_impl\n    assert len(C_shape) == 2, \"current only support C as a 2D tensor\"\nAssertionError: current only support C as a 2D tensor\n",
+      "repair_attempt": 3
+    }
+  },
+  "aa_calibration": {
+    "aa_d": 0.0011478665260804544,
+    "max_rel_iqr": 0.005568959276166384,
+    "gate_g": 0.03,
+    "attempts": 1,
+    "shapes": {
+      "S2_narrow": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 30.52635,
+        "ref_p90_us": 33.5753,
+        "ref_rel_iqr": 0.005568959276166384,
+        "cand_median_us": 30.49135,
+        "cand_p90_us": 32.6258,
+        "cand_rel_iqr": 0.0015742169500528745,
+        "speedup": 1.0011478665260805
+      }
+    },
+    "history": [
+      {
+        "attempt": 1,
+        "aa_d": 0.001148,
+        "max_rel_iqr": 0.005569,
+        "passed": true
+      }
+    ]
+  },
+  "final_decision": {
+    "action": "archive_candidate",
+    "selected_candidate_id": "C1",
+    "stop_reason": "C1 (T.Pipelined num_stages=2 on the divisible K loop, 64x64x32/128t geometry preserved) passed all correctness gates (6/6 checks incl. K%32!=0 tails, v_mmac=32, no scratch) and delivered a 3-window confirmed same-card gain: median 27.71 us vs parent 30.50 us (parent/cand 1.098-1.106, A/A gate 0.03 passed, promotion_eligible=true); hipprof confirms kernel_us 37.0->34.0, alu_pct 0.528->1.033, LDS 8->16 KiB within budget. The C2 mechanism-family switch (intra-block split-K with per-warp K-slices, targeting the residual CU_UNDERFILL/serialized lgkmcnt-stalled MMAC tail: mmac_per_waitcnt=0.94, 8/80 CU fill) was falsified at the lowering level after both repair turns: this TileLang-Hygon backend asserts T.gemm C-fragment must be 2D and intercepts buffer-valued Python ternaries, so warp-private split-K accumulation is not expressible in pure TileLang here. Both valid candidate slots are now consumed (C1 archived; C2 slot failed compile/correctness), so the session ends with C1 archived over parent."
+  },
+  "cost": {
+    "model_requests": 11,
+    "tool_calls": 12,
+    "total_tokens": 416818,
+    "model_wall_sec": 737.57,
+    "anomalies": 0
+  }
+}

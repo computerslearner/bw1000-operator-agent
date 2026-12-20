@@ -1,0 +1,60 @@
+{
+  "device": "HCU[5] (0000:b8:00.0)",
+  "protocol": "3 independent paired processes (seeds 4001/4002/4003), full-call wall with output allocation",
+  "mmac_dual_pytorch_ref": {
+    "S2_narrow": {
+      "dims": {"m": 64, "k": 1024, "n": 512},
+      "candidate": "C3 (pure-TileLang 2-Stage Split-K)",
+      "vs_pytorch_thesis_fp32_ref": {
+        "ref_expr": "(a.float() @ b.float()).half()",
+        "ref_med_us": 26.474,
+        "cand_med_us": 20.580,
+        "speedup_med": 1.2873,
+        "speedup_range": [1.2593, 1.3008]
+      },
+      "vs_pytorch_native_fp16_mm": {
+        "ref_expr": "torch.mm(a, b)",
+        "ref_med_us": 7.841,
+        "cand_med_us": 20.211,
+        "speedup_med": 0.3828,
+        "speedup_range": [0.3797, 0.3882]
+      }
+    },
+    "M4_oddK": {
+      "dims": {"m": 512, "k": 1040, "n": 512},
+      "candidate": "C1 (pure-TileLang fast K-main + single tail)",
+      "vs_pytorch_thesis_fp32_ref": {
+        "ref_expr": "(a.float() @ b.float()).half()",
+        "ref_med_us": 47.708,
+        "cand_med_us": 28.424,
+        "speedup_med": 1.6808,
+        "speedup_range": [1.6748, 1.6825]
+      },
+      "vs_pytorch_native_fp16_mm": {
+        "ref_expr": "torch.mm(a, b)",
+        "ref_med_us": 11.420,
+        "cand_med_us": 28.058,
+        "speedup_med": 0.4070,
+        "speedup_range": [0.4041, 0.4080]
+      }
+    },
+    "L1_sq": {
+      "dims": {"m": 2048, "k": 2048, "n": 2048},
+      "candidate": "parent_mmac retained (pure-TileLang 128x128x32 swizzled)",
+      "vs_pytorch_thesis_fp32_ref": {
+        "ref_expr": "(a.float() @ b.float()).half()",
+        "ref_med_us": 446.173,
+        "cand_med_us": 187.946,
+        "speedup_med": 2.3748,
+        "speedup_range": [2.3646, 2.3762]
+      },
+      "vs_pytorch_native_fp16_mm": {
+        "ref_expr": "torch.mm(a, b)",
+        "ref_med_us": 61.405,
+        "cand_med_us": 186.785,
+        "speedup_med": 0.3287,
+        "speedup_range": [0.3287, 0.3288]
+      }
+    }
+  }
+}

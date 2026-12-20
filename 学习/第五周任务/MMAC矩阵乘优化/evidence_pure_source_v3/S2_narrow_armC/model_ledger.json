@@ -1,0 +1,178 @@
+{
+  "model": "Qwen3.8-Flash-Next",
+  "pci_bus_id": "0000:b8:00.0",
+  "session_mode": "pure_source",
+  "target_shape": "S2_narrow",
+  "ablation_arm": "hw_profile_skill",
+  "skill_bundle_sha256": "de0b7941216b7bd7904b888a2edda9078ee681854847183433f11363c760892a",
+  "model_calls": [
+    {
+      "step": 1,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 2239,
+      "completion_tokens": 32,
+      "total_tokens": 2271,
+      "elapsed_sec": 2.67,
+      "response_id": "chatcmpl-a0988483b706219e"
+    },
+    {
+      "step": 2,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 14654,
+      "completion_tokens": 2946,
+      "total_tokens": 17600,
+      "elapsed_sec": 183.864,
+      "response_id": "chatcmpl-91dd62d064f80894"
+    },
+    {
+      "step": 3,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 19427,
+      "completion_tokens": 5422,
+      "total_tokens": 24849,
+      "elapsed_sec": 322.039,
+      "response_id": "chatcmpl-a2931ab96bd723bc"
+    },
+    {
+      "step": 4,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 25525,
+      "completion_tokens": 1333,
+      "total_tokens": 26858,
+      "elapsed_sec": 82.901,
+      "response_id": "chatcmpl-9cd95aea684f20f2"
+    },
+    {
+      "step": 5,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 27244,
+      "completion_tokens": 979,
+      "total_tokens": 28223,
+      "elapsed_sec": 60.863,
+      "response_id": "chatcmpl-9e0a79635a92cde0"
+    },
+    {
+      "step": 6,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 29372,
+      "completion_tokens": 250,
+      "total_tokens": 29622,
+      "elapsed_sec": 14.786,
+      "response_id": "chatcmpl-8a6063609154cead"
+    },
+    {
+      "step": 7,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 29789,
+      "completion_tokens": 206,
+      "total_tokens": 29995,
+      "elapsed_sec": 10.66,
+      "response_id": "chatcmpl-bdbcf032dd55beb2"
+    },
+    {
+      "step": 8,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 32175,
+      "completion_tokens": 3487,
+      "total_tokens": 35662,
+      "elapsed_sec": 192.116,
+      "response_id": "chatcmpl-850ab48f5d0bfe91"
+    },
+    {
+      "step": 9,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 36820,
+      "completion_tokens": 138,
+      "total_tokens": 36958,
+      "elapsed_sec": 10.103,
+      "response_id": "chatcmpl-85c6166d31890c71"
+    },
+    {
+      "step": 10,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 37123,
+      "completion_tokens": 129,
+      "total_tokens": 37252,
+      "elapsed_sec": 8.485,
+      "response_id": "chatcmpl-b55d122f8dfe9606"
+    },
+    {
+      "step": 11,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 39436,
+      "completion_tokens": 1959,
+      "total_tokens": 41395,
+      "elapsed_sec": 109.733,
+      "response_id": "chatcmpl-ba16260bc48fe217"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "inspect_hardware_and_parent",
+      "elapsed_sec": 22.948
+    },
+    {
+      "tool": "estimate_mmac_config",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "submit_mmac_candidate",
+      "elapsed_sec": 2.489
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 2.563
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 11.562
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 31.305
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 8.661
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 11.14
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 29.64
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 8.737
+    },
+    {
+      "tool": "finalize_decision",
+      "elapsed_sec": 0.0
+    }
+  ],
+  "anomalies": []
+}

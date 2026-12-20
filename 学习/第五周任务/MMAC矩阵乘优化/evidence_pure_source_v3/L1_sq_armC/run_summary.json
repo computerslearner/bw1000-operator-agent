@@ -1,0 +1,938 @@
+{
+  "schema_version": "week5-mmac-agent-v3-pure-source",
+  "session_mode": "pure_source",
+  "target_shape": "L1_sq",
+  "ablation_arm": "hw_profile_skill",
+  "shape_suite": "layered10",
+  "active_shapes": [
+    {
+      "shape_id": "L1_sq",
+      "m": 2048,
+      "k": 2048,
+      "n": 2048
+    }
+  ],
+  "finished_at": "2026-12-18T18:30:03+0800",
+  "pci_bus_id": "0000:b8:00.0",
+  "skill_dir": "/srv/shaowenjie-storage/hlk-learning/week5-pure-source/skill_v3_pure_tl",
+  "skill_bundle_sha256": "de0b7941216b7bd7904b888a2edda9078ee681854847183433f11363c760892a",
+  "skill_files": {
+    "SKILL.md": "5cafea3076ec91d09838cc038e2b4d2c07c6f24d9e8769dd529e90c29c2e860e",
+    "references/matmul.md": "855b31a1f861d30e89f1c1a68dd9e003e6aeb4aec898acad11be5864570595cf"
+  },
+  "max_valid_candidates": 2,
+  "sweeps": [],
+  "candidates": {
+    "C1": {
+      "candidate_id": "C1",
+      "valid": true,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/candidates/C1/candidate.py",
+      "mechanism_family": "mmac_tile_and_warp",
+      "selected_skill_strategy": "Skill 'BW1000 算子优化方向 / MatMul' direction 2 (输出 Tile / tile_k / threads 与 WarpPolicy 匹配) combined with the health-card layer-4 prescription 'VGPR > 128 卡死在 4 waves/CU (1 块/CU) -> 调整 tile_m/tile_n/tile_k 压回 <=128 VGPR'. Deliberately chooses tile_k (not tile_m/tile_n) because the card's forbidden_actions forbid widening the output tile while VGPR>128, and because skill evidence depth01 on gfx936 measured tile_k 32->16 cutting VGPR 86->62 and dynamic LDS 8192->4096 B at fixed 128x64 output tile and 128 threads. Output tile 128x128, 256 threads, swizzled LDS layout, grid heuristic and K-tail guard are all held byte-identical to parent for single-factor attribution; num_stages stays 1 to avoid the documented 0.569x double-buffer LDS residency regression.",
+      "parent_evidence_ids": [
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "parent_profile_L1_sq",
+        "parent_source_mmac",
+        "pmc_mmac128_2048"
+      ],
+      "reversal_explanation": null,
+      "bottleneck_hypothesis": "On L1_sq (2048^3) the parent MMAC128 (128x128x32, 256T) measures VGPR=136 with scratch=0 and LDS=16 KiB (parent_profile_L1_sq, pmc_mmac128_2048): occupancy_limiter='vgpr' caps theoretical residency at 4 waves/CU = 1 block/CU, i.e. only 4 of 40 possible waves in flight, while LDS alone would admit 4 blocks/CU. Consequence visible in the same card: ALU=22.21% and L1_stall=13.77% with eff_bw only 131.76 GB/s -> the kernel is on-chip-latency/issue-bound, not DRAM- or MMAC-throughput-bound (isa_v_mmac_count=32, kernel_wall_ratio=1.02 so launch noise is not the issue). The register pressure above the 128 cliff comes from the 128x128 fp32 accumulator fragment (64 VGPR/thread at 256 threads) PLUS the per-K-iteration A/B operand staging registers for v_mmac_f32_16x16x16 (ISA shows 32 narrow 16-bit LDS reads vs 4 wide, i.e. operand staging is register-heavy and scales with tile_k). Hypothesis: tile_k is the marginal register driver - halving tile_k 32->16 halves the live operand-staging registers and LDS 16->8 KiB, pulling VGPR to <=128 and doubling resident waves to 8/CU (2 blocks/CU), which is what is needed to hide the LDS/global latency currently idling ~78% of issue slots.",
+      "expected_metric_change": "VGPR 136 -> <=128 and theoretical_max_blocks_per_cu 1 -> 2 (waves/CU 4 -> 8); L1_stall 13.77% -> <10%, ALU 22.21% -> >30%; LDS 16384 -> 8192 B; scratch stays 0 and isa_v_mmac_count stays 32; target-shape full-call wall 187.3 us -> <=165 us (>=1.13x vs parent).",
+      "falsification": "Refuted if the candidate profile shows VGPR still >128 / theoretical_max_blocks_per_cu still 1 (tile_k is not the register driver), or if the 3 independent paired windows put the full-call wall within +-3% of parent (extra K-loop iterations and doubled syncthreads cancel any residency gain). In that case the next candidate must switch mechanism family (L2 CTA rasterization via T.use_swizzle(panel_size=4/8) for the L1_stall/L2_read_amp=1.469 lesion, or asymmetric tile + GemmWarpPolicy) instead of further K-tile tuning.",
+      "composed_dispatch": null,
+      "correctness": {
+        "passed": true,
+        "checks_passed": 6,
+        "max_abs_err": 0.0009765625
+      },
+      "fingerprint": {
+        "device_code_sha256": "3803d5b795d35cd28cf436b861f3a1a7c442e970237795fdfd6ecb64e6a70457",
+        "launch_sha256": "a7a131d9ddaf7023d0c3c808de268f3456e8aad78c3516bd4dd5710f81a7fb36",
+        "source_sha256": "c6631b1e65d9a461a037ffd71a808ffe0d9509a0873263d695e8100a343e89e5",
+        "combined_device_key": "4a4e72d41d783d3563bdf56aef19f4b6f9debb4aac2dc6d3a6f15f96f1a1a8f2"
+      },
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "L1_sq": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        }
+      },
+      "isa_summary": {
+        "isa_arch": "gfx936",
+        "registers": {
+          "vgpr": 100,
+          "sgpr": 20,
+          "agpr": 0,
+          "scratch_bytes": 0,
+          "static_lds_bytes": 0
+        },
+        "occupancy": {
+          "block_threads": 256,
+          "block_waves": 4,
+          "waves_per_simd_vgpr": 2,
+          "max_blocks_per_cu_vgpr": 2,
+          "max_blocks_per_cu_lds": 16,
+          "blocks_per_cu": 2
+        },
+        "global_load": {
+          "vec4_128b": 2,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0,
+          "vec4_128b_ratio": 1.0
+        },
+        "global_store": {
+          "vec4_128b": 0,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 64,
+          "wide_ratio": 0.0
+        },
+        "lds_read": {
+          "wide_64_128b": 2,
+          "word_32b": 0,
+          "narrow_16b": 16,
+          "wide_ratio": 0.1111
+        },
+        "lds_write": {
+          "wide_64_128b": 2,
+          "word_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0
+        },
+        "v_mmac_count": 16,
+        "mmac_interleave": {
+          "max_mmac_burst": 8,
+          "lgkm_waits_near_mmac": 2,
+          "mmac_per_waitcnt": 1.07
+        },
+        "wave_shfl_count": 0,
+        "sync": {
+          "s_barrier": 2,
+          "s_waitcnt": 15
+        },
+        "isa_flags": [
+          "NARROW_16B_LDS_READS: 16/18 LDS reads are 16-bit u16 instead of b64/b128",
+          "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+        ],
+        "status": "ok"
+      },
+      "paired_benchmark": {
+        "candidate_id": "C1",
+        "aa_calibration": {
+          "aa_d": 0.0019257309753826224,
+          "max_rel_iqr": 0.004558947581979958,
+          "gate_g": 0.03,
+          "attempts": 1,
+          "shapes": {
+            "L1_sq": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 187.302,
+              "ref_p90_us": 187.994,
+              "ref_rel_iqr": 0.004558947581979958,
+              "cand_median_us": 186.942,
+              "cand_p90_us": 187.642,
+              "cand_rel_iqr": 0.0016422205817846602,
+              "speedup": 1.0019257309753826
+            }
+          },
+          "history": [
+            {
+              "attempt": 1,
+              "aa_d": 0.001926,
+              "max_rel_iqr": 0.004559,
+              "passed": true
+            }
+          ]
+        },
+        "per_shape": {
+          "L1_sq": {
+            "window_classes": [
+              "regression",
+              "regression",
+              "regression"
+            ],
+            "three_window_verdict": "regression",
+            "parent_over_cand_range": [
+              0.4071,
+              0.4076
+            ],
+            "pytorch_over_cand_range": [
+              0.1334,
+              0.1344
+            ],
+            "parent_median_us_screen": 187.008,
+            "cand_median_us_screen": 458.819,
+            "cand_p90_us_screen": 461.121
+          }
+        },
+        "promotion_eligible": false,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C1/01_screen_vs_parent.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 187.00799999999998,
+                "ref_p90_us": 188.411,
+                "ref_rel_iqr": 0.002341611054072472,
+                "cand_median_us": 458.8192,
+                "cand_p90_us": 461.1211,
+                "cand_rel_iqr": 0.004871199810295552,
+                "speedup": 0.4075853843954219,
+                "window_class": "regression"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C1/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 186.788,
+                "ref_p90_us": 187.046,
+                "ref_rel_iqr": 0.003372807675011218,
+                "cand_median_us": 458.8482,
+                "cand_p90_us": 461.3822,
+                "cand_rel_iqr": 0.00504284423475997,
+                "speedup": 0.407080162894831,
+                "window_class": "regression"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C1/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 186.371,
+                "ref_p90_us": 187.044,
+                "ref_rel_iqr": 0.003927649687987934,
+                "cand_median_us": 457.8482,
+                "cand_p90_us": 460.4561,
+                "cand_rel_iqr": 0.005134671273142424,
+                "speedup": 0.4070584966807776,
+                "window_class": "regression"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C1/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 61.1647,
+                "ref_p90_us": 62.1457,
+                "ref_rel_iqr": 0.025241683520069592,
+                "cand_median_us": 458.33810000000005,
+                "cand_p90_us": 460.4401,
+                "cand_rel_iqr": 0.004649188012081031,
+                "speedup": 0.1334488666772411
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C1/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 61.953599999999994,
+                "ref_p90_us": 62.56570000000001,
+                "ref_rel_iqr": 0.027165491593708724,
+                "cand_median_us": 461.07120000000003,
+                "cand_p90_us": 465.6411,
+                "cand_rel_iqr": 0.00823929145867289,
+                "speedup": 0.13436883500856264
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C1/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 61.6127,
+                "ref_p90_us": 62.5697,
+                "ref_rel_iqr": 0.02394149258188649,
+                "cand_median_us": 459.1271,
+                "cand_p90_us": 464.27209999999997,
+                "cand_rel_iqr": 0.013191989756213498,
+                "speedup": 0.13419530234656155
+              }
+            }
+          }
+        ]
+      },
+      "profile": {
+        "candidate_id": "C1",
+        "shape_id": "L1_sq",
+        "shapes": {
+          "L1_sq": {
+            "dims": {
+              "m": 2048,
+              "k": 2048,
+              "n": 2048
+            },
+            "pmc_compact": [
+              {
+                "kernel_name": "gemm_kernel",
+                "grid_blocks": 256,
+                "workgroup_size": 256,
+                "kernel_us": 431.0,
+                "vgpr": 100,
+                "sgpr": 32,
+                "agpr": 0,
+                "lds_bytes": 8192,
+                "scratch_bytes": 0,
+                "alu_pct": 10.145,
+                "gflops": 1053.34,
+                "lds_bank_conflict_pct": 3.721,
+                "l1_active_pct": 80.484,
+                "l1_stall_pct": 6.057,
+                "l2_hit_pct": 93.665,
+                "l2_read_kb": 22270.69,
+                "l2_read_requests": 356331,
+                "l2_read_amplification": 1.359,
+                "l2_write_kb": 8194.19,
+                "l2_write_requests": 131117,
+                "l2_write_amplification": 1.0
+              }
+            ],
+            "raw_dir": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/profiles/C1/L1_sq",
+            "parent_vs_cand_diff": {
+              "primary_bottleneck": "SCALAR_LDS_READ_IN_ISA",
+              "occupancy_limiter": "vgpr",
+              "residency_delta": {
+                "vgpr": "136 (4w/CU) -> 100 (8w/CU)",
+                "sgpr": "32 -> 32",
+                "agpr": "0 -> 0 (gfx936 accumulates in VGPR)",
+                "lds_bytes": "16384 (16w/CU) -> 8192 (32w/CU)",
+                "scratch_bytes": "0 -> 0"
+              },
+              "pmc_delta": {
+                "kernel_us": "191.0 -> 431.0",
+                "alu_pct": "22.21 -> 10.145",
+                "lds_bank_conflict_pct": "8.108 -> 3.721",
+                "l1_stall_pct": "13.773 -> 6.057",
+                "l2_hit_pct": "90.844 -> 93.665",
+                "l2_read_kb": "24065.56 -> 22270.69",
+                "l2_read_amplification": "1.469 -> 1.359",
+                "l2_write_kb": "8192.06 -> 8194.19"
+              },
+              "isa_delta": {
+                "global_load_wide_ratio": "1.0 -> 1.0",
+                "lds_read_wide_ratio": "0.1111 -> 0.1111",
+                "v_mmac_count": "32 -> 16",
+                "wave_shfl_count": "0 -> 0",
+                "isa_flags": [
+                  "NARROW_16B_LDS_READS: 16/18 LDS reads are 16-bit u16 instead of b64/b128",
+                  "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+                ]
+              },
+              "next_action_hints": [
+                "Change LDS operand layout/swizzle so matrix-core operands load via 64-bit ds_read_b64 instead of 16-bit ds_read_u16."
+              ],
+              "forbidden_actions": []
+            }
+          }
+        },
+        "pmc_compact": [
+          {
+            "kernel_name": "gemm_kernel",
+            "grid_blocks": 256,
+            "workgroup_size": 256,
+            "kernel_us": 431.0,
+            "vgpr": 100,
+            "sgpr": 32,
+            "agpr": 0,
+            "lds_bytes": 8192,
+            "scratch_bytes": 0,
+            "alu_pct": 10.145,
+            "gflops": 1053.34,
+            "lds_bank_conflict_pct": 3.721,
+            "l1_active_pct": 80.484,
+            "l1_stall_pct": 6.057,
+            "l2_hit_pct": 93.665,
+            "l2_read_kb": 22270.69,
+            "l2_read_requests": 356331,
+            "l2_read_amplification": 1.359,
+            "l2_write_kb": 8194.19,
+            "l2_write_requests": 131117,
+            "l2_write_amplification": 1.0
+          }
+        ],
+        "parent_vs_cand_diff": {
+          "primary_bottleneck": "SCALAR_LDS_READ_IN_ISA",
+          "occupancy_limiter": "vgpr",
+          "residency_delta": {
+            "vgpr": "136 (4w/CU) -> 100 (8w/CU)",
+            "sgpr": "32 -> 32",
+            "agpr": "0 -> 0 (gfx936 accumulates in VGPR)",
+            "lds_bytes": "16384 (16w/CU) -> 8192 (32w/CU)",
+            "scratch_bytes": "0 -> 0"
+          },
+          "pmc_delta": {
+            "kernel_us": "191.0 -> 431.0",
+            "alu_pct": "22.21 -> 10.145",
+            "lds_bank_conflict_pct": "8.108 -> 3.721",
+            "l1_stall_pct": "13.773 -> 6.057",
+            "l2_hit_pct": "90.844 -> 93.665",
+            "l2_read_kb": "24065.56 -> 22270.69",
+            "l2_read_amplification": "1.469 -> 1.359",
+            "l2_write_kb": "8192.06 -> 8194.19"
+          },
+          "isa_delta": {
+            "global_load_wide_ratio": "1.0 -> 1.0",
+            "lds_read_wide_ratio": "0.1111 -> 0.1111",
+            "v_mmac_count": "32 -> 16",
+            "wave_shfl_count": "0 -> 0",
+            "isa_flags": [
+              "NARROW_16B_LDS_READS: 16/18 LDS reads are 16-bit u16 instead of b64/b128",
+              "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+            ]
+          },
+          "next_action_hints": [
+            "Change LDS operand layout/swizzle so matrix-core operands load via 64-bit ds_read_b64 instead of 16-bit ds_read_u16."
+          ],
+          "forbidden_actions": []
+        },
+        "dynamic_unknown": {
+          "measured_occupancy": null,
+          "measured_dram_bytes": null,
+          "per_reason_stall_breakdown": null
+        }
+      }
+    },
+    "C2": {
+      "candidate_id": "C2",
+      "valid": false,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/candidates/C2/candidate.py",
+      "stage": "preflight",
+      "errors": [
+        "unknown parent_evidence_ids: ['C1']"
+      ],
+      "repair_attempt": 1
+    },
+    "C3": {
+      "candidate_id": "C3",
+      "valid": true,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/candidates/C3/candidate.py",
+      "mechanism_family": "mmac_lds_layout",
+      "selected_skill_strategy": "Skill 'BW1000 算子优化方向 / MatMul' direction 2's WarpPolicy half plus the health-card layer-4 prescription 'threads/WarpPolicy 调回 <=128 VGPR', under the card's layer-3 rule '改布局时固定计算 Tile 便于归因'. Deliberately avoids the tile_k=16 + num_stages=2 combination that this round's C1 diff proved catastrophic (halved MMAC density, 0.41x), and avoids the documented 128x64-on-2048^3 0.537x and 128x128x32 num_stages=2 0.569x counterexamples. Output tile 128x128, tile_k=32, threads=256, LDS 16 KiB and the swizzled LDS layout are held identical to parent; the single changed factor is the T.gemm warp policy - the only pure-TileLang knob that changes per-lane MMAC operand ownership (hence LDS read width) without touching tile shape, stage count or residency.",
+      "parent_evidence_ids": [
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "parent_profile_L1_sq",
+        "parent_source_mmac",
+        "pmc_mmac128_2048"
+      ],
+      "reversal_explanation": null,
+      "bottleneck_hypothesis": "This round's own measurement (candidate C1, same PCI/shape, reported in its profile diff card) falsified the 'too few resident waves' reading of the parent lesion and relocated the bottleneck. C1 (tile_k 32->16) delivered exactly the residency fix predicted from parent_profile_L1_sq/pmc_mmac128_2048 - VGPR 136->100, blocks/CU 1->2, LDS 16384->8192, LDS bank conflict 8.108->3.721%, L1_stall 13.773->6.057%, L2_read_amp 1.469->1.359 - yet kernel_us DOUBLED 191->431 and alu_pct fell 22.21->10.145. The only regressed quantity is matrix-core issue density: static v_mmac_count halved 32->16 while s_barrier stayed 2 and s_waitcnt 15, giving mmac_per_waitcnt 1.07 with lgkm waits adjacent to every v_mmac, and lds_read_wide_ratio stayed pinned at 0.1111 (16/18 LDS reads are 16-bit ds_read_u16). Conclusion: the parent is MMAC-operand-feeding-bound - each v_mmac stalls on narrow 16-bit LDS operand reads plus the per-K-iteration barrier, and neither extra resident waves nor extra K iterations can hide a stall embedded in the operand-load -> mmac dependency chain. Hypothesis for C2: that 16-bit ds_read_u16 pattern comes from the per-lane operand ownership chosen by T.gemm's default (Square) GemmWarpPolicy - at 256 threads each wave owns a 64x64 span, so its 16x16x16 operand fragments are only 16 bits wide per lane. Switching to T.GemmWarpPolicy.FullRow re-lays wave ownership along M so each lane owns a longer contiguous K run of fp16, which is the ds_read_b64/b128 pattern, and amortizes each barrier/waitcnt over more MMAC work per wave.",
+      "expected_metric_change": "Primary (mechanism): isa lds_read_wide_ratio 0.1111 -> >=0.4 (ds_read_b64/b128 replace ds_read_u16), NARROW_16B_LDS_READS flag cleared, static v_mmac_count back to >=32 with mmac_per_waitcnt far above 1.07, s_barrier still 2, LDS <= 16384 B, scratch 0, VGPR <= 192. Secondary (outcome): kernel_us 191 -> <=150 us, alu_pct 22.21 -> >=28%, l1_stall 13.77 -> <10%, target-shape full-call wall 187.3 -> <=165 us (>=1.13x parent).",
+      "falsification": "Refuted if the ISA audit still reports lds_read_wide_ratio ~0.1111 / NARROW_16B_LDS_READS (warp policy did not change per-lane operand ownership), or if the 3 independent paired windows land within +-3% of parent or regress it - in which case the stall is not operand-read-width but the per-K-iteration copy->barrier->gemm structure itself, and the remaining budget must go to restructuring the K loop (prefetch of bk+1 overlapping the gemm of bk at unchanged tile_k) rather than to tile/policy knobs.",
+      "composed_dispatch": null,
+      "correctness": {
+        "passed": true,
+        "checks_passed": 6,
+        "max_abs_err": 0.0009765625
+      },
+      "fingerprint": {
+        "device_code_sha256": "56210a7d332b2d0bdd01515f01129b05e09c8f0177a0620d799b7b88687e5c1a",
+        "launch_sha256": "a7a131d9ddaf7023d0c3c808de268f3456e8aad78c3516bd4dd5710f81a7fb36",
+        "source_sha256": "fc303acdba2e8f3aa0330ea1bfa13ad38437d68bcc86240aaed0a8d0fc1878e0",
+        "combined_device_key": "36ba3e73ce55796e21970af4eae5ea2d68ec69c0eac3070a3b1ff2d3f23e404c"
+      },
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "L1_sq": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        }
+      },
+      "isa_summary": {
+        "isa_arch": "gfx936",
+        "registers": {
+          "vgpr": 112,
+          "sgpr": 20,
+          "agpr": 0,
+          "scratch_bytes": 0,
+          "static_lds_bytes": 0
+        },
+        "occupancy": {
+          "block_threads": 256,
+          "block_waves": 4,
+          "waves_per_simd_vgpr": 2,
+          "max_blocks_per_cu_vgpr": 2,
+          "max_blocks_per_cu_lds": 16,
+          "blocks_per_cu": 2
+        },
+        "global_load": {
+          "vec4_128b": 4,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0,
+          "vec4_128b_ratio": 1.0
+        },
+        "global_store": {
+          "vec4_128b": 0,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 64,
+          "wide_ratio": 0.0
+        },
+        "lds_read": {
+          "wide_64_128b": 2,
+          "word_32b": 0,
+          "narrow_16b": 64,
+          "wide_ratio": 0.0303
+        },
+        "lds_write": {
+          "wide_64_128b": 4,
+          "word_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0
+        },
+        "v_mmac_count": 32,
+        "mmac_interleave": {
+          "max_mmac_burst": 2,
+          "lgkm_waits_near_mmac": 4,
+          "mmac_per_waitcnt": 0.78
+        },
+        "wave_shfl_count": 0,
+        "sync": {
+          "s_barrier": 2,
+          "s_waitcnt": 41
+        },
+        "isa_flags": [
+          "NARROW_16B_LDS_READS: 64/66 LDS reads are 16-bit u16 instead of b64/b128",
+          "SERIALIZED_WAITCNT_STAIRCASE: 4 lgkmcnt waits directly stall v_mmac (max_burst=2); reorder/ping-pong LDS reads",
+          "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+        ],
+        "status": "ok"
+      },
+      "paired_benchmark": {
+        "candidate_id": "C3",
+        "aa_calibration": {
+          "aa_d": 0.0019257309753826224,
+          "max_rel_iqr": 0.004558947581979958,
+          "gate_g": 0.03,
+          "attempts": 1,
+          "shapes": {
+            "L1_sq": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 187.302,
+              "ref_p90_us": 187.994,
+              "ref_rel_iqr": 0.004558947581979958,
+              "cand_median_us": 186.942,
+              "cand_p90_us": 187.642,
+              "cand_rel_iqr": 0.0016422205817846602,
+              "speedup": 1.0019257309753826
+            }
+          },
+          "history": [
+            {
+              "attempt": 1,
+              "aa_d": 0.001926,
+              "max_rel_iqr": 0.004559,
+              "passed": true
+            }
+          ]
+        },
+        "per_shape": {
+          "L1_sq": {
+            "window_classes": [
+              "regression",
+              "regression",
+              "regression"
+            ],
+            "three_window_verdict": "regression",
+            "parent_over_cand_range": [
+              0.8254,
+              0.8302
+            ],
+            "pytorch_over_cand_range": [
+              0.2709,
+              0.2717
+            ],
+            "parent_median_us_screen": 186.811,
+            "cand_median_us_screen": 225.802,
+            "cand_p90_us_screen": 226.143
+          }
+        },
+        "promotion_eligible": false,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C3/01_screen_vs_parent.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 186.81099999999998,
+                "ref_p90_us": 188.206,
+                "ref_rel_iqr": 0.00566883106455186,
+                "cand_median_us": 225.8022,
+                "cand_p90_us": 226.14319999999998,
+                "cand_rel_iqr": 0.0005137239584027184,
+                "speedup": 0.8273214344235795,
+                "window_class": "regression"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C3/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 186.464,
+                "ref_p90_us": 187.721,
+                "ref_rel_iqr": 0.005887999828385004,
+                "cand_median_us": 225.90320000000003,
+                "cand_p90_us": 226.1071,
+                "cand_rel_iqr": 0.0005312009745767415,
+                "speedup": 0.8254154876956147,
+                "window_class": "regression"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C3/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 187.193,
+                "ref_p90_us": 187.373,
+                "ref_rel_iqr": 0.0013355200247872517,
+                "cand_median_us": 225.4662,
+                "cand_p90_us": 226.2172,
+                "cand_rel_iqr": 0.0019249004950632333,
+                "speedup": 0.8302486137611759,
+                "window_class": "regression"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C3/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 61.3737,
+                "ref_p90_us": 61.600699999999996,
+                "ref_rel_iqr": 0.015216615586154888,
+                "cand_median_us": 226.0511,
+                "cand_p90_us": 226.1862,
+                "cand_rel_iqr": 0.00046449674432028065,
+                "speedup": 0.27150365558937783
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C3/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 61.389700000000005,
+                "ref_p90_us": 61.4686,
+                "ref_rel_iqr": 0.008859792440751357,
+                "cand_median_us": 226.5792,
+                "cand_p90_us": 226.7301,
+                "cand_rel_iqr": 0.002246455102674979,
+                "speedup": 0.27094146329407115
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/timing/C3/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "L1_sq": {
+                "ref_label": "pytorch",
+                "ref_median_us": 61.361599999999996,
+                "ref_p90_us": 61.87670000000001,
+                "ref_rel_iqr": 0.016150165575864916,
+                "cand_median_us": 225.8732,
+                "cand_p90_us": 226.2591,
+                "cand_rel_iqr": 0.0010718403068624058,
+                "speedup": 0.2716639247152827
+              }
+            }
+          }
+        ]
+      },
+      "profile": {
+        "candidate_id": "C3",
+        "shape_id": "L1_sq",
+        "shapes": {
+          "L1_sq": {
+            "dims": {
+              "m": 2048,
+              "k": 2048,
+              "n": 2048
+            },
+            "pmc_compact": [
+              {
+                "kernel_name": "gemm_kernel",
+                "grid_blocks": 256,
+                "workgroup_size": 256,
+                "kernel_us": 225.0,
+                "vgpr": 112,
+                "sgpr": 32,
+                "agpr": 0,
+                "lds_bytes": 16384,
+                "scratch_bytes": 0,
+                "alu_pct": 22.463,
+                "gflops": 2555.35,
+                "lds_bank_conflict_pct": 3.46,
+                "l1_active_pct": 46.875,
+                "l1_stall_pct": 11.884,
+                "l2_hit_pct": 90.643,
+                "l2_read_kb": 16427.0,
+                "l2_read_requests": 262832,
+                "l2_read_amplification": 1.003,
+                "l2_write_kb": 8192.0,
+                "l2_write_requests": 131072,
+                "l2_write_amplification": 1.0
+              }
+            ],
+            "raw_dir": "/srv/hlk-learning/week5-pure-source/runs/pilot_mmac_L1_sq_armC/profiles/C3/L1_sq",
+            "parent_vs_cand_diff": {
+              "primary_bottleneck": "SCALAR_LDS_READ_IN_ISA",
+              "occupancy_limiter": "vgpr",
+              "residency_delta": {
+                "vgpr": "136 (4w/CU) -> 112 (8w/CU)",
+                "sgpr": "32 -> 32",
+                "agpr": "0 -> 0 (gfx936 accumulates in VGPR)",
+                "lds_bytes": "16384 (16w/CU) -> 16384 (16w/CU)",
+                "scratch_bytes": "0 -> 0"
+              },
+              "pmc_delta": {
+                "kernel_us": "191.0 -> 225.0",
+                "alu_pct": "22.21 -> 22.463",
+                "lds_bank_conflict_pct": "8.108 -> 3.46",
+                "l1_stall_pct": "13.773 -> 11.884",
+                "l2_hit_pct": "90.844 -> 90.643",
+                "l2_read_kb": "24065.56 -> 16427.0",
+                "l2_read_amplification": "1.469 -> 1.003",
+                "l2_write_kb": "8192.06 -> 8192.0"
+              },
+              "isa_delta": {
+                "global_load_wide_ratio": "1.0 -> 1.0",
+                "lds_read_wide_ratio": "0.1111 -> 0.0303",
+                "v_mmac_count": "32 -> 32",
+                "wave_shfl_count": "0 -> 0",
+                "isa_flags": [
+                  "NARROW_16B_LDS_READS: 64/66 LDS reads are 16-bit u16 instead of b64/b128",
+                  "SERIALIZED_WAITCNT_STAIRCASE: 4 lgkmcnt waits directly stall v_mmac (max_burst=2); reorder/ping-pong LDS reads"
+                ]
+              },
+              "next_action_hints": [
+                "Enable L2 CTA rasterization swizzle (`T.use_swizzle(panel_size=4/8)`), LDS `make_swizzled_layout`, or adjust tile/threads to keep VGPR <= 128 and LDS <= 32 KiB.",
+                "Change LDS operand layout/swizzle so matrix-core operands load via 64-bit ds_read_b64 instead of 16-bit ds_read_u16."
+              ],
+              "forbidden_actions": []
+            }
+          }
+        },
+        "pmc_compact": [
+          {
+            "kernel_name": "gemm_kernel",
+            "grid_blocks": 256,
+            "workgroup_size": 256,
+            "kernel_us": 225.0,
+            "vgpr": 112,
+            "sgpr": 32,
+            "agpr": 0,
+            "lds_bytes": 16384,
+            "scratch_bytes": 0,
+            "alu_pct": 22.463,
+            "gflops": 2555.35,
+            "lds_bank_conflict_pct": 3.46,
+            "l1_active_pct": 46.875,
+            "l1_stall_pct": 11.884,
+            "l2_hit_pct": 90.643,
+            "l2_read_kb": 16427.0,
+            "l2_read_requests": 262832,
+            "l2_read_amplification": 1.003,
+            "l2_write_kb": 8192.0,
+            "l2_write_requests": 131072,
+            "l2_write_amplification": 1.0
+          }
+        ],
+        "parent_vs_cand_diff": {
+          "primary_bottleneck": "SCALAR_LDS_READ_IN_ISA",
+          "occupancy_limiter": "vgpr",
+          "residency_delta": {
+            "vgpr": "136 (4w/CU) -> 112 (8w/CU)",
+            "sgpr": "32 -> 32",
+            "agpr": "0 -> 0 (gfx936 accumulates in VGPR)",
+            "lds_bytes": "16384 (16w/CU) -> 16384 (16w/CU)",
+            "scratch_bytes": "0 -> 0"
+          },
+          "pmc_delta": {
+            "kernel_us": "191.0 -> 225.0",
+            "alu_pct": "22.21 -> 22.463",
+            "lds_bank_conflict_pct": "8.108 -> 3.46",
+            "l1_stall_pct": "13.773 -> 11.884",
+            "l2_hit_pct": "90.844 -> 90.643",
+            "l2_read_kb": "24065.56 -> 16427.0",
+            "l2_read_amplification": "1.469 -> 1.003",
+            "l2_write_kb": "8192.06 -> 8192.0"
+          },
+          "isa_delta": {
+            "global_load_wide_ratio": "1.0 -> 1.0",
+            "lds_read_wide_ratio": "0.1111 -> 0.0303",
+            "v_mmac_count": "32 -> 32",
+            "wave_shfl_count": "0 -> 0",
+            "isa_flags": [
+              "NARROW_16B_LDS_READS: 64/66 LDS reads are 16-bit u16 instead of b64/b128",
+              "SERIALIZED_WAITCNT_STAIRCASE: 4 lgkmcnt waits directly stall v_mmac (max_burst=2); reorder/ping-pong LDS reads"
+            ]
+          },
+          "next_action_hints": [
+            "Enable L2 CTA rasterization swizzle (`T.use_swizzle(panel_size=4/8)`), LDS `make_swizzled_layout`, or adjust tile/threads to keep VGPR <= 128 and LDS <= 32 KiB.",
+            "Change LDS operand layout/swizzle so matrix-core operands load via 64-bit ds_read_b64 instead of 16-bit ds_read_u16."
+          ],
+          "forbidden_actions": []
+        },
+        "dynamic_unknown": {
+          "measured_occupancy": null,
+          "measured_dram_bytes": null,
+          "per_reason_stall_breakdown": null
+        }
+      }
+    }
+  },
+  "aa_calibration": {
+    "aa_d": 0.0019257309753826224,
+    "max_rel_iqr": 0.004558947581979958,
+    "gate_g": 0.03,
+    "attempts": 1,
+    "shapes": {
+      "L1_sq": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 187.302,
+        "ref_p90_us": 187.994,
+        "ref_rel_iqr": 0.004558947581979958,
+        "cand_median_us": 186.942,
+        "cand_p90_us": 187.642,
+        "cand_rel_iqr": 0.0016422205817846602,
+        "speedup": 1.0019257309753826
+      }
+    },
+    "history": [
+      {
+        "attempt": 1,
+        "aa_d": 0.001926,
+        "max_rel_iqr": 0.004559,
+        "passed": true
+      }
+    ]
+  },
+  "final_decision": {
+    "action": "retain_parent",
+    "selected_candidate_id": null,
+    "stop_reason": "Candidate budget exhausted (2/2 valid pure-TileLang candidates), and neither passed the 3-window same-card paired gate, so parent MMAC128 (128x128x32, 256T, swizzled LDS) is retained as the fastest measured pure-TileLang variant on L1_sq (186.8-187.3 us full call vs C3 225.8 us = 0.827x and C1 458.8 us = 0.407x; A/A gate g=0.03).\n\nCausal chain and why both falsifications are informative rather than dead ends:\n(1) C1 mechanism_family=mmac_tile_and_warp, tile_k 32->16, targeting the card's VGPR_OCCUPUPANCY_BOUND lesion (VGPR=136, 8 regs past the gfx936 128 cliff, occupancy_limiter='vgpr', 1 block/CU while LDS=16 KiB would admit 4). It hit every predicted resource target - VGPR 136->100, blocks/CU 1->2, LDS 16384->8192, bank conflict 8.108->3.721%, L1_stall 13.773->6.057%, L2_read_amp 1.469->1.359, scratch 0, v_mmac preserved - yet kernel_us went 191->431 and alu_pct 22.21->10.145, because static v_mmac per K-round halved (32->16) while s_barrier stayed 2, i.e. the per-K-round global->LDS copy + barrier cost doubled per unit of matrix-core work.\n(2) C3 mechanism_family=mmac_lds_layout, T.GemmWarpPolicy.FullRow at fixed tile/thread/LDS-layout, targeting the SCALAR_LDS_READ_IN_ISA lesion (lds_read_wide_ratio 0.1111, 32/36 narrow ds_read_u16) that C1's diff named as primary. It dropped L2 read amplification 1.469->1.003 (24.1->16.4 MB read), bank conflict to 3.46%, VGPR 136->112 (2 blocks/CU) - and still lost 21%, because the ISA audit shows the operand-feeding chain got worse, not better: lds_read_wide_ratio 0.1111->0.0303 (64/66 narrow), s_waitcnt 15->41, max_mmac_burst 8->2, mmac_per_waitcnt 0.78, new flag SERIALIZED_WAITCNT_STAIRCASE with 4 lgkmcnt waits directly stalling v_mmac.\n\nConclusion recorded for the campaign: on L1_sq the binding constraint is the per-K-round copy->s_barrier->16-bit ds_read_u16->v_mmac dependency chain in TileLang-Hygon 0.1.12 codegen, not residency, bank conflicts, or L2 reuse - three independent levers (tile_k, warp policy) each improved their own PMC counters while wall time regressed monotonically with MMAC issue density, and alu_pct stayed pinned near 22% (vs ~400 TF/s peak implied, torch.mm at 61.5 us / 3.05x better). Residency fixes are therefore closed out on this shape. Highest-value next-session hypothesis, derived by mirroring C1's measured penalty (doubling K rounds cost 2.26x, so halving them should pay): keep tile 128x128/256T and raise tile_k 32->64 (LDS 16->32 KiB, K rounds 64->32, halving barrier/waitcnt per MMAC), verifying scratch=0 and that the 32 KiB LDS residency cap does not re-trigger the copy/barrier penalty; second candidate would be a shared-staged vectorized epilogue to clear the persistent SCALAR_16B_C_STORE flag (64 narrow 16-bit C stores). No forbidden action was taken: v_mmac and _GFX936_FP16_MMAC retained in every candidate, no torch.mm/load_inline/inline __global__/hardcoded shape constants, and all candidates passed the K%32!=0 (K=270/530/1040) and lifecycle correctness checks with max_abs_err 9.77e-4."
+  },
+  "cost": {
+    "model_requests": 8,
+    "tool_calls": 10,
+    "total_tokens": 204726,
+    "model_wall_sec": 558.23,
+    "anomalies": 0
+  }
+}

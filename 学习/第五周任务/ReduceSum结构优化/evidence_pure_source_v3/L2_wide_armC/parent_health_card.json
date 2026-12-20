@@ -1,0 +1,63 @@
+{
+  "shape_id": "L2_wide",
+  "dims": {
+    "m": 256,
+    "n": 32768
+  },
+  "parent_wall_us": 38.777,
+  "pytorch_wall_us": 40.364,
+  "gap_vs_pytorch": 0.961,
+  "launch_and_parallelism": {
+    "kernel_us": 38.0,
+    "kernel_wall_ratio": 0.98,
+    "grid_blocks": 256,
+    "blocks_per_cu_80": 3.2,
+    "workgroup_size": 128,
+    "waves_per_block": 2,
+    "elements_per_block": 32768
+  },
+  "resources_and_residency": {
+    "vgpr": 24,
+    "sgpr": 16,
+    "agpr": 0,
+    "lds_bytes": 512,
+    "scratch_bytes": 0,
+    "theoretical_max_waves_per_cu": 40,
+    "theoretical_max_blocks_per_cu": 20,
+    "occupancy_limiter": "threads_or_max_waves"
+  },
+  "memory_and_sync_pmc": {
+    "eff_bw_GBs_logical": 883.04,
+    "alu_pct": 1.711,
+    "lds_bank_conflict_pct": 0.0,
+    "l1_stall_pct": 1.298,
+    "l2_hit_pct": 0.628,
+    "l2_read_amplification": 1.0,
+    "l2_write_amplification": 1.0,
+    "measured_dram_bytes": null,
+    "measured_occupancy": null
+  },
+  "compiled_code_audit": {
+    "global_vec_loads": 0,
+    "allreduce_count": 1,
+    "syncthreads_count": 0,
+    "mmac_call_count": 0,
+    "isa_global_load_wide_ratio": 1.0,
+    "isa_lds_read_wide_ratio": 0.0,
+    "isa_v_mmac_count": 0
+  },
+  "bottleneck_diagnosis": {
+    "primary_bottleneck": "COMPILER_VECTORIZATION_GAP",
+    "bottlenecks": [
+      {
+        "code": "COMPILER_VECTORIZATION_GAP",
+        "severity": "high",
+        "evidence": "compiled_hip_audit reports global_vec_loads=0 (TileLang emitted scalar float loads)"
+      }
+    ],
+    "prescriptions": [
+      "Split column loop into a branch-free full-tile main loop using T.copy into shared/fragment (enabling wide vector loads) plus a scalar '< n' tail loop."
+    ],
+    "forbidden_actions": []
+  }
+}

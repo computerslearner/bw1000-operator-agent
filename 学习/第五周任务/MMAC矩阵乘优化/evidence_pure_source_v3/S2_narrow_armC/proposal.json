@@ -1,0 +1,21 @@
+{
+  "base_candidate_id": "C2",
+  "bottleneck_hypothesis": "Same causal chain: parent_profile_S2_narrow shows grid_blocks=8 on 80 CUs (10% fill) with 32 serialized K-tiles per block and global_vec_loads=0 (scalar A/B copies) at alu=0.53%, VGPR=88, LDS=8KiB, scratch=0 -> pure exposed global-load latency from CU under-fill, not a tile/register/LDS/sync limit. Two-stage split-K raises blocks 8->64 and cuts per-block K depth 32->4. Remaining defect is host-side only: the two @T.prim_func objects must each go through tilelang.compile before being launched.",
+  "edits": [
+    {
+      "replacement": "        stage1 = tilelang.compile(gemm_splitk, target={\"kind\": \"hcu\", \"mcpu\": arch})\n        stage2 = tilelang.compile(splitk_reduce, target={\"kind\": \"hcu\", \"mcpu\": arch})\n\n        def kernel(A, B, C):\n            P = torch.empty((split_k, m, n), dtype=torch.float32, device=A.device)\n            stage1(A, B, P)\n            stage2(P, C)\n            return C",
+      "target": "        def kernel(A, B, C):\n            P = torch.empty((split_k, m, n), dtype=torch.float32, device=A.device)\n            gemm_splitk(A, B, P)\n            splitk_reduce(P, C)\n            return C"
+    }
+  ],
+  "expected_metric_change": "grid_blocks 8 -> 64 (CU fill 10% -> 80%), per-block K iterations 32 -> 4, global_vec_loads 0 -> >0, kernel_us 36 -> ~10-14us, full-call wall 30.68us -> 12-18us (>=1.7x vs parent), accuracy preserved by FP32 partial accumulation with a single FP16 rounding.",
+  "falsification": "Refuted if the 3-window paired full-call wall is not below the parent (second-launch dispatch floor plus the 1MB FP32 partial round-trip cancelling the 8x K-depth cut), or if hipprof shows grid_blocks unchanged, mmac_call_count==0 / v_mmac lost, or scratch>0, or any correctness gate fails; C2/C3 then switches to the single-kernel T.Pipelined(num_stages=2) mechanism family on the 8KiB-LDS MMAC64 tile.",
+  "mechanism_family": "mmac_split_k",
+  "parent_evidence_ids": [
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "parent_profile_S2_narrow",
+    "parent_source_mmac"
+  ],
+  "selected_skill_strategy": "MatMul skill direction 1 - pure TileLang 2-Stage Split-K with two tilelang.compile'd pure TileLang prim_funcs (FP32 partials + single in-thread T.reduce_sum before the FP16 store); generic block-count arithmetic, no hardcoded shape constants.",
+  "patched_from": "C2"
+}

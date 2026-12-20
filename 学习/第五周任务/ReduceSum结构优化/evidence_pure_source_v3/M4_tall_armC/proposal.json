@@ -1,0 +1,23 @@
+{
+  "base_candidate_id": "C1",
+  "bottleneck_hypothesis": "C1 cut kernel_us 27.0 -> 7.0 and wall 28.26 -> 9.83 (parent_profile_M4_tall vs C1 profile_candidate), but the C1 diff card still reports grid_blocks=1024 (12.8 blocks/CU) with only 2 global_load_dwordx4 per lane and 16 VGPR, i.e. per-block setup (sgpr/index/address computation and block dispatch) is still ~1/4 of the surviving kernel time and each lane has only 32 B of loads in flight. eff BW is still ~585 GB/s versus this device's ~1.8 TB/s ceiling, so deeper row-merging should further amortize dispatch and double outstanding-load depth per lane.",
+  "edits": [
+    {
+      "target": "    rows_per_block = 8\n",
+      "replacement": "    rows_per_block = 16\n"
+    }
+  ],
+  "expected_metric_change": "grid_blocks 1024 -> 512 (12.8 -> 6.4 blocks/CU, still >>80 CU); per-lane global_load_dwordx4 2 -> 4 and in-flight bytes/lane 32 -> 64 with VGPR still far below the 64-VGPR (16w/CU) ladder step; kernel_us 7.0 -> ~5-6 and full-call wall 9.83 -> ~8-8.5 us (>=1.15x on top of C1's 2.88x).",
+  "falsification": "Falsified if the 3 paired windows show C2 no better than C1 (or worse), or if the ISA/PMC shows vgpr crossing 64 (occupancy ladder step), scratch_bytes > 0, allreduce_count > 1 or l2_read_amplification > 1.0 — that would mean 16-row blocks over-subscribe per-block resources / add tail-block waste and the row-merge axis is saturated at R=8, in which case C1 is archived.",
+  "mechanism_family": "multi_row_block",
+  "parent_evidence_ids": [
+    "parent_profile_M4_tall",
+    "parent_source_reduce_sum_fp32",
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "pmc_reduce_R07"
+  ],
+  "replacement": "    rows_per_block = 16\n",
+  "selected_skill_strategy": "ReduceSum skill direction 1 (Multi-Row per Block) taken one step deeper, per C1's profile next_action_hint 'reduce per-block loop latency via branch-free vectorization or multi-row merge if grid >> 80': R=16 rows per block, grid=T.ceildiv(m,16), same single 2D T.Parallel(r,c) accumulate and exactly ONE T.reduce_sum(dim=1), row/column tail guards untouched, no second kernel launch and no extra Python dispatch layer (both explicitly forbidden by the C1 diff card).",
+  "patched_from": "C1"
+}

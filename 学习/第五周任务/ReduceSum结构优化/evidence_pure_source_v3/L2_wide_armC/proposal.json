@@ -1,0 +1,32 @@
+{
+  "parent_evidence_ids": [
+    "parent_source_reduce_sum_fp32",
+    "parent_profile_L2_wide",
+    "pmc_reduce_R07"
+  ],
+  "bottleneck_hypothesis": "Same bottleneck as C1 (global_vec_loads=0 / isa_global_load_wide_ratio=1.0 on 32 MiB streaming, kernel = 98% of wall). This edit only repairs the two structural defects found by the correctness gate: the dynamic `while` tail was dropped by the thread mapper (1x1 returned 0.0), and indexing the T.copy destination as `window[lane*vec]` assumed a contiguous 4-per-thread fragment layout that the HCU layout inference does not guarantee. The vector-load mechanism (branch-free T.copy of an aligned 1024-column tile, no inner guard) is unchanged.",
+  "expected_metric_change": "Correctness restored on all registered shapes incl. n=1 and odd n (4097/16387) while keeping the vectorization goal: global_vec_loads 0 -> >=1, isa_global_load_wide_ratio 1.0 -> ~0.25, kernel_us 38.0 -> 30-34 us, wall 38.78 -> ~31-35 us; still 1 launch, allreduce_count 1, syncthreads 0, scratch 0.",
+  "falsification": "Falsified if global_vec_loads stays 0 after T.copy (HCU backend does not vectorize fragment copies), if the layout mismatch between `partial` and `window` forces an LDS roundtrip/syncthreads>0, or if the 3 paired full-call windows show no positive gain over parent - in which case the load-issue hypothesis is rejected and the next candidate must switch mechanism family rather than widen the tile further.",
+  "mechanism_family": "vectorized_load_aligned",
+  "selected_skill_strategy": "ReduceSum skill direction 2 (branch-free T.copy vector main loop + single merged accumulator + explicit '< n' tail guard), with the quick-card red lines enforced: every fragment subscript inside T.Parallel carries the parallel variable, partial and window share the same (block,) shape so no cross-thread layout assumption is made, and exactly one T.reduce_sum is issued.",
+  "base_candidate_id": "C1",
+  "edits": [
+    {
+      "target": "            partial = T.alloc_fragment((threads,), \"float32\")",
+      "replacement": "            partial = T.alloc_fragment((block,), \"float32\")"
+    },
+    {
+      "target": "                for lane in T.Parallel(threads):\n                    partial[lane] += window[lane * vec]",
+      "replacement": "                for column in T.Parallel(block):\n                    partial[column] += window[column]"
+    },
+    {
+      "target": "            for lane in T.Parallel(threads):\n                column = tail_base + lane\n                while column < n:\n                    partial[lane] += X[row, column]\n                    column += threads",
+      "replacement": "            for column in T.Parallel(block):\n                address = tail_base + column\n                if address < n:\n                    partial[column] += X[row, address]"
+    },
+    {
+      "target": "    vec = block // threads              # contiguous columns owned by one thread\n    full_tiles = n // block             # branch-free tiles (no tail inside)",
+      "replacement": "    full_tiles = n // block             # branch-free tiles (no tail inside)"
+    }
+  ],
+  "patched_from": "C1"
+}

@@ -1,0 +1,14 @@
+{
+  "parent_evidence_ids": [
+    "parent_source_mmac",
+    "parent_profile_M4_oddK",
+    "monday_hardware_snapshot",
+    "monday_parent_baselines",
+    "monday_environment"
+  ],
+  "bottleneck_hypothesis": "On M4_oddK (512x1040x512) the parent takes its fully-guarded `gemm_tail` kernel because K%32=16!=0, so ALL 33 K iterations (not just the last) run through element-wise `T.if_then_else` scalar copies. Health card proves this: global_vec_loads=0 (zero vectorized global loads), isa_lds_read_wide_ratio=0.0588 (32 narrow 16-bit ds_read_u16 vs 2 wide), kernel_us=40.0 with eff_bw only 66.36 GB/s and alu_pct 4.5% - the kernel is instruction/latency bound on scalar LDS+global movement, not bound by MMAC or DRAM. Additionally grid_blocks=64 < 80 CU (0.8 blocks/CU) leaves 16 CUs idle, so the per-iteration scalar cost cannot be hidden by other work.",
+  "expected_metric_change": "Main K loop regains wide (dwordx2/x4) global loads and b64/b128 LDS reads: global_vec_loads 0 -> >0, isa_lds_read_wide_ratio 0.0588 -> >0.5, kernel_us 40 -> <25, wall_us 33.3 -> <22 (gap vs torch.mm 2.93x -> <2x), with VGPR<=128, scratch=0, LDS<=16 KiB and mmac_call_count/isa_v_mmac_count preserved (>0).",
+  "falsification": "If global_vec_loads stays 0 / isa_lds_read_wide_ratio stays <0.2, or v_mmac disappears, or wall_us does not improve by >=3% in the A/A-calibrated 3-window paired benchmark (i.e. the branchy copy was not the dominant cost and the shape is instead purely CU-underfill bound), the hypothesis is falsified and the next candidate must switch mechanism family to output-tile/warp reshaping for the 64<80-CU grid.",
+  "mechanism_family": "mmac_k_tail",
+  "selected_skill_strategy": "Skill MatMul direction #5 (non-divisible K: fast branch-free main loop + single guarded tail block) combined with direction #3's LDS swizzle prescription for the SCALAR_LDS_READ_IN_ISA symptom; tile/threads deliberately frozen at the parent's 64x64x32/128T so the K-loop structure is the only causal change."
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": "week5-reducesum-agent-v3-pure-source",
+  "session_mode": "pure_source",
+  "target_shape": "M4_tall",
+  "ablation_arm": "wall_only",
+  "shape_suite": "layered10",
+  "active_shapes": [
+    {
+      "shape_id": "M4_tall",
+      "m": 8192,
+      "n": 128
+    }
+  ],
+  "finished_at": "2026-12-18T18:52:57+0800",
+  "pci_bus_id": "0000:b8:00.0",
+  "skill_dir": "/srv/shaowenjie-storage/hlk-learning/week5-pure-source/skill_v3_pure_tl",
+  "skill_bundle_sha256": "b60f005fa28a50f130021a81d1b25e98dec69fe13d8e9b1a39f55d390a169cf3",
+  "skill_files": {
+    "SKILL.md": "5cafea3076ec91d09838cc038e2b4d2c07c6f24d9e8769dd529e90c29c2e860e",
+    "references/reduce-sum.md": "2f7ed48498b67645d08573ccdb56c2772165aafa2e2d6670aa20bd023193d627"
+  },
+  "max_valid_candidates": 2,
+  "sweeps": [],
+  "candidates": {
+    "C1": {
+      "candidate_id": "C1",
+      "valid": false,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_reduce_M4_tall_armA/candidates/C1/candidate.py",
+      "stage": "preflight",
+      "errors": [
+        "missing_tail_guard: candidate must include explicit column upper-bound check (< n) for non-divisible widths like 4097"
+      ],
+      "repair_attempt": 1
+    },
+    "C2": {
+      "candidate_id": "C2",
+      "valid": false,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_reduce_M4_tall_armA/candidates/C2/candidate.py",
+      "stage": "compile_or_runtime",
+      "error": "Loading tilelang libs from dev root: /srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/build\nTraceback (most recent call last):\n  File \"/srv/hlk-learning/week5-pure-source/ReduceSum结构优化/harness_v5/week5_reducesum_runner.py\", line 1864, in main\n    res = _run_correctness_gate(args.worker_gate, target_shape=args.target_shape)\n  File \"/srv/hlk-learning/week5-pure-source/ReduceSum结构优化/harness_v5/week5_reducesum_runner.py\", line 609, in _run_correctness_gate\n    fn = mod.build(m, n)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_reduce_M4_tall_armA/candidates/C2/candidate.py\", line 23, in build\n    raise ValueError(\"m must be divisible by ROWS\")\nValueError: m must be divisible by ROWS\n",
+      "repair_attempt": 2
+    },
+    "C3": {
+      "candidate_id": "C3",
+      "valid": false,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_reduce_M4_tall_armA/candidates/C3/candidate.py",
+      "stage": "compile_or_runtime",
+      "error": "Loading tilelang libs from dev root: /srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/build\nTraceback (most recent call last):\n  File \"/srv/hlk-learning/week5-pure-source/ReduceSum结构优化/harness_v5/week5_reducesum_runner.py\", line 1864, in main\n    res = _run_correctness_gate(args.worker_gate, target_shape=args.target_shape)\n  File \"/srv/hlk-learning/week5-pure-source/ReduceSum结构优化/harness_v5/week5_reducesum_runner.py\", line 609, in _run_correctness_gate\n    fn = mod.build(m, n)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_reduce_M4_tall_armA/candidates/C3/candidate.py\", line 27, in build\n    def main(X: T.Tensor((m, n), \"float32\"), Y: T.Tensor((m, 1), \"float32\")):\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1545, in prim_func\n    return impl(func) if func is not None else impl\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1543, in impl\n    raise e\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 1536, in impl\n    ir_gen.gen(builder)(**annot)\n  File \"/srv/hlk-learning/week5-pure-source/runs/ablation_reduce_M4_tall_armA/candidates/C3/candidate.py\", line 31, in main\n    for r, k in T.Pipelined(ROWS, nvec):\nValueError: not enough values to unpack (expected 2, got 1)\n",
+      "repair_attempt": 3
+    }
+  },
+  "aa_calibration": null,
+  "final_decision": null,
+  "cost": {
+    "model_requests": 20,
+    "tool_calls": 19,
+    "total_tokens": 484479,
+    "model_wall_sec": 1308.29,
+    "anomalies": 0
+  }
+}

@@ -1,0 +1,655 @@
+{
+  "schema_version": "week5-mmac-agent-v3-pure-source",
+  "session_mode": "pure_source",
+  "target_shape": "S2_narrow",
+  "ablation_arm": "wall_only",
+  "shape_suite": "layered10",
+  "active_shapes": [
+    {
+      "shape_id": "S2_narrow",
+      "m": 64,
+      "k": 1024,
+      "n": 512
+    }
+  ],
+  "finished_at": "2026-12-18T19:14:59+0800",
+  "pci_bus_id": "0000:b8:00.0",
+  "skill_dir": "/srv/shaowenjie-storage/hlk-learning/week5-pure-source/skill_v3_pure_tl",
+  "skill_bundle_sha256": "de0b7941216b7bd7904b888a2edda9078ee681854847183433f11363c760892a",
+  "skill_files": {
+    "SKILL.md": "5cafea3076ec91d09838cc038e2b4d2c07c6f24d9e8769dd529e90c29c2e860e",
+    "references/matmul.md": "855b31a1f861d30e89f1c1a68dd9e003e6aeb4aec898acad11be5864570595cf"
+  },
+  "max_valid_candidates": 2,
+  "sweeps": [],
+  "candidates": {
+    "C1": {
+      "candidate_id": "C1",
+      "valid": true,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/candidates/C1/candidate.py",
+      "mechanism_family": "mmac_pipeline",
+      "selected_skill_strategy": "Verified single-factor knob #4: software pipeline via `for bk in T.Pipelined(k // tile_k, num_stages=2)` (keeping num_stages=2 because stage 3 historically spills VGPR/scratch on gfx936).",
+      "parent_evidence_ids": [
+        "monday_environment",
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "parent_source_mmac",
+        "parent_wall_S2_narrow",
+        "pmc_mmac128_2048"
+      ],
+      "reversal_explanation": null,
+      "bottleneck_hypothesis": "At S2_narrow the divisible path launches only (64/64)*(512/64)=8 blocks on 80 CUs, so the kernel is latency-bound: the T.serial K loop fully serializes global load -> barrier -> MMAC for 32 iterations, leaving LDS/DRAM latency exposed with no overlap. Software pipelining (num_stages=2) should hide the global-load latency behind the MMAC of the previous tile.",
+      "expected_metric_change": "Wall on S2_narrow drops from 30.72us toward ~15-20us (gap vs pytorch 3.98x -> ~2-2.5x); LDS rises 16->32 KiB/block (8 blocks, far under the 64 KiB budget) with no VGPR spill since only 8 blocks are resident.",
+      "falsification": "If wall time stays within ~5% of 30.72us, or the HIP/ISA audit loses v_mmac / shows scratch spills, the load-latency-hiding hypothesis is falsified and the remaining gap must come from CU under-occupancy (grid too small) rather than exposed memory latency.",
+      "composed_dispatch": null,
+      "correctness": {
+        "passed": true,
+        "checks_passed": 6,
+        "max_abs_err": 0.00048828125
+      },
+      "fingerprint": {
+        "device_code_sha256": "aae51591d0ac28533f1aded55c8533d690dcd3ff139d91ca383b73356ae189c2",
+        "launch_sha256": "2d77d2ba5e64d914aad4797df11d7c1039bd6f3aa6355d7df93e860e404620c3",
+        "source_sha256": "91597375ef678348fc286178a9a4b77672750e2a07f2b8d6ec53bbd01e9879fe",
+        "combined_device_key": "0fcdfbc05ae1efd67bd5892490c379a4da90cee61622b2d628eff4ef90c23b1c"
+      },
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "S2_narrow": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        }
+      },
+      "isa_summary": {
+        "isa_arch": "gfx936",
+        "registers": {
+          "vgpr": 105,
+          "sgpr": 24,
+          "agpr": 0,
+          "scratch_bytes": 0,
+          "static_lds_bytes": 0
+        },
+        "occupancy": {
+          "block_threads": 128,
+          "block_waves": 2,
+          "waves_per_simd_vgpr": 2,
+          "max_blocks_per_cu_vgpr": 4,
+          "max_blocks_per_cu_lds": 16,
+          "blocks_per_cu": 4
+        },
+        "global_load": {
+          "vec4_128b": 0,
+          "vec2_64b": 16,
+          "scalar_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0,
+          "vec4_128b_ratio": 0.0
+        },
+        "global_store": {
+          "vec4_128b": 0,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 32,
+          "wide_ratio": 0.0
+        },
+        "lds_read": {
+          "wide_64_128b": 4,
+          "word_32b": 0,
+          "narrow_16b": 64,
+          "wide_ratio": 0.0588
+        },
+        "lds_write": {
+          "wide_64_128b": 12,
+          "word_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0
+        },
+        "v_mmac_count": 32,
+        "mmac_interleave": {
+          "max_mmac_burst": 8,
+          "lgkm_waits_near_mmac": 4,
+          "mmac_per_waitcnt": 0.94
+        },
+        "wave_shfl_count": 0,
+        "sync": {
+          "s_barrier": 2,
+          "s_waitcnt": 34
+        },
+        "isa_flags": [
+          "SUBOPTIMAL_64B_GLOBAL_LOAD: vec2_64b=16 > vec4_128b=0 (use 128-bit uint4 loads to halve global load instructions)",
+          "NARROW_16B_LDS_READS: 64/68 LDS reads are 16-bit u16 instead of b64/b128",
+          "SERIALIZED_WAITCNT_STAIRCASE: 4 lgkmcnt waits directly stall v_mmac (max_burst=8); reorder/ping-pong LDS reads",
+          "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+        ],
+        "status": "ok"
+      },
+      "paired_benchmark": {
+        "candidate_id": "C1",
+        "aa_calibration": {
+          "aa_d": 0.0031198327769632606,
+          "max_rel_iqr": 0.004125014118352049,
+          "gate_g": 0.03,
+          "attempts": 1,
+          "shapes": {
+            "S2_narrow": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 30.450349999999997,
+              "ref_p90_us": 33.65025,
+              "ref_rel_iqr": 0.0037109589873351063,
+              "cand_median_us": 30.545350000000003,
+              "cand_p90_us": 30.70485,
+              "cand_rel_iqr": 0.004125014118352049,
+              "speedup": 0.9968898703075917
+            }
+          },
+          "history": [
+            {
+              "attempt": 1,
+              "aa_d": 0.00312,
+              "max_rel_iqr": 0.004125,
+              "passed": true
+            }
+          ]
+        },
+        "per_shape": {
+          "S2_narrow": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.0949,
+              1.1002
+            ],
+            "pytorch_over_cand_range": [
+              0.2756,
+              0.282
+            ],
+            "parent_median_us_screen": 30.446,
+            "cand_median_us_screen": 27.754,
+            "cand_p90_us_screen": 27.946
+          }
+        },
+        "promotion_eligible": true,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C1/01_screen_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.446350000000002,
+                "ref_p90_us": 33.7408,
+                "ref_rel_iqr": 0.0008211164885117125,
+                "cand_median_us": 27.754399999999997,
+                "cand_p90_us": 27.9459,
+                "cand_rel_iqr": 0.009602081111463304,
+                "speedup": 1.0969918283227167,
+                "window_class": "gain"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C1/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.424349999999997,
+                "ref_p90_us": 33.6913,
+                "ref_rel_iqr": 0.002875985846862863,
+                "cand_median_us": 27.786399999999997,
+                "cand_p90_us": 30.577350000000003,
+                "cand_rel_iqr": 0.031722353381510415,
+                "speedup": 1.0949367316384995,
+                "window_class": "gain"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C1/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.44785,
+                "ref_p90_us": 33.68275,
+                "ref_rel_iqr": 0.0015436229487468113,
+                "cand_median_us": 27.674400000000002,
+                "cand_p90_us": 27.917899999999996,
+                "cand_rel_iqr": 0.0007226895614719587,
+                "speedup": 1.1002171682132222,
+                "window_class": "gain"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C1/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.86135,
+                "ref_p90_us": 8.045300000000001,
+                "ref_rel_iqr": 0.024168876846851827,
+                "cand_median_us": 27.873399999999997,
+                "cand_p90_us": 28.4309,
+                "cand_rel_iqr": 0.013292242783442145,
+                "speedup": 0.2820377133754763
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C1/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.69735,
+                "ref_p90_us": 8.1638,
+                "ref_rel_iqr": 0.05644150259504883,
+                "cand_median_us": 27.931900000000002,
+                "cand_p90_us": 28.354899999999997,
+                "cand_rel_iqr": 0.00903984333324997,
+                "speedup": 0.27557559636114975
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C1/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.87335,
+                "ref_p90_us": 8.44435,
+                "ref_rel_iqr": 0.04419973708777086,
+                "cand_median_us": 28.0069,
+                "cand_p90_us": 28.4019,
+                "cand_rel_iqr": 0.009515512248767163,
+                "speedup": 0.2811217949862355
+              }
+            }
+          }
+        ]
+      },
+      "profile": null
+    },
+    "C2": {
+      "candidate_id": "C2",
+      "valid": true,
+      "path": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/candidates/C2/candidate.py",
+      "mechanism_family": "mmac_tile_and_warp",
+      "selected_skill_strategy": "Verified single-factor knob #4: 'LDS layout / 128x64 / 64x128 tiles' — generalized CU-occupancy block-count heuristic (grid >= 80 CUs) that picks a narrower tile so the grid fills the device, combined with the swizzled LDS layout.",
+      "parent_evidence_ids": [
+        "monday_environment",
+        "monday_hardware_snapshot",
+        "monday_parent_baselines",
+        "parent_source_mmac",
+        "parent_wall_S2_narrow",
+        "pmc_mmac128_2048"
+      ],
+      "reversal_explanation": null,
+      "bottleneck_hypothesis": "C1 gained only 10% from load-latency hiding, so the residual 3.6x gap vs pytorch is CU under-occupancy: 8 blocks (64x64 tiles) leave 72 of 80 CUs idle, so the kernel runtime equals the full serial 32-iteration MMAC chain of one block. Shrinking the tile to 64x32 (and to 32x32 when M is sub-tile) quadruples the grid to 32 blocks and quarters the per-block MMAC chain.",
+      "expected_metric_change": "S2_narrow wall should fall from 27.75us toward single-digit us (grid 8 -> 32 blocks, per-block MMAC work 4x smaller, LDS 16->32 KiB for 2 stages), cutting the 3.6x gap vs pytorch (7.7us) to near parity.",
+      "falsification": "If the 32-block config does not beat 27.75us by a clear margin (>3x noise gate), CU under-occupancy is not the limiter and the residual gap must come from per-kernel launch overhead / DRAM latency rather than grid size; also falsified if v_mmac disappears or correctness fails.",
+      "composed_dispatch": null,
+      "correctness": {
+        "passed": true,
+        "checks_passed": 6,
+        "max_abs_err": 0.00048828125
+      },
+      "fingerprint": {
+        "device_code_sha256": "76dbb131cbb83abee94cef7c197df2e30936eedbf58e564c0979947467e713e9",
+        "launch_sha256": "2d77d2ba5e64d914aad4797df11d7c1039bd6f3aa6355d7df93e860e404620c3",
+        "source_sha256": "2ef60866ac107d845e56a2c5586d31c5a3663e3ae150952aca17bf85fc14afee",
+        "combined_device_key": "cfcb2c4aacf595b91d42d81e18f7cb3b3ad6489f079cb56e2c634b39a155d4ce"
+      },
+      "hip_audit": {
+        "K1040": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K270": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "K530": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 5,
+          "claim_mismatches": []
+        },
+        "S2_narrow": {
+          "allreduce_count": 0,
+          "syncthreads_count": 2,
+          "wave_shfl_count": 0,
+          "global_vec_load_count": 0,
+          "mmac_call_count": 6,
+          "claim_mismatches": []
+        }
+      },
+      "isa_summary": {
+        "isa_arch": "gfx936",
+        "registers": {
+          "vgpr": 105,
+          "sgpr": 24,
+          "agpr": 0,
+          "scratch_bytes": 0,
+          "static_lds_bytes": 0
+        },
+        "occupancy": {
+          "block_threads": 128,
+          "block_waves": 2,
+          "waves_per_simd_vgpr": 2,
+          "max_blocks_per_cu_vgpr": 4,
+          "max_blocks_per_cu_lds": 16,
+          "blocks_per_cu": 4
+        },
+        "global_load": {
+          "vec4_128b": 0,
+          "vec2_64b": 16,
+          "scalar_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0,
+          "vec4_128b_ratio": 0.0
+        },
+        "global_store": {
+          "vec4_128b": 0,
+          "vec2_64b": 0,
+          "scalar_32b": 0,
+          "narrow_16b": 32,
+          "wide_ratio": 0.0
+        },
+        "lds_read": {
+          "wide_64_128b": 4,
+          "word_32b": 0,
+          "narrow_16b": 64,
+          "wide_ratio": 0.0588
+        },
+        "lds_write": {
+          "wide_64_128b": 12,
+          "word_32b": 0,
+          "narrow_16b": 0,
+          "wide_ratio": 1.0
+        },
+        "v_mmac_count": 32,
+        "mmac_interleave": {
+          "max_mmac_burst": 8,
+          "lgkm_waits_near_mmac": 4,
+          "mmac_per_waitcnt": 0.94
+        },
+        "wave_shfl_count": 0,
+        "sync": {
+          "s_barrier": 2,
+          "s_waitcnt": 34
+        },
+        "isa_flags": [
+          "SUBOPTIMAL_64B_GLOBAL_LOAD: vec2_64b=16 > vec4_128b=0 (use 128-bit uint4 loads to halve global load instructions)",
+          "NARROW_16B_LDS_READS: 64/68 LDS reads are 16-bit u16 instead of b64/b128",
+          "SERIALIZED_WAITCNT_STAIRCASE: 4 lgkmcnt waits directly stall v_mmac (max_burst=8); reorder/ping-pong LDS reads",
+          "SCALAR_16B_C_STORE: epilogue writes C with 16-bit scalar stores instead of vectorized stores"
+        ],
+        "status": "ok"
+      },
+      "paired_benchmark": {
+        "candidate_id": "C2",
+        "aa_calibration": {
+          "aa_d": 0.0031198327769632606,
+          "max_rel_iqr": 0.004125014118352049,
+          "gate_g": 0.03,
+          "attempts": 1,
+          "shapes": {
+            "S2_narrow": {
+              "ref_label": "parent_mmac",
+              "ref_median_us": 30.450349999999997,
+              "ref_p90_us": 33.65025,
+              "ref_rel_iqr": 0.0037109589873351063,
+              "cand_median_us": 30.545350000000003,
+              "cand_p90_us": 30.70485,
+              "cand_rel_iqr": 0.004125014118352049,
+              "speedup": 0.9968898703075917
+            }
+          },
+          "history": [
+            {
+              "attempt": 1,
+              "aa_d": 0.00312,
+              "max_rel_iqr": 0.004125,
+              "passed": true
+            }
+          ]
+        },
+        "per_shape": {
+          "S2_narrow": {
+            "window_classes": [
+              "gain",
+              "gain",
+              "gain"
+            ],
+            "three_window_verdict": "gain",
+            "parent_over_cand_range": [
+              1.0967,
+              1.1021
+            ],
+            "pytorch_over_cand_range": [
+              0.2787,
+              0.2799
+            ],
+            "parent_median_us_screen": 30.423,
+            "cand_median_us_screen": 27.741,
+            "cand_p90_us_screen": 30.706
+          }
+        },
+        "promotion_eligible": true,
+        "windows_parent": [
+          {
+            "window": "screen",
+            "mode": "vs_parent",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C2/01_screen_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.42335,
+                "ref_p90_us": 33.657799999999995,
+                "ref_rel_iqr": 0.00305686257430559,
+                "cand_median_us": 27.7409,
+                "cand_p90_us": 30.7058,
+                "cand_rel_iqr": 0.006360644391494115,
+                "speedup": 1.0966965743721364,
+                "window_class": "gain"
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_parent",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C2/02_confirm-1_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.46735,
+                "ref_p90_us": 33.653800000000004,
+                "ref_rel_iqr": 0.004939714153019459,
+                "cand_median_us": 27.6459,
+                "cand_p90_us": 28.517899999999997,
+                "cand_rel_iqr": 0.0019713592250569117,
+                "speedup": 1.102056724505261,
+                "window_class": "gain"
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_parent",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C2/03_confirm-2_vs_parent.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "parent_mmac",
+                "ref_median_us": 30.482850000000003,
+                "ref_p90_us": 33.7393,
+                "ref_rel_iqr": 0.005314463706641688,
+                "cand_median_us": 27.790399999999998,
+                "cand_p90_us": 30.93335,
+                "cand_rel_iqr": 0.0007016811560828305,
+                "speedup": 1.0968841758305028,
+                "window_class": "gain"
+              }
+            }
+          }
+        ],
+        "windows_torch": [
+          {
+            "window": "screen",
+            "mode": "vs_pytorch",
+            "seed": 4001,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C2/01_screen_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.80785,
+                "ref_p90_us": 8.3413,
+                "ref_rel_iqr": 0.060451981019102624,
+                "cand_median_us": 27.8919,
+                "cand_p90_us": 28.3464,
+                "cand_rel_iqr": 0.008945249337621359,
+                "speedup": 0.2799325252134132
+              }
+            }
+          },
+          {
+            "window": "confirm-1",
+            "mode": "vs_pytorch",
+            "seed": 4002,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C2/02_confirm-1_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.80535,
+                "ref_p90_us": 8.09085,
+                "ref_rel_iqr": 0.02721851038070048,
+                "cand_median_us": 28.0089,
+                "cand_p90_us": 28.424400000000002,
+                "cand_rel_iqr": 0.00996111950130137,
+                "speedup": 0.2786739215035221
+              }
+            }
+          },
+          {
+            "window": "confirm-2",
+            "mode": "vs_pytorch",
+            "seed": 4003,
+            "csv": "/srv/hlk-learning/week5-pure-source/runs/ablation_mmac_S2_narrow_armA/timing/C2/03_confirm-2_vs_pytorch.csv",
+            "shapes": {
+              "S2_narrow": {
+                "ref_label": "pytorch",
+                "ref_median_us": 7.8313500000000005,
+                "ref_p90_us": 7.9163,
+                "ref_rel_iqr": 0.02068608860541296,
+                "cand_median_us": 28.0594,
+                "cand_p90_us": 28.4469,
+                "cand_rel_iqr": 0.0029936491870815513,
+                "speedup": 0.27909898287205004
+              }
+            }
+          }
+        ]
+      },
+      "profile": null
+    }
+  },
+  "aa_calibration": {
+    "aa_d": 0.0031198327769632606,
+    "max_rel_iqr": 0.004125014118352049,
+    "gate_g": 0.03,
+    "attempts": 1,
+    "shapes": {
+      "S2_narrow": {
+        "ref_label": "parent_mmac",
+        "ref_median_us": 30.450349999999997,
+        "ref_p90_us": 33.65025,
+        "ref_rel_iqr": 0.0037109589873351063,
+        "cand_median_us": 30.545350000000003,
+        "cand_p90_us": 30.70485,
+        "cand_rel_iqr": 0.004125014118352049,
+        "speedup": 0.9968898703075917
+      }
+    },
+    "history": [
+      {
+        "attempt": 1,
+        "aa_d": 0.00312,
+        "max_rel_iqr": 0.004125,
+        "passed": true
+      }
+    ]
+  },
+  "final_decision": {
+    "action": "archive_candidate",
+    "selected_candidate_id": "C1",
+    "stop_reason": "Budget exhausted (2/2 valid pure-TileLang candidates; a third patch that would activate the corrected occupancy guard was rejected_budget). Archived C1 = parent + single-factor software pipeline `T.Pipelined(k//tile_k, num_stages=2)` on the divisible MMAC path: 6/6 correctness checks (incl. K%32!=0 tail), v_mmac preserved, _GFX936_FP16_MMAC intact, three-window verdict = gain (parent/cand 1.0949-1.1002 vs A/A gate 0.03), median 30.446 -> 27.754 us, tightest tail (p90 27.946 us), promotion_eligible.\n\nC2 (64x32 narrow-tile + swizzled-LDS dispatch) measured statistically identical (27.741 us, p90 30.706 us) because its narrow branch never fired at S2_narrow: the guard required blocks_narrow >= 80, but ((64+63)//64)*((512+31)//32) = 16 < 80, so it fell through to the same 8-block 64x64 grid as C1 — hence C1 is chosen for its tighter p90 and minimal mechanism.\n\nKey finding / falsified hypothesis: load-latency hiding alone yields only ~10%, and the residual 3.6x gap vs pytorch (7.715 us) is CU under-occupancy — S2_narrow launches only 8 blocks on 80 CUs, so runtime equals one block's serial 32-iteration MMAC chain. Identified next step (already validated for compile/correctness as C2's code, only its guard threshold is wrong): replace the guard with `blocks_64 < 80 and blocks_narrow > blocks_64` to actually double the grid (8 -> 16 blocks, 64x32 tiles), then extend to 32x32 tiles / split-K to reach >= 80 blocks while keeping 1024^3 on 64x64 and 2048^3 on 128x128."
+  },
+  "cost": {
+    "model_requests": 7,
+    "tool_calls": 7,
+    "total_tokens": 64137,
+    "model_wall_sec": 380.14,
+    "anomalies": 0
+  }
+}

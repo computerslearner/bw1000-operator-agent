@@ -1,0 +1,69 @@
+{
+  "shape_id": "M4_tall",
+  "dims": {
+    "m": 8192,
+    "n": 128
+  },
+  "parent_wall_us": 28.337,
+  "pytorch_wall_us": 28.589,
+  "gap_vs_pytorch": 0.991,
+  "launch_and_parallelism": {
+    "kernel_us": 27.0,
+    "kernel_wall_ratio": 0.9528,
+    "grid_blocks": 8192,
+    "blocks_per_cu_80": 102.4,
+    "workgroup_size": 128,
+    "waves_per_block": 2,
+    "elements_per_block": 128
+  },
+  "resources_and_residency": {
+    "vgpr": 8,
+    "sgpr": 16,
+    "agpr": 0,
+    "lds_bytes": 512,
+    "scratch_bytes": 0,
+    "theoretical_max_waves_per_cu": 40,
+    "theoretical_max_blocks_per_cu": 20,
+    "occupancy_limiter": "threads_or_max_waves"
+  },
+  "memory_and_sync_pmc": {
+    "eff_bw_GBs_logical": 156.56,
+    "alu_pct": 16.937,
+    "lds_bank_conflict_pct": 0.0,
+    "l1_stall_pct": 4.114,
+    "l2_hit_pct": 20.179,
+    "l2_read_amplification": 1.0,
+    "l2_write_amplification": 1.0,
+    "measured_dram_bytes": null,
+    "measured_occupancy": null
+  },
+  "compiled_code_audit": {
+    "global_vec_loads": 0,
+    "allreduce_count": 1,
+    "syncthreads_count": 0,
+    "mmac_call_count": 0,
+    "isa_global_load_wide_ratio": 1.0,
+    "isa_lds_read_wide_ratio": 0.0,
+    "isa_v_mmac_count": 0
+  },
+  "bottleneck_diagnosis": {
+    "primary_bottleneck": "TINY_BLOCK_SCHEDULING_OVERHEAD",
+    "bottlenecks": [
+      {
+        "code": "TINY_BLOCK_SCHEDULING_OVERHEAD",
+        "severity": "critical",
+        "evidence": "grid_blocks=8192 (102.4 blk/CU) with only 128 elements/block"
+      },
+      {
+        "code": "COMPILER_VECTORIZATION_GAP",
+        "severity": "high",
+        "evidence": "compiled_hip_audit reports global_vec_loads=0 (TileLang emitted scalar float loads)"
+      }
+    ],
+    "prescriptions": [
+      "Merge multiple rows per block in TileLang (e.g. rows_per_block=4/8/16 with 2D T.Parallel and dim=1 T.reduce_sum) to cut block-launch & barrier overhead while keeping grid >= 80 CUs.",
+      "Split column loop into a branch-free full-tile main loop using T.copy into shared/fragment (enabling wide vector loads) plus a scalar '< n' tail loop."
+    ],
+    "forbidden_actions": []
+  }
+}

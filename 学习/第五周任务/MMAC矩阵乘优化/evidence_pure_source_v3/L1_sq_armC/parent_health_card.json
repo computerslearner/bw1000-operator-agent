@@ -1,0 +1,83 @@
+{
+  "shape_id": "L1_sq",
+  "dims": {
+    "m": 2048,
+    "k": 2048,
+    "n": 2048
+  },
+  "parent_wall_us": 187.301,
+  "pytorch_wall_us": 61.512,
+  "gap_vs_pytorch": 3.045,
+  "launch_and_parallelism": {
+    "kernel_us": 191.0,
+    "kernel_wall_ratio": 1.0197,
+    "grid_blocks": 256,
+    "blocks_per_cu_80": 3.2,
+    "workgroup_size": 256,
+    "waves_per_block": 4,
+    "elements_per_block": null
+  },
+  "resources_and_residency": {
+    "vgpr": 136,
+    "sgpr": 32,
+    "agpr": 0,
+    "lds_bytes": 16384,
+    "scratch_bytes": 0,
+    "theoretical_max_waves_per_cu": 4,
+    "theoretical_max_blocks_per_cu": 1,
+    "occupancy_limiter": "vgpr"
+  },
+  "memory_and_sync_pmc": {
+    "eff_bw_GBs_logical": 131.76,
+    "alu_pct": 22.21,
+    "lds_bank_conflict_pct": 8.108,
+    "l1_stall_pct": 13.773,
+    "l2_hit_pct": 90.844,
+    "l2_read_amplification": 1.469,
+    "l2_write_amplification": 1.0,
+    "measured_dram_bytes": null,
+    "measured_occupancy": null
+  },
+  "compiled_code_audit": {
+    "global_vec_loads": 0,
+    "allreduce_count": 0,
+    "syncthreads_count": 2,
+    "mmac_call_count": 5,
+    "isa_global_load_wide_ratio": 1.0,
+    "isa_lds_read_wide_ratio": 0.1111,
+    "isa_v_mmac_count": 32
+  },
+  "bottleneck_diagnosis": {
+    "primary_bottleneck": "VGPR_OCCUPANCY_BOUND",
+    "bottlenecks": [
+      {
+        "code": "VGPR_OCCUPANCY_BOUND",
+        "severity": "high",
+        "evidence": "VGPR=136 caps theoretical residency to 4 waves/CU (1 block/CU), ALU=22.21%"
+      },
+      {
+        "code": "SCALAR_LDS_READ_IN_ISA",
+        "severity": "high",
+        "evidence": "ISA shows narrow 16b LDS reads (32 narrow vs 4 wide b64/b128)"
+      },
+      {
+        "code": "LDS_BANK_CONFLICT",
+        "severity": "medium",
+        "evidence": "lds_bank_conflict=8.11% >= 5%"
+      },
+      {
+        "code": "L1_STALL_OR_L2_REUSE_BOUND",
+        "severity": "medium",
+        "evidence": "L1_stall=13.77%, L2_hit=90.844%"
+      }
+    ],
+    "prescriptions": [
+      "Reduce VGPR <= 128 in TileLang (doubles residency from 4 -> 8 waves/CU) via tile_m/tile_n/tile_k tuning, threads=128/256, or policy=T.GemmWarpPolicy.Square/FullRow/FullCol.",
+      "Apply swizzled LDS layout (make_swizzled_layout or XOR-padded HIP LDS indexing).",
+      "Enable L2 CTA rasterization swizzle (`T.use_swizzle(panel_size=4/8)`), LDS `make_swizzled_layout`, or adjust tile/threads to keep VGPR <= 128 and LDS <= 32 KiB."
+    ],
+    "forbidden_actions": [
+      "DO NOT widen output tile or increase num_stages while VGPR > 192 (will spill or stay at 1 block/CU)."
+    ]
+  }
+}

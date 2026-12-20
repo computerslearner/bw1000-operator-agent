@@ -1,0 +1,126 @@
+{
+  "model": "Qwen3.8-Flash-Next",
+  "pci_bus_id": "0000:b8:00.0",
+  "session_mode": "pure_source",
+  "target_shape": "M4_oddK",
+  "ablation_arm": "hw_profile_skill",
+  "skill_bundle_sha256": "de0b7941216b7bd7904b888a2edda9078ee681854847183433f11363c760892a",
+  "model_calls": [
+    {
+      "step": 1,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 2241,
+      "completion_tokens": 33,
+      "total_tokens": 2274,
+      "elapsed_sec": 2.176,
+      "response_id": "chatcmpl-9c4746521115e011"
+    },
+    {
+      "step": 2,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 14663,
+      "completion_tokens": 2618,
+      "total_tokens": 17281,
+      "elapsed_sec": 103.026,
+      "response_id": "chatcmpl-80c3270b69fd6194"
+    },
+    {
+      "step": 3,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 20856,
+      "completion_tokens": 4670,
+      "total_tokens": 25526,
+      "elapsed_sec": 168.552,
+      "response_id": "chatcmpl-b2caa6e45a6d15c7"
+    },
+    {
+      "step": 4,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 26645,
+      "completion_tokens": 367,
+      "total_tokens": 27012,
+      "elapsed_sec": 16.927,
+      "response_id": "chatcmpl-baa5d4d9f58a5792"
+    },
+    {
+      "step": 5,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 28862,
+      "completion_tokens": 5508,
+      "total_tokens": 34370,
+      "elapsed_sec": 199.367,
+      "response_id": "chatcmpl-99f3c844c1bf94d7"
+    },
+    {
+      "step": 6,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 35455,
+      "completion_tokens": 173,
+      "total_tokens": 35628,
+      "elapsed_sec": 9.033,
+      "response_id": "chatcmpl-8ed123bf3efe250c"
+    },
+    {
+      "step": 7,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 37395,
+      "completion_tokens": 2286,
+      "total_tokens": 39681,
+      "elapsed_sec": 90.649,
+      "response_id": "chatcmpl-8630df67198f7fc0"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "inspect_hardware_and_parent",
+      "elapsed_sec": 24.353
+    },
+    {
+      "tool": "estimate_mmac_config",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "submit_mmac_candidate",
+      "elapsed_sec": 16.889
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 32.858
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 8.614
+    },
+    {
+      "tool": "submit_mmac_candidate",
+      "elapsed_sec": 16.401
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 30.634
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 8.572
+    },
+    {
+      "tool": "finalize_decision",
+      "elapsed_sec": 0.0
+    }
+  ],
+  "anomalies": []
+}

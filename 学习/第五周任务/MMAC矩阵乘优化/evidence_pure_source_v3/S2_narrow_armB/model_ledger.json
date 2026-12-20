@@ -1,0 +1,182 @@
+{
+  "model": "Qwen3.8-Flash-Next",
+  "pci_bus_id": "0000:b8:00.0",
+  "session_mode": "pure_source",
+  "target_shape": "S2_narrow",
+  "ablation_arm": "hw_profile",
+  "skill_bundle_sha256": "de0b7941216b7bd7904b888a2edda9078ee681854847183433f11363c760892a",
+  "model_calls": [
+    {
+      "step": 1,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 2204,
+      "completion_tokens": 45,
+      "total_tokens": 2249,
+      "elapsed_sec": 2.367,
+      "response_id": "chatcmpl-906bf966cb92fa4c"
+    },
+    {
+      "step": 2,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 5432,
+      "completion_tokens": 2543,
+      "total_tokens": 7975,
+      "elapsed_sec": 96.438,
+      "response_id": "chatcmpl-ac0bcb583d083fcf"
+    },
+    {
+      "step": 3,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 11567,
+      "completion_tokens": 2416,
+      "total_tokens": 13983,
+      "elapsed_sec": 78.999,
+      "response_id": "chatcmpl-8588530a815740f2"
+    },
+    {
+      "step": 4,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 15142,
+      "completion_tokens": 142,
+      "total_tokens": 15284,
+      "elapsed_sec": 6.665,
+      "response_id": "chatcmpl-8bb83edb8959e557"
+    },
+    {
+      "step": 5,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 17151,
+      "completion_tokens": 3454,
+      "total_tokens": 20605,
+      "elapsed_sec": 118.375,
+      "response_id": "chatcmpl-a42d5d36f5bccd3f"
+    },
+    {
+      "step": 6,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 21330,
+      "completion_tokens": 4556,
+      "total_tokens": 25886,
+      "elapsed_sec": 161.463,
+      "response_id": "chatcmpl-b803ef4f2356d1fd"
+    },
+    {
+      "step": 7,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 26667,
+      "completion_tokens": 1419,
+      "total_tokens": 28086,
+      "elapsed_sec": 46.569,
+      "response_id": "chatcmpl-a3998d0b9a92cba1"
+    },
+    {
+      "step": 8,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 28118,
+      "completion_tokens": 1311,
+      "total_tokens": 29429,
+      "elapsed_sec": 40.136,
+      "response_id": "chatcmpl-a8c1ce00e6a3e4f2"
+    },
+    {
+      "step": 9,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 86945,
+      "completion_tokens": 1516,
+      "total_tokens": 88461,
+      "elapsed_sec": 59.829,
+      "response_id": "chatcmpl-b29e2edcf9ac1f85"
+    },
+    {
+      "step": 10,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 88511,
+      "completion_tokens": 3355,
+      "total_tokens": 91866,
+      "elapsed_sec": 108.75,
+      "response_id": "chatcmpl-9075204d8f645813"
+    },
+    {
+      "step": 11,
+      "attempt": 1,
+      "max_tokens": 8192,
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 92552,
+      "completion_tokens": 442,
+      "total_tokens": 92994,
+      "elapsed_sec": 17.979,
+      "response_id": "chatcmpl-8c1d4635a59e2719"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "inspect_hardware_and_parent",
+      "elapsed_sec": 23.691
+    },
+    {
+      "tool": "estimate_mmac_config",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "submit_mmac_candidate",
+      "elapsed_sec": 8.669
+    },
+    {
+      "tool": "run_paired_benchmark",
+      "elapsed_sec": 31.914
+    },
+    {
+      "tool": "profile_candidate",
+      "elapsed_sec": 8.64
+    },
+    {
+      "tool": "submit_mmac_candidate",
+      "elapsed_sec": 2.501
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 3.525
+    },
+    {
+      "tool": "patch_candidate_id",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 0.002
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 0.0
+    },
+    {
+      "tool": "patch_candidate_source",
+      "elapsed_sec": 2.51
+    },
+    {
+      "tool": "finalize_decision",
+      "elapsed_sec": 0.0
+    }
+  ],
+  "anomalies": []
+}
