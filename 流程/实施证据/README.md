@@ -1,5 +1,19 @@
 # 毕设工程证据与外部依赖索引
 
+## 双起点与连续继承配对小试
+
+[实验判断](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#双-g0-和连续继承的同卡对照)与[逐组 CSV](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-01.csv)。模型首轮共享、相同候选复用计时。CSV 每行 wall1–3 是同一对候选三个进程的加速比，same 表示同方案，1 为恒等值。reopen 是事后分支，contrast 是定向配对。seed 是公开的模型采样编号。CSV SHA-256 为 `5579add68559676a78a11b6d30705e0948402765d277d4b2122bd962436583c1`。
+
+原始归档在 dcu-hlk 的 `/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/paired-agent-01/`，保留 `base.tar`、`regression.tar`、`pilot/`、`src/` 及 `pilot-evidence.tar.gz`。证据包 SHA-256 为 `246b426d7bf4ae0a0ec34c137919265274cf3ea32f33abfb655cc7d7ef08c076`，含旧输入源码 original_ln.py、原始回执、预登记、失败记录、执行脚本和生成 HIP。不要覆盖此目录。在仓库检出下，指定已解包的 pilot 目录和未占用的 CSV 路径执行：
+
+```bash
+python -B analysis/paired_agent_audit.py "$EXTRACTED/pilot" "$EXTRACTED/verified-again.csv"
+```
+
+复算程序针对本次归档校验三窗、模型响应、编译源、输入、正确性和晋升。重做实验须在 BW1000 独立工作目录准备相同 Git 基线的 runner、agent、optimization、env/device_mapping.json、configs、三项 tasks、MatMul 与 ReduceSum 内核、归档 src/original_ln.py 和 4022132 的两个 scripts/paired_agent_*.py。激活固定环境，对接共享模型准入锁和物理卡锁，取消预绑定库和设备可见性，先执行 runner.device_pool 八卡扫描。设置 PAIR_OUT 为新证据目录，PAIR_PCI 为选出的 PCI，执行 `python -B -m scripts.paired_agent_pilot`。旧轨迹只读用离线复算入口。实时模型结果可能变化。
+
+本次 30 个工作进程都绑定 runtime 4，PCI 0000:86:00.0。1,128 项数值及生命周期检查含重复。主任务按 FP16-dev-v1 各八形状检查共用父路径，改动只编译目标几何。另测 LayerNorm、MatMul D01 和 ReduceSum D01、D04 作开发回归。首次 confirm 将 PyTorch 对 MMAC 误分到 LayerNorm，三个进程各留一项调度异常，未得到这项时间。修正按候选分派后 reference 仅补足缺失的 PyTorch 对照并执行回归。以 reviewed.json 和三窗原始数据为准。所有结果均属开发小试。
+
 ## 三轮探索与整版复测
 
 [十五起点及共享首稿](多算子优化平台/engineering_workflow/operator_skills/all_v2/exploration-study.csv)由 `analysis.study_results` 从 study-01 的全部原始证据复算。15 个起点及 6 对共享续写全部完成，无缺测，主要判据 2/15、共享首稿 0/6。每题三个不同 G0 在目标形状采用同一共同计算图，泛化结论受此限制。[分析和停止结论](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十五起点与共享首稿复核)。CSV 的 SHA-256 为 `84c00fbda883c1be6e1fde9c9524de49b4f01b5df6f631f90c6372fc4a26d70f`。
