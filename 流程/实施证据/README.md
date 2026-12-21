@@ -1,5 +1,17 @@
 # 毕设工程证据与外部依赖索引
 
+## V3 生成与自适应优化
+
+[方案、裁决与复现方法](../../docs/BW1000算子生成与自适应优化V3.md) · [主实验逐项 CSV](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-01.csv) · [单次机会复验 JSON](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-01-repeat.json)。源码 7f3e67d。CSV 左列为基准，右列为候选，wall1–3 是完整调用比值。same 的 1 是恒等值，diagnostic_only 为单独补测，不计入交付。JSON 的 seed 是公开模型采样编号，direct 比较固定与模型各自保留的方案。文件及包的 SHA-256 如下。
+
+| 归档 | SHA-256 |
+|---|---|
+| agent-v3-01.csv | `a22582f2c81e297ca54579acd3154cf6d8e4cc0086ffff25d7bf952c9f2f59e6` |
+| agent-v3-01-repeat.json | `02b67c00187e503797f26ce508a25790c0192122a0f48f52bbcbd9b64d49a494` |
+| v3-evidence.tar.gz | `7c00a9bd8c5e050c1d68b2e9e9cf0ba77d2fca4192fbcdb044bad7b7405a8fd0` |
+
+dcu-hlk 归档根为 `/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/v3-01`。包内 initial.tar 保存起点源码，runs/launch-source.tar 保留搜索时源码，src 中是交付实现。runs/main 保留预登记、原始回执、候选、HIP、数值、计时、各轮历史与 release.json，runs/repeat 为独立复验，runs/api.json 为交付验收。原始包留服务器，不上传模型回执。激活项目环境后从隔离 src 运行 `python -B -m analysis.v3_results ../runs/main` 可离线核验主实验。复验结果文件为 runs/repeat/results.json。全仓基线与最终测试见 runs/control.log 和 runs/branch-final.log。不要覆盖该次运行。
+
 ## 双起点与连续继承配对小试
 
 [实验判断](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#双-g0-和连续继承的同卡对照)与[逐组 CSV](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-01.csv)。模型首轮共享、相同候选复用计时。CSV 每行 wall1–3 是同一对候选三个进程的加速比，same 表示同方案，1 为恒等值。reopen 是事后分支，contrast 是定向配对。seed 是公开的模型采样编号。CSV SHA-256 为 `5579add68559676a78a11b6d30705e0948402765d277d4b2122bd962436583c1`。
