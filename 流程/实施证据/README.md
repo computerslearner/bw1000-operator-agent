@@ -1,5 +1,25 @@
 # 毕设工程证据与外部依赖索引
 
+## V3-02 单次机会与数值失败恢复
+
+见[研究方案和解释](../../docs/BW1000算子生成与自适应优化V3.md#v3-02-主实验实测)。原始目录位于 dcu-hlk 的 `/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/v3-02`。实验使用独立 src，未覆盖原部署或 v3-01。主实验模型决策回执、输入摘要、数值与生命周期、每进程设备信息、HIP、A/A 和 A/B 样本均留服务器。runs/design.md 是主实验测量前的方案。runs/main 为单次机会对照，runs/delivery 为后续直接比较，runs/recovery 是数值失败过滤补测。runs/runtime 为重新生成的中间版本，runs/runtime-api.json 保留两个扩展精度反例。研究清单不能直接用于交付。主表 strong_to_model_selection 在两组搜索保留版之间比较，补充 JSON 的 delivery 在回退后版本间比较，方向均为强规则耗时除以模型耗时。
+
+| 研究文件 | SHA-256 |
+|---|---|
+| [同起点对照](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-02.csv) | `7fe3d51df3d829f8dde12312afcd543f66fc94b184aed603b48f9648396133cd` |
+| [补充复测及恢复](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-02-supplement.json) | `26e94e9daa2ac4f7adee2f19dd7bb30aeadcc08792df16029abfda6dcefae153` |
+| [第二次生成的研究数据](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-02-runtime.csv) | `8ba127d44bcd96d2c9c39270d091ada8c80d22b75eb09995bc7aac4a39a0628c` |
+| [交付复核](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-02-validated.csv) | `316f84017f417620e8137048ba71e14c577aedca67e0d9f81b43793388648fd7` |
+
+复算主表时从隔离源码目录执行 `HLK_V3_PANEL=transfer python -B -m analysis.v3_compact ../runs/main`。对第二次生成的数据将目录替换为 ../runs/runtime。软件回归在重建本地投影绑定的测试副本执行，见 runs/validated-tests.log 和 runs/validated-projection.json。未经派生的副本仍受旧投影绝对路径限制，详见[仓库说明](../../docs/仓库协作说明.md#软件验证与适用环境)。
+
+首次复核 runs/qualified 保留归约超差记录，无发布清单。当前交付只用 runs/validated/release.json。复算执行 `HLK_V3_PANEL=transfer python -B -m agent.v3 ../runs/runtime --qualify-to ../runs/validated`，见 runs/validated-resume.log。源码 bbda750 的变动文件与 runs/validated.sha256 逐一核对，base.tar 为 48a7bb5 工程基线。postfreeze 保存清单冻结后另采样的协议、脚本、设备和数值结果。两份包均只留在上述 v3-02 目录，已通过 gzip 完整性检查。
+
+| 服务器归档 | SHA-256 |
+|---|---|
+| v3-02-evidence.tar.gz | `ab292d32c0de377f77637945882a9fbffcb59904fa851bf3001d70bda9191b4c` |
+| v3-02-postfreeze.tar.gz | `ea1a892a3160ca92830c4672fe5ede9cc4392e0f6e4a426c7fcea043b51fc2e1` |
+
 ## V3 生成与自适应优化
 
 [方案、裁决与复现方法](../../docs/BW1000算子生成与自适应优化V3.md) · [主实验逐项 CSV](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-01.csv) · [单次机会复验 JSON](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-01-repeat.json)。源码 7f3e67d。CSV 左列为基准，右列为候选，wall1–3 是完整调用比值。same 的 1 是恒等值，diagnostic_only 为单独补测，不计入交付。JSON 的 seed 是公开模型采样编号，direct 比较固定与模型各自保留的方案。文件及包的 SHA-256 如下。
