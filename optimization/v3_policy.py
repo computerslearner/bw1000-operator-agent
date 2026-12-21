@@ -11,6 +11,42 @@ ORDER = {
 }
 
 
+def first_menu(task, sid, start):
+    plans = options(task, sid)
+    matrix = any(family(p) == "mmac" for p in plans)
+    return {
+        p: MEANING[family(p)] for p in plans if p != start[0] and not (matrix and family(p) == "scalar")
+    }
+
+
+def strong_first(task, sid, start):
+    """Geometry-only baseline. Never use historical shape IDs or runtime feedback."""
+    candidates = first_menu(task, sid, start)
+    dims = ROWS[task][sid]["values"]
+    op = OPS[task]
+
+    def rank(p):
+        g = geometry(task, sid, p)
+        f = family(p)
+        if f in ("mmac", "halfmm"):
+            bm, bn, bk = g["tile"]
+            return (
+                f != "halfmm",
+                bk != 32,
+                bm * bn,
+                math.ceil(dims[0] / bm) * bm * math.ceil(dims[1] / bn) * bn,
+            )
+        if f == "linear":
+            target = 1024 if math.prod(dims) >= 1048576 else 256
+            return (abs(g["tile"] - target), abs(g["threads"] - target // (4 if target == 1024 else 2)))
+        if op == "reduce_sum":
+            prefer = "grouped" if dims[0] >= 1024 and dims[1] <= 1536 else "tiled"
+            return (f != prefer, f != "tiled", abs(g["threads"] - 64), g["tile"])
+        return (f != family(start[0]), abs(g["threads"] - 64))
+
+    return min(candidates, key=rank)
+
+
 def selected(start, history):
     for step in reversed(history):
         if step["result"]["outcome"] == "confirmed":

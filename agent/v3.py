@@ -105,11 +105,30 @@ def search(root, starts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument(
+        "--qualify-to",
+        type=Path,
+        help="Run the transfer pipeline and publish a separate precision-checked bundle",
+    )
     parser.add_argument("--stop-after", choices=["generate", "initial", "search", "full"], default="full")
     args = parser.parse_args()
     if not __debug__:
         raise ValueError("assertions must be enabled")
     root = args.directory.resolve()
+    if args.qualify_to is not None:
+        from agent.v3_qualify import qualify
+        from agent.v3_runtime import execute
+
+        output = args.qualify_to.resolve()
+        if args.stop_after != "full" or output == root:
+            parser.error("qualification requires a full run and a separate output path")
+        execute(root)
+        qualify(root, output)
+        return
+    from optimization.v3_space import PANEL
+
+    if PANEL != "dev":
+        parser.error("use --qualify-to on the transfer panel or unset HLK_V3_PANEL for legacy V3")
     generate(root)
     if args.stop_after == "generate":
         return

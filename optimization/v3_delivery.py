@@ -11,6 +11,8 @@ from optimization.v3_space import ROWS, SPEC, source
 
 def dispatch(root, task, axes, *, version="release"):
     root = Path(root)
+    if version not in {"release", "model_release", "selection", "pending"}:
+        raise ValueError("unknown manifest")
     sid = next((s for s, r in ROWS[task].items() if tuple(r["values"]) == tuple(axes)), None)
     if sid is None or any(type(x) is not int for x in axes):
         raise ValueError("unregistered geometry")
@@ -23,11 +25,18 @@ def dispatch(root, task, axes, *, version="release"):
     return sid, plan, candidate
 
 
-def build(root, task, *axes):
+def build(root, task, *axes, version="release", research=False):
     """Compile once outside the measured region, then call the returned kernel with *inputs, out."""
     from runner.compiler import load_candidate
 
-    _, _, candidate = dispatch(root, task, axes)
+    mode = Path(root) / "mode.json"
+    if not research and mode.exists() and read(mode)["mode"] in {"guarded", "study", "rule"}:
+        raise ValueError("intermediate study output: use the qualified bundle or explicit research mode")
+    _, plan, candidate = dispatch(root, task, axes, version=version)
+    if plan.startswith("halfmm_") and not research:
+        raise ValueError("halfmm is research-only after numeric violations on additional inputs")
+    if plan.startswith("grouped_") and axes[-1] > 4096 and not research:
+        raise ValueError("grouped long reductions are research-only after numeric violations")
     return load_candidate(candidate.directory / "source/kernel.py").build(*axes)
 
 

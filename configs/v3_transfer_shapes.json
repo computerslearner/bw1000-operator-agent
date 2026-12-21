@@ -1,0 +1,126 @@
+{
+  "spec_version": "thesis-dev-v2-shapes",
+  "description": "V3-02 independent public development panel. Synthetic shape perturbations of V2 decode, prefill and throughput. Production frequencies unknown.",
+  "tasks": [
+    {"task_key": "add_relu_fp16_v1", "family": "elementwise", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"elementwise","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["N"],"values":[512]},
+      {"shape_id":"S02","bucket":"small","family":"elementwise","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"decode","axes":["N"],"values":[2053]},
+      {"shape_id":"M01","bucket":"medium","family":"elementwise","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["N"],"values":[8192]},
+      {"shape_id":"M02","bucket":"medium","family":"elementwise","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["N"],"values":[32768]},
+      {"shape_id":"M03","bucket":"medium","family":"elementwise","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[131072]},
+      {"shape_id":"M04","bucket":"medium","family":"elementwise","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[393217]},
+      {"shape_id":"L01","bucket":"large","family":"elementwise","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[1572864]},
+      {"shape_id":"L02","bucket":"large","family":"elementwise","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[6291456]},
+      {"shape_id":"L03","bucket":"large","family":"elementwise","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[12582912]},
+      {"shape_id":"L04","bucket":"large","family":"elementwise","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[8388611]}
+    ]},
+    {"task_key": "silu_fp16_dev_v1", "family": "elementwise", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"elementwise","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["N"],"values":[512]},
+      {"shape_id":"S02","bucket":"small","family":"elementwise","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"decode","axes":["N"],"values":[2053]},
+      {"shape_id":"M01","bucket":"medium","family":"elementwise","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["N"],"values":[8192]},
+      {"shape_id":"M02","bucket":"medium","family":"elementwise","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["N"],"values":[32768]},
+      {"shape_id":"M03","bucket":"medium","family":"elementwise","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[131072]},
+      {"shape_id":"M04","bucket":"medium","family":"elementwise","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[393217]},
+      {"shape_id":"L01","bucket":"large","family":"elementwise","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[1572864]},
+      {"shape_id":"L02","bucket":"large","family":"elementwise","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[6291456]},
+      {"shape_id":"L03","bucket":"large","family":"elementwise","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[12582912]},
+      {"shape_id":"L04","bucket":"large","family":"elementwise","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["N"],"values":[8388611]}
+    ]},
+    {"task_key": "swiglu_fp16_v1", "family": "swiglu", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"swiglu","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["T","I"],"values":[1,512]},
+      {"shape_id":"S02","bucket":"small","family":"swiglu","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["T","I"],"values":[8,384]},
+      {"shape_id":"M01","bucket":"medium","family":"swiglu","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["T","I"],"values":[192,1536]},
+      {"shape_id":"M02","bucket":"medium","family":"swiglu","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["T","I"],"values":[384,3072]},
+      {"shape_id":"M03","bucket":"medium","family":"swiglu","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["T","I"],"values":[768,512]},
+      {"shape_id":"M04","bucket":"medium","family":"swiglu","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["T","I"],"values":[193,1537]},
+      {"shape_id":"L01","bucket":"large","family":"swiglu","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["T","I"],"values":[768,3072]},
+      {"shape_id":"L02","bucket":"large","family":"swiglu","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["T","I"],"values":[1536,4096]},
+      {"shape_id":"L03","bucket":"large","family":"swiglu","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["T","I"],"values":[3072,1024]},
+      {"shape_id":"L04","bucket":"large","family":"swiglu","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["T","I"],"values":[1024,6144]}
+    ]},
+    {"task_key": "reduce_sum_v1", "family": "reduce-sum", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"reduce-sum","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[1,512]},
+      {"shape_id":"S02","bucket":"small","family":"reduce-sum","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[8,384]},
+      {"shape_id":"M01","bucket":"medium","family":"reduce-sum","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[192,1536]},
+      {"shape_id":"M02","bucket":"medium","family":"reduce-sum","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[384,3072]},
+      {"shape_id":"M03","bucket":"medium","family":"narrow-size","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[768,512],"source":"synthetic-v3-02-prefill"},
+      {"shape_id":"M04","bucket":"medium","family":"reduce-sum","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[193,1537]},
+      {"shape_id":"L01","bucket":"large","family":"reduce-sum","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[768,3072]},
+      {"shape_id":"L02","bucket":"large","family":"reduce-sum","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1536,4096]},
+      {"shape_id":"L03","bucket":"large","family":"reduce-sum","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[3072,1024]},
+      {"shape_id":"L04","bucket":"large","family":"reduce-sum","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1024,6144]}
+    ]},
+    {"task_key": "softmax_v1", "family": "softmax", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"softmax","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[1,512]},
+      {"shape_id":"S02","bucket":"small","family":"softmax","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[8,384]},
+      {"shape_id":"M01","bucket":"medium","family":"softmax","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[192,1536]},
+      {"shape_id":"M02","bucket":"medium","family":"softmax","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[384,3072]},
+      {"shape_id":"M03","bucket":"medium","family":"softmax","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[768,512]},
+      {"shape_id":"M04","bucket":"medium","family":"softmax","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[193,1537]},
+      {"shape_id":"L01","bucket":"large","family":"softmax","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[768,3072]},
+      {"shape_id":"L02","bucket":"large","family":"softmax","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1536,4096]},
+      {"shape_id":"L03","bucket":"large","family":"softmax","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[3072,1024]},
+      {"shape_id":"L04","bucket":"large","family":"softmax","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1024,6144]}
+    ]},
+    {"task_key": "rmsnorm_v1", "family": "rmsnorm", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"rmsnorm","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[1,512]},
+      {"shape_id":"S02","bucket":"small","family":"rmsnorm","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[8,384]},
+      {"shape_id":"M01","bucket":"medium","family":"rmsnorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[192,1536]},
+      {"shape_id":"M02","bucket":"medium","family":"rmsnorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[384,3072]},
+      {"shape_id":"M03","bucket":"medium","family":"rmsnorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[768,512]},
+      {"shape_id":"M04","bucket":"medium","family":"rmsnorm","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[193,1537]},
+      {"shape_id":"L01","bucket":"large","family":"rmsnorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[768,3072]},
+      {"shape_id":"L02","bucket":"large","family":"rmsnorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1536,4096]},
+      {"shape_id":"L03","bucket":"large","family":"rmsnorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[3072,1024]},
+      {"shape_id":"L04","bucket":"large","family":"rmsnorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1024,6144]}
+    ]},
+    {"task_key": "layernorm_compat_v1", "family": "layernorm", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"layernorm","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[1,512]},
+      {"shape_id":"S02","bucket":"small","family":"layernorm","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[8,384]},
+      {"shape_id":"M01","bucket":"medium","family":"layernorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[192,1536]},
+      {"shape_id":"M02","bucket":"medium","family":"layernorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[384,3072]},
+      {"shape_id":"M03","bucket":"medium","family":"layernorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[768,512]},
+      {"shape_id":"M04","bucket":"medium","family":"layernorm","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[193,1537]},
+      {"shape_id":"L01","bucket":"large","family":"layernorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[768,3072]},
+      {"shape_id":"L02","bucket":"large","family":"layernorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1536,4096]},
+      {"shape_id":"L03","bucket":"large","family":"layernorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[3072,1024]},
+      {"shape_id":"L04","bucket":"large","family":"layernorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1024,6144]}
+    ]},
+    {"task_key": "residual_rmsnorm_v1", "family": "residual-rmsnorm", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"residual-rmsnorm","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[1,512]},
+      {"shape_id":"S02","bucket":"small","family":"residual-rmsnorm","source":"synthetic-v3-02-decode","dtype":"float16","layout":"contiguous","stage":"decode","axes":["M","N"],"values":[8,384]},
+      {"shape_id":"M01","bucket":"medium","family":"residual-rmsnorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[192,1536]},
+      {"shape_id":"M02","bucket":"medium","family":"residual-rmsnorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[384,3072]},
+      {"shape_id":"M03","bucket":"medium","family":"residual-rmsnorm","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[768,512]},
+      {"shape_id":"M04","bucket":"medium","family":"residual-rmsnorm","source":"synthetic-v3-02-tail","dtype":"float16","layout":"contiguous","stage":"prefill","axes":["M","N"],"values":[193,1537]},
+      {"shape_id":"L01","bucket":"large","family":"residual-rmsnorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[768,3072]},
+      {"shape_id":"L02","bucket":"large","family":"residual-rmsnorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1536,4096]},
+      {"shape_id":"L03","bucket":"large","family":"residual-rmsnorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[3072,1024]},
+      {"shape_id":"L04","bucket":"large","family":"residual-rmsnorm","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"contiguous","stage":"throughput","axes":["M","N"],"values":[1024,6144]}
+    ]},
+    {"task_key": "matmul_v1", "family": "matmul", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"matmul","source":"synthetic-v3-02-decode","dtype":"float16","layout":"row_major","stage":"decode","axes":["M","N","K"],"values":[32,64,128]},
+      {"shape_id":"S02","bucket":"small","family":"matmul","source":"synthetic-v3-02-decode","dtype":"float16","layout":"row_major","stage":"decode","axes":["M","N","K"],"values":[64,128,128]},
+      {"shape_id":"M01","bucket":"medium","family":"matmul","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"row_major","stage":"prefill","axes":["M","N","K"],"values":[192,1536,512]},
+      {"shape_id":"M02","bucket":"medium","family":"matmul","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"row_major","stage":"prefill","axes":["M","N","K"],"values":[1536,192,512]},
+      {"shape_id":"M03","bucket":"medium","family":"matmul","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"row_major","stage":"prefill","axes":["M","N","K"],"values":[384,768,384]},
+      {"shape_id":"M04","bucket":"medium","family":"matmul","source":"synthetic-v3-02-tail","dtype":"float16","layout":"row_major","stage":"prefill","axes":["M","N","K"],"values":[193,769,385]},
+      {"shape_id":"L01","bucket":"large","family":"matmul","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"row_major","stage":"throughput","axes":["M","N","K"],"values":[768,768,512]},
+      {"shape_id":"L02","bucket":"large","family":"matmul","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"row_major","stage":"throughput","axes":["M","N","K"],"values":[1536,1024,768]},
+      {"shape_id":"L03","bucket":"large","family":"matmul","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"row_major","stage":"throughput","axes":["M","N","K"],"values":[384,3072,2048]},
+      {"shape_id":"L04","bucket":"large","family":"matmul","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"row_major","stage":"throughput","axes":["M","N","K"],"values":[3072,384,2048]}
+    ]},
+    {"task_key": "matmul_bias_silu_v1", "family": "matmul-bias-silu", "shapes": [
+      {"shape_id":"S01","bucket":"small","family":"matmul-bias-silu","source":"synthetic-v3-02-decode","dtype":"float16","layout":"row_major","stage":"decode","axes":["M","N","K"],"values":[32,64,128]},
+      {"shape_id":"S02","bucket":"small","family":"matmul-bias-silu","source":"synthetic-v3-02-decode","dtype":"float16","layout":"row_major","stage":"decode","axes":["M","N","K"],"values":[64,128,128]},
+      {"shape_id":"M01","bucket":"medium","family":"matmul-bias-silu","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"row_major","stage":"prefill","axes":["M","N","K"],"values":[192,1536,512]},
+      {"shape_id":"M02","bucket":"medium","family":"matmul-bias-silu","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"row_major","stage":"prefill","axes":["M","N","K"],"values":[1536,192,512]},
+      {"shape_id":"M03","bucket":"medium","family":"matmul-bias-silu","source":"synthetic-v3-02-prefill","dtype":"float16","layout":"row_major","stage":"prefill","axes":["M","N","K"],"values":[384,768,384]},
+      {"shape_id":"M04","bucket":"medium","family":"matmul-bias-silu","source":"synthetic-v3-02-tail","dtype":"float16","layout":"row_major","stage":"prefill","axes":["M","N","K"],"values":[193,769,385]},
+      {"shape_id":"L01","bucket":"large","family":"matmul-bias-silu","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"row_major","stage":"throughput","axes":["M","N","K"],"values":[768,768,512]},
+      {"shape_id":"L02","bucket":"large","family":"matmul-bias-silu","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"row_major","stage":"throughput","axes":["M","N","K"],"values":[1536,1024,768]},
+      {"shape_id":"L03","bucket":"large","family":"matmul-bias-silu","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"row_major","stage":"throughput","axes":["M","N","K"],"values":[384,3072,2048]},
+      {"shape_id":"L04","bucket":"large","family":"matmul-bias-silu","source":"synthetic-v3-02-throughput","dtype":"float16","layout":"row_major","stage":"throughput","axes":["M","N","K"],"values":[3072,384,2048]}
+    ]}
+  ]
+}

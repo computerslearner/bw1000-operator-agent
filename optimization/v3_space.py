@@ -1,11 +1,15 @@
 """Typed V3 implementation space. Model strings are never executed."""
 
 import hashlib
+import os
 
 from optimization.shape_registry import load_shape_spec
 from runner.contract import ROOT
 
-SPEC = ROOT / "configs/thesis_dev_v2_shapes.json"
+PANEL = os.environ.get("HLK_V3_PANEL", "dev")
+SPEC = (
+    ROOT / "configs" / {"dev": "thesis_dev_v2_shapes.json", "transfer": "v3_transfer_shapes.json"}[PANEL]
+)
 OPS = dict(
     add_relu_fp16_v1="add_relu",
     silu_fp16_dev_v1="silu",
@@ -34,6 +38,7 @@ MEANING = dict(
     reread="reload input for parallel affine output",
     scalar="16x16 scalar multiply-add",
     mmac="matrix instructions with register tiles",
+    halfmm="FP16 MMAC inputs with FP32 accumulation and original two FP16 rounding points",
     retain="retain rounded residual",
     recompute="recompute rounded residual",
     writeback="materialize intermediate",
@@ -56,7 +61,10 @@ def options(task, sid):
         if min(m, n, k) < 64 or m * n <= 4096:
             return scalar
         tiles = [(64, 64, 32), (64, 128, 32), (128, 64, 32), (128, 128, 32), (64, 64, 16), (128, 128, 16)]
-        return ["mmac_%d_%d_%d" % x for x in tiles if x[0] <= m and x[1] <= n] + scalar
+        matrix = ["mmac_%d_%d_%d" % x for x in tiles if x[0] <= m and x[1] <= n]
+        if PANEL == "transfer" and op == "matmul_bias_silu":
+            matrix += [p.replace("mmac", "halfmm") for p in matrix if p.endswith("_32")]
+        return matrix + scalar
     if op in ("add_relu", "silu", "swiglu"):
         return [
             f"linear_{t}_{b}" for t, b in [(128, 256), (64, 128), (256, 512), (128, 512), (256, 1024)]
@@ -92,7 +100,7 @@ def geometry(task, sid, plan):
         return (x + y - 1) // y
 
     threads = int(numbers[0])
-    if f == "mmac":
+    if f in ("mmac", "halfmm"):
         bm, bn, bk = map(int, numbers)
         return dict(
             grid=[div(n, bn), div(m, bm)],
@@ -137,6 +145,26 @@ def source(task, sid, plan):
     args = f"block={block}, threads={layout['threads']}"
     function = "_impl"
     if op.startswith("matmul"):
+        if f == "halfmm":
+            # Replace only the operand path. Preserve FP32 accumulators and both epilogues.
+            for old, new in [
+                (
+                    "__builtin_hcu_mmac_16x16x8_f32 __builtin_amdgcn_mmac_f32_16x16x8f32",
+                    "__builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16",
+                ),
+                ('a = T.alloc_fragment((bm,bk),"float32")', 'a = T.alloc_fragment((bm,bk),"float16")'),
+                ('b = T.alloc_fragment((bk,bn),"float32")', 'b = T.alloc_fragment((bk,bn),"float16")'),
+            ]:
+                if text.count(old) != 2:
+                    raise ValueError("unexpected fused template")
+                text = text.replace(old, new)
+            for operand in ("A", "B"):
+                (line,) = [
+                    x
+                    for x in text.splitlines()
+                    if "T.if_then_else" in x and f'T.Cast("float32", {operand}[' in x
+                ]
+                text = replace(text, line, line.replace('"float32"', '"float16"'))
         if f == "scalar":
             function = "_scalar_parent"
         else:

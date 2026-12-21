@@ -14,10 +14,13 @@ SYSTEM = """你负责生成 BW1000 上的 TileLang 算子。按每个公开形�
 选项是可编译程序描述，控制器生成具体源码。算法名后的数字为线程数与每块元素数，mmac 后是 BM、BN、BK。
 初版选择合理通用的高效实现，不故意降低性能。优化时参考当前证据和未试机制，优先降低完整调用时延。
 不得把假设写成已测硬件事实。返回规定 JSON，每个形状一个选项，另写一句理由和反证条件，限100字。"""
+COMPACT_SYSTEM = SYSTEM.split("不得把假设")[0] + "只返回规定 JSON，每个形状一个选项。不要输出理由。"
 SEED = 731
 CONFIG = json.loads((ROOT / "configs/source_optimization.json").read_bytes())
 CONFIG["model"].pop("thinking_token_budget", None)
 CONFIG["model"].update(temperature=0.4, max_tokens=768, enable_thinking=False, timeout_seconds=150)
+COMPACT_CONFIG = dict(CONFIG)
+COMPACT_CONFIG["model"] = dict(CONFIG["model"], max_tokens=256, temperature=0.2)
 
 
 def read(path):
@@ -44,11 +47,12 @@ def accepted_choices(obj, choices):
     }
 
 
-def propose(root, task, phase, choices, facts, number):
+def propose(root, task, phase, choices, facts, number, *, compact=False):
     folder = root / "requests" / phase / task
     folder.mkdir(parents=True, exist_ok=True)
     props = {k: {"type": "string", "enum": list(v)} for k, v in choices.items()}
-    props["reason"] = {"type": "string"}
+    if not compact:
+        props["reason"] = {"type": "string"}
     schema = {
         "type": "object",
         "properties": props,
@@ -68,7 +72,12 @@ def propose(root, task, phase, choices, facts, number):
         "choices": choices,
         "evidence": facts,
     }
-    model = Advisor(dict(CONFIG["model"], seed=SEED + number), system=SYSTEM, response_schema=schema)
+    config = COMPACT_CONFIG if compact else CONFIG
+    model = Advisor(
+        dict(config["model"], seed=SEED + number),
+        system=COMPACT_SYSTEM if compact else SYSTEM,
+        response_schema=schema,
+    )
     request = folder / "request.json"
     if request.exists():
         state = read(folder / "request-state.json")
@@ -86,7 +95,7 @@ def propose(root, task, phase, choices, facts, number):
     else:
         with model_slot(
             folder,
-            CONFIG,
+            config,
             time.monotonic() + 600,
             "search",
             admission_policy="one_request_when_no_waiters",
@@ -104,22 +113,23 @@ def propose(root, task, phase, choices, facts, number):
     return picked
 
 
-def generate(root):
+def generate(root, *, compact=False):
     root = Path(root).resolve()
+    config = COMPACT_CONFIG if compact else CONFIG
     freeze(
         root / "contract.json",
         dict(
-            schema="bw1000-agent-v3-dev",
+            schema="bw1000-agent-v3-compact" if compact else "bw1000-agent-v3-dev",
             inputs=identity(),
             seed=SEED,
             hardware=sha((root / "hardware.json").read_bytes()),
-            model={k: v for k, v in CONFIG["model"].items() if k != "base_url"},
+            model={k: v for k, v in config["model"].items() if k != "base_url"},
         ),
     )
     result = {}
     for task in OPS:
         choices = {s: menu(task, s) for s in ROWS[task]}
-        result[task] = propose(root, task, "generate", choices, {}, 0)
+        result[task] = propose(root, task, "generate", choices, {}, 0, compact=compact)
     return freeze(root / "g0.json", result)
 
 
