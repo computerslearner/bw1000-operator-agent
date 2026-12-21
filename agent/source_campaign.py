@@ -949,8 +949,9 @@ def decision_schema(payload):
 
 def decision_system(payload):
     if payload.get("repair_feedback", {}).get("version") == 2:
-        return SYSTEM.replace("若使用另一父版本的观测作对照，请逐条列入 comparison_evidence_ids，且引用当前父版本至少一项证据。",
-                              "用 evidence_ids 引用选定父版本至少一项证据。其余引用按证据归属自动登记。")
+        # In v2 the validator derives comparison citations from ownership.
+        lines = [line for line in SYSTEM.splitlines() if "comparison_evidence_ids" not in line]
+        return "\n".join(lines + ["用 evidence_ids 引用选定父版本至少一项证据。其余引用按证据归属自动登记。"])
     return SYSTEM
 
 

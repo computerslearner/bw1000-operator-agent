@@ -4,6 +4,7 @@ import copy
 import difflib
 import hashlib
 
+from optimization.candidates import encode_unified_diff
 from runner.contract import ROOT
 from runner.task_registry import get_task_adapter
 
@@ -192,7 +193,8 @@ def apply(store,task,parent,plan,action,*,column_tile=None):
         revised,proof=map_columns(source,column_tile)
     else:raise ValueError("unknown source transform")
     if revised==source:raise ValueError("transform produced no source change")
-    patch="".join(difflib.unified_diff(source.splitlines(True),revised.splitlines(True),fromfile="a/"+entry,tofile="b/"+entry)).encode()
+    patch=encode_unified_diff(difflib.unified_diff(source.splitlines(True),revised.splitlines(True),
+                                                  fromfile="a/"+entry,tofile="b/"+entry))
     child=store.apply(task,parent.id,patch)
     return child,{**proof,"parent":parent.id,"candidate":child.id,"manifest_sha256":child.manifest_sha256,
                   "files":child.manifest["files"],"patch_sha256":hashlib.sha256(patch).hexdigest()}
