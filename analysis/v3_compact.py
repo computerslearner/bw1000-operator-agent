@@ -91,6 +91,13 @@ def audit_choices(root, starts, intents, arms):
             )
             if guarded:
                 menus[s], best = eligible(root, t, s, start, initial[s])
+                if initial_ablation:
+                    menus[s] = {
+                        plan: meaning
+                        for plan, meaning in menus[s].items()
+                        if safe_plan(t, s, plan)
+                    }
+                    best = best if best in menus[s] else next(iter(menus[s]), None)
                 require(list(menus[s]) == item["eligible"], "rejected plan reintroduced")
             else:
                 best = strong_first(t, s, start)
