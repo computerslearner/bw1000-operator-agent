@@ -7,7 +7,7 @@ from agent.v3_model import COMPACT_CONFIG, SEED, freeze, propose, sha
 from agent.v3_recovery import screened
 from optimization.v3_measure import initial, pair, record, register, run
 from optimization.v3_policy import geometry_first, strong_first
-from optimization.v3_space import PANEL, ROWS, identity, menu
+from optimization.v3_space import PANEL, ROWS, identity, menu, options
 from runner.contract import ROOT
 from scripts.v3_compact_rule import select
 
@@ -25,7 +25,36 @@ GENERATOR_FILES = (
 
 
 def rule_g0():
-    return {task: {sid: geometry_first(task, sid) for sid in rows} for task, rows in ROWS.items()}
+    return {
+        task: {
+            sid: geometry_first(
+                task, sid, [p for p in options(task, sid) if safe_plan(task, sid, p)]
+            )
+            for sid in rows
+        }
+        for task, rows in ROWS.items()
+    }
+
+
+def safe_plan(task, sid, plan):
+    """Apply the V3-02 precision quarantine before a study can be measured."""
+    width = ROWS[task][sid]["values"][-1]
+    return not plan.startswith("halfmm_") and not (
+        plan.startswith("grouped_") and width > 4096
+    )
+
+
+def safe_draft(draft):
+    result = {}
+    for task, rows in draft.items():
+        result[task] = {}
+        for sid, plan in rows.items():
+            if plan.startswith("halfmm_"):
+                plan = plan.replace("halfmm_", "mmac_", 1)
+            if plan.startswith("grouped_") and ROWS[task][sid]["values"][-1] > 4096:
+                plan = "tiled_64_256"
+            result[task][sid] = plan
+    return result
 
 
 def model_g0(root, seed):
@@ -48,7 +77,11 @@ def eligible(root, task, sid, start, draft):
     status = None
     if rejected:
         status = record(root, "g0", task, sid)["implementations"][rejected]["status"]
-    choices = screened(task, sid, start, rejected, status)
+    choices = {
+        plan: meaning
+        for plan, meaning in screened(task, sid, start, rejected, status).items()
+        if safe_plan(task, sid, plan)
+    }
     candidate = strong_first(task, sid, start)
     return choices, candidate if candidate in choices else next(iter(choices), None)
 
@@ -82,7 +115,9 @@ def execute(root, arm, seed):
             model={k: v for k, v in COMPACT_CONFIG["model"].items() if k != "base_url"},
         ),
     )
-    draft = rule_g0() if arm == "rule" else model_g0(root, seed)
+    raw_draft = rule_g0() if arm == "rule" else model_g0(root, seed)
+    freeze(root / "g0-raw.json", raw_draft)
+    draft = safe_draft(raw_draft)
     freeze(root / "g0.json", draft)
     starts = initial(root)
     if {task: set(rows) for task, rows in starts.items()} != {

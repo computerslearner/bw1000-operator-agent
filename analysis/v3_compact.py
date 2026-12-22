@@ -39,6 +39,8 @@ def check_choice_request(root, phase, t, menus, seed):
 def audit_choices(root, starts, intents, arms):
     from agent.v3_runtime import GENERATION_SEED, eligible
     from optimization.v3_policy import geometry_first
+    from optimization.v3_space import options
+    from scripts.v3_initial_ablation import safe_draft, safe_plan
 
     guarded = read(root / "mode.json")["mode"] == "guarded"
     design = read(root / "design.json")
@@ -51,7 +53,17 @@ def audit_choices(root, starts, intents, arms):
         require(set(shapes) == set(starts[t]) == set(intents[t]), "missing shape")
         if initial_ablation and initial_arm == "rule":
             require(not (root / "requests" / "generate" / t).exists(), "unbudgeted request")
-            initial = {s: geometry_first(t, s) for s in shapes}
+            initial = {
+                s: geometry_first(t, s, [p for p in options(t, s) if safe_plan(t, s, p)])
+                for s in shapes
+            }
+        elif initial_ablation and initial_arm == "model":
+            raw_initial = check_choice_request(
+                root, "generate", t, {s: menu(t, s) for s in shapes}, design["initial_seed"]
+            )
+            require(safe_draft({t: raw_initial})[t] == gen[t], "changed precision quarantine")
+            initial = gen[t]
+            expected.add(("generate", t))
         else:
             initial = check_choice_request(
                 root,
