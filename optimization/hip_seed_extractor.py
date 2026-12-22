@@ -324,7 +324,7 @@ def extract_live_g0_hip_artifacts(
             # Build meta tensors matching task contract.
             row = {ax: int(v) for ax, v in zip(abi.axes, dims)}
             row["pattern"] = "zeros"
-            cpu_inputs = task.make_inputs(row)
+            cpu_inputs = task.reference.make_inputs(row)
             meta_inputs = [torch.empty(t.shape, dtype=t.dtype, device="meta") for t in cpu_inputs]
             out_shape = task.output_shape(cpu_inputs)
             meta_out = torch.empty(out_shape, dtype=getattr(torch, task.output_dtype), device="meta")

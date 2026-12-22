@@ -70,9 +70,14 @@ class DTKHipccBackend:
         inc_flags: list[str] = []
         for inc in include_dirs:
             inc_flags.extend(["-I", str(inc)])
-        tl_templates = ROOT / "third_party/tilelang-hygon/src/tl_templates/hip"
-        if tl_templates.is_dir():
-            inc_flags.extend(["-I", str(tl_templates)])
+        for rel_inc in (
+            "third_party/tilelang-hygon/src",
+            "third_party/tilelang-hygon/src/tl_templates/hcu",
+            "third_party/tilelang-hygon/src/tl_templates/hip",
+        ):
+            inc_dir = ROOT / rel_inc
+            if inc_dir.is_dir():
+                inc_flags.extend(["-I", str(inc_dir)])
 
         cmd = [
             self.hipcc_bin,

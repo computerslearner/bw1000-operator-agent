@@ -96,7 +96,48 @@ python -m agent.hip_campaign extract-seeds --task matmul_bias_silu_v1 --out temp
 python -m agent.hip_campaign preflight --task matmul_bias_silu_v1 --regime tall_long_k \
   --hip-file path/to/kernel.hip --launch-json path/to/launch.json
 
-# 4. 启动多形状 HIP 优化与独立审计（BW1000 实机或离线回放）
-python -m agent.hip_campaign run --task matmul_bias_silu_v1 --arm full_isa_pmc --rounds 3 --out temp/hip_run_01
+# 4. 启动多形状 HIP 优化与独立审计（BW1000 实机仅允许 4-7 号卡，严禁 0-3 号卡）
+python -m agent.hip_campaign run --task matmul_bias_silu_v1 --arm full_isa_pmc --rounds 2 --card 6 --model-url http://127.0.0.1:8003/v1 --out temp/hip_run_01
 python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01/audit.json
 ```
+
+---
+
+## 5. BW1000 实机闭环验证与首轮三算子 Pilot 结果（2026-12-22）
+
+### 5.1 实机部署与硬件安全边界
+
+- **隔离部署目录**：`dcu-hlk:/home/ubuntu/tmp/hip-multishape-agent-20261222/`（完全隔离，未覆盖或修改正式目录 `/srv/shaowenjie-storage/hlk`）。
+- **物理卡硬约束**：在 `optimization/hip_live_runner.py` 中以代码级 `PermissionError` 严禁访问部署了 `Qwen3.8-Flash-Next` 的 **0–3 号卡**（`0000:05:00.0`、`0000:2b:00.0`、`0000:14:00.0`、`0000:1c:00.0`），仅允许从 **4–7 号卡**准入空闲设备。实测前八卡扫描确认 4–7 号卡均 `0%` 负载、`63.97 GiB` 空闲显存。
+- **推理服务与 Schema 兼容性**：`agent/hip_roles.py` 全部 6 个 JSON Schema 通过 `validate_xgrammar_json_schema` 校验，在 `Qwen3.8-Flash-Next`（`http://127.0.0.1:8003/v1`）结构化输出实测一次通过。
+- **验收声明**：本批三算子 Pilot 均为开发验证证据（`formal_performance_eligible=false`），所有同卡 `2 A/A + 3 A/B` 配对收益均分别注明 `vs 2b1d4ef G0` 与 `vs PyTorch` 两个分母，不混用口径。
+
+### 5.2 三算子实机 Pilot 汇总（`--arm full_isa_pmc --rounds 2 --max-repairs 2`）
+
+| 算子任务 (`task_key`) | 绑定物理卡 (`runtime / PCI`) | 总请求 / Token | Round 1 结局 | Round 2 结局 | 晋升形状族 | 审计结果 (`hip_multishape_audit`) |
+|---|---|---|---|---|---|---|
+| `reduce_sum_v1` | Card 6 (`0000:bf:00.0`) | 7 次 / 31,165 | `wide_aligned` (`vec128_uint4_main_scalar_tail`) **晋升**（隔离 Debugger 修复 2 次，保守几何平均 `1.579x vs G0`） | `wide_aligned` (`multi_row_wave_group`) **晋升**（隔离 Debugger 修复 1 次，叠加 `1.018x`） | `wide_aligned` (`M02, L01, L02, L04`) | **PASS**（7/7 回执校验，0 泄露，2/2 留出泛化） |
+| `layernorm_compat_v1` | Card 6 (`0000:bf:00.0`) | 8 次 / 57,281 | `wide_aligned` (`vec128_uint4_main_scalar_tail`) 在 `gate1_compile` 安全拦截（修复 2 次） | `wide_aligned` (`vec128_uint4_main_scalar_tail`) 通过编译并在 `gate2_correctness` 安全拦截（修复 2 次） | 无（保留 `G0`） | **PASS**（8/8 回执校验，0 泄露） |
+| `matmul_bias_silu_v1` | Card 5 (`0000:b8:00.0`) | 8 次 / 54,578 | `tall_long_k` (`mmac_f16_in_f32_acc_dual_round_epilogue`) 在 `gate1_compile` 安全拦截（修复 2 次） | `wide_long_k` (`l2_tile_swizzle_group`) 在 `gate0_preflight` 安全拦截（修复 2 次） | 无（保留 `G0`） | **PASS**（8/8 回执校验，0 泄露） |
+
+### 5.3 `reduce_sum_v1` 同卡十形状完整对照（Card 6 `0000:bf:00.0`）
+
+同一物理卡（与 `2b1d4ef` 冻结验收一致的 `0000:bf:00.0`）上，Round 0 冻结 `G0` 基线与 Round 2 晋升后最终组合（`4613da10b402...`）的完整十形状 `wall_group_mean_us` 中位数对比如下：
+
+| 形状 | 维度 (`M×N`) | 所属形状族 | 冻结 `G0` (`us` / `vs PyTorch`) | 原生 HIP 终版 (`us` / `vs PyTorch`) | `vs G0` 实测比值 | 同卡 `2 A/A + 3 A/B` 结论 |
+|---|---:|---|---:|---:|---:|---|
+| `S01` | `1×128` | `decode_short` (未改) | `12.385` (`0.731x`) | `12.531` (`0.726x`) | `0.988x` | 未触碰，保持 `G0` 图字节一致 |
+| `S02` | `16×256` | `decode_short` (未改) | `12.149` (`0.692x`) | `12.202` (`0.687x`) | `0.996x` | 未触碰，保持 `G0` 图字节一致 |
+| `M01` | `128×1024` | `balanced_aligned` (未改) | `12.214` (`0.835x`) | `12.272` (`0.838x`) | `0.995x` | 未触碰，保持 `G0` 图字节一致 |
+| **`M02`** | **`256×2048`** | **`wide_aligned` (晋升)** | `12.146` (`1.043x`) | **`4.316` (`2.943x`)** | **`2.814x`** | **R1 `2.875x` × R2 `1.000x`，大幅突破 `1.5x`** |
+| `M03` | `1024×256` | `tall_narrow` (未改) | `12.205` (`1.286x`) | `12.364` (`1.274x`) | `0.987x` | 未触碰，保持 `G0` 图字节一致 |
+| `M04` | `257×1003` | `irregular_row_tail` (未改) | `12.209` (`0.981x`) | `12.237` (`0.977x`) | `0.998x` | 未触碰，保持 `G0` 图字节一致 |
+| **`L01`** | **`512×4096`** | **`wide_aligned` (晋升)** | `12.310` (`1.442x`) | **`5.387` (`3.284x`)** | **`2.285x`** | **R1 `2.157x` × R2 `1.058x`，大幅突破 `1.5x`** |
+| **`L02`** | **`2048×4096`** | **`wide_aligned` (晋升)** | `15.743` (`1.747x`) | **`15.802` (`1.741x`)** | `0.996x` | **零退化（保持 `1.74x vs PyTorch`）** |
+| `L03` | `4096×1024` | `tall_narrow` (未改) | `15.278` (`1.326x`) | `15.312` (`1.326x`) | `0.998x` | 未触碰，保持 `G0` 图字节一致 |
+| **`L04`** | **`2048×8192`** | **`wide_aligned` (晋升)** | `29.238` (`1.481x`) | **`28.539` (`1.521x`)** | **`1.024x`** | **R1 `1.011x` × R2 `1.018x`，跨过 `1.5x`** |
+
+### 5.4 首轮实机发现与下一步优化方向
+
+1. **多形状原生 HIP 路由的有效性已获实机证实**：在 `reduce_sum_v1` 上，一套宏参数化 HIP 内核（`1,782` 字节，覆盖 `M02/L01/L02/L04` 四个形状）在零退化约束下将 `M02` 与 `L01` 分别提速至冻结 `G0` 的 **`2.81x` 与 `2.29x`**（对 PyTorch 达 **`2.94x` 与 `3.28x`**），并推动 `L04` 跨过 `1.5x` 达标线；同时隔离 `Debugger` 在不污染主历史的前提下成功完成 3 次编译/数值修复。
+2. **`hipprof --pmc` 硬件诊断已打通，但复杂算子需要 `gfx936` 微核原语头**：在 `layernorm_compat_v1`（4 族）和 `matmul_bias_silu_v1`（5 族）上，Round 0 成功采集了所有非跳过族的 `kernel_time_us`、`l1_active_pct`、`l1_stall_pct`、`l2_hit_pct`（如 `matmul_bias_silu_v1` `large_square` `L1 active 90.07%`、`L2 hit 98.94%`），四层门禁按设计在 `gate0_preflight` / `gate1_compile` / `gate2_correctness` 做到零误晋升；但大语言模型直接手写裸 `__builtin_amdgcn_mmac_f32_16x16x16f16` 向量类型与两遍 Welford/LayerNorm 归约容易触碰 DTK 编译类型细节。下一步在 `include/hip_shape_abi.h` 中补充经过 `hipcc` 验证的 `gfx936` `v_mmac` 16×16×16 片段封装与 Wave64 两遍归一化模板，再开展 `full_isa_pmc / wall_only / blind_hip / single_agent` 四臂完整消融实验。

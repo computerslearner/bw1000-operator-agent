@@ -43,12 +43,23 @@ LAUNCH_SPEC_SCHEMA: dict[str, Any] = {
     "properties": {
         "symbol": {"type": "string"},
         "block": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3},
-        "grid_expr": {"type": "array", "minItems": 3, "maxItems": 3},
-        "shared_bytes_expr": {},
-        "arg_indices": {"type": ["array", "null"]},
-        "workspace": {"type": "array"},
+        "grid_expr": {"type": "array", "items": {"type": "string"}, "minItems": 3, "maxItems": 3},
+        "shared_bytes_expr": {"type": "string"},
     },
-    "required": ["symbol", "block", "grid_expr"],
+    "required": ["symbol", "block", "grid_expr", "shared_bytes_expr"],
+    "additionalProperties": False,
+}
+
+SPLIT_RULE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "parent_regime": {"type": "string"},
+        "child_regime": {"type": "string"},
+        "expr": {"type": "string"},
+        "op": {"type": "string", "enum": [">", ">=", "<", "<="]},
+        "threshold": {"type": "integer"},
+    },
+    "required": ["parent_regime", "child_regime", "expr", "op", "threshold"],
     "additionalProperties": False,
 }
 
@@ -60,7 +71,7 @@ JUDGE_SCHEMA: dict[str, Any] = {
         "bottleneck_class": {"type": "string"},
         "primitive_id": {"type": "string"},
         "launch_plan": LAUNCH_SPEC_SCHEMA,
-        "split_rule": {"type": ["object", "null"]},
+        "split_rule": SPLIT_RULE_SCHEMA,
         "hypothesis": {"type": "string"},
         "falsification": {"type": "string"},
     },
@@ -209,6 +220,73 @@ def build_judge_payload(
     }
 
 
+def validate_xgrammar_json_schema(schema: Mapping[str, Any], path: str = "$") -> list[str]:
+    """Validate that a JSON Schema conforms to vLLM xgrammar strict constraints."""
+    errors: list[str] = []
+    if not isinstance(schema, Mapping) or not schema:
+        errors.append(f"{path}: empty or non-mapping schema node is not allowed by xgrammar")
+        return errors
+    node_type = schema.get("type")
+    if isinstance(node_type, list):
+        errors.append(f"{path}: union type list {node_type!r} should be avoided for xgrammar")
+    elif not isinstance(node_type, str) or not node_type:
+        errors.append(f"{path}: missing explicit string 'type'")
+    if node_type == "array":
+        if "items" not in schema and "prefixItems" not in schema:
+            errors.append(f"{path}: array node missing 'items' or 'prefixItems'")
+        elif "items" in schema:
+            errors.extend(validate_xgrammar_json_schema(schema["items"], f"{path}[]"))
+    elif node_type == "object":
+        props = schema.get("properties")
+        if not isinstance(props, Mapping):
+            errors.append(f"{path}: object node missing 'properties'")
+        else:
+            for key, sub in props.items():
+                errors.extend(validate_xgrammar_json_schema(sub, f"{path}.{key}"))
+    return errors
+
+
+def _task_tensor_layouts(task_key: str, abi: ABIContract) -> dict[str, str]:
+    """Return human- and LLM-readable contiguous row-major tensor layouts using HIP_DIM_* macros."""
+    if task_key == "reduce_sum_v1":
+        return {"x": "[HIP_DIM_M, HIP_DIM_N] row-major", "output": "[HIP_DIM_M, 1] row-major (float32)"}
+    if task_key == "layernorm_compat_v1":
+        return {
+            "x": "[HIP_DIM_M, HIP_DIM_N] row-major",
+            "gamma": "[HIP_DIM_N]",
+            "beta": "[HIP_DIM_N]",
+            "output": "[HIP_DIM_M, HIP_DIM_N] row-major",
+        }
+    if task_key == "rmsnorm_v1":
+        return {
+            "x": "[HIP_DIM_M, HIP_DIM_N] row-major",
+            "weight": "[HIP_DIM_N]",
+            "output": "[HIP_DIM_M, HIP_DIM_N] row-major",
+        }
+    if task_key == "residual_rmsnorm_v1":
+        return {
+            "x": "[HIP_DIM_M, HIP_DIM_N] row-major",
+            "residual": "[HIP_DIM_M, HIP_DIM_N] row-major",
+            "weight": "[HIP_DIM_N]",
+            "output": "[HIP_DIM_M, HIP_DIM_N] row-major",
+        }
+    if task_key == "matmul_v1":
+        return {
+            "a": "[HIP_DIM_M, HIP_DIM_K] row-major",
+            "b": "[HIP_DIM_K, HIP_DIM_N] row-major",
+            "output": "[HIP_DIM_M, HIP_DIM_N] row-major",
+        }
+    if task_key == "matmul_bias_silu_v1":
+        return {
+            "a": "[HIP_DIM_M, HIP_DIM_K] row-major",
+            "b": "[HIP_DIM_K, HIP_DIM_N] row-major",
+            "bias": "[HIP_DIM_N]",
+            "output": "[HIP_DIM_M, HIP_DIM_N] row-major",
+        }
+    shape_desc = "[" + ", ".join(f"HIP_DIM_{ax}" for ax in abi.axes) + "] contiguous"
+    return {arg.name: shape_desc for arg in abi.args}
+
+
 def build_coder_payload(
     *,
     task_key: str,
@@ -227,6 +305,7 @@ def build_coder_payload(
             for r in regime_shapes
         ],
         "abi": abi.to_dict(),
+        "tensor_layouts": _task_tensor_layouts(task_key, abi),
         "expected_entry_signature": abi.expected_signature(
             prescription.get("launch_plan", {}).get("symbol", f"{task_key}_{regime_id}_hip")
         ),
@@ -237,6 +316,14 @@ def build_coder_payload(
             "agpr_supported": False,
             "matrix_intrinsic": "__builtin_amdgcn_mmac_f32_16x16x16f16",
             "use_shape_macros": [f"HIP_DIM_{ax}" for ax in abi.axes] + ["HIP_NUMEL"],
+            "predefined_helpers": [
+                "hlk_f16_to_f32(__half)",
+                "hlk_f32_to_f16_rn(float)",
+                "hlk_wave64_sum_f32(float)",
+                "hlk_wave64_max_f32(float)",
+            ],
+            "do_not_redefine_or_undef_macros": True,
+            "launch_spec_format_note": "grid_expr must be 3 strings e.g. ['ceildiv(N, 256)', '1', '1']; shared_bytes_expr must be a string e.g. '0'.",
         },
     }
 
@@ -380,7 +467,15 @@ class LiveModelRoleDispatcher:
             if len(raw) > MAX_RESPONSE:
                 raise ValueError("model response exceeds 2 MiB limit")
             reply = backend.decode(self.config, raw)
-            parsed = json.loads(reply.text)
+            cleaned_text = reply.text.strip()
+            if cleaned_text.startswith("```"):
+                lines = cleaned_text.splitlines()
+                if lines and lines[0].startswith("```"):
+                    lines = lines[1:]
+                if lines and lines[-1].strip() == "```":
+                    lines = lines[:-1]
+                cleaned_text = "\n".join(lines).strip()
+            parsed = json.loads(cleaned_text)
             usage = {
                 "role": role,
                 "model": reply.model,

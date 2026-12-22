@@ -244,6 +244,8 @@ def run_hip_multishape_campaign(
     store_root: Path | None = None,
     g0_graphs: Mapping[str, Mapping[str, Any]] | None = None,
     initial_hip_by_regime: Mapping[str, str] | None = None,
+    initial_isa_by_regime: Mapping[str, Mapping[str, Any]] | None = None,
+    initial_pmc_by_regime: Mapping[str, Mapping[str, Any]] | None = None,
     initial_metrics: Mapping[str, Mapping[str, Any]] | None = None,
     timeout_seconds: float = 180.0,
 ) -> dict[str, Any]:
@@ -273,9 +275,17 @@ def run_hip_multishape_campaign(
         candidate_manifest_sha256=root_bundle.manifest_sha256,
     )
     current_graphs_by_sid = {row["shape_id"]: current_pkg["cases"][k]["graph"] for k, row in cases.items()}
-    parent_pmc_by_regime: dict[str, dict[str, Any] | None] = {}
-    parent_isa_by_regime: dict[str, dict[str, Any] | None] = dict(current_isa)
+    parent_pmc_by_regime: dict[str, dict[str, Any] | None] = {
+        rid: dict(v) for rid, v in (initial_pmc_by_regime or {}).items()
+    }
+    parent_isa_by_regime: dict[str, dict[str, Any] | None] = {
+        **{rid: dict(v) for rid, v in (initial_isa_by_regime or {}).items()},
+        **dict(current_isa),
+    }
     hip_seed_map = dict(initial_hip_by_regime or {})
+    live_metrics: dict[str, dict[str, Any]] = {
+        sid: dict(m) for sid, m in (initial_metrics or {}).items()
+    }
 
     plan_doc = {
         "schema_version": 1,
@@ -311,14 +321,14 @@ def run_hip_multishape_campaign(
         round_dir = out_dir / f"round-{round_idx}"
         round_dir.mkdir(parents=True, exist_ok=True)
         grouped = partition_task_shapes(task_key, shapes, custom_splits=portfolio.custom_splits, config=cfg)
-        scoreboard = _build_scoreboard(portfolio, grouped, initial_metrics=initial_metrics)
+        scoreboard = _build_scoreboard(portfolio, grouped, initial_metrics=live_metrics)
 
         if arm == "single_agent":
             sa_payload = build_single_agent_payload(
                 task_key=task_key,
                 abi=portfolio.abi,
                 scoreboard=scoreboard,
-                isa_report=next(iter(parent_isa_by_regime.values()), None),
+                isa_report=dict(parent_isa_by_regime) if parent_isa_by_regime else None,
                 pmc_diff=last_diff,
                 history=history,
                 current_hip_by_regime={
@@ -348,7 +358,7 @@ def run_hip_multishape_campaign(
                 "change_summary": sa_reply.get("hypothesis", ""),
             }
         else:
-            active_isa = next(iter(parent_isa_by_regime.values()), None)
+            active_isa = dict(parent_isa_by_regime) if parent_isa_by_regime else None
             judge_payload = build_judge_payload(
                 arm=arm,
                 task_key=task_key,
@@ -372,7 +382,8 @@ def run_hip_multishape_campaign(
                 break
             target_regime = prescription["target_regime_id"]
             primitive_id = prescription["primitive_id"]
-            extra_splits = [prescription["split_rule"]] if prescription.get("split_rule") else []
+            raw_split = prescription.get("split_rule")
+            extra_splits = [raw_split] if (isinstance(raw_split, Mapping) and raw_split.get("parent_regime")) else []
             if extra_splits:
                 grouped = partition_task_shapes(
                     task_key, shapes, custom_splits=[*portfolio.custom_splits, *extra_splits], config=cfg
@@ -398,7 +409,8 @@ def run_hip_multishape_campaign(
             cost_ledger["coder_requests"] += 1
             cost_ledger["total_tokens"] += int(c_usage.get("total_tokens", 0))
 
-        extra_splits = [prescription["split_rule"]] if prescription.get("split_rule") else []
+        raw_split = prescription.get("split_rule")
+        extra_splits = [raw_split] if (isinstance(raw_split, Mapping) and raw_split.get("parent_regime")) else []
         eff_splits = [*portfolio.custom_splits, *extra_splits]
         grouped = partition_task_shapes(task_key, shapes, custom_splits=eff_splits, config=cfg)
         regime_rows = grouped.get(target_regime, [])
@@ -451,7 +463,14 @@ def run_hip_multishape_campaign(
                     cost_ledger["evaluations"] += 1
                     eval_report = evaluator.evaluate_all_shapes(cand_bundle.id, cand_pkg, round_dir / f"eval-{attempt_idx}")
                     if eval_report.get("status") != "provisional_pass":
-                        last_failure = {"stage": "gate2_correctness", "report": eval_report}
+                        from optimization.hip_live_runner import summarize_eval_failure
+
+                        compact_diag = (
+                            eval_report
+                            if "failed_cases" in eval_report
+                            else summarize_eval_failure(eval_report)
+                        )
+                        last_failure = {"stage": "gate2_correctness", "report": compact_diag}
                     else:
                         verified_bundle = cand_bundle
                         verified_pkg = cand_pkg
@@ -541,6 +560,18 @@ def run_hip_multishape_campaign(
             current_graphs_by_sid = cand_graphs_by_sid
             parent_isa_by_regime[target_regime] = verified_isa.get(target_regime)
             parent_pmc_by_regime[target_regime] = cand_pmc
+            last_ab_shapes = paired_runs[-1].get("summary", {}).get("shapes", {}) if paired_runs else {}
+            for sid in target_sids:
+                prev = dict(live_metrics.get(sid, {}))
+                sp = gate3.get("min_speedups", {}).get(sid)
+                if sp is not None:
+                    prev["vs_g0_speedup"] = round(float(prev.get("vs_g0_speedup", 1.0)) * float(sp), 4)
+                    if prev.get("vs_pytorch_speedup") is not None:
+                        prev["vs_pytorch_speedup"] = round(float(prev["vs_pytorch_speedup"]) * float(sp), 4)
+                cand_med = (last_ab_shapes.get(sid) or {}).get("candidate", {}).get("median_us")
+                if cand_med is not None:
+                    prev["current_median_us"] = round(float(cand_med), 3)
+                live_metrics[sid] = prev
 
         turn_record = {
             "round": round_idx,
@@ -625,6 +656,91 @@ def _cmd_preflight(args: argparse.Namespace) -> int:
     return 0 if report.passed else 1
 
 
+def _cmd_run(args: argparse.Namespace) -> int:
+    from agent.hip_roles import LiveModelRoleDispatcher
+    from analysis.hip_multishape_audit import audit_hip_campaign
+    from optimization.candidates import STORE
+    from optimization.hip_compiler import DTKHipccBackend
+    from optimization.hip_live_runner import (
+        LiveBW1000EvaluatorBackend,
+        admit_bw1000_compute_card,
+        bootstrap_live_g0_context,
+    )
+
+    out_dir = Path(args.out).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cfg_raw = json.loads(Path(args.model_config).read_text(encoding="utf-8"))
+    model_cfg = dict(cfg_raw.get("model", cfg_raw))
+    if args.model_url:
+        model_cfg["base_url"] = args.model_url
+    cpu_affinity = (
+        [int(c.strip()) for c in str(args.cpu_affinity).split(",") if c.strip()]
+        if getattr(args, "cpu_affinity", None)
+        else ((cfg_raw.get("runtime") or {}).get("cpu_affinity") or [16])
+    )
+
+    selected_card, bound_env = admit_bw1000_compute_card(
+        out_dir / "device-selection.json",
+        preferred_card=args.card,
+        min_free_gib=args.min_free_gib,
+        max_busy=args.max_busy,
+    )
+    evaluator = LiveBW1000EvaluatorBackend(
+        task_key=args.task,
+        selected_card=selected_card,
+        env=bound_env,
+        shape_spec=args.shape_spec or "configs/thesis_dev_v2_shapes.json",
+        cpu_affinity=cpu_affinity,
+    )
+    boot = bootstrap_live_g0_context(
+        task_key=args.task,
+        out_dir=out_dir,
+        evaluator=evaluator,
+        shape_spec=args.shape_spec or "configs/thesis_dev_v2_shapes.json",
+    )
+    dispatcher = LiveModelRoleDispatcher(model_cfg)
+    trajectory = run_hip_multishape_campaign(
+        task_key=args.task,
+        out_dir=out_dir,
+        dispatcher=dispatcher,
+        evaluator=evaluator,
+        compiler=DTKHipccBackend(),
+        arm=args.arm,
+        max_rounds=args.rounds,
+        max_repairs_per_round=args.max_repairs,
+        shape_spec=args.shape_spec,
+        store_root=STORE,
+        g0_graphs=boot["g0_graphs"],
+        initial_hip_by_regime=boot["initial_hip_by_regime"],
+        initial_isa_by_regime=boot["initial_isa_by_regime"],
+        initial_pmc_by_regime=boot.get("initial_pmc_by_regime"),
+        initial_metrics=boot["initial_metrics"],
+        timeout_seconds=float(model_cfg.get("timeout_seconds", 300)),
+    )
+    if trajectory["final_candidate_id"] != trajectory["plan"]["root_bundle_id"]:
+        final_eval = evaluator.measure_final_portfolio(
+            trajectory["final_candidate_id"],
+            out_dir / "final-full-eval",
+        )
+        trajectory["final_full_eval"] = final_eval
+        _write_json(out_dir / "trajectory.json", trajectory)
+
+    audit = audit_hip_campaign(out_dir)
+    _write_json(out_dir / "audit_report.json", audit)
+    print(json.dumps({
+        "task_key": args.task,
+        "arm": args.arm,
+        "device_index": selected_card["runtime_index"],
+        "device_pci": selected_card["pci_bus_id"],
+        "root_bundle_id": trajectory["plan"]["root_bundle_id"],
+        "final_candidate_id": trajectory["final_candidate_id"],
+        "rounds_executed": len(trajectory["history"]),
+        "audit_passed": audit["passed"],
+        "out_dir": str(out_dir),
+    }, indent=2, ensure_ascii=False))
+    return 0 if audit["passed"] else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BW1000 multi-shape native HIP Agent optimization CLI.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -648,6 +764,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_pre.add_argument("--launch-json", required=True)
     p_pre.add_argument("--shape-spec", default=None)
     p_pre.set_defaults(func=_cmd_preflight)
+
+    p_run = sub.add_parser("run", help="Run live BW1000 multi-shape native HIP optimization (Cards 4-7 only).")
+    p_run.add_argument("--task", required=True)
+    p_run.add_argument("--arm", choices=ARMS, default="full_isa_pmc")
+    p_run.add_argument("--rounds", type=int, default=3)
+    p_run.add_argument("--max-repairs", type=int, default=2)
+    p_run.add_argument("--out", required=True)
+    p_run.add_argument("--card", type=int, default=6, help="Preferred compute card strictly in {4,5,6,7}.")
+    p_run.add_argument("--cpu-affinity", default=None, help="Optional comma-separated CPU core IDs for taskset.")
+    p_run.add_argument("--min-free-gib", type=int, default=40)
+    p_run.add_argument("--max-busy", type=int, default=10)
+    p_run.add_argument("--shape-spec", default=None)
+    p_run.add_argument("--model-config", default="configs/source_optimization.json")
+    p_run.add_argument("--model-url", default="http://127.0.0.1:8003/v1")
+    p_run.set_defaults(func=_cmd_run)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

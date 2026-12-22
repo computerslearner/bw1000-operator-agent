@@ -316,7 +316,6 @@ class ABIContract:
         symbols = shape_symbol_map(self.axes, dims)
         lines = [
             "// Auto-generated read-only BW1000 (gfx936) shape & ABI preamble.",
-            "#pragma once",
             "#include <hip/hip_runtime.h>",
             "#include <hip/hip_fp16.h>",
             "#include <stdint.h>",
@@ -332,6 +331,8 @@ class ABIContract:
         lines.append("#ifndef HIP_NUMEL")
         lines.append(f"#define HIP_NUMEL {symbols['NUMEL']}")
         lines.append("#endif")
+        lines.append("")
+        lines.append(HIP_SHAPE_ABI_HEADER.rstrip())
         lines.append(f"// Expected kernel entry: {self.expected_signature(entry_symbol)}")
         lines.append("")
         return "\n".join(lines) + "\n"
@@ -497,7 +498,8 @@ class MultiShapePortfolio:
 
 
 HIP_SHAPE_ABI_HEADER = """// Shared read-only BW1000 (gfx936) Wave64 and FP16 rounding helpers.
-#pragma once
+#ifndef HLK_HIP_SHAPE_ABI_H
+#define HLK_HIP_SHAPE_ABI_H
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #include <stdint.h>
@@ -529,6 +531,7 @@ __device__ __forceinline__ float hlk_wave64_max_f32(float v) {
     v = fmaxf(v, __shfl_xor(v, 1, 64));
     return v;
 }
+#endif
 """
 
 
