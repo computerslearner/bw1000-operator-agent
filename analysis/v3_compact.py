@@ -38,17 +38,29 @@ def check_choice_request(root, phase, t, menus, seed):
 
 def audit_choices(root, starts, intents, arms):
     from agent.v3_runtime import GENERATION_SEED, eligible
+    from optimization.v3_policy import geometry_first
 
     guarded = read(root / "mode.json")["mode"] == "guarded"
+    design = read(root / "design.json")
+    initial_ablation = design.get("experiment") == "v3-03-initial-ablation"
+    initial_arm = design.get("arm")
     gen = read(root / "g0.json")
     store = CandidateStore(root / "candidates")
     expected = set()
     for t, shapes in ROWS.items():
         require(set(shapes) == set(starts[t]) == set(intents[t]), "missing shape")
-        initial = check_choice_request(
-            root, "generate", t, {s: menu(t, s) for s in shapes}, GENERATION_SEED if guarded else 731
-        )
-        expected.add(("generate", t))
+        if initial_ablation and initial_arm == "rule":
+            require(not (root / "requests" / "generate" / t).exists(), "unbudgeted request")
+            initial = {s: geometry_first(t, s) for s in shapes}
+        else:
+            initial = check_choice_request(
+                root,
+                "generate",
+                t,
+                {s: menu(t, s) for s in shapes},
+                design.get("initial_seed", GENERATION_SEED if guarded else 731),
+            )
+            expected.add(("generate", t))
         require(initial == gen[t], "changed generation")
         menus = {s: first_menu(t, s, starts[t][s]) for s in shapes}
         ask = {s: m for s, m in menus.items() if len(m) > 1 and "model" in arms}
