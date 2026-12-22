@@ -12,6 +12,7 @@
 | 代码、服务器及 GitHub 如何同步 | [仓库协作说明](docs/仓库协作说明.md) |
 | 与直接相关工作的对照及研究建议 | [EGG 对照分析](方向/EGG与BW1000毕设工程对照分析.md) |
 | BW1000 硬件感知多轮 Agent v2 升级方案 | [v2 实施方案](docs/BW1000硬件感知多轮Agent优化v2实施方案.md) |
+| BW1000 多形状原生 HIP 源码优化系统 | [HIP 多形状方案](docs/BW1000多形状HIP源码Agent优化系统设计方案.md) |
 | 接手时读取的当前上下文 | [项目交接档案](.agents/memory/codex-handoff.md) |
 | 实验记录、历史报告与原始材料 | [实施记录](流程/md/韩灵康_BW1000毕业设计_实施记录.md)、[证据索引](流程/实施证据/README.md) |
 | 配套学习 | [学习工程](学习/算子优化与Agent实训/README.md)、[学习与毕设衔接计划](学习/第二周任务/韩灵康_第二周学习与毕设衔接计划.md)、[第四周任务](学习/第四周任务/韩灵康_第四周任务单.md) |
@@ -107,6 +108,15 @@ v2 十形状开发评测使用独立 shape-set 摘要，保留 v1 默认评测�
 python -m runner.evaluate --task matmul_v1 --scope all \
   --shape-spec configs/thesis_dev_v2_shapes.json \
   --candidate kernels/hcu/matmul_fp16.py
+```
+
+### 多形状原生 HIP 源码优化入口（基于 `2b1d4ef` 冻结 `G0`）
+
+```bash
+python -m agent.hip_campaign inspect-regimes --task matmul_bias_silu_v1
+python -m agent.hip_campaign extract-seeds --task matmul_bias_silu_v1 --out temp/hip_seeds
+python -m agent.hip_campaign preflight --task matmul_bias_silu_v1 --regime tall_long_k --hip-file <kernel.hip> --launch-json <launch.json>
+python -m analysis.hip_multishape_audit <run_dir> --output <run_dir>/audit.json
 ```
 
 也可以在受控服务器环境设置 `HLK_HARDWARE_SNAPSHOT`。campaign 会冻结快照摘要和 PCI/架构身份。模型请求会收到 wavefront、CU、线程上限、LDS、寄存器、理论带宽上限、工具链、候选计划和动态字段状态，并且按每个登记形状生成算术强度、grid、wave、tile/LDS 预算、尾部状态、瓶颈假设、回退路径和反证条件。每轮 patch 或 repair 必须提交一个机制族、一个修改轴、作用形状、硬件证据、形状分派和带 `source=prediction` 的资源预测。静态 MMAC 指令只作为编译证据，动态 MMAC、occupancy、带宽和寄存器活跃度缺失时保留为 unknown。

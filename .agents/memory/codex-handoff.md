@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 2026-12-22 多形状原生 HIP 源码 Agent 优化系统搭建（基于 2b1d4ef G0 基线）
+
+已在独立分支 `feature/hip-multishape-agent` 搭建面向 BW1000（`gfx936` / DTK 25.04.2）的[多形状原生 HIP 源码优化系统](../../docs/BW1000多形状HIP源码Agent优化系统设计方案.md)，保留 `2b1d4ef`（93/100 冻结归档 `acceptance-evidence.tar.gz`，SHA-256 `eac50e93...`）的冻结 `G0` 生成前端与既有 `runner.evaluate`/`runner.compare` 评测底座，未修改任何历史冻结文件、未触碰 `学习/第六周任务/`，且未发起真实模型或 GPU 试次。
+
+新增模块包括：`configs/hip_multishape_regimes_v1.json`、`optimization/hip_multishape.py`、`optimization/hip_seed_extractor.py`、`optimization/hip_verifier.py`、`optimization/hip_isa_pmc.py`、`optimization/hip_compiler.py`、`optimization/hip_multishape_gate.py`、`agent/hip_roles.py`、`agent/hip_campaign.py`、`analysis/hip_multishape_audit.py` 及四套跨平台测试 `tests/test_hip_*.py`。Windows 本地 `unittest` 15/15、`pytest` 25/25、`inspect-regimes` CLI 与 `compileall` 全部通过。下一步在 BW1000 服务器独立目录执行 `python -m agent.hip_campaign extract-seeds --task matmul_bias_silu_v1 --out temp/hip_seeds --live-compile`，验证实机 `G0.hip` 导出与 `ReduceSum`、`LayerNorm`、`MatMul / MatMul+Bias+SiLU` 三算子同卡小试。
+
 ## 持续执行规则
 
 - 每次优化方案或控制器增量搭建完成后，自动选择若干具有代表性的算子和多个形状进行验证，再向用户反馈实测结果、比较分母、正确性状态、性能稳定性、失败分类和下一步问题。
