@@ -82,4 +82,3 @@ class ShapeAgentOrchestrator:
             "route": self.request.route.to_dict(),
             "receipts": list(self.receipts),
         }
-

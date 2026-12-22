@@ -66,4 +66,3 @@ class ShapeCandidatePipeline:
 
     def receipt_bundle(self) -> dict[str, Any]:
         return {"schema_version": "hip-shape-candidate-pipeline-v1", "receipts": list(self.receipts)}
-

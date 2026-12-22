@@ -154,4 +154,3 @@ def regime_guidance(shape: Mapping[str, Any], route: Mapping[str, Any]) -> str:
     if skill == "memory_pipeline_probe":
         return "检查合并访问、向量宽度、LDS 生命周期和写回，不能用未知 DRAM 字段证明收益。"
     return "当前证据不足时先请求与该 shape 相关的测量，不要凭通用经验改源码。"
-
