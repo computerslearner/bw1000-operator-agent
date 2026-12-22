@@ -22,6 +22,16 @@ def first_menu(task, sid, start):
 def strong_first(task, sid, start):
     """Geometry-only baseline. Never use historical shape IDs or runtime feedback."""
     candidates = first_menu(task, sid, start)
+    return geometry_first(task, sid, candidates)
+
+
+def geometry_first(task, sid, candidates=None):
+    """Choose one deterministic initial plan from geometry alone."""
+    if candidates is None:
+        candidates = options(task, sid)
+    candidates = list(candidates)
+    if not candidates:
+        return None
     dims = ROWS[task][sid]["values"]
     op = OPS[task]
 
