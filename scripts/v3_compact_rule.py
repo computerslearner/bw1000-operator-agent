@@ -91,7 +91,7 @@ def select(root, intents, arms):
             for p in picks.values():
                 pair(job, t, s, start, p)
                 pair(job, t, s, None, p)
-            if "model" in picks:
+            if "model" in picks and "strong" in picks:
                 pair(job, t, s, picks["strong"], picks["model"])
     freeze(root / "selection.json", selected)
     return selected, job
