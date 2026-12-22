@@ -241,7 +241,9 @@ class HIPCandidateStore:
                 raise ValueError(f"HIP patch shape binding mismatch: parent={parent_shape}, requested={shape_id}")
             inherited_scope = merged_provenance.get("shape_scope")
             if isinstance(inherited_scope, Mapping):
-                merged_provenance["shape_scope"] = {**dict(inherited_scope), "shape_id": shape_id}
+                merged_provenance["shape_scope"] = {
+                    **dict(inherited_scope), "shape_id": shape_id, "role": "candidate",
+                }
             else:
                 merged_provenance["shape_scope"] = {
                     "shape_id": shape_id,

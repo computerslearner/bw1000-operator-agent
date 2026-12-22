@@ -93,6 +93,28 @@ class HipPortfolioAndPatchTests(unittest.TestCase):
                     bindings={"L03": {"candidate_id": legacy.id, "role": "candidate"}},
                     required_shapes=["L03"])
 
+    def test_shape_scoped_patch_promotes_role_from_fallback_to_candidate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = self._store(tmp)
+            parent = store.register_g0(
+                task_key="matmul_bias_silu_v1", task_hash=self.task_hash,
+                tilelang_source_sha256=self.tile_hash, hip_source=SOURCE,
+                provenance={}, shape_id="L04", shape_values=[4096, 512, 4096], shape_role="fallback")
+            patch = (
+                b"diff --git a/kernel.hip b/kernel.hip\n"
+                b"--- a/kernel.hip\n+++ b/kernel.hip\n"
+                b"@@ -1,4 +1,5 @@\n"
+                b" extern \"C\" __global__ void fused_kernel(const __half* a, __half* out) {\n"
+                b"   int i = blockIdx.x * blockDim.x + threadIdx.x;\n"
+                b"+  // memory pipeline probe\n"
+                b"   float x = __half2float(a[i]);\n"
+                b"   out[i] = __float2half_rn(x);\n"
+                b" }\n"
+            )
+            candidate = store.apply_patch(parent.id, patch, transform_family="memory_pipeline", shape_id="L04")
+            self.assertEqual(candidate.shape_id, "L04")
+            self.assertEqual(candidate.manifest["provenance"]["shape_scope"]["role"], "candidate")
+
 
 if __name__ == "__main__":
     unittest.main()
