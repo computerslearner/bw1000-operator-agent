@@ -175,4 +175,3 @@ def route_shape_optimization(
         "insufficient_evidence", "no measured route is currently justified", tuple(dict.fromkeys(evidence)),
         required_measurements=("shape_relevant_profile",), target_scope=descriptor.source_scope, metric_card=card,
     )
-

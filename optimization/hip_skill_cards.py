@@ -101,4 +101,3 @@ def get_skill_card(skill_id: str) -> HIPSkillCard:
 
 def list_skill_cards() -> tuple[str, ...]:
     return tuple(sorted(_CARDS))
-

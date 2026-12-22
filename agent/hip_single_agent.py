@@ -151,4 +151,3 @@ def parse_strategy(payload: str | Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(value["fallback"], str) or not value["fallback"].strip():
         raise ValueError("strategy fallback must be non-empty")
     return value
-

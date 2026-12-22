@@ -140,4 +140,3 @@ def describe_shape(
         features=features,
         source_scope=source_scope,
     )
-
