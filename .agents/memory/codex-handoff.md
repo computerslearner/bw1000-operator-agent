@@ -520,3 +520,11 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - `ShapeAwareFeedbackController.invoke_model` 复用 `agent.model_backends` transport，但本轮没有真实模型请求。`controller.py` 新增 `shape-context` 与 `shape-apply-response` CLI。
 - `python -m unittest discover -s tests -p ''test_hip*.py'' -q` 通过 47 项。该结果只是控制层离线验证，尚无新的编译、正确性或同卡性能证据。
 - 工作树中其他未提交修改仍由此前实验保留，提交时没有纳入。
+
+## 2026-12-24 提示词卡与形状候选管线完成
+
+- 提交 `5180ad9` / `1c8cea3` 新增 `agent/hip_prompt_cards.py`、`agent/hip_shape_orchestrator.py` 和 `agent/hip_shape_pipeline.py`。
+- 提示词卡把 EGG/CudaForge 的流程思想和已有 BW1000 方案压缩为五种模式，提供 ReduceSum、MatMul、尾部、并行和访存的 shape-aware 短提示。未测动态字段仍要求 unknown。
+- 形状候选管线固定 `compile → correctness → same-card timing`，失败阶段不会继续，计时不达标保留 G0。新增 decision 与 feedback JSON schema，并修正 schema 的 xgrammar 类型声明。
+- HIP 相关回归为 55 项通过，新增控制层定向测试为 22 项通过。模型 transport 相关额外测试在 Windows 因既有 `optimization/jobs.py` 导入 Linux-only `fcntl` 失败，未修改该无关问题。
+- 尚未进行新的真实模型请求、BW1000 编译、正确性或性能测试。工作树中此前未提交实验修改仍保持未纳入本轮提交。
