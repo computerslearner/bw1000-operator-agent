@@ -165,7 +165,7 @@ Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交�
 
 ## 2026-12-22 三形状 G0 portfolio 预审
 
-已从服务器既有过程目录只读导入 L03 和 M04 G0 HIP，并与本地 L04 源码按 SHA-256 核对。源码哈希为 L04 `03e16f…a0b58d5`、L03 `6be7d7…7d26413e`、M04 `32c8ab…c066bcc0`。三份源码分别登记为独立 shape-scoped G0 candidate，并生成预审清单 `shape-g0-portfolio-preflight.json`，portfolio ID 为 `8c28084dc48cdedb758816cf754cb7d450866167bd9ca4a11e1e23d0ca3446e9`。
+已从服务器既有过程目录只读导入 L03 和 M04 G0 HIP，并与本地 L04 源码按 SHA-256 核对。源码哈希为 L04 `03e16f…a0b58d5`、L03 `6be7d7…7d26413e`、M04 `32c8ab…c066bcc0`。三份源码分别登记为独立 shape-scoped G0 candidate，并复用既有 G0 捕获的设备包哈希。预审清单 `shape-g0-portfolio-preflight.json` 的 portfolio ID 为 `1486814cd24438d45d9d8474d5670c4b241e9a834a32ad1659c2f2fd7cdee8d5`。
 
-该清单只证明路由契约正确。它还没有设备包哈希、L03/M04 新编译、全形状正确性或性能配对结果，`formal_performance_eligible` 仍为 false。下一次模型请求必须以 L04 shape-scoped G0 为父版，并把 L03/M04 作为各自 G0 fallback 送入组合评测。
+该清单证明源码、既有设备包和路由契约可以绑定，但没有触发 L03/M04 新编译、全形状重新正确性检查或性能配对，`formal_performance_eligible` 仍为 false。下一次模型请求必须以 L04 shape-scoped G0 为父版，并把 L03/M04 作为各自 G0 fallback 送入组合评测。
 
