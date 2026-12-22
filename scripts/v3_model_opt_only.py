@@ -57,17 +57,15 @@ def execute(root, parent):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(source.read_bytes())
     parent_design = read(parent / "design.json")
-    freeze(
-        root / "design.json",
-        dict(
-            **parent_design,
-            experiment="v3-03-initial-ablation",
-            arm="model",
-            optimizer="model_first",
-            parent=str(parent),
-            sources={p: sha((ROOT / p).read_bytes()) for p in FILES},
-        ),
+    design = dict(parent_design)
+    design.update(
+        experiment="v3-03-initial-ablation",
+        arm="model",
+        optimizer="model_first",
+        parent=str(parent),
+        sources={p: sha((ROOT / p).read_bytes()) for p in FILES},
     )
+    freeze(root / "design.json", design)
     freeze(root / "mode.json", {"mode": "guarded"})
     starts = read(root / "accepted.json")
     cu = read(root / "hardware.json")["hip_properties"]["compute_units"]
