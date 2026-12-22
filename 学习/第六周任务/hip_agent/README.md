@@ -1,0 +1,130 @@
+# 第六周 HIP 源码反馈 Agent 工程
+
+本工程从 93/100 冻结版的 G0 生成结果开始。TileLang 生成器、G0 任务契约和冻结验收证据保持只读。研究对象是 G0 编译后得到的 HIP 源码，候选由 `optimization.hip_candidates.HIPCandidateStore` 管理。
+
+## 研究目标
+
+先完成一个可以被复核的反馈闭环，再决定是否开展三轮 Agent 对照。当前阶段不比较多轮、无反馈或固定策略。第一阶段的成功条件是 L04 `4096×512×4096` 在同一张 BW1000/HCU 卡上相对 G0 得到稳定的完整调用收益，并且 L03 和 M04 不超过登记的回退阈值。
+
+## 固定对象
+
+| 项目 | 约束 |
+|---|---|
+| 冻结来源 | `d484825` 的冻结评测代码与 `2b1d4ef` 的结果分析 |
+| 主算子 | `matmul_bias_silu_v1` |
+| 主形状 | L04，`M=4096,N=512,K=4096` |
+| 控制形状 | L03，`512×4096×4096`，以及 M04，`257×1025×513` |
+| 目标设备 | 实际探测到的 AMD/Hygon BW1000/HCU，通常为 `gfx936`，以硬件快照为准 |
+| 计时对象 | 完整调用 median 与 p90，同时保存 kernel median |
+| 数值契约 | FP32 累加，C/D FP16 舍入边界，Bias→SiLU 顺序，输入只读，输出生命周期不变 |
+
+## 主线流程
+
+```text
+冻结 G0 TileLang
+  → 编译并截取生成 HIP
+  → 建立 HIP 父候选清单
+  → 采集同卡 Profile、ISA、launch、资源和设备包哈希
+  → Feedback Agent 读取完整 HIP 源码与事实
+  → Agent 只提交一个机制族的一份 unified patch
+  → 静态补丁/ABI/Wave64/HIP 方言闸门
+  → hipcc/DTK 编译
+  → 设备包和 ISA 检查
+  → 全形状正确性与生命周期检查
+  → 同卡 A/A、A/B 完整调用测量
+  → 接受、保留为实验、回退或停止
+```
+
+## Agent 输入和输出
+
+每次只给 Agent 一个父候选包。输入必须包括完整当前 HIP 源码、源码哈希、G0 TileLang 哈希、任务契约、父版 Profile、硬件快照、ISA/资源事实、已经观测的候选历史、失败证据和本次允许的机制族。Profile 没有提供的 occupancy、DRAM 带宽、MMAC 利用率、bank conflict 和 stall 分类必须写成 `unknown`。
+
+Agent 只能返回 `patch` 或 `stop`。`patch` 需要说明机制族、证据 ID、假设、预期现象、证伪条件、完整 unified patch、受影响形状、保持不变形状、风险形状和回退方案。一个尝试只允许一份 patch，禁止输出评价器、host wrapper、ABI、输入准备和计时器的修改。
+
+三类机制族已经登记，但当前试点不要求按三轮顺序执行。由 Profile 事实选择本次唯一族：
+
+* `algorithm_structure` 只允许改变数据依赖、融合或归约组织。
+* `parallel_mapping` 只允许改变线程/波映射、block/grid 工作归属，并须出现设备图变化。
+* `memory_pipeline` 只允许改变全局/ LDS 读写、预取、流水和写回组织。
+
+## 硬件事实表
+
+必须记录 PCI、架构、Wavefront 大小、CU 数、grid/block、kernel 数、LDS、VGPR、SGPR、spill、静态 MMAC 指令、kernel median、完整调用 median/p90、ISA 摘要和 device package 哈希。静态属性和动态计数分栏保存。不能把 CUDA 的 SM、warp32、Tensor Core、Nsight 字段直接代入 HCU 结论。
+
+## 正确性闸门
+
+计时前必须通过全部注册形状，包括 M04 尾部。测试覆盖零、正、负输入和舍入见证，检查输出数值、输入未被修改、第一次和第二次调用、分配释放和生命周期。任何编译、ABI、方言、数值、尾部或生命周期失败都不进入性能统计。
+
+## 首个收益闸门
+
+* 同一 PCI 保存两次 A/A 和三次 A/B。
+* A/B 相对 IQR 不超过 10%。
+* 有效收益为 `max(3%, 3×A/A 漂移)`。
+* L03 与 M04 的已登记控制形状退化不超过 3%。
+* 设备图必须在声明的机制族发生变化，只有源码文字变化不算结构性收益。
+* 失败候选不能成为下一次的父版。达到闸门的候选才可作为后续研究父版。
+
+## 预算与停止
+
+L04 试点最多生成一个新候选和一个修复候选，Profile 最多额外采集两次。任意编译或正确性失败消耗一次候选预算。没有新硬件证据时停止，不把没有测量的推测写成收益。首个候选通过后，再扩展 L03/M04 和后续对照。
+
+## 分阶段工程任务
+
+| 阶段 | 输入 | 工程动作 | 输出与停止条件 |
+|---|---|---|---|
+| S0 绑定 | 冻结 commit、G0 TileLang、任务契约 | 编译 G0 并保存 HIP 源码与哈希，登记 PCI、编译器和 DTK 版本 | `hip_source_candidates/<id>/manifest.json`。哈希或任务契约不一致则停止 |
+| S1 事实 | S0 父候选、硬件快照、父版运行记录 | 采集 launch、kernel 数、LDS/VGPR/SGPR、spill、ISA 和完整调用时延 | 归一化 Profile。动态字段缺失保持 `unknown` |
+| S2 反馈 | S0/S1 全部事实、历史失败记录 | 选择一个机制族，构造反馈上下文，接收一份 patch | 只接受 `kernel.hip` 的统一补丁，ABI 或锁定区变化立即回退 |
+| S3 编译 | S2 候选 | 使用 DTK `hipcc --genco --offload-arch=<actual>`，检查设备包和 ISA | 编译失败、CUDA/CDNA 方言或设备图未变化均停止 |
+| S4 正确性 | S3 设备包 | L04、L03、M04 全形状，尾部、零/正/负、舍入见证、输入保护、二次调用 | 任何数值或生命周期失败都不计时 |
+| S5 计时 | S4 通过的父/候选 | 同一 PCI 做两次 A/A 和三次 A/B，保存 median、p90、IQR 和漂移 | 通过收益闸门才允许作为后续父版，否则保留为失败实验 |
+| S6 归档 | S0–S5 原始证据 | 关联候选、Profile、设备包、正确性和计时哈希 | 形成可复核 run。未通过的结果不得写成正式收益 |
+
+过程记录建议使用以下结构，不复制一份学习算子源码
+
+```text
+学习/第六周任务/temp/2026-12-22-three_round_hardware_agent_setup/<run-id>/
+  plan.json
+  context.json
+  response.json
+  preflight.json
+  compile.json
+  profile-parent.json
+  profile-candidate.json
+  correctness.json
+  timing-aa.json
+  timing-ab.json
+  decision.json
+```
+
+候选长期存储在 `results/hip_source_candidates/<candidate-id>/`。`manifest.json` 绑定 G0 TileLang 哈希、HIP 源哈希、任务契约、父候选、机制族、编译器/架构/PCI 和设备包哈希。候选源和补丁只允许文本文件，禁止通过 patch 修改 host wrapper、评价器或输入准备。
+
+## 工程入口
+
+离线检查配置和模块
+
+```powershell
+python 学习/第六周任务/hip_agent/controller.py validate
+```
+
+在 BW1000 采集 G0、硬件快照和父版 Profile 后，生成绑定计划
+
+```powershell
+python 学习/第六周任务/hip_agent/controller.py prepare `
+  --hardware <hardware.json> --out 学习/第六周任务/temp/2026-12-22-three_round_hardware_agent_setup/hip_plan.json
+```
+
+将 G0 HIP 和任务契约导入候选仓库
+
+```powershell
+python 学习/第六周任务/hip_agent/controller.py register-g0 `
+  --task-hash <task-contract-sha256> --tilelang-source-hash <g0-tilelang-sha256> `
+  --hip-source <generated.hip> --provenance <provenance.json>
+```
+
+Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交给现有 hipcc、正确性入口和同卡计时入口。候选清单、Profile、设备包、正确性报告和计时报告使用同一个 run ID，统一放入既有 `学习/第六周任务/temp/2026-12-22-three_round_hardware_agent_setup/` 过程目录，正式证据仍归档到工程既有证据目录。
+
+## 阶段边界
+
+当前交付的是可运行的单 Agent 工程骨架和离线验证。没有 BW1000 的实际 HIP 源码、Profile 和同卡测量之前，不宣称收益，也不把旧 TileLang 三轮入口当作本阶段主入口。
+
