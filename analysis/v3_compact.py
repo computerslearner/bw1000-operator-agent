@@ -208,7 +208,7 @@ def compute(root, starts, intents, selected, arms):
                     require(
                         item["candidate"] == release[1] and item["status"] == "valid", "wrong delivery"
                     )
-            if "model" in arms:
+            if "model" in arms and "strong" in arms:
                 a, b = (selected[t][s][k][0] for k in ARMS)
                 report("final", "strong_to_model_selection", a, b)
                 if t == "matmul_bias_silu_v1" and "halfmm_64_64_32" in menu(t, s):
