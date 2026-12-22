@@ -49,7 +49,8 @@ class WeeklyTask:
 
 def v2_lifecycle(task, shape_spec):
     spec = load_shape_spec(shape_spec)
-    shape = next(row for row in task_shapes(task.key, spec=spec) if row["shape_id"] == "S01")
+    shapes = task_shapes(task.key, spec=spec)
+    shape = next((row for row in shapes if row["shape_id"] == "S01"), shapes[0])
     return {**shape, **dict(zip(shape["axes"], shape["values"])), "seed": 2026,
             "pattern": "uniform", "case_id": "S01-lifecycle"}
 

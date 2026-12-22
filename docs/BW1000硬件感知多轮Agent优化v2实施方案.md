@@ -57,6 +57,12 @@
 
 这项实验在协议冻结后才允许派发。当前记录中的 `execution.model_dispatched=false`，因此不会把未执行的留出实验写成结果。
 
+### 留出集执行接入状态
+
+已新增独立注册表 [`paired_agent_holdout_v1.json`](../configs/paired_agent_holdout_v1.json)，版本为 `paired-agent-holdout-v1`，不与十形状 `thesis-dev-v2-shapes` 混用。`TaskAdapter`、输入契约和候选登记现在允许显式绑定该注册表，并为 MatMul、LayerNorm、ReduceSum 分别计算真实 task hash。执行前准备器为 [`prepare_paired_agent_holdout.py`](../scripts/prepare_paired_agent_holdout.py)，当前 readiness 记录为 [`paired-agent-holdout-readiness-v1.json`](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-readiness-v1.json)。
+
+准备器只做合同校验，不发送模型请求，也不运行 GPU。它确认每个任务有两个性能形状、四个 uniform 输入案例、生命周期案例和任务契约哈希。服务器正式运行前仍需在 BW1000 物化保存输入、记录八卡准入与 PCI，然后才能把候选绑定到 readiness 中的 task hash。
+
 ### 开发候选封存
 
 现有 candidate-bound 三窗口继续保留。窗口 1 和窗口 3 各覆盖 10 个任务、100 个形状，编译和正确性为 100/100，严格 wall 加速比全部大于 1.5。窗口 2 原始结果 99/100，ReduceSum L03 为 1.4891 倍，事件原样保留，不能改写成通过。开发清单同时记录同卡三次补测以及所有候选 ID、manifest 哈希、任务哈希、shape-set 哈希和 PCI `0000:bf:00.0`。

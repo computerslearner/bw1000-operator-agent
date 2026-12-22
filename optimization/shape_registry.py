@@ -17,6 +17,8 @@ from runner.contract import ROOT
 
 
 SHAPE_SPEC_VERSION = "thesis-dev-v2-shapes"
+PAIRED_AGENT_SHAPE_SPEC_VERSION = "paired-agent-holdout-v1"
+SUPPORTED_SHAPE_SPEC_VERSIONS = {SHAPE_SPEC_VERSION, PAIRED_AGENT_SHAPE_SPEC_VERSION}
 BUCKETS = ("small", "medium", "large")
 REQUIRED_FIELDS = {
     "shape_id", "bucket", "family", "source", "dtype", "layout", "stage", "axes", "values",
@@ -43,12 +45,27 @@ def _shape_key(row: Mapping[str, Any]) -> tuple[int, ...]:
 
 
 def validate_shape_set(spec: Mapping[str, Any], *, task_key: str | None = None) -> dict[str, Any]:
-    """Validate one v2 shape registry and return its immutable summary."""
-    if spec.get("spec_version") != SHAPE_SPEC_VERSION:
+    """Validate one registered shape registry and return its immutable summary."""
+    version = spec.get("spec_version")
+    if version not in SUPPORTED_SHAPE_SPEC_VERSIONS:
         raise ValueError("unsupported shape specification version")
+    rules = {
+        SHAPE_SPEC_VERSION: {
+            "task_count": 10,
+            "shape_count": 10,
+            "bucket_counts": {"small": 2, "medium": 4, "large": 4},
+        },
+        PAIRED_AGENT_SHAPE_SPEC_VERSION: {
+            "task_count": 3,
+            "shape_count": 2,
+            "bucket_counts": {"small": 0, "medium": 1, "large": 1},
+        },
+    }[version]
     tasks = spec.get("tasks")
     if not isinstance(tasks, list) or not tasks:
         raise ValueError("shape specification must contain task records")
+    if task_key is None and len(tasks) != rules["task_count"]:
+        raise ValueError(f"{version} must contain exactly {rules['task_count']} tasks")
     selected = [row for row in tasks if task_key is None or row.get("task_key") == task_key]
     if task_key is not None and len(selected) != 1:
         raise ValueError("requested task is missing or duplicated in the shape registry")
@@ -56,8 +73,9 @@ def validate_shape_set(spec: Mapping[str, Any], *, task_key: str | None = None) 
         if not isinstance(task, Mapping) or not isinstance(task.get("task_key"), str):
             raise ValueError("invalid shape task record")
         shapes = task.get("shapes")
-        if not isinstance(shapes, list) or len(shapes) != 10:
-            raise ValueError(f"{task['task_key']} must contain exactly ten performance shapes")
+        if not isinstance(shapes, list) or len(shapes) != rules["shape_count"]:
+            count_text = "ten" if version == SHAPE_SPEC_VERSION else str(rules["shape_count"])
+            raise ValueError(f"{task['task_key']} must contain exactly {count_text} performance shapes")
         ids: set[str] = set()
         counts = {bucket: 0 for bucket in BUCKETS}
         for shape in shapes:
@@ -81,10 +99,10 @@ def validate_shape_set(spec: Mapping[str, Any], *, task_key: str | None = None) 
                 raise ValueError(f"unsupported layout for {task['task_key']}/{shape_id}")
             if not isinstance(shape["source"], str) or not shape["source"].strip():
                 raise ValueError(f"shape source is required for {task['task_key']}/{shape_id}")
-        if counts != {"small": 2, "medium": 4, "large": 4}:
-            raise ValueError(f"{task['task_key']} must contain 2 small, 4 medium and 4 large shapes")
+        if counts != rules["bucket_counts"]:
+            raise ValueError(f"{task['task_key']} has an invalid bucket distribution")
     return {
-        "spec_version": SHAPE_SPEC_VERSION,
+        "spec_version": version,
         "shape_set_sha256": shape_set_digest(spec),
         "task_keys": [row["task_key"] for row in selected],
         "shape_counts": {task["task_key"]: {

@@ -18,6 +18,12 @@
 
 已用候选绑定三窗口账本生成 `流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/development-freeze-v1.json`。窗口 1、3 为 100/100 编译、正确性和严格 wall 通过，窗口 2 原始 99/100 及 ReduceSum L03 1.4891 倍事件保留。当前状态仍是 `development_freeze_candidate`，formal_performance_eligible=false。未完成门禁为 v2 source-bundle 父版配对、gfx936 设备包 ELF 导出、官方隔离发布镜像和正式 operator release manifest。服务器正式工作树仍有人工未提交改动，本轮未覆盖。
 
+## 2026-12-22 留出 shape-set 接入
+
+新增 `configs/paired_agent_holdout_v1.json`，版本 `paired-agent-holdout-v1`，只包含冻结协议中的 MatMul、LayerNorm、ReduceSum 各两个 H01/H02 形状。`optimization/shape_registry.py`、`runner/task_registry.py`、`runner/weekly.py`、`optimization/v2_contract.py` 和 `agent/source_campaign.py` 已支持该注册表，并拒绝未注册的 shape spec。新增 `scripts/prepare_paired_agent_holdout.py` 通过真实 TaskAdapter 生成 readiness，当前状态 `ready_for_server_input_materialization`，三个 task hash 和全局 shape-set hash 已写入 `流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-readiness-v1.json`。
+
+本轮只完成执行前合同接入和离线验证。10 项留出与冻结定向测试通过。没有发送模型请求，没有物化服务器输入，没有 GPU 运行。下一步是 BW1000 八卡准入、同卡保存输入和正式派发前的镜像/设备包门禁。
+
 ## 2026-12-19 普通 MatMul 长 K 非对称 MMAC 路由复测
 
 - 延续全算子 v2 批次，在独立 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用 card5、runtime index 5、PCI `0000:b8:00.0`。正式服务器工作树未修改。

@@ -23,7 +23,14 @@ from optimization.hardware_guidance import build_hardware_plan
 from optimization.strategy_space import VERSION as STRATEGY_SPACE_VERSION
 from optimization.strategy_space import build_strategy_space, validate_strategy_decision
 from optimization.cost_model import build_cost_context
-from optimization.shape_registry import load_shape_spec, shape_set_digest, task_shapes, validate_shape_set
+from optimization.shape_registry import (
+    PAIRED_AGENT_SHAPE_SPEC_VERSION,
+    SHAPE_SPEC_VERSION,
+    load_shape_spec,
+    shape_set_digest,
+    task_shapes,
+    validate_shape_set,
+)
 from optimization.stage_protocol import CANDIDATE_SCOPES, STAGES, build_stage_card
 from optimization.continuous_inheritance import (
     VERSION as CONTINUOUS_INHERITANCE,
@@ -208,12 +215,13 @@ def start(task_id, *, baseline=None, profile=None, session=None, mode="F3", limi
     if base.get("scoring_image", IMAGE) != IMAGE:
         raise ValueError("baseline scoring image differs from the selected image")
     task, rows = observation_task(base, full=True)
-    if shape_spec_version is None and base.get("shape_set_version") == "thesis-dev-v2-shapes":
-        shape_spec_version = "thesis-dev-v2-shapes"
+    if shape_spec_version is None and base.get("shape_set_version") in (SHAPE_SPEC_VERSION, PAIRED_AGENT_SHAPE_SPEC_VERSION):
+        shape_spec_version = base.get("shape_set_version")
     if shape_spec_version is not None:
-        if shape_spec_version != "thesis-dev-v2-shapes":
+        if shape_spec_version not in (SHAPE_SPEC_VERSION, PAIRED_AGENT_SHAPE_SPEC_VERSION):
             raise ValueError("unsupported shape specification version")
-        shape_spec = load_shape_spec()
+        filename = "thesis_dev_v2_shapes.json" if shape_spec_version == SHAPE_SPEC_VERSION else "paired_agent_holdout_v1.json"
+        shape_spec = load_shape_spec(ROOT / "configs" / filename)
         validate_shape_set(shape_spec, task_key=task.key)
         registered_v2 = task_shapes(task.key, spec=shape_spec)
         current_ids = {row["shape_id"] for row in rows}
@@ -991,12 +999,12 @@ def ask(s, folder):
         shape_binding = s.get("spec", {}).get("shape_spec")
         shape_spec = (shape_binding.get("source")
                       if isinstance(shape_binding, dict)
-                      and shape_binding.get("version") == "thesis-dev-v2-shapes" else None)
+                      and shape_binding.get("version") in (SHAPE_SPEC_VERSION, PAIRED_AGENT_SHAPE_SPEC_VERSION) else None)
         child = CandidateStore().apply(s["task"], cid, patch, shape_spec=shape_spec)
         from agent.source_preflight import validate_shape_scope, validate_sources
         shape_binding = s.get("spec", {}).get("shape_spec")
         if (isinstance(shape_binding, dict)
-                and shape_binding.get("version") == "thesis-dev-v2-shapes"
+                and shape_binding.get("version") in (SHAPE_SPEC_VERSION, PAIRED_AGENT_SHAPE_SPEC_VERSION)
                 and decision.get("candidate_scope") == "shape_family"):
             shape_registry = load_shape_spec(shape_binding["source"])
             validate_shape_scope(
@@ -1243,8 +1251,9 @@ def main():
     new.add_argument("--hardware-snapshot", help="freeze a validated BW1000 hardware.json for model context")
     new.add_argument("--target-speedup", type=float, default=None,
                      help="strict per-shape complete-call target relative to the bound parent")
-    new.add_argument("--shape-spec", dest="shape_spec_version", choices=["thesis-dev-v2-shapes"],
-                     help="bind the versioned ten-shape development registry after the task contract is migrated")
+    new.add_argument("--shape-spec", dest="shape_spec_version",
+                     choices=[SHAPE_SPEC_VERSION, PAIRED_AGENT_SHAPE_SPEC_VERSION],
+                     help="bind a registered development or paired-agent shape registry")
     new.add_argument("--stage", choices=list(STAGES), default="algorithm_structure",
                      help="active EGG-inspired optimization stage")
     new.add_argument("--continuous-inheritance", action="store_true",

@@ -1,0 +1,67 @@
+{
+  "schema_version": "paired-agent-holdout-readiness-v1",
+  "status": "ready_for_server_input_materialization",
+  "created_at": "2026-12-22T03:28:08.433314+00:00",
+  "shape_spec": "configs/paired_agent_holdout_v1.json",
+  "shape_spec_sha256": "e3e627ca68af4c2d9c35c6631aa64b801c536bfa51ee0f3181c3623ebc7ab53d",
+  "shape_set_version": "paired-agent-holdout-v1",
+  "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+  "model_dispatched": false,
+  "device_runs": 0,
+  "tasks": {
+    "matmul_v1": {
+      "task_hash": "a0032bf9aa6aea6216cef6d7c4d3c15db678585db49ba199cfe7ac602f700824",
+      "shape_set_version": "paired-agent-holdout-v1",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "performance_shape_count": 2,
+      "uniform_case_count": 4,
+      "special_case_ids": [
+        "H01-zeros",
+        "H02-tail_probe"
+      ],
+      "lifecycle_shape_id": "S01",
+      "total_contract_rows": 6
+    },
+    "layernorm_compat_v1": {
+      "task_hash": "3a685ea95d95705b783a80003133251dd04567606c49e362e5d81e29a39a9f27",
+      "shape_set_version": "paired-agent-holdout-v1",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "performance_shape_count": 2,
+      "uniform_case_count": 4,
+      "special_case_ids": [
+        "H01-zeros",
+        "H02-tail_probe"
+      ],
+      "lifecycle_shape_id": "S01",
+      "total_contract_rows": 6
+    },
+    "reduce_sum_v1": {
+      "task_hash": "b6aa0cfe933677e42849157874eadcf617629eb378e9d571dea6d2bbcacec2c7",
+      "shape_set_version": "paired-agent-holdout-v1",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "performance_shape_count": 2,
+      "uniform_case_count": 4,
+      "special_case_ids": [
+        "H01-zeros",
+        "H02-tail_probe",
+        "H02-cancel_tail",
+        "H02-ones"
+      ],
+      "lifecycle_shape_id": "S01",
+      "total_contract_rows": 8
+    }
+  },
+  "next_gate": "materialize_saved_inputs_on_BW1000_then_bind_each_candidate_to_the_recorded_task_hash"
+}

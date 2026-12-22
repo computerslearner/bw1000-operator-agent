@@ -11,10 +11,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from runner.contract import ROOT
+from runner.task_registry import get_task_adapter
+from optimization.shape_registry import load_shape_spec, shape_set_digest
 
 
 CONFIG = ROOT / "configs/paired_agent_freeze_v1.json"
 OUTPUT = ROOT / "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-freeze-v1.json"
+HOLDOUT_SPEC = ROOT / "configs/paired_agent_holdout_v1.json"
 
 
 def digest(path: Path) -> str:
@@ -32,23 +35,21 @@ def canonical_digest(value: object) -> str:
 
 
 def shape_binding(config: dict) -> dict:
+    if not HOLDOUT_SPEC.is_file():
+        raise FileNotFoundError(HOLDOUT_SPEC)
+    spec = load_shape_spec(HOLDOUT_SPEC)
     targets = config["targets"]
+    if spec["spec_version"] != "paired-agent-holdout-v1" or spec["tasks"] != targets:
+        raise ValueError("paired-agent holdout registry differs from the frozen protocol")
     return {
         "version": "paired-agent-holdout-v1",
-        "shape_set_sha256": canonical_digest({
-            "schema_version": config["schema_version"],
-            "targets": targets,
-        }),
+        "source": str(HOLDOUT_SPEC.relative_to(ROOT)).replace("\\", "/"),
+        "shape_set_sha256": shape_set_digest(spec),
         "tasks": {
             row["task_key"]: {
                 "family": row["family"],
                 "shape_ids": [shape["shape_id"] for shape in row["shapes"]],
-                "task_contract_sha256": canonical_digest({
-                    "schema_version": config["schema_version"],
-                    "task_key": row["task_key"],
-                    "family": row["family"],
-                    "shapes": row["shapes"],
-                }),
+                "task_contract_sha256": get_task_adapter(row["task_key"]).contract_hash(str(HOLDOUT_SPEC)),
             }
             for row in targets
         },
@@ -116,6 +117,7 @@ def freeze(config_path: Path = CONFIG, output: Path = OUTPUT) -> Path:
         "runner/device_pool.py",
         "runner/timing.py",
         "configs/thesis_dev_v2_shapes.json",
+        "configs/paired_agent_holdout_v1.json",
     ]
     source_hashes = {}
     for relative in source_paths:

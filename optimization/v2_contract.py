@@ -26,10 +26,23 @@ def build_rows(task_key: str, *, seeds: Sequence[int] = (2026, 2027), spec: Mapp
 
 def special_cases(task_key, spec):
     shapes = {s["shape_id"]: s for s in task_shapes(task_key, spec=spec)}
-    probes = [("S02", "zeros")]
+    probes = []
+    if "S02" in shapes:
+        probes.append(("S02", "zeros"))
+    else:
+        ordered = list(shapes)
+        probes.append((ordered[0], "zeros"))
+        if len(ordered) > 1:
+            probes.append((ordered[-1], "tail_probe"))
     if task_key == "reduce_sum_v1":
-        probes.extend([("M04", "tail_probe"), ("M04", "cancel_tail"),
-                       ("L03", "row_tags"), ("L04", "ones")])
+        if "M04" in shapes:
+            probes.extend([("M04", "tail_probe"), ("M04", "cancel_tail")])
+        if "L03" in shapes:
+            probes.append(("L03", "row_tags"))
+        if "L04" in shapes:
+            probes.append(("L04", "ones"))
+        if "H02" in shapes:
+            probes.extend([("H02", "cancel_tail"), ("H02", "ones")])
     if task_key == "softmax_v1":
         probes.extend([("M04", "tail_probe"), ("L01", "alternating_peak"),
                        ("L02", "alternating_peak"), ("L04", "alternating_peak")])

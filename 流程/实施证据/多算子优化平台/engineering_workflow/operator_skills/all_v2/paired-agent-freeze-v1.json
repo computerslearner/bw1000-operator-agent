@@ -1,9 +1,9 @@
 {
   "schema_version": "paired-agent-freeze-record-v1",
   "status": "protocol_frozen_pending_execution",
-  "frozen_at": "2026-12-22T02:37:25.908706+00:00",
+  "frozen_at": "2026-12-22T03:26:37.382935+00:00",
   "config": "configs/paired_agent_freeze_v1.json",
-  "config_sha256": "b1755cce9be00af4a229dfc9d35ced59609623b5b07fff5b2d17a18eb6c807a7",
+  "config_sha256": "0ec38af7774a38f9730a48bbd5a7475b28f74787f91043997363202b6a16cd05",
   "source_hashes": {
     "agent/diverse_generation.py": "f52e1c4f66c464ea0c7025ae35c21819e7c62146eb16ed4632de1c06534b098b",
     "optimization/continuous_inheritance.py": "73b557ef8090cdaa7f8b1a1b5a0d4c3071dfa0a0ce3a3df56abe04894e56f7db",
@@ -11,11 +11,13 @@
     "scripts/paired_agent_worker.py": "1c764a876557eb44ef3831be6796254f195e22e94ad84bc24847c0ad1f19ec93",
     "runner/device_pool.py": "4c5e5254bb29fb738f46b989df6ed1891e9ea0782af9e7f29b73ad8b3bd9327e",
     "runner/timing.py": "d5ecfcbd7339bdda9f2b33a633dd09e05d4b85cae75f611f83580ce2bb3ec720",
-    "configs/thesis_dev_v2_shapes.json": "5e892896eff0bcd3197138ced68e407d055052d5f0af994e3a520e410ab30d38"
+    "configs/thesis_dev_v2_shapes.json": "5e892896eff0bcd3197138ced68e407d055052d5f0af994e3a520e410ab30d38",
+    "configs/paired_agent_holdout_v1.json": "e3e627ca68af4c2d9c35c6631aa64b801c536bfa51ee0f3181c3623ebc7ab53d"
   },
   "shape_binding": {
     "version": "paired-agent-holdout-v1",
-    "shape_set_sha256": "51fdc8a7ae978efed31d8ee7521ab3d39dc305ee1009986035115bf93d1a7960",
+    "source": "configs/paired_agent_holdout_v1.json",
+    "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
     "tasks": {
       "matmul_v1": {
         "family": "matmul",
@@ -23,7 +25,7 @@
           "H01",
           "H02"
         ],
-        "task_contract_sha256": "2f7e2fa0c22b972933b4cf348e2ebd2b9a836d0c5bd1c200b57468c12708fba3"
+        "task_contract_sha256": "a0032bf9aa6aea6216cef6d7c4d3c15db678585db49ba199cfe7ac602f700824"
       },
       "layernorm_compat_v1": {
         "family": "layernorm",
@@ -31,7 +33,7 @@
           "H01",
           "H02"
         ],
-        "task_contract_sha256": "d62eaf5357b42047a7d2946380eb6cee4eac54417f42a1405df80af5bfe4c685"
+        "task_contract_sha256": "3a685ea95d95705b783a80003133251dd04567606c49e362e5d81e29a39a9f27"
       },
       "reduce_sum_v1": {
         "family": "reduce-sum",
@@ -39,7 +41,7 @@
           "H01",
           "H02"
         ],
-        "task_contract_sha256": "0ee4c879e2910249045844527dbec4d2adc0eb22401af6ff13f5a3bad423137e"
+        "task_contract_sha256": "b6aa0cfe933677e42849157874eadcf617629eb378e9d571dea6d2bbcacec2c7"
       }
     }
   },
@@ -85,6 +87,7 @@
           {
             "shape_id": "H01",
             "bucket": "medium",
+            "family": "matmul",
             "source": "held-out-engineering",
             "dtype": "float16",
             "layout": "row_major",
@@ -103,6 +106,7 @@
           {
             "shape_id": "H02",
             "bucket": "large",
+            "family": "matmul",
             "source": "held-out-engineering",
             "dtype": "float16",
             "layout": "row_major",
@@ -127,6 +131,7 @@
           {
             "shape_id": "H01",
             "bucket": "medium",
+            "family": "layernorm",
             "source": "held-out-engineering",
             "dtype": "float16",
             "layout": "contiguous",
@@ -143,6 +148,7 @@
           {
             "shape_id": "H02",
             "bucket": "large",
+            "family": "layernorm",
             "source": "held-out-engineering",
             "dtype": "float16",
             "layout": "contiguous",
@@ -165,6 +171,7 @@
           {
             "shape_id": "H01",
             "bucket": "medium",
+            "family": "reduce-sum",
             "source": "held-out-engineering",
             "dtype": "float16",
             "layout": "contiguous",
@@ -181,6 +188,7 @@
           {
             "shape_id": "H02",
             "bucket": "large",
+            "family": "reduce-sum",
             "source": "held-out-engineering",
             "dtype": "float16",
             "layout": "contiguous",

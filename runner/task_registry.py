@@ -43,8 +43,9 @@ class TaskAdapter:
             return None
         raw = Path(shape_spec)
         path = (ROOT / raw).resolve() if not raw.is_absolute() else raw.resolve()
-        if not path.is_relative_to((ROOT / "configs").resolve()) or path.name != "thesis_dev_v2_shapes.json":
-            raise ValueError("shape specification must be the registered v2 config")
+        allowed = {"thesis_dev_v2_shapes.json", "paired_agent_holdout_v1.json"}
+        if not path.is_relative_to((ROOT / "configs").resolve()) or path.name not in allowed:
+            raise ValueError("shape specification must be a registered project config")
         return path
 
     def contract_hash(self, shape_spec=None):
