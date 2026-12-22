@@ -528,3 +528,5 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 形状候选管线固定 `compile → correctness → same-card timing`，失败阶段不会继续，计时不达标保留 G0。新增 decision 与 feedback JSON schema，并修正 schema 的 xgrammar 类型声明。
 - HIP 相关回归为 55 项通过，新增控制层定向测试为 22 项通过。模型 transport 相关额外测试在 Windows 因既有 `optimization/jobs.py` 导入 Linux-only `fcntl` 失败，未修改该无关问题。
 - 尚未进行新的真实模型请求、BW1000 编译、正确性或性能测试。工作树中此前未提交实验修改仍保持未纳入本轮提交。
+
+- `89d6876` 修复 `optimization/hip_profile.load_profile` 对已归一化 `hcu-hip-profile-v1` 二次归一化会丢失静态 MMAC/launch 事实的问题。新增回归测试，实测 L04 shape-context 现在可根据 `static_mmac_instructions=0` 路由到 `matrix_instruction_probe`，上下文生成已用本地导入的 G0、Profile 和硬件快照做过 CLI 验证。
