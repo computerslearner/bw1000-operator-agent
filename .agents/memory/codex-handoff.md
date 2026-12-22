@@ -12,6 +12,12 @@
 
 本次只验证结构化选择。固定规则未被稳定超越。把 LayerNorm 写出并行与缓存分开后，仅缓存反而退化。两次失败后允许重选能恢复，属事后发现。下一步在新形状预登记对照。用户掌握状态未知，可先独立解释 D04 四种实现的写出映射和三窗时间。P7/P8 未变。
 
+## 2026-12-22 后续冻结协议与开发候选封存
+
+已冻结下一轮未见形状对照协议，入口为 `configs/paired_agent_freeze_v1.json`，封存记录为 `流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-freeze-v1.json`。协议预登记 MatMul、LayerNorm、ReduceSum 各两个 H01/H02 形状，fixed、blind_single_g0、feedback_single_g0、diverse_recovery 四臂，三个种子，每臂四个候选机会。A/A 两个进程、A/B 三个进程、同卡绑定、完整调用 wall、2/3 主要判据和停止规则均已冻结。当前 `execution.model_dispatched=false`，尚未发起新模型或设备试次。
+
+已用候选绑定三窗口账本生成 `流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/development-freeze-v1.json`。窗口 1、3 为 100/100 编译、正确性和严格 wall 通过，窗口 2 原始 99/100 及 ReduceSum L03 1.4891 倍事件保留。当前状态仍是 `development_freeze_candidate`，formal_performance_eligible=false。未完成门禁为 v2 source-bundle 父版配对、gfx936 设备包 ELF 导出、官方隔离发布镜像和正式 operator release manifest。服务器正式工作树仍有人工未提交改动，本轮未覆盖。
+
 ## 2026-12-19 普通 MatMul 长 K 非对称 MMAC 路由复测
 
 - 延续全算子 v2 批次，在独立 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用 card5、runtime index 5、PCI `0000:b8:00.0`。正式服务器工作树未修改。

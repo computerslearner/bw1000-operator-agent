@@ -14,6 +14,8 @@ python -B analysis/paired_agent_audit.py "$EXTRACTED/pilot" "$EXTRACTED/verified
 
 本次 30 个工作进程都绑定 runtime 4，PCI 0000:86:00.0。1,128 项数值及生命周期检查含重复。主任务按 FP16-dev-v1 各八形状检查共用父路径，改动只编译目标几何。另测 LayerNorm、MatMul D01 和 ReduceSum D01、D04 作开发回归。首次 confirm 将 PyTorch 对 MMAC 误分到 LayerNorm，三个进程各留一项调度异常，未得到这项时间。修正按候选分派后 reference 仅补足缺失的 PyTorch 对照并执行回归。以 reviewed.json 和三窗原始数据为准。所有结果均属开发小试。
 
+后续冻结协议见 [paired-agent-freeze-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-freeze-v1.json)，协议已冻结但尚未派发新的模型或设备试次。当前开发候选封存清单见 [development-freeze-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/development-freeze-v1.json)。清单明确保留窗口 2 的 99/100 原始事件，并把官方镜像、设备包、source-bundle 和正式发布入口列为阻塞门禁。
+
 ## 三轮探索与整版复测
 
 [十五起点及共享首稿](多算子优化平台/engineering_workflow/operator_skills/all_v2/exploration-study.csv)由 `analysis.study_results` 从 study-01 的全部原始证据复算。15 个起点及 6 对共享续写全部完成，无缺测，主要判据 2/15、共享首稿 0/6。每题三个不同 G0 在目标形状采用同一共同计算图，泛化结论受此限制。[分析和停止结论](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十五起点与共享首稿复核)。CSV 的 SHA-256 为 `84c00fbda883c1be6e1fde9c9524de49b4f01b5df6f631f90c6372fc4a26d70f`。

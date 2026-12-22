@@ -1,0 +1,205 @@
+{
+  "schema_version": "operator-development-release-v1",
+  "release_id": "bw1000-development-freeze-20261222",
+  "status": "development_freeze_candidate",
+  "formal_performance_eligible": false,
+  "created_at": "2026-12-22T02:37:26.868821+00:00",
+  "source_revision": "804d67755ad02874128c8306b73984f062246728",
+  "source_files": {
+    "kernels/hcu/add_relu_fp16.py": "bdccbdc35ac646fd3ab6e5e3b7a62d29530043374411df6e5db1d568c7941f1e",
+    "kernels/hcu/layernorm_fp16.py": "12c1d99228dfd9fa1b082aa91286fadb7fb5fe63e78973f3baf6761791060277",
+    "kernels/hcu/matmul_bias_silu_fp16.py": "4b14a245e8c4d16a5669642895aa428ac2d3ab33927bda9f070758eebc361a56",
+    "kernels/hcu/matmul_fp16.py": "9454c17681195be3b07ed854e402ea3d2296b49086cb2d0d2df54799008c9987",
+    "kernels/hcu/reduce_sum_fp16.py": "1bc229c13bedc1ea4c85e927f978a9bee28b34fbd603d98811454932b7febcc8",
+    "kernels/hcu/residual_rmsnorm_fp16.py": "7324cd27a20c69687475aa20664a8d9725a12f0be6652a5a69938bcee98614e6",
+    "kernels/hcu/rmsnorm_fp16.py": "3eafc260bf34e7d47306994fbb1a383c8d297a84ac4363dfb015b9a72f528fc5",
+    "kernels/hcu/silu_fp16.py": "068ad74d3f521fd7c090e16609ddb80bf4a7e81adc8b50558abf5bf9d3fec34b",
+    "kernels/hcu/softmax_fp16.py": "10ce6f8ebd2cb012058ed1ef90eb3f040efb2aaa082c0b2ffb5228f1b9e25d44",
+    "kernels/hcu/swiglu_fp16.py": "bcb6ec8fc4cf056094840a86e9cbacf09c2aea01f504fcb20af0c001fd1b1806"
+  },
+  "candidate_bindings": {
+    "add_relu_fp16_v1": {
+      "candidate_id": "2c40e8d1e99b1c43d5de296d5f1fd1bec814e53d2d3d14905269a2a5ff585947",
+      "manifest_sha256": "adef5f5c1f7395950daebb5cea3f85b61c600a63a541644f277ac2e89e0dc065",
+      "task_hash": "d066cdacfbb378f45b5904abf0ca2b2c402d51b36b600eb6c417a87ab63c2b75",
+      "entry": "add_relu_fp16.py",
+      "files": {
+        "add_relu_fp16.py": "bdccbdc35ac646fd3ab6e5e3b7a62d29530043374411df6e5db1d568c7941f1e"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/2c40e8d1e99b1c43d5de296d5f1fd1bec814e53d2d3d14905269a2a5ff585947/manifest.json"
+    },
+    "layernorm_compat_v1": {
+      "candidate_id": "7ee0b0a61964e16c86c283d124d08f8fff49287964b9878ac172ee12491c9b31",
+      "manifest_sha256": "67702d95e766b394dab5729bdeedce2eb2e5e5dc4db3f16b3344a676bac3220e",
+      "task_hash": "52f4007665101fbe267f47b35659ae289ba88fafa09bc549bd7ebc899621bf3c",
+      "entry": "layernorm_fp16.py",
+      "files": {
+        "layernorm_fp16.py": "12c1d99228dfd9fa1b082aa91286fadb7fb5fe63e78973f3baf6761791060277"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/7ee0b0a61964e16c86c283d124d08f8fff49287964b9878ac172ee12491c9b31/manifest.json"
+    },
+    "matmul_bias_silu_v1": {
+      "candidate_id": "b0ff81653d9702d0f10255ea8799844f40193bef5ae3657f40ce8d062902020a",
+      "manifest_sha256": "ecb7b50022078c4a5f4a0fae77e1d3b020bff1ccc33662f5c57900998033f71a",
+      "task_hash": "fd2200a83370e31beea7c5c1f92a2b8902bfcd30c89e22fc4e26aa9149e4d6c8",
+      "entry": "matmul_bias_silu_fp16.py",
+      "files": {
+        "matmul_bias_silu_fp16.py": "4b14a245e8c4d16a5669642895aa428ac2d3ab33927bda9f070758eebc361a56"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/b0ff81653d9702d0f10255ea8799844f40193bef5ae3657f40ce8d062902020a/manifest.json"
+    },
+    "matmul_v1": {
+      "candidate_id": "00759d394c7357a90a1841889c966af231fc0562da261bc433bee900b29c3cfb",
+      "manifest_sha256": "539739ebe6ee776a191efa231ce651b308ca095d72767dca703b809a0094c363",
+      "task_hash": "549309f6e902c603b3d8d96555345d8ff3e1ef38879d89a993637fdf6c5e8425",
+      "entry": "matmul_fp16.py",
+      "files": {
+        "matmul_fp16.py": "9454c17681195be3b07ed854e402ea3d2296b49086cb2d0d2df54799008c9987"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/00759d394c7357a90a1841889c966af231fc0562da261bc433bee900b29c3cfb/manifest.json"
+    },
+    "reduce_sum_v1": {
+      "candidate_id": "7749719521ec0983a006a767def7dc03b35eedde566b5633d78fc84a010adaef",
+      "manifest_sha256": "7c53da7dd8e754b5741b14d70a0356ef1f3779eb2bc9691f6b8b909490a525d9",
+      "task_hash": "dd76d523b0e3ed683fa67989b3bdaafce8de183a032447460976d74f127fc668",
+      "entry": "reduce_sum_fp16.py",
+      "files": {
+        "reduce_sum_fp16.py": "1bc229c13bedc1ea4c85e927f978a9bee28b34fbd603d98811454932b7febcc8"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/7749719521ec0983a006a767def7dc03b35eedde566b5633d78fc84a010adaef/manifest.json"
+    },
+    "residual_rmsnorm_v1": {
+      "candidate_id": "72a8951861b934497f87c608c8c9880f721eb9c2bfd323b4a17f0c41c941dd21",
+      "manifest_sha256": "e5aa8e981279b6326111bf719f90b83b84a3565fa0ce59eafe5cedcfd2cde995",
+      "task_hash": "6a2e1339179a5bf660c32ad66bad6787c928e2e29ade3bc6a18047e4da279a8c",
+      "entry": "residual_rmsnorm_fp16.py",
+      "files": {
+        "residual_rmsnorm_fp16.py": "7324cd27a20c69687475aa20664a8d9725a12f0be6652a5a69938bcee98614e6"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/72a8951861b934497f87c608c8c9880f721eb9c2bfd323b4a17f0c41c941dd21/manifest.json"
+    },
+    "rmsnorm_v1": {
+      "candidate_id": "78fd9da7fe093702dd4868b1820d436d1217e0b410325ce223f9b0289969125f",
+      "manifest_sha256": "de34b39d342f601c771cb2455bac02b6880ee1ac901cc1d9facb38d8764aee14",
+      "task_hash": "abdbe65bb991b1b6d8654be4634bef9accfa86410a18180eb7dbcca3f497e818",
+      "entry": "rmsnorm_fp16.py",
+      "files": {
+        "rmsnorm_fp16.py": "3eafc260bf34e7d47306994fbb1a383c8d297a84ac4363dfb015b9a72f528fc5"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/78fd9da7fe093702dd4868b1820d436d1217e0b410325ce223f9b0289969125f/manifest.json"
+    },
+    "silu_fp16_dev_v1": {
+      "candidate_id": "8c28052694dff76939212de99bdd80017b3b39aa4495d87cb1de6b1f941124f9",
+      "manifest_sha256": "61f1b03c4fd49168b022bdab25c443dd7152ecd4ac2fd6feac001c40f4130412",
+      "task_hash": "ea6ebf5146511c785e7df3af0b60ab4e486ea5293b0e05efe7c2cd21b43b4a03",
+      "entry": "silu_fp16.py",
+      "files": {
+        "silu_fp16.py": "068ad74d3f521fd7c090e16609ddb80bf4a7e81adc8b50558abf5bf9d3fec34b"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/8c28052694dff76939212de99bdd80017b3b39aa4495d87cb1de6b1f941124f9/manifest.json"
+    },
+    "softmax_v1": {
+      "candidate_id": "d9f98e9bfad103700427b855affdaf8d58a96a983623c0d1709bd327048f3171",
+      "manifest_sha256": "83163c102a775b509c48c537e82abc08f5b00559a4c3f8bd8bcd970fe1d5ad63",
+      "task_hash": "2d28ab1940aa60695b8b677811761442337e9c320312dd7eb605e4a54510967f",
+      "entry": "softmax_fp16.py",
+      "files": {
+        "softmax_fp16.py": "10ce6f8ebd2cb012058ed1ef90eb3f040efb2aaa082c0b2ffb5228f1b9e25d44"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/d9f98e9bfad103700427b855affdaf8d58a96a983623c0d1709bd327048f3171/manifest.json"
+    },
+    "swiglu_fp16_v1": {
+      "candidate_id": "7aa526a635c66fd81b7e3421aec6fad89215123aee5839e7fe7cd23b2bf924c7",
+      "manifest_sha256": "8b4f387427fc9c411eab384a309add5def99f08668ff5e8a3da6d91a36bf5026",
+      "task_hash": "3b3691f7a61f24535677cf319561fca2ecc43292beea4a698070c17f677cc7b4",
+      "entry": "swiglu_fp16.py",
+      "files": {
+        "swiglu_fp16.py": "bcb6ec8fc4cf056094840a86e9cbacf09c2aea01f504fcb20af0c001fd1b1806"
+      },
+      "path": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/results/source_candidates/7aa526a635c66fd81b7e3421aec6fad89215123aee5839e7fe7cd23b2bf924c7/manifest.json"
+    }
+  },
+  "device": {
+    "runtime_index": 6,
+    "pci": "0000:bf:00.0",
+    "HIP_VISIBLE_DEVICES": "6",
+    "selection_record": "D:/Job/毕业设计/tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/round-card6-bound-2/device-selection-card6c.json",
+    "selection_sha256": "fb74b6c6fa7f31302c33450290927c1d210b06ab3104a3caf5146411087fc577",
+    "exclusive_access": false
+  },
+  "backend_binding": {
+    "HLK_ELEMENTWISE_LIBRARY": "runtime/matrix04/elementwise_reduce_fp16.so",
+    "HLK_ELEMENTWISE_REDUCE_LIBRARY": "runtime/matrix04/elementwise_reduce_fp16.so",
+    "HLK_SOFTMAX_FP16_LIBRARY": "runtime/matrix04/elementwise_reduce_fp16.so",
+    "HLK_MATRIX_FP16_LIBRARY": "runtime/matrix04/mixed_gemm_fp16.so",
+    "HLK_MATRIX_FUSED_FP16_LIBRARY": "runtime/matrix04/mixed_gemm_fused_fp16.so",
+    "HLK_SMALL_MATMUL_LIBRARY": "runtime/matrix04/small_matmul_fp16.so",
+    "HLK_MATRIX_FP16_FLAGS": "0",
+    "binary_sha256": {
+      "runtime/matrix04/small_matmul_fp16.so": "1fbc779062efeb7c303a2087605c4b54b2a93535ee801636754e6a5b0c542726",
+      "runtime/matrix04/mixed_gemm_fp16.so": "67c4c5ac40c413ec0f47ef0d9bcd87e5d02dd548c478208c873693a51b08b51d",
+      "runtime/matrix04/elementwise_reduce_fp16.so": "6839ecd42cc0f6c3683fa6cdca30df3734854bb15aa12fad39796815dbe402e3",
+      "runtime/matrix04/mixed_gemm_fused_fp16.so": "67c4c5ac40c413ec0f47ef0d9bcd87e5d02dd548c478208c873693a51b08b51d"
+    }
+  },
+  "coverage": {
+    "task_count": 10,
+    "shape_count_per_window": 100,
+    "candidate_bound_full_windows": 3,
+    "strict_pass_windows": 2,
+    "all_compile_pass": true,
+    "all_correctness_pass": true,
+    "eligible_windows_all_shapes_pass": true,
+    "minimum_wall_speedup_eligible_windows": 1.5155069318678573
+  },
+  "eligible_windows": [
+    "full-window-candidate-bound-1",
+    "full-window-candidate-bound-3"
+  ],
+  "raw_window_events": {
+    "full-window-candidate-bound-2": {
+      "shape_count": 100,
+      "pass_count": 99,
+      "min_wall_speedup": 1.4891196700995222,
+      "reason": "ReduceSum L03 crossed below 1.5 in the raw window and was retained unchanged",
+      "rechecks": [
+        "20261220_053128_822437_068495",
+        "20261220_053136_989185_cba208",
+        "20261220_053145_128772_cf695f"
+      ],
+      "recheck_min_wall_speedups": [
+        1.5145578017463517,
+        1.523259989913173,
+        1.515392512969689
+      ]
+    },
+    "candidate_bound_window_count": 3
+  },
+  "evidence": {
+    "preflight": "tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-optimization-round2/final-preflight/development-freeze-preflight.json",
+    "preflight_sha256": "b42475f363d6a61259946c4db6a64ed97bd382f0e7f672c4dea0313b40bd023b",
+    "candidate_bound_evidence": "tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/candidate-bound-evidence.tar.gz",
+    "candidate_bound_evidence_sha256": "c4eebdd29108a9a73e3a45906cc28f3023879db060826895554d6dc5674ca005",
+    "candidate_bound_reports": "tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/candidate-bound-reports.tar.gz",
+    "candidate_bound_reports_sha256": "607c1c0fc3ca5ea6f581025eaf575bbba1b8ec8d0d83cec3a726eb790c07db3b"
+  },
+  "gates": {
+    "candidate_store_registration": "passed",
+    "candidate_id_and_manifest_audit": "passed",
+    "same_physical_pci": "passed",
+    "explicit_native_library_binding": "passed",
+    "independent_full_window_confirmation": "passed",
+    "raw_window_event_retained": "passed",
+    "v2_source_bundle_parent_comparison": "not_run",
+    "device_package_gfx936_audit": "blocked_host_fallback",
+    "official_isolated_release_image": "missing",
+    "formal_release_manifest": "missing"
+  },
+  "blockers": [
+    "v2_source_bundle_parent_comparison",
+    "device_package_gfx936_audit",
+    "official_isolated_release_image",
+    "formal_release_manifest"
+  ],
+  "decision_rule": "仅在 blockers 为空、官方隔离镜像存在、设备包产生可加载 gfx936 ELF、v2 source-bundle 全部完成且正式发布入口通过后，才允许改成 formal_performance_eligible=true"
+}
