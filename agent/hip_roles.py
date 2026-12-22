@@ -28,8 +28,13 @@ CODER_SYSTEM = """你是 BW1000 (gfx936, DTK 25.04.2) 宏参数化原生 HIP 微
 1. 入口必须为 extern "C" __global__ void <symbol>(...)，仅接受只读/输出张量设备指针，严禁传入 int 维度标量；
 2. 必须通过编译期宏 HIP_DIM_<AXIS> / HIP_NUMEL 实现同族多形状通用，严禁硬编码单一形状尺寸；
 3. 严禁使用 CUDA API（wmma/cp.async/__shfl_*_sync/0xffffffff）或 CDNA MFMA（__builtin_amdgcn_mfma_*）；
-4. Wave64 归约必须覆盖全部 64 lane（offset=32,16,8,4,2,1）；矩阵乘使用 __builtin_amdgcn_mmac_f32_16x16x16f16 并注意 AGPR=0；
-5. 严格遵守数值契约与中间 FP16 舍入顺序，同步返回合法的符号化 launch_spec。仅返回 JSON。"""
+4. 预置头文件已自动注入，严禁在源码中重定义任何 hlk_* 函数或 typedef！直接调用：
+   - 类型换算：hlk_f16_to_f32(__half)、hlk_f32_to_f16_rn(float)；
+   - Wave64 归约：hlk_wave64_sum_f32(float)、hlk_wave64_max_f32(float)；
+   - 多 Wave 块归约（支持 64~1024 线程，传 __shared__ float smem[16]）：hlk_block_sum_f32(val, smem)、hlk_block_max_f32(val, smem)；
+   - 实卡验证的 gfx936 16x16x16 MMAC（AGPR=0，3 参数）：hlk_f16x4 / hlk_f32x4 与 hlk_mmac_f32_16x16x16_f16(va, vb, vc)，其中 lane=threadIdx.x&63, r=lane&15, g=lane>>4, va[i]=A[r, g*4+i], vb[i]=B[g*4+i, r], 输出 vc[i] 对应 C[hlk_mmac_c_row(lane,i), hlk_mmac_c_col(lane)] = C[i*4+g, r]（行主序合并写出）；
+   - MatMul+Bias+SiLU 两次 FP16 舍入后处理：hlk_dual_round_bias_silu_f16(acc_f32, bias[col])；
+5. 严格遵守数值契约与中间 FP16 舍入顺序，同步返回合法的符号化 launch_spec（grid_expr 3 个字符串与 shared_bytes_expr 1 个字符串，可用 M/N/K 或 HIP_DIM_M/HIP_DIM_N/HIP_DIM_K/ceildiv）。仅返回 JSON。"""
 
 DEBUGGER_SYSTEM = """你是 BW1000 (gfx936) HIP 契约与数值隔离修复 Agent（Debugger）。
 你仅在 Gate 0 静态预检、Gate 1 hipcc 编译或 Gate 2 runner.evaluate 多形状正确性失败时被唤醒。
@@ -314,16 +319,39 @@ def build_coder_payload(
         "gfx936_guardrails": {
             "wavefront_size": 64,
             "agpr_supported": False,
-            "matrix_intrinsic": "__builtin_amdgcn_mmac_f32_16x16x16f16",
+            "matrix_intrinsic": "hlk_mmac_f32_16x16x16_f16(hlk_f16x4 va, hlk_f16x4 vb, hlk_f32x4 vc) -> 3-arg __builtin_amdgcn_mmac_f32_16x16x16f16(vb, va, vc); C[hlk_mmac_c_row(lane,i), hlk_mmac_c_col(lane)]",
             "use_shape_macros": [f"HIP_DIM_{ax}" for ax in abi.axes] + ["HIP_NUMEL"],
-            "predefined_helpers": [
+            "predefined_helpers_do_not_redefine": [
+                "typedef _Float16 hlk_f16x4 __attribute__((ext_vector_type(4)))",
+                "typedef float hlk_f32x4 __attribute__((ext_vector_type(4)))",
                 "hlk_f16_to_f32(__half)",
                 "hlk_f32_to_f16_rn(float)",
                 "hlk_wave64_sum_f32(float)",
                 "hlk_wave64_max_f32(float)",
+                "hlk_block_sum_f32(float val, float* smem_16_floats)",
+                "hlk_block_max_f32(float val, float* smem_16_floats)",
+                "hlk_mmac_f32_16x16x16_f16(hlk_f16x4 va, hlk_f16x4 vb, hlk_f32x4 vc)",
+                "hlk_mmac_c_row(int lane, int i)  // (i << 2) + (lane >> 4)",
+                "hlk_mmac_c_col(int lane)         // lane & 15",
+                "hlk_dual_round_bias_silu_f16(float acc_f32, __half bias_h)",
             ],
             "do_not_redefine_or_undef_macros": True,
-            "launch_spec_format_note": "grid_expr must be 3 strings e.g. ['ceildiv(N, 256)', '1', '1']; shared_bytes_expr must be a string e.g. '0'.",
+            "launch_spec_format_note": "grid_expr must be 3 strings e.g. ['ceildiv(N, 256)', '1', '1']; shared_bytes_expr must be a string e.g. '0'. Both M/N/K and HIP_DIM_M/HIP_DIM_N/HIP_DIM_K are supported.",
+            **(
+                {
+                    "matmul_mmac_tiling_invariant": (
+                        "When using hlk_mmac_f32_16x16x16_f16, choose a 2D wave grid (waves_m, waves_n) with "
+                        "block=[waves_m*waves_n*64, 1, 1] (e.g. waves_m=2, waves_n=2, block=256) and per-wave 16x16 tile counts "
+                        "(TM, TN) (e.g. TM=2, TN=2 -> BM=64, BN=64, BK=16 or 32, grid=['ceildiv(HIP_DIM_N, 64)', 'ceildiv(HIP_DIM_M, 64)', '1']). "
+                        "STRICTLY ensure BM == waves_m * TM * 16 and BN == waves_n * TN * 16, loop over all tm in [0, TM) and tn in [0, TN), "
+                        "and write all 4 outputs i=0..3 at row = m_tile + hlk_mmac_c_row(lane, i), col = n_tile + hlk_mmac_c_col(lane) "
+                        "with bounds checks (row < HIP_DIM_M && col < HIP_DIM_N) so NO output element is left unwritten (NaN). "
+                        "For matmul_bias_silu_v1, ALWAYS finish each output element with hlk_dual_round_bias_silu_f16(acc, bias[col])."
+                    )
+                }
+                if task_key in ("matmul_v1", "matmul_bias_silu_v1")
+                else {}
+            ),
         },
     }
 
@@ -463,19 +491,25 @@ class LiveModelRoleDispatcher:
                 )
                 state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
-            raw = resp_path.read_bytes()
-            if len(raw) > MAX_RESPONSE:
-                raise ValueError("model response exceeds 2 MiB limit")
-            reply = backend.decode(self.config, raw)
-            cleaned_text = reply.text.strip()
-            if cleaned_text.startswith("```"):
-                lines = cleaned_text.splitlines()
-                if lines and lines[0].startswith("```"):
-                    lines = lines[1:]
-                if lines and lines[-1].strip() == "```":
-                    lines = lines[:-1]
-                cleaned_text = "\n".join(lines).strip()
-            parsed = json.loads(cleaned_text)
+            state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+            try:
+                raw = resp_path.read_bytes()
+                if len(raw) > MAX_RESPONSE:
+                    raise ValueError("model response exceeds 2 MiB limit")
+                reply = backend.decode(self.config, raw)
+                cleaned_text = reply.text.strip()
+                if cleaned_text.startswith("```"):
+                    lines = cleaned_text.splitlines()
+                    if lines and lines[0].startswith("```"):
+                        lines = lines[1:]
+                    if lines and lines[-1].strip() == "```":
+                        lines = lines[:-1]
+                    cleaned_text = "\n".join(lines).strip()
+                parsed = json.loads(cleaned_text)
+            except ValueError as exc:
+                state.update(status="decode_failed", error=str(exc))
+                state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+                raise
             usage = {
                 "role": role,
                 "model": reply.model,
@@ -483,7 +517,6 @@ class LiveModelRoleDispatcher:
                 "response_bytes": len(raw),
                 **reply.usage,
             }
-            state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
             state.update(status="parsed", usage=usage)
             state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
             return parsed, usage

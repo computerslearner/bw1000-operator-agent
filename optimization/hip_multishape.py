@@ -114,12 +114,16 @@ def shape_symbol_map(axes: Sequence[str], values: Sequence[int]) -> dict[str, in
         raise ValueError(f"axes/values length mismatch: {axes!r} vs {values!r}")
     syms: dict[str, int] = {}
     prod = 1
-    for axis, val in zip(axes, values):
+    for idx, (axis, val) in enumerate(zip(axes, values)):
         if type(val) is not int or val <= 0:
             raise ValueError(f"shape dimension {axis} must be a positive int, got {val!r}")
-        syms[str(axis)] = val
+        ax = str(axis)
+        syms[ax] = val
+        syms[f"HIP_DIM_{ax}"] = val
+        syms[f"HIP_DIM_{idx}"] = val
         prod *= val
     syms["NUMEL"] = prod
+    syms["HIP_NUMEL"] = prod
     return syms
 
 
@@ -497,12 +501,16 @@ class MultiShapePortfolio:
         }
 
 
-HIP_SHAPE_ABI_HEADER = """// Shared read-only BW1000 (gfx936) Wave64 and FP16 rounding helpers.
+HIP_SHAPE_ABI_HEADER = """// Shared read-only BW1000 (gfx936) Wave64, block-reduce, MMAC, and FP16 rounding helpers.
+// Silicon-verified on BW1000 gfx936 (DTK 25.04.2). DO NOT REDEFINE any hlk_* symbol in kernel code.
 #ifndef HLK_HIP_SHAPE_ABI_H
 #define HLK_HIP_SHAPE_ABI_H
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #include <stdint.h>
+
+typedef _Float16 hlk_f16x4 __attribute__((ext_vector_type(4)));
+typedef float hlk_f32x4 __attribute__((ext_vector_type(4)));
 
 __device__ __forceinline__ __half hlk_f32_to_f16_rn(float x) {
     return __float2half_rn(x);
@@ -530,6 +538,91 @@ __device__ __forceinline__ float hlk_wave64_max_f32(float v) {
     v = fmaxf(v, __shfl_xor(v, 2, 64));
     v = fmaxf(v, __shfl_xor(v, 1, 64));
     return v;
+}
+
+// Multi-wave Wave64 block sum reduction (supports blockDim.x up to 1024; smem_waves needs >= 16 floats).
+// Returns the full block sum broadcast to every thread in the block.
+__device__ __forceinline__ float hlk_block_sum_f32(float v, float* smem_waves) {
+    v = hlk_wave64_sum_f32(v);
+    int tid = threadIdx.x;
+    int wave_id = tid >> 6;
+    int lane_id = tid & 63;
+    int num_waves = (blockDim.x + 63) >> 6;
+    if (num_waves <= 1) {
+        return v;
+    }
+    if (lane_id == 0) {
+        smem_waves[wave_id] = v;
+    }
+    __syncthreads();
+    float total = 0.0f;
+    if (wave_id == 0) {
+        float wv = (lane_id < num_waves) ? smem_waves[lane_id] : 0.0f;
+        total = hlk_wave64_sum_f32(wv);
+        if (lane_id == 0) {
+            smem_waves[0] = total;
+        }
+    }
+    __syncthreads();
+    return smem_waves[0];
+}
+
+// Multi-wave Wave64 block max reduction (supports blockDim.x up to 1024; smem_waves needs >= 16 floats).
+// Returns the full block max broadcast to every thread in the block.
+__device__ __forceinline__ float hlk_block_max_f32(float v, float* smem_waves) {
+    v = hlk_wave64_max_f32(v);
+    int tid = threadIdx.x;
+    int wave_id = tid >> 6;
+    int lane_id = tid & 63;
+    int num_waves = (blockDim.x + 63) >> 6;
+    if (num_waves <= 1) {
+        return v;
+    }
+    if (lane_id == 0) {
+        smem_waves[wave_id] = v;
+    }
+    __syncthreads();
+    if (wave_id == 0) {
+        float wv = (lane_id < num_waves) ? smem_waves[lane_id] : -3.402823466e+38f;
+        float best = hlk_wave64_max_f32(wv);
+        if (lane_id == 0) {
+            smem_waves[0] = best;
+        }
+    }
+    __syncthreads();
+    return smem_waves[0];
+}
+
+// Silicon-verified BW1000 gfx936 Wave64 16x16x16 FP16->FP32 MMAC (AGPR=0, VGPR accumulator).
+// For lane = threadIdx.x & 63, r = lane & 15 (0..15), g = lane >> 4 (0..3):
+//   va[i] = A[m = r, k = g*4 + i]  (i=0..3, cast via static_cast<_Float16>(__half2float(...)))
+//   vb[i] = B[k = g*4 + i, n = r]  (i=0..3)
+//   vc[i] accumulates C[m = i*4 + g, n = r]  (100% coalesced row-major store across lanes 0..15!)
+__device__ __forceinline__ hlk_f32x4 hlk_mmac_f32_16x16x16_f16(
+    hlk_f16x4 va,
+    hlk_f16x4 vb,
+    hlk_f32x4 vc
+) {
+    return __builtin_amdgcn_mmac_f32_16x16x16f16(vb, va, vc);
+}
+
+__device__ __forceinline__ int hlk_mmac_c_row(int lane, int i) {
+    return (i << 2) + (lane >> 4);
+}
+
+__device__ __forceinline__ int hlk_mmac_c_col(int lane) {
+    return lane & 15;
+}
+
+// Exact dual FP16 rounding epilogue for matmul_bias_silu_v1:
+// c = half(acc_f32); d = half(float(c) + float(bias_h)); y = half(silu(float(d))).
+__device__ __forceinline__ __half hlk_dual_round_bias_silu_f16(float acc_f32, __half bias_h) {
+    __half c_h = __float2half_rn(acc_f32);
+    float d_f = __half2float(c_h) + __half2float(bias_h);
+    __half d_h = __float2half_rn(d_f);
+    float df = __half2float(d_h);
+    float y_f = df / (1.0f + expf(-df));
+    return __float2half_rn(y_f);
 }
 #endif
 """

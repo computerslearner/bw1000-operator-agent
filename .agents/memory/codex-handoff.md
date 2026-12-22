@@ -1,17 +1,15 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
-## 2026-12-22 多形状原生 HIP 源码 Agent 优化系统搭建与 BW1000 实机三算子 Pilot（基于 2b1d4ef G0 基线）
+## 2026-12-22 多形状原生 HIP 系统升级、LayerNorm 28x 突破与四臂消融实测（feature/hip-multishape-agent）
 
-已在独立分支 `feature/hip-multishape-agent` 完成面向 BW1000（`gfx936` / DTK 25.04.2）的[多形状原生 HIP 源码优化系统](../../docs/BW1000多形状HIP源码Agent优化系统设计方案.md)搭建与首轮实机闭环验证，保留 `2b1d4ef`（93/100 冻结归档 `acceptance-evidence.tar.gz`，SHA-256 `eac50e93...`）的冻结 `G0` 生成前端与既有 `runner.evaluate`/`runner.compare` 评测底座，未修改任何历史冻结文件、未触碰 `学习/第六周任务/`、未覆盖服务器 `/srv/shaowenjie-storage/hlk`，并严格通过代码级 `PermissionError` 封禁部署 `Qwen3.8-Flash-Next` 的 **0–3 号卡**（仅使用 **4–7 号卡**）。
+在 `feature/hip-multishape-agent` 上继续完成第二轮深度加固与 BW1000 实机闭环（隔离目录 `/home/ubuntu/tmp/hip-multishape-agent-20261222/`，严格仅用 Cards 5/6/7，0–3 号卡与 `/srv/shaowenjie-storage/hlk` 未触碰，本地精简回执位于 `results/hip_multishape_pilot_20261222/`，`formal_performance_eligible=false`）：
 
-核心新增模块包括：`configs/hip_multishape_regimes_v1.json`、`optimization/hip_multishape.py`、`optimization/hip_seed_extractor.py`、`optimization/hip_verifier.py`、`optimization/hip_isa_pmc.py`、`optimization/hip_compiler.py`、`optimization/hip_multishape_gate.py`、`optimization/hip_live_runner.py`、`agent/hip_roles.py`、`agent/hip_campaign.py`、`analysis/hip_multishape_audit.py` 及五套测试 `tests/test_hip_*.py`（含 `xgrammar` 严格 Schema 校验与 0–3 号卡硬阻断测试）。
+- **实卡校准 `gfx936` 原语头与工具链加固**：在 `optimization/hip_multishape.py` 新增实卡验证的 `hlk_block_sum_f32` / `hlk_block_max_f32`、`hlk_mmac_f32_16x16x16_f16`（3 参数 `__builtin_amdgcn_mmac_f32_16x16x16f16(vb, va, vc)`，Card 6 实测误差 `2.38e-7`，`C[i*4+(lane>>4), lane&15]` 行主序合并写）、`hlk_dual_round_bias_silu_f16`（IEEE `expf`）；`shape_symbol_map` 支持 `HIP_DIM_*` 别名；`hip_verifier.py` 新增 `PREDEFINED_HELPER_REDEFINED` 拦截；`hip_compiler.py` 启用 `-std=c++17` 解锁全量 `G0` 静态 ISA；`hip_live_runner.py` 打通三路 `hipprof --pmc / --pmc-read / --pmc-write`（含 L2 读写放大率）；`hip_campaign.py` 新增 `ablate` 同卡四臂消融与断点续跑、模型截断容错（`--max-tokens 12288`）；`analysis/hip_multishape_audit.py` 新增 `--ablation-suite` 聚合审计与 Markdown 表格导出。
+- **`layernorm_compat_v1` v2（Card 6 `0000:bf:00.0`，5 请求 / 37,114 tokens，PASS）**：Round 1（`wide_aligned`, 1 次修复）`22.27x vs G0`（`dwordx4_ratio +42.9%`），Round 2（`tall_narrow`, 0 次修复）`13.85x vs G0`（`l1_stall -16.7%`）。十形状复测 `L01=27.49x (3.71x vs PT)`、`L02=28.08x (4.45x vs PT)`、`L03=15.20x (2.91x vs PT)`、`L04=24.01x (3.44x vs PT)`、`M02=15.34x (2.37x vs PT)`、`M03=12.59x (8.43x vs PT)`，达标（`>=1.5x vs PT`）由 `1/10` 升至 `7/10`，其余 4 形状零退化。
+- **`matmul_bias_silu_v1` v2–v4（Card 5 `0000:b8:00.0`，PASS）**：全 6 族 ISA 与 5 族三路 PMC 采齐。v3 Round 1 的原生 MMAC 内核在 `L03 (512×4096×4096)` 达到 `2,097,150/2,097,152` 匹配（仅 2 个 `__expf` 边界翻转，已修复为 IEEE `expf`）；v3 Round 2 进入 Gate 3 并获 PMC 精准归因后安全 `reject_no_gain`。v4（IEEE `expf`）完成 5 次实卡评估并安全拦截 `nonfinite_output`。
+- **`reduce_sum_v1` 同卡四臂消融（Card 7 `0000:9e:00.0`，全部 4 臂 `audit_passed=true`）**：`single_agent` 两轮全部止步于 `gate0_preflight`（0 编译/评估），三个三角色臂（`full_isa_pmc` / `wall_only` / `blind_hip`）均穿透至 GPU 评估并一致在 `L04` 检出 `1.526e-5` 累加误差（严格于 `1e-5`）。
 
-在服务器隔离目录 `/home/ubuntu/tmp/hip-multishape-agent-20261222/` 完成服务器 `unittest`（25/25 通过）、`Qwen3.8-Flash-Next`（`http://127.0.0.1:8003/v1`）`xgrammar` 结构化输出验证及三算子 2 轮实机 Pilot（均通过 `hip_multishape_audit` fail-closed 审计，精简回执已同步至本地忽略目录 `results/hip_multishape_pilot_20261222/`，`formal_performance_eligible=false`）：
-- **`reduce_sum_v1`**（Card 6 `0000:bf:00.0`，7 次请求 / 31,165 tokens）：Round 1（`vec128_uint4_main_scalar_tail`，隔离 Debugger 修复 2 次）与 Round 2（`multi_row_wave_group`，修复 1 次）均在 `wide_aligned`（`M02, L01, L02, L04`）通过同卡 `2 A/A + 3 A/B` 晋升。同卡十形状完整复测显示 `M02` 由 `12.146us` 降至 `4.316us`（`2.814x vs G0` / `2.943x vs PyTorch`），`L01` 由 `12.310us` 降至 `5.387us`（`2.285x vs G0` / `3.284x vs PyTorch`），`L04` 降至 `28.539us`（`1.024x vs G0` / `1.521x vs PyTorch`），`L02` 及 6 个未改动形状零退化（`0.987x–0.998x`）。
-- **`layernorm_compat_v1`**（Card 6 `0000:bf:00.0`，8 次请求 / 57,281 tokens）：完成 4 个非跳过族 Round-0 `hipprof --pmc` 采集；Round 1 在 `gate1_compile`、Round 2 在 `gate2_correctness` 均按设计安全拦截，零误晋升，保留 `G0`。
-- **`matmul_bias_silu_v1`**（Card 5 `0000:b8:00.0`，8 次请求 / 54,578 tokens）：完成 5 个非跳过族 Round-0 `hipprof --pmc` 采集；Round 1（`tall_long_k`）在 `gate1_compile`、Round 2（`wide_long_k`）在 `gate0_preflight` 均按设计安全拦截，零误晋升，保留 `G0`。
-
-下一步可在 `include/hip_shape_abi.h` 中补充经 `hipcc` 验证的 `gfx936` `v_mmac` 16×16×16 片段与 Wave64 两遍归一化微核封装头，提升复杂算子 Gate 1/2 一次通过率，并开展四臂（`full_isa_pmc / wall_only / blind_hip / single_agent`）完整消融实验。
+详见 [BW1000多形状HIP源码Agent优化系统设计方案.md](../../docs/BW1000多形状HIP源码Agent优化系统设计方案.md) 第 5–6 节。下一步建议：在 `include/hip_shape_abi.h` 中补充带边界保护的 2D tiled MMAC 骨架 helper 以消除 `nonfinite_output`，随后在 `layernorm_compat_v1` 与 `matmul_bias_silu_v1` 上运行多种子、4 轮以上四臂消融。
 
 ## 持续执行规则
 

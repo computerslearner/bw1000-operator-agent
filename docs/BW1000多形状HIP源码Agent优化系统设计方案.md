@@ -140,4 +140,61 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 ### 5.4 首轮实机发现与下一步优化方向
 
 1. **多形状原生 HIP 路由的有效性已获实机证实**：在 `reduce_sum_v1` 上，一套宏参数化 HIP 内核（`1,782` 字节，覆盖 `M02/L01/L02/L04` 四个形状）在零退化约束下将 `M02` 与 `L01` 分别提速至冻结 `G0` 的 **`2.81x` 与 `2.29x`**（对 PyTorch 达 **`2.94x` 与 `3.28x`**），并推动 `L04` 跨过 `1.5x` 达标线；同时隔离 `Debugger` 在不污染主历史的前提下成功完成 3 次编译/数值修复。
-2. **`hipprof --pmc` 硬件诊断已打通，但复杂算子需要 `gfx936` 微核原语头**：在 `layernorm_compat_v1`（4 族）和 `matmul_bias_silu_v1`（5 族）上，Round 0 成功采集了所有非跳过族的 `kernel_time_us`、`l1_active_pct`、`l1_stall_pct`、`l2_hit_pct`（如 `matmul_bias_silu_v1` `large_square` `L1 active 90.07%`、`L2 hit 98.94%`），四层门禁按设计在 `gate0_preflight` / `gate1_compile` / `gate2_correctness` 做到零误晋升；但大语言模型直接手写裸 `__builtin_amdgcn_mmac_f32_16x16x16f16` 向量类型与两遍 Welford/LayerNorm 归约容易触碰 DTK 编译类型细节。下一步在 `include/hip_shape_abi.h` 中补充经过 `hipcc` 验证的 `gfx936` `v_mmac` 16×16×16 片段封装与 Wave64 两遍归一化模板，再开展 `full_isa_pmc / wall_only / blind_hip / single_agent` 四臂完整消融实验。
+2. **`hipprof --pmc` 硬件诊断已打通，复杂算子已补充 `gfx936` 微核原语头**：见下文第 6 节升级与实机复测结果。
+
+---
+
+## 6. 原语头升级（`gfx936` 实卡校准）、全量 ISA/PMC 恢复与四臂消融实测（2026-12-22 续）
+
+### 6.1 根因定位与工程升级
+
+针对第 5 节首轮 Pilot 暴露的 5 个共性瓶颈，已完成代码级修复并全部通过本地 `unittest` / `pytest` 及 BW1000 实卡验证：
+
+1. **实卡校准的 `gfx936` 微核原语头（`HLK_HIP_SHAPE_ABI_H`）**：在 `optimization/hip_multishape.py` 中内置并经 Card 6（`0000:bf:00.0`）实测校准：
+   - 多 Wave `Wave64` 块归约：`hlk_block_sum_f32` / `hlk_block_max_f32`（支持 `64–1024` 线程）；
+   - 3 参数 **`__builtin_amdgcn_mmac_f32_16x16x16f16(vb, va, vc)`** 封装 `hlk_mmac_f32_16x16x16_f16`（实卡 1-hot 寄存器映射反演验证误差 **`2.38e-7`**，输出 `C[i*4+(lane>>4), lane&15]` 天然行主序合并写出，`AGPR=0`）；
+   - 融合两次 FP16 舍入后处理 `hlk_dual_round_bias_silu_f16`（使用 IEEE `expf` 消除 `__expf` 边界 1-ULP 翻转）。
+2. **`HIP_DIM_*` 别名支持与重定义拦截**：`shape_symbol_map` 同时接受 `M/N/K` 与 `HIP_DIM_M/HIP_DIM_N/HIP_DIM_K/HIP_NUMEL`；Gate 0 新增 `PREDEFINED_HELPER_REDEFINED` 拦截规则，防止 LLM 重复定义 `hlk_*`。
+3. **Round-0 `G0` 静态 ISA 与三路 `hipprof` PMC 全量打通**：`DTKHipccBackend` 增加 `-std=c++17` 与 `tl_templates/hcu` 头路径，解锁全部算子的 `G0` 静态 `gfx936` 反汇编（VGPR/SGPR/LDS/`dwordx4_ratio`）；修复 `pmc_worker` 目录清理与 `--pmc --pmc-read` / `--pmc --pmc-write` 组合参数，打通 L2 读/写流量及放大率采集。
+4. **模型截断容错与同卡四臂消融 CLI**：在 `agent/hip_campaign.py` 新增 `ablate` 子命令（支持断点续跑、共享 `shared-round-0` 与 `--max-tokens 12288`），并在 `analysis/hip_multishape_audit.py` 新增 `summarize_ablation_suite` / `render_ablation_markdown` 自动输出分母分离的论文消融表。
+
+### 6.2 `layernorm_compat_v1` v2 实机突破（Card 6 `0000:bf:00.0`，`full_isa_pmc`）
+
+在补齐 `hlk_block_sum_f32`、`HIP_DIM_*` 别名与全量 ISA/PMC 反馈后，仅用 **5 次 LLM 请求 / 37,114 tokens**（隔离 Debugger 仅 1 次，Round 2 一次通过！），两轮连续晋升两个形状族，十形状中达标（`>= 1.5x vs PyTorch`）数由 **`1/10` 跃升至 `7/10`**：
+
+- **Round 1（`wide_aligned`，`vec128_uint4_main_scalar_tail`，修复 1 次）**：`dwordx4_ratio` 提升 `+0.4286`（至 `100%`），`kernel_time` 下降 `-219 us`，`2 A/A + 3 A/B` 保守几何平均 **`22.266x vs G0`**。
+- **Round 2（`tall_narrow`，`multi_row_wave_group`，0 次修复）**：`l1_stall_pct` 下降 `-16.677%`，`kernel_time` 下降 `-53 us`，`2 A/A + 3 A/B` 保守几何平均 **`13.848x vs G0`**。
+
+| 形状 | 维度 (`M×N`) | 形状族 | 冻结 `G0` (`us` / `vs PyTorch`) | 原生 HIP v2 终版 (`us` / `vs PyTorch`) | `vs G0` 实测比值 |
+|---|---:|---|---:|---:|---:|
+| `S01` | `1×128` | `decode_short` (未改) | `12.894` (`1.701x`) | `13.226` (`1.690x`) | `0.975x` |
+| `S02` | `16×256` | `decode_short` (未改) | `28.527` (`0.774x`) | `28.480` (`0.790x`) | `1.002x` |
+| `M01` | `128×1024` | `balanced_aligned` (未改) | `108.771` (`0.236x`) | `108.909` (`0.235x`) | `0.999x` |
+| **`M02`** | **`256×2048`** | **`wide_aligned` (晋升)** | `221.194` (`0.158x`) | **`14.419` (`2.368x`)** | **`15.340x`** |
+| **`M03`** | **`1024×256`** | **`tall_narrow` (晋升)** | `56.515` (`0.653x`) | **`4.488` (`8.434x`)** | **`12.592x`** |
+| `M04` | `257×1003` | `irregular_row_tail` (未改) | `286.838` (`0.161x`) | `286.126` (`0.162x`) | `1.002x` |
+| **`L01`** | **`512×4096`** | **`wide_aligned` (晋升)** | `515.045` (`0.137x`) | **`18.735` (`3.709x`)** | **`27.491x`** |
+| **`L02`** | **`2048×4096`** | **`wide_aligned` (晋升)** | `1597.507` (`0.159x`) | **`56.892` (`4.445x`)** | **`28.080x`** |
+| **`L03`** | **`4096×1024`** | **`tall_narrow` (晋升)** | `724.183` (`0.194x`) | **`47.650` (`2.912x`)** | **`15.198x`** |
+| **`L04`** | **`2048×8192`** | **`wide_aligned` (晋升)** | `3208.524` (`0.144x`) | **`133.659` (`3.439x`)** | **`24.005x`** |
+
+### 6.3 `matmul_bias_silu_v1` v2–v4 实机验证（Card 5 `0000:b8:00.0`，`full_isa_pmc`）
+
+全部 6 族静态 `gfx936` ISA 与 5 个非跳过族三路 PMC（`l2_read_amp = 1.000–1.004`，`l2_write_amp = 1.000–1.044`）采集成功；四层门禁按设计零误晋升：
+
+| 版本 | 请求 / Token | 编译 / 实卡评测次数 | 关键实测发现 | 审计 |
+|---|---:|---:|---|---|
+| v2 | 8 / 56,523 | 5 / 4 | 首次实卡编译通过手写 `hlk_mmac_f32_16x16x16_f16` 内核（`M01` `max_err=0.0`），但 `BM != waves_m * TM * 16` 漏写尾块被 Gate 2 拦截 | PASS |
+| v3 | 8 / 50,589 | 6 / 4 | R1 `L03 (512×4096×4096)` **`2,097,150/2,097,152` 元素与 PyTorch 一致**（仅 2 个 `__expf` 边界翻转，已改为 IEEE `expf`）；R2 `l2_tile_swizzle_group` 完整通过 Gate 0–2 进入 Gate 3 并获 PMC 精准归因（`ZERO_MMAC_IN_MATMUL`、`l2_hit +1.30%`、`l1_stall +1.34%`），`M01=0.951x`、`L03=0.833x` 被 `reject_no_gain` 安全拒晋 | PASS |
+| v4 | 8 / 53,228 | 5 / 5 | `--max-tokens 12288` + IEEE `expf` 下完成全 5 次实卡评估（`tall_long_k` 因部分 tile 越界/未写 `nonfinite_output` 被 Gate 2 安全拦截，零误晋升，保留 `G0`） | PASS |
+
+### 6.4 `reduce_sum_v1` 同卡等预算四臂消融实测（Card 7 `0000:9e:00.0`）
+
+| 消融臂 (`arm`) | 物理卡 PCI | 审计 | 晋升形状族 | 10 形状几何平均 (`vs G0` / `vs PT`) | 请求 (Debugger) | Tokens | 轮次门禁轨迹 |
+|---|---|---|---|---:|---:|---:|---|
+| `full_isa_pmc` | `0000:9e:00.0` | PASS | none (`G0`) | `1.0x` / `1.1223x` | 8 (4) | 40,143 | `gate2_correctness -> gate0_preflight` |
+| `wall_only` | `0000:9e:00.0` | PASS | none (`G0`) | `1.0x` / `1.1223x` | 8 (4) | 41,639 | `gate2_correctness -> gate2_correctness` |
+| `blind_hip` | `0000:9e:00.0` | PASS | none (`G0`) | `1.0x` / `1.1223x` | 8 (4) | 36,820 | `gate2_correctness -> gate2_correctness` |
+| `single_agent` | `0000:9e:00.0` | PASS | none (`G0`) | `1.0x` / `1.1223x` | 2 (0) | 20,672 | `gate0_preflight -> gate0_preflight` |
+
+**消融实测观察**：`single_agent`（无隔离 Debugger）两轮全部止步于 `gate0_preflight`（0 次编译/上卡），而三角色分离的三个实验臂（`full_isa_pmc`、`wall_only`、`blind_hip`）均成功穿透至真实 GPU 数值校验（`eval-*`）；三臂在 `L04 (2048×8192)` 上均出现仅 `1.526e-5` 的 FP32 累加次序微小误差（严于 `1e-5` 容差），被 Gate 2 一致拦截。后续需在 `ablation` 阶段结合更高轮次预算（如 4–6 轮）及 FP64/Kahan 归约或已校准 `mmac` 骨架代码模板，形成跨多算子、多种子的统计显著消融曲线。

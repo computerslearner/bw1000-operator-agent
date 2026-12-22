@@ -339,9 +339,17 @@ def run_hip_multishape_campaign(
                 max_rounds=max_rounds,
                 config=cfg,
             )
-            sa_reply, sa_usage = dispatcher.invoke(
-                "single_agent", SINGLE_AGENT_SYSTEM, sa_payload, SINGLE_AGENT_SCHEMA, round_dir / "single_agent", timeout_seconds
-            )
+            try:
+                sa_reply, sa_usage = dispatcher.invoke(
+                    "single_agent", SINGLE_AGENT_SYSTEM, sa_payload, SINGLE_AGENT_SCHEMA, round_dir / "single_agent", timeout_seconds
+                )
+            except ValueError as exc:
+                cost_ledger["total_requests"] += 1
+                cost_ledger["single_agent_requests"] += 1
+                record = {"round": round_idx, "gate_outcome": "model_output_truncated", "error": str(exc)}
+                history.append(record)
+                _write_json(round_dir / "turn.json", record)
+                continue
             cost_ledger["total_requests"] += 1
             cost_ledger["single_agent_requests"] += 1
             cost_ledger["total_tokens"] += int(sa_usage.get("total_tokens", 0))
@@ -371,9 +379,17 @@ def run_hip_multishape_campaign(
                 max_rounds=max_rounds,
                 config=cfg,
             )
-            prescription, j_usage = dispatcher.invoke(
-                "judge", JUDGE_SYSTEM, judge_payload, JUDGE_SCHEMA, round_dir / "judge", timeout_seconds
-            )
+            try:
+                prescription, j_usage = dispatcher.invoke(
+                    "judge", JUDGE_SYSTEM, judge_payload, JUDGE_SCHEMA, round_dir / "judge", timeout_seconds
+                )
+            except ValueError as exc:
+                cost_ledger["total_requests"] += 1
+                cost_ledger["judge_requests"] += 1
+                record = {"round": round_idx, "gate_outcome": "model_output_truncated", "error": str(exc)}
+                history.append(record)
+                _write_json(round_dir / "turn.json", record)
+                continue
             cost_ledger["total_requests"] += 1
             cost_ledger["judge_requests"] += 1
             cost_ledger["total_tokens"] += int(j_usage.get("total_tokens", 0))
@@ -402,9 +418,23 @@ def run_hip_multishape_campaign(
                 current_hip_source=cur_hip,
                 prescription=prescription,
             )
-            proposal, c_usage = dispatcher.invoke(
-                "coder", CODER_SYSTEM, coder_payload, CODER_SCHEMA, round_dir / "coder", timeout_seconds
-            )
+            try:
+                proposal, c_usage = dispatcher.invoke(
+                    "coder", CODER_SYSTEM, coder_payload, CODER_SCHEMA, round_dir / "coder", timeout_seconds
+                )
+            except ValueError as exc:
+                cost_ledger["total_requests"] += 1
+                cost_ledger["coder_requests"] += 1
+                record = {
+                    "round": round_idx,
+                    "target_regime_id": target_regime,
+                    "primitive_id": primitive_id,
+                    "gate_outcome": "model_output_truncated",
+                    "error": str(exc),
+                }
+                history.append(record)
+                _write_json(round_dir / "turn.json", record)
+                continue
             cost_ledger["total_requests"] += 1
             cost_ledger["coder_requests"] += 1
             cost_ledger["total_tokens"] += int(c_usage.get("total_tokens", 0))
@@ -494,14 +524,20 @@ def run_hip_multishape_campaign(
                     failing_launch_spec=proposal["launch_spec"],
                     repair_attempt=repairs_used,
                 )
-                repaired, d_usage = dispatcher.invoke(
-                    "debugger",
-                    DEBUGGER_SYSTEM,
-                    dbg_payload,
-                    DEBUGGER_SCHEMA,
-                    round_dir / f"repair-{repairs_used}",
-                    timeout_seconds,
-                )
+                try:
+                    repaired, d_usage = dispatcher.invoke(
+                        "debugger",
+                        DEBUGGER_SYSTEM,
+                        dbg_payload,
+                        DEBUGGER_SCHEMA,
+                        round_dir / f"repair-{repairs_used}",
+                        timeout_seconds,
+                    )
+                except ValueError as exc:
+                    cost_ledger["total_requests"] += 1
+                    cost_ledger["debugger_requests"] += 1
+                    last_failure = {"stage": "debugger_truncated", "error": str(exc)}
+                    break
                 cost_ledger["total_requests"] += 1
                 cost_ledger["debugger_requests"] += 1
                 cost_ledger["total_tokens"] += int(d_usage.get("total_tokens", 0))
@@ -673,6 +709,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
     model_cfg = dict(cfg_raw.get("model", cfg_raw))
     if args.model_url:
         model_cfg["base_url"] = args.model_url
+    if getattr(args, "max_tokens", None):
+        model_cfg["max_tokens"] = int(args.max_tokens)
     cpu_affinity = (
         [int(c.strip()) for c in str(args.cpu_affinity).split(",") if c.strip()]
         if getattr(args, "cpu_affinity", None)
@@ -741,6 +779,141 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0 if audit["passed"] else 1
 
 
+def _cmd_ablate(args: argparse.Namespace) -> int:
+    from agent.hip_roles import LiveModelRoleDispatcher
+    from analysis.hip_multishape_audit import (
+        audit_hip_campaign,
+        render_ablation_markdown,
+        summarize_ablation_suite,
+    )
+    from optimization.candidates import STORE
+    from optimization.hip_compiler import DTKHipccBackend
+    from optimization.hip_live_runner import (
+        LiveBW1000EvaluatorBackend,
+        admit_bw1000_compute_card,
+        bootstrap_live_g0_context,
+    )
+
+    suite_dir = Path(args.out).resolve()
+    suite_dir.mkdir(parents=True, exist_ok=True)
+    arms = [a.strip() for a in str(args.arms).split(",") if a.strip()]
+    for a in arms:
+        if a not in ARMS:
+            raise ValueError(f"unsupported ablation arm in --arms: {a!r}")
+
+    cfg_raw = json.loads(Path(args.model_config).read_text(encoding="utf-8"))
+    model_cfg = dict(cfg_raw.get("model", cfg_raw))
+    if args.model_url:
+        model_cfg["base_url"] = args.model_url
+    if getattr(args, "max_tokens", None):
+        model_cfg["max_tokens"] = int(args.max_tokens)
+    cpu_affinity = (
+        [int(c.strip()) for c in str(args.cpu_affinity).split(",") if c.strip()]
+        if getattr(args, "cpu_affinity", None)
+        else ((cfg_raw.get("runtime") or {}).get("cpu_affinity") or [16])
+    )
+
+    selected_card, bound_env = admit_bw1000_compute_card(
+        suite_dir / "device-selection.json",
+        preferred_card=args.card,
+        min_free_gib=args.min_free_gib,
+        max_busy=args.max_busy,
+    )
+    evaluator = LiveBW1000EvaluatorBackend(
+        task_key=args.task,
+        selected_card=selected_card,
+        env=bound_env,
+        shape_spec=args.shape_spec or "configs/thesis_dev_v2_shapes.json",
+        cpu_affinity=cpu_affinity,
+    )
+    boot_summary_path = suite_dir / "shared-round-0" / "round-0-bootstrap.json"
+    if boot_summary_path.is_file():
+        saved_boot = json.loads(boot_summary_path.read_text(encoding="utf-8"))
+        extracted_manifest = json.loads(
+            (suite_dir / "shared-round-0" / "round-0-g0-hip" / "extracted_manifest.json").read_text(encoding="utf-8")
+        )
+        extracted_shapes = extracted_manifest.get("shapes", extracted_manifest)
+        g0_graphs = {k: info["graph"] for k, info in extracted_shapes.items()}
+        grouped = partition_task_shapes(
+            args.task,
+            task_shapes(args.task, spec=load_shape_spec(args.shape_spec)),
+            config=load_hip_regime_config(),
+        )
+        initial_hip_by_regime = {}
+        for rid, rows in grouped.items():
+            anchor = rows[0]
+            akey = "x".join(str(int(v)) for v in anchor["values"])
+            hf = Path(extracted_shapes[akey]["hip_file"])
+            if hf.is_file():
+                initial_hip_by_regime[rid] = (
+                    f"// Anchor G0 TileLang-lowered HIP for regime={rid} shape={anchor['shape_id']}({akey}).\n"
+                    + hf.read_text(encoding="utf-8")
+                )
+        evaluator.register_eval_report(saved_boot["root_bundle_id"], Path(saved_boot["baseline_report_path"]))
+        boot = {
+            "root_bundle_id": saved_boot["root_bundle_id"],
+            "g0_graphs": g0_graphs,
+            "initial_hip_by_regime": initial_hip_by_regime,
+            "initial_isa_by_regime": saved_boot.get("initial_isa_by_regime") or {},
+            "initial_pmc_by_regime": saved_boot.get("initial_pmc_by_regime") or {},
+            "initial_metrics": saved_boot.get("initial_metrics") or {},
+            "baseline_report_path": Path(saved_boot["baseline_report_path"]),
+        }
+    else:
+        boot = bootstrap_live_g0_context(
+            task_key=args.task,
+            out_dir=suite_dir / "shared-round-0",
+            evaluator=evaluator,
+            shape_spec=args.shape_spec or "configs/thesis_dev_v2_shapes.json",
+        )
+
+    for arm in arms:
+        arm_dir = suite_dir / arm
+        if (arm_dir / "audit_report.json").is_file() and (arm_dir / "trajectory.json").is_file():
+            existing_audit = json.loads((arm_dir / "audit_report.json").read_text(encoding="utf-8"))
+            if existing_audit.get("passed"):
+                continue
+        if arm_dir.is_dir():
+            import shutil
+            shutil.rmtree(arm_dir)
+        arm_dir.mkdir(parents=True, exist_ok=True)
+        dispatcher = LiveModelRoleDispatcher(model_cfg)
+        trajectory = run_hip_multishape_campaign(
+            task_key=args.task,
+            out_dir=arm_dir,
+            dispatcher=dispatcher,
+            evaluator=evaluator,
+            compiler=DTKHipccBackend(),
+            arm=arm,
+            max_rounds=args.rounds,
+            max_repairs_per_round=args.max_repairs,
+            shape_spec=args.shape_spec,
+            store_root=STORE,
+            g0_graphs=boot["g0_graphs"],
+            initial_hip_by_regime=boot["initial_hip_by_regime"],
+            initial_isa_by_regime=boot["initial_isa_by_regime"],
+            initial_pmc_by_regime=boot.get("initial_pmc_by_regime"),
+            initial_metrics=boot["initial_metrics"],
+            timeout_seconds=float(model_cfg.get("timeout_seconds", 300)),
+        )
+        if trajectory["final_candidate_id"] != trajectory["plan"]["root_bundle_id"]:
+            final_eval = evaluator.measure_final_portfolio(
+                trajectory["final_candidate_id"],
+                arm_dir / "final-full-eval",
+            )
+            trajectory["final_full_eval"] = final_eval
+            _write_json(arm_dir / "trajectory.json", trajectory)
+        arm_audit = audit_hip_campaign(arm_dir)
+        _write_json(arm_dir / "audit_report.json", arm_audit)
+
+    summary = summarize_ablation_suite(suite_dir, arms=arms)
+    _write_json(suite_dir / "ablation_summary.json", summary)
+    md = render_ablation_markdown(summary)
+    (suite_dir / "ablation_summary.md").write_text(md, encoding="utf-8", newline="\n")
+    print(md)
+    return 0 if summary["all_audits_passed"] else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BW1000 multi-shape native HIP Agent optimization CLI.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -778,7 +951,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_run.add_argument("--shape-spec", default=None)
     p_run.add_argument("--model-config", default="configs/source_optimization.json")
     p_run.add_argument("--model-url", default="http://127.0.0.1:8003/v1")
+    p_run.add_argument("--max-tokens", type=int, default=12288)
     p_run.set_defaults(func=_cmd_run)
+
+    p_abl = sub.add_parser("ablate", help="Run same-card equal-budget 4-arm ablation suite (Cards 4-7 only).")
+    p_abl.add_argument("--task", required=True)
+    p_abl.add_argument("--arms", default=",".join(ARMS))
+    p_abl.add_argument("--rounds", type=int, default=2)
+    p_abl.add_argument("--max-repairs", type=int, default=2)
+    p_abl.add_argument("--out", required=True)
+    p_abl.add_argument("--card", type=int, default=7, help="Preferred compute card strictly in {4,5,6,7}.")
+    p_abl.add_argument("--cpu-affinity", default=None)
+    p_abl.add_argument("--min-free-gib", type=int, default=40)
+    p_abl.add_argument("--max-busy", type=int, default=10)
+    p_abl.add_argument("--shape-spec", default=None)
+    p_abl.add_argument("--model-config", default="configs/source_optimization.json")
+    p_abl.add_argument("--model-url", default="http://127.0.0.1:8003/v1")
+    p_abl.add_argument("--max-tokens", type=int, default=12288)
+    p_abl.set_defaults(func=_cmd_ablate)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

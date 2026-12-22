@@ -36,9 +36,25 @@ _CUDA_HALLUCINATIONS = (
 
 _CDNA_HALLUCINATIONS = (
     (re.compile(r"\b__builtin_amdgcn_mfma_[A-Za-z0-9_]+\b|\bv_mfma_[A-Za-z0-9_]+\b"), "CDNA_MFMA_UNSUPPORTED_ON_GFX936",
-     "AMD MI200/MI300 MFMA intrinsics are unsupported on BW1000 gfx936; use __builtin_amdgcn_mmac_f32_16x16x16f16 (or 16x16x8f32) with VGPR accumulators (AGPR=0)."),
+     "AMD MI200/MI300 MFMA intrinsics are unsupported on BW1000 gfx936; use hlk_mmac_f32_16x16x16_f16(...) (3-arg __builtin_amdgcn_mmac_f32_16x16x16f16) with VGPR accumulators (AGPR=0)."),
     (re.compile(r"\baccvgpr\b|\bagpr\b", re.IGNORECASE), "CDNA_AGPR_UNSUPPORTED_ON_GFX936",
      "BW1000 gfx936 has AGPR=0; FP32 matrix accumulators live in VGPRs directly."),
+)
+
+_PREDEFINED_HLK_HELPERS = (
+    "hlk_f32_to_f16_rn",
+    "hlk_f16_to_f32",
+    "hlk_wave64_sum_f32",
+    "hlk_wave64_max_f32",
+    "hlk_block_sum_f32",
+    "hlk_block_max_f32",
+    "hlk_mmac_f32_16x16x16_f16",
+    "hlk_mmac_c_row",
+    "hlk_mmac_c_col",
+    "hlk_dual_round_bias_silu_f16",
+)
+_HELPER_REDEF_RE = re.compile(
+    r"__device__[^{;]*\b(" + "|".join(_PREDEFINED_HLK_HELPERS) + r")\s*\("
 )
 
 
@@ -180,6 +196,16 @@ def preflight_hip_variant(
     for pat, err_code, msg in _CDNA_HALLUCINATIONS:
         if pat.search(code):
             errors.append({"code": err_code, "message": msg})
+
+    redef_match = _HELPER_REDEF_RE.search(code)
+    if redef_match:
+        errors.append({
+            "code": "PREDEFINED_HELPER_REDEFINED",
+            "message": (
+                f"Do NOT redefine predefined preamble helper {redef_match.group(1)!r}; "
+                "it is already defined in the auto-prepended HLK_HIP_SHAPE_ABI_H preamble—call it directly."
+            ),
+        })
 
     if _check_wave32_half_reduction(code):
         errors.append({

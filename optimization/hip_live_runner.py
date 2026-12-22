@@ -844,14 +844,20 @@ def _run_pmc_worker(req_path: Path) -> int:
 
     store = CandidateStore(STORE)
     cand = store.load(candidate_id, task_key=task_key, task_hash=adapter.contract_hash(shape_spec))
-    snap = cand.materialize(req_path.parent / f"pmc_bundle_{candidate_id[:12]}")
+    bundle_dir = req_path.parent / f"pmc_bundle_{candidate_id[:12]}"
+    if bundle_dir.exists():
+        shutil.rmtree(bundle_dir, ignore_errors=True)
+    snap = cand.materialize(bundle_dir)
     source_root = snap.parent
     key = task.shape_key(target_row)
+    build_dir = req_path.parent / f"pmc_build_{candidate_id[:12]}"
+    if build_dir.exists():
+        shutil.rmtree(build_dir, ignore_errors=True)
     kernels, _ = build_shapes(
         snap,
         [key],
         {"block": 256, "threads": 128},
-        req_path.parent / f"pmc_build_{candidate_id[:12]}",
+        build_dir,
         source_root=source_root,
     )
     fn = kernels[key]
