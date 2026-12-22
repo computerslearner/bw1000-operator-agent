@@ -161,6 +161,12 @@ def load_profile(path: str | Path, *, candidate_id: str | None = None,
         shape_id = binding.get("shape_id") if isinstance(binding, Mapping) else None
     if not isinstance(candidate_id, str) or not isinstance(shape_id, str):
         raise ValueError("profile loading requires candidate_id and shape_id")
+    # Reuse an already normalized HCU profile without normalizing it a second
+    # time.  This preserves measured static sections such as MMAC, LDS and
+    # launch geometry when a context is resumed from a prior receipt.
+    if isinstance(record, Mapping) and record.get("schema_version") == SCHEMA_VERSION:
+        validate_profile(record, candidate_id=candidate_id, shape_id=shape_id)
+        return dict(record)
     return normalize_profile(record, candidate_id=candidate_id, shape_id=shape_id,
                              source_path=str(path), source_sha256=_digest(path),
                              hardware_snapshot_sha256=(record.get("binding", {}).get("hardware_snapshot_sha256")
