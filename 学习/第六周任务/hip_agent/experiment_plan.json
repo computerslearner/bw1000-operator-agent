@@ -1,6 +1,6 @@
 {
   "schema_version": "hip-feedback-card-experiment-v1",
-  "status": "E4_parent_profile_and_AA_captured",
+  "status": "E8_candidate_rejected_repair_exercised",
   "purpose": "first same-card G0-to-HIP-feedback-agent pilot",
   "frozen_parent": {
     "evaluation_commit": "d484825",
@@ -26,7 +26,7 @@
       {"id": "M04", "values": [257, 1025, 513], "role": "irregular_tail_control"}
     ],
     "initial_scope": ["L04"],
-    "correctness_scope_after_candidate": ["L04", "L03", "M04"],
+    "correctness_scope_after_candidate": ["L04 candidate", "L03 frozen G0 fallback", "M04 frozen G0 fallback"],
     "numeric_contract": {
       "input_dtype": "float16",
       "accumulation": "float32",
@@ -35,6 +35,12 @@
       "input_immutability": true,
       "second_invocation": true,
       "allocation_lifecycle": true
+    },
+    "shape_scope_policy": {
+      "source_is_shape_specialized": true,
+      "candidate_scope": "one generated HIP source per shape",
+      "control_fallback": "controls retain their own frozen G0 HIP source and device package",
+      "forbidden": "never launch an L04 HIP source with L03 or M04 dimensions"
     }
   },
   "admission": {
@@ -131,7 +137,7 @@
     "multi_round_ablation": "deferred_until_E8_or_explicit_stop"
   },
   "latest_run": {
-    "status": "parent_only_complete",
+    "status": "candidate_rejected_repair_exercised",
     "selected_pci": "0000:9e:00.0",
     "runtime_index": 7,
     "cpu_affinity": [16],
@@ -147,8 +153,32 @@
     "l04_aa_relative_drift": 0.0011862027195409394,
     "l04_parent_profile_kernel_median_us": 3911.8365,
     "l04_parent_profile_kernel_p90_us": 3927.037,
+    "feedback_agent": {
+      "model": "Qwen3.8-Flash-Next",
+      "initial_request_sha256": "c3fedb1971646ba7769d26e36ec44b1b30e935cc64ddcb16b33746ece8640fdc",
+      "repair_request_sha256": "33d0e84711660b09b4d95538996aa298fc0ee869d2c944ca5d4c8d11d68b3d23",
+      "initial_candidate_id": "10c2d8ed5cd8f0164bf7baf3ff5206b7012381676455bdf0b5dce10e182573d6",
+      "repair_candidate_id": "5d5ee574e72ae2389efc34db5fa82135a12b1d1693fc3fa8f6179c25d69b03da",
+      "initial_compile": "failed: uint1 has no member y",
+      "repair_compile": "passed",
+      "repair_l04_correctness": "passed",
+      "repair_device_package_sha256": "66fa98d63cf9118b7d873118d6b8729809806d4f6bfe6c98ee92fbd1e4374d47",
+      "g0_device_package_sha256": "66fa98d63cf9118b7d873118d6b8729809806d4f6bfe6c98ee92fbd1e4374d47",
+      "repair_l04_speedup": -0.00026297495823801587,
+      "repair_decision": "retain_g0",
+      "raw_model_patch_format": "invalid_hunk_counts_twice",
+      "shape_scope_finding": "HIP source is shape-specialized. L04 source must not be launched for L03/M04. Controls use their own frozen G0 HIP sources."
+    },
+    "timing_gate": {
+      "aa_relative_drift": 0.000098596628678,
+      "parent_median_us": 3955.61,
+      "candidate_median_us": 3956.6505,
+      "speedup": -0.00026297495823801587,
+      "useful_gain_threshold": 0.03,
+      "passed": false
+    },
     "formal_performance_eligible": false,
-    "next_gate": "E5_feedback_context_then_one_HIP_patch"
+    "next_gate": "shape_specific_portfolio_contract_before_next_model_request"
   },
   "formal_performance_eligible": false
 }

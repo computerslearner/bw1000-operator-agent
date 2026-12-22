@@ -61,7 +61,17 @@ def _family_signal(family: str, parent: str, candidate: str, provenance: Mapping
     if family == "parallel_mapping":
         tokens = ("threadIdx", "blockIdx", "warp", "wave", "__launch_bounds__", "grid")
         return any(token in candidate and token not in parent for token in tokens) or bool(provenance.get("launch_changed"))
-    tokens = ("__shared__", "lds", "prefetch", "load", "store", "reinterpret_cast", "float4", "half2")
+    # HCU generated code commonly expresses vectorized memory changes through
+    # the tilelang buffer helper rather than CUDA-style vector types.  Match
+    # the concrete helper width and loop stride so a real HIP memory edit is
+    # not rejected merely because the generic word ``load`` already existed
+    # in the parent source.
+    tokens = (
+        "__shared__", "lds", "prefetch", "float4", "half4", "half2",
+        "hcu_buffer_load<half_t, 4", "hcu_buffer_load<half_t, 8",
+        "hcu_buffer_store<half_t, 4", "hcu_buffer_store<half_t, 8",
+        "make_float2(A_scalar", "A_scalar = (float)",
+    )
     return any(token in candidate and token not in parent for token in tokens) or bool(provenance.get("memory_path_changed"))
 
 

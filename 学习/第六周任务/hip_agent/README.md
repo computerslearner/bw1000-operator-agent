@@ -141,5 +141,13 @@ Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交�
 | L04 父版 Profile | grid `(256,32,1)`，block `128`，VGPR 31，SGPR 24，LDS 0，无 spill，静态 MMAC/MFMA 为 0 |
 | 父版 A/A | 两个独立进程的 L04 median 为 `3954.93` 和 `3950.25` µs，漂移约 `0.12%` |
 
-原始证据保留在服务器 `/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/`，本地绑定上下文和导入的父版证据在 `学习/第六周任务/temp/2026-12-22-three_round_hardware_agent_setup/`。当前仍未产生 HIP 候选，下一步是把完整 L04 HIP、父版 Profile、硬件快照和任务契约交给单反馈 Agent，只允许一份 `kernel.hip` 机制族补丁。动态 occupancy、DRAM 流量、MMAC 利用率和 stall 原因没有工具实测，继续保持未知。
+原始证据保留在服务器 `/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/`，本地绑定上下文和导入的父版证据在 `学习/第六周任务/temp/2026-12-22-three_round_hardware_agent_setup/`。动态 occupancy、DRAM 流量、MMAC 利用率和 stall 原因没有工具实测，继续保持未知。
+
+## 首次模型修改 HIP 实测
+
+已实际调用一次 `Qwen3.8-Flash-Next`，并使用一次编译失败修复预算。首稿提出了 L04 的访存路径修改，但原始 unified diff 的 hunk 行数不一致，无法直接应用。归一化后首稿在 `hipcc` 编译阶段因 `uint1` 没有 `y` 成员失败。修复请求基于 G0 重新生成了只改一处 A 读取的补丁，成功编译，L04 的四类输入正确性和二次调用均通过。
+
+修复候选的 device package SHA-256 与 G0 完全相同，静态 ISA 也保持相同。L04 三次配对的父版 median 为 `3955.61 µs`，候选为 `3956.65 µs`，变化为 `-0.026%`，未达到 `3%` 门槛，因此保留 G0。一次把 L04 HIP 直接发到 M04 的回放触发了 VM fault，随后已停止进程并确认卡可用。这个故障确认了 G0 HIP 是按形状特化的源码，控制形状必须继续使用各自的冻结 G0 HIP，不能把 L04 源码跨形状复用。
+
+本轮结论是模型已经具备提交 HIP 修改和根据编译错误修复的能力，但首个修复没有形成设备级变化，也没有带来收益。下一步先完成“候选形状 + 控制形状 G0 回退”的组合契约，再开展下一次模型请求。
 

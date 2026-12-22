@@ -60,6 +60,18 @@ class HIPFeedbackTests(unittest.TestCase):
         self.assertFalse(report.passed)
         self.assertTrue(any(item["code"] == "ABI_SIGNATURE_CHANGED" for item in report.errors))
 
+    def test_hcu_vector_load_is_registered_memory_mechanism(self):
+        changed = SOURCE.replace(
+            "  float x = __half2float(a[i]);\n",
+            "  for (int k = 0; k < 4; k += 4) {\n"
+            "    auto packed = tl::hcu_buffer_load<half_t, 4, false>(a, i + k);\n"
+            "    (void)packed;\n"
+            "  }\n"
+            "  float x = __half2float(a[i]);\n",
+        )
+        report = validate_hip_patch(SOURCE, changed, transform_family="memory_pipeline")
+        self.assertTrue(report.passed, report.errors)
+
     def test_profile_keeps_missing_dynamic_fields_unknown(self):
         profile = normalize_profile({"block": [64, 1, 1], "timing": {"complete_call_median_us": 10.0}},
                                     candidate_id="c" * 64, shape_id="L04")
