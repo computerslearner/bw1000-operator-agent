@@ -489,3 +489,11 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 当前仍是 `development_freeze_candidate`，不能称为正式 P7/P8。原因是官方隔离发布镜像、gfx936 设备包导出审计、v2 source-bundle 父版配对入口和正式 operator release manifest 尚未完成。Windows 本地 CandidateStore 定向测试仍有既有 CRLF/LF 环境失败，服务器实测候选绑定与 manifest 审计已通过。
 
 - AddReLU 候选的 HLK_ISOLATION_MODE=host 设备包导出已实际尝试，但 TileLang 导出返回空 binary 列表并触发 HCU invalid-address VMFault，未产生 gfx936 ELF。日志保存在 tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/device-export-audit-addrelu.log，该事件归类为设备导出基础设施阻断。
+
+## 2026-12-22 HIP 反馈 Agent 形状组合契约加固
+
+- 在第六周 HIP 源码反馈 Agent 试点中，首个修复候选仍保持拒绝状态。它通过 L04 编译与正确性，但设备包和静态 ISA 与 G0 相同，三次配对变化为 `-0.026%`，没有性能收益。没有再次调用模型或上卡。
+- 新增 `optimization/hip_portfolio.py`，为形状特化 HIP 建立 `hip-shape-portfolio-v1` 路由清单。新候选通过 `provenance.shape_scope` 绑定一个 shape ID。历史 v1 G0 只能作为显式 `legacy_frozen` 控制形状回退，不能被静默跨形状复用。新增 `optimization/hip_patch_normalizer.py`，保留原始补丁哈希并记录规范化哈希与原因，仅修复传输层的换行、Markdown fence 和 hunk 计数问题。
+- `学习/第六周任务/hip_agent/controller.py` 已支持形状参数和 portfolio 创建，README 与 `experiment_plan.json` 已记录当前状态。定向 HIP 相关测试 28 项通过，组合和规范化测试 8 项通过。当前尚未生成新的真实三形状 portfolio，G0 仍是唯一有效父版。
+- 本轮未提交的既有工作树修改仍包括 `agent/hip_campaign.py`、`agent/hip_roles.py`、`agent/source_campaign.py`、`optimization/continuous_inheritance.py`、`optimization/hip_multishape.py`、`optimization/hip_seed_extractor.py`、`optimization/hip_live_runner.py`、`tests/test_hip_live_runner.py`、`学习/第六周任务/three_round_agent/` 及第六周学习计划文件。提交时只选择本次 HIP 形状契约相关文件。
+- 下一工程动作是用 L04 候选、L03 G0 和 M04 G0 组成并审计真实 portfolio manifest，然后才允许下一次单反馈模型请求。仍需遵守正确性先于性能、同一物理 PCI 和动态未知字段不推断的约束。

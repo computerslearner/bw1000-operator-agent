@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from optimization.candidates import apply_diff, read_regular, read_tree, source_name, write_sources
 from runner.contract import ROOT
@@ -90,6 +90,19 @@ def _validate_manifest(manifest: Mapping[str, Any], raw: bytes | None = None) ->
         raise ValueError("unknown HIP transform family")
     if not isinstance(manifest["provenance"], Mapping):
         raise ValueError("HIP candidate provenance must be an object")
+    scope = manifest["provenance"].get("shape_scope")
+    if scope is not None:
+        if not isinstance(scope, Mapping) or not isinstance(scope.get("shape_id"), str) or not scope["shape_id"]:
+            raise ValueError("HIP candidate shape_scope must contain a non-empty shape_id")
+        values = scope.get("shape_values")
+        if values is not None and (
+            not isinstance(values, list) or not values or any(type(value) is not int or value <= 0 for value in values)
+        ):
+            raise ValueError("HIP candidate shape_scope.shape_values must be positive integers")
+        if scope.get("role") not in ("candidate", "fallback", "control"):
+            raise ValueError("HIP candidate shape_scope.role is invalid")
+        if scope.get("source_is_shape_specialized") is not True:
+            raise ValueError("shape-specialized HIP candidates must declare source_is_shape_specialized")
 
 
 @dataclass(frozen=True)
@@ -107,6 +120,16 @@ class HIPSourceCandidate:
     @property
     def source_sha256(self) -> str:
         return self.manifest["source_sha256"]
+
+    @property
+    def shape_id(self) -> str | None:
+        """Return the explicit generated-HIP shape binding, when present.
+
+        Historical v1 candidates predate shape binding and deliberately return
+        ``None``.  New candidates must carry ``provenance.shape_scope``.
+        """
+        scope = self.manifest.get("provenance", {}).get("shape_scope")
+        return scope.get("shape_id") if isinstance(scope, Mapping) else None
 
     def materialize(self, directory: Path) -> Path:
         directory = Path(directory)
@@ -155,7 +178,10 @@ class HIPCandidateStore:
         return HIPSourceCandidate(directory, manifest, source_bytes.decode("utf-8"), sha256(raw), patch)
 
     def register_g0(self, *, task_key: str, task_hash: str, tilelang_source_sha256: str,
-                    hip_source: str, provenance: Mapping[str, Any]) -> HIPSourceCandidate:
+                    hip_source: str, provenance: Mapping[str, Any],
+                    shape_id: str | None = None,
+                    shape_values: Sequence[int] | None = None,
+                    shape_role: str = "fallback") -> HIPSourceCandidate:
         if not isinstance(hip_source, str) or not hip_source.strip():
             raise ValueError("G0 HIP source must be non-empty text")
         source = hip_source.encode("utf-8")
@@ -163,17 +189,35 @@ class HIPCandidateStore:
             raise ValueError("invalid G0 HIP source")
         if not _digest(task_hash) or not _digest(tilelang_source_sha256):
             raise ValueError("task and TileLang source hashes are required")
+        provenance_value = dict(provenance)
+        if shape_id is not None:
+            if not isinstance(shape_id, str) or not shape_id:
+                raise ValueError("shape_id must be a non-empty string")
+            if shape_values is not None:
+                if (not isinstance(shape_values, Sequence) or isinstance(shape_values, (str, bytes))
+                        or not shape_values or any(type(value) is not int or value <= 0 for value in shape_values)):
+                    raise ValueError("shape_values must be positive integer dimensions")
+                values = [int(value) for value in shape_values]
+            else:
+                values = None
+            provenance_value["shape_scope"] = {
+                "shape_id": shape_id,
+                "shape_values": values,
+                "role": shape_role,
+                "source_is_shape_specialized": True,
+            }
         manifest = {
             "schema_version": SCHEMA_VERSION, "task_key": task_key, "task_hash": task_hash,
             "g0_tilelang_source_sha256": tilelang_source_sha256,
             "g0_generated_hip_sha256": sha256(source), "parent_id": None,
             "source_name": SOURCE_NAME, "source_sha256": sha256(source),
-            "transform_family": "G0", "patch_sha256": None, "provenance": dict(provenance),
+            "transform_family": "G0", "patch_sha256": None, "provenance": provenance_value,
         }
         return self._publish(manifest, source, None)
 
     def apply_patch(self, parent_id: str, patch: bytes, *, transform_family: str,
-                    provenance: Mapping[str, Any] | None = None) -> HIPSourceCandidate:
+                    provenance: Mapping[str, Any] | None = None,
+                    shape_id: str | None = None) -> HIPSourceCandidate:
         if transform_family not in TRANSFORM_FAMILIES:
             raise ValueError("unknown HIP transform family")
         if not isinstance(patch, bytes) or not patch or len(patch) > PATCH_LIMIT:
@@ -190,6 +234,21 @@ class HIPCandidateStore:
             source = files[SOURCE_NAME]
         if source == parent.source.encode("utf-8"):
             raise ValueError("HIP patch leaves source unchanged")
+        merged_provenance = {**parent.manifest["provenance"], **dict(provenance or {})}
+        if shape_id is not None:
+            parent_shape = parent.shape_id
+            if parent_shape is not None and parent_shape != shape_id:
+                raise ValueError(f"HIP patch shape binding mismatch: parent={parent_shape}, requested={shape_id}")
+            inherited_scope = merged_provenance.get("shape_scope")
+            if isinstance(inherited_scope, Mapping):
+                merged_provenance["shape_scope"] = {**dict(inherited_scope), "shape_id": shape_id}
+            else:
+                merged_provenance["shape_scope"] = {
+                    "shape_id": shape_id,
+                    "shape_values": None,
+                    "role": "candidate",
+                    "source_is_shape_specialized": True,
+                }
         manifest = {
             "schema_version": SCHEMA_VERSION, "task_key": parent.manifest["task_key"],
             "task_hash": parent.manifest["task_hash"],
@@ -197,7 +256,7 @@ class HIPCandidateStore:
             "g0_generated_hip_sha256": parent.manifest["g0_generated_hip_sha256"],
             "parent_id": parent.id, "source_name": SOURCE_NAME, "source_sha256": sha256(source),
             "transform_family": transform_family, "patch_sha256": sha256(patch),
-            "provenance": {**parent.manifest["provenance"], **dict(provenance or {})},
+            "provenance": merged_provenance,
         }
         return self._publish(manifest, source, patch)
 

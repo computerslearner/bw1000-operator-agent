@@ -151,3 +151,15 @@ Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交�
 
 本轮结论是模型已经具备提交 HIP 修改和根据编译错误修复的能力，但首个修复没有形成设备级变化，也没有带来收益。下一步先完成“候选形状 + 控制形状 G0 回退”的组合契约，再开展下一次模型请求。
 
+## 2026-12-22 形状组合契约与补丁传输加固
+
+在再次请求模型前，已完成两项本地工程加固。
+
+1. `optimization/hip_candidates.py` 为新注册候选支持 `provenance.shape_scope`，其中记录 `shape_id`、形状值、候选或回退角色以及源码是否按形状特化。历史 v1 G0 不被改写。它们只能在 portfolio 中作为显式 `legacy_frozen` 回退使用。反馈候选若指定 L04，不能被绑定到 L03 或 M04。
+2. `optimization/hip_portfolio.py` 提供可持久化的 `hip-shape-portfolio-v1` 路由清单。清单逐形状绑定 candidate ID、源码哈希、角色、launch 事实和设备包哈希。加载或路由时会重新核对任务哈希、形状绑定和源码哈希，并拒绝一个候选服务多个形状。
+3. `optimization/hip_patch_normalizer.py` 只修复模型传输层损坏，包括转义换行、Markdown fence 和错误的 unified-diff hunk 计数。原始补丁哈希、规范化补丁哈希和原因写入 provenance。它不改变补丁语义，规范化后仍须经过作用域、ABI、HIP 方言和机制闸门。
+
+控制器新增 `portfolio` 命令，`register-g0` 可显式登记 `--shape` 和 `--shape-values`，`apply-response` 按 `--shape` 写入候选绑定。下一次上卡前的组合应为：L04 反馈候选或 L04 G0 + L03 自己的冻结 G0 + M04 自己的冻结 G0。不能把 L04 HIP 设备包直接发射到其他形状。
+
+本次验证结果为定向组合测试 8/8 通过，HIP 相关测试 28/28 通过。这里只验证了候选契约、补丁规范化和历史回退规则，没有再次调用模型，也没有产生新的编译、正确性或性能证据。G0 仍是唯一有效父版，下一步是先生成并审计真实三形状 portfolio，再允许下一次单 Agent 请求。
+

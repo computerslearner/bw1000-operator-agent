@@ -1,6 +1,6 @@
 {
   "schema_version": "hip-feedback-card-experiment-v1",
-  "status": "E8_candidate_rejected_repair_exercised",
+  "status": "E8_candidate_rejected_shape_portfolio_contract_implemented",
   "purpose": "first same-card G0-to-HIP-feedback-agent pilot",
   "frozen_parent": {
     "evaluation_commit": "d484825",
@@ -90,6 +90,13 @@
       "stop": "unstable A/A, device change, or missing parent evidence"
     },
     {
+      "id": "E4b_shape_portfolio",
+      "input": "shape-specialized G0 candidates and control-shape frozen G0 sources",
+      "action": "construct hip-shape-portfolio-v1 with one candidate binding per shape, explicit L04 candidate scope, and L03/M04 frozen fallback bindings",
+      "pass": "every required shape routes to its own candidate ID and source hash, legacy G0 is allowed only as explicit legacy_frozen fallback, and no candidate is reused across shape IDs",
+      "stop": "missing shape binding, source hash mismatch, cross-shape candidate reuse, or L04 source assigned to a control shape"
+    },
+    {
       "id": "E5_feedback_context",
       "input": "complete HIP source, parent profile, hardware snapshot, task contract, observed history",
       "action": "build hip-feedback-context-v1 and ask one Agent for one mechanism-family patch",
@@ -136,6 +143,19 @@
     "feedback_rounds_now": 1,
     "multi_round_ablation": "deferred_until_E8_or_explicit_stop"
   },
+  "patch_transport": {
+    "normalizer": "optimization/hip_patch_normalizer.py",
+    "preserves_raw_response": true,
+    "records": ["raw_patch_sha256", "normalized_patch_sha256", "normalization_reason"],
+    "semantic_validation_after_normalization": true
+  },
+  "implementation_status": {
+    "shape_scope": "implemented_and_unit_tested",
+    "portfolio_router": "implemented_and_unit_tested",
+    "patch_normalizer": "implemented_and_unit_tested",
+    "real_portfolio_on_card": "not_created",
+    "next_model_request": "blocked_until_real_portfolio_manifest_is_bound"
+  },
   "latest_run": {
     "status": "candidate_rejected_repair_exercised",
     "selected_pci": "0000:9e:00.0",
@@ -178,7 +198,7 @@
       "passed": false
     },
     "formal_performance_eligible": false,
-    "next_gate": "shape_specific_portfolio_contract_before_next_model_request"
+    "next_gate": "create_and_audit_shape_specific_portfolio_before_next_model_request"
   },
   "formal_performance_eligible": false
 }

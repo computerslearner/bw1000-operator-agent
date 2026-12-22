@@ -41,6 +41,7 @@ def build_feedback_context(*, parent: HIPSourceCandidate, task_contract: Mapping
             "g0_generated_hip_sha256": parent.manifest["g0_generated_hip_sha256"],
             "source": parent.source,
             "transform_family": parent.manifest["transform_family"],
+            "shape_scope": parent.manifest.get("provenance", {}).get("shape_scope"),
         },
         "task_contract": dict(task_contract),
         "profile": dict(profile),
@@ -187,11 +188,17 @@ class FeedbackCampaign:
         self.attempts: list[FeedbackAttempt] = []
 
     def apply_response(self, parent_id: str, response: Mapping[str, Any], *, allowed_families: Sequence[str],
-                       provenance: Mapping[str, Any] | None = None) -> FeedbackAttempt:
+                       provenance: Mapping[str, Any] | None = None,
+                       shape_id: str | None = None) -> FeedbackAttempt:
         if sum(item.response.get("action") == "patch" and item.candidate_id is not None
                for item in self.attempts) >= self.max_candidates:
             raise ValueError("HIP feedback candidate budget exhausted")
         parsed = parse_feedback_response(response, allowed_families=allowed_families)
+        if shape_id is not None:
+            if parsed["action"] == "patch" and parsed["affected_shapes"] != [shape_id]:
+                raise ValueError("feedback patch must affect exactly its bound shape")
+            if parsed["action"] == "patch" and shape_id in parsed["unchanged_shapes"]:
+                raise ValueError("feedback patch cannot mark its bound shape unchanged")
         parent = self.store.load(parent_id)
         if parsed["action"] == "stop":
             attempt = FeedbackAttempt(parent_id, parsed, None, None, None)
@@ -222,7 +229,7 @@ class FeedbackCampaign:
             self.attempts.append(attempt)
             return attempt
         candidate = self.store.apply_patch(parent_id, patch, transform_family=parsed["mechanism_family"],
-                                           provenance=provenance)
+                                           provenance=provenance, shape_id=shape_id)
         attempt = FeedbackAttempt(parent_id, parsed, validation, candidate.id, None)
         self.attempts.append(attempt)
         return attempt
