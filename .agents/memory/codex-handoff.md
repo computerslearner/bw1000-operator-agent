@@ -483,3 +483,10 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 当前仍是 `development_freeze_candidate`，不能称为正式 P7/P8。原因是官方隔离发布镜像、gfx936 设备包导出审计、v2 source-bundle 父版配对入口和正式 operator release manifest 尚未完成。Windows 本地 CandidateStore 定向测试仍有既有 CRLF/LF 环境失败，服务器实测候选绑定与 manifest 审计已通过。
 
 - AddReLU 候选的 HLK_ISOLATION_MODE=host 设备包导出已实际尝试，但 TileLang 导出返回空 binary 列表并触发 HCU invalid-address VMFault，未产生 gfx936 ELF。日志保存在 tmp/2026-12-19-diverse-g0-v1-implementation/2026-12-19-softmax-stability-and-freeze-preflight/candidate-bound-card6/device-export-audit-addrelu.log，该事件归类为设备导出基础设施阻断。
+
+## 2026-12-22 V3-03 三臂 pilot 完成
+
+- 在隔离目录 `/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/v3-02` 复用 `runs/v3-03/model-safe-751`，完成第三臂 `runs/v3-03/model-opt-safe-751`。该臂不重新生成 G0，只增加一次模型优化决策，覆盖 100 个形状、三窗口搜索和三窗口最终复测，固定 runtime 7、PCI `0000:9e:00.0`。
+- 模型优化额外 10 次请求、30,348 token。候选挑战为确认 22、持平 33、退化 20、不稳定 25，选择后相对初版几何平均 `1.1146165305x`，相对 PyTorch 几何平均 `3.0119835741x`。同一 `model-safe-751` 初版的规则优化分别为 `1.2394678667x` 和 `3.0657029694x`，所以再次模型优化没有超过确定性规则。
+- 新不可变 record `extended-modelopt-v4.dispatch.json` 驱动的扩展验收为 `1000/1000` 通过，结果为 `extended-modelopt-v4.json`。第一次复用 `extended-modelopt.dispatch.json` 被 record 门禁拒绝，保留为重复观测身份错误。父目录复制出的 `__pycache__` 曾造成一次 invalid source directory，归类为工程环境错误，不进入性能或精度统计。
+- 公开摘要为 `流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-03-model-opt-only-summary.json`，SHA-256 为 `734f663649d43175f4499e27940e35c44617b6e27995de21f366ecf36b6164ac`。当前默认路径建议保留模型初版、规则优化和严格回退，额外模型优化只作为有明确未解决机制时的研究开关。

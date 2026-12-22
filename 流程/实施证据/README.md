@@ -12,6 +12,14 @@
 
 模型初版与规则初版共用同一规则优化器，模型初版每个 seed 十次生成请求。两个 seed 的最终几何平均分别为 2.9615× 和 3.0511×，安全版扩展精度检查 4,000/4,000 通过。原始回执、每窗口设备信息、失败 halfmm 观测和完整输入检查留在服务器目录。
 
+### V3-03 第三臂：模型优化 pilot
+
+在服务器同一隔离根目录下复用 `model-safe-751`，只增加一次模型优化决策。`model-opt-safe-751` 覆盖 100 个形状、三窗口搜索、三窗口最终复测，最终使用新的不可变 record `extended-modelopt-v4.dispatch.json` 完成 1,000/1,000 扩展输入精度验收。模型额外请求 10 次、30,348 token。候选挑战为确认 22、持平 33、退化 20、不稳定 25，选择后相对初版几何平均 1.11462×，相对 PyTorch 几何平均 3.01198×。同一模型初版进入规则优化时分别为 1.23947× 和 3.06570×，因此该 pilot 不支持默认启用再次模型优化。首次复用旧 record 和一次 `__pycache__` 源目录错误均保留原始日志，不计入性能统计。
+
+| 文件 | SHA-256 |
+|---|---|
+| [V3-03 模型优化 pilot 汇总](多算子优化平台/engineering_workflow/operator_skills/all_v2/agent-v3-03-model-opt-only-summary.json) | `734f663649d43175f4499e27940e35c44617b6e27995de21f366ecf36b6164ac` |
+
 见[研究方案和解释](../../docs/BW1000算子生成与自适应优化V3.md#v3-02-主实验实测)。原始目录位于 dcu-hlk 的 `/srv/shaowenjie-storage/hlk/results/engineering/operator_skills/v3-02`。实验使用独立 src，未覆盖原部署或 v3-01。主实验模型决策回执、输入摘要、数值与生命周期、每进程设备信息、HIP、A/A 和 A/B 样本均留服务器。runs/design.md 是主实验测量前的方案。runs/main 为单次机会对照，runs/delivery 为后续直接比较，runs/recovery 是数值失败过滤补测。runs/runtime 为重新生成的中间版本，runs/runtime-api.json 保留两个扩展精度反例。研究清单不能直接用于交付。主表 strong_to_model_selection 在两组搜索保留版之间比较，补充 JSON 的 delivery 在回退后版本间比较，方向均为强规则耗时除以模型耗时。
 
 | 研究文件 | SHA-256 |
