@@ -183,3 +183,15 @@ Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交�
 
 当前本地定向测试为 17/17 通过。该阶段只验证形状路由、指标压缩、上下文隔离和输出合同，没有产生新的 HIP 候选，也没有新的编译、正确性或性能证据。下一步是把 shape-aware context 接入现有模型请求和候选闸门，再在一个 ReduceSum 形状上做单次联调。
 
+
+## 2026-12-24 形状路由接入候选闸门
+
+已把形状路由接入现有 HIP 反馈候选控制器，仍未进行消融或新的卡上模型请求。
+
+- 新增 `agent/hip_shape_feedback.py`。它为一个目标 shape 绑定父候选、Profile、BW1000 硬件事实、任务合同和 shape board，生成 `diagnosis/plan/code/repair/decision` 的单模型上下文。
+- 上下文始终携带当前完整 HIP 源码、一个 skill card、最多四个关键指标和显式 unknown 字段。请求同时写入 `candidate_gate`，锁定 shape-specific、允许的机制族和父版源码哈希。
+- 诊断必须与路由器给出的 shape、regime、skill、axis 和证据一致。策略只能声明一个目标 shape 和 `shape_specific` 候选范围。
+- 代码或修复响应会经过补丁规范化、机制族检查、`FeedbackCampaign` 的 ABI/作用域闸门，并将路由证据、上下文哈希和 shape scope 写入候选 provenance。`ShapeAwareFeedbackController.invoke_model` 复用现有模型 transport，模型响应仍必须先经过上述验证。
+- `学习/第六周任务/hip_agent/controller.py` 新增 `shape-context` 与 `shape-apply-response` 命令。旧的 `context`、`apply-response` 和冻结 G0 流程保持不变。
+
+本地定向测试为 23/23 通过，包含父版 shape mismatch、诊断偏移、全局候选范围、补丁规范化和 shape-scoped candidate 检查。该结果只证明控制层和候选闸门已经接通，尚未产生新的编译、正确性或性能证据。

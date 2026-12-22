@@ -89,6 +89,15 @@ _CARDS = {
         ("new optimization axis", "host code", "evaluator", "input preparation"),
         ("different mechanism", "scope expansion", "unrelated rewrite"),
     ),
+    "measurement_required": HIPSkillCard(
+        "measurement_required", ("all",), "measurement",
+        ("Identify the missing BW1000 measurement needed to distinguish the candidate mechanisms.",
+         "Keep all absent counters explicitly unknown.",
+         "Do not emit a source patch until the requested fact is collected."),
+        ("route.required_measurements",),
+        ("invented counters", "CUDA metric names", "HIP source rewrite before measurement"),
+        ("measurement remains unavailable", "unknown field is treated as measured"),
+    ),
 }
 
 

@@ -82,7 +82,11 @@ def build_shape_agent_context(
             "candidate_id": parent.get("candidate_id"),
             "parent_id": parent.get("parent_id"),
             "source_sha256": parent.get("source_sha256"),
-            "source": parent.get("source") if mode in {"code", "repair"} else None,
+            # The model must inspect the exact generated HIP before choosing a
+            # route.  The context stays bounded by sending one source and one
+            # shape per turn, while code/repair modes retain the same source
+            # for patch emission.
+            "source": parent.get("source"),
             "shape_scope": parent.get("shape_scope"),
         },
         "profile_card": dict(profile_card),

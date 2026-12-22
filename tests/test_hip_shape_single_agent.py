@@ -91,7 +91,7 @@ class HipShapeSingleAgentTests(unittest.TestCase):
             "dynamic": {"occupancy": "unknown", "dram_bytes": "unknown"},
         }, max_critical=3)
         self.assertLessEqual(len(card.critical_metrics), 3)
-        self.assertEqual(len(list_skill_cards()), 7)
+        self.assertEqual(len(list_skill_cards()), 8)
         self.assertEqual(get_skill_card("repair").allowed_axis, "repair_only")
 
     def test_context_contains_one_skill_and_shape_board(self):
