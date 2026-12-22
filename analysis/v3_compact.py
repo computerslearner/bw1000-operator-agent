@@ -75,6 +75,11 @@ def audit_choices(root, starts, intents, arms):
             expected.add(("generate", t))
         require(initial == gen[t], "changed generation")
         menus = {s: first_menu(t, s, starts[t][s]) for s in shapes}
+        if design.get("optimizer") == "model_first":
+            menus = {
+                s: {plan: meaning for plan, meaning in choices.items() if safe_plan(t, s, plan)}
+                for s, choices in menus.items()
+            }
         ask = {s: m for s, m in menus.items() if len(m) > 1 and "model" in arms}
         picks = check_choice_request(root, "compact-first", t, ask, 732)
         if ask:
