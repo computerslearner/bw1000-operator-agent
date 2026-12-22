@@ -1,0 +1,154 @@
+{
+  "schema_version": "hip-feedback-card-experiment-v1",
+  "status": "E4_parent_profile_and_AA_captured",
+  "purpose": "first same-card G0-to-HIP-feedback-agent pilot",
+  "frozen_parent": {
+    "evaluation_commit": "d484825",
+    "analysis_commit": "2b1d4ef",
+    "acceptance_csv": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/acceptance.csv",
+    "acceptance_csv_sha256": "f16174b60d3649f3012beb24726f55db3f8a37e0f467dc54485ce1e9cd3529ba",
+    "historical_pci": "0000:bf:00.0",
+    "historical_cpu_affinity": [16]
+  },
+  "server": {
+    "host": "dcu-hlk",
+    "project_root": "/srv/shaowenjie-storage/hlk",
+    "do_not_modify_dirty_deploy_tree": true,
+    "process_root": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot",
+    "same_pci_required": true,
+    "same_cpu_affinity_required": true
+  },
+  "task": {
+    "task_key": "matmul_bias_silu_v1",
+    "main_shape": {"id": "L04", "values": [4096, 512, 4096], "stage": "prefill_or_long_matmul"},
+    "control_shapes": [
+      {"id": "L03", "values": [512, 4096, 4096], "role": "long_n_control"},
+      {"id": "M04", "values": [257, 1025, 513], "role": "irregular_tail_control"}
+    ],
+    "initial_scope": ["L04"],
+    "correctness_scope_after_candidate": ["L04", "L03", "M04"],
+    "numeric_contract": {
+      "input_dtype": "float16",
+      "accumulation": "float32",
+      "rounding": ["C_to_fp16", "bias_to_fp16_or_registered_boundary", "output_to_fp16"],
+      "epilogue_order": ["matmul", "bias", "silu"],
+      "input_immutability": true,
+      "second_invocation": true,
+      "allocation_lifecycle": true
+    }
+  },
+  "admission": {
+    "inventory_command": "env -u HIP_VISIBLE_DEVICES -u ROCR_VISIBLE_DEVICES -u CUDA_VISIBLE_DEVICES -u GPU_DEVICE_ORDINAL .venv/bin/python -m runner.device_pool --enumerate",
+    "selection_command": ".venv/bin/python -m runner.device_pool --record <process_root>/device-selection.json --min-free-gib 8 --max-busy 10",
+    "required_cards": 8,
+    "samples": 5,
+    "interval_seconds": 0.25,
+    "selection_policy": ["all eight PCI identities present", "gpu_busy_percent <= 10", "at least 8 GiB free VRAM", "minimum busy then minimum used VRAM"],
+    "historical_pci_is_preference_only": true,
+    "if_selected_pci_differs": "create a new run binding and remeasure G0 on the selected PCI"
+  },
+  "stages": [
+    {
+      "id": "E0_admission",
+      "input": "unmasked eight-card inventory",
+      "action": "record device-selection.json and preserve five load samples plus PCI mapping",
+      "pass": "exactly eight unique runtime/PCI pairs and one card satisfies policy",
+      "stop": "any mapping mismatch, masked inventory, or no eligible card"
+    },
+    {
+      "id": "E1_environment",
+      "input": "selected device-selection.json",
+      "action": "bind HIP_VISIBLE_DEVICES, HLK_DEVICE_INDEX, HLK_DEVICE_PCI only for child process, run runner.hardware.collect",
+      "pass": "hardware snapshot verifies actual PCI, architecture, tool versions, CPU affinity and load",
+      "stop": "PCI mismatch, torch sees more than one device, compiler or hipprof unavailable"
+    },
+    {
+      "id": "E2_g0_capture",
+      "input": "frozen G0 TileLang source and task contract",
+      "action": "compile the frozen G0 on the selected card, capture generated HIP, launch metadata and device package hash",
+      "pass": "G0 source hash, generated HIP hash, task hash, compiler, architecture and PCI are bound in one parent manifest",
+      "stop": "source/contract mismatch or generated HIP cannot be captured"
+    },
+    {
+      "id": "E3_g0_correctness",
+      "input": "G0 parent and registered task inputs",
+      "action": "run L04 first, then L03/M04, including tail, zero, positive/negative, rounding witness, input protection and second invocation",
+      "pass": "all registered checks pass before any performance timing",
+      "stop": "any numerical, ABI or lifecycle failure"
+    },
+    {
+      "id": "E4_g0_profile_and_timing",
+      "input": "correct G0 on selected PCI",
+      "action": "capture launch/resource/ISA facts and same-card A/A, then baseline complete-call median and p90",
+      "pass": "two A/A windows are within 10% relative IQR and all facts are bound to G0",
+      "stop": "unstable A/A, device change, or missing parent evidence"
+    },
+    {
+      "id": "E5_feedback_context",
+      "input": "complete HIP source, parent profile, hardware snapshot, task contract, observed history",
+      "action": "build hip-feedback-context-v1 and ask one Agent for one mechanism-family patch",
+      "pass": "response has evidence IDs, hypothesis, expected observation, falsification, affected/risk shapes and one kernel.hip patch",
+      "stop": "Agent edits host/ABI, imports CUDA assumptions, or lacks measurable mechanism"
+    },
+    {
+      "id": "E6_candidate_compile",
+      "input": "validated HIP patch and G0 parent",
+      "action": "compile for actual architecture, inspect device package and ISA, compare launch/resource graph",
+      "pass": "candidate compiles, ABI is unchanged and declared mechanism changes the device graph or intended ISA/resource region",
+      "stop": "compile failure, ABI change, Wave32 assumption, CUDA/CDNA dialect, spill or unchanged graph without registered reason"
+    },
+    {
+      "id": "E7_candidate_correctness",
+      "input": "candidate device package",
+      "action": "run the full L04/L03/M04 correctness and lifecycle gate",
+      "pass": "all checks pass and candidate remains bound to selected PCI",
+      "stop": "any numerical, tail, input-protection or lifecycle failure. Do not time this candidate"
+    },
+    {
+      "id": "E8_l04_pair",
+      "input": "correct candidate and G0 parent",
+      "action": "same-card two A/A runs and three A/B complete-call runs on L04, same inputs, CPU affinity and allocation boundary",
+      "pass": "relative IQR <= 10%, speedup >= max(3%, 3*A/A drift), no device switch",
+      "stop": "unstable or below-threshold result. Keep candidate as experiment only"
+    },
+    {
+      "id": "E9_controls_and_decision",
+      "input": "candidate passing E8",
+      "action": "measure L03 and M04 controls with the same A/A/A-B protocol and record final decision",
+      "pass": "no control regression > 3% and all evidence hashes close",
+      "stop": "control regression. Retain G0 as dispatch parent"
+    }
+  ],
+  "hardware_facts": {
+    "must_record": ["pci_bus_id", "arch", "wavefront_size", "compute_units", "grid", "block", "kernel_count", "lds_bytes", "vgpr_per_thread", "sgpr_per_wave", "spill_status", "static_mmac_instructions", "kernel_median_us", "complete_call_median_us", "complete_call_p90_us", "isa_summary", "device_package_sha256"],
+    "must_remain_unknown_when_unavailable": ["occupancy", "dram_bytes", "dram_bandwidth_bytes_per_second", "mmac_utilization", "lds_bank_conflicts", "stall_reason"]
+  },
+  "budget": {
+    "new_candidates": 1,
+    "repairs": 1,
+    "extra_profiles": 2,
+    "feedback_rounds_now": 1,
+    "multi_round_ablation": "deferred_until_E8_or_explicit_stop"
+  },
+  "latest_run": {
+    "status": "parent_only_complete",
+    "selected_pci": "0000:9e:00.0",
+    "runtime_index": 7,
+    "cpu_affinity": [16],
+    "hardware_snapshot": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/hardware-9e-cpu16/hardware.json",
+    "g0_hip_capture_manifest": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/g0_hip_capture/manifest.json",
+    "g0_correctness": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/g0-correctness.json",
+    "parent_profile_L04": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/profile-parent-L04.json",
+    "aa_windows": [
+      "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/aa-g0-1/g0-baseline.json",
+      "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/aa-g0-2/g0-baseline.json"
+    ],
+    "l04_aa_medians_us": [3954.934887588024, 3950.245678424835],
+    "l04_aa_relative_drift": 0.0011862027195409394,
+    "l04_parent_profile_kernel_median_us": 3911.8365,
+    "l04_parent_profile_kernel_p90_us": 3927.037,
+    "formal_performance_eligible": false,
+    "next_gate": "E5_feedback_context_then_one_HIP_patch"
+  },
+  "formal_performance_eligible": false
+}

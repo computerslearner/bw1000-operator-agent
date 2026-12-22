@@ -101,6 +101,8 @@ L04 试点最多生成一个新候选和一个修复候选，Profile 最多额�
 
 ## 工程入口
 
+上卡实验的逐阶段矩阵、命令边界和停止条件见同目录的 `experiment_plan.json`。该计划先做设备准入和 G0 重新绑定，再允许反馈 Agent 生成候选。
+
 离线检查配置和模块
 
 ```powershell
@@ -127,4 +129,17 @@ Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交�
 ## 阶段边界
 
 当前交付的是可运行的单 Agent 工程骨架和离线验证。没有 BW1000 的实际 HIP 源码、Profile 和同卡测量之前，不宣称收益，也不把旧 TileLang 三轮入口当作本阶段主入口。
+
+## 2026-12-22 卡上测试进度
+
+已在 `dcu-hlk` 的独立过程目录完成父版准入、G0 重绑定、正确性和 L04 父版 Profile。运行绑定为 PCI `0000:9e:00.0`、HIP 索引 7、CPU 16，部署树没有被修改。
+
+| 检查 | 结果 |
+|---|---|
+| 八卡准入 | 8 个 PCI 映射完整，选中 HCU7，GPU busy 0%，空闲显存超过 8 GiB |
+| G0 正确性 | L04/L03/M04 各覆盖 uniform、zeros、positive、negative，首次和二次调用均通过，输入保持不变 |
+| L04 父版 Profile | grid `(256,32,1)`，block `128`，VGPR 31，SGPR 24，LDS 0，无 spill，静态 MMAC/MFMA 为 0 |
+| 父版 A/A | 两个独立进程的 L04 median 为 `3954.93` 和 `3950.25` µs，漂移约 `0.12%` |
+
+原始证据保留在服务器 `/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/`，本地绑定上下文和导入的父版证据在 `学习/第六周任务/temp/2026-12-22-three_round_hardware_agent_setup/`。当前仍未产生 HIP 候选，下一步是把完整 L04 HIP、父版 Profile、硬件快照和任务契约交给单反馈 Agent，只允许一份 `kernel.hip` 机制族补丁。动态 occupancy、DRAM 流量、MMAC 利用率和 stall 原因没有工具实测，继续保持未知。
 
