@@ -16,7 +16,9 @@ from agent.hip_single_agent import (
     build_routed_context,
     parse_diagnosis,
     parse_strategy,
+    parse_decision,
 )
+from agent.hip_prompt_cards import render_system_prompt
 from optimization.hip_campaign import FeedbackAttempt, FeedbackCampaign
 from optimization.hip_candidates import HIPCandidateStore, TRANSFORM_FAMILIES
 from optimization.hip_patch_normalizer import normalize_feedback_patch
@@ -209,6 +211,40 @@ class ShapeAwareFeedbackController:
     def validate_strategy(self, request: ShapeAgentRequest, payload: str | Mapping[str, Any]) -> dict[str, Any]:
         return validate_shape_strategy(payload, descriptor=request.shape, route=request.route)
 
+    def validate_decision(self, request: ShapeAgentRequest, payload: str | Mapping[str, Any]) -> dict[str, Any]:
+        value = parse_decision(payload)
+        if value["target_shape"] != request.shape.shape_id:
+            raise ValueError("decision target_shape does not match the locked shape")
+        if not set(request.route.evidence_ids).issubset(set(value["evidence_ids"])):
+            raise ValueError("decision must cite every route evidence ID")
+        return value
+
+    def default_system_prompt(self, request: ShapeAgentRequest, schema: Mapping[str, Any] | None = None) -> str:
+        return render_system_prompt(
+            mode=request.mode,
+            skill_id=request.context["skill_card"]["skill_id"],
+            hardware_card=request.context["hardware_card"],
+            output_schema=schema,
+            shape=request.context["shape"],
+            route=request.context["route"],
+        )
+
+    def validate_mode_response(self, request: ShapeAgentRequest, payload: str | Mapping[str, Any]) -> dict[str, Any]:
+        if request.mode == "diagnosis":
+            return self.validate_diagnosis(request, payload)
+        if request.mode == "plan":
+            return self.validate_strategy(request, payload)
+        if request.mode == "decision":
+            return self.validate_decision(request, payload)
+        # code and repair use the existing feedback response contract.  This
+        # validation does not publish a candidate.  Publication remains an
+        # explicit apply_feedback_response call after compile/correctness gates.
+        from optimization.hip_campaign import parse_feedback_response
+        value = parse_feedback_response(payload, allowed_families=[request.allowed_family])
+        if value["action"] == "patch" and value["affected_shapes"] != [request.shape.shape_id]:
+            raise ValueError("code response must affect exactly the locked shape")
+        return value
+
     def invoke_model(
         self,
         request: ShapeAgentRequest,
@@ -225,6 +261,8 @@ class ShapeAwareFeedbackController:
         still pass ``validate_diagnosis``/``validate_strategy`` or
         ``apply_feedback_response`` before it can affect the portfolio.
         """
+        if system_prompt is None:
+            system_prompt = self.default_system_prompt(request, schema)
         if not isinstance(system_prompt, str) or not system_prompt.strip():
             raise ValueError("single-Agent system prompt is required")
         if timeout_seconds <= 0:

@@ -195,3 +195,16 @@ Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交�
 - `学习/第六周任务/hip_agent/controller.py` 新增 `shape-context` 与 `shape-apply-response` 命令。旧的 `context`、`apply-response` 和冻结 G0 流程保持不变。
 
 本地定向测试为 23/23 通过，包含父版 shape mismatch、诊断偏移、全局候选范围、补丁规范化和 shape-scoped candidate 检查。该结果只证明控制层和候选闸门已经接通，尚未产生新的编译、正确性或性能证据。
+
+## 2026-12-24 提示词卡与执行管线
+
+在已有 shape-aware 控制器上补齐了工程化提示词和门禁执行接口。
+
+- `agent/hip_prompt_cards.py` 将 EGG 的上下文隔离、CudaForge 的少量关键指标、旧方案的阶段卡片和 BW1000 机制规则压缩成 `diagnosis/plan/code/repair/decision` 五类短提示词。提示词只引用文献与本地方案的来源 ID，不把论文正文和历史轨迹塞进上下文。
+- 提示词按 shape regime 给出有限提示。小矩阵优先检查启动开销，长矩阵先检查 MMAC/LDS/VGPR/spill，ReduceSum 按向量化、split-reduction 和尾部安全分别要求不同证据。
+- `agent/hip_single_agent.py` 新增 decision 响应校验。`agent/hip_shape_feedback.py` 可生成默认系统提示词，并对五种模式统一做响应校验。
+- `agent/hip_shape_orchestrator.py` 记录每个模式的短回执和上下文哈希，禁止用错误模式处理响应。
+- `agent/hip_shape_pipeline.py` 固定 `compile → correctness → same-card timing` 顺序。编译或正确性失败时不会进入计时，收益不足时保留 G0。
+- 新增 `schemas/hip_single_agent_decision_v1.json` 和 `schemas/hip_feedback_response_v1.json`，用于结构化输出和后续模型 transport 接入。
+
+这一段仍是工程和离线测试，不包含新的模型调用、上卡编译、正确性或性能证据。

@@ -17,6 +17,8 @@ from optimization.hip_skill_cards import HIPSkillCard, get_skill_card
 
 MODES = frozenset({"diagnosis", "plan", "code", "repair", "decision"})
 
+DECISION_FIELDS = frozenset({"decision", "target_shape", "reason", "evidence_ids", "next_action", "fallback"})
+
 
 @dataclass(frozen=True)
 class ShapeBoardRow:
@@ -154,4 +156,23 @@ def parse_strategy(payload: str | Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError(f"strategy {key} must be a list of strings")
     if not isinstance(value["fallback"], str) or not value["fallback"].strip():
         raise ValueError("strategy fallback must be non-empty")
+    return value
+
+
+def parse_decision(payload: str | Mapping[str, Any]) -> dict[str, Any]:
+    value = json.loads(payload) if isinstance(payload, str) else dict(payload)
+    if set(value) != DECISION_FIELDS:
+        raise ValueError(f"decision fields must be exactly {sorted(DECISION_FIELDS)}")
+    if value["decision"] not in {"promote", "retain_g0", "request_measurement", "stop"}:
+        raise ValueError("invalid single-Agent decision")
+    if not isinstance(value["target_shape"], str) or not value["target_shape"]:
+        raise ValueError("decision target_shape must be non-empty")
+    if not isinstance(value["reason"], str) or not value["reason"].strip():
+        raise ValueError("decision reason must be non-empty")
+    if not isinstance(value["fallback"], str) or not value["fallback"].strip():
+        raise ValueError("decision fallback must be non-empty")
+    if not isinstance(value["next_action"], str) or not value["next_action"].strip():
+        raise ValueError("decision next_action must be non-empty")
+    if not isinstance(value["evidence_ids"], list) or not all(isinstance(item, str) and item for item in value["evidence_ids"]):
+        raise ValueError("decision evidence_ids must be a list of strings")
     return value
