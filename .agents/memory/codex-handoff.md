@@ -506,3 +506,9 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 下一工程动作是用 L04 候选、L03 G0 和 M04 G0 组成并审计真实 portfolio manifest，然后才允许下一次单反馈模型请求。仍需遵守正确性先于性能、同一物理 PCI 和动态未知字段不推断的约束。
 - 已完成源码路由预审。只读导入服务器已有 L03/M04 G0 HIP 后，三形状 portfolio ID 为 `1486814cd24438d45d9d8474d5670c4b241e9a834a32ad1659c2f2fd7cdee8d5`，清单位于第六周过程目录的 `shape-g0-portfolio-preflight.json`。清单复用了既有 G0 捕获的设备包哈希，但没有触发新编译、正确性或性能验证，不能作为候选发布或冻结依据。
 - 随后修正 `optimization/hip_candidates.py`，使 shape-scoped G0 打补丁后自动把 `shape_scope.role` 从 `fallback` 记录为 `candidate`，回归测试已通过并提交为 `df26c14`。下一次真实模型请求仍未执行。
+
+## 2026-12-23 多形状单 Agent 控制层首版
+
+- 新增 `optimization/hip_shape_regimes.py`、`optimization/hip_metric_router.py`、`optimization/hip_skill_cards.py` 和 `agent/hip_single_agent.py`。系统现在可以为每个 shape 生成几何 regime，压缩为最多四个关键指标，并在同一个模型服务的 diagnosis、plan、code、repair、decision 模式之间传递一个 shape 和一张 skill card。
+- ReduceSum 已登记形状条件化路由。对齐长归约可进入向量化候选，少行长归约可进入 split-reduction 候选，不规则尾部进入安全尾部路径。CU、带宽和 stall 等动态字段缺失时保持 unknown，并要求补测。
+- 新增 diagnosis 和 strategy JSON schema。定向测试 17 项通过，未进行消融、真实模型请求或新的设备测试。下一步是把 shape-aware context 接入现有反馈候选闸门，再做一个 ReduceSum 形状的单次联调。

@@ -169,3 +169,17 @@ Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交�
 
 该清单证明源码、既有设备包和路由契约可以绑定，但没有触发 L03/M04 新编译、全形状重新正确性检查或性能配对，`formal_performance_eligible` 仍为 false。下一次模型请求必须以 L04 shape-scoped G0 为父版，并把 L03/M04 作为各自 G0 fallback 送入组合评测。
 
+## 2026-12-23 多形状单 Agent 控制基础
+
+已开始搭建多形状优化的单 Agent 控制层，暂不进行消融或真实模型请求。
+
+新增模块如下。
+
+- `optimization/hip_shape_regimes.py` 生成 `ShapeDescriptor`，按 M/N/K、对齐、尾部比例、归约长度和几何比例划分 regime。
+- `optimization/hip_metric_router.py` 把 Profile 压缩为每轮最多四个关键指标，并根据形状和实测指标选择一个 skill。ReduceSum 的对齐长归约可以路由到向量化，少行长归约可以路由到 split-reduction，尾部形状进入安全尾部路径。动态字段为 `unknown` 时只返回预测或 `measurement_required`，不把未知字段当成事实。
+- `optimization/hip_skill_cards.py` 保存按需加载的短 skill card。单轮只加载一张卡，不把算法、并行和访存知识全部放进模型上下文。
+- `agent/hip_single_agent.py` 定义同一模型的 `diagnosis`、`plan`、`code`、`repair` 和 `decision` 模式。每轮携带目标 shape、shape board、一个 skill card、压缩 Profile 和简短历史摘要。
+- `schemas/hip_single_agent_diagnosis_v1.json` 与 `schemas/hip_single_agent_strategy_v1.json` 固定诊断和方案输出格式。
+
+当前本地定向测试为 17/17 通过。该阶段只验证形状路由、指标压缩、上下文隔离和输出合同，没有产生新的 HIP 候选，也没有新的编译、正确性或性能证据。下一步是把 shape-aware context 接入现有模型请求和候选闸门，再在一个 ReduceSum 形状上做单次联调。
+

@@ -97,6 +97,13 @@
       "stop": "missing shape binding, source hash mismatch, cross-shape candidate reuse, or L04 source assigned to a control shape"
     },
     {
+      "id": "E4c_shape_aware_single_agent",
+      "input": "shape descriptors, compact metric card, selected skill card and current portfolio",
+      "action": "route one target shape to one optimization axis and build a short diagnosis/plan/code/repair context for the single model Agent",
+      "pass": "context contains one target shape, one skill card, at most four critical metrics, explicit unknown fields, and a locked candidate scope",
+      "stop": "multiple axes exposed in one turn, unknown metrics treated as measured, or shape scope missing"
+    },
+    {
       "id": "E5_feedback_context",
       "input": "complete HIP source, parent profile, hardware snapshot, task contract, observed history",
       "action": "build hip-feedback-context-v1 and ask one Agent for one mechanism-family patch",
@@ -154,7 +161,10 @@
     "portfolio_router": "implemented_and_unit_tested",
     "patch_normalizer": "implemented_and_unit_tested",
     "real_portfolio_on_card": "not_created",
-    "next_model_request": "blocked_until_real_portfolio_manifest_is_bound"
+    "shape_regime_router": "implemented_and_unit_tested",
+    "compact_metric_card": "implemented_and_unit_tested",
+    "single_agent_modes": "implemented_and_unit_tested",
+    "next_model_request": "blocked_until_shape_aware_context_is_integrated_with_candidate_gate"
   },
   "latest_run": {
     "status": "candidate_rejected_repair_exercised",
