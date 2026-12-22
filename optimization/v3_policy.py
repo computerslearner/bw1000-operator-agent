@@ -52,7 +52,7 @@ def geometry_first(task, sid, candidates=None):
         if op == "reduce_sum":
             prefer = "grouped" if dims[0] >= 1024 and dims[1] <= 1536 else "tiled"
             return (f != prefer, f != "tiled", abs(g["threads"] - 64), g["tile"])
-        return (f != family(start[0]), abs(g["threads"] - 64))
+        return (0, abs(g["threads"] - 64))
 
     return min(candidates, key=rank)
 
