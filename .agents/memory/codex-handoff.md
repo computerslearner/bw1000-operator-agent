@@ -512,3 +512,11 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 新增 `optimization/hip_shape_regimes.py`、`optimization/hip_metric_router.py`、`optimization/hip_skill_cards.py` 和 `agent/hip_single_agent.py`。系统现在可以为每个 shape 生成几何 regime，压缩为最多四个关键指标，并在同一个模型服务的 diagnosis、plan、code、repair、decision 模式之间传递一个 shape 和一张 skill card。
 - ReduceSum 已登记形状条件化路由。对齐长归约可进入向量化候选，少行长归约可进入 split-reduction 候选，不规则尾部进入安全尾部路径。CU、带宽和 stall 等动态字段缺失时保持 unknown，并要求补测。
 - 新增 diagnosis 和 strategy JSON schema。定向测试 17 项通过，未进行消融、真实模型请求或新的设备测试。下一步是把 shape-aware context 接入现有反馈候选闸门，再做一个 ReduceSum 形状的单次联调。
+
+## 2026-12-24 形状感知反馈控制器接通
+
+- 提交 `cacb432` 已将 `agent/hip_shape_feedback.py` 接入现有 `FeedbackCampaign`。它锁定一个目标 shape、一个 skill card、最多四个关键指标、完整父版 HIP 源码和 shape-specific candidate gate。
+- 诊断和策略响应会核对 route 的 shape/regime/skill/axis/evidence。代码或修复响应经过补丁规范化、机制族和候选作用域闸门，provenance 保存上下文哈希和路由证据。
+- `ShapeAwareFeedbackController.invoke_model` 复用 `agent.model_backends` transport，但本轮没有真实模型请求。`controller.py` 新增 `shape-context` 与 `shape-apply-response` CLI。
+- `python -m unittest discover -s tests -p ''test_hip*.py'' -q` 通过 47 项。该结果只是控制层离线验证，尚无新的编译、正确性或同卡性能证据。
+- 工作树中其他未提交修改仍由此前实验保留，提交时没有纳入。
