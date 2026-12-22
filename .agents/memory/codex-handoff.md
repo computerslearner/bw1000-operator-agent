@@ -497,3 +497,4 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - `学习/第六周任务/hip_agent/controller.py` 已支持形状参数和 portfolio 创建，README 与 `experiment_plan.json` 已记录当前状态。定向 HIP 相关测试 28 项通过，组合和规范化测试 8 项通过。当前尚未生成新的真实三形状 portfolio，G0 仍是唯一有效父版。
 - 本轮未提交的既有工作树修改仍包括 `agent/hip_campaign.py`、`agent/hip_roles.py`、`agent/source_campaign.py`、`optimization/continuous_inheritance.py`、`optimization/hip_multishape.py`、`optimization/hip_seed_extractor.py`、`optimization/hip_live_runner.py`、`tests/test_hip_live_runner.py`、`学习/第六周任务/three_round_agent/` 及第六周学习计划文件。提交时只选择本次 HIP 形状契约相关文件。
 - 下一工程动作是用 L04 候选、L03 G0 和 M04 G0 组成并审计真实 portfolio manifest，然后才允许下一次单反馈模型请求。仍需遵守正确性先于性能、同一物理 PCI 和动态未知字段不推断的约束。
+- 已完成源码路由预审。只读导入服务器已有 L03/M04 G0 HIP 后，三形状 portfolio ID 为 `8c28084dc48cdedb758816cf754cb7d450866167bd9ca4a11e1e23d0ca3446e9`，清单位于第六周过程目录的 `shape-g0-portfolio-preflight.json`。该预审没有设备包、编译、正确性或性能证据，不能作为候选发布或冻结依据。

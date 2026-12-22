@@ -163,3 +163,9 @@ Agent 返回的 JSON 先经过 `FeedbackCampaign` 和 HIP 补丁闸门，再交�
 
 本次验证结果为定向组合测试 8/8 通过，HIP 相关测试 28/28 通过。这里只验证了候选契约、补丁规范化和历史回退规则，没有再次调用模型，也没有产生新的编译、正确性或性能证据。G0 仍是唯一有效父版，下一步是先生成并审计真实三形状 portfolio，再允许下一次单 Agent 请求。
 
+## 2026-12-22 三形状 G0 portfolio 预审
+
+已从服务器既有过程目录只读导入 L03 和 M04 G0 HIP，并与本地 L04 源码按 SHA-256 核对。源码哈希为 L04 `03e16f…a0b58d5`、L03 `6be7d7…7d26413e`、M04 `32c8ab…c066bcc0`。三份源码分别登记为独立 shape-scoped G0 candidate，并生成预审清单 `shape-g0-portfolio-preflight.json`，portfolio ID 为 `8c28084dc48cdedb758816cf754cb7d450866167bd9ca4a11e1e23d0ca3446e9`。
+
+该清单只证明路由契约正确。它还没有设备包哈希、L03/M04 新编译、全形状正确性或性能配对结果，`formal_performance_eligible` 仍为 false。下一次模型请求必须以 L04 shape-scoped G0 为父版，并把 L03/M04 作为各自 G0 fallback 送入组合评测。
+
