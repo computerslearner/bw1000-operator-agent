@@ -63,6 +63,10 @@
 
 准备器只做合同校验，不发送模型请求，也不运行 GPU。它确认每个任务有两个性能形状、四个 uniform 输入案例、生命周期案例和任务契约哈希。服务器正式运行前仍需在 BW1000 物化保存输入、记录八卡准入与 PCI，然后才能把候选绑定到 readiness 中的 task hash。
 
+2026-12-22 已在独立服务器 overlay 完成输入物化，记录为 [`paired-agent-holdout-materialization-v1.json`](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-materialization-v1.json)。三项 manifest、输入归档和 task hash 均已核对，仍然是 `model_dispatched=false`、`device_runs=0`。服务器正式工作树没有被修改。物化输入只证明合同和保存输入准备完成，不构成算子性能结果。
+
+随后在同一隔离 overlay 选择 runtime 6、PCI `0000:bf:00.0`，完成三个 G0 的编译、完整正确性和诊断计时，以及每个任务两个 A/A 进程。汇总记录为 [`paired-agent-holdout-baseline-aa-v1.json`](../流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-baseline-aa-v1.json)。这批结果只用于校准噪声和确认留出合同可执行，仍属于 development-only。MatMul 的 H02、ReduceSum 的 H01 没有达到相对 PyTorch 1.5 倍，不能把 G0 数字解释为 Agent 收益。正式四臂模型实验尚未派发。
+
 ### 开发候选封存
 
 现有 candidate-bound 三窗口继续保留。窗口 1 和窗口 3 各覆盖 10 个任务、100 个形状，编译和正确性为 100/100，严格 wall 加速比全部大于 1.5。窗口 2 原始结果 99/100，ReduceSum L03 为 1.4891 倍，事件原样保留，不能改写成通过。开发清单同时记录同卡三次补测以及所有候选 ID、manifest 哈希、任务哈希、shape-set 哈希和 PCI `0000:bf:00.0`。

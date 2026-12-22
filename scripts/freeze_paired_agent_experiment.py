@@ -116,6 +116,12 @@ def freeze(config_path: Path = CONFIG, output: Path = OUTPUT) -> Path:
         "scripts/paired_agent_worker.py",
         "runner/device_pool.py",
         "runner/timing.py",
+        "runner/task_registry.py",
+        "runner/weekly.py",
+        "optimization/shape_registry.py",
+        "optimization/v2_contract.py",
+        "scripts/paired_agent_holdout_controller.py",
+        "scripts/prepare_paired_agent_holdout.py",
         "configs/thesis_dev_v2_shapes.json",
         "configs/paired_agent_holdout_v1.json",
     ]

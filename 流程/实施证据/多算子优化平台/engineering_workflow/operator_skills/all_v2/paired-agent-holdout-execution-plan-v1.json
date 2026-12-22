@@ -1,0 +1,628 @@
+{
+  "schema_version": "paired-agent-holdout-execution-plan-v1",
+  "status": "baseline_and_aa_ready_pending_model_dispatch",
+  "created_at": "2026-12-22T03:49:44.227223+00:00",
+  "protocol": "configs/paired_agent_freeze_v1.json",
+  "readiness": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-readiness-v1.json",
+  "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+  "model_dispatched": false,
+  "device_runs": 0,
+  "sequence_count": 36,
+  "sequences": [
+    {
+      "sequence_id": "matmul_v1-11-fixed",
+      "task_key": "matmul_v1",
+      "seed": 11,
+      "arm": "fixed",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-11-blind_single_g0",
+      "task_key": "matmul_v1",
+      "seed": 11,
+      "arm": "blind_single_g0",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-11-feedback_single_g0",
+      "task_key": "matmul_v1",
+      "seed": 11,
+      "arm": "feedback_single_g0",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-11-diverse_recovery",
+      "task_key": "matmul_v1",
+      "seed": 11,
+      "arm": "diverse_recovery",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-23-fixed",
+      "task_key": "matmul_v1",
+      "seed": 23,
+      "arm": "fixed",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-23-blind_single_g0",
+      "task_key": "matmul_v1",
+      "seed": 23,
+      "arm": "blind_single_g0",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-23-feedback_single_g0",
+      "task_key": "matmul_v1",
+      "seed": 23,
+      "arm": "feedback_single_g0",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-23-diverse_recovery",
+      "task_key": "matmul_v1",
+      "seed": 23,
+      "arm": "diverse_recovery",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-37-fixed",
+      "task_key": "matmul_v1",
+      "seed": 37,
+      "arm": "fixed",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-37-blind_single_g0",
+      "task_key": "matmul_v1",
+      "seed": 37,
+      "arm": "blind_single_g0",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-37-feedback_single_g0",
+      "task_key": "matmul_v1",
+      "seed": 37,
+      "arm": "feedback_single_g0",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "matmul_v1-37-diverse_recovery",
+      "task_key": "matmul_v1",
+      "seed": 37,
+      "arm": "diverse_recovery",
+      "task_hash": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-11-fixed",
+      "task_key": "layernorm_compat_v1",
+      "seed": 11,
+      "arm": "fixed",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-11-blind_single_g0",
+      "task_key": "layernorm_compat_v1",
+      "seed": 11,
+      "arm": "blind_single_g0",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-11-feedback_single_g0",
+      "task_key": "layernorm_compat_v1",
+      "seed": 11,
+      "arm": "feedback_single_g0",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-11-diverse_recovery",
+      "task_key": "layernorm_compat_v1",
+      "seed": 11,
+      "arm": "diverse_recovery",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-23-fixed",
+      "task_key": "layernorm_compat_v1",
+      "seed": 23,
+      "arm": "fixed",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-23-blind_single_g0",
+      "task_key": "layernorm_compat_v1",
+      "seed": 23,
+      "arm": "blind_single_g0",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-23-feedback_single_g0",
+      "task_key": "layernorm_compat_v1",
+      "seed": 23,
+      "arm": "feedback_single_g0",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-23-diverse_recovery",
+      "task_key": "layernorm_compat_v1",
+      "seed": 23,
+      "arm": "diverse_recovery",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-37-fixed",
+      "task_key": "layernorm_compat_v1",
+      "seed": 37,
+      "arm": "fixed",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-37-blind_single_g0",
+      "task_key": "layernorm_compat_v1",
+      "seed": 37,
+      "arm": "blind_single_g0",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-37-feedback_single_g0",
+      "task_key": "layernorm_compat_v1",
+      "seed": 37,
+      "arm": "feedback_single_g0",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "layernorm_compat_v1-37-diverse_recovery",
+      "task_key": "layernorm_compat_v1",
+      "seed": 37,
+      "arm": "diverse_recovery",
+      "task_hash": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-11-fixed",
+      "task_key": "reduce_sum_v1",
+      "seed": 11,
+      "arm": "fixed",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-11-blind_single_g0",
+      "task_key": "reduce_sum_v1",
+      "seed": 11,
+      "arm": "blind_single_g0",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-11-feedback_single_g0",
+      "task_key": "reduce_sum_v1",
+      "seed": 11,
+      "arm": "feedback_single_g0",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-11-diverse_recovery",
+      "task_key": "reduce_sum_v1",
+      "seed": 11,
+      "arm": "diverse_recovery",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-23-fixed",
+      "task_key": "reduce_sum_v1",
+      "seed": 23,
+      "arm": "fixed",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-23-blind_single_g0",
+      "task_key": "reduce_sum_v1",
+      "seed": 23,
+      "arm": "blind_single_g0",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-23-feedback_single_g0",
+      "task_key": "reduce_sum_v1",
+      "seed": 23,
+      "arm": "feedback_single_g0",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-23-diverse_recovery",
+      "task_key": "reduce_sum_v1",
+      "seed": 23,
+      "arm": "diverse_recovery",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-37-fixed",
+      "task_key": "reduce_sum_v1",
+      "seed": 37,
+      "arm": "fixed",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 0,
+      "initial_g0_candidates": 0,
+      "first_round_selection": "fixed_menu_winner",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-37-blind_single_g0",
+      "task_key": "reduce_sum_v1",
+      "seed": 37,
+      "arm": "blind_single_g0",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-37-feedback_single_g0",
+      "task_key": "reduce_sum_v1",
+      "seed": 37,
+      "arm": "feedback_single_g0",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 1,
+      "first_round_selection": "single_g0",
+      "status": "pending"
+    },
+    {
+      "sequence_id": "reduce_sum_v1-37-diverse_recovery",
+      "task_key": "reduce_sum_v1",
+      "seed": 37,
+      "arm": "diverse_recovery",
+      "task_hash": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d",
+      "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+      "shape_ids": [
+        "H01",
+        "H02"
+      ],
+      "candidate_slots": 4,
+      "model_requests": 4,
+      "initial_g0_candidates": 2,
+      "first_round_selection": "retain_one_by_same_card_pairing",
+      "status": "pending"
+    }
+  ],
+  "dispatch_order": "fixed_then_blind_then_feedback_then_diverse_per_task_and_seed",
+  "promotion_rule": "only_same_card_three_AB_and_full_correctness_can_promote; failed_candidates_never_become_parents",
+  "next_gate": "attach_reviewed_g0_and_two_AA_reports_per_sequence_before_model_dispatch"
+}

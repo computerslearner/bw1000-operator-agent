@@ -24,6 +24,10 @@
 
 本轮只完成执行前合同接入和离线验证。10 项留出与冻结定向测试通过。没有发送模型请求，没有物化服务器输入，没有 GPU 运行。下一步是 BW1000 八卡准入、同卡保存输入和正式派发前的镜像/设备包门禁。
 
+随后发现原 `hash_files` 将 Windows 反斜杠和 Linux 正斜杠路径直接纳入 task hash，造成同一任务在两端哈希不同。`runner/task_registry.py` 已改为稳定文件加 POSIX 相对路径，并增加 bytecode cache 回归。Windows 与 BW1000 overlay 现在得到一致哈希：MatMul `e61db42d...`、LayerNorm `117f9379...`、ReduceSum `590629c9...`。在服务器隔离 overlay `/home/ubuntu/tmp/paired-agent-holdout-v1-20261222-4c3c26b/` 已完成三项保存输入物化，归档和 manifest 哈希见 `paired-agent-holdout-materialization-v1.json`。没有编译、计时或模型派发，正式服务器工作树未修改。
+
+修复 `v2_lifecycle` 对留出形状仍写死 `S01-lifecycle` 的问题后，服务器同一 overlay 重新生成三个 G0 报告，全部编译和完整正确性通过。runtime 6、PCI `0000:bf:00.0` 上完成每任务两个 A/A，汇总见 `paired-agent-holdout-baseline-aa-v1.json`。MatMul H01/H02 约 1.531/0.845，LayerNorm 约 6.162/7.654，ReduceSum 约 1.237/1.552，均为对 PyTorch 的开发诊断值。新增 `paired_agent_holdout_controller.py` 展开 36 个冻结序列并计算任务级 A/A 晋升线，当前计划状态 `baseline_and_aa_ready_pending_model_dispatch`。模型仍未派发。
+
 ## 2026-12-19 普通 MatMul 长 K 非对称 MMAC 路由复测
 
 - 延续全算子 v2 批次，在独立 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用 card5、runtime index 5、PCI `0000:b8:00.0`。正式服务器工作树未修改。

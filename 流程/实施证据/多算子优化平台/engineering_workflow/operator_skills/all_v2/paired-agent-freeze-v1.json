@@ -1,7 +1,7 @@
 {
   "schema_version": "paired-agent-freeze-record-v1",
   "status": "protocol_frozen_pending_execution",
-  "frozen_at": "2026-12-22T03:26:37.382935+00:00",
+  "frozen_at": "2026-12-22T03:49:44.402184+00:00",
   "config": "configs/paired_agent_freeze_v1.json",
   "config_sha256": "0ec38af7774a38f9730a48bbd5a7475b28f74787f91043997363202b6a16cd05",
   "source_hashes": {
@@ -11,6 +11,12 @@
     "scripts/paired_agent_worker.py": "1c764a876557eb44ef3831be6796254f195e22e94ad84bc24847c0ad1f19ec93",
     "runner/device_pool.py": "4c5e5254bb29fb738f46b989df6ed1891e9ea0782af9e7f29b73ad8b3bd9327e",
     "runner/timing.py": "d5ecfcbd7339bdda9f2b33a633dd09e05d4b85cae75f611f83580ce2bb3ec720",
+    "runner/task_registry.py": "dff635a72aa01a19a7fba7f42809b6c0beaaaba074d1514f064262f1da90e262",
+    "runner/weekly.py": "83521a6f6bc09406dbdc55914def6dbc2b589ff66fe6deab5cd2168690b8a2e2",
+    "optimization/shape_registry.py": "67b3616b6a24e767acae86b88328ceae5a05d841b373231c77a2bdb3e40c51ee",
+    "optimization/v2_contract.py": "2696d9d9eac5771517223390c90ac53e83d44593e567f21052a940be8ac5590d",
+    "scripts/paired_agent_holdout_controller.py": "7cfd9f6d38721a5461ea8d4861dd819139af4546b33c985731f5c81bb64d0555",
+    "scripts/prepare_paired_agent_holdout.py": "a38b504168bf3c7c2de09a8b90ed627432639632ec7951987024b3f4bb968a73",
     "configs/thesis_dev_v2_shapes.json": "5e892896eff0bcd3197138ced68e407d055052d5f0af994e3a520e410ab30d38",
     "configs/paired_agent_holdout_v1.json": "e3e627ca68af4c2d9c35c6631aa64b801c536bfa51ee0f3181c3623ebc7ab53d"
   },
@@ -25,7 +31,7 @@
           "H01",
           "H02"
         ],
-        "task_contract_sha256": "a0032bf9aa6aea6216cef6d7c4d3c15db678585db49ba199cfe7ac602f700824"
+        "task_contract_sha256": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc"
       },
       "layernorm_compat_v1": {
         "family": "layernorm",
@@ -33,7 +39,7 @@
           "H01",
           "H02"
         ],
-        "task_contract_sha256": "3a685ea95d95705b783a80003133251dd04567606c49e362e5d81e29a39a9f27"
+        "task_contract_sha256": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb"
       },
       "reduce_sum_v1": {
         "family": "reduce-sum",
@@ -41,7 +47,7 @@
           "H01",
           "H02"
         ],
-        "task_contract_sha256": "b6aa0cfe933677e42849157874eadcf617629eb378e9d571dea6d2bbcacec2c7"
+        "task_contract_sha256": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d"
       }
     }
   },

@@ -1,0 +1,41 @@
+{
+  "schema_version": "paired-agent-holdout-materialization-v1",
+  "status": "server_inputs_materialized_no_device_runs",
+  "source_revision": "4c3c26b",
+  "overlay": "/home/ubuntu/tmp/paired-agent-holdout-v1-20261222-4c3c26b",
+  "shape_set_version": "paired-agent-holdout-v1",
+  "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+  "task_hashes": {
+    "matmul_v1": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc",
+    "layernorm_compat_v1": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb",
+    "reduce_sum_v1": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d"
+  },
+  "manifests": {
+    "matmul_v1": {
+      "rows": 6,
+      "input_rows": 7,
+      "manifest_sha256": "dfc3fef174a6271fc29735b379181843bdc2494beaa18739a30d253cdbcdaec9",
+      "path": "results/inputs/thesis-dev-v1-matmul-fp16-fp16-dev-v1-752f42f04660602a/manifest.json"
+    },
+    "layernorm_compat_v1": {
+      "rows": 6,
+      "input_rows": 7,
+      "manifest_sha256": "cc1211f716688e607e4f35c935095c26ffbed9af79248f26c3db13290c7eef49",
+      "path": "results/inputs/thesis-dev-v1-layernorm-fp16-dev-fp16-dev-v1-752f42f04660602a/manifest.json"
+    },
+    "reduce_sum_v1": {
+      "rows": 8,
+      "input_rows": 9,
+      "manifest_sha256": "8ef20d1cf7dfccdf5f723621c356df28da2cca1344b63670214bc93c28293884",
+      "path": "results/inputs/thesis-dev-v1-reducesum-fp16-fp16-dev-v1-752f42f04660602a-590629c9caaf27d5/manifest.json"
+    }
+  },
+  "archive": {
+    "local_path": "tmp/2026-12-22-holdout-contract/paired-agent-holdout-v1-inputs-20261222.tar.gz",
+    "sha256": "f73d9254c1dfacf96f3277322bd91ea6f824990a02a99ea637dbd0a5048d1c66",
+    "size_bytes": 60293120
+  },
+  "model_dispatched": false,
+  "device_runs": 0,
+  "next_gate": "select_idle_bw1000_pci_then_run_candidate_registration_and_two_process_AA_before_model_dispatch"
+}

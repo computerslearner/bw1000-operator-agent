@@ -49,7 +49,21 @@ class TaskAdapter:
         return path
 
     def contract_hash(self, shape_spec=None):
-        base = hash_files([p for p in self.directory.iterdir() if p.is_file()])
+        # Only declared contract files participate.  Python bytecode caches and
+        # saved inputs are runtime artefacts and would otherwise make the task
+        # hash differ between Windows and BW1000 after an import.
+        stable_files = [
+            p for p in self.directory.iterdir()
+            if p.is_file() and p.suffix.lower() in {".py", ".json", ".md"}
+        ]
+        # ``runner.contract.hash_files`` preserves the host path separator for
+        # legacy evidence.  Task contracts are shared by Windows preparation
+        # and Linux execution, so normalize the relative path here.
+        base_digest = hashlib.sha256()
+        for path in sorted(stable_files, key=lambda item: item.relative_to(ROOT).as_posix()):
+            base_digest.update(path.relative_to(ROOT).as_posix().encode("utf-8"))
+            base_digest.update(path.read_bytes())
+        base = base_digest.hexdigest()
         path = self._shape_spec_path(shape_spec)
         if path is None:
             return base

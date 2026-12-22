@@ -23,7 +23,7 @@ class FreezeArtifactTests(unittest.TestCase):
         self.assertEqual(record["status"], "protocol_frozen_pending_execution")
         self.assertFalse(record["execution"]["model_dispatched"])
         self.assertFalse(record["execution"]["post_hoc_reopen_allowed"])
-        self.assertEqual(len(record["source_hashes"]), 8)
+        self.assertEqual(len(record["source_hashes"]), 14)
         self.assertEqual(record["protocol"]["model"]["seeds"], [11, 23, 37])
         self.assertEqual(record["shape_binding"]["version"], "paired-agent-holdout-v1")
         self.assertEqual(len(record["shape_binding"]["tasks"]), 3)

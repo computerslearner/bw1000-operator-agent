@@ -38,3 +38,21 @@ def test_unregistered_shape_path_is_rejected():
     adapter = get_task_adapter("matmul_v1")
     with pytest.raises(ValueError, match="registered project config"):
         adapter.contract_hash("configs/thesis_dev_v2_shapes_copy.json")
+
+
+def test_task_hash_ignores_python_bytecode_cache(tmp_path):
+    adapter = get_task_adapter("matmul_v1")
+    before = adapter.contract_hash("configs/paired_agent_holdout_v1.json")
+    cache = adapter.directory / "__pycache__" / "reference.cpython-test.pyc"
+    cache.parent.mkdir(exist_ok=True)
+    cache.write_bytes(b"runtime-only-bytecode")
+    try:
+        assert adapter.contract_hash("configs/paired_agent_holdout_v1.json") == before
+    finally:
+        cache.unlink(missing_ok=True)
+
+
+def test_task_hash_uses_posix_relative_paths():
+    adapter = get_task_adapter("matmul_v1")
+    value = adapter.contract_hash("configs/paired_agent_holdout_v1.json")
+    assert value == "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc"

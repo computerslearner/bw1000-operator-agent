@@ -18,6 +18,10 @@ python -B analysis/paired_agent_audit.py "$EXTRACTED/pilot" "$EXTRACTED/verified
 
 配对实验的独立留出注册表为 [paired_agent_holdout_v1.json](../configs/paired_agent_holdout_v1.json)，执行前 readiness 为 [paired-agent-holdout-readiness-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-readiness-v1.json)。readiness 已通过真实 `TaskAdapter` 计算三个任务的 task hash，状态是 `ready_for_server_input_materialization`，尚未发送模型请求或启动设备运行。
 
+BW1000 隔离 overlay 已物化三项保存输入，归档记录为 [paired-agent-holdout-materialization-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-materialization-v1.json)。输入归档 SHA-256 和三个 manifest SHA-256 已登记，仍未进行设备编译、A/A 或模型派发。
+
+输入物化后已在同一 PCI 完成三个 G0 和六个 A/A 报告，见 [paired-agent-holdout-baseline-aa-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-baseline-aa-v1.json)。该证据只支持合同、正确性和噪声校准，不支持 Agent 归因或正式性能冻结。
+
 ## 三轮探索与整版复测
 
 [十五起点及共享首稿](多算子优化平台/engineering_workflow/operator_skills/all_v2/exploration-study.csv)由 `analysis.study_results` 从 study-01 的全部原始证据复算。15 个起点及 6 对共享续写全部完成，无缺测，主要判据 2/15、共享首稿 0/6。每题三个不同 G0 在目标形状采用同一共同计算图，泛化结论受此限制。[分析和停止结论](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#十五起点与共享首稿复核)。CSV 的 SHA-256 为 `84c00fbda883c1be6e1fde9c9524de49b4f01b5df6f631f90c6372fc4a26d70f`。
