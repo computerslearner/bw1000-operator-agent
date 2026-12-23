@@ -250,6 +250,33 @@ def _wrap_affinity(cmd: Sequence[str], cpu_affinity: Sequence[int] | None) -> li
     return list(cmd)
 
 
+def should_skip_regime(
+    rows: Sequence[Mapping[str, Any]],
+    initial_metrics: Mapping[str, Mapping[str, Any]] | None = None,
+    *,
+    dispatch_floor_us: float = 6.0,
+) -> tuple[bool, str]:
+    """Measurement-aware skip decision: never skip a regime whose G0 latency exceeds the native floor."""
+    if not rows:
+        return True, "empty_regime"
+    static_skip = bool(rows[0].get("skip_default_search", False))
+    if not static_skip:
+        return False, "active_regime"
+    if not initial_metrics:
+        return True, "static_dispatch_floor_no_timing"
+    measured = [
+        float(initial_metrics[str(r["shape_id"])]["g0_median_us"])
+        for r in rows
+        if str(r.get("shape_id", "")) in initial_metrics
+        and initial_metrics[str(r["shape_id"])].get("g0_median_us") is not None
+    ]
+    if not measured:
+        return True, "static_dispatch_floor_unmeasured"
+    if max(measured) > float(dispatch_floor_us):
+        return False, f"g0_above_native_floor({max(measured):.2f}us>{dispatch_floor_us:.2f}us)"
+    return True, f"at_native_dispatch_floor({max(measured):.2f}us<={dispatch_floor_us:.2f}us)"
+
+
 def _extract_timing_metrics(eval_report: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     """Extract per-shape vs_pytorch baseline metrics from a full runner.evaluate report."""
     metrics: dict[str, dict[str, Any]] = {}

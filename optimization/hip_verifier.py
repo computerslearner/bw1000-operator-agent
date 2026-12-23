@@ -52,6 +52,11 @@ _PREDEFINED_HLK_HELPERS = (
     "hlk_mmac_c_row",
     "hlk_mmac_c_col",
     "hlk_dual_round_bias_silu_f16",
+    "hlk_mmac_f32_16x16x8_f32",
+    "hlk_is_aligned16",
+    "hlk_kahan_add_f32",
+    "hlk_wave64_sum_f64",
+    "hlk_block_sum_f64",
 )
 _HELPER_REDEF_RE = re.compile(
     r"__device__[^{;]*\b(" + "|".join(_PREDEFINED_HLK_HELPERS) + r")\s*\("
@@ -126,6 +131,8 @@ def _check_wave32_half_reduction(code: str) -> bool:
         re.search(r"\b__shfl_(?:down|xor)\s*\([^,]+,\s*(?:32|warpSize\s*/\s*2|64\s*/\s*2)\b", code)
         or re.search(r"for\s*\([^;]*=\s*(?:32|warpSize\s*/\s*2)\s*;", code)
         or "hlk_wave64_" in code
+        or "hlk_block_sum_" in code
+        or "hlk_block_max_" in code
     )
     has_16_start = bool(
         re.search(r"for\s*\([^;]*=\s*16\s*;", code)

@@ -1,0 +1,206 @@
+"""Unit tests for silicon-verified gfx936 kernel templates, ISA enhancements, and floor override."""
+from __future__ import annotations
+
+import unittest
+
+from optimization.hip_gfx936_library import (
+    make_layernorm_hip,
+    make_mmac_gemm_hip,
+    make_mmac_gemm_v2_hip,
+    make_reduce_sum_hip,
+    make_softmax_hip,
+)
+from optimization.hip_isa_pmc import analyze_gfx936_assembly
+from optimization.hip_live_runner import should_skip_regime
+from optimization.hip_multishape import HIPRegimeVariant, partition_task_shapes
+from optimization.hip_seed_extractor import build_task_abi_contract
+from optimization.hip_verifier import preflight_hip_variant
+from optimization.shape_registry import load_shape_spec, task_shapes
+
+
+class TestHipGfx936Library(unittest.TestCase):
+    def test_all_reduce_sum_regimes_pass_gate0_preflight(self) -> None:
+        abi = build_task_abi_contract("reduce_sum_v1")
+        shapes = task_shapes("reduce_sum_v1", spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+        grouped = partition_task_shapes("reduce_sum_v1", shapes)
+        for rid, rows in grouped.items():
+            gk = make_reduce_sum_hip(
+                symbol=f"rs_{rid}_hip",
+                threads_per_row=64 if rid in ("decode_short", "tall_narrow") else 256,
+                rows_per_block=2 if rid == "tall_narrow" else 1,
+                vec_width=8,
+                accum_mode="kahan_f32",
+            )
+            variant = HIPRegimeVariant(
+                regime_id=rid,
+                hip_source=gk.hip_source,
+                launch_spec=gk.launch_spec,
+                primitive_id=gk.primitive_id,
+            )
+            rep = preflight_hip_variant(abi, variant, rows)
+            self.assertTrue(rep.passed, f"reduce_sum {rid} failed preflight: {rep.errors}")
+
+    def test_all_layernorm_regimes_pass_gate0_preflight(self) -> None:
+        abi = build_task_abi_contract("layernorm_compat_v1")
+        shapes = task_shapes("layernorm_compat_v1", spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+        grouped = partition_task_shapes("layernorm_compat_v1", shapes)
+        for rid, rows in grouped.items():
+            gk = make_layernorm_hip(
+                symbol=f"ln_{rid}_hip",
+                threads_per_row=64 if rid in ("decode_short", "tall_narrow") else 256,
+                rows_per_block=2 if rid == "tall_narrow" else 1,
+                vec_width=8,
+                cache_mode="half_regs",
+            )
+            variant = HIPRegimeVariant(
+                regime_id=rid,
+                hip_source=gk.hip_source,
+                launch_spec=gk.launch_spec,
+                primitive_id=gk.primitive_id,
+            )
+            rep = preflight_hip_variant(abi, variant, rows)
+            self.assertTrue(rep.passed, f"layernorm {rid} failed preflight: {rep.errors}")
+
+    def test_all_matmul_and_fused_regimes_pass_gate0_preflight(self) -> None:
+        for tk, epi in (("matmul_v1", "plain"), ("matmul_bias_silu_v1", "bias_silu_dual_round")):
+            abi = build_task_abi_contract(tk)
+            shapes = task_shapes(tk, spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+            grouped = partition_task_shapes(tk, shapes)
+            for rid, rows in grouped.items():
+                for prec, bm, bn, bk, wm, wn in (
+                    ("f16_mmac", 64, 64, 32, 2, 2),
+                    ("f32_mmac", 64, 64, 16, 2, 2),
+                ):
+                    gk = make_mmac_gemm_hip(
+                        symbol=f"{tk}_{rid}_{prec}",
+                        precision=prec,
+                        bm=bm,
+                        bn=bn,
+                        bk=bk,
+                        wm=wm,
+                        wn=wn,
+                        pad_a=8 if prec == "f16_mmac" else 4,
+                        pad_b=8 if prec == "f16_mmac" else 4,
+                        b_transposed=True,
+                        double_buffer=(prec == "f16_mmac" and rid == "large_square"),
+                        group_m=4,
+                        fused_epilogue=epi,
+                    )
+                    variant = HIPRegimeVariant(
+                        regime_id=rid,
+                        hip_source=gk.hip_source,
+                        launch_spec=gk.launch_spec,
+                        primitive_id=gk.primitive_id,
+                    )
+                    rep = preflight_hip_variant(abi, variant, rows)
+                    self.assertTrue(rep.passed, f"{tk} {rid} {prec} failed preflight: {rep.errors}")
+
+    def test_mmac_rejects_mismatched_wave_tile_geometry(self) -> None:
+        with self.assertRaises(ValueError):
+            make_mmac_gemm_hip(bm=48, bn=64, bk=32, wm=2, wn=2)
+        with self.assertRaises(ValueError):
+            make_mmac_gemm_hip(bm=128, bn=128, bk=32, wm=2, wn=2, precision="f32_mmac", double_buffer=True)
+
+    def test_isa_analyzer_counts_mmac_f32_and_scalarized_lds_read(self) -> None:
+        asm = """
+.amdhsa_next_free_vgpr 96
+.amdhsa_next_free_sgpr 48
+.amdhsa_private_segment_fixed_size 0
+.amdhsa_group_segment_fixed_size 16384
+v_mmac_16x16x8_f32 v[0:3], v[4:5], v[6:7], v[0:3]
+v_mmac_f32_16x16x16_f16 v[8:11], v[12:13], v[14:15], v[8:11]
+ds_read_u16 v20, v21
+ds_read_u16 v20, v21
+ds_read_u16 v20, v21
+ds_read_u16 v20, v21
+ds_read_u16 v20, v21
+ds_read_u16 v20, v21
+ds_read_u16 v20, v21
+ds_read_u16 v20, v21
+v_exp_f32 v22, v23
+global_store_short v[24:25], v26, off
+global_store_short v[24:25], v26, off
+global_store_short v[24:25], v26, off
+global_store_short v[24:25], v26, off
+"""
+        isa = analyze_gfx936_assembly(asm, block_threads=256, is_matmul=True)
+        self.assertEqual(isa["v_mmac_f16_count"], 1)
+        self.assertEqual(isa["v_mmac_f32_count"], 1)
+        self.assertEqual(isa["v_mmac_count"], 2)
+        self.assertEqual(isa["sfu_op_count"], 1)
+        self.assertIn("SCALARIZED_LDS_READ", isa["isa_flags"])
+        self.assertIn("UNVECTORIZED_GLOBAL_STORE", isa["isa_flags"])
+
+    def test_measurement_aware_skip_regime(self) -> None:
+        rows = [{"shape_id": "S02", "skip_default_search": True}]
+        skip_no_m, _ = should_skip_regime(rows, None)
+        self.assertTrue(skip_no_m)
+        skip_slow_g0, reason = should_skip_regime(rows, {"S02": {"g0_median_us": 28.5}})
+        self.assertFalse(skip_slow_g0)
+        self.assertIn("g0_above_native_floor", reason)
+        skip_fast_g0, _ = should_skip_regime(rows, {"S02": {"g0_median_us": 4.2}})
+        self.assertTrue(skip_fast_g0)
+
+    def test_softmax_template_passes_gate0(self) -> None:
+        abi = build_task_abi_contract("softmax_v1")
+        shapes = task_shapes("softmax_v1", spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+        grouped = partition_task_shapes("softmax_v1", shapes)
+        gk = make_softmax_hip(symbol="sm_decode_hip", threads_per_row=64, rows_per_block=1)
+        variant = HIPRegimeVariant("decode_short", gk.hip_source, gk.launch_spec, gk.primitive_id)
+        rep = preflight_hip_variant(abi, variant, grouped["decode_short"])
+        self.assertTrue(rep.passed, rep.errors)
+
+    def test_mmac_v2_all_layouts_and_pipelines_pass_gate0(self) -> None:
+        for tk, epi in (("matmul_v1", "plain"), ("matmul_bias_silu_v1", "bias_silu_dual_round")):
+            abi = build_task_abi_contract(tk)
+            shapes = task_shapes(tk, spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+            grouped = partition_task_shapes(tk, shapes)
+            configs = [
+                ("f16_mmac", 64, 64, 32, 2, 2, 4, 4, "transposed_vec4", "sync"),
+                ("f16_mmac", 64, 64, 32, 2, 2, 4, 4, "transposed_vec4", "reg_prefetch"),
+                ("f16_mmac", 64, 64, 32, 2, 2, 4, 4, "transposed_vec4", "double_buffer"),
+                ("f16_mmac", 64, 64, 32, 4, 4, 4, 4, "transposed_vec4", "reg_prefetch"),
+                ("f16_mmac", 64, 64, 32, 2, 2, 8, 8, "row_major", "reg_prefetch"),
+                ("f16_mmac", 64, 64, 32, 2, 2, 8, 8, "row_major", "double_buffer"),
+                ("f16_mmac", 128, 128, 32, 4, 2, 4, 4, "transposed_vec4", "reg_prefetch"),
+                ("f32_mmac", 64, 64, 16, 2, 2, 2, 2, "transposed_vec2", "sync"),
+                ("f32_mmac", 64, 64, 16, 2, 2, 2, 2, "transposed_vec2", "reg_prefetch"),
+                ("f32_mmac", 64, 64, 16, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch"),
+            ]
+            for rid, rows in grouped.items():
+                for cidx, (prec, bm, bn, bk, wm, wn, pa, pb, bl, pipe) in enumerate(configs):
+                    gk = make_mmac_gemm_v2_hip(
+                        symbol=f"mm2_{tk[:4]}_{rid[:6]}_c{cidx}",
+                        precision=prec,
+                        bm=bm,
+                        bn=bn,
+                        bk=bk,
+                        wm=wm,
+                        wn=wn,
+                        pad_a=pa,
+                        pad_b=pb,
+                        b_layout=bl,
+                        pipeline=pipe,
+                        group_m=4,
+                        fused_epilogue=epi,
+                    )
+                    self.assertIn("va[TM]", gk.hip_source)
+                    self.assertIn("vb[TN]", gk.hip_source)
+                    self.assertIn("load_tile_unmasked_scalar", gk.hip_source)
+                    variant = HIPRegimeVariant(rid, gk.hip_source, gk.launch_spec, gk.primitive_id)
+                    rep = preflight_hip_variant(abi, variant, rows)
+                    self.assertTrue(rep.passed, f"{tk} v2 {rid} {prec} {bl} {pipe} failed: {rep.errors}")
+
+    def test_mmac_v2_rejects_misaligned_and_mismatched_configs(self) -> None:
+        with self.assertRaises(ValueError):
+            make_mmac_gemm_v2_hip(precision="f16_mmac", b_layout="transposed_vec2")
+        with self.assertRaises(ValueError):
+            make_mmac_gemm_v2_hip(precision="f32_mmac", b_layout="transposed_vec4")
+        with self.assertRaises(ValueError):
+            make_mmac_gemm_v2_hip(precision="f16_mmac", b_layout="transposed_vec4", pad_b=2)
+        with self.assertRaises(ValueError):
+            make_mmac_gemm_v2_hip(precision="f16_mmac", b_layout="row_major", pad_b=4)
+
+
+if __name__ == "__main__":
+    unittest.main()

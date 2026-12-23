@@ -144,14 +144,21 @@ def analyze_gfx936_assembly(
     gstore_total = gstore_x4 + gstore_narrow
 
     lds_read_128 = len(re.findall(r"\bds_read_b128\b", asm_text))
-    lds_read_other = len(re.findall(r"\bds_read_(?:b64|b32|u16|i16|b96)\b", asm_text))
-    lds_read_total = lds_read_128 + lds_read_other
+    lds_read_64 = len(re.findall(r"\bds_read_b64\b", asm_text))
+    lds_read_32 = len(re.findall(r"\bds_read_b32\b", asm_text))
+    lds_read_16 = len(re.findall(r"\bds_read_(?:u|i)16\b", asm_text))
+    lds_read_other = len(re.findall(r"\bds_read_b96\b", asm_text)) + lds_read_32 + lds_read_16
+    lds_read_total = lds_read_128 + lds_read_64 + lds_read_other
 
     lds_write_128 = len(re.findall(r"\bds_write_b128\b", asm_text))
-    lds_write_other = len(re.findall(r"\bds_write_(?:b64|b32|b16|b96)\b", asm_text))
-    lds_write_total = lds_write_128 + lds_write_other
+    lds_write_64 = len(re.findall(r"\bds_write_b64\b", asm_text))
+    lds_write_other = len(re.findall(r"\bds_write_(?:b32|b16|b96)\b", asm_text))
+    lds_write_total = lds_write_128 + lds_write_64 + lds_write_other
 
+    v_mmac_f16_count = len(re.findall(r"\bv_mmac_f32_16x16x16_f16\b", asm_text))
+    v_mmac_f32_count = len(re.findall(r"\bv_mmac_16x16x[48]_f32\b", asm_text))
     v_mmac_count = len(re.findall(r"\bv_mmac_[A-Za-z0-9_]+\b", asm_text))
+    sfu_op_count = len(re.findall(r"\bv_(?:exp|rcp|rsq|log|sqrt)_f32\b", asm_text))
     wave_shuffle_count = len(re.findall(r"\b(?:ds_swizzle_b32|ds_bpermute_b32|v_permlane|v_readlane_b32)\b", asm_text))
     barrier_count = len(re.findall(r"\bs_barrier\b", asm_text))
     waitcnt_count = len(re.findall(r"\bs_waitcnt\b", asm_text))
@@ -159,9 +166,11 @@ def analyze_gfx936_assembly(
     total_lds = lds_static + max(0, int(dynamic_lds_bytes))
     occ = estimate_gfx936_waves_per_cu(vgpr, sgpr, block_threads, total_lds)
     gload_x4_ratio = round(gload_x4 / gload_total, 4) if gload_total > 0 else 0.0
+    gstore_x4_ratio = round(gstore_x4 / gstore_total, 4) if gstore_total > 0 else 0.0
     lds_b128_ratio = round((lds_read_128 + lds_write_128) / (lds_read_total + lds_write_total), 4) if (
         lds_read_total + lds_write_total
     ) > 0 else 0.0
+    lds_read_vec_ratio = round((lds_read_128 + lds_read_64) / lds_read_total, 4) if lds_read_total > 0 else 0.0
 
     flags: list[str] = []
     if scratch > 0 or vgpr_spill_cnt > 0:
@@ -170,6 +179,10 @@ def analyze_gfx936_assembly(
         flags.append("VGPR_OCCUPANCY_CLIFF_4W")
     if gload_total > 0 and gload_x4 == 0 and gload_16 > 0:
         flags.append("UNVECTORIZED_GLOBAL_LOAD")
+    if gstore_total >= 4 and gstore_x4 == 0:
+        flags.append("UNVECTORIZED_GLOBAL_STORE")
+    if is_matmul and lds_read_16 >= 8 and lds_read_vec_ratio < 0.25:
+        flags.append("SCALARIZED_LDS_READ")
     if is_matmul and v_mmac_count == 0:
         flags.append("ZERO_MMAC_IN_MATMUL")
 
@@ -187,8 +200,14 @@ def analyze_gfx936_assembly(
         "global_load_mix": {"dwordx4": gload_x4, "dwordx2": gload_x2, "dword": gload_x1, "b16": gload_16},
         "global_load_dwordx4_ratio": gload_x4_ratio,
         "global_store_mix": {"dwordx4": gstore_x4, "narrow": gstore_narrow},
+        "global_store_dwordx4_ratio": gstore_x4_ratio,
+        "lds_read_mix": {"b128": lds_read_128, "b64": lds_read_64, "b32": lds_read_32, "b16": lds_read_16},
+        "lds_read_vec_ratio": lds_read_vec_ratio,
         "lds_b128_ratio": lds_b128_ratio,
+        "v_mmac_f16_count": v_mmac_f16_count,
+        "v_mmac_f32_count": v_mmac_f32_count,
         "v_mmac_count": v_mmac_count,
+        "sfu_op_count": sfu_op_count,
         "wave_shuffle_count": wave_shuffle_count,
         "s_barrier_count": barrier_count,
         "s_waitcnt_count": waitcnt_count,
@@ -323,7 +342,11 @@ def build_parent_candidate_diff(
             "spill_bytes_delta": _delta(cand_isa, parent_isa, "scratch_spill_bytes"),
             "waves_per_cu_delta": _delta(cand_isa, parent_isa, "estimated_max_waves_per_cu"),
             "dwordx4_ratio_delta": _delta(cand_isa, parent_isa, "global_load_dwordx4_ratio"),
+            "lds_read_vec_ratio_delta": _delta(cand_isa, parent_isa, "lds_read_vec_ratio"),
             "v_mmac_delta": _delta(cand_isa, parent_isa, "v_mmac_count"),
+            "v_mmac_f16_delta": _delta(cand_isa, parent_isa, "v_mmac_f16_count"),
+            "v_mmac_f32_delta": _delta(cand_isa, parent_isa, "v_mmac_f32_count"),
+            "sfu_op_delta": _delta(cand_isa, parent_isa, "sfu_op_count"),
             "s_barrier_delta": _delta(cand_isa, parent_isa, "s_barrier_count"),
             "candidate_isa_flags": list((cand_isa or {}).get("isa_flags", [])),
         },

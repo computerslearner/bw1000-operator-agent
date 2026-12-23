@@ -528,3 +528,13 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 尚未进行新的真实模型请求、BW1000 编译、正确性或性能测试。工作树中此前未提交实验修改仍保持未纳入本轮提交。
 
 - `89d6876` 修复 `optimization/hip_profile.load_profile` 对已归一化 `hcu-hip-profile-v1` 二次归一化会丢失静态 MMAC/launch 事实的问题。新增回归测试，实测 L04 shape-context 现在可根据 `static_mmac_instructions=0` 路由到 `matrix_instruction_probe`，上下文生成已用本地导入的 G0、Profile 和硬件快照做过 CLI 验证。
+
+## 2026-12-23 多形状 HIP 微核模板库 v2/v2.1 与四算子全量实卡突破（`feature/hip-multishape-agent`）
+
+- 在不触碰并行会话未提交文件（`agent/hip_campaign.py`、`agent/hip_prompt_cards.py`、`agent/hip_roles.py`、`agent/hip_shape_feedback.py`、`agent/source_campaign.py`、`agent/hip_ten_operator_campaign.py`、`optimization/continuous_inheritance.py`、`optimization/hip_metric_router.py`、`tests/test_hip_campaign_and_audit.py`、`tests/test_hip_live_runner.py`、`学习/第六周任务/*`）的前提下，完善了 `optimization/hip_multishape.py`、`optimization/hip_isa_pmc.py`、`optimization/hip_verifier.py`、`optimization/hip_live_runner.py`，并新增 `optimization/hip_gfx936_library.py`、`scripts/hip_deep_optimize.py`、`tests/test_hip_gfx936_library.py`。
+- 实卡严守隔离（避开 `0–3` 号卡 Qwen3.8 与 `6` 号卡 Codex 并行任务，仅使用 `4/5/7` 号卡及服务器 `/home/ubuntu/tmp/hip-multishape-agent-20261222/`）。通过官方 `runner.evaluate` + 同卡 `2 A/A + 3 A/B` `runner.compare` + 三路 `hipprof` PMC + 零调参 `paired_agent_holdout_v1.json` 评测（全部 `formal_performance_eligible=false`）：
+  - `layernorm_compat_v1`（Card 4）：`1/10 → 10/10`，`24.8616x vs G0`（`0.2734x → 6.7097x vs PT`），holdout `H01=8.365x PT`、`H02=7.901x PT`。
+  - `reduce_sum_v1`（Card 7）：`1/10 → 10/10`，`2.1015x vs G0`（`1.1194x → 2.3319x vs PT`），`kahan_f32` 全族 `lds=0`，holdout `H01=3.341x PT`、`H02=2.826x PT`。
+  - `matmul_v1` v2.1（Card 5）：`1/10 → 10/10`，`4.8256x vs G0`（`0.5210x → 2.5030x vs PT`），`L03=163.08us (54.383x G0 / 3.639x PT)`、`L04=252.479us (10.610x G0 / 2.121x PT)`、`M04=27.532us (2.478x G0 / 1.672x PT)`，holdout `H01=2.358x PT`、`H02=2.601x PT`。
+  - `matmul_bias_silu_v1` v2.1（Card 7）：`3/10 → 8/10`，`3.7165x vs G0`（`0.7114x → 2.6593x vs PT`）；自动检测并拦截 4 族 `f16_mmac` 双舍入越界（含 `M01` `uniform-s59007-negA` `max_err=0.0195312`），自动回退 `f32_mmac`，在 0 误差的 `small_decode`/`irregular_tail` 保留 `f16_mmac`。
+- 详情见 `docs/BW1000多形状HIP源码Agent优化系统设计方案.md` 第 7 节；本地精简证据存于 gitignored `results/hip_deep_opt_20261223/`。下一步可将该模板库作为代码骨架接入 `agent.hip_campaign ablate` 做多种子、多算子统计显著消融，并视需拓展 `softmax_v1` 短行与 `matmul_bias_silu_v1` `L03/L04` 性能边界研究。

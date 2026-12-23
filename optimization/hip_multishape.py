@@ -624,6 +624,65 @@ __device__ __forceinline__ __half hlk_dual_round_bias_silu_f16(float acc_f32, __
     float y_f = df / (1.0f + expf(-df));
     return __float2half_rn(y_f);
 }
+
+// Silicon-verified BW1000 gfx936 Wave64 16x16x8 FP32->FP32 MMAC (AGPR=0, VGPR accumulator).
+// Exact same 1-hot lane map as 16x16x16f16: for lane = threadIdx.x & 63, r = lane & 15, g = lane >> 4:
+//   va[i] = A[m = r, k = g*2 + i]  (i = 0, 1)
+//   vb[i] = B[k = g*2 + i, n = r]  (i = 0, 1)
+//   vc[i] accumulates C[m = i*4 + g, n = r] (i = 0..3, coalesced row-major store!)
+typedef float hlk_f32x2 __attribute__((ext_vector_type(2)));
+__device__ __forceinline__ hlk_f32x4 hlk_mmac_f32_16x16x8_f32(
+    hlk_f32x2 va,
+    hlk_f32x2 vb,
+    hlk_f32x4 vc
+) {
+    return __builtin_amdgcn_mmac_f32_16x16x8f32(vb, va, vc);
+}
+
+__device__ __forceinline__ bool hlk_is_aligned16(const void* ptr) {
+    return (reinterpret_cast<uintptr_t>(ptr) & 15u) == 0u;
+}
+
+__device__ __forceinline__ void hlk_kahan_add_f32(float& sum, float& comp, float val) {
+    float y = val - comp;
+    float t = sum + y;
+    comp = (t - sum) - y;
+    sum = t;
+}
+
+__device__ __forceinline__ double hlk_wave64_sum_f64(double v) {
+    v += __shfl_xor(v, 32, 64);
+    v += __shfl_xor(v, 16, 64);
+    v += __shfl_xor(v, 8, 64);
+    v += __shfl_xor(v, 4, 64);
+    v += __shfl_xor(v, 2, 64);
+    v += __shfl_xor(v, 1, 64);
+    return v;
+}
+
+__device__ __forceinline__ double hlk_block_sum_f64(double v, double* smem_waves) {
+    v = hlk_wave64_sum_f64(v);
+    int tid = threadIdx.x;
+    int wave_id = tid >> 6;
+    int lane_id = tid & 63;
+    int num_waves = (blockDim.x + 63) >> 6;
+    if (num_waves <= 1) {
+        return v;
+    }
+    if (lane_id == 0) {
+        smem_waves[wave_id] = v;
+    }
+    __syncthreads();
+    if (wave_id == 0) {
+        double wv = (lane_id < num_waves) ? smem_waves[lane_id] : 0.0;
+        double total = hlk_wave64_sum_f64(wv);
+        if (lane_id == 0) {
+            smem_waves[0] = total;
+        }
+    }
+    __syncthreads();
+    return smem_waves[0];
+}
 #endif
 """
 

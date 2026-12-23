@@ -198,3 +198,44 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 | `single_agent` | `0000:9e:00.0` | PASS | none (`G0`) | `1.0x` / `1.1223x` | 2 (0) | 20,672 | `gate0_preflight -> gate0_preflight` |
 
 **消融实测观察**：`single_agent`（无隔离 Debugger）两轮全部止步于 `gate0_preflight`（0 次编译/上卡），而三角色分离的三个实验臂（`full_isa_pmc`、`wall_only`、`blind_hip`）均成功穿透至真实 GPU 数值校验（`eval-*`）；三臂在 `L04 (2048×8192)` 上均出现仅 `1.526e-5` 的 FP32 累加次序微小误差（严于 `1e-5` 容差），被 Gate 2 一致拦截。后续需在 `ablation` 阶段结合更高轮次预算（如 4–6 轮）及 FP64/Kahan 归约或已校准 `mmac` 骨架代码模板，形成跨多算子、多种子的统计显著消融曲线。
+
+---
+
+## 7. `gfx936` 参数化微核模板库（`v2`/`v2.1`）与四算子全量实卡突破（2026-12-23）
+
+### 7.1 核心工程升级
+
+在保留第 1–6 节多形状几何分区（零 `==` 形状特判）、四层门禁与三角色隔离的前提下，新增参数化微核模板库与端到端实卡评估闭环（均绑定 `BW1000_H`, `gfx936:sramecc+:xnack-`, `80` CUs, `wave=64`，严格避开 `0–3` 号卡 Qwen3.8 与并行任务占用的 `6` 号卡）：
+
+1. **新增实卡校准原语（`optimization/hip_multishape.py`）**：`hlk_mmac_f32_16x16x8_f32`（3 参数 `__builtin_amdgcn_mmac_f32_16x16x8f32(vb, va, vc)`，与 `f16_mmac` 共享相同 lane 映射）、`hlk_is_aligned16`、`hlk_kahan_add_f32`、`hlk_wave64_sum_f64`、`hlk_block_sum_f64`。
+2. **ISA 静态诊断增强（`optimization/hip_isa_pmc.py`）**：拆分 `v_mmac_f16_count` / `v_mmac_f32_count`，新增 `lds_read_mix` / `lds_read_vec_ratio`、`global_store_dwordx4_ratio`、`sfu_op_count` 与 `SCALARIZED_LDS_READ` / `UNVECTORIZED_GLOBAL_STORE` 规则。
+3. **动态发射地板判定（`optimization/hip_live_runner.py`）**：`should_skip_regime` 在已测得 `G0` 耗时高于原生发射地板（`6.0 us`）时自动放行小形状优化（实测 TileLang `G0` 在 `S01/S02` 存在 `~12–28.5 us` 地板，原生 HIP 可压至 `4.2–4.4 us`）。
+4. **参数化微核模板库（`optimization/hip_gfx936_library.py`）与端到端脚本（`scripts/hip_deep_optimize.py`）**：
+   - `make_reduce_sum_hip`：`fp32`/`kahan_f32`/`fp64`、`uint4`/`half2` 逐行对齐保护、多行 Wave64（`lds=0`）；
+   - `make_layernorm_hip`：`half_regs`/`lds`/`two_pass` 编译期定长寄存器缓存；
+   - `make_mmac_gemm_v2_hip`：消除 v1 四大瓶颈——① 外积前将 `va[TM]`/`vb[TN]` 一次提至寄存器；② `transposed_vec4`（`f16_mmac`, 4×4 寄存器位转置 + `ds_write_b64` + `pad=4` 无 bank 冲突 `ds_read_b64`）、`transposed_vec2`（`f32_mmac`, `pad=2`）与 `row_major`（`ds_write_b128`, `pad=8`）；③ `reg_prefetch` 单份 LDS 寄存器预取（重叠全局访存与 `v_mmac`）；④ 解耦 `full_mn` 与 `% 8` 对齐并为奇数尾形状（`M04: 257×1025×513`）启用无分支内部寄存器预取；
+   - `scripts/hip_deep_optimize.py`：集成 `torch.cuda.Event` top-5 复测竞速、`top-k` 回退确认、官方 `runner.evaluate`、同卡 `2 A/A + 3 A/B` `runner.compare`、三路 `hipprof` PMC 及零调参 `configs/paired_agent_holdout_v1.json` 评测。
+
+### 7.2 四大核心算子 40 形状实卡总表（均 `formal_performance_eligible=false`）
+
+> 以下三套分母严格分离：**`vs G0`** 与 **`vs PyTorch FP32 ref`** 均来自同卡官方 `runner.evaluate` 完整调用墙钟（`2 A/A + 3 A/B` 全族 `kept=True`）；**`FP16 Lib`** 仅作 `sweep_summary` 的 `CUDA Event` 诊断参照，不混入达标统计。
+
+| 算子 | 物理卡 / PCI | `>=1.5x vs PT`（`G0 → Opt`） | 10 形状几何平均 `vs G0` | 10 形状几何平均 `vs PT`（`G0 → Opt`） | 零调参未见 Holdout（`H01` / `H02`） | 本地证据目录 |
+|---|---|---:|---:|---:|---|---|
+| **`layernorm_compat_v1`** | Card 4 / `0000:86:00.0` | `1/10 → 10/10` | **`24.8616x`** | `0.2734x → 6.7097x` | `8.365x PT (35.71x G0)` / `7.901x PT (54.81x G0)` | `results/hip_deep_opt_20261223/layernorm_compat_v1/` |
+| **`reduce_sum_v1`** | Card 7 / `0000:9e:00.0` | `1/10 → 10/10` | **`2.1015x`** | `1.1194x → 2.3319x` | `3.341x PT (2.315x G0)` / `2.826x PT (1.646x G0)` | `results/hip_deep_opt_20261223/reduce_sum_v1_polish/` |
+| **`matmul_v1` (v2.1)** | Card 5 / `0000:b8:00.0` | `1/10 → 10/10` | **`4.8256x`** | `0.5210x → 2.5030x` | `2.358x PT (2.941x G0)` / `2.601x PT (8.290x G0)` | `results/hip_deep_opt_20261223/matmul_v1_v21/` |
+| **`matmul_bias_silu_v1` (v2.1)** | Card 7 / `0000:9e:00.0` | `3/10 → 8/10` | **`3.7165x`** | `0.7114x → 2.6593x` | （holdout 未定义该任务） | `results/hip_deep_opt_20261223/matmul_bias_silu_v1_v21/` |
+
+**跨算子总达标：`6/40 → 38/40`（95%，其中 3 个算子 `10/10` 满贯）**；所有 22/22 形状族通过同卡 `2 A/A + 3 A/B` 保守确认。
+
+### 7.3 关键硬件发现与科学边界
+
+1. **`layernorm_compat_v1` 三路 `hipprof` 反转现象**：全 5 族获胜核均为 `lds=0` + `threads_per_row=64` + `rows_per_block=4/8` + `half_regs` 单遍寄存器缓存。核耗时骤降 **`-10 ~ -283 us`**（`M04` 达 `54.52x vs G0`、`L01` 达 `62.80x vs G0`），而 `l2_hit_pct` 同步下降 **`-45.9% ~ -80.9%`**（`M03` `l1_stall_pct -15.222%`）——直接证实 `G0` 的高 L2 命中率源自多遍重复读取同一行输入的伪命中开销，单遍寄存器缓存消除重复流量后仅剩冷缺失 DRAM 流式访问。
+2. **`reduce_sum_v1` 严格精度闭环**：全 5 族获胜核均为 `kahan_f32` + `lds=0` + `rows_per_block=2/4/8`（`M01: 12.236 → 4.298 us = 2.847x vs G0 / 2.358x vs PT`），一次通过 `L04 (2048×8192)` 严格 `1e-5` 容差与抵消探针。
+3. **`matmul_v1` 全族 `reg_prefetch` + `TM=1/TN=1` 突破**：
+   - `matmul_v1` v2 → v2.1 全 6 族获胜核全部采用 `pipeline='reg_prefetch'`；关键大形状 `L03 (512×4096×4096)` **`8,868.832 → 163.080 us`（`54.383x vs G0` / `3.639x vs PT`）**、`L04 (4096×512×4096)` **`2,678.764 → 252.479 us`（`10.610x vs G0` / `2.121x vs PT`）**、`L02` **`348.322 → 36.069 us`（`9.657x vs G0` / `2.369x vs PT`）**。
+   - 奇数尾形状 **`M04 (257×1025×513)`** 通过 `w=4×4`（`1024` 线程、`TM=1, TN=1`、极低 VGPR）+ 非对齐内部 `reg_prefetch`，在 Card 4 独立探针中 **`36.47 us` 击败 `FP16 torch.mm` `42.57 us`（`1.17x vs Lib`）**，并在 Card 5 官方评测中 **`68.219 → 27.532 us`（`2.478x vs G0` / `1.672x vs PT`）**。
+4. **`matmul_bias_silu_v1` 自动混合精度路由（零形状 `==` 特判）**：
+   - 在严格双 FP16 舍入探针（`uniform-s2026`、`uniform-s59007`、`uniform-s59007-negA`、`dual_round_witness`）下，`wide_long_k`（`M01`）全部 39 个 `f16_mmac` 候选在 `uniform-s59007-negA` 均出现 `bad=1, max_err=0.0195312`（精准复现历史 `D05-affine-rounding-s59007` 见证 `0.01953125`）；`large_square`、`medium_cu_fill`、`tall_long_k` 全部 39 个 `f16_mmac` 候选在 `uniform-s2026` 分别出现 `2/1/4` 个双舍入越界元素。
+   - 系统自动将上述 4 族回退至精确 `FP16→FP32` 的 `v_mmac_16x16x8_f32`（`transposed_vec2 + reg_prefetch + BK=32 + w=4×4`），同时在 0 误差的 `small_decode`（`S01=8.555x PT`, `S02=6.344x PT`）与 `irregular_tail`（`M04=29.338 us = 10.291x G0 / 2.602x PT`）保留高速 `f16_mmac`，将达标数从 `3/10` 推至 **`8/10`**（`L03=533.293 us = 7.318x G0 / 1.346x PT`，`L04=677.581 us = 5.783x G0 / 0.970x PT`，如实反映 `v_mmac_16x16x8_f32` 相对 `f16_mmac` 的吞吐与双舍入精度帕累托前沿）。
