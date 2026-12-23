@@ -24,10 +24,16 @@ from optimization.candidates import STORE, CandidateStore
 from optimization.hip_compiler import DTKHipccBackend
 from optimization.hip_gfx936_library import (
     GeneratedHIPKernel,
+    make_add_relu_hip,
     make_layernorm_hip,
     make_mmac_gemm_hip,
     make_mmac_gemm_v2_hip,
     make_reduce_sum_hip,
+    make_residual_rmsnorm_hip,
+    make_rmsnorm_hip,
+    make_silu_hip,
+    make_softmax_hip,
+    make_swiglu_hip,
 )
 from optimization.hip_isa_pmc import analyze_gfx936_assembly, build_parent_candidate_diff
 from optimization.hip_live_runner import (
@@ -67,6 +73,53 @@ def _geomean(vals: Sequence[float]) -> float | None:
 
 def candidate_grid(task_key: str, regime_id: str, kernel_gen: str = "v2") -> list[GeneratedHIPKernel]:
     """Structured single-axis BW1000 gfx936 candidate grids per operator family."""
+    if task_key in ("add_relu_fp16_v1", "silu_fp16_dev_v1", "swiglu_fp16_v1"):
+        factory = {
+            "add_relu_fp16_v1": make_add_relu_hip,
+            "silu_fp16_dev_v1": make_silu_hip,
+            "swiglu_fp16_v1": make_swiglu_hip,
+        }[task_key]
+        prefix = {"add_relu_fp16_v1": "ar", "silu_fp16_dev_v1": "sl", "swiglu_fp16_v1": "sg"}[task_key]
+        specs = [
+            (64, 8, 1),
+            (128, 8, 1),
+            (256, 8, 1),
+            (256, 8, 2),
+            (256, 8, 4),
+            (512, 8, 1),
+            (512, 8, 2),
+            (1024, 8, 1),
+            (256, 1, 1),
+        ]
+        return [
+            factory(symbol=f"{prefix}_{regime_id}_c{idx}", block_threads=bt, vec_width=vec, items_per_thread=ipt)
+            for idx, (bt, vec, ipt) in enumerate(specs)
+        ]
+
+    if task_key in ("softmax_v1", "rmsnorm_v1", "residual_rmsnorm_v1"):
+        factory = {
+            "softmax_v1": make_softmax_hip,
+            "rmsnorm_v1": make_rmsnorm_hip,
+            "residual_rmsnorm_v1": make_residual_rmsnorm_hip,
+        }[task_key]
+        prefix = {"softmax_v1": "sm", "rmsnorm_v1": "rn", "residual_rmsnorm_v1": "rrn"}[task_key]
+        specs = [
+            (64, 1, 8, "half_regs"),
+            (64, 2, 8, "half_regs"),
+            (64, 4, 8, "half_regs"),
+            (64, 8, 8, "half_regs"),
+            (128, 1, 8, "half_regs"),
+            (256, 1, 8, "half_regs"),
+            (512, 1, 8, "half_regs"),
+            (1024, 1, 8, "half_regs"),
+            (64, 4, 8, "two_pass"),
+            (256, 1, 8, "two_pass"),
+        ]
+        return [
+            factory(symbol=f"{prefix}_{regime_id}_c{idx}", threads_per_row=tpr, rows_per_block=rpb, vec_width=vec, cache_mode=cm)  # type: ignore[arg-type]
+            for idx, (tpr, rpb, vec, cm) in enumerate(specs)
+        ]
+
     if task_key == "reduce_sum_v1":
         specs = [
             (64, 1, 8, "kahan_f32"),
@@ -1001,7 +1054,22 @@ def run_deep_optimize(args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", required=True, choices=("reduce_sum_v1", "layernorm_compat_v1", "matmul_v1", "matmul_bias_silu_v1"))
+    parser.add_argument(
+        "--task",
+        required=True,
+        choices=(
+            "add_relu_fp16_v1",
+            "silu_fp16_dev_v1",
+            "swiglu_fp16_v1",
+            "reduce_sum_v1",
+            "softmax_v1",
+            "rmsnorm_v1",
+            "layernorm_compat_v1",
+            "residual_rmsnorm_v1",
+            "matmul_v1",
+            "matmul_bias_silu_v1",
+        ),
+    )
     parser.add_argument("--card", type=int, required=True, help="Explicit idle card strictly in {4,5,6,7} (never 0-3).")
     parser.add_argument("--cpu-affinity", default="16")
     parser.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")

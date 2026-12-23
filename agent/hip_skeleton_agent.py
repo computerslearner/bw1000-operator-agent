@@ -1,0 +1,1379 @@
+"""Skeleton-guided multi-shape tri-role native HIP optimization agent (`HIP-Forge v3`).
+
+Combines:
+- Tri-role isolation (Judge / Coder / isolated Debugger) inspired by EGG,
+- Compact hardware-grounded feedback loops inspired by CudaForge,
+- BW1000 (`gfx936`, 80 CUs, Wave64, no AGPR) reality via `hip_gfx936_library` skeletons
+  plus optional free-form native HIP patches, all guarded by Gate 0 -> 1 -> 2 -> 3.
+
+Zero dependency on uncommitted parallel-session files in `agent/hip_campaign.py` or `agent/hip_roles.py`.
+Strictly enforces Cards 4-7 ONLY via `validate_compute_card_selection` (never Cards 0-3).
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import math
+import statistics
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Mapping, Protocol, Sequence
+
+from optimization.candidates import STORE, CandidateStore
+from optimization.hip_compiler import DTKHipccBackend
+from optimization.hip_gfx936_library import (
+    SKELETON_CATALOG,
+    describe_skeleton_for_task,
+    instantiate_skeleton,
+)
+from optimization.hip_isa_pmc import analyze_gfx936_assembly, build_parent_candidate_diff
+from optimization.hip_live_runner import (
+    LiveBW1000EvaluatorBackend,
+    _extract_timing_metrics,
+    admit_bw1000_compute_card,
+    validate_compute_card_selection,
+)
+from optimization.hip_multishape import (
+    HIPLaunchSpec,
+    MultiShapePortfolio,
+    HIPRegimeVariant,
+    load_hip_regime_config,
+    partition_task_shapes,
+    register_portfolio_bundle,
+)
+from optimization.hip_seed_extractor import (
+    build_task_abi_contract,
+    initialize_portfolio_from_frozen_g0,
+)
+from optimization.hip_verifier import preflight_hip_variant
+from optimization.shape_gates import assess_windows
+from optimization.shape_registry import load_shape_spec, task_shapes
+from runner.device_package import LaunchGraph, checked_graph, prepare_launch
+from runner.task_registry import get_task_adapter
+
+ABLATION_ARMS = ("full_isa_pmc", "wall_only", "blind_hip", "single_agent")
+
+
+# ---------------------------------------------------------------------------
+# Strict xgrammar-compatible JSON Schemas
+# ---------------------------------------------------------------------------
+
+JUDGE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "target_regime_id",
+        "hypothesis",
+        "preferred_action",
+        "target_knobs_json",
+        "stop_early",
+    ],
+    "properties": {
+        "target_regime_id": {"type": "string"},
+        "hypothesis": {"type": "string"},
+        "preferred_action": {"type": "string", "enum": ["instantiate_skeleton", "custom_hip_patch"]},
+        "target_knobs_json": {"type": "string"},
+        "stop_early": {"type": "boolean"},
+    },
+}
+
+CODER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "action",
+        "knobs_json",
+        "symbol",
+        "hip_source",
+        "grid_x",
+        "grid_y",
+        "grid_z",
+        "block_x",
+        "rationale",
+    ],
+    "properties": {
+        "action": {"type": "string", "enum": ["instantiate_skeleton", "custom_hip_patch"]},
+        "knobs_json": {"type": "string"},
+        "symbol": {"type": "string"},
+        "hip_source": {"type": "string"},
+        "grid_x": {"type": "string"},
+        "grid_y": {"type": "string"},
+        "grid_z": {"type": "string"},
+        "block_x": {"type": "integer"},
+        "rationale": {"type": "string"},
+    },
+}
+
+DEBUGGER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "diagnosis",
+        "action",
+        "knobs_json",
+        "symbol",
+        "hip_source",
+        "grid_x",
+        "grid_y",
+        "grid_z",
+        "block_x",
+    ],
+    "properties": {
+        "diagnosis": {"type": "string"},
+        "action": {"type": "string", "enum": ["instantiate_skeleton", "custom_hip_patch"]},
+        "knobs_json": {"type": "string"},
+        "symbol": {"type": "string"},
+        "hip_source": {"type": "string"},
+        "grid_x": {"type": "string"},
+        "grid_y": {"type": "string"},
+        "grid_z": {"type": "string"},
+        "block_x": {"type": "integer"},
+    },
+}
+
+SINGLE_AGENT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "target_regime_id",
+        "hypothesis",
+        "action",
+        "knobs_json",
+        "symbol",
+        "hip_source",
+        "grid_x",
+        "grid_y",
+        "grid_z",
+        "block_x",
+        "stop_early",
+    ],
+    "properties": {
+        "target_regime_id": {"type": "string"},
+        "hypothesis": {"type": "string"},
+        "action": {"type": "string", "enum": ["instantiate_skeleton", "custom_hip_patch"]},
+        "knobs_json": {"type": "string"},
+        "symbol": {"type": "string"},
+        "hip_source": {"type": "string"},
+        "grid_x": {"type": "string"},
+        "grid_y": {"type": "string"},
+        "grid_z": {"type": "string"},
+        "block_x": {"type": "integer"},
+        "stop_early": {"type": "boolean"},
+    },
+}
+
+ALL_SCHEMAS: dict[str, dict[str, Any]] = {
+    "judge": JUDGE_SCHEMA,
+    "coder": CODER_SCHEMA,
+    "debugger": DEBUGGER_SCHEMA,
+    "single_agent": SINGLE_AGENT_SCHEMA,
+}
+
+def validate_xgrammar_schema(schema: Mapping[str, Any]) -> list[str]:
+    """Fail-closed check that JSON schema uses the strict xgrammar-compatible subset."""
+    errs: list[str] = []
+    if schema.get("type") != "object":
+        errs.append("root type must be 'object'")
+    if schema.get("additionalProperties") is not False:
+        errs.append("root additionalProperties must be false")
+    props = schema.get("properties")
+    req = schema.get("required")
+    if not isinstance(props, Mapping):
+        errs.append("properties must be an object")
+        return errs
+    if not isinstance(req, list) or not all(isinstance(k, str) for k in req):
+        errs.append("required must be a list of strings")
+        return errs
+    missing = [k for k in req if k not in props]
+    if missing:
+        errs.append(f"required keys missing from properties: {missing}")
+    for k, v in props.items():
+        if not isinstance(v, Mapping):
+            errs.append(f"property {k!r} must be a schema object")
+            continue
+        for banned in ("anyOf", "oneOf", "allOf", "patternProperties"):
+            if banned in v:
+                errs.append(f"property {k!r} uses unsupported xgrammar construct {banned!r}")
+        if v.get("type") not in ("string", "integer", "number", "boolean"):
+            errs.append(f"property {k!r} must use primitive scalar type, got {v.get('type')!r}")
+    return errs
+
+
+for _name, _sch in ALL_SCHEMAS.items():
+    _errs = validate_xgrammar_schema(_sch)
+    if _errs:
+        raise ValueError(f"schema {_name!r} failed xgrammar validation: {_errs}")
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _write_json(path: Path, data: Any) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = (json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+    path.write_bytes(raw)
+    return _sha256_bytes(raw)
+
+
+def _geomean(vals: Sequence[float]) -> float | None:
+    pos = [float(v) for v in vals if v is not None and float(v) > 0.0 and math.isfinite(float(v))]
+    if not pos:
+        return None
+    return math.exp(sum(math.log(v) for v in pos) / len(pos))
+
+
+# ---------------------------------------------------------------------------
+# LLM transport with SHA-256 receipt logging
+# ---------------------------------------------------------------------------
+
+@dataclass
+class LLMCallResult:
+    parsed: dict[str, Any]
+    prompt_tokens: int
+    completion_tokens: int
+    elapsed_s: float
+    raw_text: str
+
+
+class LLMTransport(Protocol):
+    def invoke(
+        self,
+        *,
+        role: str,
+        system_prompt: str,
+        user_payload: Mapping[str, Any],
+        schema: Mapping[str, Any],
+        receipt_dir: Path,
+        max_tokens: int = 4096,
+    ) -> LLMCallResult:
+        ...
+
+
+class OpenAICompatTransport:
+    """Serialized OpenAI-compatible HTTP client (vLLM Qwen3.8 + xgrammar json_schema)."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str = "http://127.0.0.1:8003/v1",
+        model: str = "Qwen3.8-Flash-Next",
+        temperature: float = 0.2,
+        timeout_s: float = 180.0,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.temperature = temperature
+        self.timeout_s = timeout_s
+
+    def invoke(
+        self,
+        *,
+        role: str,
+        system_prompt: str,
+        user_payload: Mapping[str, Any],
+        schema: Mapping[str, Any],
+        receipt_dir: Path,
+        max_tokens: int = 4096,
+    ) -> LLMCallResult:
+        receipt_dir.mkdir(parents=True, exist_ok=True)
+        body = {
+            "model": self.model,
+            "temperature": self.temperature,
+            "max_tokens": max_tokens,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False, sort_keys=True)},
+            ],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": f"hip_skeleton_{role}", "strict": True, "schema": dict(schema)},
+            },
+        }
+        req_sha = _write_json(receipt_dir / "request.json", body)
+        state: dict[str, Any] = {
+            "role": role,
+            "status": "dispatched",
+            "request_sha256": req_sha,
+            "model": self.model,
+            "base_url": self.base_url,
+            "timestamp_start": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        }
+        _write_json(receipt_dir / "request-state.json", state)
+
+        t0 = time.monotonic()
+        req = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                resp_raw = resp.read()
+        except Exception as exc:
+            state["status"] = "model_error"
+            state["error"] = str(exc)[:400]
+            _write_json(receipt_dir / "request-state.json", state)
+            raise RuntimeError(f"LLM request failed for role={role}: {exc}") from exc
+
+        elapsed = time.monotonic() - t0
+        resp_obj = json.loads(resp_raw.decode("utf-8"))
+        resp_sha = _write_json(receipt_dir / "response.json", resp_obj)
+        choice = resp_obj["choices"][0]
+        finish = choice.get("finish_reason")
+        content = choice["message"].get("content") or ""
+        usage = resp_obj.get("usage") or {}
+        pt = int(usage.get("prompt_tokens") or 0)
+        ct = int(usage.get("completion_tokens") or 0)
+        state.update(
+            {
+                "status": "complete" if finish != "length" else "model_output_truncated",
+                "response_sha256": resp_sha,
+                "finish_reason": finish,
+                "prompt_tokens": pt,
+                "completion_tokens": ct,
+                "elapsed_s": round(elapsed, 3),
+            }
+        )
+        _write_json(receipt_dir / "request-state.json", state)
+        if finish == "length":
+            raise ValueError(f"model_output_truncated for role={role} ({ct} tokens)")
+        parsed = json.loads(content)
+        return LLMCallResult(parsed=parsed, prompt_tokens=pt, completion_tokens=ct, elapsed_s=elapsed, raw_text=content)
+
+
+# ---------------------------------------------------------------------------
+# Strict ablation-safe prompt payload builders
+# ---------------------------------------------------------------------------
+
+def _sanitize_isa(isa: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    if not isa:
+        return None
+    keep = (
+        "vgpr_count",
+        "sgpr_count",
+        "scratch_spill_bytes",
+        "lds_total_bytes",
+        "v_mmac_count",
+        "v_mmac_f16_count",
+        "v_mmac_f32_count",
+        "lds_read_vec_ratio",
+        "dwordx4_ratio",
+        "global_store_dwordx4_ratio",
+        "sfu_op_count",
+        "isa_flags",
+    )
+    return {k: isa[k] for k in keep if k in isa}
+
+
+def _sanitize_pmc(pmc: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    if not pmc:
+        return None
+    kernels = pmc.get("kernels") or []
+    k0 = kernels[0] if kernels else pmc
+    keep = ("kernel_time_us", "l1_stall_pct", "l2_hit_pct", "l2_read_amplification", "l2_write_amplification")
+    return {k: k0[k] for k in keep if k in k0}
+
+
+def build_judge_payload(
+    *,
+    arm: str,
+    task_key: str,
+    round_idx: int,
+    max_rounds: int,
+    grouped_shapes: Mapping[str, Sequence[Mapping[str, Any]]],
+    regime_state: Mapping[str, dict[str, Any]],
+    history: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Construct arm-filtered observation payload with ZERO leakage for `blind_hip` & `wall_only`."""
+    regimes_view: list[dict[str, Any]] = []
+    for rid, rows in grouped_shapes.items():
+        st = regime_state.get(rid) or {}
+        entry: dict[str, Any] = {
+            "regime_id": rid,
+            "shapes": [{"shape_id": r["shape_id"], "dims": r["values"]} for r in rows],
+            "promoted_count": int(st.get("promoted_count", 0)),
+            "current_knobs": st.get("current_knobs"),
+            "already_tried_knobs": list(st.get("tried_knobs") or [])[-8:],
+        }
+        if arm in ("wall_only", "full_isa_pmc"):
+            entry["shape_timings"] = st.get("shape_timings") or {}
+        if arm == "full_isa_pmc":
+            entry["static_isa"] = _sanitize_isa(st.get("isa"))
+            entry["pmc"] = _sanitize_pmc(st.get("pmc"))
+        regimes_view.append(entry)
+
+    # Filter history strictly by arm so no forbidden metrics sneak through past summaries
+    hist_view: list[dict[str, Any]] = []
+    for item in history[-12:]:
+        h: dict[str, Any] = {
+            "round": item.get("round"),
+            "regime_id": item.get("regime_id"),
+            "action": item.get("action"),
+            "knobs": item.get("knobs"),
+            "outcome": item.get("outcome"),
+        }
+        if arm in ("wall_only", "full_isa_pmc"):
+            h["regime_geomean_vs_g0"] = item.get("regime_geomean_vs_g0")
+        if arm == "full_isa_pmc":
+            h["numeric_precision_hint"] = item.get("numeric_precision_hint")
+            h["isa_diff"] = item.get("isa_diff")
+        hist_view.append(h)
+
+    return {
+        "task_key": task_key,
+        "arm": arm,
+        "round": round_idx,
+        "max_rounds": max_rounds,
+        "hardware": {"arch": "gfx936", "product": "BW1000_H", "compute_units": 80, "wavefront": 64, "lds_bytes": 65536, "agpr": False},
+        "skeleton": describe_skeleton_for_task(task_key),
+        "regimes": regimes_view,
+        "recent_history": hist_view,
+    }
+
+
+def build_coder_payload(
+    *,
+    task_key: str,
+    regime_id: str,
+    shapes: Sequence[Mapping[str, Any]],
+    judge_decision: Mapping[str, Any],
+    parent_knobs: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Coder payload intentionally excludes isolated Debugger diagnostics."""
+    return {
+        "task_key": task_key,
+        "regime_id": regime_id,
+        "shapes": [{"shape_id": r["shape_id"], "dims": r["values"]} for r in shapes],
+        "hypothesis": judge_decision.get("hypothesis", ""),
+        "preferred_action": judge_decision.get("preferred_action", "instantiate_skeleton"),
+        "target_knobs_json": judge_decision.get("target_knobs_json", "{}"),
+        "parent_knobs": dict(parent_knobs or {}),
+        "skeleton": describe_skeleton_for_task(task_key),
+    }
+
+
+def build_debugger_payload(
+    *,
+    task_key: str,
+    regime_id: str,
+    shapes: Sequence[Mapping[str, Any]],
+    failed_stage: str,
+    failure_diagnostic: str,
+    failing_action: str,
+    failing_knobs: Mapping[str, Any] | None,
+    failing_hip_source: str,
+) -> dict[str, Any]:
+    """Isolated Debugger sees exact compiler/numeric/witness error without polluting Judge/Coder."""
+    return {
+        "task_key": task_key,
+        "regime_id": regime_id,
+        "shapes": [{"shape_id": r["shape_id"], "dims": r["values"]} for r in shapes],
+        "failed_stage": failed_stage,
+        "failure_diagnostic": failure_diagnostic[:1800],
+        "failing_action": failing_action,
+        "failing_knobs": dict(failing_knobs or {}),
+        "failing_hip_source": failing_hip_source[:4000],
+        "skeleton": describe_skeleton_for_task(task_key),
+    }
+
+
+SYSTEM_JUDGE = (
+    "You are the Judge role in a BW1000 (gfx936, 80 CUs, Wave64, no AGPR) multi-shape HIP kernel optimizer. "
+    "Pick ONE target_regime_id with highest optimization headroom based strictly on the provided evidence. "
+    "Prioritize regimes with promoted_count == 0 before refining already-promoted regimes. "
+    "NEVER repeat a knob dict already listed in that regime's already_tried_knobs. "
+    "Put concrete JSON knob overrides in target_knobs_json (e.g. '{\"rows_per_block\":4,\"accum_mode\":\"kahan_f32\"}'). "
+    "Never invent unmeasured counters. Output strictly valid JSON matching the schema."
+)
+
+SYSTEM_CODER = (
+    "You are the Coder role in a BW1000 (gfx936, Wave64, no AGPR) multi-shape HIP optimizer. "
+    "Prefer action='instantiate_skeleton' with valid knobs_json from skeleton.allowed_knobs (leaving hip_source='', grid_x/y/z='', block_x=64). "
+    "Only use action='custom_hip_patch' when you need custom HIP logic beyond the skeleton. "
+    "Output strictly valid JSON matching the schema."
+)
+
+SYSTEM_DEBUGGER = (
+    "You are the isolated Debugger role for BW1000 (gfx936, Wave64, no AGPR) HIP kernels. "
+    "Repair ONLY the failing gate error using failure_diagnostic. "
+    "For numeric drift on wide ReduceSum (>1e-5), switch accum_mode to 'kahan_f32' or 'fp64'. "
+    "For MatMul+Bias+SiLU dual-rounding failures (e.g. s59007 / s2026), switch precision to 'f32_mmac' with b_layout='transposed_vec2', pad_a=2, pad_b=2. "
+    "For misaligned tile/pad ValueErrors, align bm/bn to wm*16/wn*16 and pad to 4 (f16 transposed_vec4), 8 (row_major), or 2 (f32 transposed_vec2). "
+    "Output strictly valid JSON matching the schema."
+)
+
+SYSTEM_SINGLE = (
+    "You are a single-agent BW1000 (gfx936, 80 CUs, Wave64, no AGPR) multi-shape HIP kernel optimizer. "
+    "Prioritize regimes with promoted_count == 0 and NEVER repeat a knob dict already listed in already_tried_knobs. "
+    "In one step choose target_regime_id, hypothesis, and emit action='instantiate_skeleton' (with knobs_json) or 'custom_hip_patch'. "
+    "Output strictly valid JSON matching the schema."
+)
+
+
+# ---------------------------------------------------------------------------
+# Candidate construction & Gate 0-3 evaluation interface (mockable for tests)
+# ---------------------------------------------------------------------------
+
+def materialize_candidate_variant(
+    *,
+    task_key: str,
+    regime_id: str,
+    round_idx: int,
+    attempt_tag: str,
+    response: Mapping[str, Any],
+    parent_bundle_id: str,
+) -> tuple[HIPRegimeVariant, dict[str, Any], str]:
+    """Turn a Coder/Debugger/SingleAgent JSON response into a `HIPRegimeVariant`."""
+    action = str(response["action"])
+    sym = f"sk_{regime_id[:10]}_r{round_idx}_{attempt_tag}"
+    if action == "instantiate_skeleton":
+        raw_knobs = response.get("knobs_json") or "{}"
+        knobs = json.loads(raw_knobs) if isinstance(raw_knobs, str) else dict(raw_knobs)
+        if not isinstance(knobs, dict):
+            raise ValueError("knobs_json must decode to a JSON object")
+        gk = instantiate_skeleton(task_key, sym, knobs)
+        var = HIPRegimeVariant(
+            regime_id=regime_id,
+            hip_source=gk.hip_source,
+            launch_spec=gk.launch_spec,
+            primitive_id=gk.primitive_id,
+            parent_regime_source=parent_bundle_id,
+            round_index=round_idx,
+        )
+        return var, dict(gk.knobs), gk.hip_source
+
+    custom_sym = str(response.get("symbol") or sym).strip() or sym
+    src = str(response.get("hip_source") or "")
+    gx = str(response.get("grid_x") or "1").strip() or "1"
+    gy = str(response.get("grid_y") or "1").strip() or "1"
+    gz = str(response.get("grid_z") or "1").strip() or "1"
+    bx = int(response.get("block_x") or 64)
+    if not src.strip():
+        raise ValueError("custom_hip_patch requires non-empty hip_source")
+    launch = HIPLaunchSpec(symbol=custom_sym, block=(bx, 1, 1), grid_expr=(gx, gy, gz), shared_bytes_expr="0")
+    var = HIPRegimeVariant(
+        regime_id=regime_id,
+        hip_source=src,
+        launch_spec=launch,
+        primitive_id="custom_hip_patch",
+        parent_regime_source=parent_bundle_id,
+        round_index=round_idx,
+    )
+    return var, {"custom_hip": True, "block_x": bx, "grid_x": gx}, src
+
+
+@dataclass
+class GateOutcome:
+    passed: bool
+    failed_stage: str = ""
+    diagnostic: str = ""
+    numeric_precision_hint: str = ""
+    isa: dict[str, Any] | None = None
+    pmc: dict[str, Any] | None = None
+    kept: bool = False
+    statuses: dict[str, str] = field(default_factory=dict)
+    min_speedups_vs_g0: dict[str, float] = field(default_factory=dict)
+    regime_geomean_vs_g0: float | None = None
+    new_bundle_id: str | None = None
+
+
+class EvaluationEngine(Protocol):
+    def evaluate_baseline(self, portfolio: MultiShapePortfolio, out_dir: Path) -> tuple[str, dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+        ...
+
+    def evaluate_candidate(
+        self,
+        *,
+        task_key: str,
+        regime_id: str,
+        rows: Sequence[Mapping[str, Any]],
+        portfolio: MultiShapePortfolio,
+        g0_bundle_id: str,
+        parent_bundle_id: str,
+        variant: HIPRegimeVariant,
+        work_dir: Path,
+        collect_pmc: bool,
+    ) -> GateOutcome:
+        ...
+
+    def evaluate_final(
+        self,
+        *,
+        task_key: str,
+        g0_bundle_id: str,
+        portfolio: MultiShapePortfolio,
+        out_dir: Path,
+    ) -> dict[str, Any]:
+        ...
+
+
+class LiveBW1000EvaluationEngine:
+    """Real BW1000 Gate 0 -> 1 -> 2 -> 3 engine using DTK hipcc, official runner, and hipprof."""
+
+    def __init__(
+        self,
+        *,
+        task_key: str,
+        selected_card: dict[str, Any],
+        bound_env: dict[str, str],
+        shape_spec: str,
+        cpu_affinity: list[int],
+    ) -> None:
+        self.task_key = task_key
+        self.selected_card = selected_card
+        self.bound_env = bound_env
+        self.shape_spec = shape_spec
+        self.cpu_affinity = cpu_affinity
+        self.abi = build_task_abi_contract(task_key, shape_spec=shape_spec)
+        self.store = CandidateStore(STORE)
+        self.compiler = DTKHipccBackend()
+        self.adapter = get_task_adapter(task_key)
+        self.task = self.adapter.task
+        _, policy = self.adapter.load_contract("all", shape_spec=shape_spec)
+        self.atol = float(policy["tolerance"]["atol"])
+        self.rtol = float(policy["tolerance"]["rtol"])
+        self.is_matmul = task_key in ("matmul_v1", "matmul_bias_silu_v1")
+        self.evaluator = LiveBW1000EvaluatorBackend(
+            task_key=task_key,
+            selected_card=selected_card,
+            env=bound_env,
+            shape_spec=shape_spec,
+            cpu_affinity=cpu_affinity,
+        )
+
+    def _make_cases(self, dims: Sequence[int]) -> list[tuple[str, tuple]]:
+        import torch
+
+        base_row = {ax: int(v) for ax, v in zip(self.abi.axes, dims)}
+        cases: list[tuple[str, tuple]] = []
+        for pat, seed in (("uniform", 2026), ("uniform", 2027), ("zeros", 0), ("tail_probe", 0)):
+            inp = tuple(t.to("cuda") for t in self.task.reference.make_inputs({**base_row, "pattern": pat, "seed": seed}))
+            cases.append((f"{pat}-s{seed}", inp))
+        if self.task_key == "reduce_sum_v1":
+            m, n = int(dims[0]), int(dims[1])
+            cancel = torch.zeros((m, n), dtype=torch.float16, device="cuda")
+            if n >= 3:
+                cancel[:, 0] = 2048.0
+                cancel[:, 1] = -2048.0
+                cancel[:, -1] = 0.5
+            cases.append(("cancel_tail", (cancel,)))
+        elif self.task_key == "matmul_bias_silu_v1":
+            inp59 = tuple(t.to("cuda") for t in self.task.reference.make_inputs({**base_row, "pattern": "uniform", "seed": 59007}))
+            cases.append(("uniform-s59007", inp59))
+            cases.append(("uniform-s59007-negA", (-inp59[0].clone(), inp59[1].clone(), inp59[2].clone())))
+        return cases
+
+    def evaluate_baseline(
+        self,
+        portfolio: MultiShapePortfolio,
+        out_dir: Path,
+    ) -> tuple[str, dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+        g0_bundle = register_portfolio_bundle(self.store, portfolio, shape_spec=self.shape_spec)
+        rep, _ = self.evaluator.run_evaluate_cli(g0_bundle.id, out_dir / "g0-eval", check_only=False)
+        if rep.get("status") != "provisional_pass":
+            raise RuntimeError(f"G0 baseline eval failed: {rep.get('status')}")
+        metrics = _extract_timing_metrics(rep)
+        grouped = partition_task_shapes(self.task_key, task_shapes(self.task_key, spec=load_shape_spec(self.shape_spec)))
+        pmc_map: dict[str, dict[str, Any]] = {}
+        for rid, rows in grouped.items():
+            anchor = str(rows[0]["shape_id"])
+            try:
+                p = self.evaluator.collect_triple_pmc(g0_bundle.id, anchor, out_dir / "g0-pmc" / rid)
+                if p:
+                    pmc_map[rid] = p
+            except Exception:
+                pass
+        return g0_bundle.id, metrics, pmc_map
+
+    def evaluate_candidate(
+        self,
+        *,
+        task_key: str,
+        regime_id: str,
+        rows: Sequence[Mapping[str, Any]],
+        portfolio: MultiShapePortfolio,
+        g0_bundle_id: str,
+        parent_bundle_id: str,
+        variant: HIPRegimeVariant,
+        work_dir: Path,
+        collect_pmc: bool,
+    ) -> GateOutcome:
+        import torch
+
+        del parent_bundle_id
+        # Gate 0: static preflight
+        gate0 = preflight_hip_variant(self.abi, variant, rows)
+        if not gate0.passed:
+            return GateOutcome(passed=False, failed_stage="gate0_preflight", diagnostic=json.dumps(gate0.errors, ensure_ascii=False))
+
+        out_dtype = getattr(torch, self.task.output_dtype)
+        isa_summary: dict[str, Any] | None = None
+        for row in rows:
+            sid = str(row["shape_id"])
+            dims = [int(v) for v in row["values"]]
+            key = "x".join(map(str, dims))
+            resolved = variant.launch_spec.resolve_for_dims(self.abi.axes, dims, len(self.abi.args))
+            full_src = self.abi.render_abi_preamble(dims, variant.launch_spec.symbol) + "\n" + variant.hip_source
+            # Gate 1: compile on gfx936
+            try:
+                art = self.compiler.compile_code_object(
+                    full_src,
+                    work_dir / "compile",
+                    f"{variant.launch_spec.symbol}_{key}",
+                    emit_assembly=(isa_summary is None),
+                )
+            except Exception as exc:
+                return GateOutcome(passed=False, failed_stage="gate1_compile", diagnostic=str(exc)[-1200:])
+
+            if isa_summary is None and art.asm_text:
+                bt = resolved["block"][0] * resolved["block"][1] * resolved["block"][2]
+                isa_summary = analyze_gfx936_assembly(
+                    art.asm_text,
+                    block_threads=bt,
+                    dynamic_lds_bytes=resolved["shared"],
+                    is_matmul=self.is_matmul,
+                )
+
+            # Gate 2: multi-pattern correctness + rounding witnesses
+            cases = self._make_cases(dims)
+            io_stub = [[list(t.shape), str(t.dtype).split(".")[-1]] for t in cases[0][1]] + [
+                [list(self.task.output_shape(cases[0][1])), self.task.output_dtype]
+            ]
+            graph = {
+                "binaries": [base64.b64encode(art.elf_bytes).decode("ascii")],
+                "calls": [{
+                    "binary": 0,
+                    "symbol": resolved["symbol"],
+                    "args": resolved["args"],
+                    "grid": resolved["grid"],
+                    "block": resolved["block"],
+                    "shared": resolved["shared"],
+                }],
+                "workspace": resolved["workspace"],
+            }
+            checked_graph(graph, len(io_stub))
+            lg = LaunchGraph(graph, io_stub)
+            try:
+                fn = prepare_launch(lg)
+            except Exception:
+                fn = lg
+            for cname, inp in cases:
+                exp = self.task.reference.reference(*inp)
+                out = torch.full(self.task.output_shape(inp), float("nan"), dtype=out_dtype, device="cuda")
+                fn(*inp, out)
+                torch.cuda.synchronize()
+                if not bool(torch.isfinite(out).all()):
+                    return GateOutcome(
+                        passed=False,
+                        failed_stage="gate2_correctness",
+                        diagnostic=f"{sid}/{cname}: nonfinite_output",
+                        numeric_precision_hint=f"{sid}/{cname}: nonfinite",
+                        isa=isa_summary,
+                    )
+                delta = (out - exp).abs()
+                bad = int((delta > self.atol + self.rtol * exp.abs()).sum().item())
+                me = float(delta.max().item())
+                if bad > 0:
+                    hint = f"{sid}/{cname}: bad={bad} max_err={me:.6g} (tol atol={self.atol}, rtol={self.rtol})"
+                    return GateOutcome(
+                        passed=False,
+                        failed_stage="gate2_correctness",
+                        diagnostic=hint,
+                        numeric_precision_hint=hint,
+                        isa=isa_summary,
+                    )
+
+        # Gate 3: same-card 2 A/A + 3 A/B runner.compare confirmation vs G0
+        cand_portfolio = portfolio.with_variant(variant)
+        cand_bundle = register_portfolio_bundle(self.store, cand_portfolio, shape_spec=self.shape_spec)
+        sids = [str(r["shape_id"]) for r in rows]
+        runs = self.evaluator.compare_five_windows(g0_bundle_id, cand_bundle.id, sids, work_dir / "confirm")
+        assess = assess_windows(runs, sids)
+        statuses = {sid: assess["shapes"][sid]["status"] for sid in sids}
+        min_sp = {sid: round(min(assess["shapes"][sid]["speedups"]), 4) for sid in sids}
+        g_min = round(_geomean(list(min_sp.values())) or 1.0, 4)
+        keep = all(st != "loss" for st in statuses.values()) and any(st == "gain" for st in statuses.values())
+
+        pmc_out = None
+        if collect_pmc:
+            try:
+                pmc_out = self.evaluator.collect_triple_pmc(cand_bundle.id, sids[0], work_dir / "pmc")
+            except Exception:
+                pmc_out = None
+
+        return GateOutcome(
+            passed=True,
+            kept=keep,
+            isa=isa_summary,
+            pmc=pmc_out,
+            statuses=statuses,
+            min_speedups_vs_g0=min_sp,
+            regime_geomean_vs_g0=g_min,
+            new_bundle_id=cand_bundle.id,
+        )
+
+    def evaluate_final(
+        self,
+        *,
+        task_key: str,
+        g0_bundle_id: str,
+        portfolio: MultiShapePortfolio,
+        out_dir: Path,
+    ) -> dict[str, Any]:
+        final_bundle = register_portfolio_bundle(self.store, portfolio, shape_spec=self.shape_spec)
+        rep, _ = self.evaluator.run_evaluate_cli(final_bundle.id, out_dir / "final-eval", check_only=False)
+        metrics = _extract_timing_metrics(rep) if rep.get("status") == "provisional_pass" else {}
+
+        holdout: dict[str, Any] = {}
+        h_path = Path("configs/paired_agent_holdout_v1.json")
+        if h_path.is_file():
+            h_spec = load_shape_spec(h_path)
+            if task_key in {r["task_key"] for r in h_spec["tasks"]}:
+                h_eval = LiveBW1000EvaluatorBackend(
+                    task_key=task_key,
+                    selected_card=self.selected_card,
+                    env=self.bound_env,
+                    shape_spec=str(h_path),
+                    cpu_affinity=self.cpu_affinity,
+                )
+                h_g0 = register_portfolio_bundle(
+                    self.store,
+                    initialize_portfolio_from_frozen_g0(task_key, shape_spec=str(h_path)),
+                    shape_spec=str(h_path),
+                )
+                h_opt_p = initialize_portfolio_from_frozen_g0(task_key, shape_spec=str(h_path))
+                for rid, var in portfolio.variants.items():
+                    h_opt_p = h_opt_p.with_variant(var)
+                h_opt = register_portfolio_bundle(self.store, h_opt_p, shape_spec=str(h_path))
+                hg0, _ = h_eval.run_evaluate_cli(h_g0.id, out_dir / "holdout-g0", check_only=False)
+                hopt, _ = h_eval.run_evaluate_cli(h_opt.id, out_dir / "holdout-opt", check_only=False)
+                holdout = {
+                    "g0_status": hg0.get("status"),
+                    "opt_status": hopt.get("status"),
+                    "g0_metrics": _extract_timing_metrics(hg0) if hg0.get("status") == "provisional_pass" else {},
+                    "opt_metrics": _extract_timing_metrics(hopt) if hopt.get("status") == "provisional_pass" else {},
+                }
+        return {
+            "g0_bundle_id": g0_bundle_id,
+            "final_bundle_id": final_bundle.id,
+            "final_eval_status": rep.get("status"),
+            "final_metrics": metrics,
+            "holdout": holdout,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Campaign runner & 4-arm ablation driver
+# ---------------------------------------------------------------------------
+
+def run_skeleton_campaign(
+    *,
+    task_key: str,
+    arm: str,
+    rounds: int,
+    max_repairs: int,
+    out_dir: Path,
+    transport: LLMTransport,
+    engine: EvaluationEngine,
+    shape_spec: str = "configs/thesis_dev_v2_shapes.json",
+    shared_baseline: tuple[str, dict[str, dict[str, Any]], dict[str, dict[str, Any]]] | None = None,
+    device_info: Mapping[str, Any] | None = None,
+    max_tokens: int = 4096,
+) -> dict[str, Any]:
+    """Execute one auditable `(task, arm)` multi-shape campaign."""
+    if arm not in ABLATION_ARMS:
+        raise ValueError(f"unsupported arm {arm!r}; choose from {ABLATION_ARMS}")
+    if task_key not in SKELETON_CATALOG:
+        raise ValueError(f"no gfx936 skeleton registered for {task_key!r}")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    portfolio = initialize_portfolio_from_frozen_g0(task_key, shape_spec=shape_spec)
+    loaded = load_shape_spec(shape_spec)
+    shapes = task_shapes(task_key, spec=loaded)
+    grouped = partition_task_shapes(task_key, shapes, config=load_hip_regime_config())
+
+    plan = {
+        "schema_version": 1,
+        "system": "hip_skeleton_agent_v3",
+        "task_key": task_key,
+        "arm": arm,
+        "rounds": rounds,
+        "max_repairs": max_repairs,
+        "shape_spec": shape_spec,
+        "device_index": (device_info or {}).get("runtime_index"),
+        "device_pci": (device_info or {}).get("pci_bus_id"),
+        "formal_performance_eligible": False,
+    }
+    _write_json(out_dir / "campaign_plan.json", plan)
+
+    if shared_baseline is not None:
+        g0_bundle_id, g0_metrics, g0_pmc = shared_baseline
+    else:
+        g0_bundle_id, g0_metrics, g0_pmc = engine.evaluate_baseline(portfolio, out_dir / "round-0")
+
+    regime_state: dict[str, dict[str, Any]] = {}
+    for rid, rows in grouped.items():
+        sids = [str(r["shape_id"]) for r in rows]
+        regime_state[rid] = {
+            "promoted_count": 0,
+            "current_knobs": None,
+            "tried_knobs": [],
+            "shape_timings": {sid: g0_metrics.get(sid, {}) for sid in sids},
+            "isa": None,
+            "pmc": g0_pmc.get(rid),
+            "best_geo_vs_g0": 1.0,
+        }
+
+    ledger = {
+        "total_requests": 0,
+        "judge_requests": 0,
+        "coder_requests": 0,
+        "debugger_requests": 0,
+        "single_agent_requests": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "skeleton_attempts": 0,
+        "custom_hip_attempts": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 0,
+        "gate3_rejected": 0,
+    }
+    history: list[dict[str, Any]] = []
+    round_records: list[dict[str, Any]] = []
+    parent_bundle_id = g0_bundle_id
+
+    def _charge(role: str, res: LLMCallResult) -> None:
+        ledger["total_requests"] += 1
+        ledger[f"{role}_requests"] += 1
+        ledger["prompt_tokens"] += res.prompt_tokens
+        ledger["completion_tokens"] += res.completion_tokens
+
+    for r_idx in range(1, rounds + 1):
+        rdir = out_dir / f"round-{r_idx}"
+        rdir.mkdir(parents=True, exist_ok=True)
+        rec: dict[str, Any] = {"round": r_idx, "attempts": []}
+
+        if arm == "single_agent":
+            payload = build_judge_payload(
+                arm="full_isa_pmc",
+                task_key=task_key,
+                round_idx=r_idx,
+                max_rounds=rounds,
+                grouped_shapes=grouped,
+                regime_state=regime_state,
+                history=history,
+            )
+            sa_res = transport.invoke(
+                role="single_agent",
+                system_prompt=SYSTEM_SINGLE,
+                user_payload=payload,
+                schema=SINGLE_AGENT_SCHEMA,
+                receipt_dir=rdir / "single_agent",
+                max_tokens=max_tokens,
+            )
+            _charge("single_agent", sa_res)
+            sa = sa_res.parsed
+            if sa.get("stop_early"):
+                rec["stopped_early"] = True
+                round_records.append(rec)
+                break
+            rid = str(sa["target_regime_id"])
+            if rid not in grouped:
+                rid = next(iter(grouped))
+            rec["regime_id"] = rid
+            resp = sa
+        else:
+            j_payload = build_judge_payload(
+                arm=arm,
+                task_key=task_key,
+                round_idx=r_idx,
+                max_rounds=rounds,
+                grouped_shapes=grouped,
+                regime_state=regime_state,
+                history=history,
+            )
+            j_res = transport.invoke(
+                role="judge",
+                system_prompt=SYSTEM_JUDGE,
+                user_payload=j_payload,
+                schema=JUDGE_SCHEMA,
+                receipt_dir=rdir / "judge",
+                max_tokens=max_tokens,
+            )
+            _charge("judge", j_res)
+            j_dec = j_res.parsed
+            rec["judge"] = j_dec
+            if j_dec.get("stop_early"):
+                rec["stopped_early"] = True
+                round_records.append(rec)
+                break
+            rid = str(j_dec["target_regime_id"])
+            if rid not in grouped:
+                rid = next(iter(grouped))
+            rec["regime_id"] = rid
+
+            c_payload = build_coder_payload(
+                task_key=task_key,
+                regime_id=rid,
+                shapes=grouped[rid],
+                judge_decision=j_dec,
+                parent_knobs=regime_state[rid]["current_knobs"],
+            )
+            c_res = transport.invoke(
+                role="coder",
+                system_prompt=SYSTEM_CODER,
+                user_payload=c_payload,
+                schema=CODER_SCHEMA,
+                receipt_dir=rdir / "coder",
+                max_tokens=max_tokens,
+            )
+            _charge("coder", c_res)
+            resp = c_res.parsed
+
+        rows = grouped[rid]
+        promoted = False
+        final_outcome = "failed"
+        last_knobs: dict[str, Any] | None = None
+        last_hint = ""
+        last_geo: float | None = None
+        last_isa_diff: dict[str, Any] | None = None
+
+        max_tries = 1 if arm == "single_agent" else (1 + max_repairs)
+        for attempt_idx in range(max_tries):
+            tag = "a0" if attempt_idx == 0 else f"d{attempt_idx}"
+            if resp.get("action") == "instantiate_skeleton":
+                ledger["skeleton_attempts"] += 1
+            else:
+                ledger["custom_hip_attempts"] += 1
+
+            try:
+                var, knobs, hip_src = materialize_candidate_variant(
+                    task_key=task_key,
+                    regime_id=rid,
+                    round_idx=r_idx,
+                    attempt_tag=tag,
+                    response=resp,
+                    parent_bundle_id=parent_bundle_id,
+                )
+            except Exception as exc:
+                ledger["gate0_failures"] += 1
+                att = {"tag": tag, "action": resp.get("action"), "passed": False, "failed_stage": "gate0_materialize", "diagnostic": str(exc)}
+                rec["attempts"].append(att)
+                last_hint = str(exc)[:300]
+                if arm != "single_agent" and attempt_idx + 1 < max_tries:
+                    d_payload = build_debugger_payload(
+                        task_key=task_key,
+                        regime_id=rid,
+                        shapes=rows,
+                        failed_stage="gate0_materialize",
+                        failure_diagnostic=str(exc),
+                        failing_action=str(resp.get("action")),
+                        failing_knobs=None,
+                        failing_hip_source=str(resp.get("hip_source") or ""),
+                    )
+                    d_res = transport.invoke(
+                        role="debugger",
+                        system_prompt=SYSTEM_DEBUGGER,
+                        user_payload=d_payload,
+                        schema=DEBUGGER_SCHEMA,
+                        receipt_dir=rdir / f"debugger-{attempt_idx + 1}",
+                        max_tokens=max_tokens,
+                    )
+                    _charge("debugger", d_res)
+                    resp = d_res.parsed
+                    continue
+                break
+
+            last_knobs = knobs
+            if knobs not in regime_state[rid]["tried_knobs"]:
+                regime_state[rid]["tried_knobs"].append(knobs)
+            out = engine.evaluate_candidate(
+                task_key=task_key,
+                regime_id=rid,
+                rows=rows,
+                portfolio=portfolio,
+                g0_bundle_id=g0_bundle_id,
+                parent_bundle_id=parent_bundle_id,
+                variant=var,
+                work_dir=rdir / tag,
+                collect_pmc=(arm == "full_isa_pmc"),
+            )
+            att = {
+                "tag": tag,
+                "action": resp.get("action"),
+                "knobs": knobs,
+                "passed": out.passed,
+                "failed_stage": out.failed_stage,
+                "diagnostic": out.diagnostic[:400],
+                "kept": out.kept,
+                "statuses": out.statuses,
+                "min_speedups_vs_g0": out.min_speedups_vs_g0,
+                "regime_geomean_vs_g0": out.regime_geomean_vs_g0,
+                "isa": _sanitize_isa(out.isa),
+            }
+            rec["attempts"].append(att)
+
+            if not out.passed:
+                if out.failed_stage == "gate0_preflight":
+                    ledger["gate0_failures"] += 1
+                elif out.failed_stage == "gate1_compile":
+                    ledger["gate1_failures"] += 1
+                elif out.failed_stage == "gate2_correctness":
+                    ledger["gate2_failures"] += 1
+                last_hint = out.numeric_precision_hint or out.diagnostic[:300]
+                if arm != "single_agent" and attempt_idx + 1 < max_tries:
+                    d_payload = build_debugger_payload(
+                        task_key=task_key,
+                        regime_id=rid,
+                        shapes=rows,
+                        failed_stage=out.failed_stage,
+                        failure_diagnostic=out.diagnostic,
+                        failing_action=str(resp.get("action")),
+                        failing_knobs=knobs,
+                        failing_hip_source=hip_src,
+                    )
+                    d_res = transport.invoke(
+                        role="debugger",
+                        system_prompt=SYSTEM_DEBUGGER,
+                        user_payload=d_payload,
+                        schema=DEBUGGER_SCHEMA,
+                        receipt_dir=rdir / f"debugger-{attempt_idx + 1}",
+                        max_tokens=max_tokens,
+                    )
+                    _charge("debugger", d_res)
+                    resp = d_res.parsed
+                    continue
+                break
+
+            last_geo = out.regime_geomean_vs_g0
+            if out.kept and (out.regime_geomean_vs_g0 or 0.0) > regime_state[rid]["best_geo_vs_g0"] * 1.005:
+                prev_isa = regime_state[rid]["isa"]
+                prev_pmc = regime_state[rid]["pmc"]
+                last_isa_diff = build_parent_candidate_diff(prev_isa, out.isa, prev_pmc, out.pmc) if arm == "full_isa_pmc" else None
+                portfolio = portfolio.with_variant(var)
+                if out.new_bundle_id:
+                    parent_bundle_id = out.new_bundle_id
+                regime_state[rid]["promoted_count"] += 1
+                regime_state[rid]["current_knobs"] = knobs
+                regime_state[rid]["best_geo_vs_g0"] = out.regime_geomean_vs_g0 or 1.0
+                if out.isa:
+                    regime_state[rid]["isa"] = out.isa
+                if out.pmc:
+                    regime_state[rid]["pmc"] = out.pmc
+                for sid, sp in out.min_speedups_vs_g0.items():
+                    base_m = dict(regime_state[rid]["shape_timings"].get(sid) or {})
+                    base_m["min_speedup_vs_g0"] = sp
+                    regime_state[rid]["shape_timings"][sid] = base_m
+                ledger["gate3_promoted"] += 1
+                promoted = True
+                final_outcome = "promoted"
+            else:
+                ledger["gate3_rejected"] += 1
+                final_outcome = "reject_no_gain"
+            break
+
+        history.append(
+            {
+                "round": r_idx,
+                "regime_id": rid,
+                "action": resp.get("action"),
+                "knobs": last_knobs,
+                "outcome": final_outcome,
+                "regime_geomean_vs_g0": last_geo,
+                "numeric_precision_hint": last_hint,
+                "isa_diff": last_isa_diff,
+            }
+        )
+        round_records.append(rec)
+
+    final_eval = engine.evaluate_final(
+        task_key=task_key,
+        g0_bundle_id=g0_bundle_id,
+        portfolio=portfolio,
+        out_dir=out_dir / "final",
+    )
+    final_metrics = final_eval.get("final_metrics") or {}
+    vs_g0_list, vs_pt_g0_list, vs_pt_f_list = [], [], []
+    pass_g0 = 0
+    pass_opt = 0
+    for row in shapes:
+        sid = str(row["shape_id"])
+        m0 = g0_metrics.get(sid) or {}
+        mf = final_metrics.get(sid) or {}
+        u0, uf = m0.get("g0_median_us"), mf.get("g0_median_us")
+        sp0, spf = m0.get("vs_pytorch_speedup"), mf.get("vs_pytorch_speedup")
+        if u0 and uf and uf > 0:
+            vs_g0_list.append(u0 / uf)
+        if sp0:
+            vs_pt_g0_list.append(sp0)
+            if sp0 >= 1.5:
+                pass_g0 += 1
+        if spf:
+            vs_pt_f_list.append(spf)
+            if spf >= 1.5:
+                pass_opt += 1
+
+    trajectory = {
+        "plan": plan,
+        "portfolio": portfolio.to_summary_dict(),
+        "g0_bundle_id": g0_bundle_id,
+        "final_eval": final_eval,
+        "summary": {
+            "pass_1_5x_g0": pass_g0,
+            "pass_1_5x_opt": pass_opt,
+            "geomean_vs_g0": round(_geomean(vs_g0_list) or 1.0, 4),
+            "geomean_g0_vs_pytorch": round(_geomean(vs_pt_g0_list) or 1.0, 4),
+            "geomean_opt_vs_pytorch": round(_geomean(vs_pt_f_list) or 1.0, 4),
+            "promoted_regimes": sorted(portfolio.variants.keys()),
+        },
+        "cost_ledger": ledger,
+        "rounds": round_records,
+    }
+    _write_json(out_dir / "trajectory.json", trajectory)
+    return trajectory
+
+
+def run_ablation_suite(
+    *,
+    task_key: str,
+    arms: Sequence[str],
+    rounds: int,
+    max_repairs: int,
+    out_dir: Path,
+    transport: LLMTransport,
+    engine: EvaluationEngine,
+    shape_spec: str = "configs/thesis_dev_v2_shapes.json",
+    device_info: Mapping[str, Any] | None = None,
+    max_tokens: int = 4096,
+) -> dict[str, Any]:
+    """Run equal-budget arms sequentially on the same physical PCI with shared Round-0 G0."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    init_p = initialize_portfolio_from_frozen_g0(task_key, shape_spec=shape_spec)
+    shared = engine.evaluate_baseline(init_p, out_dir / "shared-round-0")
+    arm_summaries: dict[str, Any] = {}
+    for arm in arms:
+        print(f"=== [SKELETON ABLATE] task={task_key} arm={arm} rounds={rounds} ===", flush=True)
+        traj = run_skeleton_campaign(
+            task_key=task_key,
+            arm=arm,
+            rounds=rounds,
+            max_repairs=max_repairs,
+            out_dir=out_dir / arm,
+            transport=transport,
+            engine=engine,
+            shape_spec=shape_spec,
+            shared_baseline=shared,
+            device_info=device_info,
+            max_tokens=max_tokens,
+        )
+        arm_summaries[arm] = {
+            "summary": traj["summary"],
+            "cost_ledger": traj["cost_ledger"],
+        }
+    suite = {
+        "schema_version": 1,
+        "task_key": task_key,
+        "device_index": (device_info or {}).get("runtime_index"),
+        "device_pci": (device_info or {}).get("pci_bus_id"),
+        "rounds": rounds,
+        "max_repairs": max_repairs,
+        "formal_performance_eligible": False,
+        "arms": arm_summaries,
+    }
+    _write_json(out_dir / "ablation_suite.json", suite)
+    return suite
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    for name in ("run", "ablate"):
+        p = sub.add_parser(name)
+        p.add_argument("--task", required=True, choices=tuple(sorted(SKELETON_CATALOG)))
+        p.add_argument("--card", type=int, required=True, help="Explicit idle card strictly in {4,5,6,7} (never 0-3).")
+        p.add_argument("--cpu-affinity", default="17")
+        p.add_argument("--model-url", default="http://127.0.0.1:8003/v1")
+        p.add_argument("--model-name", default="Qwen3.8-Flash-Next")
+        p.add_argument("--rounds", type=int, default=4)
+        p.add_argument("--max-repairs", type=int, default=1)
+        p.add_argument("--max-tokens", type=int, default=4096)
+        p.add_argument("--min-free-gib", type=int, default=40)
+        p.add_argument("--max-busy", type=int, default=10)
+        p.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
+        p.add_argument("--out", required=True)
+        if name == "run":
+            p.add_argument("--arm", default="full_isa_pmc", choices=ABLATION_ARMS)
+        else:
+            p.add_argument("--arms", default=",".join(ABLATION_ARMS))
+    args = parser.parse_args(argv)
+
+    validate_compute_card_selection(args.card)
+    out_dir = Path(args.out).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    card, bound_env = admit_bw1000_compute_card(
+        out_dir / "device-selection.json",
+        preferred_card=args.card,
+        min_free_gib=args.min_free_gib,
+        max_busy=args.max_busy,
+    )
+    if card["runtime_index"] != args.card:
+        raise RuntimeError(f"Requested card {args.card} unavailable; admitted {card['runtime_index']} instead.")
+
+    import os
+    os.environ["HIP_VISIBLE_DEVICES"] = str(card["runtime_index"])
+    os.environ["HLK_DEVICE_INDEX"] = str(card["runtime_index"])
+    os.environ["HLK_DEVICE_PCI"] = str(card["pci_bus_id"])
+    os.environ["TILELANG_DISABLE_CACHE"] = "1"
+    os.environ.pop("HLK_PREPARED_LAUNCH_BINDING", None)
+
+    transport = OpenAICompatTransport(base_url=args.model_url, model=args.model_name)
+    engine = LiveBW1000EvaluationEngine(
+        task_key=args.task,
+        selected_card=card,
+        bound_env=bound_env,
+        shape_spec=args.shape_spec,
+        cpu_affinity=[int(c) for c in args.cpu_affinity.split(",")],
+    )
+    if args.cmd == "run":
+        traj = run_skeleton_campaign(
+            task_key=args.task,
+            arm=args.arm,
+            rounds=args.rounds,
+            max_repairs=args.max_repairs,
+            out_dir=out_dir,
+            transport=transport,
+            engine=engine,
+            shape_spec=args.shape_spec,
+            device_info=card,
+            max_tokens=args.max_tokens,
+        )
+        print(json.dumps(traj["summary"], indent=2), flush=True)
+    else:
+        arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+        suite = run_ablation_suite(
+            task_key=args.task,
+            arms=arms,
+            rounds=args.rounds,
+            max_repairs=args.max_repairs,
+            out_dir=out_dir,
+            transport=transport,
+            engine=engine,
+            shape_spec=args.shape_spec,
+            device_info=card,
+            max_tokens=args.max_tokens,
+        )
+        print(json.dumps(suite["arms"], indent=2), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

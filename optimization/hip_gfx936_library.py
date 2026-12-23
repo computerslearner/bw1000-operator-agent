@@ -1697,18 +1697,663 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     )
 
 
+def make_add_relu_hip(
+    *,
+    symbol: str = "add_relu_gfx936_vec_hip",
+    block_threads: int = 256,
+    vec_width: int = 8,
+    items_per_thread: int = 1,
+) -> GeneratedHIPKernel:
+    """Bit-exact (`atol=0, rtol=0`) FP16 Add+ReLU: `relu(half(float(a)+float(b)))`."""
+    if block_threads % 64 != 0 or not (64 <= block_threads <= 1024):
+        raise ValueError(f"block_threads must be a multiple of 64 in [64,1024], got {block_threads}")
+    if vec_width not in (1, 8):
+        raise ValueError(f"vec_width must be 1 or 8, got {vec_width}")
+    if items_per_thread not in (1, 2, 4):
+        raise ValueError(f"items_per_thread must be 1, 2, or 4, got {items_per_thread}")
+
+    elem_per_block = block_threads * vec_width * items_per_thread
+    if vec_width == 8:
+        body = f"""    const bool aligned = hlk_is_aligned16(a) && hlk_is_aligned16(b) && hlk_is_aligned16(output) && (HIP_NUMEL >= 8);
+    if (aligned) {{
+        const size_t n_vec = static_cast<size_t>(HIP_NUMEL) >> 3;
+        const uint4* av = reinterpret_cast<const uint4*>(a);
+        const uint4* bv = reinterpret_cast<const uint4*>(b);
+        uint4* ov = reinterpret_cast<uint4*>(output);
+        const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {items_per_thread}) + tid;
+        #pragma unroll
+        for (int it = 0; it < {items_per_thread}; ++it) {{
+            size_t idx = base + static_cast<size_t>(it) * {block_threads};
+            if (idx < n_vec) {{
+                uint4 ar = av[idx];
+                uint4 br = bv[idx];
+                uint4 out_r;
+                const __half2* ah2 = reinterpret_cast<const __half2*>(&ar);
+                const __half2* bh2 = reinterpret_cast<const __half2*>(&br);
+                __half2* oh2 = reinterpret_cast<__half2*>(&out_r);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 af = __half22float2(ah2[j]);
+                    float2 bf = __half22float2(bh2[j]);
+                    __half s0 = hlk_f32_to_f16_rn(af.x + bf.x);
+                    __half s1 = hlk_f32_to_f16_rn(af.y + bf.y);
+                    __half r0 = (hlk_f16_to_f32(s0) > 0.0f) ? s0 : __float2half_rn(0.0f);
+                    __half r1 = (hlk_f16_to_f32(s1) > 0.0f) ? s1 : __float2half_rn(0.0f);
+                    oh2[j] = __halves2half2(r0, r1);
+                }}
+                ov[idx] = out_r;
+            }}
+        }}
+        const size_t tail_start = n_vec << 3;
+        if (blockIdx.x == 0) {{
+            for (size_t i = tail_start + tid; i < static_cast<size_t>(HIP_NUMEL); i += {block_threads}) {{
+                __half s = hlk_f32_to_f16_rn(hlk_f16_to_f32(a[i]) + hlk_f16_to_f32(b[i]));
+                output[i] = (hlk_f16_to_f32(s) > 0.0f) ? s : __float2half_rn(0.0f);
+            }}
+        }}
+    }} else {{
+        const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {vec_width} * {items_per_thread}) + tid;
+        #pragma unroll
+        for (int it = 0; it < {vec_width * items_per_thread}; ++it) {{
+            size_t i = base + static_cast<size_t>(it) * {block_threads};
+            if (i < static_cast<size_t>(HIP_NUMEL)) {{
+                __half s = hlk_f32_to_f16_rn(hlk_f16_to_f32(a[i]) + hlk_f16_to_f32(b[i]));
+                output[i] = (hlk_f16_to_f32(s) > 0.0f) ? s : __float2half_rn(0.0f);
+            }}
+        }}
+    }}"""
+    else:
+        body = f"""    const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {vec_width} * {items_per_thread}) + tid;
+    #pragma unroll
+    for (int it = 0; it < {items_per_thread}; ++it) {{
+        size_t i = base + static_cast<size_t>(it) * {block_threads};
+        if (i < static_cast<size_t>(HIP_NUMEL)) {{
+            __half s = hlk_f32_to_f16_rn(hlk_f16_to_f32(a[i]) + hlk_f16_to_f32(b[i]));
+            output[i] = (hlk_f16_to_f32(s) > 0.0f) ? s : __float2half_rn(0.0f);
+        }}
+    }}"""
+
+    src = f"""// Macro-parametric BW1000 gfx936 Add+ReLU (bit-exact FP16 IO, FP32 add -> FP16 -> ReLU)
+// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}
+extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
+    const __half* __restrict__ a,
+    const __half* __restrict__ b,
+    __half* __restrict__ output
+) {{
+    const size_t tid = threadIdx.x;
+{body}
+}}
+"""
+    return GeneratedHIPKernel(
+        symbol=symbol,
+        hip_source=src,
+        launch_spec=HIPLaunchSpec(
+            symbol=symbol,
+            block=(block_threads, 1, 1),
+            grid_expr=(f"ceildiv(HIP_NUMEL, {block_threads} * {vec_width} * {items_per_thread})", "1", "1"),
+            shared_bytes_expr="0",
+        ),
+        primitive_id="vec128_uint4_main_scalar_tail" if vec_width == 8 else "scalar_aligned_tail",
+        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread},
+    )
+
+
+def make_silu_hip(
+    *,
+    symbol: str = "silu_gfx936_vec_hip",
+    block_threads: int = 256,
+    vec_width: int = 8,
+    items_per_thread: int = 1,
+) -> GeneratedHIPKernel:
+    """Macro-parametric FP16 SiLU kernel with IEEE FP32 `x / (1 + expf(-x))`."""
+    if block_threads % 64 != 0 or not (64 <= block_threads <= 1024):
+        raise ValueError(f"block_threads must be a multiple of 64 in [64,1024], got {block_threads}")
+    if vec_width not in (1, 8):
+        raise ValueError(f"vec_width must be 1 or 8, got {vec_width}")
+    if items_per_thread not in (1, 2, 4):
+        raise ValueError(f"items_per_thread must be 1, 2, or 4, got {items_per_thread}")
+
+    elem_per_block = block_threads * vec_width * items_per_thread
+    if vec_width == 8:
+        body = f"""    const bool aligned = hlk_is_aligned16(x) && hlk_is_aligned16(output) && (HIP_NUMEL >= 8);
+    if (aligned) {{
+        const size_t n_vec = static_cast<size_t>(HIP_NUMEL) >> 3;
+        const uint4* xv = reinterpret_cast<const uint4*>(x);
+        uint4* ov = reinterpret_cast<uint4*>(output);
+        const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {items_per_thread}) + tid;
+        #pragma unroll
+        for (int it = 0; it < {items_per_thread}; ++it) {{
+            size_t idx = base + static_cast<size_t>(it) * {block_threads};
+            if (idx < n_vec) {{
+                uint4 xr = xv[idx];
+                uint4 out_r;
+                const __half2* xh2 = reinterpret_cast<const __half2*>(&xr);
+                __half2* oh2 = reinterpret_cast<__half2*>(&out_r);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 xf = __half22float2(xh2[j]);
+                    float y0 = xf.x / (1.0f + expf(-xf.x));
+                    float y1 = xf.y / (1.0f + expf(-xf.y));
+                    oh2[j] = __halves2half2(hlk_f32_to_f16_rn(y0), hlk_f32_to_f16_rn(y1));
+                }}
+                ov[idx] = out_r;
+            }}
+        }}
+        const size_t tail_start = n_vec << 3;
+        if (blockIdx.x == 0) {{
+            for (size_t i = tail_start + tid; i < static_cast<size_t>(HIP_NUMEL); i += {block_threads}) {{
+                float v = hlk_f16_to_f32(x[i]);
+                output[i] = hlk_f32_to_f16_rn(v / (1.0f + expf(-v)));
+            }}
+        }}
+    }} else {{
+        const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {vec_width} * {items_per_thread}) + tid;
+        #pragma unroll
+        for (int it = 0; it < {vec_width * items_per_thread}; ++it) {{
+            size_t i = base + static_cast<size_t>(it) * {block_threads};
+            if (i < static_cast<size_t>(HIP_NUMEL)) {{
+                float v = hlk_f16_to_f32(x[i]);
+                output[i] = hlk_f32_to_f16_rn(v / (1.0f + expf(-v)));
+            }}
+        }}
+    }}"""
+    else:
+        body = f"""    const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {vec_width} * {items_per_thread}) + tid;
+    #pragma unroll
+    for (int it = 0; it < {items_per_thread}; ++it) {{
+        size_t i = base + static_cast<size_t>(it) * {block_threads};
+        if (i < static_cast<size_t>(HIP_NUMEL)) {{
+            float v = hlk_f16_to_f32(x[i]);
+            output[i] = hlk_f32_to_f16_rn(v / (1.0f + expf(-v)));
+        }}
+    }}"""
+
+    src = f"""// Macro-parametric BW1000 gfx936 SiLU (FP16 IO, IEEE FP32 sigmoid)
+// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}
+extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
+    const __half* __restrict__ x,
+    __half* __restrict__ output
+) {{
+    const size_t tid = threadIdx.x;
+{body}
+}}
+"""
+    return GeneratedHIPKernel(
+        symbol=symbol,
+        hip_source=src,
+        launch_spec=HIPLaunchSpec(
+            symbol=symbol,
+            block=(block_threads, 1, 1),
+            grid_expr=(f"ceildiv(HIP_NUMEL, {block_threads} * {vec_width} * {items_per_thread})", "1", "1"),
+            shared_bytes_expr="0",
+        ),
+        primitive_id="vec128_uint4_main_scalar_tail" if vec_width == 8 else "scalar_aligned_tail",
+        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread},
+    )
+
+
+def make_swiglu_hip(
+    *,
+    symbol: str = "swiglu_gfx936_vec_hip",
+    block_threads: int = 256,
+    vec_width: int = 8,
+    items_per_thread: int = 1,
+) -> GeneratedHIPKernel:
+    """Macro-parametric FP16 SwiGLU kernel: `half(silu(float(gate)) * float(up))`."""
+    if block_threads % 64 != 0 or not (64 <= block_threads <= 1024):
+        raise ValueError(f"block_threads must be a multiple of 64 in [64,1024], got {block_threads}")
+    if vec_width not in (1, 8):
+        raise ValueError(f"vec_width must be 1 or 8, got {vec_width}")
+    if items_per_thread not in (1, 2, 4):
+        raise ValueError(f"items_per_thread must be 1, 2, or 4, got {items_per_thread}")
+
+    elem_per_block = block_threads * vec_width * items_per_thread
+    if vec_width == 8:
+        body = f"""    const bool aligned = hlk_is_aligned16(gate) && hlk_is_aligned16(up) && hlk_is_aligned16(output) && (HIP_NUMEL >= 8);
+    if (aligned) {{
+        const size_t n_vec = static_cast<size_t>(HIP_NUMEL) >> 3;
+        const uint4* gv = reinterpret_cast<const uint4*>(gate);
+        const uint4* uv = reinterpret_cast<const uint4*>(up);
+        uint4* ov = reinterpret_cast<uint4*>(output);
+        const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {items_per_thread}) + tid;
+        #pragma unroll
+        for (int it = 0; it < {items_per_thread}; ++it) {{
+            size_t idx = base + static_cast<size_t>(it) * {block_threads};
+            if (idx < n_vec) {{
+                uint4 gr = gv[idx];
+                uint4 ur = uv[idx];
+                uint4 out_r;
+                const __half2* gh2 = reinterpret_cast<const __half2*>(&gr);
+                const __half2* uh2 = reinterpret_cast<const __half2*>(&ur);
+                __half2* oh2 = reinterpret_cast<__half2*>(&out_r);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 gf = __half22float2(gh2[j]);
+                    float2 uf = __half22float2(uh2[j]);
+                    float y0 = (gf.x / (1.0f + expf(-gf.x))) * uf.x;
+                    float y1 = (gf.y / (1.0f + expf(-gf.y))) * uf.y;
+                    oh2[j] = __halves2half2(hlk_f32_to_f16_rn(y0), hlk_f32_to_f16_rn(y1));
+                }}
+                ov[idx] = out_r;
+            }}
+        }}
+        const size_t tail_start = n_vec << 3;
+        if (blockIdx.x == 0) {{
+            for (size_t i = tail_start + tid; i < static_cast<size_t>(HIP_NUMEL); i += {block_threads}) {{
+                float g = hlk_f16_to_f32(gate[i]);
+                float u = hlk_f16_to_f32(up[i]);
+                output[i] = hlk_f32_to_f16_rn((g / (1.0f + expf(-g))) * u);
+            }}
+        }}
+    }} else {{
+        const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {vec_width} * {items_per_thread}) + tid;
+        #pragma unroll
+        for (int it = 0; it < {vec_width * items_per_thread}; ++it) {{
+            size_t i = base + static_cast<size_t>(it) * {block_threads};
+            if (i < static_cast<size_t>(HIP_NUMEL)) {{
+                float g = hlk_f16_to_f32(gate[i]);
+                float u = hlk_f16_to_f32(up[i]);
+                output[i] = hlk_f32_to_f16_rn((g / (1.0f + expf(-g))) * u);
+            }}
+        }}
+    }}"""
+    else:
+        body = f"""    const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {vec_width} * {items_per_thread}) + tid;
+    #pragma unroll
+    for (int it = 0; it < {items_per_thread}; ++it) {{
+        size_t i = base + static_cast<size_t>(it) * {block_threads};
+        if (i < static_cast<size_t>(HIP_NUMEL)) {{
+            float g = hlk_f16_to_f32(gate[i]);
+            float u = hlk_f16_to_f32(up[i]);
+            output[i] = hlk_f32_to_f16_rn((g / (1.0f + expf(-g))) * u);
+        }}
+    }}"""
+
+    src = f"""// Macro-parametric BW1000 gfx936 SwiGLU (FP16 IO, IEEE FP32 silu(gate)*up)
+// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}
+extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
+    const __half* __restrict__ gate,
+    const __half* __restrict__ up,
+    __half* __restrict__ output
+) {{
+    const size_t tid = threadIdx.x;
+{body}
+}}
+"""
+    return GeneratedHIPKernel(
+        symbol=symbol,
+        hip_source=src,
+        launch_spec=HIPLaunchSpec(
+            symbol=symbol,
+            block=(block_threads, 1, 1),
+            grid_expr=(f"ceildiv(HIP_NUMEL, {block_threads} * {vec_width} * {items_per_thread})", "1", "1"),
+            shared_bytes_expr="0",
+        ),
+        primitive_id="vec128_uint4_main_scalar_tail" if vec_width == 8 else "scalar_aligned_tail",
+        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread},
+    )
+
+
+def make_rmsnorm_hip(
+    *,
+    symbol: str = "rms_gfx936_cached_hip",
+    threads_per_row: int = 64,
+    rows_per_block: int = 4,
+    vec_width: int = 8,
+    cache_mode: Literal["half_regs", "two_pass"] = "half_regs",
+) -> GeneratedHIPKernel:
+    """Macro-parametric FP16 RMSNorm with single-pass `uint4` register caching (`lds=0` for Wave64)."""
+    if threads_per_row % 64 != 0 or not (64 <= threads_per_row <= 1024):
+        raise ValueError(f"threads_per_row must be a multiple of 64 in [64,1024], got {threads_per_row}")
+    if rows_per_block < 1 or (rows_per_block > 1 and threads_per_row != 64):
+        raise ValueError("rows_per_block > 1 requires threads_per_row == 64")
+    block_threads = threads_per_row * rows_per_block
+    if block_threads > 1024:
+        raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
+    if vec_width not in (1, 8):
+        raise ValueError(f"unsupported vec_width {vec_width}; choose 1 or 8")
+    if cache_mode not in ("half_regs", "two_pass"):
+        raise ValueError(f"unsupported cache_mode: {cache_mode!r}")
+
+    smem_decl = "" if threads_per_row == 64 else "    __shared__ float smem_w[16];\n"
+    reduce_ss = (
+        "float inv_rms = rsqrtf(hlk_wave64_sum_f32(local_ss) * inv_n + 1e-5f);"
+        if threads_per_row == 64
+        else "float inv_rms = rsqrtf(hlk_block_sum_f32(local_ss, smem_w) * inv_n + 1e-5f);"
+    )
+    if cache_mode == "half_regs":
+        body = f"""    constexpr int MAX_VECS = (HIP_DIM_N + (TPR * 8) - 1) / (TPR * 8);
+    constexpr int MAX_SCALARS = (HIP_DIM_N + TPR - 1) / TPR;
+    const bool aligned_vec8 = (VEC == 8) && hlk_is_aligned16(row_x) && hlk_is_aligned16(row_y)
+                              && hlk_is_aligned16(gamma) && (HIP_DIM_N >= 8);
+    if (aligned_vec8) {{
+        const int n_vec = HIP_DIM_N >> 3;
+        const int tail_start = n_vec << 3;
+        const uint4* xv = reinterpret_cast<const uint4*>(row_x);
+        const uint4* gv = reinterpret_cast<const uint4*>(gamma);
+        uint4* yv = reinterpret_cast<uint4*>(row_y);
+        uint4 cache_v[MAX_VECS > 0 ? MAX_VECS : 1];
+        __half tail_h = __float2half_rn(0.0f);
+        float local_ss = 0.0f;
+        #pragma unroll
+        for (int s = 0; s < MAX_VECS; ++s) {{
+            int idx = lane_in_row + s * TPR;
+            if (idx < n_vec) {{
+                uint4 raw = xv[idx];
+                cache_v[s] = raw;
+                const __half2* h2 = reinterpret_cast<const __half2*>(&raw);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 f = __half22float2(h2[j]);
+                    local_ss += f.x * f.x + f.y * f.y;
+                }}
+            }}
+        }}
+        const int tail_col = tail_start + lane_in_row;
+        if (tail_col < HIP_DIM_N) {{
+            tail_h = row_x[tail_col];
+            float tf = hlk_f16_to_f32(tail_h);
+            local_ss += tf * tf;
+        }}
+        {reduce_ss}
+        #pragma unroll
+        for (int s = 0; s < MAX_VECS; ++s) {{
+            int idx = lane_in_row + s * TPR;
+            if (idx < n_vec) {{
+                uint4 g_raw = gv[idx];
+                uint4 out_raw;
+                const __half2* xh2 = reinterpret_cast<const __half2*>(&cache_v[s]);
+                const __half2* gh2 = reinterpret_cast<const __half2*>(&g_raw);
+                __half2* oh2 = reinterpret_cast<__half2*>(&out_raw);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 xf = __half22float2(xh2[j]);
+                    float2 gf = __half22float2(gh2[j]);
+                    oh2[j] = __halves2half2(
+                        hlk_f32_to_f16_rn(xf.x * inv_rms * gf.x),
+                        hlk_f32_to_f16_rn(xf.y * inv_rms * gf.y)
+                    );
+                }}
+                yv[idx] = out_raw;
+            }}
+        }}
+        if (tail_col < HIP_DIM_N) {{
+            float y = hlk_f16_to_f32(tail_h) * inv_rms * hlk_f16_to_f32(gamma[tail_col]);
+            row_y[tail_col] = hlk_f32_to_f16_rn(y);
+        }}
+    }} else {{
+        __half cache_s[MAX_SCALARS > 0 ? MAX_SCALARS : 1];
+        float local_ss = 0.0f;
+        #pragma unroll
+        for (int s = 0; s < MAX_SCALARS; ++s) {{
+            int c = lane_in_row + s * TPR;
+            if (c < HIP_DIM_N) {{
+                __half h = row_x[c];
+                cache_s[s] = h;
+                float xf = hlk_f16_to_f32(h);
+                local_ss += xf * xf;
+            }}
+        }}
+        {reduce_ss}
+        #pragma unroll
+        for (int s = 0; s < MAX_SCALARS; ++s) {{
+            int c = lane_in_row + s * TPR;
+            if (c < HIP_DIM_N) {{
+                row_y[c] = hlk_f32_to_f16_rn(hlk_f16_to_f32(cache_s[s]) * inv_rms * hlk_f16_to_f32(gamma[c]));
+            }}
+        }}
+    }}"""
+    else:
+        body = f"""    float local_ss = 0.0f;
+    for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
+        float xf = hlk_f16_to_f32(row_x[c]);
+        local_ss += xf * xf;
+    }}
+    {reduce_ss}
+    for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
+        row_y[c] = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[c]) * inv_rms * hlk_f16_to_f32(gamma[c]));
+    }}"""
+
+    src = f"""// Macro-parametric BW1000 gfx936 RMSNorm (FP16 IO, FP32 variance, eps=1e-5)
+// Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}
+extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
+    const __half* __restrict__ x,
+    const __half* __restrict__ gamma,
+    __half* __restrict__ output
+) {{
+    constexpr int TPR = {threads_per_row};
+    constexpr int RPB = {rows_per_block};
+    constexpr int VEC = {vec_width};
+    const int tid = threadIdx.x;
+    const int row_local = (RPB > 1) ? (tid >> 6) : 0;
+    const int lane_in_row = (RPB > 1) ? (tid & 63) : tid;
+    const int row = blockIdx.x * RPB + row_local;
+    if (row >= HIP_DIM_M) {{
+        return;
+    }}
+{smem_decl}    const __half* row_x = x + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
+    __half* row_y = output + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
+    const float inv_n = 1.0f / static_cast<float>(HIP_DIM_N);
+{body}
+}}
+"""
+    grid_x = "HIP_DIM_M" if rows_per_block == 1 else f"ceildiv(HIP_DIM_M, {rows_per_block})"
+    return GeneratedHIPKernel(
+        symbol=symbol,
+        hip_source=src,
+        launch_spec=HIPLaunchSpec(
+            symbol=symbol,
+            block=(block_threads, 1, 1),
+            grid_expr=(grid_x, "1", "1"),
+            shared_bytes_expr="0",
+        ),
+        primitive_id="multi_row_wave_group" if rows_per_block > 1 else "vec128_uint4_main_scalar_tail",
+        knobs={
+            "threads_per_row": threads_per_row,
+            "rows_per_block": rows_per_block,
+            "vec_width": vec_width,
+            "cache_mode": cache_mode,
+        },
+    )
+
+
+def make_residual_rmsnorm_hip(
+    *,
+    symbol: str = "res_rms_gfx936_cached_hip",
+    threads_per_row: int = 64,
+    rows_per_block: int = 4,
+    vec_width: int = 8,
+    cache_mode: Literal["half_regs", "two_pass"] = "half_regs",
+) -> GeneratedHIPKernel:
+    """Macro-parametric FP16 Residual+RMSNorm with strict intermediate FP16 rounding `U=half(x+res)`."""
+    if threads_per_row % 64 != 0 or not (64 <= threads_per_row <= 1024):
+        raise ValueError(f"threads_per_row must be a multiple of 64 in [64,1024], got {threads_per_row}")
+    if rows_per_block < 1 or (rows_per_block > 1 and threads_per_row != 64):
+        raise ValueError("rows_per_block > 1 requires threads_per_row == 64")
+    block_threads = threads_per_row * rows_per_block
+    if block_threads > 1024:
+        raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
+    if vec_width not in (1, 8):
+        raise ValueError(f"unsupported vec_width {vec_width}; choose 1 or 8")
+    if cache_mode not in ("half_regs", "two_pass"):
+        raise ValueError(f"unsupported cache_mode: {cache_mode!r}")
+
+    smem_decl = "" if threads_per_row == 64 else "    __shared__ float smem_w[16];\n"
+    reduce_ss = (
+        "float inv_rms = rsqrtf(hlk_wave64_sum_f32(local_ss) * inv_n + 1e-5f);"
+        if threads_per_row == 64
+        else "float inv_rms = rsqrtf(hlk_block_sum_f32(local_ss, smem_w) * inv_n + 1e-5f);"
+    )
+    if cache_mode == "half_regs":
+        body = f"""    constexpr int MAX_VECS = (HIP_DIM_N + (TPR * 8) - 1) / (TPR * 8);
+    constexpr int MAX_SCALARS = (HIP_DIM_N + TPR - 1) / TPR;
+    const bool aligned_vec8 = (VEC == 8) && hlk_is_aligned16(row_x) && hlk_is_aligned16(row_r)
+                              && hlk_is_aligned16(row_y) && hlk_is_aligned16(gamma) && (HIP_DIM_N >= 8);
+    if (aligned_vec8) {{
+        const int n_vec = HIP_DIM_N >> 3;
+        const int tail_start = n_vec << 3;
+        const uint4* xv = reinterpret_cast<const uint4*>(row_x);
+        const uint4* rv = reinterpret_cast<const uint4*>(row_r);
+        const uint4* gv = reinterpret_cast<const uint4*>(gamma);
+        uint4* yv = reinterpret_cast<uint4*>(row_y);
+        uint4 cache_u[MAX_VECS > 0 ? MAX_VECS : 1];
+        __half tail_u = __float2half_rn(0.0f);
+        float local_ss = 0.0f;
+        #pragma unroll
+        for (int s = 0; s < MAX_VECS; ++s) {{
+            int idx = lane_in_row + s * TPR;
+            if (idx < n_vec) {{
+                uint4 xr = xv[idx];
+                uint4 rr = rv[idx];
+                uint4 ur;
+                const __half2* xh2 = reinterpret_cast<const __half2*>(&xr);
+                const __half2* rh2 = reinterpret_cast<const __half2*>(&rr);
+                __half2* uh2 = reinterpret_cast<__half2*>(&ur);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 xf = __half22float2(xh2[j]);
+                    float2 rf = __half22float2(rh2[j]);
+                    __half u0 = hlk_f32_to_f16_rn(xf.x + rf.x);
+                    __half u1 = hlk_f32_to_f16_rn(xf.y + rf.y);
+                    float u0f = hlk_f16_to_f32(u0);
+                    float u1f = hlk_f16_to_f32(u1);
+                    local_ss += u0f * u0f + u1f * u1f;
+                    uh2[j] = __halves2half2(u0, u1);
+                }}
+                cache_u[s] = ur;
+            }}
+        }}
+        const int tail_col = tail_start + lane_in_row;
+        if (tail_col < HIP_DIM_N) {{
+            tail_u = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[tail_col]) + hlk_f16_to_f32(row_r[tail_col]));
+            float uf = hlk_f16_to_f32(tail_u);
+            local_ss += uf * uf;
+        }}
+        {reduce_ss}
+        #pragma unroll
+        for (int s = 0; s < MAX_VECS; ++s) {{
+            int idx = lane_in_row + s * TPR;
+            if (idx < n_vec) {{
+                uint4 g_raw = gv[idx];
+                uint4 out_raw;
+                const __half2* uh2 = reinterpret_cast<const __half2*>(&cache_u[s]);
+                const __half2* gh2 = reinterpret_cast<const __half2*>(&g_raw);
+                __half2* oh2 = reinterpret_cast<__half2*>(&out_raw);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 uf = __half22float2(uh2[j]);
+                    float2 gf = __half22float2(gh2[j]);
+                    oh2[j] = __halves2half2(
+                        hlk_f32_to_f16_rn(uf.x * inv_rms * gf.x),
+                        hlk_f32_to_f16_rn(uf.y * inv_rms * gf.y)
+                    );
+                }}
+                yv[idx] = out_raw;
+            }}
+        }}
+        if (tail_col < HIP_DIM_N) {{
+            row_y[tail_col] = hlk_f32_to_f16_rn(hlk_f16_to_f32(tail_u) * inv_rms * hlk_f16_to_f32(gamma[tail_col]));
+        }}
+    }} else {{
+        __half cache_u[MAX_SCALARS > 0 ? MAX_SCALARS : 1];
+        float local_ss = 0.0f;
+        #pragma unroll
+        for (int s = 0; s < MAX_SCALARS; ++s) {{
+            int c = lane_in_row + s * TPR;
+            if (c < HIP_DIM_N) {{
+                __half u = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[c]) + hlk_f16_to_f32(row_r[c]));
+                cache_u[s] = u;
+                float uf = hlk_f16_to_f32(u);
+                local_ss += uf * uf;
+            }}
+        }}
+        {reduce_ss}
+        #pragma unroll
+        for (int s = 0; s < MAX_SCALARS; ++s) {{
+            int c = lane_in_row + s * TPR;
+            if (c < HIP_DIM_N) {{
+                row_y[c] = hlk_f32_to_f16_rn(hlk_f16_to_f32(cache_u[s]) * inv_rms * hlk_f16_to_f32(gamma[c]));
+            }}
+        }}
+    }}"""
+    else:
+        body = f"""    float local_ss = 0.0f;
+    for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
+        __half u = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[c]) + hlk_f16_to_f32(row_r[c]));
+        float uf = hlk_f16_to_f32(u);
+        local_ss += uf * uf;
+    }}
+    {reduce_ss}
+    for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
+        __half u = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[c]) + hlk_f16_to_f32(row_r[c]));
+        row_y[c] = hlk_f32_to_f16_rn(hlk_f16_to_f32(u) * inv_rms * hlk_f16_to_f32(gamma[c]));
+    }}"""
+
+    src = f"""// Macro-parametric BW1000 gfx936 Residual+RMSNorm (strict intermediate FP16 U=half(x+res))
+// Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}
+extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
+    const __half* __restrict__ x,
+    const __half* __restrict__ residual,
+    const __half* __restrict__ gamma,
+    __half* __restrict__ output
+) {{
+    constexpr int TPR = {threads_per_row};
+    constexpr int RPB = {rows_per_block};
+    constexpr int VEC = {vec_width};
+    const int tid = threadIdx.x;
+    const int row_local = (RPB > 1) ? (tid >> 6) : 0;
+    const int lane_in_row = (RPB > 1) ? (tid & 63) : tid;
+    const int row = blockIdx.x * RPB + row_local;
+    if (row >= HIP_DIM_M) {{
+        return;
+    }}
+{smem_decl}    const __half* row_x = x + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
+    const __half* row_r = residual + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
+    __half* row_y = output + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
+    const float inv_n = 1.0f / static_cast<float>(HIP_DIM_N);
+{body}
+}}
+"""
+    grid_x = "HIP_DIM_M" if rows_per_block == 1 else f"ceildiv(HIP_DIM_M, {rows_per_block})"
+    return GeneratedHIPKernel(
+        symbol=symbol,
+        hip_source=src,
+        launch_spec=HIPLaunchSpec(
+            symbol=symbol,
+            block=(block_threads, 1, 1),
+            grid_expr=(grid_x, "1", "1"),
+            shared_bytes_expr="0",
+        ),
+        primitive_id="multi_row_wave_group" if rows_per_block > 1 else "vec128_uint4_main_scalar_tail",
+        knobs={
+            "threads_per_row": threads_per_row,
+            "rows_per_block": rows_per_block,
+            "vec_width": vec_width,
+            "cache_mode": cache_mode,
+        },
+    )
+
+
 def make_softmax_hip(
     *,
     symbol: str = "sm_gfx936_online_hip",
     threads_per_row: int = 64,
     rows_per_block: int = 1,
+    vec_width: int = 8,
+    cache_mode: Literal["half_regs", "two_pass"] = "half_regs",
 ) -> GeneratedHIPKernel:
-    """Macro-parametric FP16 online-softmax kernel using Wave64 max/sum reductions."""
+    """Macro-parametric FP16 Softmax with Wave64 reductions, `uint4` loads, and spill-safe `expf` caching."""
     if threads_per_row % 64 != 0 or not (64 <= threads_per_row <= 1024):
         raise ValueError("threads_per_row must be a multiple of 64 in [64,1024]")
     if rows_per_block < 1 or (rows_per_block > 1 and threads_per_row != 64):
         raise ValueError("rows_per_block > 1 requires threads_per_row == 64")
+    if vec_width not in (1, 8):
+        raise ValueError(f"unsupported vec_width {vec_width}; choose 1 or 8")
+    if cache_mode not in ("half_regs", "two_pass"):
+        raise ValueError(f"unsupported cache_mode: {cache_mode!r}")
     block_threads = threads_per_row * rows_per_block
+    if block_threads > 1024:
+        raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
     reduce_max = (
         "float row_max = hlk_wave64_max_f32(local_max);"
         if threads_per_row == 64
@@ -1721,24 +2366,137 @@ def make_softmax_hip(
     )
     smem_decl = "" if threads_per_row == 64 else "    __shared__ float smem_w[16];\n"
 
-    src = f"""// Macro-parametric BW1000 gfx936 Softmax (FP16 IO, FP32 stable reduction)
-extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
-    const __half* __restrict__ x,
-    __half* __restrict__ output
-) {{
-    constexpr int TPR = {threads_per_row};
-    constexpr int RPB = {rows_per_block};
+    if cache_mode == "half_regs" and vec_width == 8:
+        body = f"""    constexpr int MAX_VECS = (HIP_DIM_N + (TPR * 8) - 1) / (TPR * 8);
     constexpr int MAX_SCALARS = (HIP_DIM_N + TPR - 1) / TPR;
-    const int tid = threadIdx.x;
-    const int row_local = (RPB > 1) ? (tid >> 6) : 0;
-    const int lane_in_row = (RPB > 1) ? (tid & 63) : tid;
-    const int row = blockIdx.x * RPB + row_local;
-    if (row >= HIP_DIM_M) {{
-        return;
+    const bool aligned_vec8 = hlk_is_aligned16(row_x) && hlk_is_aligned16(row_y) && (HIP_DIM_N >= 8);
+    if (aligned_vec8) {{
+        const int n_vec = HIP_DIM_N >> 3;
+        const int tail_start = n_vec << 3;
+        const uint4* xv = reinterpret_cast<const uint4*>(row_x);
+        uint4* yv = reinterpret_cast<uint4*>(row_y);
+        uint4 cache_v[MAX_VECS > 0 ? MAX_VECS : 1];
+        __half tail_h = __float2half_rn(0.0f);
+        float local_max = -3.402823466e+38f;
+        #pragma unroll
+        for (int s = 0; s < MAX_VECS; ++s) {{
+            int idx = lane_in_row + s * TPR;
+            if (idx < n_vec) {{
+                uint4 raw = xv[idx];
+                cache_v[s] = raw;
+                const __half2* h2 = reinterpret_cast<const __half2*>(&raw);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 f = __half22float2(h2[j]);
+                    local_max = fmaxf(local_max, fmaxf(f.x, f.y));
+                }}
+            }}
+        }}
+        const int tail_col = tail_start + lane_in_row;
+        if (tail_col < HIP_DIM_N) {{
+            tail_h = row_x[tail_col];
+            local_max = fmaxf(local_max, hlk_f16_to_f32(tail_h));
+        }}
+        {reduce_max}
+        constexpr bool STORE_EXPS = (MAX_VECS <= 4);
+        float exp_buf[STORE_EXPS ? (MAX_VECS > 0 ? MAX_VECS : 1) : 1][STORE_EXPS ? 8 : 1];
+        float local_sum = 0.0f;
+        #pragma unroll
+        for (int s = 0; s < MAX_VECS; ++s) {{
+            int idx = lane_in_row + s * TPR;
+            if (idx < n_vec) {{
+                const __half2* h2 = reinterpret_cast<const __half2*>(&cache_v[s]);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float2 f = __half22float2(h2[j]);
+                    float e0 = expf(f.x - row_max);
+                    float e1 = expf(f.y - row_max);
+                    if constexpr (STORE_EXPS) {{
+                        exp_buf[s][j * 2] = e0;
+                        exp_buf[s][j * 2 + 1] = e1;
+                    }}
+                    local_sum += e0 + e1;
+                }}
+            }}
+        }}
+        float tail_e = 0.0f;
+        if (tail_col < HIP_DIM_N) {{
+            tail_e = expf(hlk_f16_to_f32(tail_h) - row_max);
+            local_sum += tail_e;
+        }}
+        {reduce_sum}
+        #pragma unroll
+        for (int s = 0; s < MAX_VECS; ++s) {{
+            int idx = lane_in_row + s * TPR;
+            if (idx < n_vec) {{
+                uint4 out_r;
+                const __half2* h2 = reinterpret_cast<const __half2*>(&cache_v[s]);
+                __half2* oh2 = reinterpret_cast<__half2*>(&out_r);
+                #pragma unroll
+                for (int j = 0; j < 4; ++j) {{
+                    float e0, e1;
+                    if constexpr (STORE_EXPS) {{
+                        e0 = exp_buf[s][j * 2];
+                        e1 = exp_buf[s][j * 2 + 1];
+                    }} else {{
+                        float2 f = __half22float2(h2[j]);
+                        e0 = expf(f.x - row_max);
+                        e1 = expf(f.y - row_max);
+                    }}
+                    oh2[j] = __halves2half2(hlk_f32_to_f16_rn(e0 * inv_sum), hlk_f32_to_f16_rn(e1 * inv_sum));
+                }}
+                yv[idx] = out_r;
+            }}
+        }}
+        if (tail_col < HIP_DIM_N) {{
+            row_y[tail_col] = hlk_f32_to_f16_rn(tail_e * inv_sum);
+        }}
+    }} else {{
+        __half cache_s[MAX_SCALARS > 0 ? MAX_SCALARS : 1];
+        float local_max = -3.402823466e+38f;
+        #pragma unroll
+        for (int s = 0; s < MAX_SCALARS; ++s) {{
+            int c = lane_in_row + s * TPR;
+            if (c < HIP_DIM_N) {{
+                __half h = row_x[c];
+                cache_s[s] = h;
+                local_max = fmaxf(local_max, hlk_f16_to_f32(h));
+            }}
+        }}
+        {reduce_max}
+        float local_sum = 0.0f;
+        #pragma unroll
+        for (int s = 0; s < MAX_SCALARS; ++s) {{
+            int c = lane_in_row + s * TPR;
+            if (c < HIP_DIM_N) {{
+                local_sum += expf(hlk_f16_to_f32(cache_s[s]) - row_max);
+            }}
+        }}
+        {reduce_sum}
+        #pragma unroll
+        for (int s = 0; s < MAX_SCALARS; ++s) {{
+            int c = lane_in_row + s * TPR;
+            if (c < HIP_DIM_N) {{
+                row_y[c] = hlk_f32_to_f16_rn(expf(hlk_f16_to_f32(cache_s[s]) - row_max) * inv_sum);
+            }}
+        }}
+    }}"""
+    elif cache_mode == "two_pass":
+        body = f"""    float local_max = -3.402823466e+38f;
+    for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
+        local_max = fmaxf(local_max, hlk_f16_to_f32(row_x[c]));
     }}
-{smem_decl}    const __half* row_x = x + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
-    __half* row_y = output + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
-
+    {reduce_max}
+    float local_sum = 0.0f;
+    for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
+        local_sum += expf(hlk_f16_to_f32(row_x[c]) - row_max);
+    }}
+    {reduce_sum}
+    for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
+        row_y[c] = hlk_f32_to_f16_rn(expf(hlk_f16_to_f32(row_x[c]) - row_max) * inv_sum);
+    }}"""
+    else:
+        body = f"""    constexpr int MAX_SCALARS = (HIP_DIM_N + TPR - 1) / TPR;
     __half cache[MAX_SCALARS > 0 ? MAX_SCALARS : 1];
     float local_max = -3.402823466e+38f;
     #pragma unroll
@@ -1752,14 +2510,11 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     }}
     {reduce_max}
     float local_sum = 0.0f;
-    float exps[MAX_SCALARS > 0 ? MAX_SCALARS : 1];
     #pragma unroll
     for (int s = 0; s < MAX_SCALARS; ++s) {{
         int c = lane_in_row + s * TPR;
         if (c < HIP_DIM_N) {{
-            float e = expf(hlk_f16_to_f32(cache[s]) - row_max);
-            exps[s] = e;
-            local_sum += e;
+            local_sum += expf(hlk_f16_to_f32(cache[s]) - row_max);
         }}
     }}
     {reduce_sum}
@@ -1767,9 +2522,28 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     for (int s = 0; s < MAX_SCALARS; ++s) {{
         int c = lane_in_row + s * TPR;
         if (c < HIP_DIM_N) {{
-            row_y[c] = hlk_f32_to_f16_rn(exps[s] * inv_sum);
+            row_y[c] = hlk_f32_to_f16_rn(expf(hlk_f16_to_f32(cache[s]) - row_max) * inv_sum);
         }}
+    }}"""
+
+    src = f"""// Macro-parametric BW1000 gfx936 Softmax (FP16 IO, FP32 stable reduction, IEEE expf)
+// Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}
+extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
+    const __half* __restrict__ x,
+    __half* __restrict__ output
+) {{
+    constexpr int TPR = {threads_per_row};
+    constexpr int RPB = {rows_per_block};
+    const int tid = threadIdx.x;
+    const int row_local = (RPB > 1) ? (tid >> 6) : 0;
+    const int lane_in_row = (RPB > 1) ? (tid & 63) : tid;
+    const int row = blockIdx.x * RPB + row_local;
+    if (row >= HIP_DIM_M) {{
+        return;
     }}
+{smem_decl}    const __half* row_x = x + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
+    __half* row_y = output + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
+{body}
 }}
 """
     grid_x = "HIP_DIM_M" if rows_per_block == 1 else f"ceildiv(HIP_DIM_M, {rows_per_block})"
@@ -1782,6 +2556,212 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             grid_expr=(grid_x, "1", "1"),
             shared_bytes_expr="0",
         ),
-        primitive_id="wave64_shfl_xor_tree_reduce",
-        knobs={"threads_per_row": threads_per_row, "rows_per_block": rows_per_block},
+        primitive_id="multi_row_wave_group" if rows_per_block > 1 else "wave64_shfl_xor_tree_reduce",
+        knobs={
+            "threads_per_row": threads_per_row,
+            "rows_per_block": rows_per_block,
+            "vec_width": vec_width,
+            "cache_mode": cache_mode,
+        },
     )
+
+
+# ---------------------------------------------------------------------------
+# Skeleton catalog bridge for LLM-guided multi-shape HIP agents (`HIP-Forge v3`)
+# ---------------------------------------------------------------------------
+
+SKELETON_CATALOG: dict[str, dict[str, object]] = {
+    "add_relu_fp16_v1": {
+        "skeleton_id": "add_relu_vec_gfx936",
+        "factory": make_add_relu_hip,
+        "allowed_knobs": {
+            "block_threads": [64, 128, 256, 512, 1024],
+            "vec_width": [1, 8],
+            "items_per_thread": [1, 2, 4],
+        },
+        "defaults": {"block_threads": 256, "vec_width": 8, "items_per_thread": 2},
+        "hardware_notes": "Bit-exact atol=0/rtol=0: round FP32 sum to FP16 first, then apply ReLU.",
+    },
+    "silu_fp16_dev_v1": {
+        "skeleton_id": "silu_vec_gfx936",
+        "factory": make_silu_hip,
+        "allowed_knobs": {
+            "block_threads": [64, 128, 256, 512, 1024],
+            "vec_width": [1, 8],
+            "items_per_thread": [1, 2, 4],
+        },
+        "defaults": {"block_threads": 256, "vec_width": 8, "items_per_thread": 2},
+        "hardware_notes": "Use IEEE expf in FP32 for sigmoid; uint4 loads with scalar tail.",
+    },
+    "swiglu_fp16_v1": {
+        "skeleton_id": "swiglu_vec_gfx936",
+        "factory": make_swiglu_hip,
+        "allowed_knobs": {
+            "block_threads": [64, 128, 256, 512, 1024],
+            "vec_width": [1, 8],
+            "items_per_thread": [1, 2, 4],
+        },
+        "defaults": {"block_threads": 256, "vec_width": 8, "items_per_thread": 2},
+        "hardware_notes": "Contiguous flat HIP_NUMEL uint4 vectorization handles odd I seamlessly.",
+    },
+    "reduce_sum_v1": {
+        "skeleton_id": "reduce_sum_wave64_gfx936",
+        "factory": make_reduce_sum_hip,
+        "allowed_knobs": {
+            "threads_per_row": [64, 128, 256, 512, 1024],
+            "rows_per_block": [1, 2, 4, 8],
+            "vec_width": [1, 2, 8],
+            "accum_mode": ["fp32", "kahan_f32", "fp64"],
+        },
+        "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "accum_mode": "kahan_f32"},
+        "hardware_notes": "Use rows_per_block>1 only with threads_per_row=64 (lds=0). Wide rows (N>=4096) need kahan_f32/fp64 to pass strict 1e-5 tolerance.",
+    },
+    "softmax_v1": {
+        "skeleton_id": "softmax_wave64_gfx936",
+        "factory": make_softmax_hip,
+        "allowed_knobs": {
+            "threads_per_row": [64, 128, 256, 512, 1024],
+            "rows_per_block": [1, 2, 4, 8],
+            "vec_width": [1, 8],
+            "cache_mode": ["half_regs", "two_pass"],
+        },
+        "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "cache_mode": "half_regs"},
+        "hardware_notes": "Wave64 (tpr=64, lds=0) with half_regs avoids cross-wave barriers and spills; STORE_EXPS activates automatically when MAX_VECS<=4.",
+    },
+    "rmsnorm_v1": {
+        "skeleton_id": "rmsnorm_wave64_gfx936",
+        "factory": make_rmsnorm_hip,
+        "allowed_knobs": {
+            "threads_per_row": [64, 128, 256, 512, 1024],
+            "rows_per_block": [1, 2, 4, 8],
+            "vec_width": [1, 8],
+            "cache_mode": ["half_regs", "two_pass"],
+        },
+        "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "cache_mode": "half_regs"},
+        "hardware_notes": "Single-pass uint4 half_regs caching eliminates L2 re-reads (lds=0 when tpr=64).",
+    },
+    "layernorm_compat_v1": {
+        "skeleton_id": "layernorm_wave64_gfx936",
+        "factory": make_layernorm_hip,
+        "allowed_knobs": {
+            "threads_per_row": [64, 128, 256, 512, 1024],
+            "rows_per_block": [1, 2, 4, 8],
+            "vec_width": [1, 2, 8],
+            "cache_mode": ["half_regs", "lds", "two_pass"],
+        },
+        "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "cache_mode": "half_regs"},
+        "hardware_notes": "Single-pass uint4 half_regs (lds=0 when tpr=64) gave 24.86x vs G0 by eliminating multi-pass L2 re-reads.",
+    },
+    "residual_rmsnorm_v1": {
+        "skeleton_id": "residual_rmsnorm_wave64_gfx936",
+        "factory": make_residual_rmsnorm_hip,
+        "allowed_knobs": {
+            "threads_per_row": [64, 128, 256, 512, 1024],
+            "rows_per_block": [1, 2, 4, 8],
+            "vec_width": [1, 8],
+            "cache_mode": ["half_regs", "two_pass"],
+        },
+        "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "cache_mode": "half_regs"},
+        "hardware_notes": "MUST round intermediate U=half(x+residual) before squaring; cache U in half_regs to read x/residual once.",
+    },
+    "matmul_v1": {
+        "skeleton_id": "mmac_v2_gfx936",
+        "factory": make_mmac_gemm_v2_hip,
+        "allowed_knobs": {
+            "precision": ["f16_mmac", "f32_mmac"],
+            "bm": [32, 64, 128],
+            "bn": [32, 64, 128],
+            "bk": [16, 32, 64],
+            "wm": [1, 2, 4],
+            "wn": [1, 2, 4],
+            "pad_a": [2, 4, 8],
+            "pad_b": [2, 4, 8],
+            "b_layout": ["transposed_vec4", "transposed_vec2", "row_major"],
+            "pipeline": ["sync", "reg_prefetch", "double_buffer"],
+            "group_m": [1, 4, 8],
+        },
+        "defaults": {
+            "precision": "f16_mmac",
+            "bm": 64,
+            "bn": 64,
+            "bk": 32,
+            "wm": 4,
+            "wn": 4,
+            "pad_a": 4,
+            "pad_b": 4,
+            "b_layout": "transposed_vec4",
+            "pipeline": "reg_prefetch",
+            "group_m": 8,
+        },
+        "hardware_notes": "80 CUs, Wave64, no AGPR. Prefer reg_prefetch + group_m=8; pad=4 for f16 transposed_vec4, pad=8 for row_major, pad=2 for f32 transposed_vec2. TM=1/TN=1 (64x64 w=4x4) excels on unaligned M04.",
+    },
+    "matmul_bias_silu_v1": {
+        "skeleton_id": "mmac_v2_dual_round_gfx936",
+        "factory": make_mmac_gemm_v2_hip,
+        "fixed_kwargs": {"fused_epilogue": "bias_silu_dual_round"},
+        "allowed_knobs": {
+            "precision": ["f16_mmac", "f32_mmac"],
+            "bm": [32, 64, 128],
+            "bn": [32, 64, 128],
+            "bk": [16, 32, 64],
+            "wm": [1, 2, 4],
+            "wn": [1, 2, 4],
+            "pad_a": [2, 4, 8],
+            "pad_b": [2, 4, 8],
+            "b_layout": ["transposed_vec4", "transposed_vec2", "row_major"],
+            "pipeline": ["sync", "reg_prefetch", "double_buffer"],
+            "group_m": [1, 4, 8],
+        },
+        "defaults": {
+            "precision": "f32_mmac",
+            "bm": 64,
+            "bn": 128,
+            "bk": 32,
+            "wm": 4,
+            "wn": 4,
+            "pad_a": 2,
+            "pad_b": 2,
+            "b_layout": "transposed_vec2",
+            "pipeline": "reg_prefetch",
+            "group_m": 8,
+        },
+        "hardware_notes": "Dual FP16 rounding C/D witness (incl. D05-affine-rounding-s59007): f16_mmac may fail 1-4 elements on medium/large shapes; fall back to f32_mmac + transposed_vec2 (pad=2, bk=32, w=4x4).",
+    },
+}
+
+
+def describe_skeleton_for_task(task_key: str) -> dict[str, object]:
+    """Return a JSON-serializable knob specification for an agent prompt."""
+    spec = SKELETON_CATALOG.get(task_key)
+    if spec is None:
+        raise KeyError(f"no gfx936 skeleton registered for task {task_key!r}")
+    return {
+        "task_key": task_key,
+        "skeleton_id": spec["skeleton_id"],
+        "allowed_knobs": spec["allowed_knobs"],
+        "defaults": spec["defaults"],
+        "hardware_notes": spec["hardware_notes"],
+    }
+
+
+def instantiate_skeleton(
+    task_key: str,
+    symbol: str,
+    knobs: dict[str, object],
+) -> GeneratedHIPKernel:
+    """Validate knob dictionary and instantiate a macro-parametric `gfx936` kernel."""
+    spec = SKELETON_CATALOG.get(task_key)
+    if spec is None:
+        raise KeyError(f"no gfx936 skeleton registered for task {task_key!r}")
+    allowed: dict[str, list[object]] = spec["allowed_knobs"]  # type: ignore[assignment]
+    defaults: dict[str, object] = spec["defaults"]  # type: ignore[assignment]
+    merged: dict[str, object] = dict(defaults)
+    for key, val in knobs.items():
+        if key not in allowed:
+            raise ValueError(f"unknown knob {key!r} for {task_key}; allowed={sorted(allowed)}")
+        if val not in allowed[key]:
+            raise ValueError(f"invalid value {val!r} for knob {key!r}; allowed={allowed[key]}")
+        merged[key] = val
+    fixed: dict[str, object] = dict(spec.get("fixed_kwargs", {}))  # type: ignore[arg-type]
+    factory = spec["factory"]
+    return factory(symbol=symbol, **merged, **fixed)  # type: ignore[operator,return-value]
