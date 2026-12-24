@@ -87,6 +87,28 @@ def _collect_agent_full_ops(root: Path) -> dict[str, dict[str, Any]]:
     return found
 
 
+def _collect_dir_ops(root: Path, rel_dir: str) -> dict[str, dict[str, Any]]:
+    """Collect archived `full_isa_pmc/trajectory.json` runs under a results directory."""
+    found: dict[str, dict[str, Any]] = {}
+    base = root / rel_dir
+    if not base.is_dir():
+        return found
+    for tk, _ in OP_ORDER:
+        p = base / tk / "full_isa_pmc/trajectory.json"
+        if p.is_file():
+            tj = _load_json(p)
+            found[tk] = {
+                "summary": tj["summary"],
+                "cost_ledger": tj["cost_ledger"],
+                "plan": tj.get("plan", {}),
+                "generation": tj.get("generation"),
+                "holdout": (tj.get("final_eval") or {}).get("holdout") or {},
+                "custom_splits": (tj.get("portfolio") or {}).get("custom_splits") or [],
+                "source": str(p.relative_to(root)).replace("\\", "/"),
+            }
+    return found
+
+
 def _collect_ablation_repeats(root: Path) -> list[dict[str, Any]]:
     """Collect single-run and multi-seed (`N>=2`) 4-arm ablation suites for core operators."""
     specs = [
@@ -185,6 +207,8 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
 
     agent_ops = _collect_agent_full_ops(root)
     ablations = _collect_ablation_repeats(root)
+    v6_ops = _collect_dir_ops(root, "results/hip_v6_unified_from_scratch_20261224")
+    v51_ops = _collect_dir_ops(root, "results/hip_v5_1_slot_triggered_20261224")
 
     # Figure 1: Primary comparison — Live Qwen3.8 Agent vs NO-LLM Oracle Ceiling (vs PyTorch FP32 ref & vs G0)
     labels = [r["label"] for r in oracle_records]
@@ -284,6 +308,43 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
         fig.savefig(out_dir / "fig3_qwen38_ablation.svg")
         plt.close(fig)
 
+    # Figure 4: HIP-Forge v6 Unified From-Scratch Native HIP (c0 -> Opt vs NO-LLM Oracle Ceiling)
+    if v6_ops:
+        v6_keys = [tk for tk, _ in OP_ORDER if tk in v6_ops]
+        v6_labels = [dict(OP_ORDER)[tk] for tk in v6_keys]
+        c0_pt = [float(v6_ops[tk]["summary"].get("geomean_g0_vs_pytorch") or 0.0) for tk in v6_keys]
+        v6_pt = [float(v6_ops[tk]["summary"].get("geomean_opt_vs_pytorch") or 0.0) for tk in v6_keys]
+        or_map = {r["task_key"]: float(r["data"]["summary"]["geomean_opt_vs_pytorch"]) for r in oracle_records}
+        v6_or = [or_map[tk] for tk in v6_keys]
+
+        xv = np.arange(len(v6_keys))
+        wv = 0.27
+        fig, ax = plt.subplots(figsize=(max(7.5, 1.25 * len(v6_keys)), 5.0), dpi=300)
+        b0 = ax.bar(xv - wv, [max(v, 0.05) for v in c0_pt], width=wv, color="#94a3b8", label="Round-0 Generated HIP (c0) vs PT")
+        b1 = ax.bar(xv, [max(v, 0.05) for v in v6_pt], width=wv, color="#0f766e", label="HIP-Forge v6 Unified Opt vs PT")
+        b2 = ax.bar(xv + wv, v6_or, width=wv, color="#1d4ed8", alpha=0.82, hatch="//", label="Oracle Ceiling (NO LLM) vs PT")
+        ax.axhline(1.5, color="#dc2626", linestyle="--", linewidth=1.2, label="1.5x Target Threshold")
+        ax.set_yscale("log")
+        ax.set_ylim(0.15, 42.0)
+        ax.set_xticks(xv)
+        ax.set_xticklabels(v6_labels, rotation=20, ha="right", fontsize=9.5)
+        ax.set_ylabel("Geometric Mean Speedup vs PyTorch FP32 Ref (log)", fontsize=10.0)
+        ax.set_title(f"HIP-Forge v6 Unified From-Scratch Native HIP ({len(v6_keys)}/10 Ops, Zero TileLang G0)", fontsize=11.0, fontweight="bold")
+        ax.grid(axis="y", which="both", linestyle=":", alpha=0.45)
+        for bar, v in zip(b0, c0_pt):
+            if v > 0:
+                ax.text(bar.get_x() + bar.get_width() / 2.0, v * 1.05, f"{v:.2f}x", ha="center", va="bottom", fontsize=6.8, rotation=90)
+        for bar, v in zip(b1, v6_pt):
+            if v > 0:
+                ax.text(bar.get_x() + bar.get_width() / 2.0, v * 1.05, f"{v:.2f}x", ha="center", va="bottom", fontsize=6.8, rotation=90)
+        for bar, v in zip(b2, v6_or):
+            ax.text(bar.get_x() + bar.get_width() / 2.0, v * 1.05, f"{v:.2f}x", ha="center", va="bottom", fontsize=6.8, rotation=90)
+        ax.legend(loc="upper left", ncol=2, fontsize=8.2, frameon=True)
+        fig.tight_layout()
+        fig.savefig(out_dir / "fig4_v6_unified_from_scratch.png", dpi=300)
+        fig.savefig(out_dir / "fig4_v6_unified_from_scratch.svg")
+        plt.close(fig)
+
     # Render Markdown report with strict Agent vs Oracle separation
     tot_or_g0 = sum(int(r["data"]["summary"]["pass_1_5x_g0"]) for r in oracle_records)
     tot_or_opt = sum(int(r["data"]["summary"]["pass_1_5x_opt"]) for r in oracle_records)
@@ -363,6 +424,70 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
             "",
         ]
 
+    if v6_ops:
+        v6_pass_c0 = sum(int(v6_ops[tk]["summary"]["pass_1_5x_g0"]) for tk in v6_ops)
+        v6_pass_opt = sum(int(v6_ops[tk]["summary"]["pass_1_5x_opt"]) for tk in v6_ops)
+        v6_gen_ok = sum(1 for tk in v6_ops if (v6_ops[tk].get("generation") or {}).get("status") == "passed")
+        lines += [
+            f"### 1.2 `HIP-Forge v6` 纯原生 HIP 从零生成 + 多形状优化一体化闭环（已覆盖 **`{len(v6_ops)}/10`** 算子，Round-0 生成通过 **`{v6_gen_ok}/{len(v6_ops)}`**，达标 **`{v6_pass_c0}/{len(v6_ops)*10} → {v6_pass_opt}/{len(v6_ops)*10}`**，零 TileLang 冻结 G0）",
+            "",
+            "| # | 算子 | Round-0 生成 `c0` | `>=1.5x vs PT` (`c0 → Opt`) | 优化增益 (`vs c0`) | `vs PT` (`c0 → Opt`) | `Skel / Slot(晋升)` | 总请求 (`gen`/`dbg`) | 零调参 Holdout（纯 HIP） |",
+            "|---:|---|---|---:|---:|---:|---:|---:|---|",
+        ]
+        for idx, (tk, _) in enumerate(OP_ORDER, 1):
+            if tk not in v6_ops:
+                lines.append(f"| {idx} | `{tk}` | *待运行* | — | — | — | — | — | — |")
+                continue
+            vo = v6_ops[tk]
+            sm = vo["summary"]
+            ld = vo["cost_ledger"]
+            gen = vo.get("generation") or {}
+            gen_txt = f"**{gen.get('status')}** (`att={gen.get('passed_attempt')}`)"
+            ho = vo.get("holdout") or {}
+            h_txt = "—"
+            if ho.get("opt_metrics"):
+                parts = []
+                for sid in sorted(ho["opt_metrics"]):
+                    gm = (ho.get("g0_metrics") or {}).get(sid, {})
+                    om = ho["opt_metrics"][sid]
+                    ratio = gm["g0_median_us"] / om["g0_median_us"] if gm.get("g0_median_us") and om.get("g0_median_us") else 1.0
+                    parts.append(f"`{sid}`: `{om['vs_pytorch_speedup']:.2f}x PT` (`{ratio:.2f}x c0`)")
+                h_txt = "；".join(parts)
+            lines.append(
+                f"| {idx} | `{tk}` | {gen_txt} "
+                f"| `{sm['pass_1_5x_g0']}/10 → {sm['pass_1_5x_opt']}/10` "
+                f"| **`{float(sm['geomean_vs_g0']):.4f}x`** "
+                f"| `{float(sm['geomean_g0_vs_pytorch']):.4f}x → {float(sm['geomean_opt_vs_pytorch']):.4f}x` "
+                f"| `{ld['skeleton_attempts']}/{ld.get('slot_patch_attempts', 0)}({ld.get('slot_patch_promoted', 0)})` "
+                f"| `{ld['total_requests']}` (`{ld.get('gen_coder_requests',0)}+{ld.get('gen_debugger_requests',0)}` / `{ld['debugger_requests']}`) "
+                f"| {h_txt} |"
+            )
+        lines += ["", "![HIP-Forge v6 Unified From-Scratch](fig4_v6_unified_from_scratch.png)", ""]
+
+    if v51_ops:
+        tot_sa = sum(int(v51_ops[tk]["cost_ledger"].get("slot_patch_attempts", 0)) for tk in v51_ops)
+        tot_sp = sum(int(v51_ops[tk]["cost_ledger"].get("slot_patch_promoted", 0)) for tk in v51_ops)
+        lines += [
+            f"### 1.3 `HIP-Forge v5.1` 模板锚定 `@SLOT` 槽位补丁对照（`{len(v51_ops)}` 算子，槽位尝试 **`{tot_sa}`** 次、净晋升 **`{tot_sp}`** 次，对比 `v4 custom_hip_patch` `0/12`）",
+            "",
+            "| 算子 | `>=1.5x vs PT` | `vs G0` | `vs PT` (`G0 → Opt`) | `Skel / Slot(晋升)` | `Gate 0/1/2` |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+        for tk, _ in OP_ORDER:
+            if tk not in v51_ops:
+                continue
+            vo = v51_ops[tk]
+            sm = vo["summary"]
+            ld = vo["cost_ledger"]
+            lines.append(
+                f"| `{tk}` | `{sm['pass_1_5x_g0']}/10 → {sm['pass_1_5x_opt']}/10` "
+                f"| **`{float(sm['geomean_vs_g0']):.4f}x`** "
+                f"| `{float(sm['geomean_g0_vs_pytorch']):.4f}x → {float(sm['geomean_opt_vs_pytorch']):.4f}x` "
+                f"| `{ld['skeleton_attempts']}/{ld.get('slot_patch_attempts',0)}({ld.get('slot_patch_promoted',0)})` "
+                f"| `{ld['gate0_failures']}/{ld['gate1_failures']}/{ld['gate2_failures']}` |"
+            )
+        lines.append("")
+
     lines += [
         f"## 2. 后端参数化原语枚举上限（**NO LLM / Oracle Ceiling**，仅供上限参照：`{tot_or_g0}/100 → {tot_or_opt}/100`）",
         "",
@@ -404,6 +529,8 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
         "agent_pass_opt": tot_ag_opt,
         "agent_operators": agent_ops,
         "ablations": ablations,
+        "v6_unified_from_scratch": v6_ops,
+        "v51_slot_patch": v51_ops,
         "oracle_ceiling_no_llm": {
             "total_pass_g0": tot_or_g0,
             "total_pass_opt": tot_or_opt,
