@@ -45,6 +45,7 @@ from optimization.hip_multishape import (
     HIPLaunchSpec,
     MultiShapePortfolio,
     HIPRegimeVariant,
+    initialize_portfolio_from_generated_hip,
     load_hip_regime_config,
     partition_task_shapes,
     register_portfolio_bundle,
@@ -270,6 +271,64 @@ DEBUGGER_SLOT_SCHEMA: dict[str, Any] = {
     },
 }
 
+GEN_CODER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "hypothesis",
+        "symbol",
+        "hip_source",
+        "block_x",
+        "block_y",
+        "block_z",
+        "grid_x_expr",
+        "grid_y_expr",
+        "grid_z_expr",
+        "shared_bytes_expr",
+    ],
+    "properties": {
+        "hypothesis": {"type": "string"},
+        "symbol": {"type": "string"},
+        "hip_source": {"type": "string"},
+        "block_x": {"type": "integer"},
+        "block_y": {"type": "integer"},
+        "block_z": {"type": "integer"},
+        "grid_x_expr": {"type": "string"},
+        "grid_y_expr": {"type": "string"},
+        "grid_z_expr": {"type": "string"},
+        "shared_bytes_expr": {"type": "string"},
+    },
+}
+
+GEN_DEBUGGER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "diagnosis",
+        "symbol",
+        "hip_source",
+        "block_x",
+        "block_y",
+        "block_z",
+        "grid_x_expr",
+        "grid_y_expr",
+        "grid_z_expr",
+        "shared_bytes_expr",
+    ],
+    "properties": {
+        "diagnosis": {"type": "string"},
+        "symbol": {"type": "string"},
+        "hip_source": {"type": "string"},
+        "block_x": {"type": "integer"},
+        "block_y": {"type": "integer"},
+        "block_z": {"type": "integer"},
+        "grid_x_expr": {"type": "string"},
+        "grid_y_expr": {"type": "string"},
+        "grid_z_expr": {"type": "string"},
+        "shared_bytes_expr": {"type": "string"},
+    },
+}
+
 ALL_SCHEMAS: dict[str, dict[str, Any]] = {
     "judge": JUDGE_SCHEMA,
     "judge_slot": JUDGE_SLOT_SCHEMA,
@@ -278,6 +337,8 @@ ALL_SCHEMAS: dict[str, dict[str, Any]] = {
     "coder_slot": CODER_SLOT_SCHEMA,
     "debugger": DEBUGGER_SCHEMA,
     "debugger_slot": DEBUGGER_SLOT_SCHEMA,
+    "gen_coder": GEN_CODER_SCHEMA,
+    "gen_debugger": GEN_DEBUGGER_SCHEMA,
     "single_agent": SINGLE_AGENT_SCHEMA,
 }
 
@@ -715,6 +776,92 @@ SYSTEM_SINGLE = (
     "Output strictly valid JSON matching the schema."
 )
 
+_GEN_HLK_HELPERS_DOC = (
+    "Pre-included gfx936 Wave64 device helpers (DO NOT redefine them): "
+    "hlk_f16_to_f32(__half), hlk_f32_to_f16_rn(float), hlk_wave64_sum_f32(float), "
+    "hlk_wave64_max_f32(float), hlk_block_sum_f32(float, float* smem16), "
+    "hlk_block_max_f32(float, float* smem16), hlk_kahan_add_f32(float& sum, float& comp, float val), "
+    "hlk_wave64_sum_f64(double), hlk_block_sum_f64(double, double* smem16), "
+    "hlk_dual_round_bias_silu_f16(float acc_f32, __half bias_h), hlk_is_aligned16(const void*), "
+    "hlk_mmac_f32_16x16x16_f16(hlk_f16x4 va, hlk_f16x4 vb, hlk_f32x4 vc), "
+    "hlk_mmac_f32_16x16x8_f32(hlk_f32x2 va, hlk_f32x2 vb, hlk_f32x4 vc)."
+)
+
+SYSTEM_GEN_CODER = (
+    "You are the Round-0 Generation Coder in HIP-Forge v6 (unified from-scratch generation + optimization on BW1000 gfx936, "
+    "80 CUs, Wave64=64 threads/wave, 65536 B max LDS, NO AGPR). "
+    "Generate a clean, correct, multi-shape native HIP kernel (`candidate_0`) directly from the mathematical contract "
+    "that passes ALL shapes (including odd/unaligned tail shapes) without any TileLang or Frozen G0 dependency. "
+    "Strict rules: "
+    "1) Use the EXACT `extern \"C\" __global__ void <required_symbol>(...)` pointer-only parameter list verbatim. "
+    "2) Use compile-time macros `HIP_NUMEL` and `HIP_DIM_*` (e.g. `HIP_DIM_M`, `HIP_DIM_N`, `HIP_DIM_K`); NEVER hardcode literal shape sizes. "
+    "3) Launch expressions (`grid_x_expr`, `grid_y_expr`, `grid_z_expr`, `shared_bytes_expr`) allow ONLY integer literals, axis names, "
+    "`+`, `-`, `*`, `//`, `ceildiv(a, b)`, `min`, `max` — NEVER `/` or `>>`. "
+    "4) NEVER use CUDA `__shfl_*_sync`, `0xffffffff`, `wmma`, `cp.async`, or warp=32 assumptions; NEVER redefine `hlk_*` helpers. "
+    "5) Prioritize 100% numerical correctness across all 10 shapes (e.g. FP64 or Kahan accumulation for wide ReduceSum, exact intermediate FP16 rounding for Residual+RMSNorm and MatMul+Bias+SiLU). "
+    "Output strictly valid JSON matching the schema."
+)
+
+SYSTEM_GEN_DEBUGGER = (
+    "You are the isolated Round-0 Generation Debugger in HIP-Forge v6 on BW1000 (gfx936, Wave64, no AGPR). "
+    "Repair ONLY the failing Gate 0/1/2 error in `candidate_0` using `failure_diagnostic` so all 10 shapes pass strictly. "
+    "Preserve the exact `extern \"C\" __global__ void <required_symbol>(...)` signature, use ONLY `//` and `ceildiv` in launch expressions "
+    "(never `/` or `>>`), never hardcode literal shape dims, and never use CUDA `__shfl_*_sync` / `0xffffffff` or redefine `hlk_*`. "
+    "Output strictly valid JSON matching the schema."
+)
+
+
+def build_gen_coder_payload(
+    *,
+    task_key: str,
+    required_symbol: str,
+    abi: Any,
+    shapes: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    sig_params = ", ".join(f"{a.c_type} __restrict__ {a.name}" for a in abi.args)
+    return {
+        "task_key": task_key,
+        "required_symbol": required_symbol,
+        "required_signature": f'extern "C" __global__ void {required_symbol}({sig_params})',
+        "axes": list(abi.axes),
+        "args": [{"name": a.name, "role": a.role, "dtype": a.dtype, "c_type": a.c_type, "ndim": a.ndim} for a in abi.args],
+        "numeric_profile": abi.numeric_profile,
+        "precision_rules": list(abi.precision_rules),
+        "shapes": [{"shape_id": r["shape_id"], "dims": r["values"]} for r in shapes],
+        "hardware": {"arch": "gfx936", "compute_units": 80, "wavefront": 64, "lds_bytes": 65536, "agpr": False},
+        "helpers": _GEN_HLK_HELPERS_DOC,
+    }
+
+
+def materialize_generated_c0(
+    *,
+    required_symbol: str,
+    response: Mapping[str, Any],
+) -> tuple[HIPRegimeVariant, str]:
+    src = str(response.get("hip_source") or "")
+    if not src.strip():
+        raise ValueError("generated candidate_0 requires non-empty hip_source")
+    sym = str(response.get("symbol") or required_symbol).strip() or required_symbol
+    bx = int(response.get("block_x") or 64)
+    by = int(response.get("block_y") or 1)
+    bz = int(response.get("block_z") or 1)
+    if bx <= 0 or by <= 0 or bz <= 0 or (bx * by * bz) > 1024:
+        raise ValueError(f"invalid block dims ({bx}, {by}, {bz}); product must be in [1, 1024]")
+    gx = str(response.get("grid_x_expr") or "1").strip() or "1"
+    gy = str(response.get("grid_y_expr") or "1").strip() or "1"
+    gz = str(response.get("grid_z_expr") or "1").strip() or "1"
+    sh = str(response.get("shared_bytes_expr") or "0").strip() or "0"
+    launch = HIPLaunchSpec(symbol=sym, block=(bx, by, bz), grid_expr=(gx, gy, gz), shared_bytes_expr=sh)
+    var = HIPRegimeVariant(
+        regime_id="__default__",
+        hip_source=src,
+        launch_spec=launch,
+        primitive_id="generated_c0_from_scratch",
+        parent_regime_source="from_scratch",
+        round_index=0,
+    )
+    return var, src
+
 
 # ---------------------------------------------------------------------------
 # Candidate construction & Gate 0-3 evaluation interface (mockable for tests)
@@ -828,6 +975,16 @@ class EvaluationEngine(Protocol):
         portfolio: MultiShapePortfolio,
         out_dir: Path,
     ) -> dict[str, Any]:
+        ...
+
+    def validate_generated_c0(
+        self,
+        *,
+        task_key: str,
+        rows: Sequence[Mapping[str, Any]],
+        variant: HIPRegimeVariant,
+        work_dir: Path,
+    ) -> GateOutcome:
         ...
 
 
@@ -1036,6 +1193,106 @@ class LiveBW1000EvaluationEngine:
             new_bundle_id=cand_bundle.id,
         )
 
+    def validate_generated_c0(
+        self,
+        *,
+        task_key: str,
+        rows: Sequence[Mapping[str, Any]],
+        variant: HIPRegimeVariant,
+        work_dir: Path,
+    ) -> GateOutcome:
+        """Validate Round-0 Agent-generated `candidate_0` across ALL shapes (Gate 0 -> 1 -> 2)."""
+        import torch
+
+        del task_key
+        gate0 = preflight_hip_variant(self.abi, variant, rows)
+        if not gate0.passed:
+            return GateOutcome(passed=False, failed_stage="gate0_preflight", diagnostic=json.dumps(gate0.errors, ensure_ascii=False))
+
+        out_dtype = getattr(torch, self.task.output_dtype)
+        isa_summary: dict[str, Any] | None = None
+        for row in rows:
+            sid = str(row["shape_id"])
+            dims = [int(v) for v in row["values"]]
+            key = "x".join(map(str, dims))
+            resolved = variant.launch_spec.resolve_for_dims(self.abi.axes, dims, len(self.abi.args))
+            full_src = self.abi.render_abi_preamble(dims, variant.launch_spec.symbol) + "\n" + variant.hip_source
+            try:
+                art = self.compiler.compile_code_object(
+                    full_src,
+                    work_dir / "compile",
+                    f"{variant.launch_spec.symbol}_{key}",
+                    emit_assembly=(isa_summary is None),
+                )
+            except Exception as exc:
+                return GateOutcome(passed=False, failed_stage="gate1_compile", diagnostic=f"{sid}: {str(exc)[-1200:]}")
+
+            if isa_summary is None and art.asm_text:
+                bt = resolved["block"][0] * resolved["block"][1] * resolved["block"][2]
+                isa_summary = analyze_gfx936_assembly(
+                    art.asm_text,
+                    block_threads=bt,
+                    dynamic_lds_bytes=resolved["shared"],
+                    is_matmul=self.is_matmul,
+                )
+
+            cases = self._make_cases(dims)
+            io_stub = [[list(t.shape), str(t.dtype).split(".")[-1]] for t in cases[0][1]] + [
+                [list(self.task.output_shape(cases[0][1])), self.task.output_dtype]
+            ]
+            graph = {
+                "binaries": [base64.b64encode(art.elf_bytes).decode("ascii")],
+                "calls": [{
+                    "binary": 0,
+                    "symbol": resolved["symbol"],
+                    "args": resolved["args"],
+                    "grid": resolved["grid"],
+                    "block": resolved["block"],
+                    "shared": resolved["shared"],
+                }],
+                "workspace": resolved["workspace"],
+            }
+            checked_graph(graph, len(io_stub))
+            lg = LaunchGraph(graph, io_stub)
+            try:
+                fn = prepare_launch(lg)
+            except Exception:
+                fn = lg
+            for cname, inp in cases:
+                exp = self.task.reference.reference(*inp)
+                out = torch.full(self.task.output_shape(inp), float("nan"), dtype=out_dtype, device="cuda")
+                try:
+                    fn(*inp, out)
+                    torch.cuda.synchronize()
+                except Exception as exc:
+                    return GateOutcome(
+                        passed=False,
+                        failed_stage="gate2_correctness",
+                        diagnostic=f"{sid}/{cname}: runtime error: {str(exc)[-800:]}",
+                        isa=isa_summary,
+                    )
+                if not bool(torch.isfinite(out).all()):
+                    return GateOutcome(
+                        passed=False,
+                        failed_stage="gate2_correctness",
+                        diagnostic=f"{sid}/{cname}: nonfinite_output",
+                        numeric_precision_hint=f"{sid}/{cname}: nonfinite",
+                        isa=isa_summary,
+                    )
+                delta = (out - exp).abs()
+                bad = int((delta > self.atol + self.rtol * exp.abs()).sum().item())
+                me = float(delta.max().item())
+                if bad > 0:
+                    hint = f"{sid}/{cname}: bad={bad} max_err={me:.6g} (tol atol={self.atol}, rtol={self.rtol})"
+                    return GateOutcome(
+                        passed=False,
+                        failed_stage="gate2_correctness",
+                        diagnostic=hint,
+                        numeric_precision_hint=hint,
+                        isa=isa_summary,
+                    )
+        return GateOutcome(passed=True, kept=True, isa=isa_summary)
+
     def evaluate_final(
         self,
         *,
@@ -1060,14 +1317,24 @@ class LiveBW1000EvaluationEngine:
                     shape_spec=str(h_path),
                     cpu_affinity=self.cpu_affinity,
                 )
-                h_g0 = register_portfolio_bundle(
-                    self.store,
-                    initialize_portfolio_from_frozen_g0(task_key, shape_spec=str(h_path)),
-                    shape_spec=str(h_path),
-                )
-                h_opt_p = initialize_portfolio_from_frozen_g0(task_key, shape_spec=str(h_path))
+                if portfolio.g0_candidate_id == "generated_c0_from_scratch" and "__default__" in portfolio.variants:
+                    h_base_p = initialize_portfolio_from_generated_hip(
+                        task_key,
+                        self.abi,
+                        portfolio.variants["__default__"],
+                        shape_spec=str(h_path),
+                    )
+                    h_g0 = register_portfolio_bundle(self.store, h_base_p, shape_spec=str(h_path))
+                    h_opt_p = h_base_p
+                else:
+                    h_g0 = register_portfolio_bundle(
+                        self.store,
+                        initialize_portfolio_from_frozen_g0(task_key, shape_spec=str(h_path)),
+                        shape_spec=str(h_path),
+                    )
+                    h_opt_p = initialize_portfolio_from_frozen_g0(task_key, shape_spec=str(h_path))
                 for rid, var in portfolio.variants.items():
-                    h_opt_p = h_opt_p.with_variant(var)
+                    h_opt_p = h_opt_p.with_variant(var, extra_splits=portfolio.custom_splits)
                 h_opt = register_portfolio_bundle(self.store, h_opt_p, shape_spec=str(h_path))
                 hg0, _ = h_eval.run_evaluate_cli(h_g0.id, out_dir / "holdout-g0", check_only=False)
                 hopt, _ = h_eval.run_evaluate_cli(h_opt.id, out_dir / "holdout-opt", check_only=False)
@@ -1106,6 +1373,10 @@ def run_skeleton_campaign(
     allow_custom_splits: bool = False,
     enable_patch_refine: bool = False,
     enable_slot_patch: bool = False,
+    from_scratch: bool = False,
+    gen_max_repairs: int = 3,
+    max_custom_splits: int = 1,
+    gen_max_tokens: int = 8192,
     seed: int | None = None,
     temperature: float | None = None,
 ) -> dict[str, Any]:
@@ -1116,14 +1387,15 @@ def run_skeleton_campaign(
         raise ValueError(f"no gfx936 skeleton registered for {task_key!r}")
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    portfolio = initialize_portfolio_from_frozen_g0(task_key, shape_spec=shape_spec)
     loaded = load_shape_spec(shape_spec)
     shapes = task_shapes(task_key, spec=loaded)
     regime_cfg = load_hip_regime_config()
     active_splits: list[dict[str, Any]] = []
     grouped = partition_task_shapes(task_key, shapes, config=regime_cfg)
 
-    if enable_slot_patch:
+    if from_scratch:
+        sys_ver = "hip_skeleton_agent_v6_unified"
+    elif enable_slot_patch:
         sys_ver = "hip_skeleton_agent_v5"
     elif allow_custom_splits or enable_patch_refine or seed is not None:
         sys_ver = "hip_skeleton_agent_v4"
@@ -1141,8 +1413,12 @@ def run_skeleton_campaign(
         "device_pci": (device_info or {}).get("pci_bus_id"),
         "formal_performance_eligible": False,
     }
+    if from_scratch:
+        plan["from_scratch"] = True
+        plan["gen_max_repairs"] = int(gen_max_repairs)
     if allow_custom_splits:
         plan["allow_custom_splits"] = True
+        plan["max_custom_splits"] = int(max_custom_splits)
     if enable_patch_refine:
         plan["enable_patch_refine"] = True
     if enable_slot_patch:
@@ -1153,26 +1429,11 @@ def run_skeleton_campaign(
         plan["temperature"] = float(temperature)
     _write_json(out_dir / "campaign_plan.json", plan)
 
-    if shared_baseline is not None:
-        g0_bundle_id, g0_metrics, g0_pmc = shared_baseline
-    else:
-        g0_bundle_id, g0_metrics, g0_pmc = engine.evaluate_baseline(portfolio, out_dir / "round-0")
-
-    regime_state: dict[str, dict[str, Any]] = {}
-    for rid, rows in grouped.items():
-        sids = [str(r["shape_id"]) for r in rows]
-        regime_state[rid] = {
-            "promoted_count": 0,
-            "current_knobs": None,
-            "tried_knobs": [],
-            "shape_timings": {sid: g0_metrics.get(sid, {}) for sid in sids},
-            "isa": None,
-            "pmc": g0_pmc.get(rid),
-            "best_geo_vs_g0": 1.0,
-        }
-
     ledger = {
         "total_requests": 0,
+        "gen_coder_requests": 0,
+        "gen_debugger_requests": 0,
+        "gen_attempts": 0,
         "judge_requests": 0,
         "coder_requests": 0,
         "debugger_requests": 0,
@@ -1191,15 +1452,138 @@ def run_skeleton_campaign(
         "gate3_promoted": 0,
         "gate3_rejected": 0,
     }
-    history: list[dict[str, Any]] = []
-    round_records: list[dict[str, Any]] = []
-    parent_bundle_id = g0_bundle_id
 
     def _charge(role: str, res: LLMCallResult) -> None:
         ledger["total_requests"] += 1
         ledger[f"{role}_requests"] += 1
         ledger["prompt_tokens"] += res.prompt_tokens
         ledger["completion_tokens"] += res.completion_tokens
+
+    gen_record: dict[str, Any] | None = None
+    c0_isa: dict[str, Any] | None = None
+    if from_scratch:
+        abi = build_task_abi_contract(task_key, shape_spec=shape_spec)
+        req_sym = f"{task_key}_c0_hip"
+        r0_dir = out_dir / "round-0"
+        r0_dir.mkdir(parents=True, exist_ok=True)
+        gen_payload = build_gen_coder_payload(task_key=task_key, required_symbol=req_sym, abi=abi, shapes=shapes)
+        gen_attempts_log: list[dict[str, Any]] = []
+        c0_variant: HIPRegimeVariant | None = None
+        last_gen_err: dict[str, Any] | None = None
+        g_res = transport.invoke(
+            role="gen_coder",
+            system_prompt=SYSTEM_GEN_CODER,
+            user_payload=gen_payload,
+            schema=GEN_CODER_SCHEMA,
+            receipt_dir=r0_dir / "gen-coder",
+            max_tokens=gen_max_tokens,
+        )
+        _charge("gen_coder", g_res)
+        g_resp = g_res.parsed
+
+        for g_idx in range(1 + max(0, int(gen_max_repairs))):
+            ledger["gen_attempts"] += 1
+            gtag = "g0" if g_idx == 0 else f"gd{g_idx}"
+            try:
+                cand_c0, cand_src = materialize_generated_c0(required_symbol=req_sym, response=g_resp)
+                g_out = engine.validate_generated_c0(
+                    task_key=task_key,
+                    rows=shapes,
+                    variant=cand_c0,
+                    work_dir=r0_dir / gtag,
+                )
+            except Exception as exc:
+                cand_c0 = None
+                cand_src = str(g_resp.get("hip_source") or "")
+                g_out = GateOutcome(passed=False, failed_stage="gate0_materialize", diagnostic=str(exc))
+
+            gen_attempts_log.append({
+                "tag": gtag,
+                "passed": g_out.passed,
+                "failed_stage": g_out.failed_stage,
+                "diagnostic": g_out.diagnostic[:400],
+                "isa": _sanitize_isa(g_out.isa),
+            })
+            if g_out.passed and cand_c0 is not None:
+                c0_variant = cand_c0
+                c0_isa = g_out.isa
+                break
+            if g_out.failed_stage in ("gate0_materialize", "gate0_preflight"):
+                ledger["gate0_failures"] += 1
+            elif g_out.failed_stage == "gate1_compile":
+                ledger["gate1_failures"] += 1
+            else:
+                ledger["gate2_failures"] += 1
+            last_gen_err = {
+                "failed_stage": g_out.failed_stage,
+                "failure_diagnostic": g_out.diagnostic[:1800],
+                "failing_hip_source": cand_src[:6000],
+            }
+            if g_idx < int(gen_max_repairs):
+                gd_res = transport.invoke(
+                    role="gen_debugger",
+                    system_prompt=SYSTEM_GEN_DEBUGGER,
+                    user_payload={**gen_payload, **last_gen_err},
+                    schema=GEN_DEBUGGER_SCHEMA,
+                    receipt_dir=r0_dir / f"gen-debugger-{g_idx + 1}",
+                    max_tokens=gen_max_tokens,
+                )
+                _charge("gen_debugger", gd_res)
+                g_resp = gd_res.parsed
+
+        gen_record = {
+            "status": "passed" if c0_variant is not None else "failed",
+            "attempts": gen_attempts_log,
+            "passed_attempt": len(gen_attempts_log) if c0_variant is not None else None,
+            "symbol": c0_variant.launch_spec.symbol if c0_variant is not None else None,
+        }
+        if c0_variant is None:
+            fail_traj = {
+                "plan": plan,
+                "portfolio": None,
+                "g0_bundle_id": None,
+                "generation": gen_record,
+                "final_eval": {"final_eval_status": "generation_failed", "final_metrics": {}, "holdout": {}},
+                "summary": {
+                    "baseline_origin": "generated_c0_from_scratch",
+                    "gen_status": "failed",
+                    "pass_1_5x_g0": 0,
+                    "pass_1_5x_opt": 0,
+                    "geomean_vs_g0": 1.0,
+                    "geomean_g0_vs_pytorch": 0.0,
+                    "geomean_opt_vs_pytorch": 0.0,
+                    "promoted_regimes": [],
+                },
+                "cost_ledger": ledger,
+                "rounds": [],
+            }
+            _write_json(out_dir / "trajectory.json", fail_traj)
+            return fail_traj
+        portfolio = initialize_portfolio_from_generated_hip(task_key, abi, c0_variant, shape_spec=shape_spec)
+    else:
+        portfolio = initialize_portfolio_from_frozen_g0(task_key, shape_spec=shape_spec)
+
+    if shared_baseline is not None and not from_scratch:
+        g0_bundle_id, g0_metrics, g0_pmc = shared_baseline
+    else:
+        g0_bundle_id, g0_metrics, g0_pmc = engine.evaluate_baseline(portfolio, out_dir / "round-0")
+
+    regime_state: dict[str, dict[str, Any]] = {}
+    for rid, rows in grouped.items():
+        sids = [str(r["shape_id"]) for r in rows]
+        regime_state[rid] = {
+            "promoted_count": 0,
+            "current_knobs": None,
+            "tried_knobs": [],
+            "shape_timings": {sid: g0_metrics.get(sid, {}) for sid in sids},
+            "isa": c0_isa,
+            "pmc": g0_pmc.get(rid),
+            "best_geo_vs_g0": 1.0,
+        }
+
+    history: list[dict[str, Any]] = []
+    round_records: list[dict[str, Any]] = []
+    parent_bundle_id = g0_bundle_id
 
     for r_idx in range(1, rounds + 1):
         rdir = out_dir / f"round-{r_idx}"
@@ -1276,7 +1660,7 @@ def run_skeleton_campaign(
                 rec["stopped_early"] = True
                 round_records.append(rec)
                 break
-            if allow_custom_splits and str(j_dec.get("split_rule_json") or "").strip():
+            if allow_custom_splits and len(active_splits) < int(max_custom_splits) and str(j_dec.get("split_rule_json") or "").strip():
                 try:
                     raw_sp = json.loads(str(j_dec["split_rule_json"]))
                     sp = validate_custom_split(raw_sp)
@@ -1556,22 +1940,32 @@ def run_skeleton_campaign(
             if spf >= 1.5:
                 pass_opt += 1
 
-    trajectory = {
+    summary_dict: dict[str, Any] = {
+        "baseline_origin": "generated_c0_from_scratch" if from_scratch else "frozen_g0",
+        "pass_1_5x_g0": pass_g0,
+        "pass_1_5x_opt": pass_opt,
+        "geomean_vs_g0": round(_geomean(vs_g0_list) or 1.0, 4),
+        "geomean_g0_vs_pytorch": round(_geomean(vs_pt_g0_list) or 1.0, 4),
+        "geomean_opt_vs_pytorch": round(_geomean(vs_pt_f_list) or 1.0, 4),
+        "promoted_regimes": sorted(k for k in portfolio.variants.keys() if k != "__default__"),
+    }
+    if from_scratch and gen_record is not None:
+        summary_dict["gen_status"] = gen_record["status"]
+        summary_dict["gen_passed_attempt"] = gen_record["passed_attempt"]
+        summary_dict["geomean_vs_c0"] = summary_dict["geomean_vs_g0"]
+        summary_dict["geomean_c0_vs_pytorch"] = summary_dict["geomean_g0_vs_pytorch"]
+
+    trajectory: dict[str, Any] = {
         "plan": plan,
         "portfolio": portfolio.to_summary_dict(),
         "g0_bundle_id": g0_bundle_id,
         "final_eval": final_eval,
-        "summary": {
-            "pass_1_5x_g0": pass_g0,
-            "pass_1_5x_opt": pass_opt,
-            "geomean_vs_g0": round(_geomean(vs_g0_list) or 1.0, 4),
-            "geomean_g0_vs_pytorch": round(_geomean(vs_pt_g0_list) or 1.0, 4),
-            "geomean_opt_vs_pytorch": round(_geomean(vs_pt_f_list) or 1.0, 4),
-            "promoted_regimes": sorted(portfolio.variants.keys()),
-        },
+        "summary": summary_dict,
         "cost_ledger": ledger,
         "rounds": round_records,
     }
+    if gen_record is not None:
+        trajectory["generation"] = gen_record
     _write_json(out_dir / "trajectory.json", trajectory)
     return trajectory
 
@@ -1655,8 +2049,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--temperature", type=float, default=0.2)
         p.add_argument("--seed", type=int, default=None)
         p.add_argument("--allow-custom-splits", action="store_true")
+        p.add_argument("--max-custom-splits", type=int, default=1)
         p.add_argument("--enable-patch-refine", action="store_true")
         p.add_argument("--enable-slot-patch", action="store_true")
+        p.add_argument("--from-scratch", action="store_true")
+        p.add_argument("--gen-max-repairs", type=int, default=3)
+        p.add_argument("--gen-max-tokens", type=int, default=8192)
         p.add_argument("--min-free-gib", type=int, default=40)
         p.add_argument("--max-busy", type=int, default=10)
         p.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
@@ -1714,8 +2112,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             device_info=card,
             max_tokens=args.max_tokens,
             allow_custom_splits=args.allow_custom_splits,
+            max_custom_splits=args.max_custom_splits,
             enable_patch_refine=args.enable_patch_refine,
             enable_slot_patch=args.enable_slot_patch,
+            from_scratch=args.from_scratch,
+            gen_max_repairs=args.gen_max_repairs,
+            gen_max_tokens=args.gen_max_tokens,
             seed=args.seed,
             temperature=args.temperature,
         )
@@ -1734,8 +2136,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             device_info=card,
             max_tokens=args.max_tokens,
             allow_custom_splits=args.allow_custom_splits,
+            max_custom_splits=args.max_custom_splits,
             enable_patch_refine=args.enable_patch_refine,
             enable_slot_patch=args.enable_slot_patch,
+            from_scratch=args.from_scratch,
+            gen_max_repairs=args.gen_max_repairs,
+            gen_max_tokens=args.gen_max_tokens,
             seed=args.seed,
             temperature=args.temperature,
         )

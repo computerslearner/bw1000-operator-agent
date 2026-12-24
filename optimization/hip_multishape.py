@@ -790,7 +790,10 @@ def build(*dims, block=256, threads=128):
         dims,
         custom_splits=PORTFOLIO_META["custom_splits"],
     )
-    variant_meta = PORTFOLIO_META["variants"].get(route["regime_id"])
+    variant_meta = (
+        PORTFOLIO_META["variants"].get(route["regime_id"])
+        or PORTFOLIO_META["variants"].get("__default__")
+    )
     if variant_meta is None:
         return g0_fallback.build(*dims, block=block, threads=threads)
 
@@ -838,3 +841,44 @@ def register_portfolio_bundle(
             include=include,
             shape_spec=spec_arg,
         )
+
+
+def initialize_portfolio_from_generated_hip(
+    task_key: str,
+    abi: ABIContract,
+    c0_variant: HIPRegimeVariant,
+    *,
+    shape_spec: str | Path | None = None,
+) -> MultiShapePortfolio:
+    """Create a pure-HIP Round-0 MultiShapePortfolio anchored on Agent-generated `candidate_0`.
+
+    Zero dependency on frozen TileLang G0: `c0_variant` is stored under `__default__` so
+    every unpromoted regime and every unseen holdout shape executes the generated HIP kernel.
+    """
+    cfg = load_hip_regime_config()
+    if task_key not in cfg["task_family_map"]:
+        raise ValueError(f"task {task_key!r} is not registered in hip_multishape_regimes_v1.json")
+    spec_version = "paired-agent-holdout-v1" if (shape_spec and "holdout" in str(shape_spec)) else "thesis-dev-v2-shapes"
+    default_var = HIPRegimeVariant(
+        regime_id="__default__",
+        hip_source=c0_variant.hip_source,
+        launch_spec=c0_variant.launch_spec,
+        primitive_id=c0_variant.primitive_id or "generated_c0_from_scratch",
+        parent_regime_source="from_scratch",
+        round_index=0,
+    )
+    no_fallback_py = (
+        '"""From-scratch HIP-Forge v6 portfolio (no TileLang G0 fallback)."""\n'
+        "def build(*dims, block=256, threads=128):\n"
+        '    raise RuntimeError("No TileLang G0 fallback in from-scratch HIP-Forge v6 mode")\n'
+    )
+    return MultiShapePortfolio(
+        task_key=task_key,
+        task_hash=abi.task_hash,
+        shape_spec_version=spec_version,
+        g0_candidate_id="generated_c0_from_scratch",
+        g0_source_py=no_fallback_py,
+        abi=abi,
+        variants={"__default__": default_var},
+        custom_splits=(),
+    )

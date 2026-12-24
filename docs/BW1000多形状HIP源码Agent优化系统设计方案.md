@@ -479,3 +479,32 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 1. **`slot_patch` 彻底打通了在线 `Qwen3.8` 的安全源码精修闭环**：将失败率从 `v4` 的 `12/12`（`0%` 通过）降至 **`0/7`（`100%` 通过并 `kept=True`，`3/7` 净晋升）**，并在 `swiglu_fp16_v1` 上自主用 `exp2f` 突破无 LLM Oracle 上限（`2.1828x > 2.1727x`）。
 2. **`allow_custom_splits` 在 `5–6R` 短预算 GEMM 上存在过度拆分权衡**：`matmul_v1` 与 `matmul_bias_silu_v1` 在 `v5` 中各拆出 `2` 个子域，导致每族调优轮次不足、低于 `v4`（`splits=0`）；后续应限制每算子最多 `1` 次拆分或按剩余预算门控拆分。
 3. **`v5.1` 尚未在 `matmul*` / `layernorm` / `residual_rmsnorm` 及多随机种子上复测**；且当前全部结果仍为开发评测（`formal_performance_eligible=false`）。
+
+---
+
+## 12. `HIP-Forge v6`：纯原生 HIP 从零生成 + 多形状优化一体化闭环（方案 A，2026-12-24 晚）
+
+> **口径与安全声明**：本节全部结果均为 BW1000（Cards `5` / `7`，避开 `0–3`、`4` 及被外部任务占用的 `6` 号卡）开发评测（`formal_performance_eligible=false`），同卡绑定物理 PCI 并通过 `2 A/A + 3 A/B` 保守确认与独立收据审计 `PASS`。**全链路零 TileLang 冻结 G0 依赖**（包括未晋升形状族与未见 Holdout 形状均执行 Round-0 生成的纯原生 HIP `candidate_0`）。
+
+### 12.1 一体化架构改造（取消两阶段割裂）
+
+1. **纯 HIP 组合与 `__default__` 兜底（`optimization/hip_multishape.py`）**：新增 `initialize_portfolio_from_generated_hip`，将 Round-0 Agent 生成的 `candidate_0` 挂入 `__default__` 路由（`g0_candidate_id="generated_c0_from_scratch"`），使未晋升形状族与未见 Holdout 形状全部运行纯原生 HIP，彻底消除对冻结 TileLang G0 的运行时依赖；`analysis/hip_skeleton_audit.py` 同步支持 `__default__` Holdout 路由核验。
+2. **单一三角色轨迹与统一账本（`agent/hip_skeleton_agent.py`）**：
+   - 新增 `GEN_CODER_SCHEMA`、`GEN_DEBUGGER_SCHEMA`、`SYSTEM_GEN_CODER`、`SYSTEM_GEN_DEBUGGER`、`validate_generated_c0` 与 CLI 参数 `--from-scratch`、`--gen-max-repairs`、`--max-custom-splits`（默认上限 `1`，防止短预算 GEMM 过度拆分）。
+   - **Round 0**：`gen_coder` 仅依据算子数学契约（`ABIContract` 签名、精度/舍入规则、10 形状范围与 `gfx936` 硬件规范）生成通用多形状原生 HIP `candidate_0`，经全 10 形状 Gate 0–2 校验；失败时由隔离 `gen_debugger` 修复，全部请求与 tokens 统一记入 `cost_ledger`（`gen_coder_requests`、`gen_debugger_requests`、`gen_attempts`）与 SHA-256 收据；若耗尽修复预算仍未通过则严格 fail-closed，绝不回退至冻结 G0。
+   - **Rounds 1..K**：直接以 `candidate_0` 实测耗时/PMC/ISA 为起点，在同一三角色循环内执行参数化骨架与 `@SLOT` 槽位补丁优化，最终同时报告 `vs c0` 与 `vs PyTorch FP32 ref` 两个分母。
+3. **测试验证**：本地 `unittest` **`20/20 OK`**（含 `test_v6_unified_from_scratch_generation_repair_optimize_and_audit`），远端 `tests/test_hip_skeleton_agent.py` **`7/7 OK`**。
+
+### 12.2 四类代表算子端到端实卡验证（归档 `results/hip_v6_unified_from_scratch_20261224/`，`4/4 PASS`）
+
+| 算子 | 物理卡 | Round-0 生成 `c0`（10/10 形状） | `>=1.5x vs PT`（`c0 → Opt`） | 优化增益 (`vs c0`) | `vs PyTorch`（`c0 → Opt`） | `Skel / Slot(晋升)` | 统一总请求 (`gen` / `dbg`) / Tokens | 零调参 Holdout（纯 HIP `c0 → Opt`） |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| **`silu_fp16_dev_v1`** | Card 5 | **1 次通过**（`0` 修复） | `7/10 → 10/10` | **`1.5394x`** | `2.1982x → 3.3916x` | `3 / 3(0)` | `12 (1+0 / 1)` / `23,121` | — |
+| **`swiglu_fp16_v1`** | Card 5 | **2 次通过**（`gd1` 修 `MISSING_SHAPE_MACROS`） | `10/10 → 10/10` | **`1.9241x`** | `2.5449x → 4.8787x` | `3 / 2(2)` | `12 (1+1 / 0)` / `23,943` | — |
+| **`layernorm_compat_v1`** | Card 7 | **1 次通过**（`0` 修复） | `10/10 → 10/10` | **`1.6235x`** | `2.4066x → 3.8815x` | `6 / 0(0)` | `12 (1+0 / 1)` / `25,700` | `H01: 1.99→6.98x PT` (`3.51x c0`)；`H02: 2.54→5.47x PT` (`2.17x c0`) |
+| **`matmul_v1`** (6R) | Card 7 | **1 次通过**（`0` 修复） | `2/10 → 6/10` | **`4.5952x`** | `0.4278x → 1.9688x` | `7 / 0(0)` | `14 (1+0 / 1)` / `41,946` | `H01: 0.35→0.86x PT` (`2.47x c0`)；`H02: 0.18→2.77x PT` (`15.72x c0`) |
+
+**核心结论**：
+1. **端到端纯原生 HIP 生成 + 优化一体化闭环已实卡跑通**：4 类算子（逐元素、融合逐元素、归一化、矩阵乘）全部在 `1–2` 次内由在线 `Qwen3.8-Flash-Next` 从数学契约生成通过全 10 形状校验的 `candidate_0`，并在同一条轨迹里继续取得 **`1.54×–4.60× vs c0`** 端到端加速与 `4/4 PASS` 审计。
+2. **原生 `c0` 起点与 Holdout 泛化均有效**：`silu`、`swiglu`、`layernorm` 的 Round-0 原生 HIP `c0` 本身即快于历史冻结 TileLang G0（`layernorm c0` 达 `2.41x PT` vs 冻结 G0 `0.28x`），`swiglu` 叠加 2 次 `slot_patch` 净晋升后达 `4.8787x PT`（几乎追平 Oracle `4.8822x`）；`layernorm` 与 `matmul_v1` 的纯 HIP Holdout 分别实现最高 `3.51x` 与 `15.72x vs c0` 跃升。
+3. **已知边界**：其余 6 个算子（含 `reduce_sum_v1`、`matmul_bias_silu_v1` 等严格舍入/归约算子）尚未执行 `v6 --from-scratch` 全量批测；全部结果仍为开发评测（`formal_performance_eligible=false`）。
