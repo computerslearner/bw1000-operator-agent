@@ -614,3 +614,10 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 成功 HIP continuation 目录为 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/add_relu_gpt62_r5_hip`。4 轮 `single_agent`、4 次模型请求、3 次有效编译/评测、30604 tokens，审计 `passed=true`，晋升 `aligned_throughput`、`decode_tiny`、`unaligned_tail`。最终候选 `8dd73e372ade68d2687e2f3b6356c39258c8b496e02c5941cadb7c68508d9b99` 在同卡十形状正确性通过。
 - 最终相对 PyTorch/reference 的 wall speedup 为 L01/L02/L03/L04 `3.2083/3.0194/2.9147/2.9638x`，M01/M02/M03/M04 `4.2372/4.2263/4.2778/4.1945x`，S01/S02 `4.2775/4.2473x`，几何平均 `3.7058x`。相对独立生成 G0 的几何平均为 `1.8123x`，十形状全部高于 `1.5x`。结果仍是 development evidence，`formal_performance_eligible=false`。
 - 远端新增融合和 Responses 回归共 23 项通过。完整 `test_hip_campaign_and_audit` 仍有一个旧断言失败，原因是当前 shape-regime 分裂返回 `tall_long_k_m_high`，旧测试仍期待空 variants。r3 因未继承 API key 只产生 dispatch 失败，不计入成绩，r5 使用同一 G0 archive 完成成功 HIP continuation。
+
+## 2026-12-28 ReduceSum 融合实测与继续搜索
+
+- ReduceSum 从零融合 run `20261224_222512_151328_76b417` 使用 `gpt-6.2-sol` 首次模型请求即通过生成静态规则、G0 编译、完整正确性、额外输入和直接 callable 验证。候选 `6f677c7c1f86fd88fdb9f4f7b7480df5b6a7fd928835ace9d36d1fd558989be2`，独立交付绑定 PCI `0000:bf:00.0`。
+- HIP 第一轮目录 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/reduce_sum_gpt62_r1/hip_optimization` 审计通过，晋升 `balanced_aligned`、`decode_short`、`irregular_row_tail`。最终十形状全部正确，wall 相对 reference 几何平均 `1.6402x`，相对生成 G0 几何平均 `1.3687x`，超过 `1.5x` 的形状为 6/10。L03/L04/M02/M03 是主要性能瓶颈。
+- 使用同一生成 G0 archive 的第二轮搜索目录 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/reduce_sum_gpt62_r2` 完成 6 轮、5 次有效编译/评测、60465 tokens，审计通过。最终相对 reference 几何平均 `1.6451x`，相对 G0 `1.3754x`，没有实质突破长行/中等形状瓶颈。第 5、6 轮 `wide_aligned` 候选因 L04 绝对误差 `1.335144e-5` 超过 `1e-5` 被 Gate 2 拒绝，证明归约顺序和数值合同是当前主要约束。
+- `agent/integrated_campaign.py` 新增 `summarize_hip_output`，自动把十形状 `final vs reference`、`G0 vs reference`、`final vs G0` 和几何平均写入 manifest。新增 `--archive-path` 可在已验证生成 G0 上追加 HIP 搜索，不重复生成源码。

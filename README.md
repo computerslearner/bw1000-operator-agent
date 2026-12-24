@@ -84,6 +84,8 @@ python -m agent.integrated_campaign \
 
 开发环境默认使用 host fallback，并绑定 `HIP_VISIBLE_DEVICES`、`HLK_DEVICE_INDEX` 和 `HLK_DEVICE_PCI`。生成候选还必须通过额外输入和直接 callable 的独立交付验证，状态为 `validation_unknown` 时不会进入 HIP campaign。`gpt-6.2-sol` 的 Responses 配置会沿用配置文件端点，运行前需在进程环境提供 `OPENAI_API_KEY`，入口会在 HIP dispatch 前检查凭据。
 
+已有生成 G0 通过交付验证后，可以用 `--generation-run-id` 配合 `--archive-path` 继续 HIP 搜索，不重复调用源码生成模型。融合 manifest 会登记每个形状相对 reference 和相对 G0 的收益。
+
 ```bash
 cd /srv/shaowenjie-storage/hlk
 source env/activate.sh

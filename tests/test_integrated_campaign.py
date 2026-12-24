@@ -40,6 +40,36 @@ class IntegratedCampaignTests(unittest.TestCase):
                     candidate.id, "reduce_sum_v1", Path(tmp) / "out", candidate_store=store
                 )
 
+    def test_summary_records_reference_and_g0_attribution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "round-0-baseline-eval").mkdir()
+            (root / "final-full-eval").mkdir()
+            g0_report = root / "g0-report.json"
+            final_report = root / "final-report.json"
+            g0_report.write_text(json.dumps({"timing": {"shapes": [
+                {"shape_id": "S01", "wall_speedup": 2.0},
+                {"shape_id": "S02", "wall_speedup": 4.0},
+            ]}}), encoding="utf-8")
+            final_report.write_text(json.dumps({"timing": {"shapes": [
+                {"shape_id": "S01", "wall_speedup": 4.0},
+                {"shape_id": "S02", "wall_speedup": 8.0},
+            ]}}), encoding="utf-8")
+            (root / "round-0-baseline-eval/eval_receipt.json").write_text(
+                json.dumps({"report_path": str(g0_report)}), encoding="utf-8"
+            )
+            (root / "final-full-eval/eval_receipt.json").write_text(
+                json.dumps({"report_path": str(final_report)}), encoding="utf-8"
+            )
+            (root / "trajectory.json").write_text(json.dumps({"final_candidate_id": "child"}), encoding="utf-8")
+            (root / "audit_report.json").write_text(json.dumps({
+                "passed": True, "promoted_regimes": ["aligned_throughput"]
+            }), encoding="utf-8")
+            result = integrated_campaign.summarize_hip_output(root)
+            self.assertEqual(result["shapes"]["S01"]["vs_g0_speedup"], 2.0)
+            self.assertEqual(result["shapes"]["S02"]["vs_reference_speedup"], 8.0)
+            self.assertEqual(result["geomean_vs_g0"], 2.0)
+
     def test_generation_failure_does_not_start_hip_campaign(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = Namespace(

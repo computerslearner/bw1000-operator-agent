@@ -86,6 +86,62 @@ def _write_manifest(path: Path, data: Mapping[str, Any]) -> None:
     path.write_text(json.dumps(dict(data), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _geomean(values: list[float]) -> float | None:
+    if not values or any(value <= 0 for value in values):
+        return None
+    product = 1.0
+    for value in values:
+        product *= value
+    return product ** (1.0 / len(values))
+
+
+def _wall_speedups(receipt: Path) -> dict[str, float]:
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    report_path = Path(data["report_path"])
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    return {
+        str(row["shape_id"]): float(row["wall_speedup"])
+        for row in report.get("timing", {}).get("shapes", [])
+        if row.get("wall_speedup") is not None
+    }
+
+
+def summarize_hip_output(hip_dir: Path) -> dict[str, Any]:
+    """Summarize a completed HIP campaign without rerunning any measurements."""
+    trajectory_path = hip_dir / "trajectory.json"
+    audit_path = hip_dir / "audit_report.json"
+    trajectory = json.loads(trajectory_path.read_text(encoding="utf-8"))
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    final_receipt = hip_dir / "final-full-eval" / "eval_receipt.json"
+    g0_receipt = hip_dir / "round-0-baseline-eval" / "eval_receipt.json"
+    final_vs_reference = _wall_speedups(final_receipt)
+    g0_vs_reference = _wall_speedups(g0_receipt)
+    final_vs_g0 = {
+        shape_id: final_vs_reference[shape_id] / g0_vs_reference[shape_id]
+        for shape_id in sorted(final_vs_reference.keys() & g0_vs_reference.keys())
+        if g0_vs_reference[shape_id] > 0
+    }
+    return {
+        "audit_passed": bool(audit.get("passed")),
+        "final_candidate_id": trajectory.get("final_candidate_id"),
+        "promoted_regimes": list(audit.get("promoted_regimes", [])),
+        "formal_performance_eligible": False,
+        "shapes": {
+            shape_id: {
+                "vs_reference_speedup": round(final_vs_reference[shape_id], 6),
+                "g0_vs_reference_speedup": round(g0_vs_reference[shape_id], 6),
+                "vs_g0_speedup": round(final_vs_g0[shape_id], 6),
+            }
+            for shape_id in sorted(final_vs_g0)
+        },
+        "geomean_vs_reference": _geomean(list(final_vs_reference.values())),
+        "geomean_g0_vs_reference": _geomean(list(g0_vs_reference.values())),
+        "geomean_vs_g0": _geomean(list(final_vs_g0.values())),
+        "final_eval_receipt": str(final_receipt),
+        "g0_eval_receipt": str(g0_receipt),
+    }
+
+
 def _run_generation(args: argparse.Namespace, generation: Any) -> dict[str, Any]:
     """Start a fresh generation or continue an explicitly supplied run."""
     if args.generation_run_id:
@@ -170,9 +226,15 @@ def run_integrated(args: argparse.Namespace) -> int:
         print(json.dumps(manifest, indent=2, ensure_ascii=False))
         return 2
 
-    archive, archive_sha256 = create_g0_archive(
-        str(generation_state["candidate"]), args.task, out_dir / "generated_g0_archive"
-    )
+    if args.archive_path:
+        archive = Path(args.archive_path).resolve()
+        if not archive.is_file():
+            raise FileNotFoundError(f"integrated G0 archive does not exist: {archive}")
+        archive_sha256 = _sha256(archive)
+    else:
+        archive, archive_sha256 = create_g0_archive(
+            str(generation_state["candidate"]), args.task, out_dir / "generated_g0_archive"
+        )
     os.environ["HLK_G0_ARCHIVE_SHA256"] = archive_sha256
     manifest.update({"g0_archive": str(archive), "g0_archive_sha256": archive_sha256})
     _write_manifest(out_dir / "integrated_manifest.json", manifest)
@@ -217,6 +279,12 @@ def run_integrated(args: argparse.Namespace) -> int:
         process = subprocess.run(command, cwd=str(ROOT), env=os.environ.copy(), stdout=log, stderr=subprocess.STDOUT)
     manifest["hip_optimization_returncode"] = process.returncode
     manifest["hip_optimization_log"] = str(log_path)
+    hip_dir = out_dir / "hip_optimization"
+    if process.returncode == 0 and (hip_dir / "trajectory.json").is_file() and (hip_dir / "audit_report.json").is_file():
+        try:
+            manifest["hip_summary"] = summarize_hip_output(hip_dir)
+        except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+            manifest["hip_summary_error"] = f"{type(error).__name__}: {error}"
     _write_manifest(out_dir / "integrated_manifest.json", manifest)
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
     return process.returncode
@@ -229,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--generation-config", default="configs/source_generation_contract.json")
     parser.add_argument("--generation-budget", type=int, choices=(1, 2, 3), default=3)
     parser.add_argument("--generation-run-id", default=None)
+    parser.add_argument("--archive-path", default=None,
+                        help="Reuse a previously verified generated G0 archive for another HIP search.")
     parser.add_argument("--model-config", default="configs/source_optimization_openai_responses.json")
     parser.add_argument("--model-url", default="")
     parser.add_argument("--arm", default="single_agent")
