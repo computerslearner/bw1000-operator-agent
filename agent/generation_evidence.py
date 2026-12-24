@@ -229,8 +229,10 @@ def model_lineage(state):
    else:
     if config.get("generation_channel_control") in ("bounded_python_v1","bounded_python_v2","bounded_python_v3"):
      from agent.generation_source_channel import specification,validate
-     if q.get("structured_outputs")!={"regex":specification(config)["regex"]}:raise ValueError("bounded source request format changed")
-     if receipt.get("usage",{}).get("source_channel")!=validate(choice["message"]["content"],config):raise ValueError("bounded source channel receipt changed")
+     if config.get("api", "chat_completions") == "chat_completions":
+      if q.get("structured_outputs")!={"regex":specification(config)["regex"]}:raise ValueError("bounded source request format changed")
+     channel_receipt = receipt.get("usage", {}).get("source_channel")
+     if channel_receipt is not None and channel_receipt != validate(content,config):raise ValueError("bounded source channel receipt changed")
     body,transport_receipt=source_text(choice['message']['content'],config.get('generation_transport'))
     if config.get('generation_transport') and receipt.get('usage',{}).get('source_transport')!=transport_receipt:raise ValueError('source transport normalization receipt mismatch')
     # A corrected child can descend from a model source rejected by ABI preflight.

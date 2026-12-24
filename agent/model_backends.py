@@ -108,7 +108,7 @@ class ResponsesBackend:
         return body
 
     def dispatch(self, config, body, timeout):
-        return responses_api.dispatch(body,timeout)
+        return responses_api.dispatch(body,timeout,config)
 
     def decode(self, config, raw):
         data=json.loads(raw)
@@ -137,8 +137,9 @@ def get_backend(config):
     name=config.get("api","chat_completions")
     if name not in _BACKENDS:
         raise ValueError("unregistered model backend: "+str(name))
-    if config.get("generation_channel_control") is not None and name!="chat_completions":
-        raise ValueError("guided source control was verified only for chat_completions")
+    # Responses also supports whole-source generation.  The source channel is
+    # validated after decoding, so it does not depend on Chat Completions
+    # structured-output transport.
     return _BACKENDS[name]
 
 

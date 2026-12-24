@@ -1,6 +1,7 @@
 """Verify a source in one process against both public long-reduction families."""
 import ast
 import json
+import os
 from pathlib import Path
 from agent import generation_projection as worker
 from agent.generation_evidence import checked, read, ref
@@ -43,11 +44,18 @@ def check(directory, state, candidate, option, public):
     save(spec_path, spec)
     for name in ("agent", "tasks/task_catalog.json", "tasks/" + worker.TASK):
         bind(ROOT / name, ROOT / name)
-    bind(spec_path, "/projection.json")
-    bind(candidate.directory / "source", "/candidate")
+    host_mode = os.environ.get("HLK_ISOLATION_MODE") == "host"
+    if host_mode:
+        source_arg = str(candidate.directory / "source" / candidate.manifest["entry"])
+        os.environ["HLK_PUBLIC_PROJECTION_PATH"] = str(spec_path)
+    else:
+        bind(spec_path, "/projection.json")
+        bind(candidate.directory / "source", "/candidate")
+        source_arg = "/candidate/" + candidate.manifest["entry"]
+        os.environ["HLK_PUBLIC_PROJECTION_PATH"] = "/projection.json"
     with device_slot(wait_seconds=900) as slot:
         log = run_container(directory, cmd, ["-m", "agent.generation_projection", "--source",
-            "/candidate/" + candidate.manifest["entry"], "--plan", json.dumps(state["plan"])], 600, slot)
+            source_arg, "--plan", json.dumps(state["plan"])], 600, slot)
     raw = worker.observation(log)
     if raw["pci"] != assigned_pci_bus_id():
         raise ValueError("joint projection used another physical card")

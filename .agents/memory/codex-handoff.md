@@ -629,3 +629,11 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 首轮 HIP 目录 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/softmax_gpt62_r2/hip_optimization` 审计通过，但生成 G0 在短形状上很慢，最终只有 5/10 形状超过 `1.5x`，几何平均 `0.6235x`。这说明源码生成正确不等于生成性能好。
 - 追加同一生成 G0 的 6 轮 HIP 搜索目录 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/softmax_gpt62_r3`，5 次有效编译/评测、70782 tokens，审计通过并晋升 `balanced_aligned`、`decode_short`、`irregular_row_tail`、`tall_narrow`、`wide_aligned`。最终相对 reference 的 wall speedup 为 L01/L02/L03/L04 `2.0819/1.9663/1.4679/2.2309x`，M01/M02/M03/M04 `1.9147/2.6002/2.1093/2.3874x`，S01/S02 `2.5932/2.0112x`，几何平均 `2.1104x`，9/10 形状高于 `1.5x`。L03 是唯一剩余未达标形状。
 - Softmax 最终结果仍是 development evidence，`formal_performance_eligible=false`。G0 参考收益很低，最终 portfolio 相对该生成 G0 的几何平均改善约 `31.86x`，反映的是模型从低性能初版源码重建 portfolio 的能力，不应与 Add+ReLU 的 G0 质量直接比较。
+
+## 2026-12-28 Level-3 MatMul+Bias+SiLU 实测
+
+- 矩阵专用生成配置在 Responses API 下完成 `MatMul+Bias+SiLU` 从零生成。生成候选 `c53327c66ba6452c9d74ee7ecff1a664caaab23159e6af32593c02b5165711e9` 通过 8 个基础形状、额外输入、直接源码调用、FP16 product/bias 两项舍入见证和四个公开长 K 投影案例，验证 PCI `0000:bf:00.0`。基础和额外验证的输出均为 `provisional_pass`。
+- 为了让该候选进入 HIP，修复了 Responses 源码通道 lineage、numeric probe、rounding audit、公开 projection 和 engineering shape check 的 host fallback 路径。矩阵专用工程套件仍有一项独立的 projection-width 证据路径绑定问题，导致 integrated deliver 尚未自动通过，因此本次 HIP 以同一已验证候选手动调用 `create_g0_archive` 后运行，未把它写成完整 integrated manifest 成绩。
+- HIP 目录为 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/matmul_bias_silu_gpt62_r5/hip_optimization`。4 轮 `single_agent`、3 次有效编译/评测、92980 tokens，审计 `passed=true`，晋升 `wide_long_k` 和 `tall_long_k`。模型在长 K 和中型矩阵上产生了真实收益，短形状和大方阵保持 G0 或略有变化。
+- 最终相对 reference 的 wall speedup 为 L01/L02/L03/L04 `0.3840/0.1527/1.2068/0.7326x`，M01/M02/M03/M04 `2.0202/1.5400/1.1495/0.3723x`，S01/S02 `3.3984/3.4782x`，几何平均 `0.9799x`。相对生成 G0 几何平均 `2.2339x`。10/10 形状通过完整正确性，超过 `1.5x` 的形状为 M01、M02、S01、S02 四个。
+- 轮次证据显示 `wide_long_k` 的 regime 几何最小收益 `10.5808x`，`tall_long_k` 为 `5.1955x`。另两轮分别因 `sizeof` launch 表达式被 Gate 0 拒绝，以及大方阵产生 `nonfinite_output` 被 Gate 2 拒绝。该算子验证了系统能够针对长 K 形状使用不同策略，但也暴露出生成 G0 质量和大方阵数值/启动策略仍是主要短板。

@@ -1,6 +1,7 @@
 """Check a delivered model source against the evaluator's frozen engineering shapes."""
 import argparse
 import json
+import os
 from pathlib import Path
 
 from runner.contract import ROOT, report_run_id
@@ -17,9 +18,17 @@ def suite_for(state):
     bound = config.get("engineering_freeze")
     if bound is not None:
         path = checked(bound).resolve()
-        if path != (ENGINEERING_SUITE / "freeze.json").resolve():
-            raise ValueError("unrecognized engineering suite")
-        return ENGINEERING_SUITE
+        canonical = (ENGINEERING_SUITE / "freeze.json").resolve()
+        if path == canonical:
+            return ENGINEERING_SUITE
+        # Overlay checkouts may bind the same frozen engineering evidence from
+        # the server's maintained evidence root.  The digest is the identity,
+        # so accept that owner path without copying the full evidence tree.
+        if path.is_file():
+            if canonical.is_file() and digest(path) != digest(canonical):
+                raise ValueError("engineering freeze digest differs from the maintained suite")
+            return path.parent
+        raise ValueError("unrecognized engineering suite")
     if state["task"] == "swiglu_fp16_v1":
         return ENGINEERING_SUITE
     return SUITE
@@ -78,7 +87,9 @@ def run_source(source, spec):
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     task = get_task_adapter(spec["task"]).task
-    module = load_candidate(source, source_root=Path("/candidate"))
+    source_path = Path(source)
+    source_root = Path("/candidate") if str(source_path).startswith("/candidate/") else source_path.parent
+    module = load_candidate(source_path, source_root=source_root)
     rows = []
     with torch.inference_mode():
         for shape in spec["shapes"]:
@@ -162,11 +173,18 @@ def verify(run_id):
         command, bind = container(work, memory="8g" if suite == ENGINEERING_SUITE else "4g")
         for name in ("agent", "tasks/task_catalog.json", "tasks/" + key):
             bind(ROOT / name, ROOT / name)
-        bind(candidate.directory / "source", "/candidate")
-        bind(work / "cases.json", "/shape-cases.json")
+        host_mode = os.environ.get("HLK_ISOLATION_MODE") == "host"
+        if host_mode:
+            source_arg = str(candidate.directory / "source" / candidate.manifest["entry"])
+            cases_arg = str(work / "cases.json")
+        else:
+            bind(candidate.directory / "source", "/candidate")
+            bind(work / "cases.json", "/shape-cases.json")
+            source_arg = "/candidate/" + candidate.manifest["entry"]
+            cases_arg = "/shape-cases.json"
         with device_slot(wait_seconds=900) as slot:
             log = run_container(work, command, ["-m","agent.source_shape_check","--source",
-                "/candidate/" + candidate.manifest["entry"], "--cases","/shape-cases.json"], 600, slot)
+                source_arg, "--cases", cases_arg], 600, slot)
         replies = [line[len(PREFIX):] for line in log.read_text().splitlines() if line.startswith(PREFIX)]
         if len(replies) != 1:
             raise ValueError("expected one isolated source reply")

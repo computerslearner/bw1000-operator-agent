@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 
 from agent.generation_evidence import checked, read, ref
@@ -56,7 +57,9 @@ def run_source(source, plan, spec):
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     task = get_task_adapter(TASK).task
     device = verify_assigned_device()
-    module = load_candidate(source, source_root=Path("/candidate"))
+    source_path = Path(source)
+    source_root = Path("/candidate") if str(source_path).startswith("/candidate/") else source_path.parent
+    module = load_candidate(source_path, source_root=source_root)
     rows = []
     for case in spec["cases"]:
         m, n, k = case["shape"]
@@ -112,11 +115,26 @@ def check(directory, state, candidate, option):
     cmd, bind = container(directory, memory="6g")
     for name in ("agent", "tasks/task_catalog.json", "tasks/" + TASK):
         bind(ROOT / name, ROOT / name)
-    bind(candidate.directory/"source","/candidate")
-    bind(SPEC, "/projection.json")
+    host_mode = os.environ.get("HLK_ISOLATION_MODE") == "host"
+    if host_mode:
+        source_arg = str(candidate.directory / "source" / candidate.manifest["entry"])
+        projection_arg = str(SPEC)
+    else:
+        bind(candidate.directory/"source","/candidate")
+        bind(SPEC, "/projection.json")
+        source_arg = "/candidate/" + candidate.manifest["entry"]
+        projection_arg = "/projection.json"
     with device_slot(wait_seconds=900) as slot:
-        log = run_container(directory,cmd,["-m","agent.generation_projection","--source",
-            "/candidate/"+candidate.manifest["entry"],"--plan",json.dumps(state["plan"])],600,slot)
+        old_projection = os.environ.get("HLK_PUBLIC_PROJECTION_PATH")
+        os.environ["HLK_PUBLIC_PROJECTION_PATH"] = projection_arg
+        try:
+            log = run_container(directory,cmd,["-m","agent.generation_projection","--source",
+                source_arg,"--plan",json.dumps(state["plan"])],600,slot)
+        finally:
+            if old_projection is None:
+                os.environ.pop("HLK_PUBLIC_PROJECTION_PATH", None)
+            else:
+                os.environ["HLK_PUBLIC_PROJECTION_PATH"] = old_projection
     reply = observation(log)
     if reply["pci"] != assigned_pci_bus_id():
         raise ValueError("public projection ran on a different physical card")
@@ -164,4 +182,5 @@ if __name__ == "__main__":
     parser.add_argument("--source",type=Path,required=True)
     parser.add_argument("--plan",required=True)
     args = parser.parse_args()
-    print(PREFIX + json.dumps(run_source(args.source,json.loads(args.plan),read("/projection.json")),allow_nan=False))
+    projection_path = os.environ.get("HLK_PUBLIC_PROJECTION_PATH", "/projection.json")
+    print(PREFIX + json.dumps(run_source(args.source,json.loads(args.plan),read(projection_path)),allow_nan=False))
