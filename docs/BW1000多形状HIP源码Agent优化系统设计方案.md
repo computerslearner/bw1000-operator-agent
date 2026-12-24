@@ -425,3 +425,57 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 1. **三角色分离是跨算子最稳健的核心收益来源**：在全部 3 类算子上，`full_isa_pmc` 均明显优于 `single_agent`（`reduce_sum`: `1.52x` vs `1.30x`；`layernorm`: `11.45x` vs `5.93x`，95% CI 完全不重叠；`matmul_bias_silu`: `2.47x` vs `1.39x`，95% CI 完全不重叠且标准差仅 `0.0576x`）。
 2. **ISA/PMC 遥测收益具有算子结构依赖性（拒绝单种子过度声称）**：撤销 `rep1` 的单种子单调外推——在 `N=3` 下，`full_isa_pmc` 仅在多形状归约策略权衡复杂的 `reduce_sum_v1` 上均值排名第一（`5.67/10, 1.5242x`）；在受 LDS/VGPR 约束的 `matmul_bias_silu_v1` 上与 `wall_only` 并驾齐驱并显著领先 `blind_hip`；而在最优参数高度一致的 `layernorm_compat_v1` 上，上下文最紧凑的 `blind_hip`（`9.00/10, 14.8576 ± 0.9930x`）反而优于携带全量遥测的 `full_isa_pmc`，提示后续可针对低敏感算子引入自适应精简遥测摘要。
 3. **当前已知限制**：`HIP-Forge` 全流程仍为开发评测（`formal_performance_eligible=false`），尚未迁移至独立冻结窗口或与同协议外部大模型（如 `GPT-6.2`）做受控单变量对照；`custom_hip_patch` 仍需受限表达式/模板补丁约束以替代完全自由文本生成。
+
+---
+
+## 11. `HIP-Forge v5 / v5.1`：模板锚定 `@SLOT` 槽位补丁、`7/7` 通过 / `3/7` 晋升与超 Oracle 突破（2026-12-24 晚）
+
+> **口径与安全声明**：本节全部结果均为 BW1000（Cards `5–7`，全程避开 Cards `0–3` 与 `4`）开发评测（`formal_performance_eligible=false`），同卡绑定物理 PCI 并通过 `2 A/A + 3 A/B` 保守确认与独立收据审计 `PASS`。
+
+### 11.1 动机：先导“从 0 开始”探针揭示 `0/12` 真因（`tmp/from_zero_probe_20261224/`）
+
+在 3 算子 × 3 形状探针（补齐启动表达式 `//` / `ceildiv` 规则与 `hlk_*` 精确签名）中，`Qwen3.8-Flash-Next` 在**无冻结 G0、无骨架库**条件下：
+- **`silu_fp16_dev_v1 S01 [256]`**：`Freeform 2.87 us (5.15x PT)` 几乎追平 `SkelNoG0 2.70 us (5.47x PT)`（远快于 `G0 runner 11.55 us`）。
+- **`silu_fp16_dev_v1 L03 [16777216]`**：`Freeform` 自主写出 **`exp2f(-v * 1.4426950408889634f)`** + 双 `float4`（16 FP16），达 **`80.33 us (6.46x PT)`**，反超 `SkelNoG0 (97.36 us)` 与 `Oracle (89.99 us)`（注：单形状探针未写 `% 16` 尾处理分支）。
+- **`matmul_v1 M01 [128, 2048, 512]`**：`Freeform` 4/4 轮通过并自行写出 4-wave `32×32×16` 转置 LDS `v_mmac_f32_16x16x16_f16` 内核（`30.64 us / 1.10x PT`，快于 `G0 50.27 us` 与 `PT 33.76 us`），但仍比 `SkelNoG0 (11.21 us / 3.01x PT)` 慢 `2.73×`。
+- **`layernorm_compat_v1 S01 [1, 128]`**：R1–R2 通过降至 `3.58 us (7.73x PT)`，R3 因整段 HIP JSON 长输出触发 `300s × 3` HTTP 超时。
+
+上述先导证据表明：`v4` `custom_hip_patch` 的 `0/12` 晋升主要源于**契约/JSON 包裹设计缺陷**（启动语法、签名改写、长文本超时），而非模型完全不会写 HIP；而复杂 GEMM 仍需骨架底盘保证微架构起点。用户随后要求终止剩余先导探针并切换至全面验证 `v5` 方案。
+
+### 11.2 `HIP-Forge v5 / v5.1` 架构升级
+
+1. **`optimization/hip_gfx936_library.py`**：为全部 `10/10` 个骨架注入平衡 `// @SLOT:<ID> ... // @END_SLOT:<ID>` 标记（`ADD_RELU_VEC4`、`SILU_MATH`、`SWIGLU_MATH`、`SOFTMAX_EXP`、`LAYERNORM_AFFINE`、`RMSNORM_SCALE`、`RES_RMSNORM_SCALE`、`REDUCE_VEC8_ACCUM`、`GEMM_EPILOGUE`），新增 `extract_slots`、`apply_slot_patch`、`describe_slots_for_source`，严格禁止 `extern "C"`、`__global__`、`@SLOT:`、CUDA `__shfl_*_sync` / `0xffffffff`、`wmma`、`cp.async` 及重定义 `hlk_*`。
+2. **`agent/hip_skeleton_agent.py`**：新增 `xgrammar` 校验通过的 `CODER_SLOT_SCHEMA`、`DEBUGGER_SLOT_SCHEMA`、`JUDGE_SLOT_SCHEMA`、`JUDGE_SLOT_SPLIT_SCHEMA` 与 `--enable-slot-patch`（标记 `system=hip_skeleton_agent_v5`）。`slot_patch` 动作仅输出 `slot_id` + 1–30 行 `replacement_code`，**父骨架 `extern "C"` 签名、尾保护与 `HIPLaunchSpec` 完全锁定**；账本新增 `slot_patch_attempts` / `slot_patch_promoted`，并同步补齐 `SYSTEM_CODER_PATCH` / `SYSTEM_DEBUGGER` 的 `//` 与签名锁定约束。
+3. **关键迭代（`v5 → v5.1`）**：首轮 `v5` 全量 10/10（`hip_v5_slot_patch_20261224`）全部 `PASS`，但因 `Judge` 尚未接入 `JUDGE_SLOT_SCHEMA` 与 `editable_slots`，导致 `slot_patch` 触发 `0` 次；补齐 `Judge` 槽位感知后运行 `v5.1`（`hip_v5_1_slot_triggered_20261224`，6 个非 GEMM 算子 `6R`、关闭额外拆分），立即跑通端到端 `slot_patch` 晋升闭环。
+4. **测试验证**：本地 `unittest` **`19/19 OK`**（含全 10 骨架 `@SLOT` round-trip、预检、安全拦截及隔离 `Debugger` 修复至 `exp2f` 端到端测试），远端 `test_hip_skeleton_agent.py` **`6/6 OK`**。
+
+### 11.3 `v5` 全量 10/10 与 `v5.1` 槽位补丁实测对比
+
+**(`a`) 核心对照：`v4 custom_hip_patch` vs `v5.1 slot_patch`**
+
+| 指标 | `v4` 自由整文件补丁 (`custom_hip_patch`) | **`v5.1` 模板锚定槽位补丁 (`slot_patch`)** |
+|---|---:|---:|
+| Gate 0/1/2 一次通过率 | `0/12` (`0%`) | **`7/7` (`100%`)** |
+| 同卡 `2 A/A + 3 A/B` `kept=True` | `0/12` (`0%`) | **`7/7` (`100%`)** |
+| 正式净提升晋升（`> +0.5%`） | `0/12` (`0%`) | **`3/7` (`42.9%`)** |
+| `slot_patch` 阶段编译 / 数值 / 超时失败 | `12` 次失败 | **`0 / 0 / 0`**（`0` 次 `Debugger`） |
+
+**(`b`) `v5`（`5R` / `matmul 6R`，含 `splits`）与 `v5.1`（`6R`，`Judge+Coder` 槽位闭环）逐算子实测**
+
+| 算子 | `v3/v4` 基线 | `v5`（归档 `hip_v5_slot_patch_20261224`） | **`v5.1`（归档 `hip_v5_1_slot_triggered_20261224`）** | `v5.1` 槽位代码与效果 |
+|---|---|---|---|---|
+| `silu_fp16_dev_v1` | `5→9`, `1.6071x` | `5→10`, `2.0620x` (`3.65x PT`) | **`5→10`, `2.0959x` (`3.68x PT`)** | `slot=3/3`（`prom=1`）：`exp2f(-v * 1.4426950408889634f)` |
+| `swiglu_fp16_v1` | `9→10`, `2.0316x` | `10→10`, `2.0941x` (`4.67x PT`) | **`9→10`, `2.1828x` (`4.87x PT`)** | `slot=3/3`（`prom=2`）：`exp2f(-g * 1.4426950408889634f)`，**`100.5%` Oracle** |
+| `rmsnorm_v1` | `10→10`, `2.2355x` | `10→10`, `2.3827x` (`9.89x PT`) | **`10→10`, `2.4236x` (`10.05x PT`)** | `slot=1/1`（`prom=0`, `kept=True`）：`fmaf(x * inv_rms, g, 0.0f)` |
+| `reduce_sum_v1` | `1→8`, `1.7762x` | `1→3`, `1.2446x` | **`1→10`, `2.0840x` (`2.34x PT`)** | `slot=0`（首个在线 Agent `10/10`，`99.2%` Oracle `vs G0`、**超 Oracle `vs PT`**） |
+| `softmax_v1` | `8→10`, `1.5012x` | **`8→10`, `1.6015x` (`3.89x PT`)** | `8→10`, `1.3428x` (`3.27x PT`) | `slot=0`（`v5` 达 **`107.2%` Oracle**） |
+| `add_relu_fp16_v1` | `10→10`, `2.2471x` | **`10→10`, `2.4208x` (`5.02x PT`)** | `10→10`, `1.5287x` (`3.13x PT`) | `slot=0`（`v5` 达 `96.6%` Oracle） |
+| `layernorm_compat_v1` | `1→9`, `13.2174x` | **`1→10`, `14.7603x` (`4.14x PT`)** | — | `g012=0/0/0` |
+| `residual_rmsnorm_v1` | `10→10`, `1.6338x` | **`10→10`, `1.8079x` (`10.82x PT`)** | — | 较 `v4` `+10.7%`，token `-34%` |
+| `matmul_v1` (6R) | `1→9`, **`4.6868x`** | `1→7`, `3.1261x` (`1.63x PT`) | — | `splits=2` 分散 6R 预算 |
+| `matmul_bias_silu_v1` | `3→6`, **`2.4060x`** | `3→6`, `1.8894x` (`1.35x PT`) | — | `splits=2` 分散 5R 预算 |
+
+**诚实总结与后续方向**：
+1. **`slot_patch` 彻底打通了在线 `Qwen3.8` 的安全源码精修闭环**：将失败率从 `v4` 的 `12/12`（`0%` 通过）降至 **`0/7`（`100%` 通过并 `kept=True`，`3/7` 净晋升）**，并在 `swiglu_fp16_v1` 上自主用 `exp2f` 突破无 LLM Oracle 上限（`2.1828x > 2.1727x`）。
+2. **`allow_custom_splits` 在 `5–6R` 短预算 GEMM 上存在过度拆分权衡**：`matmul_v1` 与 `matmul_bias_silu_v1` 在 `v5` 中各拆出 `2` 个子域，导致每族调优轮次不足、低于 `v4`（`splits=0`）；后续应限制每算子最多 `1` 次拆分或按剩余预算门控拆分。
+3. **`v5.1` 尚未在 `matmul*` / `layernorm` / `residual_rmsnorm` 及多随机种子上复测**；且当前全部结果仍为开发评测（`formal_performance_eligible=false`）。

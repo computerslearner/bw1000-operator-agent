@@ -98,12 +98,14 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             for (int i = lane_in_row; i < n_vec; i += TPR) {{
                 uint4 raw = x_vec[i];
                 const __half2* h2 = reinterpret_cast<const __half2*>(&raw);
+                // @SLOT:REDUCE_VEC8_ACCUM
                 float2 f0 = __half22float2(h2[0]);
                 float2 f1 = __half22float2(h2[1]);
                 float2 f2 = __half22float2(h2[2]);
                 float2 f3 = __half22float2(h2[3]);
                 float s = ((f0.x + f0.y) + (f1.x + f1.y)) + ((f2.x + f2.y) + (f3.x + f3.y));
                 accum_val(s);
+                // @END_SLOT:REDUCE_VEC8_ACCUM
             }}
             const int tail_start = n_vec << 3;
             for (int c = tail_start + lane_in_row; c < HIP_DIM_N; c += TPR) {{
@@ -313,15 +315,15 @@ def make_layernorm_hip(
                     float2 xf = __half22float2(xh2[j]);
                     float2 gf = __half22float2(gh2[j]);
                     float2 bf = __half22float2(bh2[j]);
-                    float y0 = (xf.x - mean) * inv_std * gf.x + bf.x;
-                    float y1 = (xf.y - mean) * inv_std * gf.y + bf.y;
+                    float y0 = slot_layernorm_affine(xf.x, mean, inv_std, gf.x, bf.x);
+                    float y1 = slot_layernorm_affine(xf.y, mean, inv_std, gf.y, bf.y);
                     oh2[j] = __halves2half2(hlk_f32_to_f16_rn(y0), hlk_f32_to_f16_rn(y1));
                 }}
                 yv[idx] = out_raw;
             }}
         }}
         if (tail_col < HIP_DIM_N) {{
-            float y = (hlk_f16_to_f32(tail_h) - mean) * inv_std * hlk_f16_to_f32(gamma[tail_col]) + hlk_f16_to_f32(beta[tail_col]);
+            float y = slot_layernorm_affine(hlk_f16_to_f32(tail_h), mean, inv_std, hlk_f16_to_f32(gamma[tail_col]), hlk_f16_to_f32(beta[tail_col]));
             row_y[tail_col] = hlk_f32_to_f16_rn(y);
         }}
     }} else {{
@@ -387,12 +389,17 @@ def make_layernorm_hip(
     }}
     {reduce_var_block}
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
-        float y = (hlk_f16_to_f32(row_x[c]) - mean) * inv_std * hlk_f16_to_f32(gamma[c]) + hlk_f16_to_f32(beta[c]);
+        float y = slot_layernorm_affine(hlk_f16_to_f32(row_x[c]), mean, inv_std, hlk_f16_to_f32(gamma[c]), hlk_f16_to_f32(beta[c]));
         row_y[c] = hlk_f32_to_f16_rn(y);
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 LayerNorm (FP16 IO, FP32 centered two-pass)
 // Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}
+__device__ __forceinline__ float slot_layernorm_affine(float x, float mean, float inv_std, float g, float b) {{
+// @SLOT:LAYERNORM_AFFINE
+    return (x - mean) * inv_std * g + b;
+// @END_SLOT:LAYERNORM_AFFINE
+}}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const __half* __restrict__ x,
     const __half* __restrict__ gamma,
@@ -493,9 +500,16 @@ def make_mmac_gemm_hip(
             "    const __half* __restrict__ bias,\n"
             "    __half* __restrict__ output"
         )
+        epilogue_helper = (
+            "__device__ __forceinline__ __half slot_gemm_epilogue(float acc_val, __half bias_val) {\n"
+            "// @SLOT:GEMM_EPILOGUE\n"
+            "    return hlk_dual_round_bias_silu_f16(acc_val, bias_val);\n"
+            "// @END_SLOT:GEMM_EPILOGUE\n"
+            "}\n"
+        )
         epilogue_write = (
             "output[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = "
-            "hlk_dual_round_bias_silu_f16(acc[ti][tj][i], bias[gn]);"
+            "slot_gemm_epilogue(acc[ti][tj][i], bias[gn]);"
         )
     else:
         params = (
@@ -503,9 +517,16 @@ def make_mmac_gemm_hip(
             "    const __half* __restrict__ b,\n"
             "    __half* __restrict__ output"
         )
+        epilogue_helper = (
+            "__device__ __forceinline__ __half slot_gemm_epilogue(float acc_val) {\n"
+            "// @SLOT:GEMM_EPILOGUE\n"
+            "    return hlk_f32_to_f16_rn(acc_val);\n"
+            "// @END_SLOT:GEMM_EPILOGUE\n"
+            "}\n"
+        )
         epilogue_write = (
             "output[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = "
-            "hlk_f32_to_f16_rn(acc[ti][tj][i]);"
+            "slot_gemm_epilogue(acc[ti][tj][i]);"
         )
 
     sa_type = "_Float16" if precision == "f16_mmac" else "float"
@@ -992,9 +1013,16 @@ def make_mmac_gemm_v2_hip(
             "    const __half* __restrict__ bias,\n"
             "    __half* __restrict__ output"
         )
+        epilogue_helper = (
+            "__device__ __forceinline__ __half slot_gemm_epilogue(float acc_val, __half bias_val) {\n"
+            "// @SLOT:GEMM_EPILOGUE\n"
+            "    return hlk_dual_round_bias_silu_f16(acc_val, bias_val);\n"
+            "// @END_SLOT:GEMM_EPILOGUE\n"
+            "}\n"
+        )
         epilogue_write = (
             "output[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = "
-            "hlk_dual_round_bias_silu_f16(acc[ti][tj][i], bias[gn]);"
+            "slot_gemm_epilogue(acc[ti][tj][i], bias[gn]);"
         )
     else:
         params = (
@@ -1002,9 +1030,16 @@ def make_mmac_gemm_v2_hip(
             "    const __half* __restrict__ b,\n"
             "    __half* __restrict__ output"
         )
+        epilogue_helper = (
+            "__device__ __forceinline__ __half slot_gemm_epilogue(float acc_val) {\n"
+            "// @SLOT:GEMM_EPILOGUE\n"
+            "    return hlk_f32_to_f16_rn(acc_val);\n"
+            "// @END_SLOT:GEMM_EPILOGUE\n"
+            "}\n"
+        )
         epilogue_write = (
             "output[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = "
-            "hlk_f32_to_f16_rn(acc[ti][tj][i]);"
+            "slot_gemm_epilogue(acc[ti][tj][i]);"
         )
 
     sa_type = "_Float16" if precision == "f16_mmac" else "float"
@@ -1634,7 +1669,7 @@ def make_mmac_gemm_v2_hip(
 
     src = f"""// Silicon-verified v2 BW1000 gfx936 v_mmac GEMM (hoisted va/vb, vec transpose, reg-prefetch, unaligned interior fast path)
 // Knobs: v=2, prec={precision}, tile={bm}x{bn}x{bk}, waves={wm}x{wn}, T={tm}x{tn}, pad=({pad_a},{pad_b}), bLayout={b_layout}, pipe={pipeline}, gm={group_m}, epilogue={fused_epilogue}
-extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
+{epilogue_helper}extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     {params}
 ) {{
     constexpr int BM = {bm};
@@ -1769,6 +1804,7 @@ def make_add_relu_hip(
                 __half2* oh2 = reinterpret_cast<__half2*>(&out_r);
                 #pragma unroll
                 for (int j = 0; j < 4; ++j) {{
+                    // @SLOT:ADD_RELU_VEC4
                     float2 af = __half22float2(ah2[j]);
                     float2 bf = __half22float2(bh2[j]);
                     __half s0 = hlk_f32_to_f16_rn(af.x + bf.x);
@@ -1776,6 +1812,7 @@ def make_add_relu_hip(
                     __half r0 = (hlk_f16_to_f32(s0) > 0.0f) ? s0 : __float2half_rn(0.0f);
                     __half r1 = (hlk_f16_to_f32(s1) > 0.0f) ? s1 : __float2half_rn(0.0f);
                     oh2[j] = __halves2half2(r0, r1);
+                    // @END_SLOT:ADD_RELU_VEC4
                 }}
                 ov[idx] = out_r;
             }}
@@ -1868,8 +1905,8 @@ def make_silu_hip(
                 #pragma unroll
                 for (int j = 0; j < 4; ++j) {{
                     float2 xf = __half22float2(xh2[j]);
-                    float y0 = xf.x / (1.0f + expf(-xf.x));
-                    float y1 = xf.y / (1.0f + expf(-xf.y));
+                    float y0 = slot_silu_f32(xf.x);
+                    float y1 = slot_silu_f32(xf.y);
                     oh2[j] = __halves2half2(hlk_f32_to_f16_rn(y0), hlk_f32_to_f16_rn(y1));
                 }}
                 ov[idx] = out_r;
@@ -1879,7 +1916,7 @@ def make_silu_hip(
         if (blockIdx.x == 0) {{
             for (size_t i = tail_start + tid; i < static_cast<size_t>(HIP_NUMEL); i += {block_threads}) {{
                 float v = hlk_f16_to_f32(x[i]);
-                output[i] = hlk_f32_to_f16_rn(v / (1.0f + expf(-v)));
+                output[i] = hlk_f32_to_f16_rn(slot_silu_f32(v));
             }}
         }}
     }} else {{
@@ -1889,7 +1926,7 @@ def make_silu_hip(
             size_t i = base + static_cast<size_t>(it) * {block_threads};
             if (i < static_cast<size_t>(HIP_NUMEL)) {{
                 float v = hlk_f16_to_f32(x[i]);
-                output[i] = hlk_f32_to_f16_rn(v / (1.0f + expf(-v)));
+                output[i] = hlk_f32_to_f16_rn(slot_silu_f32(v));
             }}
         }}
     }}"""
@@ -1900,12 +1937,17 @@ def make_silu_hip(
         size_t i = base + static_cast<size_t>(it) * {block_threads};
         if (i < static_cast<size_t>(HIP_NUMEL)) {{
             float v = hlk_f16_to_f32(x[i]);
-            output[i] = hlk_f32_to_f16_rn(v / (1.0f + expf(-v)));
+            output[i] = hlk_f32_to_f16_rn(slot_silu_f32(v));
         }}
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 SiLU (FP16 IO, IEEE FP32 sigmoid)
 // Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}
+__device__ __forceinline__ float slot_silu_f32(float v) {{
+// @SLOT:SILU_MATH
+    return v / (1.0f + expf(-v));
+// @END_SLOT:SILU_MATH
+}}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const __half* __restrict__ x,
     __half* __restrict__ output
@@ -1966,8 +2008,8 @@ def make_swiglu_hip(
                 for (int j = 0; j < 4; ++j) {{
                     float2 gf = __half22float2(gh2[j]);
                     float2 uf = __half22float2(uh2[j]);
-                    float y0 = (gf.x / (1.0f + expf(-gf.x))) * uf.x;
-                    float y1 = (gf.y / (1.0f + expf(-gf.y))) * uf.y;
+                    float y0 = slot_swiglu_f32(gf.x, uf.x);
+                    float y1 = slot_swiglu_f32(gf.y, uf.y);
                     oh2[j] = __halves2half2(hlk_f32_to_f16_rn(y0), hlk_f32_to_f16_rn(y1));
                 }}
                 ov[idx] = out_r;
@@ -1978,7 +2020,7 @@ def make_swiglu_hip(
             for (size_t i = tail_start + tid; i < static_cast<size_t>(HIP_NUMEL); i += {block_threads}) {{
                 float g = hlk_f16_to_f32(gate[i]);
                 float u = hlk_f16_to_f32(up[i]);
-                output[i] = hlk_f32_to_f16_rn((g / (1.0f + expf(-g))) * u);
+                output[i] = hlk_f32_to_f16_rn(slot_swiglu_f32(g, u));
             }}
         }}
     }} else {{
@@ -1989,7 +2031,7 @@ def make_swiglu_hip(
             if (i < static_cast<size_t>(HIP_NUMEL)) {{
                 float g = hlk_f16_to_f32(gate[i]);
                 float u = hlk_f16_to_f32(up[i]);
-                output[i] = hlk_f32_to_f16_rn((g / (1.0f + expf(-g))) * u);
+                output[i] = hlk_f32_to_f16_rn(slot_swiglu_f32(g, u));
             }}
         }}
     }}"""
@@ -2001,12 +2043,17 @@ def make_swiglu_hip(
         if (i < static_cast<size_t>(HIP_NUMEL)) {{
             float g = hlk_f16_to_f32(gate[i]);
             float u = hlk_f16_to_f32(up[i]);
-            output[i] = hlk_f32_to_f16_rn((g / (1.0f + expf(-g))) * u);
+            output[i] = hlk_f32_to_f16_rn(slot_swiglu_f32(g, u));
         }}
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 SwiGLU (FP16 IO, IEEE FP32 silu(gate)*up)
 // Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}
+__device__ __forceinline__ float slot_swiglu_f32(float g, float u) {{
+// @SLOT:SWIGLU_MATH
+    return (g / (1.0f + expf(-g))) * u;
+// @END_SLOT:SWIGLU_MATH
+}}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const __half* __restrict__ gate,
     const __half* __restrict__ up,
@@ -2106,8 +2153,8 @@ def make_rmsnorm_hip(
                     float2 xf = __half22float2(xh2[j]);
                     float2 gf = __half22float2(gh2[j]);
                     oh2[j] = __halves2half2(
-                        hlk_f32_to_f16_rn(xf.x * inv_rms * gf.x),
-                        hlk_f32_to_f16_rn(xf.y * inv_rms * gf.y)
+                        hlk_f32_to_f16_rn(slot_rmsnorm_scale(xf.x, inv_rms, gf.x)),
+                        hlk_f32_to_f16_rn(slot_rmsnorm_scale(xf.y, inv_rms, gf.y))
                     );
                 }}
                 yv[idx] = out_raw;
@@ -2147,11 +2194,16 @@ def make_rmsnorm_hip(
     }}
     {reduce_ss}
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
-        row_y[c] = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[c]) * inv_rms * hlk_f16_to_f32(gamma[c]));
+        row_y[c] = hlk_f32_to_f16_rn(slot_rmsnorm_scale(hlk_f16_to_f32(row_x[c]), inv_rms, hlk_f16_to_f32(gamma[c])));
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 RMSNorm (FP16 IO, FP32 variance, eps=1e-5)
 // Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}
+__device__ __forceinline__ float slot_rmsnorm_scale(float x, float inv_rms, float g) {{
+// @SLOT:RMSNORM_SCALE
+    return x * inv_rms * g;
+// @END_SLOT:RMSNORM_SCALE
+}}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const __half* __restrict__ x,
     const __half* __restrict__ gamma,
@@ -2280,8 +2332,8 @@ def make_residual_rmsnorm_hip(
                     float2 uf = __half22float2(uh2[j]);
                     float2 gf = __half22float2(gh2[j]);
                     oh2[j] = __halves2half2(
-                        hlk_f32_to_f16_rn(uf.x * inv_rms * gf.x),
-                        hlk_f32_to_f16_rn(uf.y * inv_rms * gf.y)
+                        hlk_f32_to_f16_rn(slot_res_rmsnorm_scale(uf.x, inv_rms, gf.x)),
+                        hlk_f32_to_f16_rn(slot_res_rmsnorm_scale(uf.y, inv_rms, gf.y))
                     );
                 }}
                 yv[idx] = out_raw;
@@ -2322,11 +2374,16 @@ def make_residual_rmsnorm_hip(
     {reduce_ss}
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         __half u = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[c]) + hlk_f16_to_f32(row_r[c]));
-        row_y[c] = hlk_f32_to_f16_rn(hlk_f16_to_f32(u) * inv_rms * hlk_f16_to_f32(gamma[c]));
+        row_y[c] = hlk_f32_to_f16_rn(slot_res_rmsnorm_scale(hlk_f16_to_f32(u), inv_rms, hlk_f16_to_f32(gamma[c])));
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 Residual+RMSNorm (strict intermediate FP16 U=half(x+res))
 // Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}
+__device__ __forceinline__ float slot_res_rmsnorm_scale(float u, float inv_rms, float g) {{
+// @SLOT:RES_RMSNORM_SCALE
+    return u * inv_rms * g;
+// @END_SLOT:RES_RMSNORM_SCALE
+}}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const __half* __restrict__ x,
     const __half* __restrict__ residual,
@@ -2445,8 +2502,8 @@ def make_softmax_hip(
                 #pragma unroll
                 for (int j = 0; j < 4; ++j) {{
                     float2 f = __half22float2(h2[j]);
-                    float e0 = expf(f.x - row_max);
-                    float e1 = expf(f.y - row_max);
+                    float e0 = slot_softmax_exp(f.x - row_max);
+                    float e1 = slot_softmax_exp(f.y - row_max);
                     if constexpr (STORE_EXPS) {{
                         exp_buf[s][j * 2] = e0;
                         exp_buf[s][j * 2 + 1] = e1;
@@ -2457,7 +2514,7 @@ def make_softmax_hip(
         }}
         float tail_e = 0.0f;
         if (tail_col < HIP_DIM_N) {{
-            tail_e = expf(hlk_f16_to_f32(tail_h) - row_max);
+            tail_e = slot_softmax_exp(hlk_f16_to_f32(tail_h) - row_max);
             local_sum += tail_e;
         }}
         {reduce_sum}
@@ -2476,8 +2533,8 @@ def make_softmax_hip(
                         e1 = exp_buf[s][j * 2 + 1];
                     }} else {{
                         float2 f = __half22float2(h2[j]);
-                        e0 = expf(f.x - row_max);
-                        e1 = expf(f.y - row_max);
+                        e0 = slot_softmax_exp(f.x - row_max);
+                        e1 = slot_softmax_exp(f.y - row_max);
                     }}
                     oh2[j] = __halves2half2(hlk_f32_to_f16_rn(e0 * inv_sum), hlk_f32_to_f16_rn(e1 * inv_sum));
                 }}
@@ -2564,6 +2621,11 @@ def make_softmax_hip(
 
     src = f"""// Macro-parametric BW1000 gfx936 Softmax (FP16 IO, FP32 stable reduction, IEEE expf)
 // Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}
+__device__ __forceinline__ float slot_softmax_exp(float x) {{
+// @SLOT:SOFTMAX_EXP
+    return expf(x);
+// @END_SLOT:SOFTMAX_EXP
+}}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const __half* __restrict__ x,
     __half* __restrict__ output
@@ -3349,3 +3411,115 @@ def instantiate_skeleton(
     fixed: dict[str, object] = dict(spec.get("fixed_kwargs", {}))  # type: ignore[arg-type]
     factory = spec["factory"]
     return factory(symbol=symbol, **merged, **fixed)  # type: ignore[operator,return-value]
+
+
+# ---------------------------------------------------------------------------
+# Template-anchored region / slot patching (`HIP-Forge v5`)
+# ---------------------------------------------------------------------------
+
+import re as _re
+
+_SLOT_OPEN_RE = _re.compile(r"^\s*//\s*@SLOT:([A-Za-z0-9_]+)\s*$")
+_SLOT_CLOSE_RE = _re.compile(r"^\s*//\s*@END_SLOT:([A-Za-z0-9_]+)\s*$")
+_FORBIDDEN_SLOT_TOKENS = (
+    'extern "C"',
+    "__global__",
+    "@SLOT:",
+    "@END_SLOT:",
+    "__shfl_xor_sync",
+    "__shfl_down_sync",
+    "__shfl_up_sync",
+    "__shfl_sync",
+    "0xffffffff",
+    "wmma",
+    "cp.async",
+)
+_SLOT_DESCRIPTIONS: dict[str, str] = {
+    "SILU_MATH": "Body of `float slot_silu_f32(float v)`. Can swap `expf(-v)` for `exp2f(-v * 1.4426950408889634f)`, algebraic rewrites, or fast math (guarded by Gate 2 tolerance).",
+    "ADD_RELU_VEC4": "Inner loop body operating on `ah2[j]`, `bh2[j]` -> `oh2[j]` (`__half2`). Can use native `__hadd2` / `__hmax2` or register packing (guarded by bit-exact `atol=0, rtol=0`).",
+    "SWIGLU_MATH": "Body of `float slot_swiglu_f32(float g, float u)`. Can use `exp2f(-g * 1.4426950408889634f)` or FMA scheduling.",
+    "SOFTMAX_EXP": "Body of `float slot_softmax_exp(float x)`. Can use `exp2f(x * 1.4426950408889634f)` or range-guarded fast exponential.",
+    "LAYERNORM_AFFINE": "Body of `float slot_layernorm_affine(float x, float mean, float inv_std, float g, float b)`. Can fuse FMA (`fmaf`) or reorder multiply-add.",
+    "RMSNORM_SCALE": "Body of `float slot_rmsnorm_scale(float x, float inv_rms, float g)`. Can reorder multiply or use `fmaf`.",
+    "RES_RMSNORM_SCALE": "Body of `float slot_res_rmsnorm_scale(float u, float inv_rms, float g)`. Intermediate `u=half(x+res)` stays strictly locked outside the slot.",
+    "REDUCE_VEC8_ACCUM": "8-element `__half2 h2[0..3]` accumulation calling `accum_val(...)`. Can adjust pairwise tree, sequential, or `__half2` reduction (guarded by strict `1e-5` cancel witnesses).",
+    "GEMM_EPILOGUE": "Body of `slot_gemm_epilogue(...)` converting FP32 accumulator to FP16 output (for fused `bias_silu_dual_round`, must still satisfy strict dual-FP16 rounding witnesses).",
+}
+
+
+def extract_slots(hip_source: str) -> dict[str, dict[str, Any]]:
+    """Parse balanced `// @SLOT:<ID>` ... `// @END_SLOT:<ID>` regions from skeleton HIP source."""
+    lines = hip_source.splitlines(keepends=True)
+    slots: dict[str, dict[str, Any]] = {}
+    open_id: str | None = None
+    open_line = -1
+    for idx, line in enumerate(lines):
+        mo = _SLOT_OPEN_RE.match(line)
+        mc = _SLOT_CLOSE_RE.match(line)
+        if mo:
+            if open_id is not None:
+                raise ValueError(f"nested @SLOT:{mo.group(1)} inside @SLOT:{open_id}")
+            sid = mo.group(1)
+            if sid in slots:
+                raise ValueError(f"duplicate @SLOT:{sid} in HIP source")
+            open_id = sid
+            open_line = idx
+        elif mc:
+            sid = mc.group(1)
+            if open_id != sid:
+                raise ValueError(f"mismatched @END_SLOT:{sid} (expected {open_id!r})")
+            body = "".join(lines[open_line + 1 : idx])
+            slots[sid] = {
+                "slot_id": sid,
+                "start_line": open_line,
+                "end_line": idx,
+                "body": body,
+                "description": _SLOT_DESCRIPTIONS.get(sid, "Editable micro-kernel region locked inside skeleton ABI."),
+            }
+            open_id = None
+    if open_id is not None:
+        raise ValueError(f"unclosed @SLOT:{open_id} in HIP source")
+    return slots
+
+
+def apply_slot_patch(hip_source: str, slot_id: str, replacement_code: str) -> str:
+    """Replace ONLY the body inside `// @SLOT:<slot_id>` ... `// @END_SLOT:<slot_id>`.
+
+    Guarantees `extern "C"` ABI, parameter lists, `static_assert`s, tail guards,
+    and `HIPLaunchSpec` remain untouched.
+    """
+    sid = str(slot_id).strip()
+    if not sid:
+        raise ValueError("slot_id must be non-empty")
+    code = str(replacement_code)
+    if not code.strip():
+        raise ValueError(f"replacement_code for slot {sid!r} must be non-empty")
+    if len(code) > 4096:
+        raise ValueError(f"replacement_code for slot {sid!r} exceeds 4096 chars")
+    for tok in _FORBIDDEN_SLOT_TOKENS:
+        if tok in code:
+            raise ValueError(f"forbidden token {tok!r} in slot patch for {sid!r}")
+    if _re.search(r"\bhlk_[A-Za-z0-9_]+\s*\(", code) and _re.search(r"(?:__device__|__forceinline__|float|double|__half|void)\s+hlk_[A-Za-z0-9_]+\s*\(", code):
+        raise ValueError("slot patch must not redefine hlk_* helpers")
+
+    slots = extract_slots(hip_source)
+    if sid not in slots:
+        raise ValueError(f"unknown slot_id {sid!r}; available={sorted(slots)}")
+    info = slots[sid]
+    lines = hip_source.splitlines(keepends=True)
+    # Preserve trailing newline cleanly inside slot markers
+    patched_body = code if code.endswith("\n") else (code + "\n")
+    return "".join(lines[: info["start_line"] + 1]) + patched_body + "".join(lines[info["end_line"] :])
+
+
+def describe_slots_for_source(hip_source: str) -> list[dict[str, str]]:
+    """Return compact prompt-ready list of editable slots in `hip_source`."""
+    slots = extract_slots(hip_source)
+    return [
+        {
+            "slot_id": sid,
+            "description": info["description"],
+            "current_code": info["body"].strip(),
+        }
+        for sid, info in slots.items()
+    ]

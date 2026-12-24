@@ -326,6 +326,172 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             aud = audit_skeleton_campaign(Path(td))
             self.assertEqual(aud["verdict"], "PASS")
 
+    def test_v5_slot_patch_markers_guards_and_debugger_repair(self) -> None:
+        from agent.hip_skeleton_agent import (
+            CODER_SLOT_SCHEMA,
+            DEBUGGER_SLOT_SCHEMA,
+            LLMCallResult,
+            run_skeleton_campaign,
+        )
+        from optimization.hip_gfx936_library import (
+            SKELETON_CATALOG,
+            apply_slot_patch,
+            extract_slots,
+            instantiate_skeleton,
+        )
+        from optimization.hip_seed_extractor import build_task_abi_contract
+        from optimization.hip_verifier import preflight_hip_variant
+
+        self.assertEqual(validate_xgrammar_schema(CODER_SLOT_SCHEMA), [])
+        self.assertEqual(validate_xgrammar_schema(DEBUGGER_SLOT_SCHEMA), [])
+
+        # All 10 skeletons have valid balanced @SLOT markers, round-trip identically, and pass Gate 0 preflight
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+        for tk in sorted(SKELETON_CATALOG):
+            gk = instantiate_skeleton(tk, f"{tk}_slot_chk", {})
+            slots = extract_slots(gk.hip_source)
+            self.assertTrue(slots, f"{tk} should expose at least one @SLOT")
+            for sid, info in slots.items():
+                self.assertEqual(apply_slot_patch(gk.hip_source, sid, info["body"]), gk.hip_source)
+            abi = build_task_abi_contract(tk, shape_spec="configs/thesis_dev_v2_shapes.json")
+            rows = task_shapes(tk, spec=loaded)
+            from optimization.hip_multishape import HIPRegimeVariant
+            var = HIPRegimeVariant(regime_id="chk", hip_source=gk.hip_source, launch_spec=gk.launch_spec, primitive_id=gk.primitive_id)
+            self.assertTrue(preflight_hip_variant(abi, var, rows[:1]).passed, f"{tk} failed preflight")
+
+        # Security guards on apply_slot_patch
+        silu_src = instantiate_skeleton("silu_fp16_dev_v1", "silu_guard", {}).hip_source
+        for bad_code in (
+            'extern "C" __global__ void hacked() {}',
+            "return __shfl_xor_sync(0xffffffff, v, 1);",
+            "// @END_SLOT:SILU_MATH\nreturn v;",
+            "float hlk_f16_to_f32(__half x) { return 0.0f; }",
+            "",
+        ):
+            with self.assertRaises(ValueError):
+                apply_slot_patch(silu_src, "SILU_MATH", bad_code)
+
+        # End-to-end v5 campaign: R1 skeleton -> R2 forbidden slot_patch -> isolated Debugger repairs to exp2f -> promoted
+        class _V5Transport:
+            def __init__(self) -> None:
+                self.seen_slot_mode = False
+                self.seen_debugger_slot = False
+                self.parent_symbol = ""
+
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(
+                    receipt_dir / "request.json",
+                    {"messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": json.dumps(user_payload)}]},
+                )
+                if role == "judge":
+                    r_idx = user_payload["round"]
+                    parsed = {
+                        "target_regime_id": "aligned_throughput",
+                        "hypothesis": "vectorize then replace expf with exp2f in SILU_MATH slot" if r_idx == 2 else "enable uint4",
+                        "preferred_action": "instantiate_skeleton",
+                        "target_knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":4}' if r_idx == 1 else "{}",
+                        "stop_early": False,
+                    }
+                elif role == "coder":
+                    if user_payload.get("slot_patch_mode"):
+                        self.seen_slot_mode = True
+                        self.assert_slots = user_payload.get("editable_slots")
+                        parsed = {
+                            "action": "slot_patch",
+                            "knobs_json": "{}",
+                            "slot_id": "SILU_MATH",
+                            "replacement_code": "return __shfl_xor_sync(0xffffffff, v, 1);",
+                            "rationale": "intentionally bad CUDA token to verify guard + debugger",
+                        }
+                    else:
+                        parsed = {
+                            "action": "instantiate_skeleton",
+                            "knobs_json": user_payload["target_knobs_json"],
+                            "symbol": "",
+                            "hip_source": "",
+                            "grid_x": "",
+                            "grid_y": "",
+                            "grid_z": "",
+                            "block_x": 64,
+                            "rationale": "stage-1 skeleton",
+                        }
+                elif role == "debugger":
+                    self.seen_debugger_slot = (schema is DEBUGGER_SLOT_SCHEMA) and bool(user_payload.get("editable_slots"))
+                    parsed = {
+                        "diagnosis": "remove CUDA __shfl_xor_sync and use gfx936-native exp2f",
+                        "action": "slot_patch",
+                        "knobs_json": "{}",
+                        "slot_id": "SILU_MATH",
+                        "replacement_code": "const float LOG2E = 1.4426950408889634f;\n    return v / (1.0f + exp2f(-v * LOG2E));",
+                    }
+                else:
+                    raise AssertionError(f"unexpected role {role}")
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 90, "completion_tokens": 40})
+                return LLMCallResult(parsed=parsed, prompt_tokens=90, completion_tokens=40, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _V5Engine:
+            def __init__(self) -> None:
+                self.calls = 0
+                self.launch_symbols: list[str] = []
+                self.patched_sources: list[str] = []
+
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("silu_fp16_dev_v1", spec=loaded)
+                return "g0-silu", {r["shape_id"]: {"g0_median_us": 200.0, "pytorch_median_us": 500.0, "vs_pytorch_speedup": 2.5} for r in shapes}, {}
+
+            def evaluate_candidate(self, *, task_key, regime_id, rows, portfolio, g0_bundle_id, parent_bundle_id, variant, work_dir, collect_pmc):
+                self.calls += 1
+                self.launch_symbols.append(variant.launch_spec.symbol)
+                self.patched_sources.append(variant.hip_source)
+                sp = 2.0 if self.calls == 1 else 2.6
+                return GateOutcome(
+                    passed=True,
+                    kept=True,
+                    isa={"vgpr_count": 24, "lds_total_bytes": 0},
+                    statuses={r["shape_id"]: "gain" for r in rows},
+                    min_speedups_vs_g0={r["shape_id"]: sp for r in rows},
+                    regime_geomean_vs_g0=sp,
+                    new_bundle_id=f"silu-b-{self.calls}",
+                )
+
+            def evaluate_final(self, *, task_key, g0_bundle_id, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("silu_fp16_dev_v1", spec=loaded)
+                return {"g0_bundle_id": g0_bundle_id, "final_bundle_id": "silu-b-2", "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 80.0, "pytorch_median_us": 500.0, "vs_pytorch_speedup": 6.25} for r in shapes}, "holdout": {}}
+
+        with tempfile.TemporaryDirectory() as td:
+            tr = _V5Transport()
+            eng = _V5Engine()
+            traj = run_skeleton_campaign(
+                task_key="silu_fp16_dev_v1",
+                arm="full_isa_pmc",
+                rounds=2,
+                max_repairs=1,
+                out_dir=Path(td),
+                transport=tr,
+                engine=eng,
+                enable_slot_patch=True,
+                seed=101,
+                temperature=0.2,
+                device_info={"runtime_index": 5, "pci_bus_id": "0000:b8:00.0"},
+            )
+            self.assertTrue(tr.seen_slot_mode)
+            self.assertTrue(tr.seen_debugger_slot)
+            self.assertEqual(traj["plan"]["system"], "hip_skeleton_agent_v5")
+            self.assertEqual(traj["cost_ledger"]["skeleton_attempts"], 1)
+            self.assertEqual(traj["cost_ledger"]["slot_patch_attempts"], 2)
+            self.assertEqual(traj["cost_ledger"]["slot_patch_promoted"], 1)
+            self.assertEqual(traj["cost_ledger"]["gate0_failures"], 1)
+            # Launch symbol locked verbatim across skeleton -> slot_patch
+            self.assertEqual(eng.launch_symbols[0], eng.launch_symbols[1])
+            self.assertIn("exp2f(-v * LOG2E)", eng.patched_sources[1])
+            self.assertIn(f"extern \"C\" __global__ void __launch_bounds__(256) {eng.launch_symbols[0]}", eng.patched_sources[1])
+            aud = audit_skeleton_campaign(Path(td))
+            self.assertEqual(aud["verdict"], "PASS")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,7 +28,10 @@ from optimization.candidates import STORE, CandidateStore
 from optimization.hip_compiler import DTKHipccBackend
 from optimization.hip_gfx936_library import (
     SKELETON_CATALOG,
+    apply_slot_patch,
     describe_skeleton_for_task,
+    describe_slots_for_source,
+    extract_slots,
     instantiate_skeleton,
 )
 from optimization.hip_isa_pmc import analyze_gfx936_assembly, build_parent_candidate_diff
@@ -98,6 +101,46 @@ JUDGE_SPLIT_SCHEMA: dict[str, Any] = {
         "target_regime_id": {"type": "string"},
         "hypothesis": {"type": "string"},
         "preferred_action": {"type": "string", "enum": ["instantiate_skeleton", "custom_hip_patch"]},
+        "target_knobs_json": {"type": "string"},
+        "split_rule_json": {"type": "string"},
+        "stop_early": {"type": "boolean"},
+    },
+}
+
+JUDGE_SLOT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "target_regime_id",
+        "hypothesis",
+        "preferred_action",
+        "target_knobs_json",
+        "stop_early",
+    ],
+    "properties": {
+        "target_regime_id": {"type": "string"},
+        "hypothesis": {"type": "string"},
+        "preferred_action": {"type": "string", "enum": ["instantiate_skeleton", "slot_patch"]},
+        "target_knobs_json": {"type": "string"},
+        "stop_early": {"type": "boolean"},
+    },
+}
+
+JUDGE_SLOT_SPLIT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "target_regime_id",
+        "hypothesis",
+        "preferred_action",
+        "target_knobs_json",
+        "split_rule_json",
+        "stop_early",
+    ],
+    "properties": {
+        "target_regime_id": {"type": "string"},
+        "hypothesis": {"type": "string"},
+        "preferred_action": {"type": "string", "enum": ["instantiate_skeleton", "slot_patch"]},
         "target_knobs_json": {"type": "string"},
         "split_rule_json": {"type": "string"},
         "stop_early": {"type": "boolean"},
@@ -189,10 +232,52 @@ SINGLE_AGENT_SCHEMA: dict[str, Any] = {
     },
 }
 
+CODER_SLOT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "action",
+        "knobs_json",
+        "slot_id",
+        "replacement_code",
+        "rationale",
+    ],
+    "properties": {
+        "action": {"type": "string", "enum": ["instantiate_skeleton", "slot_patch"]},
+        "knobs_json": {"type": "string"},
+        "slot_id": {"type": "string"},
+        "replacement_code": {"type": "string"},
+        "rationale": {"type": "string"},
+    },
+}
+
+DEBUGGER_SLOT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "diagnosis",
+        "action",
+        "knobs_json",
+        "slot_id",
+        "replacement_code",
+    ],
+    "properties": {
+        "diagnosis": {"type": "string"},
+        "action": {"type": "string", "enum": ["instantiate_skeleton", "slot_patch"]},
+        "knobs_json": {"type": "string"},
+        "slot_id": {"type": "string"},
+        "replacement_code": {"type": "string"},
+    },
+}
+
 ALL_SCHEMAS: dict[str, dict[str, Any]] = {
     "judge": JUDGE_SCHEMA,
+    "judge_slot": JUDGE_SLOT_SCHEMA,
+    "judge_slot_split": JUDGE_SLOT_SPLIT_SCHEMA,
     "coder": CODER_SCHEMA,
+    "coder_slot": CODER_SLOT_SCHEMA,
     "debugger": DEBUGGER_SCHEMA,
+    "debugger_slot": DEBUGGER_SLOT_SCHEMA,
     "single_agent": SINGLE_AGENT_SCHEMA,
 }
 
@@ -487,6 +572,7 @@ def build_coder_payload(
     judge_decision: Mapping[str, Any],
     parent_knobs: Mapping[str, Any] | None,
     enable_patch_refine: bool = False,
+    enable_slot_patch: bool = False,
     parent_hip_source: str | None = None,
     parent_primitive_id: str | None = None,
 ) -> dict[str, Any]:
@@ -501,6 +587,13 @@ def build_coder_payload(
         "parent_knobs": dict(parent_knobs or {}),
         "skeleton": describe_skeleton_for_task(task_key),
     }
+    if enable_slot_patch and parent_hip_source:
+        slots = describe_slots_for_source(parent_hip_source)
+        if slots:
+            payload["slot_patch_mode"] = True
+            payload["parent_primitive_id"] = parent_primitive_id or ""
+            payload["editable_slots"] = slots
+            return payload
     if enable_patch_refine and parent_hip_source:
         payload["two_stage_patch_refine"] = True
         payload["parent_primitive_id"] = parent_primitive_id or ""
@@ -518,9 +611,12 @@ def build_debugger_payload(
     failing_action: str,
     failing_knobs: Mapping[str, Any] | None,
     failing_hip_source: str,
+    failing_slot_id: str = "",
+    failing_replacement_code: str = "",
+    editable_slots: Sequence[Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Isolated Debugger sees exact compiler/numeric/witness error without polluting Judge/Coder."""
-    return {
+    payload: dict[str, Any] = {
         "task_key": task_key,
         "regime_id": regime_id,
         "shapes": [{"shape_id": r["shape_id"], "dims": r["values"]} for r in shapes],
@@ -531,6 +627,11 @@ def build_debugger_payload(
         "failing_hip_source": failing_hip_source[:4000],
         "skeleton": describe_skeleton_for_task(task_key),
     }
+    if failing_slot_id or editable_slots:
+        payload["failing_slot_id"] = failing_slot_id
+        payload["failing_replacement_code"] = failing_replacement_code[:2000]
+        payload["editable_slots"] = list(editable_slots or ())
+    return payload
 
 
 SYSTEM_JUDGE = (
@@ -556,12 +657,44 @@ SYSTEM_JUDGE_SPLIT = (
     "Leave split_rule_json='' when no split is needed; NEVER use '==' or isolate a single shape unnecessarily unless all shapes differ by >=4x work."
 )
 
+_SLOT_JUDGE_CLAUSE = (
+    " In HIP-Forge v5, once a regime already has promoted_count >= 1 (especially after all regimes are promoted), "
+    "you SHOULD use preferred_action='slot_patch' (with target_knobs_json='{}') on the highest-headroom promoted regime "
+    "to refine its locked @SLOT micro-kernel body beyond the skeleton library ceiling (e.g. exp2f on gfx936, __hadd2/__hmax2, fmaf, accumulation order)."
+)
+
+SYSTEM_JUDGE_SLOT = SYSTEM_JUDGE + _SLOT_JUDGE_CLAUSE
+SYSTEM_JUDGE_SLOT_SPLIT = SYSTEM_JUDGE_SPLIT + _SLOT_JUDGE_CLAUSE
+
 SYSTEM_CODER_PATCH = (
     "You are the Coder role in a two-stage BW1000 (gfx936, Wave64, no AGPR) multi-shape HIP optimizer. "
     "Stage 1 (when parent_knobs is empty): choose action='instantiate_skeleton' with valid knobs_json. "
     "Stage 2 (when two_stage_patch_refine=true and current_hip_source is provided): either test a stronger skeleton knob set "
     "OR emit action='custom_hip_patch' with a complete compilable HIP kernel refined from current_hip_source "
-    "(e.g. tweak __launch_bounds__, #pragma unroll, GROUP_M, or epilogue; keep extern \"C\" __global__ void <symbol>(...) pointer-only ABI and HIP_DIM_* macros; never hardcode literal dims or redefine hlk_* helpers). "
+    "(keep the EXACT extern \"C\" __global__ void <symbol>(...) pointer-only ABI and HIP_DIM_* macros; "
+    "launch grid_x/y/z expressions allow ONLY integers, axes, +, -, *, //, ceildiv(a,b), min, max — NEVER / or >>; "
+    "never hardcode literal dims, never use CUDA __shfl_*_sync or 0xffffffff, and never redefine hlk_* helpers). "
+    "Output strictly valid JSON matching the schema."
+)
+
+SYSTEM_CODER_SLOT = (
+    "You are the Coder role in HIP-Forge v5 (template-anchored slot patching for BW1000 gfx936, Wave64, no AGPR). "
+    "The parent skeleton ABI, extern \"C\" signature, tail guards, and launch spec are LOCKED outside the slot. "
+    "When preferred_action='slot_patch' (or when revisiting a promoted regime whose editable_slots still hold baseline code), "
+    "emit action='slot_patch' (pick one slot_id from editable_slots and provide ONLY the concise 1-30 line "
+    "C++/HIP body in replacement_code, leaving knobs_json='{}') to beat the skeleton library ceiling "
+    "(e.g. replace expf(-x) with exp2f(-x * 1.4426950408889634f) on gfx936, use __hadd2/__hmax2 for FP16x2, fmaf, or improved accumulation order). "
+    "Otherwise emit action='instantiate_skeleton' with untried knobs_json from skeleton.allowed_knobs (leaving slot_id='', replacement_code=''). "
+    "NEVER redefine hlk_* helpers, emit extern \"C\"/__global__, or use CUDA __shfl_*_sync / 0xffffffff. "
+    "Output strictly valid JSON matching the schema."
+)
+
+SYSTEM_DEBUGGER_SLOT = (
+    "You are the isolated Debugger role for HIP-Forge v5 slot patches on BW1000 (gfx936, Wave64, no AGPR). "
+    "Repair ONLY the failing slot_patch error using failure_diagnostic and editable_slots: "
+    "either return action='slot_patch' with fixed replacement_code for failing_slot_id, "
+    "or fall back safely to action='instantiate_skeleton' with valid knobs_json. "
+    "Never emit extern \"C\"/__global__, CUDA __shfl_*_sync / 0xffffffff, or redefine hlk_* helpers. "
     "Output strictly valid JSON matching the schema."
 )
 
@@ -571,6 +704,7 @@ SYSTEM_DEBUGGER = (
     "For numeric drift on wide ReduceSum (>1e-5), switch accum_mode to 'kahan_f32' or 'fp64'. "
     "For MatMul+Bias+SiLU dual-rounding failures (e.g. s59007 / s2026), switch precision to 'f32_mmac' with b_layout='transposed_vec2', pad_a=2, pad_b=2. "
     "For misaligned tile/pad ValueErrors, align bm/bn to wm*16/wn*16 and pad to 4 (f16 transposed_vec4), 8 (row_major), or 2 (f32 transposed_vec2). "
+    "When repairing custom_hip_patch, preserve the exact extern \"C\" kernel symbol/signature and use ONLY // (never / or >>) in grid_x/y/z. "
     "Output strictly valid JSON matching the schema."
 )
 
@@ -594,6 +728,7 @@ def materialize_candidate_variant(
     attempt_tag: str,
     response: Mapping[str, Any],
     parent_bundle_id: str,
+    parent_variant: HIPRegimeVariant | None = None,
 ) -> tuple[HIPRegimeVariant, dict[str, Any], str]:
     """Turn a Coder/Debugger/SingleAgent JSON response into a `HIPRegimeVariant`."""
     action = str(response["action"])
@@ -613,6 +748,23 @@ def materialize_candidate_variant(
             round_index=round_idx,
         )
         return var, dict(gk.knobs), gk.hip_source
+
+    if action == "slot_patch":
+        if parent_variant is None:
+            raise ValueError("slot_patch requires an existing promoted parent_variant")
+        slot_id = str(response.get("slot_id") or "").strip()
+        replacement = str(response.get("replacement_code") or "")
+        patched_src = apply_slot_patch(parent_variant.hip_source, slot_id, replacement)
+        code_sha = _sha256_bytes(replacement.encode("utf-8"))[:12]
+        var = HIPRegimeVariant(
+            regime_id=regime_id,
+            hip_source=patched_src,
+            launch_spec=parent_variant.launch_spec,
+            primitive_id=f"{parent_variant.primitive_id}+slot:{slot_id}",
+            parent_regime_source=parent_bundle_id,
+            round_index=round_idx,
+        )
+        return var, {"slot_patch": True, "slot_id": slot_id, "code_sha12": code_sha}, patched_src
 
     custom_sym = str(response.get("symbol") or sym).strip() or sym
     src = str(response.get("hip_source") or "")
@@ -953,6 +1105,7 @@ def run_skeleton_campaign(
     max_tokens: int = 4096,
     allow_custom_splits: bool = False,
     enable_patch_refine: bool = False,
+    enable_slot_patch: bool = False,
     seed: int | None = None,
     temperature: float | None = None,
 ) -> dict[str, Any]:
@@ -970,9 +1123,15 @@ def run_skeleton_campaign(
     active_splits: list[dict[str, Any]] = []
     grouped = partition_task_shapes(task_key, shapes, config=regime_cfg)
 
+    if enable_slot_patch:
+        sys_ver = "hip_skeleton_agent_v5"
+    elif allow_custom_splits or enable_patch_refine or seed is not None:
+        sys_ver = "hip_skeleton_agent_v4"
+    else:
+        sys_ver = "hip_skeleton_agent_v3"
     plan: dict[str, Any] = {
         "schema_version": 1,
-        "system": "hip_skeleton_agent_v4" if (allow_custom_splits or enable_patch_refine or seed is not None) else "hip_skeleton_agent_v3",
+        "system": sys_ver,
         "task_key": task_key,
         "arm": arm,
         "rounds": rounds,
@@ -986,6 +1145,8 @@ def run_skeleton_campaign(
         plan["allow_custom_splits"] = True
     if enable_patch_refine:
         plan["enable_patch_refine"] = True
+    if enable_slot_patch:
+        plan["enable_slot_patch"] = True
     if seed is not None:
         plan["seed"] = int(seed)
     if temperature is not None:
@@ -1019,6 +1180,8 @@ def run_skeleton_campaign(
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "skeleton_attempts": 0,
+        "slot_patch_attempts": 0,
+        "slot_patch_promoted": 0,
         "custom_hip_attempts": 0,
         "custom_hip_promoted": 0,
         "custom_splits_applied": 0,
@@ -1082,11 +1245,27 @@ def run_skeleton_campaign(
                 regime_state=regime_state,
                 history=history,
             )
+            if enable_slot_patch:
+                for rv in j_payload.get("regimes", []):
+                    rrid = rv.get("regime_id")
+                    pvar = portfolio.variants.get(rrid) if rrid else None
+                    if pvar is not None:
+                        slots = describe_slots_for_source(pvar.hip_source)
+                        if slots:
+                            rv["editable_slots"] = slots
+            if enable_slot_patch and allow_custom_splits:
+                j_sys, j_schema = SYSTEM_JUDGE_SLOT_SPLIT, JUDGE_SLOT_SPLIT_SCHEMA
+            elif enable_slot_patch:
+                j_sys, j_schema = SYSTEM_JUDGE_SLOT, JUDGE_SLOT_SCHEMA
+            elif allow_custom_splits:
+                j_sys, j_schema = SYSTEM_JUDGE_SPLIT, JUDGE_SPLIT_SCHEMA
+            else:
+                j_sys, j_schema = SYSTEM_JUDGE, JUDGE_SCHEMA
             j_res = transport.invoke(
                 role="judge",
-                system_prompt=SYSTEM_JUDGE_SPLIT if allow_custom_splits else SYSTEM_JUDGE,
+                system_prompt=j_sys,
                 user_payload=j_payload,
-                schema=JUDGE_SPLIT_SCHEMA if allow_custom_splits else JUDGE_SCHEMA,
+                schema=j_schema,
                 receipt_dir=rdir / "judge",
                 max_tokens=max_tokens,
             )
@@ -1140,7 +1319,18 @@ def run_skeleton_campaign(
             rec["regime_id"] = rid
 
             cur_var = portfolio.variants.get(rid)
-            use_patch = enable_patch_refine and cur_var is not None and regime_state[rid]["promoted_count"] >= 1
+            use_slot = bool(
+                enable_slot_patch
+                and cur_var is not None
+                and regime_state[rid]["promoted_count"] >= 1
+                and extract_slots(cur_var.hip_source)
+            )
+            use_patch = bool(
+                not use_slot
+                and enable_patch_refine
+                and cur_var is not None
+                and regime_state[rid]["promoted_count"] >= 1
+            )
             c_payload = build_coder_payload(
                 task_key=task_key,
                 regime_id=rid,
@@ -1148,14 +1338,17 @@ def run_skeleton_campaign(
                 judge_decision=j_dec,
                 parent_knobs=regime_state[rid]["current_knobs"],
                 enable_patch_refine=use_patch,
-                parent_hip_source=cur_var.hip_source if use_patch else None,
-                parent_primitive_id=cur_var.primitive_id if use_patch else None,
+                enable_slot_patch=use_slot,
+                parent_hip_source=cur_var.hip_source if (use_slot or use_patch) else None,
+                parent_primitive_id=cur_var.primitive_id if (use_slot or use_patch) else None,
             )
+            c_sys = SYSTEM_CODER_SLOT if use_slot else (SYSTEM_CODER_PATCH if use_patch else SYSTEM_CODER)
+            c_schema = CODER_SLOT_SCHEMA if use_slot else CODER_SCHEMA
             c_res = transport.invoke(
                 role="coder",
-                system_prompt=SYSTEM_CODER_PATCH if use_patch else SYSTEM_CODER,
+                system_prompt=c_sys,
                 user_payload=c_payload,
-                schema=CODER_SCHEMA,
+                schema=c_schema,
                 receipt_dir=rdir / "coder",
                 max_tokens=max_tokens,
             )
@@ -1171,10 +1364,15 @@ def run_skeleton_campaign(
         last_isa_diff: dict[str, Any] | None = None
 
         max_tries = 1 if arm == "single_agent" else (1 + max_repairs)
+        cur_parent_var = portfolio.variants.get(rid)
+        parent_slots = describe_slots_for_source(cur_parent_var.hip_source) if (enable_slot_patch and cur_parent_var is not None) else []
         for attempt_idx in range(max_tries):
             tag = "a0" if attempt_idx == 0 else f"d{attempt_idx}"
-            if resp.get("action") == "instantiate_skeleton":
+            act = resp.get("action")
+            if act == "instantiate_skeleton":
                 ledger["skeleton_attempts"] += 1
+            elif act == "slot_patch":
+                ledger["slot_patch_attempts"] += 1
             else:
                 ledger["custom_hip_attempts"] += 1
 
@@ -1186,28 +1384,33 @@ def run_skeleton_campaign(
                     attempt_tag=tag,
                     response=resp,
                     parent_bundle_id=parent_bundle_id,
+                    parent_variant=cur_parent_var,
                 )
             except Exception as exc:
                 ledger["gate0_failures"] += 1
-                att = {"tag": tag, "action": resp.get("action"), "passed": False, "failed_stage": "gate0_materialize", "diagnostic": str(exc)}
+                att = {"tag": tag, "action": act, "passed": False, "failed_stage": "gate0_materialize", "diagnostic": str(exc)}
                 rec["attempts"].append(att)
                 last_hint = str(exc)[:300]
                 if arm != "single_agent" and attempt_idx + 1 < max_tries:
+                    is_slot_err = act == "slot_patch" and bool(parent_slots)
                     d_payload = build_debugger_payload(
                         task_key=task_key,
                         regime_id=rid,
                         shapes=rows,
                         failed_stage="gate0_materialize",
                         failure_diagnostic=str(exc),
-                        failing_action=str(resp.get("action")),
+                        failing_action=str(act),
                         failing_knobs=None,
                         failing_hip_source=str(resp.get("hip_source") or ""),
+                        failing_slot_id=str(resp.get("slot_id") or "") if is_slot_err else "",
+                        failing_replacement_code=str(resp.get("replacement_code") or "") if is_slot_err else "",
+                        editable_slots=parent_slots if is_slot_err else None,
                     )
                     d_res = transport.invoke(
                         role="debugger",
-                        system_prompt=SYSTEM_DEBUGGER,
+                        system_prompt=SYSTEM_DEBUGGER_SLOT if is_slot_err else SYSTEM_DEBUGGER,
                         user_payload=d_payload,
-                        schema=DEBUGGER_SCHEMA,
+                        schema=DEBUGGER_SLOT_SCHEMA if is_slot_err else DEBUGGER_SCHEMA,
                         receipt_dir=rdir / f"debugger-{attempt_idx + 1}",
                         max_tokens=max_tokens,
                     )
@@ -1254,21 +1457,25 @@ def run_skeleton_campaign(
                     ledger["gate2_failures"] += 1
                 last_hint = out.numeric_precision_hint or out.diagnostic[:300]
                 if arm != "single_agent" and attempt_idx + 1 < max_tries:
+                    is_slot_err = act == "slot_patch" and bool(parent_slots)
                     d_payload = build_debugger_payload(
                         task_key=task_key,
                         regime_id=rid,
                         shapes=rows,
                         failed_stage=out.failed_stage,
                         failure_diagnostic=out.diagnostic,
-                        failing_action=str(resp.get("action")),
+                        failing_action=str(act),
                         failing_knobs=knobs,
                         failing_hip_source=hip_src,
+                        failing_slot_id=str(resp.get("slot_id") or "") if is_slot_err else "",
+                        failing_replacement_code=str(resp.get("replacement_code") or "") if is_slot_err else "",
+                        editable_slots=parent_slots if is_slot_err else None,
                     )
                     d_res = transport.invoke(
                         role="debugger",
-                        system_prompt=SYSTEM_DEBUGGER,
+                        system_prompt=SYSTEM_DEBUGGER_SLOT if is_slot_err else SYSTEM_DEBUGGER,
                         user_payload=d_payload,
-                        schema=DEBUGGER_SCHEMA,
+                        schema=DEBUGGER_SLOT_SCHEMA if is_slot_err else DEBUGGER_SCHEMA,
                         receipt_dir=rdir / f"debugger-{attempt_idx + 1}",
                         max_tokens=max_tokens,
                     )
@@ -1283,7 +1490,9 @@ def run_skeleton_campaign(
                 prev_pmc = regime_state[rid]["pmc"]
                 last_isa_diff = build_parent_candidate_diff(prev_isa, out.isa, prev_pmc, out.pmc) if arm == "full_isa_pmc" else None
                 portfolio = portfolio.with_variant(var, extra_splits=active_splits)
-                if resp.get("action") == "custom_hip_patch":
+                if act == "slot_patch":
+                    ledger["slot_patch_promoted"] += 1
+                elif act == "custom_hip_patch":
                     ledger["custom_hip_promoted"] += 1
                 if out.new_bundle_id:
                     parent_bundle_id = out.new_bundle_id
@@ -1381,6 +1590,7 @@ def run_ablation_suite(
     max_tokens: int = 4096,
     allow_custom_splits: bool = False,
     enable_patch_refine: bool = False,
+    enable_slot_patch: bool = False,
     seed: int | None = None,
     temperature: float | None = None,
 ) -> dict[str, Any]:
@@ -1405,6 +1615,7 @@ def run_ablation_suite(
             max_tokens=max_tokens,
             allow_custom_splits=allow_custom_splits,
             enable_patch_refine=enable_patch_refine,
+            enable_slot_patch=enable_slot_patch,
             seed=seed,
             temperature=temperature,
         )
@@ -1445,6 +1656,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--seed", type=int, default=None)
         p.add_argument("--allow-custom-splits", action="store_true")
         p.add_argument("--enable-patch-refine", action="store_true")
+        p.add_argument("--enable-slot-patch", action="store_true")
         p.add_argument("--min-free-gib", type=int, default=40)
         p.add_argument("--max-busy", type=int, default=10)
         p.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
@@ -1503,6 +1715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_tokens=args.max_tokens,
             allow_custom_splits=args.allow_custom_splits,
             enable_patch_refine=args.enable_patch_refine,
+            enable_slot_patch=args.enable_slot_patch,
             seed=args.seed,
             temperature=args.temperature,
         )
@@ -1522,6 +1735,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_tokens=args.max_tokens,
             allow_custom_splits=args.allow_custom_splits,
             enable_patch_refine=args.enable_patch_refine,
+            enable_slot_patch=args.enable_slot_patch,
             seed=args.seed,
             temperature=args.temperature,
         )
