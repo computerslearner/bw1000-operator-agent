@@ -621,3 +621,11 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - HIP 第一轮目录 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/reduce_sum_gpt62_r1/hip_optimization` 审计通过，晋升 `balanced_aligned`、`decode_short`、`irregular_row_tail`。最终十形状全部正确，wall 相对 reference 几何平均 `1.6402x`，相对生成 G0 几何平均 `1.3687x`，超过 `1.5x` 的形状为 6/10。L03/L04/M02/M03 是主要性能瓶颈。
 - 使用同一生成 G0 archive 的第二轮搜索目录 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/reduce_sum_gpt62_r2` 完成 6 轮、5 次有效编译/评测、60465 tokens，审计通过。最终相对 reference 几何平均 `1.6451x`，相对 G0 `1.3754x`，没有实质突破长行/中等形状瓶颈。第 5、6 轮 `wide_aligned` 候选因 L04 绝对误差 `1.335144e-5` 超过 `1e-5` 被 Gate 2 拒绝，证明归约顺序和数值合同是当前主要约束。
 - `agent/integrated_campaign.py` 新增 `summarize_hip_output`，自动把十形状 `final vs reference`、`G0 vs reference`、`final vs G0` 和几何平均写入 manifest。新增 `--archive-path` 可在已验证生成 G0 上追加 HIP 搜索，不重复生成源码。
+
+## 2026-12-28 Softmax 从零融合实测
+
+- Softmax 第一次启动 `20261224_224423_573842_d02f0c` 因命令中凭据尾部多出一个字符返回 `model_result_unknown`，没有进入源码或 HIP 阶段，原始回执保留，未自动重发同一 run。
+- 使用正确凭据的新生成 run `20261224_224443_030112_52fb21` 经过 3 次模型请求后通过 TileLang G0 编译、完整正确性、额外输入、直接 callable 和独立交付，候选 `284a6e12659a62b2e5f039f9e6d1c64c6e553a1d6be50c4ccd6d09a3bacd849c` 绑定 PCI `0000:bf:00.0`。
+- 首轮 HIP 目录 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/softmax_gpt62_r2/hip_optimization` 审计通过，但生成 G0 在短形状上很慢，最终只有 5/10 形状超过 `1.5x`，几何平均 `0.6235x`。这说明源码生成正确不等于生成性能好。
+- 追加同一生成 G0 的 6 轮 HIP 搜索目录 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/softmax_gpt62_r3`，5 次有效编译/评测、70782 tokens，审计通过并晋升 `balanced_aligned`、`decode_short`、`irregular_row_tail`、`tall_narrow`、`wide_aligned`。最终相对 reference 的 wall speedup 为 L01/L02/L03/L04 `2.0819/1.9663/1.4679/2.2309x`，M01/M02/M03/M04 `1.9147/2.6002/2.1093/2.3874x`，S01/S02 `2.5932/2.0112x`，几何平均 `2.1104x`，9/10 形状高于 `1.5x`。L03 是唯一剩余未达标形状。
+- Softmax 最终结果仍是 development evidence，`formal_performance_eligible=false`。G0 参考收益很低，最终 portfolio 相对该生成 G0 的几何平均改善约 `31.86x`，反映的是模型从低性能初版源码重建 portfolio 的能力，不应与 Add+ReLU 的 G0 质量直接比较。
