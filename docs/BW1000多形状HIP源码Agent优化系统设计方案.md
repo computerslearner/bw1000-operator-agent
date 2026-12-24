@@ -294,3 +294,71 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 1. 相比第 6 节无骨架自由手写 HIP 消融（`reduce_sum_v1` 四臂均为 `0` 晋升、`1.0x vs G0`），接入 `gfx936` 参数化骨架后，**`full_isa_pmc` 在完全相同的 4 轮预算内实现 `reduce_sum_v1` `1/10 → 8/10`（`1.7762x vs G0`）与 `layernorm_compat_v1` `1/10 → 9/10`（`13.2174x vs G0`）**，且 `54/54` 次三角色 LLM 请求 **100% 零超时完成**、`0` 次编译/数值崩溃。
 2. **角色分离主导收益**：在 `layernorm_compat_v1` 上全部三角色分离臂（`9/10, 9.90–14.89x vs G0`）大幅领先 `single_agent`（`7/10, 6.44x vs G0`）；因 `layernorm` 最优配置跨形状近似不变（`half_regs, tpr=64, rpb=4/8`），单种子 4 轮下 `blind_hip` 与 `full_isa_pmc` 持平（如实保留，不做选择性报道）。
 3. **形状敏感算子凸显反馈价值**：在需要跨形状权衡 `accum_mode` 与 `rows_per_block` 的 `reduce_sum_v1` 上，呈现严格单调阶梯 **`full_isa_pmc (8/10, 1.78x) > wall_only (7/10, 1.65x) > blind_hip (5/10, 1.42x)`**。后续需增加多随机种子重复实验、提高 `single_agent` HTTP 超时容限并拓展至 `matmul_bias_silu_v1` 消融以建立统计显著性。
+
+---
+
+## 9. `HIP-Forge v3.1 / v3.2`：融合 GEMM 向量化、K-major Half-LDS / Split-K 探索与三算子 `12/12` 在线消融收口（2026-12-24）
+
+> **口径声明**：本节全部数据均为 BW1000（Cards `5` / `7`）开发评测（`formal_performance_eligible=false`），同卡绑定物理 PCI 并通过 `2 A/A + 3 A/B` 保守确认。`Opt / G0` 与 `Opt / PyTorch FP32 ref` 分母严格分离，零 `==` 形状特判；未触碰 Cards `0–3`（`Qwen3.8-Flash-Next` 服务）与 Card `6`（并行 Codex 任务）。
+
+### 9.1 `v3.1` 工程硬化与 `f32_mmac` `a_vec=2` 提升
+
+1. **`optimization/hip_gfx936_library.py`**：为 `make_mmac_gemm_v2_hip` 的 `f32_mmac` 路径启用 **`a_vec=2`**（4B 合并读取 `unsigned int` → `__half22float2` → 8B `float2` `ds_write_b64`），`sA` 全局读取、LDS 写入及 `reg_a` 寄存器压力同时减半；并在 `scripts/hip_deep_optimize.py` 扩展 8 个 `f32_mmac` 瓦片配置（`64×64×64`, `64×128×32`, `128×64×32`, `128×128×32`）。
+2. **`matmul_bias_silu_v1` v2.2 实测（Card 5 / `0000:b8:00.0`，归档 `results/hip_deep_opt_v22_20261224/matmul_bias_silu_v1/`）**：`>=1.5x vs PT` 维持 `3/10 → 8/10`，**10 形状几何平均从 `3.7165x` 提升至 `3.9892x vs G0`、`2.6593x → 2.8400x vs PT`**：
+   - `M01 (128×2048×512)`：`30.36 us → 17.993 us`（`4.0277x vs G0` / `3.5193x vs PT`）
+   - `M02 (2048×128×512)`：`21.17 us → 17.512 us`（`4.0004x vs G0` / `3.5824x vs PT`）
+   - `L03 (512×4096×4096)`：`561.877 us`（`6.9452x vs G0` / `1.2739x vs PT`）；`L04 (4096×512×4096)`：`643.693 us`（`6.0882x vs G0` / `1.0234x vs PT`）
+3. **`agent/hip_skeleton_agent.py`**：增加 LLM HTTP 传输容错（`timeout_s=300.0`、`max_retries=2` 指数退避 `3s/6s` 及 `retry_count`/`attempt_errors` 回执），解决此前 `reduce_sum_v1/single_agent` 在 `R3` 的 `180s` 超时中断。
+
+### 9.2 `v3.2` BW1000 `gfx936` 峰值实测、K-major Half-LDS 原语与 Split-K 舍入反例
+
+在隔离叠加层（`overlay_v32`，Card 5 / `0000:b8:00.0`）上实测硬件上限与融合 GEMM 瓶颈：
+
+1. **寄存器常驻 MMAC 峰值（80 CUs，32 waves/CU）**：
+   - `v_mmac_f32_16x16x8_f32`：**`109.14 TFLOP/s`**（8/16/32 waves/CU：`90.60 / 102.69 / 109.14 TFLOP/s`）
+   - `v_mmac_f32_16x16x16_f16`：**`480.96 TFLOP/s`**（8/16/32 waves/CU：`445.53 / 441.32 / 480.96 TFLOP/s`）
+2. **受控实验证明 `f32_mmac` 受限于 LDS 带宽与占用率而非 `v_cvt_f32_f16`**：
+   - 新增 **`make_mmac_gemm_kmaj_hip`**（`optimization/hip_gfx936_library.py`）与多核 `HIPLaunchSpec.extra_calls` / `resolve_launch_calls`（`optimization/hip_multishape.py`、`optimization/hip_compiler.py`），将成对 FP16 按 **K-major (`unsigned int sA/sB[STAGES][BK/2][BM/BN]`)** 存入 LDS：**零 LDS padding、数学上零 bank 冲突（`r=0..15` 映射到连续 16 个 32-bit bank）、16B `uint4` A/B 加载、`B` 两次 16B `ds_write_b128`、LDS 容量减半**，仅在 `v_mmac_16x16x8_f32` 前于寄存器执行无损 `__half22float2` 升精度。
+   - 在 `L03`/`L04` 上同构对比 **K-major `FLOAT2` LDS**（零 `v_cvt`）与 **K-major `HALF` LDS**：前者 `553.4–636.3 us`（`27.0–31.0 TFLOP/s`），后者 **`485.8–486.8 us`（`35.3 TFLOP/s`，快 `14%–28%`）**；反汇编 `kmaj_64x64x32_w2x2` 确认生成 `.vgpr_count=55`、`global_load_dwordx4` × 3、`ds_read2_b32 offset1:16` × 8、`v_mmac_16x16x8_f32` × 16。
+3. **官方 `2 A/A + 3 A/B` 端到端实测（`results/hip_deep_opt_v3_kmaj_20261224/matmul_bias_silu_v1/`，`kernel_gen=v3`）**：
+   - 全 6 族 `kept=True`，`L03`: `561.9 us → 507.176 us`（`7.6967x G0` / **`1.4184x PT`**）、`L04`: `643.7 us → 504.42 us`（`7.7667x G0` / **`1.3075x PT`**）、`L02`: `84.1 us → 82.431 us`（`1.8351x PT`）、`L01`: `24.4 us → 23.017 us`（`2.4854x PT`）、`S01`: `5.71 us → 5.473 us`（`8.3429x PT`）。
+   - 因 `wide_long_k`/`tall_long_k` 将 `M01`/`M02` 与 `L03`/`L04` 合并计算双形状几何平均，且 `kmaj` 奇形状 `M04 (257×1025×513)` 回退到 `load_tile_masked`（`48.27 us` vs v2.2 `29.27 us`），`v3_kmaj` 整体几何平均为 `3.6361x vs G0` / `2.6138x vs PT`（`8/10`）；主汇总报告继续保留整体更高的 **v2.2 (`3.9892x vs G0` / `2.8400x vs PT`)**，并完整归档 `v3_kmaj` 以供后续混合分派。
+4. **Split-K 确定性 FP32 规约的双舍入数值反例（关键科学发现）**：
+   - 预实验中 `kmaj 128×128×32 w=2×2 rp split_k=3` 消除 80-CU wave 量化尾巴后可达 **`L03 = 412.6 us` (`41.64 TFLOP/s`, `1.735x PT`)**、**`L04 = 409.0 us` (`42.00 TFLOP/s`, `1.611x PT`)**（`split_k=5` 达 `412.8/413.2 us`）。
+   - 然而在严格双 FP16 舍入见证下，**全部 `split_k ∈ {2,3,4,5}` 候选均发生 `1–3` 个元素的边界舍入翻转**（`M01/uniform-s59007-negA`: `bad=1, max_err=0.0195312`；`L04/uniform-s2026`: `bad=1..3, max_err=0.0625`），根因是切分 `K` 改变了 FP32 累加树顺序，在 FP16 中点处经 `bias` 放大跨过容差阈值；而 `split_k=1` 顺序累加 `k=0..K-1` **100% 通过全部见证校验**。系统因此拒绝晋升 `split_k>1`，如实将 10 算子百形状维持在 **`59/100 → 98/100`**。
+
+### 9.3 完整三算子 × 四臂（`12/12 PASS`）在线 `Qwen3.8-Flash-Next` 等预算消融终表
+
+在 Card 7（`0000:9e:00.0`）使用真实本地 `Qwen3.8-Flash-Next`（`http://127.0.0.1:8003/v1`）、相同 4 轮预算与相同参数化骨架完成全部 3 算子 × 4 臂（**`12/12` 均通过服务端回执审计 `PASS`**）：
+
+**(`a`) `reduce_sum_v1`（访存/归约敏感，4/4 `PASS` — 严格单调阶梯）**
+
+| 消融臂 | `>=1.5x vs PT` | Geomean `vs G0` | Geomean `vs PT` | 晋升族 | 请求 (`Dbg`) | Tokens | Gate0/1/2 失败 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`full_isa_pmc`** | `1/10 → 8/10` | **`1.7762x`** | `1.1224x → 1.9888x` | `4/5` | `10 (2)` | `17,074` | `2/0/0` |
+| `wall_only` | `1/10 → 7/10` | `1.6514x` | `1.1224x → 1.8484x` | `3/5` | `9 (1)` | `13,893` | `1/0/0` |
+| `blind_hip` | `1/10 → 5/10` | `1.4180x` | `1.1224x → 1.5930x` | `2/5` | `8 (0)` | `8,622` | `0/0/0` |
+| `single_agent` (`v31`) | `1/10 → 3/10` | `1.2399x` | `1.1187x → 1.3867x` | `1/5` | `4 (0)` | `9,902` | `0/0/0` |
+
+**(`b`) `layernorm_compat_v1`（形状相对不敏感，4/4 `PASS` — 三角色分离主导）**
+
+| 消融臂 | `>=1.5x vs PT` | Geomean `vs G0` | Geomean `vs PT` | 晋升族 | 请求 (`Dbg`) | Tokens | Gate0/1/2 失败 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `blind_hip` | `1/10 → 9/10` | **`14.8931x`** | `0.2779x → 4.0553x` | `4/5` | `9 (1)` | `9,267` | `1/0/0` |
+| `full_isa_pmc` | `1/10 → 9/10` | `13.2174x` | `0.2779x → 3.5875x` | `4/5` | `10 (2)` | `17,812` | `2/0/0` |
+| `wall_only` | `1/10 → 9/10` | `9.9025x` | `0.2779x → 2.6890x` | `4/5` | `8 (0)` | `11,432` | `0/0/0` |
+| `single_agent` | `1/10 → 7/10` | `6.4439x` | `0.2779x → 1.7488x` | `3/5` | `4 (0)` | `10,043` | `1/0/0` |
+
+**(`c`) `matmul_bias_silu_v1`（计算密集 + 双舍入约束，4/4 `PASS`，归档 `results/hip_skeleton_ablation_20261224/matmul_bias_silu_v1/`）**
+
+| 消融臂 | `>=1.5x vs PT` | Geomean `vs G0` | Geomean `vs PT` | 晋升族 | 请求 (`Dbg`) | Tokens | Gate0/1/2 失败 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`wall_only`** | `3/10 → 7/10` | **`2.5786x`** | `0.7044x → 1.8047x` | `4/6` | `11 (3)` | `18,423` | `3/0/0` |
+| `full_isa_pmc` | `3/10 → 6/10` | `2.4060x` | `0.7044x → 1.6984x` | `4/6` | `9 (1)` | `20,543` | `1/0/0` |
+| `blind_hip` | `3/10 → 6/10` | `1.9526x` | `0.7044x → 1.3695x` | `3/6` | `10 (2)` | `16,162` | `2/0/0` |
+| `single_agent` | `3/10 → 5/10` | `1.4516x` | `0.7044x → 1.0259x` | `3/6` | `4 (0)` | `12,717` | `1/0/0` |
+
+**跨三类算子的核心发现**：
+1. **三角色协作稳定胜出**：在全部 3 类算子上，三个三角色臂均显著领先 `single_agent`（`vs G0` 高 **`1.16×–2.31×`**，达标数多 `+1` 至 `+5`）；在 `matmul_bias_silu_v1` 上，`single_agent` 的 R2 `unknown knob 'fused_epilogue'` 直接浪费 25% 预算，而三角色臂的 `Debugger` 救回了全部 `6` 次 Gate 0 失败（`full_isa_pmc` 1 次、`wall_only` 3 次、`blind_hip` 2 次）。
+2. **ISA/PMC 遥测降低无效试错成本**：在 `matmul_bias_silu_v1` 上，`full_isa_pmc` 仅触发 **`1` 次** `Gate 0` 失败（R1 `static LDS 135168 B > 64 KiB` 被修复至 `13056 B` 后 R2–R4 `4/4` 零失败晋升），显著低于 `wall_only`（`3` 次）与 `blind_hip`（`2` 次）；同时如实记录单种子 4 轮下 `wall_only` 借助第 4 轮选中 `64×128×32 w=4×4` 略高于 `full_isa_pmc`（`2.5786x` vs `2.4060x`）。
+3. **论文自动化报告与图件**：新增 `analysis/hip_thesis_summary.py`，直接从已归档 JSON 一键生成 `results/hip_thesis_summary_20261224/{REPORT.md, summary.json}` 及 3 张 300-DPI PNG/SVG 图件（`fig1_10op_speedups`、`fig2_100shape_heatmap`、`fig3_qwen38_ablation`）。

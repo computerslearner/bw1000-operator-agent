@@ -27,6 +27,7 @@ from optimization.hip_gfx936_library import (
     make_add_relu_hip,
     make_layernorm_hip,
     make_mmac_gemm_hip,
+    make_mmac_gemm_kmaj_hip,
     make_mmac_gemm_v2_hip,
     make_reduce_sum_hip,
     make_residual_rmsnorm_hip,
@@ -47,6 +48,7 @@ from optimization.hip_multishape import (
     load_hip_regime_config,
     partition_task_shapes,
     register_portfolio_bundle,
+    resolve_launch_calls,
 )
 from optimization.hip_seed_extractor import (
     build_task_abi_contract,
@@ -186,6 +188,68 @@ def candidate_grid(task_key: str, regime_id: str, kernel_gen: str = "v2") -> lis
 
     if task_key in ("matmul_v1", "matmul_bias_silu_v1"):
         epi = "bias_silu_dual_round" if task_key == "matmul_bias_silu_v1" else "plain"
+        if kernel_gen == "v3":
+            # K-major Half-LDS exact-promote FP32 MMAC with deterministic Split-K
+            # (zero LDS pad, 0 bank conflicts, 16B A/B loads, 2x smaller LDS vs v2 f32_mmac!)
+            kmaj_specs = [
+                # (bm, bn, bk, wm, wn, pipeline, kk_dbuf, group_m, split_k)
+                (64, 64, 32, 2, 2, "reg_prefetch", True, 8, 1),
+                (64, 64, 32, 2, 2, "reg_prefetch", True, 8, 2),
+                (64, 64, 32, 2, 2, "reg_double_buffer", True, 8, 1),
+                (64, 64, 32, 2, 2, "reg_double_buffer", True, 8, 2),
+                (64, 64, 32, 4, 4, "reg_prefetch", True, 8, 1),
+                (64, 128, 32, 2, 2, "reg_prefetch", True, 8, 1),
+                (64, 128, 32, 2, 2, "reg_prefetch", True, 8, 2),
+                (64, 128, 32, 2, 2, "reg_prefetch", True, 8, 4),
+                (64, 128, 32, 2, 4, "reg_prefetch", True, 8, 1),
+                (64, 128, 32, 2, 4, "reg_prefetch", True, 8, 2),
+                (64, 128, 32, 2, 4, "reg_double_buffer", True, 8, 1),
+                (64, 128, 32, 4, 4, "reg_prefetch", True, 8, 1),
+                (128, 64, 32, 2, 2, "reg_prefetch", True, 8, 1),
+                (128, 64, 32, 2, 2, "reg_prefetch", True, 8, 2),
+                (128, 64, 32, 2, 2, "reg_prefetch", True, 8, 4),
+                (128, 64, 32, 4, 2, "reg_prefetch", True, 8, 1),
+                (128, 64, 32, 4, 2, "reg_prefetch", True, 8, 2),
+                (128, 64, 32, 4, 4, "reg_prefetch", True, 8, 1),
+                (128, 128, 32, 2, 2, "reg_prefetch", False, 8, 1),
+                (128, 128, 32, 2, 2, "reg_prefetch", True, 8, 1),
+                (128, 128, 32, 2, 2, "reg_prefetch", True, 8, 2),
+                (128, 128, 32, 2, 2, "reg_prefetch", True, 8, 3),
+                (128, 128, 32, 2, 2, "reg_prefetch", True, 8, 4),
+                (128, 128, 32, 2, 2, "reg_prefetch", True, 8, 5),
+                (128, 128, 32, 2, 2, "reg_double_buffer", True, 8, 3),
+                (128, 128, 32, 2, 2, "reg_double_buffer", True, 8, 5),
+                (128, 128, 16, 2, 2, "reg_prefetch", True, 8, 3),
+                (128, 128, 16, 2, 2, "reg_double_buffer", True, 8, 5),
+            ]
+            out = []
+            for idx, (bm, bn, bk, wm, wn, pipe, kkdb, gm, sk) in enumerate(kmaj_specs):
+                if regime_id == "small_decode" and (max(bm, bn) > 64 or sk > 1):
+                    continue
+                if regime_id == "irregular_tail" and sk > 2:
+                    continue
+                if regime_id in ("medium_cu_fill", "large_square") and sk > 2:
+                    continue
+                try:
+                    out.append(
+                        make_mmac_gemm_kmaj_hip(
+                            symbol=f"mm3_{regime_id}_c{idx}",
+                            bm=bm,
+                            bn=bn,
+                            bk=bk,
+                            wm=wm,
+                            wn=wn,
+                            pipeline=pipe,  # type: ignore[arg-type]
+                            kk_dbuf=kkdb,
+                            group_m=gm,
+                            split_k=sk,
+                            fused_epilogue=epi,  # type: ignore[arg-type]
+                        )
+                    )
+                except ValueError:
+                    continue
+            return out
+
         if kernel_gen == "v2":
             # (prec, bm, bn, bk, wm, wn, pad_a, pad_b, b_layout, pipeline, group_m)
             # pad=4 for f16 transposed_vec4 & pad=2 for f32 transposed_vec2 -> 100% bank-conflict-free ds_read_b64!
@@ -255,16 +319,24 @@ def candidate_grid(task_key: str, regime_id: str, kernel_gen: str = "v2") -> lis
                 ("f32_mmac", 64, 64, 16, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
                 ("f32_mmac", 64, 64, 32, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
                 ("f32_mmac", 64, 64, 32, 4, 4, 2, 2, "transposed_vec2", "double_buffer", 8),
+                ("f32_mmac", 64, 64, 64, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
                 ("f32_mmac", 32, 64, 32, 2, 4, 2, 2, "transposed_vec2", "reg_prefetch", 4),
                 ("f32_mmac", 64, 32, 32, 4, 2, 2, 2, "transposed_vec2", "reg_prefetch", 4),
                 ("f32_mmac", 64, 128, 16, 2, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
                 ("f32_mmac", 64, 128, 16, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
+                ("f32_mmac", 64, 128, 32, 2, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
                 ("f32_mmac", 64, 128, 32, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
+                ("f32_mmac", 64, 128, 32, 4, 4, 2, 2, "transposed_vec2", "double_buffer", 8),
                 ("f32_mmac", 128, 64, 16, 4, 2, 2, 2, "transposed_vec2", "reg_prefetch", 8),
                 ("f32_mmac", 128, 64, 16, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
+                ("f32_mmac", 128, 64, 32, 4, 2, 2, 2, "transposed_vec2", "reg_prefetch", 8),
                 ("f32_mmac", 128, 64, 32, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
+                ("f32_mmac", 128, 64, 32, 4, 4, 2, 2, "transposed_vec2", "double_buffer", 8),
                 ("f32_mmac", 128, 128, 16, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
                 ("f32_mmac", 128, 128, 32, 4, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
+                ("f32_mmac", 128, 128, 32, 4, 4, 2, 2, "transposed_vec2", "sync", 8),
+                ("f32_mmac", 128, 128, 32, 2, 4, 2, 2, "transposed_vec2", "reg_prefetch", 8),
+                ("f32_mmac", 128, 128, 32, 4, 2, 2, 2, "transposed_vec2", "reg_prefetch", 8),
             ]
             out = []
             for idx, (prec, bm, bn, bk, wm, wn, pa, pb, bl, pipe, gm) in enumerate(v2_specs):
@@ -536,14 +608,7 @@ def _sweep_regime(
 
             graph = {
                 "binaries": [base64.b64encode(art.elf_bytes).decode("ascii")],
-                "calls": [{
-                    "binary": 0,
-                    "symbol": resolved["symbol"],
-                    "args": resolved["args"],
-                    "grid": resolved["grid"],
-                    "block": resolved["block"],
-                    "shared": resolved["shared"],
-                }],
+                "calls": resolve_launch_calls(resolved, binary=0),
                 "workspace": resolved["workspace"],
             }
             io_stub = [[list(t.shape), str(t.dtype).split(".")[-1]] for t in sdata["uniform_inputs"]] + [
@@ -655,10 +720,7 @@ def _sweep_regime(
                 )
                 graph = {
                     "binaries": [base64.b64encode(art.elf_bytes).decode("ascii")],
-                    "calls": [{
-                        "binary": 0, "symbol": resolved["symbol"], "args": resolved["args"],
-                        "grid": resolved["grid"], "block": resolved["block"], "shared": resolved["shared"],
-                    }],
+                    "calls": resolve_launch_calls(resolved, binary=0),
                     "workspace": resolved["workspace"],
                 }
                 io_stub = [[list(t.shape), str(t.dtype).split(".")[-1]] for t in sdata["uniform_inputs"]] + [
@@ -1080,7 +1142,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--collect-pmc", action="store_true")
     parser.add_argument("--check-holdout", action="store_true")
     parser.add_argument("--force-adopt", action="store_true")
-    parser.add_argument("--kernel-gen", default="v2", choices=("v1", "v2"))
+    parser.add_argument("--kernel-gen", default="v2", choices=("v1", "v2", "v3"))
     parser.add_argument("--only-regimes", default="")
     parser.add_argument("--top-k-confirm", type=int, default=1)
     args = parser.parse_args(argv)

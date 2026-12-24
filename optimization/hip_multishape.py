@@ -360,13 +360,17 @@ class HIPLaunchSpec:
     shared_bytes_expr: int | str = 0
     arg_indices: tuple[int, ...] | None = None
     workspace: tuple[tuple[tuple[int | str, ...], str], ...] = ()
+    extra_calls: tuple["HIPLaunchSpec", ...] = ()
 
-    def resolve_for_dims(self, axes: Sequence[str], dims: Sequence[int], arity: int) -> dict[str, Any]:
+    def _resolve_single(
+        self,
+        symbols: Mapping[str, int],
+        total_slots: int,
+    ) -> dict[str, Any]:
         if not _SAFE_IDENT.fullmatch(self.symbol):
             raise ValueError(f"invalid kernel symbol name: {self.symbol!r}")
         if len(self.block) != 3 or len(self.grid_expr) != 3:
             raise ValueError("block and grid_expr must each have 3 elements [x, y, z]")
-        symbols = shape_symbol_map(axes, dims)
         block = [eval_launch_dim(b, symbols) for b in self.block]
         grid = [eval_launch_dim(g, symbols) for g in self.grid_expr]
         shared = eval_nonneg_int(self.shared_bytes_expr, symbols)
@@ -376,13 +380,6 @@ class HIPLaunchSpec:
             raise ValueError(f"grid blocks exceed limit 2^28: {grid}")
         if shared > 65536:
             raise ValueError(f"dynamic shared memory exceeds 64 KiB limit: {shared}")
-        resolved_ws: list[list[Any]] = []
-        for ws_dims_expr, ws_dtype in self.workspace:
-            if ws_dtype not in ("float16", "float32"):
-                raise ValueError(f"unsupported workspace dtype: {ws_dtype!r}")
-            ws_dims = [eval_launch_dim(d, symbols) for d in ws_dims_expr]
-            resolved_ws.append([ws_dims, ws_dtype])
-        total_slots = arity + len(resolved_ws)
         indices = list(range(total_slots)) if self.arg_indices is None else list(self.arg_indices)
         if not indices or any(type(i) is not int or not (0 <= i < total_slots) for i in indices):
             raise ValueError(f"invalid arg_indices {indices!r} for total tensor slots {total_slots}")
@@ -392,11 +389,26 @@ class HIPLaunchSpec:
             "block": block,
             "shared": shared,
             "args": indices,
-            "workspace": resolved_ws,
         }
 
+    def resolve_for_dims(self, axes: Sequence[str], dims: Sequence[int], arity: int) -> dict[str, Any]:
+        symbols = shape_symbol_map(axes, dims)
+        resolved_ws: list[list[Any]] = []
+        for ws_dims_expr, ws_dtype in self.workspace:
+            if ws_dtype not in ("float16", "float32"):
+                raise ValueError(f"unsupported workspace dtype: {ws_dtype!r}")
+            ws_dims = [eval_launch_dim(d, symbols) for d in ws_dims_expr]
+            resolved_ws.append([ws_dims, ws_dtype])
+        total_slots = arity + len(resolved_ws)
+        primary = self._resolve_single(symbols, total_slots)
+        resolved_extras = [ec._resolve_single(symbols, total_slots) for ec in self.extra_calls]
+        out = {**primary, "workspace": resolved_ws}
+        if resolved_extras:
+            out["extra_calls"] = resolved_extras
+        return out
+
     def to_dict(self) -> dict[str, Any]:
-        return {
+        doc: dict[str, Any] = {
             "symbol": self.symbol,
             "block": list(self.block),
             "grid_expr": list(self.grid_expr),
@@ -404,12 +416,17 @@ class HIPLaunchSpec:
             "arg_indices": list(self.arg_indices) if self.arg_indices is not None else None,
             "workspace": [[list(d), dt] for d, dt in self.workspace],
         }
+        if self.extra_calls:
+            doc["extra_calls"] = [ec.to_dict() for ec in self.extra_calls]
+        return doc
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "HIPLaunchSpec":
         ws_raw = data.get("workspace") or []
         workspace = tuple((tuple(item[0]), str(item[1])) for item in ws_raw)
         arg_indices = data.get("arg_indices")
+        extras_raw = data.get("extra_calls") or []
+        extra_calls = tuple(cls.from_dict(item) for item in extras_raw)
         return cls(
             symbol=str(data["symbol"]),
             block=tuple(int(v) for v in data["block"]),
@@ -417,7 +434,30 @@ class HIPLaunchSpec:
             shared_bytes_expr=data.get("shared_bytes_expr", 0),
             arg_indices=tuple(int(i) for i in arg_indices) if arg_indices is not None else None,
             workspace=workspace,
+            extra_calls=extra_calls,
         )
+
+
+def resolve_launch_calls(resolved: Mapping[str, Any], *, binary: int = 0) -> list[dict[str, Any]]:
+    """Expand a `resolve_for_dims` dict into `graph['calls']` entries (single or multi-kernel)."""
+    calls = [{
+        "binary": binary,
+        "symbol": resolved["symbol"],
+        "args": resolved["args"],
+        "grid": resolved["grid"],
+        "block": resolved["block"],
+        "shared": resolved["shared"],
+    }]
+    for ec in resolved.get("extra_calls") or ():
+        calls.append({
+            "binary": binary,
+            "symbol": ec["symbol"],
+            "args": ec["args"],
+            "grid": ec["grid"],
+            "block": ec["block"],
+            "shared": ec["shared"],
+        })
+    return calls
 
 
 @dataclass(frozen=True)

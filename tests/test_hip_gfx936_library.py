@@ -187,6 +187,8 @@ global_store_short v[24:25], v26, off
                     self.assertIn("va[TM]", gk.hip_source)
                     self.assertIn("vb[TN]", gk.hip_source)
                     self.assertIn("load_tile_unmasked_scalar", gk.hip_source)
+                    if prec == "f32_mmac":
+                        self.assertIn("reinterpret_cast<float2*>(&sA", gk.hip_source)
                     variant = HIPRegimeVariant(rid, gk.hip_source, gk.launch_spec, gk.primitive_id)
                     rep = preflight_hip_variant(abi, variant, rows)
                     self.assertTrue(rep.passed, f"{tk} v2 {rid} {prec} {bl} {pipe} failed: {rep.errors}")
@@ -200,6 +202,47 @@ global_store_short v[24:25], v26, off
             make_mmac_gemm_v2_hip(precision="f16_mmac", b_layout="transposed_vec4", pad_b=2)
         with self.assertRaises(ValueError):
             make_mmac_gemm_v2_hip(precision="f16_mmac", b_layout="row_major", pad_b=4)
+
+    def test_mmac_kmaj_half_lds_splitk_preflight_and_serialization(self) -> None:
+        from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip
+        from optimization.hip_multishape import HIPLaunchSpec, resolve_launch_calls
+
+        for tk, epi, sk, exp_calls in (
+            ("matmul_bias_silu_v1", "bias_silu_dual_round", 1, 1),
+            ("matmul_bias_silu_v1", "bias_silu_dual_round", 3, 2),
+            ("matmul_v1", "plain", 3, 2),
+        ):
+            abi = build_task_abi_contract(tk)
+            rows = task_shapes(tk, spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+            gk = make_mmac_gemm_kmaj_hip(
+                symbol=f"kmaj_{tk}_sk{sk}",
+                bm=128,
+                bn=128,
+                bk=32,
+                wm=2,
+                wn=2,
+                pipeline="reg_prefetch",
+                kk_dbuf=True,
+                group_m=8,
+                split_k=sk,
+                fused_epilogue=epi,
+            )
+            rt = HIPLaunchSpec.from_dict(gk.launch_spec.to_dict())
+            self.assertEqual(rt, gk.launch_spec)
+            resolved = rt.resolve_for_dims(abi.axes, [512, 4096, 4096], len(abi.args))
+            calls = resolve_launch_calls(resolved, binary=0)
+            self.assertEqual(len(calls), exp_calls)
+            if sk > 1:
+                self.assertEqual(calls[0]["grid"], [128, 3, 1])
+                self.assertEqual(resolved["workspace"], [[[3, 512, 4096], "float32"]])
+                self.assertEqual(calls[1]["grid"], [2048, 1, 1])
+                self.assertIn("__half22float2", gk.hip_source)
+                self.assertIn("hlk_mmac_f32_16x16x8_f32", gk.hip_source)
+            variant = HIPRegimeVariant("wide_long_k", gk.hip_source, gk.launch_spec, gk.primitive_id)
+            rep = preflight_hip_variant(abi, variant, rows)
+            self.assertTrue(rep.passed, f"{tk} kmaj sk={sk} failed: {rep.errors}")
+        with self.assertRaises(ValueError):
+            make_mmac_gemm_kmaj_hip(bm=128, bn=128, bk=32, wm=2, wn=2, split_k=17)
 
 
 if __name__ == "__main__":

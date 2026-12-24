@@ -16,6 +16,7 @@ from optimization.hip_multishape import (
     HIPLaunchSpec,
     MultiShapePortfolio,
     classify_operator_shape,
+    resolve_launch_calls,
 )
 from runner.contract import ROOT
 from runner.device_package import checked_graph
@@ -223,14 +224,7 @@ def export_portfolio_device_package(
             )
             graph = {
                 "binaries": [base64.b64encode(artifact.elf_bytes).decode("ascii")],
-                "calls": [{
-                    "binary": 0,
-                    "symbol": resolved["symbol"],
-                    "args": resolved["args"],
-                    "grid": resolved["grid"],
-                    "block": resolved["block"],
-                    "shared": resolved["shared"],
-                }],
+                "calls": resolve_launch_calls(resolved, binary=0),
                 "workspace": resolved["workspace"],
             }
             checked_graph(graph, len(io_specs))
@@ -282,14 +276,7 @@ def build_live_hip_callable(
         )
     graph = {
         "binaries": [base64.b64encode(artifact.elf_bytes).decode("ascii")],
-        "calls": [{
-            "binary": 0,
-            "symbol": resolved["symbol"],
-            "args": resolved["args"],
-            "grid": resolved["grid"],
-            "block": resolved["block"],
-            "shared": resolved["shared"],
-        }],
+        "calls": resolve_launch_calls(resolved, binary=0),
         "workspace": resolved["workspace"],
     }
     io_stub = [[list(dims), arg.dtype] for arg in abi.args]

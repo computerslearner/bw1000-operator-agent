@@ -962,7 +962,7 @@ def make_mmac_gemm_v2_hip(
             a_vec = 1
         b_vec = 8 if b_layout == "row_major" else 4
     else:
-        a_vec = 1
+        a_vec = 2 if (bk % 2 == 0 and pad_a % 2 == 0) else 1
         b_vec = 2 if b_layout == "transposed_vec2" else 1
 
     # Guard register pressure on reg_prefetch
@@ -1143,8 +1143,44 @@ def make_mmac_gemm_v2_hip(
                 *reinterpret_cast<uint2*>(&sA[buf][row_a][col_a]) = reg_a[it];
             }
         }"""
+    elif a_vec == 2:
+        # f32_mmac fast path: coalesced 4-byte uint load -> __half22float2 -> 8-byte float2 ds_write_b64!
+        a_reg_ty = "unsigned int"
+        a_load_vec_direct = """constexpr int A_VECS = (BM * BK) / 2;
+        for (int idx = tid; idx < A_VECS; idx += BLOCK_THREADS) {
+            const int elem = idx << 1;
+            const int row_a = elem / BK;
+            const int col_a = elem - row_a * BK;
+            const unsigned int r = *reinterpret_cast<const unsigned int*>(
+                a + static_cast<size_t>(m0 + row_a) * static_cast<size_t>(HIP_DIM_K) + (k0 + col_a)
+            );
+            *reinterpret_cast<float2*>(&sA[buf][row_a][col_a]) = __half22float2(*reinterpret_cast<const __half2*>(&r));
+        }"""
+        a_prefetch_code = """constexpr int A_VECS = (BM * BK) / 2;
+        #pragma unroll
+        for (int it = 0; it < A_ITERS; ++it) {
+            const int idx = tid + it * BLOCK_THREADS;
+            if (idx < A_VECS) {
+                const int elem = idx << 1;
+                const int row_a = elem / BK;
+                const int col_a = elem - row_a * BK;
+                reg_a[it] = *reinterpret_cast<const unsigned int*>(
+                    a + static_cast<size_t>(m0 + row_a) * static_cast<size_t>(HIP_DIM_K) + (k0 + col_a)
+                );
+            }
+        }"""
+        a_commit_code = """constexpr int A_VECS = (BM * BK) / 2;
+        #pragma unroll
+        for (int it = 0; it < A_ITERS; ++it) {
+            const int idx = tid + it * BLOCK_THREADS;
+            if (idx < A_VECS) {
+                const int elem = idx << 1;
+                const int row_a = elem / BK;
+                const int col_a = elem - row_a * BK;
+                *reinterpret_cast<float2*>(&sA[buf][row_a][col_a]) = __half22float2(*reinterpret_cast<const __half2*>(&reg_a[it]));
+            }
+        }"""
     else:
-        a_reg_ty = "float"
         a_load_vec_direct = f"""for (int idx = tid; idx < BM * BK; idx += BLOCK_THREADS) {{
             const int row_a = idx / BK;
             const int col_a = idx - row_a * BK;
@@ -2562,6 +2598,554 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             "rows_per_block": rows_per_block,
             "vec_width": vec_width,
             "cache_mode": cache_mode,
+        },
+    )
+
+
+def make_mmac_gemm_kmaj_hip(
+    *,
+    symbol: str = "mmac_kmaj_f32_gfx936_gemm_hip",
+    bm: int = 128,
+    bn: int = 128,
+    bk: int = 32,
+    wm: int = 2,
+    wn: int = 2,
+    pipeline: Literal["reg_prefetch", "reg_double_buffer"] = "reg_prefetch",
+    kk_dbuf: bool = True,
+    group_m: int = 8,
+    split_k: int = 1,
+    fused_epilogue: Literal["plain", "bias_silu_dual_round"] = "bias_silu_dual_round",
+) -> GeneratedHIPKernel:
+    """Silicon-discovered K-major Half-LDS exact-promote FP32 MMAC with deterministic Split-K.
+
+    On Hygon BW1000 (`gfx936`, 80 CUs, Wave64, no AGPR):
+    - Stores packed FP16 pairs (`unsigned int`, 2 halfs/dword) in K-major LDS:
+      `sA[STAGES][BK/2][BM]`, `sB[STAGES][BK/2][BN]`.
+    - Zero LDS padding & mathematically zero bank conflicts (`r=0..15` hits 16 consecutive banks).
+    - Uses 16-byte `uint4` global loads for both A and B, pure-register 2x8 interleave + two
+      16-byte `ds_write_b128` writes into `sB`, and exact lossless `__half22float2` promotion in
+      registers right before `v_mmac_f32_16x16x8_f32` (2x lower LDS footprint & read traffic).
+    - `TM=4, TN=4` (`128x128x32 w=2x2`) achieves 2.0 MMACs per LDS read (vs 0.67 for `w=4x4`).
+    - When `split_k > 1`, eliminates 80-CU wave-quantization tail loss using deterministic FP32
+      partial workspace `[split_k, M, N]` + vectorized `float4` ordered reduction kernel
+      (zero floating-point atomics; 100% deterministic dual FP16 rounding).
+    """
+    if bm % (wm * 16) != 0 or bn % (wn * 16) != 0:
+        raise ValueError(f"tile ({bm},{bn}) must be divisible by wave grid ({wm}*16, {wn}*16)")
+    tm = bm // (wm * 16)
+    tn = bn // (wn * 16)
+    block_threads = wm * wn * 64
+    if block_threads > 1024:
+        raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
+    if bk <= 0 or bk % 8 != 0 or bn % 8 != 0:
+        raise ValueError(f"kmaj requires bk and bn positive multiples of 8 (got bk={bk}, bn={bn})")
+    if pipeline not in ("reg_prefetch", "reg_double_buffer"):
+        raise ValueError(f"unsupported kmaj pipeline: {pipeline!r}")
+    if split_k < 1 or split_k > 16:
+        raise ValueError(f"split_k must be in [1, 16], got {split_k}")
+    stages = 2 if pipeline == "reg_double_buffer" else 1
+    total_lds = stages * (bk // 2) * (bm + bn) * 4
+    if total_lds > 65536:
+        raise ValueError(f"static LDS {total_lds} B exceeds BW1000 64 KiB limit")
+    a_iters = ((bm * bk) // 8 + block_threads - 1) // block_threads
+    b_iters = ((bk // 2) * (bn // 8) + block_threads - 1) // block_threads
+    if a_iters > 4 or b_iters > 4:
+        raise ValueError(f"kmaj register prefetch too large (a_iters={a_iters}, b_iters={b_iters})")
+
+    is_fused = fused_epilogue == "bias_silu_dual_round"
+    if split_k > 1:
+        if is_fused:
+            primary_params = (
+                "const __half* __restrict__ a,\n"
+                "    const __half* __restrict__ b,\n"
+                "    const __half* __restrict__ bias,\n"
+                "    __half* __restrict__ output,\n"
+                "    float* __restrict__ partial"
+            )
+            reduce_symbol = f"{symbol}_reduce"
+            reduce_kernel = f"""
+extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
+    const float* __restrict__ partial,
+    const __half* __restrict__ bias,
+    __half* __restrict__ output
+) {{
+    constexpr int SPLIT_K = {split_k};
+    const size_t plane = static_cast<size_t>(HIP_DIM_M) * static_cast<size_t>(HIP_DIM_N);
+    const size_t idx4 = (static_cast<size_t>(blockIdx.x) * 256u + threadIdx.x) * 4u;
+    if (idx4 >= plane) return;
+    if (idx4 + 3u < plane && (HIP_DIM_N % 4 == 0) && ((reinterpret_cast<uintptr_t>(bias) & 7u) == 0u)) {{
+        float4 s = *reinterpret_cast<const float4*>(partial + idx4);
+        #pragma unroll
+        for (int k = 1; k < SPLIT_K; ++k) {{
+            const float4 p = *reinterpret_cast<const float4*>(partial + static_cast<size_t>(k) * plane + idx4);
+            s.x += p.x; s.y += p.y; s.z += p.z; s.w += p.w;
+        }}
+        const int gn = static_cast<int>(idx4 % static_cast<size_t>(HIP_DIM_N));
+        const uint2 b4 = *reinterpret_cast<const uint2*>(bias + gn);
+        const __half* bh = reinterpret_cast<const __half*>(&b4);
+        __half oh[4];
+        oh[0] = hlk_dual_round_bias_silu_f16(s.x, bh[0]);
+        oh[1] = hlk_dual_round_bias_silu_f16(s.y, bh[1]);
+        oh[2] = hlk_dual_round_bias_silu_f16(s.z, bh[2]);
+        oh[3] = hlk_dual_round_bias_silu_f16(s.w, bh[3]);
+        *reinterpret_cast<uint2*>(output + idx4) = *reinterpret_cast<uint2*>(oh);
+    }} else {{
+        #pragma unroll
+        for (int e = 0; e < 4; ++e) {{
+            const size_t idx = idx4 + static_cast<size_t>(e);
+            if (idx < plane) {{
+                float s = partial[idx];
+                #pragma unroll
+                for (int k = 1; k < SPLIT_K; ++k) {{
+                    s += partial[static_cast<size_t>(k) * plane + idx];
+                }}
+                const int gn = static_cast<int>(idx % static_cast<size_t>(HIP_DIM_N));
+                output[idx] = hlk_dual_round_bias_silu_f16(s, bias[gn]);
+            }}
+        }}
+    }}
+}}
+"""
+            reduce_arg_indices = (4, 2, 3)
+        else:
+            primary_params = (
+                "const __half* __restrict__ a,\n"
+                "    const __half* __restrict__ b,\n"
+                "    __half* __restrict__ output,\n"
+                "    float* __restrict__ partial"
+            )
+            reduce_symbol = f"{symbol}_reduce"
+            reduce_kernel = f"""
+extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
+    const float* __restrict__ partial,
+    __half* __restrict__ output
+) {{
+    constexpr int SPLIT_K = {split_k};
+    const size_t plane = static_cast<size_t>(HIP_DIM_M) * static_cast<size_t>(HIP_DIM_N);
+    const size_t idx4 = (static_cast<size_t>(blockIdx.x) * 256u + threadIdx.x) * 4u;
+    if (idx4 >= plane) return;
+    if (idx4 + 3u < plane) {{
+        float4 s = *reinterpret_cast<const float4*>(partial + idx4);
+        #pragma unroll
+        for (int k = 1; k < SPLIT_K; ++k) {{
+            const float4 p = *reinterpret_cast<const float4*>(partial + static_cast<size_t>(k) * plane + idx4);
+            s.x += p.x; s.y += p.y; s.z += p.z; s.w += p.w;
+        }}
+        __half oh[4];
+        oh[0] = hlk_f32_to_f16_rn(s.x);
+        oh[1] = hlk_f32_to_f16_rn(s.y);
+        oh[2] = hlk_f32_to_f16_rn(s.z);
+        oh[3] = hlk_f32_to_f16_rn(s.w);
+        *reinterpret_cast<uint2*>(output + idx4) = *reinterpret_cast<uint2*>(oh);
+    }} else {{
+        #pragma unroll
+        for (int e = 0; e < 4; ++e) {{
+            const size_t idx = idx4 + static_cast<size_t>(e);
+            if (idx < plane) {{
+                float s = partial[idx];
+                #pragma unroll
+                for (int k = 1; k < SPLIT_K; ++k) {{
+                    s += partial[static_cast<size_t>(k) * plane + idx];
+                }}
+                output[idx] = hlk_f32_to_f16_rn(s);
+            }}
+        }}
+    }}
+}}
+"""
+            reduce_arg_indices = (3, 2)
+        epilogue_block = """    const size_t plane = static_cast<size_t>(HIP_DIM_M) * static_cast<size_t>(HIP_DIM_N);
+    #pragma unroll
+    for (int ti = 0; ti < TM; ++ti) {
+        const int bm0 = m0 + (wave_m * TM + ti) * 16;
+        #pragma unroll
+        for (int tj = 0; tj < TN; ++tj) {
+            const int gn = n0 + (wave_n * TN + tj) * 16 + hlk_mmac_c_col(lane);
+            if (gn < HIP_DIM_N) {
+                #pragma unroll
+                for (int i = 0; i < 4; ++i) {
+                    const int gm = bm0 + hlk_mmac_c_row(lane, i);
+                    if (gm < HIP_DIM_M) {
+                        partial[static_cast<size_t>(sk) * plane + static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = acc[ti][tj][i];
+                    }
+                }
+            }
+        }
+    }"""
+    else:
+        reduce_kernel = ""
+        reduce_symbol = ""
+        reduce_arg_indices = ()
+        if is_fused:
+            primary_params = (
+                "const __half* __restrict__ a,\n"
+                "    const __half* __restrict__ b,\n"
+                "    const __half* __restrict__ bias,\n"
+                "    __half* __restrict__ output"
+            )
+            epilogue_write = "output[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = hlk_dual_round_bias_silu_f16(acc[ti][tj][i], bias[gn]);"
+        else:
+            primary_params = (
+                "const __half* __restrict__ a,\n"
+                "    const __half* __restrict__ b,\n"
+                "    __half* __restrict__ output"
+            )
+            epilogue_write = "output[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = hlk_f32_to_f16_rn(acc[ti][tj][i]);"
+        epilogue_block = f"""    #pragma unroll
+    for (int ti = 0; ti < TM; ++ti) {{
+        const int bm0 = m0 + (wave_m * TM + ti) * 16;
+        #pragma unroll
+        for (int tj = 0; tj < TN; ++tj) {{
+            const int gn = n0 + (wave_n * TN + tj) * 16 + hlk_mmac_c_col(lane);
+            if (gn < HIP_DIM_N) {{
+                #pragma unroll
+                for (int i = 0; i < 4; ++i) {{
+                    const int gm = bm0 + hlk_mmac_c_row(lane, i);
+                    if (gm < HIP_DIM_M) {{
+                        {epilogue_write}
+                    }}
+                }}
+            }}
+        }}
+    }}"""
+
+    if kk_dbuf:
+        compute_body = """        unsigned int ah[2][TM], bh[2][TN];
+        const int base_m = wave_m * TM * 16 + r;
+        const int base_n = wave_n * TN * 16 + r;
+        #pragma unroll
+        for (int ti = 0; ti < TM; ++ti) ah[0][ti] = sA[buf][g][base_m + ti * 16];
+        #pragma unroll
+        for (int tj = 0; tj < TN; ++tj) bh[0][tj] = sB[buf][g][base_n + tj * 16];
+        #pragma unroll
+        for (int s = 0; s < KK_STEPS; ++s) {
+            const int c = s & 1;
+            if (s + 1 < KK_STEPS) {
+                const int k2 = (s + 1) * 4 + g;
+                #pragma unroll
+                for (int ti = 0; ti < TM; ++ti) ah[c ^ 1][ti] = sA[buf][k2][base_m + ti * 16];
+                #pragma unroll
+                for (int tj = 0; tj < TN; ++tj) bh[c ^ 1][tj] = sB[buf][k2][base_n + tj * 16];
+            }
+            hlk_f32x2 va[TM], vb[TN];
+            #pragma unroll
+            for (int ti = 0; ti < TM; ++ti) {
+                const float2 f = __half22float2(*reinterpret_cast<const __half2*>(&ah[c][ti]));
+                va[ti] = {f.x, f.y};
+            }
+            #pragma unroll
+            for (int tj = 0; tj < TN; ++tj) {
+                const float2 f = __half22float2(*reinterpret_cast<const __half2*>(&bh[c][tj]));
+                vb[tj] = {f.x, f.y};
+            }
+            #pragma unroll
+            for (int ti = 0; ti < TM; ++ti) {
+                #pragma unroll
+                for (int tj = 0; tj < TN; ++tj) {
+                    acc[ti][tj] = hlk_mmac_f32_16x16x8_f32(va[ti], vb[tj], acc[ti][tj]);
+                }
+            }
+        }"""
+    else:
+        compute_body = """        const int base_m = wave_m * TM * 16 + r;
+        const int base_n = wave_n * TN * 16 + r;
+        #pragma unroll
+        for (int s = 0; s < KK_STEPS; ++s) {
+            const int k2 = s * 4 + g;
+            hlk_f32x2 va[TM], vb[TN];
+            #pragma unroll
+            for (int ti = 0; ti < TM; ++ti) {
+                const unsigned int h = sA[buf][k2][base_m + ti * 16];
+                const float2 f = __half22float2(*reinterpret_cast<const __half2*>(&h));
+                va[ti] = {f.x, f.y};
+            }
+            #pragma unroll
+            for (int tj = 0; tj < TN; ++tj) {
+                const unsigned int h = sB[buf][k2][base_n + tj * 16];
+                const float2 f = __half22float2(*reinterpret_cast<const __half2*>(&h));
+                vb[tj] = {f.x, f.y};
+            }
+            #pragma unroll
+            for (int ti = 0; ti < TM; ++ti) {
+                #pragma unroll
+                for (int tj = 0; tj < TN; ++tj) {
+                    acc[ti][tj] = hlk_mmac_f32_16x16x8_f32(va[ti], vb[tj], acc[ti][tj]);
+                }
+            }
+        }"""
+
+    fast_loop_body = (
+        """            for (int kt = kt_start; kt < kt_full_end; ++kt) {
+                const int cur = (kt - kt_start) & 1;
+                if (kt + 1 < kt_full_end) prefetch_ab(kt + 1);
+                compute_tile(cur);
+                if (kt + 1 < kt_full_end) { commit_ab(cur ^ 1); __syncthreads(); }
+            }"""
+        if pipeline == "reg_double_buffer"
+        else """            for (int kt = kt_start; kt < kt_full_end; ++kt) {
+                if (kt + 1 < kt_full_end) prefetch_ab(kt + 1);
+                compute_tile(0);
+                __syncthreads();
+                if (kt + 1 < kt_full_end) { commit_ab(0); __syncthreads(); }
+            }"""
+    )
+
+    tile_coord = (
+        f"""    const int num_pid_m = (HIP_DIM_M + BM - 1) / BM;
+    const int num_pid_n = (HIP_DIM_N + BN - 1) / BN;
+    const int pid = blockIdx.x;
+    const int sk = {'static_cast<int>(blockIdx.y)' if split_k > 1 else '0'};
+    const int num_pid_in_group = GROUP_M * num_pid_n;
+    const int group_id = pid / num_pid_in_group;
+    const int first_pid_m = group_id * GROUP_M;
+    const int rem_m = num_pid_m - first_pid_m;
+    const int group_size_m = rem_m < GROUP_M ? rem_m : GROUP_M;
+    const int tile_m = first_pid_m + ((pid % num_pid_in_group) % group_size_m);
+    const int tile_n = (pid % num_pid_in_group) / group_size_m;"""
+        if group_m > 1
+        else f"""    const int num_pid_m = (HIP_DIM_M + BM - 1) / BM;
+    const int num_pid_n = (HIP_DIM_N + BN - 1) / BN;
+    const int sk = {'static_cast<int>(blockIdx.y)' if split_k > 1 else '0'};
+    const int tile_m = blockIdx.x / num_pid_n;
+    const int tile_n = blockIdx.x % num_pid_n;"""
+    )
+
+    src = f"""// Silicon-discovered K-major Half-LDS exact-promote FP32 MMAC (zero LDS pad, 0 bank conflicts, deterministic Split-K)
+// Knobs: v=3-kmaj, tile={bm}x{bn}x{bk}, waves={wm}x{wn}, T={tm}x{tn}, pipe={pipeline}, kk_dbuf={int(kk_dbuf)}, gm={group_m}, sk={split_k}, epilogue={fused_epilogue}
+extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
+    {primary_params}
+) {{
+    constexpr int BM = {bm};
+    constexpr int BN = {bn};
+    constexpr int BK = {bk};
+    constexpr int WM = {wm};
+    constexpr int WN = {wn};
+    constexpr int TM = {tm};
+    constexpr int TN = {tn};
+    constexpr int GROUP_M = {group_m};
+    constexpr int SPLIT_K = {split_k};
+    constexpr int BLOCK_THREADS = WM * WN * 64;
+    constexpr int STAGES = {stages};
+    constexpr int KK_STEPS = BK / 8;
+    constexpr int A_VECS = (BM * BK) / 8;
+    constexpr int A_ITERS = {a_iters};
+    constexpr int B_NG = BN / 8;
+    constexpr int B_G2 = (BK / 2) * B_NG;
+    constexpr int B_ITERS = {b_iters};
+
+    static_assert(BM == WM * TM * 16, "BM mismatch");
+    static_assert(BN == WN * TN * 16, "BN mismatch");
+
+{tile_coord}
+    if (tile_m >= num_pid_m || tile_n >= num_pid_n) return;
+    const int m0 = tile_m * BM;
+    const int n0 = tile_n * BN;
+
+    const int tid = threadIdx.x;
+    const int wave_id = tid >> 6;
+    const int lane = tid & 63;
+    const int wave_m = wave_id / WN;
+    const int wave_n = wave_id % WN;
+    const int r = lane & 15;
+    const int g = lane >> 4;
+
+    __shared__ unsigned int sA[STAGES][BK / 2][BM];
+    __shared__ unsigned int sB[STAGES][BK / 2][BN];
+
+    hlk_f32x4 acc[TM][TN];
+    #pragma unroll
+    for (int ti = 0; ti < TM; ++ti) {{
+        #pragma unroll
+        for (int tj = 0; tj < TN; ++tj) {{
+            acc[ti][tj] = {{0.0f, 0.0f, 0.0f, 0.0f}};
+        }}
+    }}
+
+    const int total_kt = (HIP_DIM_K + BK - 1) / BK;
+    const int k_full_tiles = HIP_DIM_K / BK;
+    const int kt_per_sk = (total_kt + SPLIT_K - 1) / SPLIT_K;
+    const int kt_start = sk * kt_per_sk;
+    const int kt_end = (kt_start + kt_per_sk < total_kt) ? (kt_start + kt_per_sk) : total_kt;
+    if (kt_start >= kt_end) {{
+{epilogue_block}
+        return;
+    }}
+
+    const bool full_mn = (m0 + BM <= HIP_DIM_M) && (n0 + BN <= HIP_DIM_N);
+    const bool aligned_ab = ((HIP_DIM_K & 7) == 0) && ((HIP_DIM_N & 7) == 0)
+        && ((reinterpret_cast<uintptr_t>(a) & 15u) == 0u)
+        && ((reinterpret_cast<uintptr_t>(b) & 15u) == 0u);
+
+    auto compute_tile = [&](int buf) {{
+{compute_body}
+    }};
+
+    auto load_tile_masked = [&](int buf, int k0) {{
+        constexpr int BK2 = BK / 2;
+        for (int idx = tid; idx < BM * BK2; idx += BLOCK_THREADS) {{
+            const int row_a = idx / BK2;
+            const int k2 = idx - row_a * BK2;
+            const int gm = m0 + row_a;
+            const int gk0 = k0 + (k2 << 1);
+            unsigned short lo = 0u, hi = 0u;
+            if (gm < HIP_DIM_M && gk0 < HIP_DIM_K) {{
+                lo = __half_as_ushort(a[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_K) + gk0]);
+            }}
+            if (gm < HIP_DIM_M && (gk0 + 1) < HIP_DIM_K) {{
+                hi = __half_as_ushort(a[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_K) + gk0 + 1]);
+            }}
+            sA[buf][k2][row_a] = static_cast<unsigned int>(lo) | (static_cast<unsigned int>(hi) << 16);
+        }}
+        for (int idx = tid; idx < BN * BK2; idx += BLOCK_THREADS) {{
+            const int col_b = idx / BK2;
+            const int k2 = idx - col_b * BK2;
+            const int gn = n0 + col_b;
+            const int gk0 = k0 + (k2 << 1);
+            unsigned short lo = 0u, hi = 0u;
+            if (gn < HIP_DIM_N && gk0 < HIP_DIM_K) {{
+                lo = __half_as_ushort(b[static_cast<size_t>(gk0) * static_cast<size_t>(HIP_DIM_N) + gn]);
+            }}
+            if (gn < HIP_DIM_N && (gk0 + 1) < HIP_DIM_K) {{
+                hi = __half_as_ushort(b[static_cast<size_t>(gk0 + 1) * static_cast<size_t>(HIP_DIM_N) + gn]);
+            }}
+            sB[buf][k2][col_b] = static_cast<unsigned int>(lo) | (static_cast<unsigned int>(hi) << 16);
+        }}
+    }};
+
+    int kt_tail_start = kt_start;
+    if (full_mn && aligned_ab && kt_start < k_full_tiles) {{
+        const int kt_full_end = (kt_end < k_full_tiles) ? kt_end : k_full_tiles;
+        uint4 reg_a[A_ITERS];
+        uint4 reg_b[B_ITERS][2];
+        auto prefetch_ab = [&](int kt) {{
+            const int k0 = kt * BK;
+            #pragma unroll
+            for (int it = 0; it < A_ITERS; ++it) {{
+                const int idx = tid + it * BLOCK_THREADS;
+                if (idx < A_VECS) {{
+                    const int elem = idx << 3;
+                    const int row_a = elem / BK;
+                    const int col_a = elem - row_a * BK;
+                    reg_a[it] = *reinterpret_cast<const uint4*>(
+                        a + static_cast<size_t>(m0 + row_a) * static_cast<size_t>(HIP_DIM_K) + (k0 + col_a)
+                    );
+                }}
+            }}
+            #pragma unroll
+            for (int it = 0; it < B_ITERS; ++it) {{
+                const int gidx = tid + it * BLOCK_THREADS;
+                if (gidx < B_G2) {{
+                    const int k2 = gidx / B_NG;
+                    const int col_b = (gidx % B_NG) << 3;
+                    const size_t base = static_cast<size_t>(k0 + (k2 << 1)) * static_cast<size_t>(HIP_DIM_N) + (n0 + col_b);
+                    reg_b[it][0] = *reinterpret_cast<const uint4*>(b + base);
+                    reg_b[it][1] = *reinterpret_cast<const uint4*>(b + base + HIP_DIM_N);
+                }}
+            }}
+        }};
+        auto commit_ab = [&](int buf) {{
+            #pragma unroll
+            for (int it = 0; it < A_ITERS; ++it) {{
+                const int idx = tid + it * BLOCK_THREADS;
+                if (idx < A_VECS) {{
+                    const int elem = idx << 3;
+                    const int row_a = elem / BK;
+                    const int k2 = (elem - row_a * BK) >> 1;
+                    sA[buf][k2 + 0][row_a] = reg_a[it].x;
+                    sA[buf][k2 + 1][row_a] = reg_a[it].y;
+                    sA[buf][k2 + 2][row_a] = reg_a[it].z;
+                    sA[buf][k2 + 3][row_a] = reg_a[it].w;
+                }}
+            }}
+            #pragma unroll
+            for (int it = 0; it < B_ITERS; ++it) {{
+                const int gidx = tid + it * BLOCK_THREADS;
+                if (gidx < B_G2) {{
+                    const int k2 = gidx / B_NG;
+                    const int col_b = (gidx % B_NG) << 3;
+                    const uint4 r0 = reg_b[it][0];
+                    const uint4 r1 = reg_b[it][1];
+                    const uint4 lo = {{
+                        (r0.x & 0xFFFFu) | (r1.x << 16),
+                        (r0.x >> 16) | (r1.x & 0xFFFF0000u),
+                        (r0.y & 0xFFFFu) | (r1.y << 16),
+                        (r0.y >> 16) | (r1.y & 0xFFFF0000u),
+                    }};
+                    const uint4 hi = {{
+                        (r0.z & 0xFFFFu) | (r1.z << 16),
+                        (r0.z >> 16) | (r1.z & 0xFFFF0000u),
+                        (r0.w & 0xFFFFu) | (r1.w << 16),
+                        (r0.w >> 16) | (r1.w & 0xFFFF0000u),
+                    }};
+                    *reinterpret_cast<uint4*>(&sB[buf][k2][col_b + 0]) = lo;
+                    *reinterpret_cast<uint4*>(&sB[buf][k2][col_b + 4]) = hi;
+                }}
+            }}
+        }};
+        prefetch_ab(kt_start);
+        commit_ab(0);
+        __syncthreads();
+{fast_loop_body}
+        kt_tail_start = kt_full_end;
+        if (kt_tail_start < kt_end) __syncthreads();
+    }}
+    for (int kt = kt_tail_start; kt < kt_end; ++kt) {{
+        load_tile_masked(0, kt * BK);
+        __syncthreads();
+        compute_tile(0);
+        __syncthreads();
+    }}
+
+{epilogue_block}
+}}
+{reduce_kernel}"""
+
+    if split_k > 1:
+        launch = HIPLaunchSpec(
+            symbol=symbol,
+            block=(block_threads, 1, 1),
+            grid_expr=(f"ceildiv(HIP_DIM_M, {bm}) * ceildiv(HIP_DIM_N, {bn})", split_k, "1"),
+            shared_bytes_expr="0",
+            workspace=(((split_k, "HIP_DIM_M", "HIP_DIM_N"), "float32"),),
+            extra_calls=(
+                HIPLaunchSpec(
+                    symbol=reduce_symbol,
+                    block=(256, 1, 1),
+                    grid_expr=("ceildiv(HIP_DIM_M * HIP_DIM_N, 1024)", "1", "1"),
+                    shared_bytes_expr="0",
+                    arg_indices=reduce_arg_indices,
+                ),
+            ),
+        )
+    else:
+        launch = HIPLaunchSpec(
+            symbol=symbol,
+            block=(block_threads, 1, 1),
+            grid_expr=(f"ceildiv(HIP_DIM_M, {bm}) * ceildiv(HIP_DIM_N, {bn})", "1", "1"),
+            shared_bytes_expr="0",
+        )
+
+    return GeneratedHIPKernel(
+        symbol=symbol,
+        hip_source=src,
+        launch_spec=launch,
+        primitive_id="mmac_kmaj_half_lds_f32_splitk" if split_k > 1 else "mmac_kmaj_half_lds_f32",
+        knobs={
+            "precision": "f32_mmac",
+            "layout": "kmaj_half_lds",
+            "bm": bm,
+            "bn": bn,
+            "bk": bk,
+            "wm": wm,
+            "wn": wn,
+            "tm": tm,
+            "tn": tn,
+            "pipeline": pipeline,
+            "kk_dbuf": kk_dbuf,
+            "group_m": group_m,
+            "split_k": split_k,
+            "fused_epilogue": fused_epilogue,
+            "static_lds_bytes": total_lds,
         },
     )
 

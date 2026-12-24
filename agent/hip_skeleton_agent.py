@@ -264,12 +264,14 @@ class OpenAICompatTransport:
         base_url: str = "http://127.0.0.1:8003/v1",
         model: str = "Qwen3.8-Flash-Next",
         temperature: float = 0.2,
-        timeout_s: float = 180.0,
+        timeout_s: float = 300.0,
+        max_retries: int = 2,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.temperature = temperature
         self.timeout_s = timeout_s
+        self.max_retries = max(0, int(max_retries))
 
     def invoke(
         self,
@@ -307,20 +309,33 @@ class OpenAICompatTransport:
         _write_json(receipt_dir / "request-state.json", state)
 
         t0 = time.monotonic()
-        req = urllib.request.Request(
-            f"{self.base_url}/chat/completions",
-            data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-                resp_raw = resp.read()
-        except Exception as exc:
+        resp_raw: bytes | None = None
+        last_exc: Exception | None = None
+        attempt_errors: list[str] = []
+        for attempt in range(self.max_retries + 1):
+            req = urllib.request.Request(
+                f"{self.base_url}/chat/completions",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                    resp_raw = resp.read()
+                break
+            except Exception as exc:
+                last_exc = exc
+                attempt_errors.append(f"attempt={attempt}: {str(exc)[:200]}")
+                state["retry_count"] = attempt
+                state["attempt_errors"] = attempt_errors
+                _write_json(receipt_dir / "request-state.json", state)
+                if attempt < self.max_retries:
+                    time.sleep(3.0 * (attempt + 1))
+        if resp_raw is None:
             state["status"] = "model_error"
-            state["error"] = str(exc)[:400]
+            state["error"] = str(last_exc)[:400]
             _write_json(receipt_dir / "request-state.json", state)
-            raise RuntimeError(f"LLM request failed for role={role}: {exc}") from exc
+            raise RuntimeError(f"LLM request failed for role={role} after {self.max_retries + 1} attempts: {last_exc}") from last_exc
 
         elapsed = time.monotonic() - t0
         resp_obj = json.loads(resp_raw.decode("utf-8"))
@@ -1306,6 +1321,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--rounds", type=int, default=4)
         p.add_argument("--max-repairs", type=int, default=1)
         p.add_argument("--max-tokens", type=int, default=4096)
+        p.add_argument("--timeout-s", type=float, default=300.0)
+        p.add_argument("--llm-retries", type=int, default=2)
         p.add_argument("--min-free-gib", type=int, default=40)
         p.add_argument("--max-busy", type=int, default=10)
         p.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
@@ -1335,7 +1352,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     os.environ["TILELANG_DISABLE_CACHE"] = "1"
     os.environ.pop("HLK_PREPARED_LAUNCH_BINDING", None)
 
-    transport = OpenAICompatTransport(base_url=args.model_url, model=args.model_name)
+    transport = OpenAICompatTransport(
+        base_url=args.model_url,
+        model=args.model_name,
+        timeout_s=args.timeout_s,
+        max_retries=args.llm_retries,
+    )
     engine = LiveBW1000EvaluationEngine(
         task_key=args.task,
         selected_card=card,
