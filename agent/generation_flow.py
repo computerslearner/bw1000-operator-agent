@@ -47,6 +47,27 @@ def require_full_report(report,state,shape_count):
         raise ValueError("generation requires a bound full evaluation with complete timing")
 
 
+def _payload_from_prepared(prepared):
+    """Extract the JSON prompt payload from either supported model transport."""
+    if isinstance(prepared, dict) and isinstance(prepared.get("messages"), list):
+        messages = prepared["messages"]
+        if not messages or not isinstance(messages[-1], dict):
+            raise ValueError("prepared chat request has no final message")
+        content = messages[-1].get("content")
+    elif isinstance(prepared, dict) and "input" in prepared:
+        content = prepared.get("input")
+        if isinstance(content, str) and content.startswith("Return JSON only.\n"):
+            content = content[len("Return JSON only.\n"):]
+    else:
+        raise ValueError("prepared request has neither messages nor Responses input")
+    if not isinstance(content, str):
+        raise ValueError("prepared request payload is not text")
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError as error:
+        raise ValueError("prepared request payload is not JSON") from error
+
+
 def setup(folder,state):
     from agent import generation
     adapter=get_task_adapter(state["task"])
@@ -63,7 +84,7 @@ def setup(folder,state):
     # Documentation is a versioned request input. Retain its bound snapshot on resume,
     # while regenerating every task/reference/ABI/config field and comparing the request.
     from hashlib import sha256
-    payload=json.loads(prepared['messages'][-1]['content'])
+    payload=_payload_from_prepared(prepared)
     for key in ('platform_api','shared_api_diagnostics'):
         if key in payload:
             item=payload[key]

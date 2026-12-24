@@ -538,3 +538,79 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
   - `matmul_v1` v2.1（Card 5）：`1/10 → 10/10`，`4.8256x vs G0`（`0.5210x → 2.5030x vs PT`），`L03=163.08us (54.383x G0 / 3.639x PT)`、`L04=252.479us (10.610x G0 / 2.121x PT)`、`M04=27.532us (2.478x G0 / 1.672x PT)`，holdout `H01=2.358x PT`、`H02=2.601x PT`。
   - `matmul_bias_silu_v1` v2.1（Card 7）：`3/10 → 8/10`，`3.7165x vs G0`（`0.7114x → 2.6593x vs PT`）；自动检测并拦截 4 族 `f16_mmac` 双舍入越界（含 `M01` `uniform-s59007-negA` `max_err=0.0195312`），自动回退 `f32_mmac`，在 0 误差的 `small_decode`/`irregular_tail` 保留 `f16_mmac`。
 - 详情见 `docs/BW1000多形状HIP源码Agent优化系统设计方案.md` 第 7 节；本地精简证据存于 gitignored `results/hip_deep_opt_20261223/`。下一步可将该模板库作为代码骨架接入 `agent.hip_campaign ablate` 做多种子、多算子统计显著消融，并视需拓展 `softmax_v1` 短行与 `matmul_bias_silu_v1` `L03/L04` 性能边界研究。
+
+## 本轮 HIP 反馈闭环第一批改进
+
+- 在保护并行会话既有未提交修改的前提下，补充了 `agent/hip_campaign.py` 的可选控制器锁定模式。`--lock-target-regime` 会在模型调用前按已测加速比、完整调用时间和历史 Gate 失败记录选择一个目标 regime，模型改变目标时登记 `TARGET_REGIME_LOCKED`，不进入 Coder、编译或正确性阶段。
+- 每轮新增 `controller_context.json` 和 measurement policy。`--enforce-measurement-policy` 可拒绝缺少机制所需硬件事实的候选并登记 `measurement_required`。`blind_hip` 和 `wall_only` 的策略字段保持反泄露，不暴露隐藏指标名称。
+- `build_coder_payload` 现在绑定父版源码 SHA-256、目标 shape 集合和 ABI/数值/生命周期保持合同。`build_debugger_payload` 现在携带原性能假设、primitive、目标 shape、父版源码哈希和禁止新优化轴的合同。Debugger 可回传 `preserved_hypothesis`、`performance_risk` 与 `new_optimization_axis`，这些信息写入轮次回执。
+- `agent/hip_ten_operator_campaign.py` 已支持把两个新门禁传入独立尝试。默认不自动打开，避免改变当前服务器后台任务的历史口径。当前远端调度器仍在 `/home/ubuntu/tmp/hip-ten-operator-long-task-v1c-20261224` 运行，最近只读状态为 68/100、5 个算子完整达标，ReduceSum 最新为 2/10。没有重启、覆盖或重发该后台任务。
+- Windows 本地 HIP 定向回归为 29 项通过，`compileall` 通过。全量 `pytest -q` 在收集旧实验目录时被既有 Windows-only `optimization.jobs` 的 `fcntl` 导入阻断，未将该环境问题归因于本轮修改。当前工作树仍有大量既有未提交文件，本轮未提交或推送。
+
+## 2026-12-26 patch-first Coder 与超时审计改进
+
+- `agent/hip_roles.py` 新增 `CODER_PATCH_SCHEMA`。`agent/hip_campaign.py` 和 `agent/hip_ten_operator_campaign.py` 新增可选 `--patch-first-coder`，要求 Coder 返回带父版哈希的单文件 `kernel.hip` unified diff。控制器会在临时树应用补丁，并拒绝缺少双文件头、hunk、实际变更行、父版哈希或入口符号不一致的响应。默认关闭，旧入口和旧实验口径保持不变。
+- `analysis/hip_multishape_audit.py` 允许超时后的 pending LLM receipt 被记录为 `passed=false`，避免审计阶段 traceback。`tests/test_hip_patch_first_contract.py` 覆盖补丁应用、哈希/符号锁定、schema 和未知派发审计。
+- `LiveModelRoleDispatcher` 现在在 dispatch deadline 或网络异常时写入 `status=model_result_unknown`、异常类型和短消息，再向上抛出异常。这样未知派发结果可恢复、可审计，不会被误当成已完成响应。
+- 本地 HIP 定向回归 33 项通过。独立 overlay `/home/ubuntu/tmp/hip-feedback-patch-first-20261226/` 做了两次真实联调。第一次 Coder 只返回 `--- a/kernel.hip`，被补丁应用门禁拒绝。第二次 Coder 请求超时，G0 保留，审计报告记录 `pending_receipts`。这些结果没有产生候选编译、正确性或性能晋升。
+- 随后第三次独立联调使用 card4（PCI `0000:86:00.0`）和同一 patch-first 方案。Judge 返回，Coder 超时，`request-state.json` 正确写入 `model_result_unknown`，`turn.json` 为 `model_dispatch_timeout`，审计正常输出 `passed=false` 和 pending receipt，最终候选仍为冻结 G0。
+- 之后在 card5（PCI `0000:b8:00.0`）完成完整十形状 ReduceSum 联调，Coder 返回截断 JSON，记录 `model_output_truncated`。在 card7（PCI `0000:9e:00.0`）改用逐行 diff 数组和最小 hunk 约束，模型仍生成 hunk 损坏或 `extern C` 替代 `extern "C"`，补丁应用门禁拒绝。card5/card7 结果分别位于 `/home/ubuntu/tmp/hip-feedback-patch-first-20261226/results/real-run-card5-full`、`real-run-card7-full`、`real-run-card7-lines` 和 `real-run-card7-minimal`。三张卡均没有候选编译、正确性或性能晋升，当前阻塞点是模型最小 unified diff 可靠性。
+- 远端旧 scheduler `/home/ubuntu/tmp/hip-ten-operator-long-task-v1c-20261224` 仍未重启、终止、覆盖或重新派发。新代码尚未部署到旧运行目录。
+
+## 2026-12-26 gpt-6.2-sol 入口冲突修复与实卡结果
+
+- 配置 `configs/source_optimization_openai_responses.json` 使用 Responses API 的 `gpt-6.2-sol`，token 仅通过进程环境变量传递。
+- card5 首次失败的根因是 Judge 的 `launch_plan.symbol=reduce_sum_multi_row_wave_group` 与冻结 G0 实际入口 `reduce_sum_fp16_kernel` 冲突，模型按矛盾上下文生成了不可应用补丁。
+- `build_coder_payload` 已从父版 `extern "C" __global__` 入口提取唯一权威符号，并覆盖 Judge launch plan。新增回归后 HIP 定向测试 34 项通过。
+- 同一 overlay card5、PCI `0000:b8:00.0` 的 `results/real-run-card5-gpt62-v4` 已通过 Gate 0、hipcc、正确性和同卡确认。`balanced_aligned/M01` 两次确认约 `2.082x`、`2.133x`，审计通过。`formal_performance_eligible=false`，仍是开发证据。
+- 该结果说明失败不能简单归因于模型太弱。修正上下文合同后，模型已能生成可编译且有收益的 HIP patch。旧十算子 scheduler 和正式服务器目录均未修改。
+
+## 2026-12-27 Gate-3 形状分裂闭环与 gpt-6.2-sol MatMul 续测
+
+- `agent/hip_campaign.py` 现把已通过 Gate 0、hipcc、完整正确性和同卡 Gate 3 的 `split_candidate` 自动物化为 child regime。获益形状绑定候选 HIP，退化形状保留父版路径，下一轮优先继续 child。父 regime 不会因混合收益被误晋升。
+- `agent/hip_roles.py` 现让 child regime 继承其几何父 regime 的已验证 gfx936 MMAC 先验。single-agent 的 Gate 0/1/2 失败还可在同一轮应用已验证 skeleton，避免重复消耗模型轮次。新增测试后 HIP 相关回归为 90 项通过。
+- card7 隔离实卡批次 `/srv/hlk/temp/hip-gpt62-targeted-matmul-card7-split-v11-results` 首轮真实模型结果为 `L03=13.6646x`、`M01=0.9299x` 相对父版，系统创建 `wide_long_k_m_high`，M01 继续走 G0。card4 批次 `/srv/hlk/temp/hip-gpt62-targeted-matmul-card4-child-v12-results` 形成同一分裂，并额外晋升 `tall_long_k`，其 `L04=4.3696x`、`M02=1.4058x` 相对父版。所有数字均是开发证据，尚未改标为正式性能证据。
+- card5 旧 overlay 批次继续保留为模型语法失败对照，未覆盖。新的控制器代码只写入隔离 overlay，未修改正式服务器目录或冻结 G0。
+- 当前未完成项仍是把 child portfolio 机制推广到十个算子及完整十形状，且每个形状必须以最终组合 portfolio 相对 PyTorch/reference 达到 `1.5x`，经过同卡独立确认后才能报告目标完成。
+
+## 2026-12-27 融合 MatMul 数值修复与同轮 skeleton 修复
+
+- `agent/hip_campaign.py` 的自动修复器现在能从 TileLang G0 Python anchor 使用任务 ABI 默认入口符号，并正确解析两种 `__launch_bounds__` 位置。修复器会在同一轮 Gate 0/1/2 失败后重试已验证 skeleton，保留原模型收据并记录 `controller_auto_repair`。
+- MatMul+Bias+SiLU 的中大 regime 自动切换到 `f32_mmac + transposed_vec2 + pad=2 + 128x64x32`，避免 `f16_mmac` 双舍入误差和 64 KiB LDS 超限。紧凑生成器中的行内 `#pragma unroll` 仅在修复源中剥离以恢复 hipcc 合法性。
+- card7 批次 `/srv/hlk/temp/hip-gpt62-targeted-matmul-bias-silu-card7-f32-v20-results` 真实通过三类 regime。`tall_long_k` 的 L04/M02 相对父版 `4.3637x/1.7165x`，`wide_long_k` 的 L03/M01 为 `6.5863x/2.3032x`，`irregular_tail` 的 M04 为 `3.6577x`。所有候选都通过 Gate 0、hipcc、完整正确性和同卡 Gate 3，仍标记为开发证据。
+- 该批次尚未覆盖 `small_decode`、`medium_cu_fill`、`large_square` 的可晋升结果，故融合算子尚未达到十形状目标。v15/v17/v18 的失败收据保留在隔离目录中，作为 f16 数值失败、LDS 超限和模型语法失败的诊断证据。
+
+## 2026-12-27 ReduceSum 与 LayerNorm 真实续测
+
+- ReduceSum card4 批次 `/srv/hlk/temp/hip-gpt62-targeted-reduce-sum-card4-v21-results` 已从冻结 G0 经过真实模型和同卡 Gate 形成 `decode_short`、`balanced_aligned`、`irregular_row_tail` 三个晋升 regime。相对父版收益分别为 S01/S02 `2.817x/2.876x`，M01 `2.045x`，M04 `2.092x`。`wide_aligned` 的候选在 Gate 0/2 失败，仍保留 G0。
+- LayerNorm card5 批次 `/srv/hlk/temp/hip-gpt62-targeted-layernorm-card5-v22-results` 已完成四轮。`wide_aligned` 晋升 L01/L02/L04/M02 `22.112x/14.976x/17.526x/25.568x`，`irregular_row_tail` 晋升 M04 `37.319x`，`tall_narrow` 晋升 L03/M03 `15.095x/6.611x`。这些是相对父版的开发证据，完整 portfolio 相对 PyTorch/reference 的最终十形状统计仍需独立汇总与确认。
+
+## 2026-12-27 从零生成到 HIP 优化试验
+
+- 新增 `--archive-path` 和 `HLK_G0_ARCHIVE_SHA256` 支持，使隔离的独立生成源码可以作为本次 HIP campaign 的 G0，默认冻结归档不变。`py_compile`、`git diff --check` 和 HIP campaign 回归通过。
+- 本次用 gpt-6.2-sol 新生成 Add+ReLU 与 ReduceSum。生成服务第一次返回 429/503，随后得到源码，但旧生成评测入口绑定的 Docker 镜像 `sha256:1d458...` 已不存在。绕过旧 Docker 后，Add+ReLU 的 TileLang/HIP 编译仍失败，ReduceSum 被 TileLang Semantic Check 拒绝并行循环中的 `tl.tileop.copy`。两者均没有合法 G0，不能统计优化收益。
+- Softmax 使用已有独立生成并通过交付的历史源码回放作为 G0，结果位于 `/srv/hlk/temp/from-zero-hip-v1/replay_softmax_optimized`。真实四轮模型优化后最终 portfolio 含 `decode_short` 和 `tall_narrow_m_low`，完整十形状最终相对 PyTorch/reference 为 L01/L02/L03/L04 `2.5476x/2.8764x/1.9721x/2.2430x`，M01/M02/M03/M04 `1.7915x/2.8215x/2.5405x/2.1083x`，S01/S02 `2.6652x/2.0964x`，全部十形状通过正确性和同卡复测。
+- 该 Softmax 结果证明“独立生成源 → G0 实卡 → HIP Agent 优化”链路可运行，但属于历史生成源回放，不能表述为本轮新生成成功。当前新生成阶段的主要瓶颈是生成源码的 TileLang 合法性与旧 Docker 评分入口失效。
+
+## 2026-12-27 从零生成链路修复与 Add+ReLU 实卡结果
+
+- `agent/generation.py` 增加 Add+ReLU FP16 `T.max/T.min` 检查、ReduceSum 并行循环 tile 操作检查和一维 `T.Kernel((grid,), ...)` 检查。提示词同步加入 HCU 类型、作用域和 launch 语法规则。
+- `optimization/device_worker.py` 修复 host fallback 报告收口。host 运行现在能把全局 report 同步回 score 阶段，并避免对已有目标目录重复 rename。`generation_validation.py`、`generation_evidence.py`、`generation_abi_validation.py` 支持 host fallback 下直接使用真实 device package 路径。
+- gpt-6.2-sol 新生成的 Add+ReLU 候选 `644126e1676a0eca78be4873d0ae2a991cf42b86fbbbcc88ec26e48aa2a97097` 已通过 G0 全形状编译和正确性。独立额外输入验证的 host 路径仍在修复中，因此当前生成交付状态保留为 validation_unknown。
+- 该候选已接入 HIP campaign，结果位于 `/srv/hlk/temp/from-zero-hip-v1/add_relu_g0_to_hip_v2`。真实四轮后最终组合 portfolio 包含 `aligned_throughput` 和 `unaligned_tail`，最终十形状相对 PyTorch/reference 为 L01/L02/L03/L04 `3.2272x/3.0201x/2.9169x/2.9646x`，M01/M02/M03/M04 `1.5802x/4.2653x/4.2355x/4.2266x`，S01/S02 `1.5261x/1.5909x`，全部通过完整正确性和同卡性能复测。
+- ReduceSum 新生成重试已定位到模型仍生成 `T.Kernel((M,), ...)`，静态规则已扩展到该任务。其修复候选还受 direct-source host package 路径影响，尚未进入 HIP campaign。
+
+## 2026-12-27 EGG 融合入口首版搭建
+
+- 新增 [agent/integrated_campaign.py](D:/Job/毕业设计/agent/integrated_campaign.py)。它把独立 Generation Mode、候选 `candidate_0`、G0 archive 封装和现有 `agent.hip_campaign run` 串成一个入口。生成阶段通过后才启动 HIP 优化，生成失败信息写入 `integrated_manifest.json`。
+- 融合入口默认使用 host fallback 并保留运行级设备绑定，接受 `--generation-config`、`--generation-budget`、`--model-config`、`--rounds`、`--card` 和 `--archive-path` 等参数。候选 archive 已用 Add+ReLU 生成候选实测封装通过。
+- README 已加入 integrated campaign 运行命令。远端 `tests.test_generation` 9 项通过，新增模块和生成/评测改动通过 `py_compile`。
+
+## 2026-12-27 融合入口 Responses 兼容与真实成功批次
+
+- 融合入口现在要求生成候选先完成独立源码交付验证，`validation_unknown`、额外输入失败或直接 callable 失败都不会进入 HIP G0。新增 Responses API 请求快照解析和模型回执 lineage 校验，host fallback 直接使用候选真实源码和设备包路径。
+- `agent/hip_campaign.py` 的 `--model-url` 默认值改为空，使用 `--model-config` 中的端点，避免默认 `127.0.0.1:8003` 覆盖 `gpt-6.2-sol` 配置。融合入口增加 `OPENAI_API_KEY` 预检，缺少凭据时在 HIP dispatch 前停止。
+- BW1000 隔离 overlay `/srv/hlk/temp/hip-feedback-patch-first-20261226-srv-v2` 上，生成 run `20261224_204434_546650_c1cbfa` 使用 `gpt-6.2-sol` 生成 Add+ReLU FP16。首稿因 HCU FP16 `T.max` 静态规则失败，第二次修复通过 G0 编译、完整正确性、额外输入和直接 callable 验证。候选 `05f620362d671b038c140656cd187a564815799aae614d30c54c745874d51300`，独立交付为 `provisional_pass`，验证 PCI `0000:bf:00.0`。
+- 成功 HIP continuation 目录为 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/add_relu_gpt62_r5_hip`。4 轮 `single_agent`、4 次模型请求、3 次有效编译/评测、30604 tokens，审计 `passed=true`，晋升 `aligned_throughput`、`decode_tiny`、`unaligned_tail`。最终候选 `8dd73e372ade68d2687e2f3b6356c39258c8b496e02c5941cadb7c68508d9b99` 在同卡十形状正确性通过。
+- 最终相对 PyTorch/reference 的 wall speedup 为 L01/L02/L03/L04 `3.2083/3.0194/2.9147/2.9638x`，M01/M02/M03/M04 `4.2372/4.2263/4.2778/4.1945x`，S01/S02 `4.2775/4.2473x`，几何平均 `3.7058x`。相对独立生成 G0 的几何平均为 `1.8123x`，十形状全部高于 `1.5x`。结果仍是 development evidence，`formal_performance_eligible=false`。
+- 远端新增融合和 Responses 回归共 23 项通过。完整 `test_hip_campaign_and_audit` 仍有一个旧断言失败，原因是当前 shape-regime 分裂返回 `tall_long_k_m_high`，旧测试仍期待空 variants。r3 因未继承 API key 只产生 dispatch 失败，不计入成绩，r5 使用同一 G0 archive 完成成功 HIP continuation。

@@ -68,6 +68,22 @@ HCU 和 CUDA 按编译目标区分；海光 PyTorch 中的 `torch.cuda` / `devic
 
 ## 运行
 
+### 融合生成与 HIP 优化入口
+
+融合入口把独立源码生成和 HIP 多形状优化放在同一条候选谱系中。第一轮生成得到 `candidate_0`，通过生成正确性后自动封装为隔离 G0 archive，后续调用现有 HIP campaign。最终报告以 PyTorch/reference 为主要性能参照，候选父子关系保存在 integrated manifest 和 HIP trajectory 中。
+
+```bash
+python -m agent.integrated_campaign \
+  --task add_relu_fp16_v1 \
+  --out temp/integrated/add_relu_v1 \
+  --generation-config configs/source_generation_contract.json \
+  --generation-budget 3 \
+  --model-config configs/source_optimization_openai_responses.json \
+  --card 4 --rounds 6 --max-repairs 1
+```
+
+开发环境默认使用 host fallback，并绑定 `HIP_VISIBLE_DEVICES`、`HLK_DEVICE_INDEX` 和 `HLK_DEVICE_PCI`。生成候选还必须通过额外输入和直接 callable 的独立交付验证，状态为 `validation_unknown` 时不会进入 HIP campaign。`gpt-6.2-sol` 的 Responses 配置会沿用配置文件端点，运行前需在进程环境提供 `OPENAI_API_KEY`，入口会在 HIP dispatch 前检查凭据。
+
 ```bash
 cd /srv/shaowenjie-storage/hlk
 source env/activate.sh
