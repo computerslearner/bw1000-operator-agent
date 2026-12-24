@@ -122,7 +122,11 @@ def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path
             continue
         for row in task_shapes(task_key, spec=spec):
             dims = [int(v) for v in row["values"]]
-            route = classify_operator_shape(task_key, dims)
+            route = classify_operator_shape(
+                task_key,
+                dims,
+                custom_splits=portfolio.get("custom_splits") or (),
+            )
             var = variants.get(route["regime_id"])
             resolved = HIPLaunchSpec.from_dict(var["launch_spec"]).resolve_for_dims(axes, dims, arity) if var else None
             holdout_routes.append({"shape_id": row["shape_id"], "regime_id": route["regime_id"], "routed_variant": var is not None, "grid": resolved["grid"] if resolved else None})

@@ -362,3 +362,66 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 1. **三角色协作稳定胜出**：在全部 3 类算子上，三个三角色臂均显著领先 `single_agent`（`vs G0` 高 **`1.16×–2.31×`**，达标数多 `+1` 至 `+5`）；在 `matmul_bias_silu_v1` 上，`single_agent` 的 R2 `unknown knob 'fused_epilogue'` 直接浪费 25% 预算，而三角色臂的 `Debugger` 救回了全部 `6` 次 Gate 0 失败（`full_isa_pmc` 1 次、`wall_only` 3 次、`blind_hip` 2 次）。
 2. **ISA/PMC 遥测降低无效试错成本**：在 `matmul_bias_silu_v1` 上，`full_isa_pmc` 仅触发 **`1` 次** `Gate 0` 失败（R1 `static LDS 135168 B > 64 KiB` 被修复至 `13056 B` 后 R2–R4 `4/4` 零失败晋升），显著低于 `wall_only`（`3` 次）与 `blind_hip`（`2` 次）；同时如实记录单种子 4 轮下 `wall_only` 借助第 4 轮选中 `64×128×32 w=4×4` 略高于 `full_isa_pmc`（`2.5786x` vs `2.4060x`）。
 3. **论文自动化报告与图件**：新增 `analysis/hip_thesis_summary.py`，直接从已归档 JSON 一键生成 `results/hip_thesis_summary_20261224/{REPORT.md, summary.json}` 及 3 张 300-DPI PNG/SVG 图件（`fig1_10op_speedups`、`fig2_100shape_heatmap`、`fig3_qwen38_ablation`）。
+
+---
+
+## 10. `HIP-Forge v4`：口径严格分离、全 10/10 在线 `Qwen3.8-Flash-Next` 闭环与 3 核心算子 `N=3` 四臂重复置信区间（2026-12-24）
+
+> **口径与安全声明**：本节全部结果均为 BW1000 开发评测（`formal_performance_eligible=false`），同卡绑定物理 PCI 并通过 `2 A/A + 3 A/B` 保守确认。严格区分**在线 `Qwen3.8-Flash-Next` 多角色 Agent 收益**与**无 LLM 确定性原语枚举上限（Oracle Ceiling）**，两者分列报告、互不混标；`Opt / G0` 与 `Opt / PyTorch FP32 ref` 严格分离，零 `==` 形状特判。全程避开 Cards `0–3`（`Qwen3.8-Flash-Next` 服务），写入隔离叠加层 `/srv/hlk-learning/hip-multishape-v3-20261223/overlay/`。
+
+### 10.1 系统升级与报告口径分离（Phase ① & ②）
+
+1. **`analysis/hip_thesis_summary.py`（`schema_version=2`）**：将第一节固定为**在线 `Qwen3.8-Flash-Next` Agent 实测收益**，将第二节明确标为**NO-LLM Oracle Ceiling**（`59/100 → 98/100`），重绘 300-DPI 图件 `fig1_agent_vs_oracle`、`fig2_oracle_100shape_heatmap`、`fig3_qwen38_ablation`（`N>=2` 自动绘制 `±1 std` 误差棒并输出 Student-t 95% 置信区间）。
+2. **`HIP-Forge v4`（`agent/hip_skeleton_agent.py`、`analysis/hip_skeleton_audit.py`、`tests/test_hip_skeleton_agent.py`）**：
+   - 新增可复现采样参数 `--temperature`、`--seed`（透传至 `OpenAICompatTransport`）。
+   - 新增受控动态分域 `--allow-custom-splits`（`JUDGE_SPLIT_SCHEMA` + `validate_custom_split` 表达式安全校验 + 非空子域保护，并在审计器 `analysis/hip_skeleton_audit.py` 传入 `portfolio.custom_splits` 复核 holdout 路由）。
+   - 新增两阶段精修 `--enable-patch-refine`（在父骨架代码上允许尝试 `custom_hip_patch`，账本独立记录 `custom_hip_attempts` / `custom_hip_promoted` / `custom_splits_applied`）。
+3. **测试与环境隔离**：本地与 BW1000 叠加层均通过 `tests/test_hip_skeleton_agent.py` `5/5 OK`。执行期间检测到他人任务（PID `509995`）于 `13:42:20` 启动在 Card `4`，已按干扰污染排除受影响的首次 `swiglu_fp16_v1` 运行（`0.9481x vs G0`），并在空闲 Card `6` 完成干净重跑（远端目录 `swiglu_fp16_v1_clean`，本地按来源归档至 `results/hip_v4_agent_10op_20261224/swiglu_fp16_v1/`）。
+
+### 10.2 全 10/10 算子在线 `Qwen3.8-Flash-Next` Agent 实测总表（`full_isa_pmc`）
+
+全部 10 个算子均完成在线 `Qwen3.8-Flash-Next` 优化并通过审计（`10/10 PASS`），合计 **`58/100 → 91/100`** 达标 `>=1.5x vs PT`（达到 NO-LLM Oracle 上限 `98/100` 达标数的 **`92.9%`**），仅消耗 **`102` 次 LLM 请求（`18` 次 `Debugger`）、`224,739` tokens**，且 **`Gate 1 = 0` / `Gate 2 = 0`**：
+
+| # | 算子 | 卡 / 版本 / 轮次 | `>=1.5x vs PT` | Agent `vs G0` | Agent `vs PT`（`G0 → Opt`） | `Skel/Custom(晋升)` | 保留 Splits | 相对 Oracle（`vs G0`） |
+|---:|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | `add_relu_fp16_v1` | C4* / `v4` / `4R` | `10/10 → 10/10` | **`2.2471x`** | `2.0590x → 4.6353x` | `3/3(0)` | `0` | `89.6%`（`2.51x`） |
+| 2 | `silu_fp16_dev_v1` | C4* / `v4` / `4R` | `5/10 → 9/10` | **`1.6071x`** | `1.7581x → 2.8354x` | `4/0(0)` | `1` | `69.3%`（`2.32x`） |
+| 3 | `swiglu_fp16_v1` | C6 / `v4` / `4R` | `9/10 → 10/10` | **`2.0316x`** | `2.2098x → 4.4933x` | `3/3(0)` | `0` | `93.5%`（`2.17x`） |
+| 4 | `reduce_sum_v1` | C7 / `v3` / `4R` | `1/10 → 8/10` | **`1.7762x`** | `1.1224x → 1.9888x` | `6/0(0)` | `0` | `84.5%`（`2.10x`） |
+| 5 | `softmax_v1` | C5 / `v4` / `4R` | `8/10 → 10/10` | **`1.5012x`** | `2.4163x → 3.6291x` | `6/0(0)` | `0` | `100.5%`（`1.49x`） |
+| 6 | `rmsnorm_v1` | C5 / `v4` / `4R` | `10/10 → 10/10` | **`2.2355x`** | `4.1732x → 9.3233x` | `6/0(0)` | `0` | `84.1%`（`2.66x`） |
+| 7 | `layernorm_compat_v1` | C7 / `v3` / `4R` | `1/10 → 9/10` | **`13.2174x`** | `0.2779x → 3.5875x` | `6/0(0)` | `0` | `53.2%`（`24.86x`） |
+| 8 | `residual_rmsnorm_v1` | C5 / `v4` / `4R` | `10/10 → 10/10` | **`1.6338x`** | `6.0706x → 9.8712x` | `3/6(0)` | `0` | `79.7%`（`2.05x`） |
+| 9 | `matmul_v1` | C7 / `v4` / `6R` | `1/10 → 9/10` | **`4.6868x`** | `0.5205x → 2.4330x` | `6/0(0)` | `0` | `97.1%`（`4.83x`） |
+| 10 | `matmul_bias_silu_v1` | C7 / `v3` / `4R` | `3/10 → 6/10` | **`2.4060x`** | `0.7044x → 1.6984x` | `5/0(0)` | `0` | `60.3%`（`3.99x`） |
+
+> `*`：`add_relu_fp16_v1` 与 `silu_fp16_dev_v1` 均在 `13:42:20` Card `4` 外部进程启动之前完成且通过审计；`swiglu_fp16_v1` 为 Card `6` 干净重跑。
+> **零调参 Holdout（在线 Agent）**：`reduce_sum_v1` `H01` `1.4511x → 3.3359x PT`、`H02` `1.7432x → 2.8255x PT`；`layernorm_compat_v1` `H01` `0.1803x → 6.9440x PT`、`H02` `0.1461x → 5.5464x PT`；`matmul_v1` `H01` `0.8058x → 2.2767x PT`、`H02` `0.3167x → 2.2201x PT`（`6/6` 全部显著跃升）。
+
+**两项关键机制实测（诚实报告）**：
+1. **动态形状分域（`custom_splits`）已跑通闭环**：`silu_fp16_dev_v1` 由 Judge 自主提出并最终晋升 `aligned_large (N > 100000)`；`add_relu_fp16_v1`（`N > 100000`）与 `residual_rmsnorm_v1`（`M < 512`）各触发应用 `1` 次但因后续 `custom_hip_patch` 全部未通过 Gate 0 而未入库；3 次误引用未知维度 `'K'` 的拆分请求被 `validate_custom_split` 正确拦截。
+2. **两阶段 `custom_hip_patch` 实测 `0/12` 晋升（强化骨架优先结论）**：`add_relu=3`、`swiglu=3`、`residual_rmsnorm=6` 共 `12` 次自由源码修改全部在 `gate0_preflight` 被拦截——其中 `9/12` 违反启动表达式安全语法（误用 `/` 或 `>>`），`3/12` `Debugger` 改写 `extern "C"` 入口符号名，`1` 次硬编码子形状维度 `512`，`1` 次出现 CUDA `__shfl_*_sync(..., 0xffffffff)`（会截断 BW1000 Wave64）。这直接说明即使给出父骨架源码，本地 `Qwen3.8-Flash-Next` 在自由 HIP 补丁上仍极易触发静态契约违规，参数化骨架 + `Gate 0` 静态护栏不可或缺。
+
+### 10.3 三核心算子 `N=3` 四臂重复消融与 95% 置信区间（`36/36 PASS`）
+
+> **协议说明**：`rep1`（`v3`）未显式设置 `seed`/`temperature`（`reduce_sum_v1`、`layernorm_compat_v1` 为 `max_repairs=1`，`matmul_bias_silu_v1` 为 `max_repairs=2`）；`rep2`/`rep3`（`v4` 未启用 `--allow-custom-splits` 与 `--enable-patch-refine`，归档于 `results/hip_v4_ablation_repeats_20261224/`）统一使用 `max_repairs=2, temperature=0.2, seed=102/103`（`layernorm_compat_v1` Card 5、`reduce_sum_v1` Card 6、`matmul_bias_silu_v1` Card 7）。全部 **`36` 次运行共 `293` 次请求（`41` 次 `Debugger`）、`514,748` tokens，`gate0/1/2 = 52 / 0 / 0`**（零编译失败、零数值失败）。
+
+| 算子 | 消融臂 | `N` | `>=1.5x vs PT`（mean ± std `[min, max]`） | Geomean `vs G0`（mean ± std，95% CI） | Geomean `vs PT`（mean） |
+|---|---|---:|---|---|---:|
+| `reduce_sum_v1` | `full_isa_pmc` | 3 | `5.67 ± 2.08` `[4, 8]` | **`1.5242 ± 0.2183x`**（CI±`0.5424`） | `1.7014x` |
+| `reduce_sum_v1` | `wall_only` | 3 | `4.33 ± 2.52` `[2, 7]` | `1.3913 ± 0.2445x`（CI±`0.6074`） | `1.5561x` |
+| `reduce_sum_v1` | `blind_hip` | 3 | `4.33 ± 2.08` `[2, 6]` | `1.4083 ± 0.2348x`（CI±`0.5832`） | `1.5735x` |
+| `reduce_sum_v1` | `single_agent` | 3 | `3.33 ± 0.58` `[3, 4]` | `1.2975 ± 0.0775x`（CI±`0.1925`） | `1.4476x` |
+| `layernorm_compat_v1` | `full_isa_pmc` | 3 | `8.67 ± 0.58` `[8, 9]` | **`11.4473 ± 1.7462x`**（CI±`4.3381`） | `3.1621x` |
+| `layernorm_compat_v1` | `wall_only` | 3 | `8.33 ± 1.15` `[7, 9]` | `8.6244 ± 1.9741x`（CI±`4.9044`） | `2.3813x` |
+| `layernorm_compat_v1` | `blind_hip` | 3 | `9.00 ± 0.00` `[9, 9]` | **`14.8576 ± 0.9930x`**（CI±`2.4669`） | `4.0992x` |
+| `layernorm_compat_v1` | `single_agent` | 3 | `7.00 ± 0.00` `[7, 7]` | `5.9286 ± 0.4530x`（CI±`1.1254`） | `1.6355x` |
+| `matmul_bias_silu_v1` | `full_isa_pmc` | 3 | `6.67 ± 0.58` `[6, 7]` | **`2.4712 ± 0.0576x`**（CI±`0.1432`） | `1.7558x` |
+| `matmul_bias_silu_v1` | `wall_only` | 3 | `7.00 ± 0.00` `[7, 7]` | **`2.5607 ± 0.0858x`**（CI±`0.2132`） | `1.8177x` |
+| `matmul_bias_silu_v1` | `blind_hip` | 3 | `6.00 ± 0.00` `[6, 6]` | `2.1580 ± 0.1872x`（CI±`0.4652`） | `1.5271x` |
+| `matmul_bias_silu_v1` | `single_agent` | 3 | `4.33 ± 1.15` `[3, 5]` | `1.3862 ± 0.0937x`（CI±`0.2327`） | `0.9873x` |
+
+**`N=3` 重复实验修正后的稳健结论**：
+1. **三角色分离是跨算子最稳健的核心收益来源**：在全部 3 类算子上，`full_isa_pmc` 均明显优于 `single_agent`（`reduce_sum`: `1.52x` vs `1.30x`；`layernorm`: `11.45x` vs `5.93x`，95% CI 完全不重叠；`matmul_bias_silu`: `2.47x` vs `1.39x`，95% CI 完全不重叠且标准差仅 `0.0576x`）。
+2. **ISA/PMC 遥测收益具有算子结构依赖性（拒绝单种子过度声称）**：撤销 `rep1` 的单种子单调外推——在 `N=3` 下，`full_isa_pmc` 仅在多形状归约策略权衡复杂的 `reduce_sum_v1` 上均值排名第一（`5.67/10, 1.5242x`）；在受 LDS/VGPR 约束的 `matmul_bias_silu_v1` 上与 `wall_only` 并驾齐驱并显著领先 `blind_hip`；而在最优参数高度一致的 `layernorm_compat_v1` 上，上下文最紧凑的 `blind_hip`（`9.00/10, 14.8576 ± 0.9930x`）反而优于携带全量遥测的 `full_isa_pmc`，提示后续可针对低敏感算子引入自适应精简遥测摘要。
+3. **当前已知限制**：`HIP-Forge` 全流程仍为开发评测（`formal_performance_eligible=false`），尚未迁移至独立冻结窗口或与同协议外部大模型（如 `GPT-6.2`）做受控单变量对照；`custom_hip_patch` 仍需受限表达式/模板补丁约束以替代完全自由文本生成。

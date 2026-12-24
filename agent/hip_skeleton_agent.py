@@ -45,6 +45,7 @@ from optimization.hip_multishape import (
     load_hip_regime_config,
     partition_task_shapes,
     register_portfolio_bundle,
+    validate_custom_split,
 )
 from optimization.hip_seed_extractor import (
     build_task_abi_contract,
@@ -78,6 +79,27 @@ JUDGE_SCHEMA: dict[str, Any] = {
         "hypothesis": {"type": "string"},
         "preferred_action": {"type": "string", "enum": ["instantiate_skeleton", "custom_hip_patch"]},
         "target_knobs_json": {"type": "string"},
+        "stop_early": {"type": "boolean"},
+    },
+}
+
+JUDGE_SPLIT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "target_regime_id",
+        "hypothesis",
+        "preferred_action",
+        "target_knobs_json",
+        "split_rule_json",
+        "stop_early",
+    ],
+    "properties": {
+        "target_regime_id": {"type": "string"},
+        "hypothesis": {"type": "string"},
+        "preferred_action": {"type": "string", "enum": ["instantiate_skeleton", "custom_hip_patch"]},
+        "target_knobs_json": {"type": "string"},
+        "split_rule_json": {"type": "string"},
         "stop_early": {"type": "boolean"},
     },
 }
@@ -264,12 +286,14 @@ class OpenAICompatTransport:
         base_url: str = "http://127.0.0.1:8003/v1",
         model: str = "Qwen3.8-Flash-Next",
         temperature: float = 0.2,
+        seed: int | None = None,
         timeout_s: float = 300.0,
         max_retries: int = 2,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.temperature = temperature
+        self.seed = seed
         self.timeout_s = timeout_s
         self.max_retries = max(0, int(max_retries))
 
@@ -284,7 +308,7 @@ class OpenAICompatTransport:
         max_tokens: int = 4096,
     ) -> LLMCallResult:
         receipt_dir.mkdir(parents=True, exist_ok=True)
-        body = {
+        body: dict[str, Any] = {
             "model": self.model,
             "temperature": self.temperature,
             "max_tokens": max_tokens,
@@ -297,6 +321,8 @@ class OpenAICompatTransport:
                 "json_schema": {"name": f"hip_skeleton_{role}", "strict": True, "schema": dict(schema)},
             },
         }
+        if self.seed is not None:
+            body["seed"] = int(self.seed)
         req_sha = _write_json(receipt_dir / "request.json", body)
         state: dict[str, Any] = {
             "role": role,
@@ -460,9 +486,12 @@ def build_coder_payload(
     shapes: Sequence[Mapping[str, Any]],
     judge_decision: Mapping[str, Any],
     parent_knobs: Mapping[str, Any] | None,
+    enable_patch_refine: bool = False,
+    parent_hip_source: str | None = None,
+    parent_primitive_id: str | None = None,
 ) -> dict[str, Any]:
     """Coder payload intentionally excludes isolated Debugger diagnostics."""
-    return {
+    payload: dict[str, Any] = {
         "task_key": task_key,
         "regime_id": regime_id,
         "shapes": [{"shape_id": r["shape_id"], "dims": r["values"]} for r in shapes],
@@ -472,6 +501,11 @@ def build_coder_payload(
         "parent_knobs": dict(parent_knobs or {}),
         "skeleton": describe_skeleton_for_task(task_key),
     }
+    if enable_patch_refine and parent_hip_source:
+        payload["two_stage_patch_refine"] = True
+        payload["parent_primitive_id"] = parent_primitive_id or ""
+        payload["current_hip_source"] = parent_hip_source[:12000]
+    return payload
 
 
 def build_debugger_payload(
@@ -512,6 +546,22 @@ SYSTEM_CODER = (
     "You are the Coder role in a BW1000 (gfx936, Wave64, no AGPR) multi-shape HIP optimizer. "
     "Prefer action='instantiate_skeleton' with valid knobs_json from skeleton.allowed_knobs (leaving hip_source='', grid_x/y/z='', block_x=64). "
     "Only use action='custom_hip_patch' when you need custom HIP logic beyond the skeleton. "
+    "Output strictly valid JSON matching the schema."
+)
+
+SYSTEM_JUDGE_SPLIT = (
+    SYSTEM_JUDGE
+    + " You may optionally split an oversized multi-shape regime with large FLOP/K variance using split_rule_json "
+    "(monotonic inequality only, e.g. '{\"parent_regime\":\"wide_long_k\",\"child_regime\":\"wide_large_k\",\"expr\":\"K\",\"op\":\">\",\"threshold\":1024}'). "
+    "Leave split_rule_json='' when no split is needed; NEVER use '==' or isolate a single shape unnecessarily unless all shapes differ by >=4x work."
+)
+
+SYSTEM_CODER_PATCH = (
+    "You are the Coder role in a two-stage BW1000 (gfx936, Wave64, no AGPR) multi-shape HIP optimizer. "
+    "Stage 1 (when parent_knobs is empty): choose action='instantiate_skeleton' with valid knobs_json. "
+    "Stage 2 (when two_stage_patch_refine=true and current_hip_source is provided): either test a stronger skeleton knob set "
+    "OR emit action='custom_hip_patch' with a complete compilable HIP kernel refined from current_hip_source "
+    "(e.g. tweak __launch_bounds__, #pragma unroll, GROUP_M, or epilogue; keep extern \"C\" __global__ void <symbol>(...) pointer-only ABI and HIP_DIM_* macros; never hardcode literal dims or redefine hlk_* helpers). "
     "Output strictly valid JSON matching the schema."
 )
 
@@ -901,6 +951,10 @@ def run_skeleton_campaign(
     shared_baseline: tuple[str, dict[str, dict[str, Any]], dict[str, dict[str, Any]]] | None = None,
     device_info: Mapping[str, Any] | None = None,
     max_tokens: int = 4096,
+    allow_custom_splits: bool = False,
+    enable_patch_refine: bool = False,
+    seed: int | None = None,
+    temperature: float | None = None,
 ) -> dict[str, Any]:
     """Execute one auditable `(task, arm)` multi-shape campaign."""
     if arm not in ABLATION_ARMS:
@@ -912,11 +966,13 @@ def run_skeleton_campaign(
     portfolio = initialize_portfolio_from_frozen_g0(task_key, shape_spec=shape_spec)
     loaded = load_shape_spec(shape_spec)
     shapes = task_shapes(task_key, spec=loaded)
-    grouped = partition_task_shapes(task_key, shapes, config=load_hip_regime_config())
+    regime_cfg = load_hip_regime_config()
+    active_splits: list[dict[str, Any]] = []
+    grouped = partition_task_shapes(task_key, shapes, config=regime_cfg)
 
-    plan = {
+    plan: dict[str, Any] = {
         "schema_version": 1,
-        "system": "hip_skeleton_agent_v3",
+        "system": "hip_skeleton_agent_v4" if (allow_custom_splits or enable_patch_refine or seed is not None) else "hip_skeleton_agent_v3",
         "task_key": task_key,
         "arm": arm,
         "rounds": rounds,
@@ -926,6 +982,14 @@ def run_skeleton_campaign(
         "device_pci": (device_info or {}).get("pci_bus_id"),
         "formal_performance_eligible": False,
     }
+    if allow_custom_splits:
+        plan["allow_custom_splits"] = True
+    if enable_patch_refine:
+        plan["enable_patch_refine"] = True
+    if seed is not None:
+        plan["seed"] = int(seed)
+    if temperature is not None:
+        plan["temperature"] = float(temperature)
     _write_json(out_dir / "campaign_plan.json", plan)
 
     if shared_baseline is not None:
@@ -956,6 +1020,8 @@ def run_skeleton_campaign(
         "completion_tokens": 0,
         "skeleton_attempts": 0,
         "custom_hip_attempts": 0,
+        "custom_hip_promoted": 0,
+        "custom_splits_applied": 0,
         "gate0_failures": 0,
         "gate1_failures": 0,
         "gate2_failures": 0,
@@ -1018,9 +1084,9 @@ def run_skeleton_campaign(
             )
             j_res = transport.invoke(
                 role="judge",
-                system_prompt=SYSTEM_JUDGE,
+                system_prompt=SYSTEM_JUDGE_SPLIT if allow_custom_splits else SYSTEM_JUDGE,
                 user_payload=j_payload,
-                schema=JUDGE_SCHEMA,
+                schema=JUDGE_SPLIT_SCHEMA if allow_custom_splits else JUDGE_SCHEMA,
                 receipt_dir=rdir / "judge",
                 max_tokens=max_tokens,
             )
@@ -1031,21 +1097,63 @@ def run_skeleton_campaign(
                 rec["stopped_early"] = True
                 round_records.append(rec)
                 break
+            if allow_custom_splits and str(j_dec.get("split_rule_json") or "").strip():
+                try:
+                    raw_sp = json.loads(str(j_dec["split_rule_json"]))
+                    sp = validate_custom_split(raw_sp)
+                    trial_splits = [*active_splits, sp]
+                    trial_grouped = partition_task_shapes(
+                        task_key,
+                        shapes,
+                        custom_splits=trial_splits,
+                        config=regime_cfg,
+                    )
+                    pr = sp["parent_regime"]
+                    cr = sp["child_regime"]
+                    if pr in grouped and len(trial_grouped.get(pr, ())) >= 1 and len(trial_grouped.get(cr, ())) >= 1:
+                        active_splits = trial_splits
+                        grouped = trial_grouped
+                        ledger["custom_splits_applied"] += 1
+                        # Update parent & seed child regime states cleanly
+                        p_old = regime_state[pr]
+                        p_sids = {str(r["shape_id"]) for r in grouped[pr]}
+                        c_sids = {str(r["shape_id"]) for r in grouped[cr]}
+                        regime_state[pr] = {
+                            **p_old,
+                            "shape_timings": {sid: p_old["shape_timings"].get(sid, g0_metrics.get(sid, {})) for sid in p_sids},
+                        }
+                        regime_state[cr] = {
+                            "promoted_count": 0,
+                            "current_knobs": None,
+                            "tried_knobs": [],
+                            "shape_timings": {sid: g0_metrics.get(sid, {}) for sid in c_sids},
+                            "isa": None,
+                            "pmc": g0_pmc.get(pr),
+                            "best_geo_vs_g0": 1.0,
+                        }
+                        rec["split_applied"] = sp
+                except Exception as exc:
+                    rec["split_rejected"] = str(exc)[:200]
             rid = str(j_dec["target_regime_id"])
             if rid not in grouped:
                 rid = next(iter(grouped))
             rec["regime_id"] = rid
 
+            cur_var = portfolio.variants.get(rid)
+            use_patch = enable_patch_refine and cur_var is not None and regime_state[rid]["promoted_count"] >= 1
             c_payload = build_coder_payload(
                 task_key=task_key,
                 regime_id=rid,
                 shapes=grouped[rid],
                 judge_decision=j_dec,
                 parent_knobs=regime_state[rid]["current_knobs"],
+                enable_patch_refine=use_patch,
+                parent_hip_source=cur_var.hip_source if use_patch else None,
+                parent_primitive_id=cur_var.primitive_id if use_patch else None,
             )
             c_res = transport.invoke(
                 role="coder",
-                system_prompt=SYSTEM_CODER,
+                system_prompt=SYSTEM_CODER_PATCH if use_patch else SYSTEM_CODER,
                 user_payload=c_payload,
                 schema=CODER_SCHEMA,
                 receipt_dir=rdir / "coder",
@@ -1174,7 +1282,9 @@ def run_skeleton_campaign(
                 prev_isa = regime_state[rid]["isa"]
                 prev_pmc = regime_state[rid]["pmc"]
                 last_isa_diff = build_parent_candidate_diff(prev_isa, out.isa, prev_pmc, out.pmc) if arm == "full_isa_pmc" else None
-                portfolio = portfolio.with_variant(var)
+                portfolio = portfolio.with_variant(var, extra_splits=active_splits)
+                if resp.get("action") == "custom_hip_patch":
+                    ledger["custom_hip_promoted"] += 1
                 if out.new_bundle_id:
                     parent_bundle_id = out.new_bundle_id
                 regime_state[rid]["promoted_count"] += 1
@@ -1269,6 +1379,10 @@ def run_ablation_suite(
     shape_spec: str = "configs/thesis_dev_v2_shapes.json",
     device_info: Mapping[str, Any] | None = None,
     max_tokens: int = 4096,
+    allow_custom_splits: bool = False,
+    enable_patch_refine: bool = False,
+    seed: int | None = None,
+    temperature: float | None = None,
 ) -> dict[str, Any]:
     """Run equal-budget arms sequentially on the same physical PCI with shared Round-0 G0."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1289,6 +1403,10 @@ def run_ablation_suite(
             shared_baseline=shared,
             device_info=device_info,
             max_tokens=max_tokens,
+            allow_custom_splits=allow_custom_splits,
+            enable_patch_refine=enable_patch_refine,
+            seed=seed,
+            temperature=temperature,
         )
         arm_summaries[arm] = {
             "summary": traj["summary"],
@@ -1323,6 +1441,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--max-tokens", type=int, default=4096)
         p.add_argument("--timeout-s", type=float, default=300.0)
         p.add_argument("--llm-retries", type=int, default=2)
+        p.add_argument("--temperature", type=float, default=0.2)
+        p.add_argument("--seed", type=int, default=None)
+        p.add_argument("--allow-custom-splits", action="store_true")
+        p.add_argument("--enable-patch-refine", action="store_true")
         p.add_argument("--min-free-gib", type=int, default=40)
         p.add_argument("--max-busy", type=int, default=10)
         p.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
@@ -1355,6 +1477,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     transport = OpenAICompatTransport(
         base_url=args.model_url,
         model=args.model_name,
+        temperature=args.temperature,
+        seed=args.seed,
         timeout_s=args.timeout_s,
         max_retries=args.llm_retries,
     )
@@ -1377,6 +1501,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             shape_spec=args.shape_spec,
             device_info=card,
             max_tokens=args.max_tokens,
+            allow_custom_splits=args.allow_custom_splits,
+            enable_patch_refine=args.enable_patch_refine,
+            seed=args.seed,
+            temperature=args.temperature,
         )
         print(json.dumps(traj["summary"], indent=2), flush=True)
     else:
@@ -1392,6 +1520,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             shape_spec=args.shape_spec,
             device_info=card,
             max_tokens=args.max_tokens,
+            allow_custom_splits=args.allow_custom_splits,
+            enable_patch_refine=args.enable_patch_refine,
+            seed=args.seed,
+            temperature=args.temperature,
         )
         print(json.dumps(suite["arms"], indent=2), flush=True)
     return 0
