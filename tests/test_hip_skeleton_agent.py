@@ -1135,6 +1135,272 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
         self.assertEqual(r_h01["regime_id"], "all_shapes")
         self.assertEqual(r_h02["regime_id"], "all_shapes")
 
+    def test_v7_tiered_slot_gating_lock_reset_and_jitter_protection(self) -> None:
+        from agent.hip_skeleton_agent import (
+            GateOutcome,
+            LLMCallResult,
+            _write_json,
+            run_skeleton_campaign,
+        )
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+        judge_seen_slots: dict[int, list[str]] = {}
+        judge_seen_tried: dict[int, list[dict]] = {}
+        judge_seen_cf: dict[int, int] = {}
+        eval_calls: list[tuple[str, str]] = []
+
+        sk1 = '{"bm":64,"bn":64,"bk":32,"wm":2,"wn":2,"precision":"f16_mmac","b_layout":"transposed_vec4","pad_a":4,"pad_b":4,"pipeline":"reg_prefetch","group_m":8}'
+        sk2 = '{"bm":128,"bn":128,"bk":32,"wm":4,"wn":4,"precision":"f16_mmac","b_layout":"transposed_vec4","pad_a":4,"pad_b":4,"pipeline":"double_buffer","group_m":8}'
+        sk3 = '{"bm":64,"bn":128,"bk":32,"wm":2,"wn":4,"precision":"f16_mmac","b_layout":"transposed_vec4","pad_a":4,"pad_b":4,"pipeline":"reg_prefetch","group_m":8}'
+
+        class _GateTransport:
+            def __init__(self) -> None:
+                self.cur_round = 0
+
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role})
+                if role == "judge":
+                    r_idx = int(user_payload["round"])
+                    self.cur_round = r_idx
+                    lsq = next(r for r in user_payload["regimes"] if r["regime_id"] == "large_square")
+                    judge_seen_slots[r_idx] = [s["slot_id"] for s in lsq.get("editable_slots", [])]
+                    mcf = next(r for r in user_payload["regimes"] if r["regime_id"] == "medium_cu_fill")
+                    judge_seen_tried[r_idx] = list(mcf.get("already_tried_knobs", []))
+                    judge_seen_cf[r_idx] = int(mcf.get("consecutive_failures", 0))
+                    if r_idx in (1, 2, 3, 4, 5, 6, 7):
+                        target = "large_square"
+                    else:
+                        target = "medium_cu_fill"
+                    parsed = {
+                        "target_regime_id": target,
+                        "hypothesis": f"round {r_idx}",
+                        "preferred_action": "slot_patch" if r_idx in (2, 3, 4, 6) else "instantiate_skeleton",
+                        "target_knobs_json": sk1 if r_idx == 1 else (sk2 if r_idx == 5 else sk3),
+                        "stop_early": False,
+                    }
+                else:
+                    r_idx = self.cur_round
+                    rid = user_payload["regime_id"]
+                    if rid == "large_square" and r_idx == 1:
+                        parsed = {"action": "instantiate_skeleton", "knobs_json": sk1, "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "sk1"}
+                    elif rid == "large_square" and r_idx == 2:
+                        # Review Focus #4: hallucinate locked GEMM_EPILOGUE when skeleton_attempts==1
+                        parsed = {"action": "slot_patch", "knobs_json": "{}", "slot_id": "GEMM_EPILOGUE", "replacement_code": "return hlk_f32_to_f16_rn(acc_val);", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "hallucinated locked epilogue"}
+                    elif rid == "large_square" and r_idx in (3, 4):
+                        parsed = {"action": "slot_patch", "knobs_json": "{}", "slot_id": "GEMM_K_LOOP_SCHEDULE", "replacement_code": f"// core attempt {r_idx}\nif (k_full_tiles > 0) {{ prefetch_ab(0); commit_ab(0); __syncthreads(); for (int kt = 0; kt < k_full_tiles; ++kt) {{ compute_tile(0); __syncthreads(); }} }}", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "core"}
+                    elif rid == "large_square" and r_idx == 5:
+                        parsed = {"action": "instantiate_skeleton", "knobs_json": sk2, "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "sk2 reset"}
+                    elif rid == "large_square" and r_idx == 6:
+                        parsed = {"action": "slot_patch", "knobs_json": "{}", "slot_id": "GEMM_EPILOGUE", "replacement_code": "return __float2half_rn(acc_val);", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "epilogue once"}
+                    elif rid == "large_square" and r_idx == 7:
+                        parsed = {"action": "instantiate_skeleton", "knobs_json": sk3, "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "sk3"}
+                    else:
+                        parsed = {"action": "instantiate_skeleton", "knobs_json": sk1, "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "jitter test"}
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 20, "completion_tokens": 10})
+                return LLMCallResult(parsed=parsed, prompt_tokens=20, completion_tokens=10, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _GateEngine:
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("matmul_v1", spec=loaded)
+                return "g0-0", {r["shape_id"]: {"g0_median_us": 100.0, "pytorch_median_us": 120.0, "vs_pytorch_speedup": 1.2} for r in shapes}, {}
+
+            def evaluate_candidate(self, *, task_key, regime_id, rows, portfolio, g0_bundle_id, parent_bundle_id, variant, work_dir, collect_pmc):
+                eval_calls.append((regime_id, variant.primitive_id))
+                if regime_id == "large_square":
+                    if "+slot:" in variant.primitive_id:
+                        return GateOutcome(passed=True, kept=False, parent_statuses={r["shape_id"]: "flat" for r in rows}, min_speedups_vs_parent={r["shape_id"]: 1.0 for r in rows}, regime_geomean_vs_parent=1.0)
+                    sp = round(2.0 + 0.5 * len(eval_calls), 2)
+                    return GateOutcome(passed=True, kept=True, statuses={r["shape_id"]: "gain" for r in rows}, min_speedups_vs_g0={r["shape_id"]: sp for r in rows}, regime_geomean_vs_g0=sp, new_bundle_id=f"b-{len(eval_calls)}")
+                # Unpromoted medium_cu_fill: high-gain unstable after reconfirm
+                return GateOutcome(
+                    passed=True,
+                    kept=False,
+                    statuses={r["shape_id"]: "unstable" for r in rows},
+                    min_speedups_vs_g0={r["shape_id"]: 2.4 for r in rows},
+                    regime_geomean_vs_g0=2.4,
+                    reconfirmed=True,
+                )
+
+            def evaluate_final(self, *, task_key, g0_bundle_id, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("matmul_v1", spec=loaded)
+                return {"g0_bundle_id": g0_bundle_id, "final_bundle_id": "b-final", "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 50.0, "pytorch_median_us": 120.0, "vs_pytorch_speedup": 2.4} for r in shapes}, "holdout": {}}
+
+        with tempfile.TemporaryDirectory() as td:
+            traj = run_skeleton_campaign(
+                task_key="matmul_v1",
+                arm="full_isa_pmc",
+                rounds=10,
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=_GateTransport(),
+                engine=_GateEngine(),
+                enable_slot_patch=True,
+                cooldown_failures=4,
+            )
+            # R2: after 1 skeleton on GEMM, only GEMM_K_LOOP_SCHEDULE unlocked (GEMM_EPILOGUE omitted)
+            self.assertEqual(judge_seen_slots[2], ["GEMM_K_LOOP_SCHEDULE"])
+            # Review Focus #4: hallucinated locked GEMM_EPILOGUE rejected at Gate 0 before engine evaluation
+            r2_att = traj["rounds"][1]["attempts"][0]
+            self.assertEqual(r2_att["failed_stage"], "gate0_slot_locked")
+            self.assertIn("locked", r2_att["diagnostic"].lower())
+            self.assertFalse(any("GEMM_EPILOGUE" in pid and rid == "large_square" for rid, pid in eval_calls[:2]))
+            # R5: after 2 core slot failures (R3, R4), GEMM_K_LOOP_SCHEDULE locked -> editable_slots empty
+            self.assertEqual(judge_seen_slots[5], [])
+            # R6: after promoting sk2 (skeleton_attempts==2), slot_failures reset -> both core and epilogue unlocked
+            self.assertEqual(set(judge_seen_slots[6]), {"GEMM_K_LOOP_SCHEDULE", "GEMM_EPILOGUE"})
+            # R7: after 1 epilogue failure in R6, GEMM_EPILOGUE locked immediately while core remains open
+            self.assertEqual(judge_seen_slots[7], ["GEMM_K_LOOP_SCHEDULE"])
+            # R8 -> R9: first jitter strike on unpromoted medium_cu_fill spared from cooldown & NOT added to tried_knobs
+            self.assertEqual(judge_seen_cf[9], 0)
+            self.assertEqual(judge_seen_tried[9], [])
+            # R9 -> R10: 2nd consecutive jitter strike is NOT spared -> consecutive_failures increments to 1
+            self.assertEqual(judge_seen_cf[10], 1)
+            self.assertEqual(len(judge_seen_tried[10]), 1)
+            self.assertEqual(traj["cost_ledger"]["jitter_spared_retries"], 1)
+
+    def test_v7_single_regime_autosplit_parent_inheritance_and_budget(self) -> None:
+        from agent.hip_skeleton_agent import (
+            GateOutcome,
+            LLMCallResult,
+            _write_json,
+            run_skeleton_campaign,
+        )
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+        captured_judge_payloads: list[dict] = []
+        captured_portfolios: list = []
+
+        class _AutoSplitTransport:
+            def __init__(self) -> None:
+                self.cur_round = 0
+
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role})
+                if role == "gen_coder":
+                    parsed = {
+                        "symbol": "add_relu_v7_c0",
+                        "hip_source": (
+                            'extern "C" __global__ void add_relu_v7_c0(const __half* __restrict__ a, const __half* __restrict__ b, __half* __restrict__ output) {\n'
+                            "    size_t i = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;\n"
+                            "    if (i < static_cast<size_t>(HIP_NUMEL)) {\n"
+                            "        __half s = hlk_f32_to_f16_rn(hlk_f16_to_f32(a[i]) + hlk_f16_to_f32(b[i]));\n"
+                            "        output[i] = (hlk_f16_to_f32(s) > 0.0f) ? s : __float2half_rn(0.0f);\n"
+                            "    }\n"
+                            "}\n"
+                        ),
+                        "grid_x": "ceildiv(HIP_NUMEL, 256)",
+                        "grid_y": "1",
+                        "grid_z": "1",
+                        "block_x": 256,
+                        "shared_bytes_expr": "0",
+                        "rationale": "c0",
+                    }
+                elif role == "judge":
+                    captured_judge_payloads.append(user_payload)
+                    r_idx = int(user_payload["round"])
+                    self.cur_round = r_idx
+                    sp = '{"parent_regime":"all_shapes","child_regime":"small_numel","expr":"NUMEL","op":"<=","threshold":65536}' if r_idx == 3 else ""
+                    target = "small_numel" if r_idx >= 3 else "all_shapes"
+                    parsed = {
+                        "target_regime_id": target,
+                        "hypothesis": f"r{r_idx}",
+                        "preferred_action": "instantiate_skeleton",
+                        "target_knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":2}' if r_idx == 1 else '{"block_threads":64,"vec_width":8,"items_per_thread":1}',
+                        "split_rule_json": sp,
+                        "stop_early": r_idx >= 4,
+                    }
+                else:
+                    r_idx = self.cur_round
+                    kn = '{"block_threads":256,"vec_width":8,"items_per_thread":2}' if r_idx == 1 else ('{"block_threads":512,"vec_width":8,"items_per_thread":4}' if r_idx == 2 else '{"block_threads":64,"vec_width":8,"items_per_thread":1}')
+                    parsed = {"action": "instantiate_skeleton", "knobs_json": kn, "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "ok"}
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 25, "completion_tokens": 12})
+                return LLMCallResult(parsed=parsed, prompt_tokens=25, completion_tokens=12, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _AutoSplitEngine:
+            def __init__(self) -> None:
+                self.n = 0
+                self.rereg = 0
+
+            def validate_generated_c0(self, *, task_key, rows, variant, work_dir):
+                return GateOutcome(passed=True, kept=True, isa={"isa_flags": []})
+
+            def register_portfolio(self, portfolio):
+                self.rereg += 1
+                captured_portfolios.append(portfolio)
+                return f"b-reg-{self.rereg}"
+
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("add_relu_fp16_v1", spec=loaded)
+                return "c0-0", {r["shape_id"]: {"g0_median_us": 40.0, "pytorch_median_us": 80.0, "vs_pytorch_speedup": 2.0} for r in shapes}, {}
+
+            def evaluate_candidate(self, *, task_key, regime_id, rows, portfolio, g0_bundle_id, parent_bundle_id, variant, work_dir, collect_pmc):
+                self.n += 1
+                if self.n == 1:
+                    return GateOutcome(passed=True, kept=True, statuses={r["shape_id"]: "gain" for r in rows}, min_speedups_vs_g0={r["shape_id"]: 1.8 for r in rows}, regime_geomean_vs_g0=1.8, new_bundle_id="b-1")
+                if self.n == 2:
+                    shape_dims = {r["shape_id"]: {"N": r["values"][0], "NUMEL": r["values"][0]} for r in rows}
+                    return GateOutcome(
+                        passed=True,
+                        kept=False,
+                        parent_statuses={r["shape_id"]: ("gain" if r["values"][0] > 65536 else "loss") for r in rows},
+                        min_speedups_vs_parent={r["shape_id"]: (1.4 if r["values"][0] > 65536 else 0.85) for r in rows},
+                        regime_geomean_vs_parent=1.1,
+                        conflict_signal={
+                            "baseline": "parent",
+                            "gain_shapes": [r["shape_id"] for r in rows if r["values"][0] > 65536],
+                            "loss_shapes": [r["shape_id"] for r in rows if r["values"][0] <= 65536],
+                            "shape_dims": shape_dims,
+                            "recommendation": "split_regime",
+                        },
+                    )
+                return GateOutcome(passed=True, kept=True, parent_statuses={r["shape_id"]: "gain" for r in rows}, min_speedups_vs_parent={r["shape_id"]: 1.3 for r in rows}, regime_geomean_vs_parent=1.3, new_bundle_id=f"b-{self.n}")
+
+            def evaluate_final(self, *, task_key, g0_bundle_id, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("add_relu_fp16_v1", spec=loaded)
+                return {"g0_bundle_id": g0_bundle_id, "final_bundle_id": "b-final", "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 20.0, "pytorch_median_us": 80.0, "vs_pytorch_speedup": 4.0} for r in shapes}, "holdout": {"opt_status": "provisional_pass"}}
+
+        with tempfile.TemporaryDirectory() as td:
+            eng = _AutoSplitEngine()
+            traj = run_skeleton_campaign(
+                task_key="add_relu_fp16_v1",
+                arm="full_isa_pmc",
+                rounds=0,
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=_AutoSplitTransport(),
+                engine=eng,
+                from_scratch=True,
+                regime_mode="single",
+                holdout_spec="configs/hip_v7_pilot_holdout_v1.json",
+                allow_custom_splits=True,
+                max_custom_splits=3,
+                enable_slot_patch=True,
+                cooldown_failures=2,
+            )
+            # Started at 6 rounds, +2 after split in R3 -> 8 rounds
+            self.assertEqual(traj["plan"]["regime_mode"], "single")
+            self.assertEqual(traj["plan"]["holdout_spec"], "configs/hip_v7_pilot_holdout_v1.json")
+            self.assertEqual(traj["plan"]["rounds"], 8)
+            # R3 Judge payload saw conflict_signal with shape_dims, zero cooldown failure, and pareto_conflict_needs_split headroom
+            r3_all = next(r for r in captured_judge_payloads[2]["regimes"] if r["regime_id"] == "all_shapes")
+            self.assertEqual(r3_all["consecutive_failures"], 0)
+            self.assertIn("shape_dims", r3_all["conflict_signal"])
+            self.assertIn("pareto_conflict_needs_split", r3_all["optimization_headroom"]["reasons"])
+            # Split inherited parent's promoted variant & re-registered bundle
+            self.assertGreaterEqual(eng.rereg, 1)
+            self.assertIn("small_numel", captured_portfolios[0].variants)
+            self.assertEqual(captured_portfolios[0].regime_mode, "single")
+
 
 if __name__ == "__main__":
     unittest.main()

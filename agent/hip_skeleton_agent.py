@@ -55,7 +55,7 @@ from optimization.hip_seed_extractor import (
     build_task_abi_contract,
     initialize_portfolio_from_frozen_g0,
 )
-from optimization.hip_verifier import preflight_hip_variant
+from optimization.hip_v7_preflight import preflight_hip_variant_v7
 from optimization.shape_gates import assess_windows
 from optimization.shape_registry import load_shape_spec, task_shapes
 from runner.device_package import LaunchGraph, checked_graph, prepare_launch
@@ -744,6 +744,36 @@ def _pick_non_cooled_regime(
     return max(non_cooled, key=_score)
 
 
+def _unlocked_slot_ids_for_regime(
+    task_key: str,
+    hip_source: str,
+    st: Mapping[str, Any],
+    *,
+    core_slot_fail_cap: int = 2,
+    epilogue_slot_fail_cap: int = 1,
+) -> set[str]:
+    """Return currently unlocked `@SLOT` IDs for a regime based on tier and failure history."""
+    if int(st.get("promoted_count", 0)) < 1 or not hip_source:
+        return set()
+    slots = extract_slots(hip_source)
+    if not slots:
+        return set()
+    skel_attempts = int(st.get("skeleton_attempts", 0))
+    min_skel_epilogue = 2 if task_key in ("matmul_v1", "matmul_bias_silu_v1") else 1
+    slot_failures = st.get("slot_failures") or {}
+    unlocked: set[str] = set()
+    for sid, info in slots.items():
+        tier = str(info.get("tier", "epilogue"))
+        fails = int(slot_failures.get(sid, 0))
+        if tier == "core":
+            if core_slot_fail_cap <= 0 or fails < core_slot_fail_cap:
+                unlocked.add(sid)
+        else:
+            if skel_attempts >= min_skel_epilogue and (epilogue_slot_fail_cap <= 0 or fails < epilogue_slot_fail_cap):
+                unlocked.add(sid)
+    return unlocked
+
+
 def _compute_optimization_headroom(
     *,
     promoted_count: int,
@@ -751,13 +781,17 @@ def _compute_optimization_headroom(
     pmc: Mapping[str, Any] | None,
     last_gain: float | None,
     time_share_pct: float,
+    conflict_signal: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute transparent, threshold-free optimization headroom strictly from measured signals."""
     score = 0
     reasons: list[str] = []
     if promoted_count == 0:
-        score += 3
+        score += 5
         reasons.append("unpromoted_base")
+    if conflict_signal:
+        score += 4
+        reasons.append("pareto_conflict_needs_split")
 
     flags = list((isa or {}).get("isa_flags") or ())
     if flags:
@@ -897,6 +931,7 @@ def build_judge_payload(
                 pmc=san_pmc,
                 last_gain=last_gain_map.get(rid),
                 time_share_pct=time_share,
+                conflict_signal=st.get("conflict_signal"),
             )
         regimes_view.append(entry)
 
@@ -942,6 +977,7 @@ def build_coder_payload(
     enable_slot_patch: bool = False,
     parent_hip_source: str | None = None,
     parent_primitive_id: str | None = None,
+    allowed_slot_ids: set[str] | frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Coder payload intentionally excludes isolated Debugger diagnostics."""
     payload: dict[str, Any] = {
@@ -955,7 +991,7 @@ def build_coder_payload(
         "skeleton": describe_skeleton_for_task(task_key),
     }
     if enable_slot_patch and parent_hip_source:
-        slots = describe_slots_for_source(parent_hip_source)
+        slots = describe_slots_for_source(parent_hip_source, allowed_slot_ids=allowed_slot_ids)
         if slots:
             payload["slot_patch_mode"] = True
             payload["parent_primitive_id"] = parent_primitive_id or ""
@@ -1028,9 +1064,10 @@ SYSTEM_JUDGE_SPLIT = (
 )
 
 _SLOT_JUDGE_CLAUSE = (
-    " In HIP-Forge v5, once a regime already has promoted_count >= 1 (especially after all regimes are promoted), "
-    "you SHOULD use preferred_action='slot_patch' (with target_knobs_json='{}') on the highest-headroom promoted regime "
-    "to refine its locked @SLOT micro-kernel body beyond the skeleton library ceiling (e.g. exp2f on gfx936, __hadd2/__hmax2, fmaf, accumulation order)."
+    " In HIP-Forge v7, once a regime already has promoted_count >= 1 and exposes unlocked editable_slots, "
+    "prioritize tier='core' slots (e.g. ELEMENTWISE_MAIN_LOOP, REDUCE_MAIN_LOOP, LAYERNORM_STATS_REDUCE, GEMM_K_LOOP_SCHEDULE) "
+    "with preferred_action='slot_patch' (target_knobs_json='{}') when PMC/ISA signals show memory stalls, loop overhead, or unhoisted branches "
+    "to surpass the skeleton library ceiling. Only use tier='epilogue' slots after core skeleton knobs and core slots are explored."
 )
 
 SYSTEM_JUDGE_SLOT = SYSTEM_JUDGE + _SLOT_JUDGE_CLAUSE
@@ -1048,14 +1085,15 @@ SYSTEM_CODER_PATCH = (
 )
 
 SYSTEM_CODER_SLOT = (
-    "You are the Coder role in HIP-Forge v5 (template-anchored slot patching for BW1000 gfx936, Wave64, no AGPR). "
-    "The parent skeleton ABI, extern \"C\" signature, tail guards, and launch spec are LOCKED outside the slot. "
-    "When preferred_action='slot_patch' (or when revisiting a promoted regime whose editable_slots still hold baseline code), "
-    "emit action='slot_patch' (pick one slot_id from editable_slots and provide ONLY the concise 1-30 line "
-    "C++/HIP body in replacement_code, leaving knobs_json='{}') to beat the skeleton library ceiling "
-    "(e.g. replace expf(-x) with exp2f(-x * 1.4426950408889634f) on gfx936, use __hadd2/__hmax2 for FP16x2, fmaf, or improved accumulation order). "
+    "You are the Coder role in HIP-Forge v7 (tiered core & epilogue slot patching for BW1000 gfx936, Wave64, no AGPR). "
+    "The parent skeleton ABI, extern \"C\" signature, and launch spec are LOCKED outside the slot. "
+    "When preferred_action='slot_patch' and editable_slots is non-empty, pick ONE slot_id strictly from editable_slots "
+    "(strongly prefer tier='core' loop/memory/schedule slots over tier='epilogue' slots when both appear) and provide ONLY "
+    "the C++/HIP body in replacement_code (leaving knobs_json='{}'). For core slots, target real gfx936 bottlenecks: "
+    "batched uint4 MLP loads / __builtin_nontemporal_load/store on streaming elementwise, unrolled dual-accumulator reduction loops, "
+    "hoisting full_mn&&aligned_ab outside double_buffer K loops, #pragma unroll 2, or __builtin_amdgcn_sched_barrier(0). "
     "Otherwise emit action='instantiate_skeleton' with untried knobs_json from skeleton.allowed_knobs (leaving slot_id='', replacement_code=''). "
-    "NEVER redefine hlk_* helpers, emit extern \"C\"/__global__, or use CUDA __shfl_*_sync / 0xffffffff. "
+    "NEVER use #define/#undef/#include, redefine hlk_* helpers, emit extern \"C\"/__global__, or use CUDA __shfl_*_sync / 0xffffffff. "
     "Output strictly valid JSON matching the schema."
 )
 
@@ -1313,11 +1351,13 @@ class LiveBW1000EvaluationEngine:
         bound_env: dict[str, str],
         shape_spec: str,
         cpu_affinity: list[int],
+        holdout_spec: str | Path = "configs/paired_agent_holdout_v1.json",
     ) -> None:
         self.task_key = task_key
         self.selected_card = selected_card
         self.bound_env = bound_env
         self.shape_spec = shape_spec
+        self.holdout_spec = str(holdout_spec)
         self.cpu_affinity = cpu_affinity
         self.abi = build_task_abi_contract(task_key, shape_spec=shape_spec)
         self.store = CandidateStore(STORE)
@@ -1358,6 +1398,10 @@ class LiveBW1000EvaluationEngine:
             cases.append(("uniform-s59007-negA", (-inp59[0].clone(), inp59[1].clone(), inp59[2].clone())))
         return cases
 
+    def register_portfolio(self, portfolio: MultiShapePortfolio) -> str:
+        """Persist an updated MultiShapePortfolio and return its CandidateStore bundle ID."""
+        return register_portfolio_bundle(self.store, portfolio, shape_spec=self.shape_spec).id
+
     def evaluate_baseline(
         self,
         portfolio: MultiShapePortfolio,
@@ -1368,7 +1412,12 @@ class LiveBW1000EvaluationEngine:
         if rep.get("status") != "provisional_pass":
             raise RuntimeError(f"G0 baseline eval failed: {rep.get('status')}")
         metrics = _extract_timing_metrics(rep)
-        grouped = partition_task_shapes(self.task_key, task_shapes(self.task_key, spec=load_shape_spec(self.shape_spec)))
+        grouped = partition_task_shapes(
+            self.task_key,
+            task_shapes(self.task_key, spec=load_shape_spec(self.shape_spec)),
+            custom_splits=portfolio.custom_splits,
+            regime_mode=portfolio.regime_mode,
+        )
         pmc_map: dict[str, dict[str, Any]] = {}
         for rid, rows in grouped.items():
             anchor = str(rows[0]["shape_id"])
@@ -1396,8 +1445,8 @@ class LiveBW1000EvaluationEngine:
         import torch
 
         del task_key
-        # Gate 0: static preflight
-        gate0 = preflight_hip_variant(self.abi, variant, rows)
+        # Gate 0: static preflight (v7 wrapper exempts launch_bounds/block-thread constants)
+        gate0 = preflight_hip_variant_v7(self.abi, variant, rows)
         if not gate0.passed:
             return GateOutcome(passed=False, failed_stage="gate0_preflight", diagnostic=json.dumps(gate0.errors, ensure_ascii=False))
 
@@ -1519,11 +1568,22 @@ class LiveBW1000EvaluationEngine:
             loss_shapes = [sid for sid, st in statuses.items() if st == "loss"]
         conflict_signal: dict[str, Any] | None = None
         if gain_shapes and loss_shapes:
+            shape_dims: dict[str, dict[str, int]] = {}
+            for r in rows:
+                sid_r = str(r["shape_id"])
+                vals_r = [int(v) for v in r["values"]]
+                d_map = {str(ax): vals_r[i] for i, ax in enumerate(self.abi.axes) if i < len(vals_r)}
+                prod = 1
+                for v in vals_r:
+                    prod *= v
+                d_map["NUMEL"] = prod
+                shape_dims[sid_r] = d_map
             conflict_signal = {
                 "baseline": "parent" if has_parent else "g0",
                 "gain_shapes": gain_shapes,
                 "loss_shapes": loss_shapes,
                 "min_speedups": min_sp,
+                "shape_dims": shape_dims,
                 "recommendation": "split_regime",
             }
         keep = (not loss_shapes) and bool(gain_shapes)
@@ -1563,7 +1623,7 @@ class LiveBW1000EvaluationEngine:
         import torch
 
         del task_key
-        gate0 = preflight_hip_variant(self.abi, variant, rows)
+        gate0 = preflight_hip_variant_v7(self.abi, variant, rows)
         if not gate0.passed:
             return GateOutcome(passed=False, failed_stage="gate0_preflight", diagnostic=json.dumps(gate0.errors, ensure_ascii=False))
 
@@ -1664,7 +1724,7 @@ class LiveBW1000EvaluationEngine:
         metrics = _extract_timing_metrics(rep) if rep.get("status") == "provisional_pass" else {}
 
         holdout: dict[str, Any] = {}
-        h_path = Path("configs/paired_agent_holdout_v1.json")
+        h_path = Path(self.holdout_spec)
         if h_path.is_file():
             h_spec = load_shape_spec(h_path)
             if task_key in {r["task_key"] for r in h_spec["tasks"]}:
@@ -1681,6 +1741,7 @@ class LiveBW1000EvaluationEngine:
                         self.abi,
                         portfolio.variants["__default__"],
                         shape_spec=str(h_path),
+                        regime_mode=portfolio.regime_mode,
                     )
                     h_g0 = register_portfolio_bundle(self.store, h_base_p, shape_spec=str(h_path))
                     h_opt_p = h_base_p
@@ -1736,6 +1797,10 @@ def run_skeleton_campaign(
     max_custom_splits: int = 1,
     gen_max_tokens: int = 8192,
     cooldown_failures: int = 2,
+    regime_mode: str = "prior",
+    holdout_spec: str | Path | None = None,
+    core_slot_fail_cap: int = 2,
+    epilogue_slot_fail_cap: int = 1,
     seed: int | None = None,
     temperature: float | None = None,
 ) -> dict[str, Any]:
@@ -1744,16 +1809,22 @@ def run_skeleton_campaign(
         raise ValueError(f"unsupported arm {arm!r}; choose from {ABLATION_ARMS}")
     if task_key not in SKELETON_CATALOG:
         raise ValueError(f"no gfx936 skeleton registered for {task_key!r}")
+    if regime_mode not in ("prior", "single"):
+        raise ValueError(f"unsupported regime_mode {regime_mode!r}; expected 'prior' or 'single'")
+
+    if regime_mode == "single":
+        allow_custom_splits = True
+        max_custom_splits = max(int(max_custom_splits), 3)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     loaded = load_shape_spec(shape_spec)
     shapes = task_shapes(task_key, spec=loaded)
     regime_cfg = load_hip_regime_config()
     active_splits: list[dict[str, Any]] = []
-    grouped = partition_task_shapes(task_key, shapes, config=regime_cfg)
+    grouped = partition_task_shapes(task_key, shapes, config=regime_cfg, regime_mode=regime_mode)
     adaptive_rounds = rounds <= 0
     if adaptive_rounds:
-        rounds = compute_adaptive_rounds(len(grouped))
+        rounds = 6 if regime_mode == "single" else compute_adaptive_rounds(len(grouped))
 
     if from_scratch:
         sys_ver = "hip_skeleton_agent_v6_unified"
@@ -1771,6 +1842,10 @@ def run_skeleton_campaign(
         "rounds": rounds,
         "adaptive_rounds": adaptive_rounds,
         "cooldown_failures": int(cooldown_failures),
+        "regime_mode": regime_mode,
+        "holdout_spec": str(holdout_spec) if holdout_spec is not None else "configs/paired_agent_holdout_v1.json",
+        "core_slot_fail_cap": int(core_slot_fail_cap),
+        "epilogue_slot_fail_cap": int(epilogue_slot_fail_cap),
         "max_repairs": max_repairs,
         "shape_spec": shape_spec,
         "device_index": (device_info or {}).get("runtime_index"),
@@ -1807,6 +1882,10 @@ def run_skeleton_campaign(
         "skeleton_attempts": 0,
         "slot_patch_attempts": 0,
         "slot_patch_promoted": 0,
+        "core_slot_attempts": 0,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
         "custom_hip_attempts": 0,
         "custom_hip_promoted": 0,
         "custom_splits_applied": 0,
@@ -1816,6 +1895,7 @@ def run_skeleton_campaign(
         "gate3_promoted": 0,
         "gate3_rejected": 0,
         "gate3_reconfirm_retries": 0,
+        "jitter_spared_retries": 0,
         "pareto_conflicts": 0,
         "cooldown_redirects": 0,
     }
@@ -1926,9 +2006,23 @@ def run_skeleton_campaign(
             }
             _write_json(out_dir / "trajectory.json", fail_traj)
             return fail_traj
-        portfolio = initialize_portfolio_from_generated_hip(task_key, abi, c0_variant, shape_spec=shape_spec)
+        portfolio = initialize_portfolio_from_generated_hip(
+            task_key, abi, c0_variant, shape_spec=shape_spec, regime_mode=regime_mode
+        )
     else:
         portfolio = initialize_portfolio_from_frozen_g0(task_key, shape_spec=shape_spec)
+        if regime_mode != "prior":
+            portfolio = MultiShapePortfolio(
+                task_key=portfolio.task_key,
+                task_hash=portfolio.task_hash,
+                shape_spec_version=portfolio.shape_spec_version,
+                g0_candidate_id=portfolio.g0_candidate_id,
+                g0_source_py=portfolio.g0_source_py,
+                abi=portfolio.abi,
+                variants=dict(portfolio.variants),
+                custom_splits=portfolio.custom_splits,
+                regime_mode=regime_mode,
+            )
 
     if shared_baseline is not None and not from_scratch:
         g0_bundle_id, g0_metrics, g0_pmc = shared_baseline
@@ -1941,6 +2035,9 @@ def run_skeleton_campaign(
         regime_state[rid] = {
             "promoted_count": 0,
             "consecutive_failures": 0,
+            "skeleton_attempts": 0,
+            "slot_failures": {},
+            "jitter_strikes": 0,
             "conflict_signal": None,
             "current_knobs": None,
             "tried_knobs": [],
@@ -2014,10 +2111,16 @@ def run_skeleton_campaign(
                 for rv in j_payload.get("regimes", []):
                     rrid = rv.get("regime_id")
                     pvar = portfolio.variants.get(rrid) if rrid else None
-                    if pvar is not None:
-                        slots = describe_slots_for_source(pvar.hip_source)
-                        if slots:
-                            rv["editable_slots"] = slots
+                    if pvar is not None and rrid in regime_state:
+                        unlocked = _unlocked_slot_ids_for_regime(
+                            task_key,
+                            pvar.hip_source,
+                            regime_state[rrid],
+                            core_slot_fail_cap=core_slot_fail_cap,
+                            epilogue_slot_fail_cap=epilogue_slot_fail_cap,
+                        )
+                        slots = describe_slots_for_source(pvar.hip_source, allowed_slot_ids=unlocked)
+                        rv["editable_slots"] = slots
             if enable_slot_patch and allow_custom_splits:
                 j_sys, j_schema = SYSTEM_JUDGE_SLOT_SPLIT, JUDGE_SLOT_SPLIT_SCHEMA
             elif enable_slot_patch:
@@ -2051,6 +2154,7 @@ def run_skeleton_campaign(
                         shapes,
                         custom_splits=trial_splits,
                         config=regime_cfg,
+                        regime_mode=regime_mode,
                     )
                     pr = sp["parent_regime"]
                     cr = sp["child_regime"]
@@ -2058,7 +2162,7 @@ def run_skeleton_campaign(
                         active_splits = trial_splits
                         grouped = trial_grouped
                         ledger["custom_splits_applied"] += 1
-                        # Update parent & seed child regime states cleanly
+                        # Update parent & seed child regime states cleanly (inherit promoted parent variant when present)
                         p_old = regime_state[pr]
                         p_sids = {str(r["shape_id"]) for r in grouped[pr]}
                         c_sids = {str(r["shape_id"]) for r in grouped[cr]}
@@ -2070,17 +2174,43 @@ def run_skeleton_campaign(
                             "shape_timings": {sid: p_old["shape_timings"].get(sid, g0_metrics.get(sid, {})) for sid in p_sids},
                             "shape_min_vs_g0": {sid: float(old_min_map.get(sid, 1.0)) for sid in p_sids},
                         }
+                        pvar_inherit = portfolio.variants.get(pr)
+                        if pvar_inherit is not None:
+                            child_var = HIPRegimeVariant(
+                                regime_id=cr,
+                                hip_source=pvar_inherit.hip_source,
+                                launch_spec=pvar_inherit.launch_spec,
+                                primitive_id=pvar_inherit.primitive_id,
+                                parent_regime_source=pvar_inherit.parent_regime_source,
+                                round_index=pvar_inherit.round_index,
+                            )
+                            portfolio = portfolio.with_variant(child_var, extra_splits=active_splits)
+                            reg_fn = getattr(engine, "register_portfolio", None)
+                            if callable(reg_fn):
+                                parent_bundle_id = reg_fn(portfolio)
+                            child_timings = {sid: p_old["shape_timings"].get(sid, g0_metrics.get(sid, {})) for sid in c_sids}
+                            child_min_vs_g0 = {sid: float(old_min_map.get(sid, 1.0)) for sid in c_sids}
+                            child_best_geo = round(_geomean(list(child_min_vs_g0.values())) or 1.0, 4)
+                            child_cur_knobs = p_old.get("current_knobs")
+                        else:
+                            child_timings = {sid: g0_metrics.get(sid, {}) for sid in c_sids}
+                            child_min_vs_g0 = {sid: 1.0 for sid in c_sids}
+                            child_best_geo = 1.0
+                            child_cur_knobs = None
                         regime_state[cr] = {
                             "promoted_count": 0,
                             "consecutive_failures": 0,
+                            "skeleton_attempts": 0,
+                            "slot_failures": {},
+                            "jitter_strikes": 0,
                             "conflict_signal": None,
-                            "current_knobs": None,
+                            "current_knobs": child_cur_knobs,
                             "tried_knobs": [],
-                            "shape_timings": {sid: g0_metrics.get(sid, {}) for sid in c_sids},
-                            "shape_min_vs_g0": {sid: 1.0 for sid in c_sids},
-                            "isa": None,
-                            "pmc": g0_pmc.get(pr),
-                            "best_geo_vs_g0": 1.0,
+                            "shape_timings": child_timings,
+                            "shape_min_vs_g0": child_min_vs_g0,
+                            "isa": p_old.get("isa") if pvar_inherit is not None else c0_isa,
+                            "pmc": p_old.get("pmc") if pvar_inherit is not None else g0_pmc.get(pr),
+                            "best_geo_vs_g0": child_best_geo,
                         }
                         rec["split_applied"] = sp
                         if adaptive_rounds and rounds < 12:
@@ -2106,12 +2236,18 @@ def run_skeleton_campaign(
             rec["regime_id"] = rid
 
             cur_var = portfolio.variants.get(rid)
-            use_slot = bool(
-                enable_slot_patch
-                and cur_var is not None
-                and regime_state[rid]["promoted_count"] >= 1
-                and extract_slots(cur_var.hip_source)
+            unlocked_slots = (
+                _unlocked_slot_ids_for_regime(
+                    task_key,
+                    cur_var.hip_source,
+                    regime_state[rid],
+                    core_slot_fail_cap=core_slot_fail_cap,
+                    epilogue_slot_fail_cap=epilogue_slot_fail_cap,
+                )
+                if (enable_slot_patch and cur_var is not None)
+                else set()
             )
+            use_slot = bool(enable_slot_patch and cur_var is not None and unlocked_slots)
             use_patch = bool(
                 not use_slot
                 and enable_patch_refine
@@ -2128,6 +2264,7 @@ def run_skeleton_campaign(
                 enable_slot_patch=use_slot,
                 parent_hip_source=cur_var.hip_source if (use_slot or use_patch) else None,
                 parent_primitive_id=cur_var.primitive_id if (use_slot or use_patch) else None,
+                allowed_slot_ids=unlocked_slots if use_slot else None,
             )
             c_sys = SYSTEM_CODER_SLOT if use_slot else (SYSTEM_CODER_PATCH if use_patch else SYSTEM_CODER)
             c_schema = CODER_SLOT_SCHEMA if use_slot else CODER_SCHEMA
@@ -2153,16 +2290,87 @@ def run_skeleton_campaign(
 
         max_tries = 1 if arm == "single_agent" else (1 + max_repairs)
         cur_parent_var = portfolio.variants.get(rid)
-        parent_slots = describe_slots_for_source(cur_parent_var.hip_source) if (enable_slot_patch and cur_parent_var is not None) else []
+        round_unlocked_slots = (
+            _unlocked_slot_ids_for_regime(
+                task_key,
+                cur_parent_var.hip_source,
+                regime_state[rid],
+                core_slot_fail_cap=core_slot_fail_cap,
+                epilogue_slot_fail_cap=epilogue_slot_fail_cap,
+            )
+            if (enable_slot_patch and cur_parent_var is not None)
+            else set()
+        )
+        parent_slots = (
+            describe_slots_for_source(cur_parent_var.hip_source, allowed_slot_ids=round_unlocked_slots)
+            if (enable_slot_patch and cur_parent_var is not None)
+            else []
+        )
+        spared_this_round = False
+        conflict_this_round = False
+        last_slot_id_tried = ""
+        last_slot_locked = False
         for attempt_idx in range(max_tries):
             tag = "a0" if attempt_idx == 0 else f"d{attempt_idx}"
             act = resp.get("action")
+            req_slot_id = str(resp.get("slot_id") or "").strip() if act == "slot_patch" else ""
+            slot_tier = ""
             if act == "instantiate_skeleton":
                 ledger["skeleton_attempts"] += 1
             elif act == "slot_patch":
                 ledger["slot_patch_attempts"] += 1
+                if cur_parent_var is not None and req_slot_id:
+                    all_p_slots = extract_slots(cur_parent_var.hip_source)
+                    slot_tier = str((all_p_slots.get(req_slot_id) or {}).get("tier", "epilogue"))
+                    if slot_tier == "core":
+                        ledger["core_slot_attempts"] += 1
+                    else:
+                        ledger["epilogue_slot_attempts"] += 1
             else:
                 ledger["custom_hip_attempts"] += 1
+
+            # Hard Gate 0 enforcement for locked/disallowed @SLOT targets before compilation
+            if act == "slot_patch" and (not enable_slot_patch or req_slot_id not in round_unlocked_slots):
+                ledger["gate0_failures"] += 1
+                last_slot_locked = True
+                diag_msg = (
+                    f"Slot {req_slot_id!r} is locked or unavailable for regime {rid!r}; "
+                    f"unlocked_slots={sorted(round_unlocked_slots)}. "
+                    "Choose an unlocked core slot or switch to action='instantiate_skeleton'."
+                )
+                att = {"tag": tag, "action": act, "passed": False, "failed_stage": "gate0_slot_locked", "diagnostic": diag_msg}
+                rec["attempts"].append(att)
+                last_hint = diag_msg[:300]
+                if arm != "single_agent" and attempt_idx + 1 < max_tries:
+                    is_slot_err = bool(parent_slots)
+                    d_payload = build_debugger_payload(
+                        task_key=task_key,
+                        regime_id=rid,
+                        shapes=rows,
+                        failed_stage="gate0_slot_locked",
+                        failure_diagnostic=diag_msg,
+                        failing_action=str(act),
+                        failing_knobs=None,
+                        failing_hip_source="",
+                        failing_slot_id=req_slot_id,
+                        failing_replacement_code=str(resp.get("replacement_code") or ""),
+                        editable_slots=parent_slots if is_slot_err else None,
+                    )
+                    d_res = transport.invoke(
+                        role="debugger",
+                        system_prompt=SYSTEM_DEBUGGER_SLOT if is_slot_err else SYSTEM_DEBUGGER,
+                        user_payload=d_payload,
+                        schema=DEBUGGER_SLOT_SCHEMA if is_slot_err else DEBUGGER_SCHEMA,
+                        receipt_dir=rdir / f"debugger-{attempt_idx + 1}",
+                        max_tokens=max_tokens,
+                    )
+                    _charge("debugger", d_res)
+                    resp = d_res.parsed
+                    continue
+                break
+
+            last_slot_locked = False
+            last_slot_id_tried = req_slot_id
 
             try:
                 var, knobs, hip_src = materialize_candidate_variant(
@@ -2208,7 +2416,8 @@ def run_skeleton_campaign(
                 break
 
             last_knobs = knobs
-            if knobs not in regime_state[rid]["tried_knobs"]:
+            knobs_newly_added = knobs not in regime_state[rid]["tried_knobs"]
+            if knobs_newly_added:
                 regime_state[rid]["tried_knobs"].append(knobs)
             out = engine.evaluate_candidate(
                 task_key=task_key,
@@ -2289,6 +2498,8 @@ def run_skeleton_campaign(
 
             last_geo = eff_geo_vs_g0
             last_geo_parent = out.regime_geomean_vs_parent
+            if act == "instantiate_skeleton":
+                regime_state[rid]["skeleton_attempts"] = int(regime_state[rid].get("skeleton_attempts", 0)) + 1
             if out.reconfirmed:
                 ledger["gate3_reconfirm_retries"] += 1
             if out.conflict_signal:
@@ -2317,12 +2528,22 @@ def run_skeleton_campaign(
                 portfolio = portfolio.with_variant(var, extra_splits=active_splits)
                 if act == "slot_patch":
                     ledger["slot_patch_promoted"] += 1
+                    if slot_tier == "core":
+                        ledger["core_slot_promoted"] += 1
+                    else:
+                        ledger["epilogue_slot_promoted"] += 1
+                    if req_slot_id:
+                        regime_state[rid].setdefault("slot_failures", {})[req_slot_id] = 0
+                elif act == "instantiate_skeleton":
+                    # Promoting a new skeleton changes the editable loop body -> reset slot locks
+                    regime_state[rid]["slot_failures"] = {}
                 elif act == "custom_hip_patch":
                     ledger["custom_hip_promoted"] += 1
                 if out.new_bundle_id:
                     parent_bundle_id = out.new_bundle_id
                 regime_state[rid]["promoted_count"] += 1
                 regime_state[rid]["consecutive_failures"] = 0
+                regime_state[rid]["jitter_strikes"] = 0
                 regime_state[rid]["conflict_signal"] = None
                 regime_state[rid]["current_knobs"] = knobs
                 regime_state[rid]["best_geo_vs_g0"] = eff_geo_vs_g0 or 1.0
@@ -2344,11 +2565,34 @@ def run_skeleton_campaign(
                 final_outcome = "promoted"
             else:
                 ledger["gate3_rejected"] += 1
-                final_outcome = "reject_pareto_conflict" if out.conflict_signal else "reject_no_gain"
+                if out.conflict_signal:
+                    conflict_this_round = True
+                    final_outcome = "reject_pareto_conflict"
+                else:
+                    is_high_gain_jitter = bool(
+                        out.reconfirmed
+                        and regime_state[rid]["promoted_count"] == 0
+                        and max((eff_min_vs_g0 or {}).values(), default=0.0) >= 1.50
+                        and any(st == "unstable" for st in (out.statuses or {}).values())
+                    )
+                    if is_high_gain_jitter and int(regime_state[rid].get("jitter_strikes", 0)) == 0:
+                        regime_state[rid]["jitter_strikes"] = 1
+                        ledger["jitter_spared_retries"] += 1
+                        spared_this_round = True
+                        if knobs_newly_added and knobs in regime_state[rid]["tried_knobs"]:
+                            regime_state[rid]["tried_knobs"].remove(knobs)
+                        final_outcome = "reject_jitter_spared"
+                    else:
+                        if is_high_gain_jitter:
+                            regime_state[rid]["jitter_strikes"] = int(regime_state[rid].get("jitter_strikes", 0)) + 1
+                        final_outcome = "reject_no_gain"
             break
 
-        if not promoted:
+        if not promoted and not spared_this_round and not conflict_this_round:
             regime_state[rid]["consecutive_failures"] = int(regime_state[rid].get("consecutive_failures", 0)) + 1
+            if resp.get("action") == "slot_patch" and last_slot_id_tried and not last_slot_locked:
+                sf_map = regime_state[rid].setdefault("slot_failures", {})
+                sf_map[last_slot_id_tried] = int(sf_map.get(last_slot_id_tried, 0)) + 1
 
         history.append(
             {
@@ -2438,6 +2682,8 @@ def run_ablation_suite(
     enable_patch_refine: bool = False,
     enable_slot_patch: bool = False,
     cooldown_failures: int = 2,
+    regime_mode: str = "prior",
+    holdout_spec: str | Path | None = None,
     seed: int | None = None,
     temperature: float | None = None,
 ) -> dict[str, Any]:
@@ -2464,6 +2710,8 @@ def run_ablation_suite(
             enable_patch_refine=enable_patch_refine,
             enable_slot_patch=enable_slot_patch,
             cooldown_failures=cooldown_failures,
+            regime_mode=regime_mode,
+            holdout_spec=holdout_spec,
             seed=seed,
             temperature=temperature,
         )
@@ -2509,6 +2757,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--seed", type=int, default=None)
         p.add_argument("--allow-custom-splits", action="store_true")
         p.add_argument("--max-custom-splits", type=int, default=1)
+        p.add_argument("--regime-mode", default="prior", choices=("prior", "single"))
+        p.add_argument("--holdout-spec", default="configs/paired_agent_holdout_v1.json")
         p.add_argument("--enable-patch-refine", action="store_true")
         p.add_argument("--enable-slot-patch", action="store_true")
         p.add_argument("--from-scratch", action="store_true")
@@ -2573,6 +2823,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         bound_env=bound_env,
         shape_spec=args.shape_spec,
         cpu_affinity=[int(c) for c in args.cpu_affinity.split(",")],
+        holdout_spec=args.holdout_spec,
     )
     if args.cmd == "run":
         traj = run_skeleton_campaign(
@@ -2594,6 +2845,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             gen_max_repairs=args.gen_max_repairs,
             gen_max_tokens=args.gen_max_tokens,
             cooldown_failures=args.cooldown_failures,
+            regime_mode=args.regime_mode,
+            holdout_spec=args.holdout_spec,
             seed=args.seed,
             temperature=args.temperature,
         )
@@ -2612,13 +2865,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             device_info=card,
             max_tokens=args.max_tokens,
             allow_custom_splits=args.allow_custom_splits,
-            max_custom_splits=args.max_custom_splits,
             enable_patch_refine=args.enable_patch_refine,
             enable_slot_patch=args.enable_slot_patch,
-            from_scratch=args.from_scratch,
-            gen_max_repairs=args.gen_max_repairs,
-            gen_max_tokens=args.gen_max_tokens,
             cooldown_failures=args.cooldown_failures,
+            regime_mode=args.regime_mode,
+            holdout_spec=args.holdout_spec,
             seed=args.seed,
             temperature=args.temperature,
         )
