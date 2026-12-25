@@ -1134,6 +1134,13 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
         r_h02 = classify_operator_shape("add_relu_fp16_v1", h_ar[1]["values"], custom_splits=ar_splits, regime_mode="single")
         self.assertEqual(r_h01["regime_id"], "all_shapes")
         self.assertEqual(r_h02["regime_id"], "all_shapes")
+        # Verify runner.task_registry registers hip_v7_pilot_holdout_v1.json for all 5 pilot tasks
+        from runner.task_registry import get_task_adapter
+        for tk in ("add_relu_fp16_v1", "reduce_sum_v1", "layernorm_compat_v1", "matmul_v1", "matmul_bias_silu_v1"):
+            ad = get_task_adapter(tk)
+            self.assertEqual(len(ad.contract_hash("configs/hip_v7_pilot_holdout_v1.json")), 64)
+            cases_loaded, _ = ad.load_contract("all", shape_spec="configs/hip_v7_pilot_holdout_v1.json")
+            self.assertGreaterEqual(len(cases_loaded), 2)
 
     def test_v7_tiered_slot_gating_lock_reset_and_jitter_protection(self) -> None:
         from agent.hip_skeleton_agent import (

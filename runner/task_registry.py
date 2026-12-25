@@ -43,7 +43,11 @@ class TaskAdapter:
             return None
         raw = Path(shape_spec)
         path = (ROOT / raw).resolve() if not raw.is_absolute() else raw.resolve()
-        allowed = {"thesis_dev_v2_shapes.json", "paired_agent_holdout_v1.json"}
+        allowed = {
+            "thesis_dev_v2_shapes.json",
+            "paired_agent_holdout_v1.json",
+            "hip_v7_pilot_holdout_v1.json",
+        }
         if not path.is_relative_to((ROOT / "configs").resolve()) or path.name not in allowed:
             raise ValueError("shape specification must be a registered project config")
         return path
