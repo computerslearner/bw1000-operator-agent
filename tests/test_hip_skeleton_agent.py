@@ -871,6 +871,113 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             self.assertGreaterEqual(traj["cost_ledger"]["cooldown_redirects"], 1)
             self.assertTrue(any(r != "decode_short" for r in traj["summary"]["promoted_regimes"]))
 
+    def test_v62_target_gap_no_leak_reconfirm_and_split_bonus(self) -> None:
+        from agent.hip_skeleton_agent import (
+            GateOutcome,
+            LLMCallResult,
+            SYSTEM_JUDGE,
+            _write_json,
+            build_judge_payload,
+            run_skeleton_campaign,
+        )
+        from optimization.hip_gfx936_library import describe_skeleton_for_task
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        # Prompt must not hard-bias Judge toward kahan_f32, and reduce_sum default must be fp32
+        self.assertNotIn("kahan_f32", SYSTEM_JUDGE)
+        self.assertEqual(describe_skeleton_for_task("reduce_sum_v1")["defaults"]["accum_mode"], "fp32")
+
+        # Target-gap fields appear in full_isa_pmc/wall_only but NEVER leak into blind_hip
+        rs_state = {
+            "wide_aligned": {
+                "promoted_count": 1,
+                "consecutive_failures": 0,
+                "shape_timings": {"L01": {"g0_median_us": 40.0, "vs_pytorch_speedup": 1.2}},
+            }
+        }
+        grouped = {"wide_aligned": [{"shape_id": "L01", "values": [128, 4096]}]}
+        p_full = build_judge_payload(arm="full_isa_pmc", task_key="reduce_sum_v1", round_idx=2, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=[])
+        p_blind = build_judge_payload(arm="blind_hip", task_key="reduce_sum_v1", round_idx=2, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=[])
+        self.assertEqual(p_full["regimes"][0]["unmet_1_5x_shapes"], ["L01"])
+        self.assertEqual(p_full["regimes"][0]["max_median_us"], 40.0)
+        self.assertNotIn("unmet_1_5x_shapes", p_blind["regimes"][0])
+        self.assertNotIn("max_median_us", p_blind["regimes"][0])
+
+        # Split-aware adaptive round bonus (+2 capped at 12) + reconfirmed counter
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+
+        class _BonusTransport:
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role})
+                if role == "judge":
+                    r_idx = user_payload["round"]
+                    sp = '{"parent_regime":"wide_long_k","child_regime":"wide_large_k","expr":"K","op":">","threshold":1024}' if r_idx == 1 else ""
+                    parsed = {
+                        "target_regime_id": "large_square",
+                        "hypothesis": "bonus test",
+                        "preferred_action": "instantiate_skeleton",
+                        "target_knobs_json": '{"bm":64,"bn":64,"bk":32,"wm":4,"wn":4,"precision":"f16_mmac","b_layout":"transposed_vec4","pad_a":4,"pad_b":4,"pipeline":"reg_prefetch","group_m":8}',
+                        "split_rule_json": sp,
+                        "stop_early": r_idx >= 12,
+                    }
+                else:
+                    parsed = {
+                        "action": "instantiate_skeleton",
+                        "knobs_json": '{"bm":64,"bn":64,"bk":32,"wm":4,"wn":4,"precision":"f16_mmac","b_layout":"transposed_vec4","pad_a":4,"pad_b":4,"pipeline":"reg_prefetch","group_m":8}',
+                        "symbol": "",
+                        "hip_source": "",
+                        "grid_x": "",
+                        "grid_y": "",
+                        "grid_z": "",
+                        "block_x": 64,
+                        "rationale": "ok",
+                    }
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 30, "completion_tokens": 15})
+                return LLMCallResult(parsed=parsed, prompt_tokens=30, completion_tokens=15, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _BonusEngine:
+            def __init__(self) -> None:
+                self.n = 0
+
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("matmul_v1", spec=loaded)
+                return "g0-0", {r["shape_id"]: {"g0_median_us": 100.0, "pytorch_median_us": 120.0, "vs_pytorch_speedup": 1.2} for r in shapes}, {}
+
+            def evaluate_candidate(self, *, task_key, regime_id, rows, portfolio, g0_bundle_id, parent_bundle_id, variant, work_dir, collect_pmc):
+                self.n += 1
+                return GateOutcome(
+                    passed=True,
+                    kept=(self.n == 1),
+                    statuses={r["shape_id"]: "gain" if self.n == 1 else "flat" for r in rows},
+                    min_speedups_vs_g0={r["shape_id"]: 2.0 if self.n == 1 else 1.0 for r in rows},
+                    regime_geomean_vs_g0=2.0 if self.n == 1 else 1.0,
+                    reconfirmed=(self.n == 1),
+                    new_bundle_id=f"b-{self.n}",
+                )
+
+            def evaluate_final(self, *, task_key, g0_bundle_id, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("matmul_v1", spec=loaded)
+                return {"g0_bundle_id": g0_bundle_id, "final_bundle_id": "b-1", "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 50.0, "pytorch_median_us": 120.0, "vs_pytorch_speedup": 2.4} for r in shapes}, "holdout": {}}
+
+        with tempfile.TemporaryDirectory() as td:
+            traj = run_skeleton_campaign(
+                task_key="matmul_v1",
+                arm="full_isa_pmc",
+                rounds=0,  # 6 regimes -> 10R, +2 split bonus -> 12R
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=_BonusTransport(),
+                engine=_BonusEngine(),
+                allow_custom_splits=True,
+                max_custom_splits=1,
+            )
+            self.assertEqual(traj["plan"]["rounds"], 12)
+            self.assertEqual(traj["cost_ledger"]["gate3_reconfirm_retries"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

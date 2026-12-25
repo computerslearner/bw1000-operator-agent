@@ -906,7 +906,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
 def make_mmac_gemm_v2_hip(
     *,
     symbol: str = "mmac_v2_gfx936_gemm_hip",
-    precision: Literal["f16_mmac", "f32_mmac"] = "f16_mmac",
+    precision: Literal["f16_mmac", "f32_mmac", "f32_mmac_lds_f16"] = "f16_mmac",
     bm: int = 64,
     bn: int = 64,
     bk: int = 32,
@@ -940,6 +940,7 @@ def make_mmac_gemm_v2_hip(
     block_threads = wm * wn * 64
     if block_threads > 1024:
         raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
+    lds_is_f16 = precision in ("f16_mmac", "f32_mmac_lds_f16")
     micro_k = 16 if precision == "f16_mmac" else 8
     if bk % micro_k != 0 or bk <= 0:
         raise ValueError(f"bk={bk} must be a positive multiple of micro_k={micro_k}")
@@ -949,23 +950,23 @@ def make_mmac_gemm_v2_hip(
         raise ValueError(f"unsupported b_layout: {b_layout!r}")
     if pipeline not in ("sync", "reg_prefetch", "double_buffer"):
         raise ValueError(f"unsupported pipeline: {pipeline!r}")
-    if precision == "f16_mmac" and b_layout == "transposed_vec2":
-        raise ValueError("transposed_vec2 is only for f32_mmac; use transposed_vec4 for f16_mmac")
-    if precision == "f32_mmac" and b_layout == "transposed_vec4":
-        raise ValueError("transposed_vec4 is only for f16_mmac; use transposed_vec2 or row_major for f32_mmac")
-    if precision == "f16_mmac" and b_layout == "transposed_vec4" and (bk % 4 != 0 or bn % 4 != 0 or pad_b % 4 != 0):
-        raise ValueError("f16 transposed_vec4 requires bk, bn, pad_b divisible by 4 (8-byte ds_write/read_b64)")
-    if precision == "f32_mmac" and b_layout == "transposed_vec2" and (bk % 2 != 0 or bn % 2 != 0 or pad_b % 2 != 0):
+    if lds_is_f16 and b_layout == "transposed_vec2":
+        raise ValueError("transposed_vec2 is only for f32_mmac; use transposed_vec4 for f16_mmac / f32_mmac_lds_f16")
+    if (not lds_is_f16) and b_layout == "transposed_vec4":
+        raise ValueError("transposed_vec4 is only for f16_mmac / f32_mmac_lds_f16; use transposed_vec2 or row_major for f32_mmac")
+    if lds_is_f16 and b_layout == "transposed_vec4" and (bk % 4 != 0 or bn % 4 != 0 or pad_b % 4 != 0):
+        raise ValueError("f16-LDS transposed_vec4 requires bk, bn, pad_b divisible by 4 (8-byte ds_write/read_b64)")
+    if (not lds_is_f16) and b_layout == "transposed_vec2" and (bk % 2 != 0 or bn % 2 != 0 or pad_b % 2 != 0):
         raise ValueError("f32 transposed_vec2 requires bk, bn, pad_b divisible by 2 (8-byte ds_write/read_b64)")
-    if b_layout == "row_major" and precision == "f16_mmac" and (bn % 8 != 0 or pad_b % 8 != 0):
-        raise ValueError("f16 row_major ds_write_b128 requires bn and pad_b divisible by 8")
-    if precision == "f16_mmac" and (bk + pad_a) % 4 != 0:
-        raise ValueError("f16 sA requires (bk + pad_a) divisible by 4 for 8-byte alignment")
-    if precision == "f32_mmac" and (bk + pad_a) % 2 != 0:
+    if b_layout == "row_major" and lds_is_f16 and (bn % 8 != 0 or pad_b % 8 != 0):
+        raise ValueError("f16-LDS row_major ds_write_b128 requires bn and pad_b divisible by 8")
+    if lds_is_f16 and (bk + pad_a) % 4 != 0:
+        raise ValueError("f16-LDS sA requires (bk + pad_a) divisible by 4 for 8-byte alignment")
+    if (not lds_is_f16) and (bk + pad_a) % 2 != 0:
         raise ValueError("f32 sA requires (bk + pad_a) divisible by 2 for 8-byte alignment")
 
     b_transposed = b_layout != "row_major"
-    elem_bytes = 2 if precision == "f16_mmac" else 4
+    elem_bytes = 2 if lds_is_f16 else 4
     sa_bytes = bm * (bk + pad_a) * elem_bytes
     sb_bytes = (bn * (bk + pad_b) if b_transposed else bk * (bn + pad_b)) * elem_bytes
     lds_stages = 2 if pipeline == "double_buffer" else 1
@@ -974,7 +975,7 @@ def make_mmac_gemm_v2_hip(
         raise ValueError(f"static LDS {total_lds} B exceeds BW1000 64 KiB limit")
 
     # Select A vector width matching both BK and (BK + pad_a) alignment for ds_write_b128 / b64
-    if precision == "f16_mmac":
+    if lds_is_f16:
         if bk % 8 == 0 and pad_a % 8 == 0:
             a_vec = 8
         elif bk % 4 == 0 and pad_a % 4 == 0:
@@ -1042,11 +1043,11 @@ def make_mmac_gemm_v2_hip(
             "slot_gemm_epilogue(acc[ti][tj][i]);"
         )
 
-    sa_type = "_Float16" if precision == "f16_mmac" else "float"
-    zero_val = "static_cast<_Float16>(0.0f)" if precision == "f16_mmac" else "0.0f"
+    sa_type = "_Float16" if lds_is_f16 else "float"
+    zero_val = "static_cast<_Float16>(0.0f)" if lds_is_f16 else "0.0f"
     conv_expr = (
         (lambda expr: f"static_cast<_Float16>(__half2float({expr}))")
-        if precision == "f16_mmac"
+        if lds_is_f16
         else (lambda expr: f"hlk_f16_to_f32({expr})")
     )
     sb_dim0 = "BN" if b_transposed else "BK"
@@ -1068,6 +1069,29 @@ def make_mmac_gemm_v2_hip(
             )
         mmac_call = "acc[ti][tj] = hlk_mmac_f32_16x16x16_f16(va[ti], vb[tj], acc[ti][tj]);"
         vec_ty = "hlk_f16x4"
+    elif precision == "f32_mmac_lds_f16":
+        va_load = (
+            "const __half2 h2a = *reinterpret_cast<const __half2*>(&sA[buf][(wave_m * TM + ti) * 16 + r][kk + (g << 1)]);\n"
+            "                const float2 f2a = __half22float2(h2a);\n"
+            "                va[ti][0] = f2a.x;\n"
+            "                va[ti][1] = f2a.y;"
+        )
+        if b_transposed:
+            vb_load = (
+                "const __half2 h2b = *reinterpret_cast<const __half2*>(&sB[buf][(wave_n * TN + tj) * 16 + r][kk + (g << 1)]);\n"
+                "                const float2 f2b = __half22float2(h2b);\n"
+                "                vb[tj][0] = f2b.x;\n"
+                "                vb[tj][1] = f2b.y;"
+            )
+        else:
+            vb_load = (
+                "const int n_loc = (wave_n * TN + tj) * 16 + r;\n"
+                "                const int k_base = kk + (g << 1);\n"
+                "                vb[tj][0] = static_cast<float>(sB[buf][k_base + 0][n_loc]);\n"
+                "                vb[tj][1] = static_cast<float>(sB[buf][k_base + 1][n_loc]);"
+            )
+        mmac_call = "acc[ti][tj] = hlk_mmac_f32_16x16x8_f32(va[ti], vb[tj], acc[ti][tj]);"
+        vec_ty = "hlk_f32x2"
     else:
         va_load = "va[ti] = *reinterpret_cast<const hlk_f32x2*>(&sA[buf][(wave_m * TM + ti) * 16 + r][kk + (g << 1)]);"
         if b_transposed:
@@ -1240,7 +1264,7 @@ def make_mmac_gemm_v2_hip(
             }
         }"""
 
-    if b_layout == "row_major" and precision == "f16_mmac":
+    if b_layout == "row_major" and lds_is_f16:
         b_reg_decl = "uint4 reg_b[B_ITERS];"
         b_load_vec_direct = """constexpr int B_VECS = (BK * BN) / 8;
         for (int idx = tid; idx < B_VECS; idx += BLOCK_THREADS) {
@@ -3259,8 +3283,8 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "vec_width": [1, 2, 8],
             "accum_mode": ["fp32", "kahan_f32", "fp64"],
         },
-        "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "accum_mode": "kahan_f32"},
-        "hardware_notes": "Use rows_per_block>1 only with threads_per_row=64 (lds=0). Wide rows (N>=4096) need kahan_f32/fp64 to pass strict 1e-5 tolerance.",
+        "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "accum_mode": "fp32"},
+        "hardware_notes": "Start with accum_mode='fp32' + threads_per_row=64 + rows_per_block=4/8 (lds=0) for balanced/tall_narrow/decode/tail regimes (much faster than kahan_f32). Use kahan_f32 or fp64 ONLY on wide_aligned (N>=4096) or if Gate 2 reports strict 1e-5 accuracy error.",
     },
     "softmax_v1": {
         "skeleton_id": "softmax_wave64_gfx936",
@@ -3346,7 +3370,7 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
         "factory": make_mmac_gemm_v2_hip,
         "fixed_kwargs": {"fused_epilogue": "bias_silu_dual_round"},
         "allowed_knobs": {
-            "precision": ["f16_mmac", "f32_mmac"],
+            "precision": ["f32_mmac", "f32_mmac_lds_f16", "f16_mmac"],
             "bm": [32, 64, 128],
             "bn": [32, 64, 128],
             "bk": [16, 32, 64],
@@ -3371,7 +3395,7 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "pipeline": "reg_prefetch",
             "group_m": 8,
         },
-        "hardware_notes": "Dual FP16 rounding C/D witness (incl. D05-affine-rounding-s59007): f16_mmac may fail 1-4 elements on medium/large shapes; fall back to f32_mmac + transposed_vec2 (pad=2, bk=32, w=4x4).",
+        "hardware_notes": "Dual FP16 rounding C/D witness (incl. D05-affine-rounding-s59007): f16_mmac may fail 1-4 elements on medium/large shapes; prefer f32_mmac + transposed_vec2 (pad=2, bk=32, w=4x4, reg_prefetch) for fastest inner loop (f32_mmac_lds_f16 + transposed_vec4 pad=4 is also available as a half-LDS exact option unlocking 128x128 double_buffer).",
     },
 }
 

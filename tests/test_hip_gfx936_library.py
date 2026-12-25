@@ -244,6 +244,48 @@ global_store_short v[24:25], v26, off
         with self.assertRaises(ValueError):
             make_mmac_gemm_kmaj_hip(bm=128, bn=128, bk=32, wm=2, wn=2, split_k=17)
 
+    def test_f32_mmac_lds_f16_half_lds_unlocks_128x128_double_buffer(self) -> None:
+        from optimization.hip_gfx936_library import instantiate_skeleton, make_mmac_gemm_v2_hip
+        from optimization.hip_multishape import HIPRegimeVariant
+        from optimization.hip_seed_extractor import build_task_abi_contract
+        from optimization.hip_verifier import preflight_hip_variant
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        abi = build_task_abi_contract("matmul_bias_silu_v1")
+        grouped = partition_task_shapes(
+            "matmul_bias_silu_v1",
+            task_shapes("matmul_bias_silu_v1", spec=load_shape_spec("configs/thesis_dev_v2_shapes.json")),
+        )
+        gk = make_mmac_gemm_v2_hip(
+            symbol="mmac_f32_lds_f16_test",
+            precision="f32_mmac_lds_f16",
+            bm=128,
+            bn=128,
+            bk=32,
+            wm=4,
+            wn=4,
+            pad_a=4,
+            pad_b=4,
+            b_layout="transposed_vec4",
+            pipeline="double_buffer",
+            group_m=8,
+            fused_epilogue="bias_silu_dual_round",
+        )
+        self.assertEqual(gk.knobs["static_lds_bytes"], 36864)
+        self.assertIn("__shared__ _Float16 sA", gk.hip_source)
+        self.assertIn("__half22float2", gk.hip_source)
+        self.assertIn("hlk_mmac_f32_16x16x8_f32", gk.hip_source)
+        self.assertIn("hlk_dual_round_bias_silu_f16", gk.hip_source)
+        for rid, rows in grouped.items():
+            rep = preflight_hip_variant(abi, HIPRegimeVariant(rid, gk.hip_source, gk.launch_spec, gk.primitive_id), rows)
+            self.assertTrue(rep.passed, f"f32_mmac_lds_f16 preflight failed on {rid}: {rep.errors}")
+        gk2 = instantiate_skeleton(
+            "matmul_bias_silu_v1",
+            "mmac_bias_def",
+            {"precision": "f32_mmac_lds_f16", "bm": 128, "bn": 128, "pad_a": 4, "pad_b": 4, "b_layout": "transposed_vec4", "pipeline": "double_buffer"},
+        )
+        self.assertEqual(gk2.knobs["precision"], "f32_mmac_lds_f16")
+
 
 if __name__ == "__main__":
     unittest.main()

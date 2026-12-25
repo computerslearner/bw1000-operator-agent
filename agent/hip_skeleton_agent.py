@@ -629,7 +629,23 @@ def build_judge_payload(
         if st.get("conflict_signal"):
             entry["conflict_signal"] = st["conflict_signal"]
         if arm in ("wall_only", "full_isa_pmc"):
-            entry["shape_timings"] = st.get("shape_timings") or {}
+            timings = st.get("shape_timings") or {}
+            entry["shape_timings"] = timings
+            unmet: list[str] = []
+            max_us = 0.0
+            for sid, m in timings.items():
+                if not isinstance(m, Mapping):
+                    continue
+                cur_pt = m.get("est_vs_pytorch", m.get("vs_pytorch_speedup"))
+                if cur_pt is not None and float(cur_pt) < 1.5:
+                    unmet.append(str(sid))
+                u = m.get("g0_median_us")
+                sp_g0 = m.get("min_speedup_vs_g0")
+                if u is not None:
+                    cur_u = float(u) / float(sp_g0) if (sp_g0 and float(sp_g0) > 0) else float(u)
+                    max_us = max(max_us, cur_u)
+            entry["unmet_1_5x_shapes"] = sorted(unmet)
+            entry["max_median_us"] = round(max_us, 2)
         if arm == "full_isa_pmc":
             entry["static_isa"] = _sanitize_isa(st.get("isa"))
             entry["pmc"] = _sanitize_pmc(st.get("pmc"))
@@ -739,10 +755,10 @@ def build_debugger_payload(
 SYSTEM_JUDGE = (
     "You are the Judge role in a BW1000 (gfx936, 80 CUs, Wave64, no AGPR) multi-shape HIP kernel optimizer. "
     "Pick ONE target_regime_id with highest optimization headroom based strictly on the provided evidence. "
-    "Prioritize regimes with promoted_count == 0 before refining already-promoted regimes. "
+    "Prioritize regimes with promoted_count == 0 first; once all regimes are promoted, prioritize regimes that still have unmet_1_5x_shapes and the highest max_median_us for second-pass refinement. "
     "NEVER pick a regime with cooldown=true while any non-cooled regime exists. "
     "NEVER repeat a knob dict already listed in that regime's already_tried_knobs. "
-    "Put concrete JSON knob overrides in target_knobs_json (e.g. '{\"rows_per_block\":4,\"accum_mode\":\"kahan_f32\"}'). "
+    "Follow skeleton.hardware_notes and put concrete JSON knob overrides in target_knobs_json matching skeleton.allowed_knobs. "
     "Never invent unmeasured counters. Output strictly valid JSON matching the schema."
 )
 
@@ -993,6 +1009,7 @@ class GateOutcome:
     min_speedups_vs_parent: dict[str, float] = field(default_factory=dict)
     regime_geomean_vs_parent: float | None = None
     conflict_signal: dict[str, Any] | None = None
+    reconfirmed: bool = False
     new_bundle_id: str | None = None
 
 
@@ -1230,6 +1247,27 @@ class LiveBW1000EvaluationEngine:
         g_min = round(_geomean(list(min_sp.values())) or 1.0, 4)
         gain_shapes = [sid for sid, st in statuses.items() if st == "gain"]
         loss_shapes = [sid for sid, st in statuses.items() if st == "loss"]
+        reconfirmed = False
+        # Single strict re-confirm on high-gain micro-kernel A/A jitter (same d<=0.1 / iqr<=0.1 thresholds!)
+        if (
+            not loss_shapes
+            and not gain_shapes
+            and any(st == "unstable" for st in statuses.values())
+            and max(min_sp.values(), default=0.0) >= 1.15
+        ):
+            reconfirmed = True
+            runs = self.evaluator.compare_five_windows(
+                anchor_bundle_id,
+                cand_bundle.id,
+                sids,
+                work_dir / ("confirm-parent-retry" if has_parent else "confirm-retry"),
+            )
+            assess = assess_windows(runs, sids)
+            statuses = {sid: assess["shapes"][sid]["status"] for sid in sids}
+            min_sp = {sid: round(min(assess["shapes"][sid]["speedups"]), 4) for sid in sids}
+            g_min = round(_geomean(list(min_sp.values())) or 1.0, 4)
+            gain_shapes = [sid for sid, st in statuses.items() if st == "gain"]
+            loss_shapes = [sid for sid, st in statuses.items() if st == "loss"]
         conflict_signal: dict[str, Any] | None = None
         if gain_shapes and loss_shapes:
             conflict_signal = {
@@ -1260,6 +1298,7 @@ class LiveBW1000EvaluationEngine:
             min_speedups_vs_parent=min_sp if has_parent else {},
             regime_geomean_vs_parent=g_min if has_parent else None,
             conflict_signal=conflict_signal,
+            reconfirmed=reconfirmed,
             new_bundle_id=cand_bundle.id,
         )
 
@@ -1527,6 +1566,7 @@ def run_skeleton_campaign(
         "gate2_failures": 0,
         "gate3_promoted": 0,
         "gate3_rejected": 0,
+        "gate3_reconfirm_retries": 0,
         "pareto_conflicts": 0,
         "cooldown_redirects": 0,
     }
@@ -1666,7 +1706,9 @@ def run_skeleton_campaign(
     round_records: list[dict[str, Any]] = []
     parent_bundle_id = g0_bundle_id
 
-    for r_idx in range(1, rounds + 1):
+    r_idx = 0
+    while r_idx < rounds:
+        r_idx += 1
         rdir = out_dir / f"round-{r_idx}"
         rdir.mkdir(parents=True, exist_ok=True)
         rec: dict[str, Any] = {"round": r_idx, "attempts": []}
@@ -1792,6 +1834,10 @@ def run_skeleton_campaign(
                             "best_geo_vs_g0": 1.0,
                         }
                         rec["split_applied"] = sp
+                        if adaptive_rounds and rounds < 12:
+                            rounds = min(12, rounds + 2)
+                            plan["rounds"] = rounds
+                            _write_json(out_dir / "campaign_plan.json", plan)
                 except Exception as exc:
                     rec["split_rejected"] = str(exc)[:200]
             rid = str(j_dec["target_regime_id"])
@@ -1994,6 +2040,8 @@ def run_skeleton_campaign(
 
             last_geo = eff_geo_vs_g0
             last_geo_parent = out.regime_geomean_vs_parent
+            if out.reconfirmed:
+                ledger["gate3_reconfirm_retries"] += 1
             if out.conflict_signal:
                 ledger["pareto_conflicts"] += 1
                 regime_state[rid]["conflict_signal"] = out.conflict_signal
@@ -2036,6 +2084,8 @@ def run_skeleton_campaign(
                 for sid, sp in eff_min_vs_g0.items():
                     base_m = dict(regime_state[rid]["shape_timings"].get(sid) or {})
                     base_m["min_speedup_vs_g0"] = sp
+                    if base_m.get("vs_pytorch_speedup"):
+                        base_m["est_vs_pytorch"] = round(float(base_m["vs_pytorch_speedup"]) * float(sp), 4)
                     if sid in out.min_speedups_vs_parent:
                         base_m["last_speedup_vs_parent"] = out.min_speedups_vs_parent[sid]
                     regime_state[rid]["shape_timings"][sid] = base_m
