@@ -15,7 +15,7 @@ import json
 import math
 import statistics
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 OP_ORDER = [
     ("add_relu_fp16_v1", "Add+ReLU"),
@@ -52,6 +52,97 @@ T_CRIT_95 = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776, 6: 2.571}
 
 def _load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _geomean(values: Sequence[float]) -> float | None:
+    vals = [float(v) for v in values if v is not None and float(v) > 0.0]
+    if not vals:
+        return None
+    return math.exp(sum(math.log(v) for v in vals) / len(vals))
+
+
+def compute_prefix_geomean_vs_c0(trajectory: Mapping[str, Any], max_round: int) -> float:
+    """Replay kept promotions at round <= max_round to compute exact equal-budget vs c0 geomean."""
+    final_metrics = (trajectory.get("final_eval") or {}).get("final_metrics") or {}
+    shape_ids: list[str] = list(final_metrics.keys())
+    if not shape_ids:
+        seen: list[str] = []
+        for rec in trajectory.get("rounds") or []:
+            for att in rec.get("attempts") or []:
+                for sid in (att.get("min_speedups_vs_g0") or {}).keys():
+                    if sid not in seen:
+                        seen.append(str(sid))
+        shape_ids = seen or list(SHAPE_IDS)
+
+    shape_sp: dict[str, float] = {str(sid): 1.0 for sid in shape_ids}
+    for rec in trajectory.get("rounds") or []:
+        if int(rec.get("round", 0)) > int(max_round):
+            continue
+        for att in rec.get("attempts") or []:
+            if not att.get("kept"):
+                continue
+            eff_map = att.get("min_speedups_vs_g0") or {}
+            if not eff_map:
+                continue
+            eff_geo = float(att.get("regime_geomean_vs_g0") or _geomean(list(eff_map.values())) or 1.0)
+            cur_geo = _geomean([shape_sp.get(str(sid), 1.0) for sid in eff_map]) or 1.0
+            if att.get("min_speedups_vs_parent"):
+                ok = float(att.get("regime_geomean_vs_parent") or 0.0) > 1.005 and eff_geo > cur_geo * 1.005
+            else:
+                ok = eff_geo > cur_geo * 1.005
+            if ok:
+                for sid, sp in eff_map.items():
+                    if float(sp) > 0.0:
+                        shape_sp[str(sid)] = float(sp)
+    return round(_geomean(list(shape_sp.values())) or 1.0, 4)
+
+
+V7_PRIOR_OPS = (
+    "add_relu_fp16_v1",
+    "reduce_sum_v1",
+    "layernorm_compat_v1",
+    "matmul_v1",
+    "matmul_bias_silu_v1",
+    "rmsnorm_v1",
+)
+V7_SINGLE_PREFIX_ROUNDS = {
+    "add_relu_fp16_v1": 8,
+    "reduce_sum_v1": 9,
+}
+
+
+def _collect_v7_pilot_runs(root: Path) -> dict[str, dict[str, dict[str, Any]]]:
+    """Collect archived HIP-Forge v7 dual-model prior & single-regime runs."""
+    base = root / "results/hip_v7_core_slots_20261226"
+    groups = ("qwen38_prior", "gpt62sol_prior", "qwen38_single", "gpt62sol_single")
+    out: dict[str, dict[str, dict[str, Any]]] = {g: {} for g in groups}
+    if not base.is_dir():
+        return out
+    for g in groups:
+        gdir = base / g
+        if not gdir.is_dir():
+            continue
+        for tk, _ in OP_ORDER:
+            p = next(
+                (c for c in (gdir / tk / "full_isa_pmc/trajectory.json", gdir / tk / "trajectory.json") if c.is_file()),
+                None,
+            )
+            if p is None:
+                continue
+            tj = _load_json(p)
+            eq_r = V7_SINGLE_PREFIX_ROUNDS.get(tk)
+            out[g][tk] = {
+                "summary": tj["summary"],
+                "cost_ledger": tj["cost_ledger"],
+                "plan": tj.get("plan", {}),
+                "generation": tj.get("generation"),
+                "holdout": (tj.get("final_eval") or {}).get("holdout") or {},
+                "custom_splits": (tj.get("portfolio") or {}).get("custom_splits") or [],
+                "equal_round_prefix_vs_c0": compute_prefix_geomean_vs_c0(tj, eq_r) if eq_r else None,
+                "equal_round_target": eq_r,
+                "source": str(p.relative_to(root)).replace("\\", "/"),
+            }
+    return out
 
 
 def _resolve_oracle_dirs(root: Path, overrides: dict[str, str]) -> dict[str, Path]:
@@ -211,6 +302,7 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
     v61_ops = _collect_dir_ops(root, "results/hip_v6_1_pareto_cooldown_20261225")
     v62_ops = _collect_dir_ops(root, "results/hip_v6_2_targeted_fixes_20261225")
     v63_gpt_ops = _collect_dir_ops(root, "results/hip_v6_3_gpt62sol_high_20261225")
+    v7_runs = _collect_v7_pilot_runs(root)
     v51_ops = _collect_dir_ops(root, "results/hip_v5_1_slot_triggered_20261224")
 
     # Figure 1: Primary comparison — Live Qwen3.8 Agent vs NO-LLM Oracle Ceiling (vs PyTorch FP32 ref & vs G0)
@@ -569,6 +661,78 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
             )
         lines.append("")
 
+    if any(v7_runs.values()):
+        qp = v7_runs.get("qwen38_prior") or {}
+        gp = v7_runs.get("gpt62sol_prior") or {}
+        qs = v7_runs.get("qwen38_single") or {}
+        gs = v7_runs.get("gpt62sol_single") or {}
+        or_pt_map = {r["task_key"]: float(r["data"]["summary"]["geomean_opt_vs_pytorch"]) for r in oracle_records}
+
+        def _fmt_holdout(ho: Mapping[str, Any]) -> str:
+            if not ho.get("opt_metrics"):
+                return "—"
+            return "；".join(
+                f"`{sid}`: `{ho['opt_metrics'][sid]['vs_pytorch_speedup']:.2f}x PT`"
+                for sid in sorted(ho["opt_metrics"])
+            )
+
+        if qp or gp:
+            lines += [
+                "### 1.2.4 `HIP-Forge v7` 核心计算/访存槽位 + 分层动作门控 + 抖动重试保护（双模型对照 vs NO-LLM Oracle）",
+                "",
+                "| 算子 | 模型 | 轮次 | `vs c0` | `vs PT` (`c0 → Opt`) | `Core Slot (晋升/尝试)` | `Epi Slot` | `Jitter Spared` | `Oracle vs PT` (NO LLM) | `vs Oracle` | Holdout (`H01`/`H02`) |",
+                "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+            ]
+            for tk in V7_PRIOR_OPS:
+                for m_label, grp in (("Qwen3.8", qp), ("gpt-6.2-sol", gp)):
+                    if tk not in grp:
+                        continue
+                    vo = grp[tk]
+                    sm = vo["summary"]
+                    ld = vo["cost_ledger"]
+                    pl = vo["plan"]
+                    opt_pt = float(sm["geomean_opt_vs_pytorch"])
+                    or_pt = or_pt_map.get(tk, 0.0)
+                    pct = f"`{opt_pt / or_pt * 100.0:.1f}%`" if or_pt > 0 else "—"
+                    lines.append(
+                        f"| `{tk}` | `{m_label}` | `{pl.get('rounds', '?')}R` "
+                        f"| **`{float(sm['geomean_vs_g0']):.4f}x`** "
+                        f"| `{float(sm['geomean_g0_vs_pytorch']):.4f}x → {opt_pt:.4f}x` "
+                        f"| `{ld.get('core_slot_promoted', 0)}/{ld.get('core_slot_attempts', 0)}` "
+                        f"| `{ld.get('epilogue_slot_promoted', 0)}/{ld.get('epilogue_slot_attempts', 0)}` "
+                        f"| `{ld.get('jitter_spared_retries', 0)}` "
+                        f"| `{or_pt:.4f}x` | {pct} | {_fmt_holdout(vo.get('holdout') or {})} |"
+                    )
+            lines.append("")
+
+        if qs or gs:
+            lines += [
+                "#### 1.2.4b `HIP-Forge v7` 多形状自主分族对照（`--regime-mode single` vs `prior`，等轮次前缀 + 终点双口径）",
+                "",
+                "| 算子 | 模型 | 模式 | 轮次 | 自主分族数 | 等轮次前缀 `vs c0` | 终点 `vs c0` | 终点 `vs PT` | Holdout (`H01`/`H02`) |",
+                "|---|---|---|---:|---:|---:|---:|---:|---|",
+            ]
+            for tk in ("add_relu_fp16_v1", "reduce_sum_v1"):
+                eq_r = V7_SINGLE_PREFIX_ROUNDS[tk]
+                for m_label, p_grp, s_grp in (("Qwen3.8", qp, qs), ("gpt-6.2-sol", gp, gs)):
+                    for mode_lbl, grp in (("prior", p_grp), ("single", s_grp)):
+                        if tk not in grp:
+                            continue
+                        vo = grp[tk]
+                        sm = vo["summary"]
+                        ld = vo["cost_ledger"]
+                        pl = vo["plan"]
+                        pref = vo.get("equal_round_prefix_vs_c0")
+                        pref_str = f"`{pref:.4f}x` (@`{eq_r}R`)" if pref is not None else "—"
+                        lines.append(
+                            f"| `{tk}` | `{m_label}` | `{mode_lbl}` | `{pl.get('rounds', '?')}R` "
+                            f"| `{ld.get('custom_splits_applied', 0)}` "
+                            f"| {pref_str} | **`{float(sm['geomean_vs_g0']):.4f}x`** "
+                            f"| `{float(sm['geomean_opt_vs_pytorch']):.4f}x` "
+                            f"| {_fmt_holdout(vo.get('holdout') or {})} |"
+                        )
+            lines.append("")
+
     if v51_ops:
         tot_sa = sum(int(v51_ops[tk]["cost_ledger"].get("slot_patch_attempts", 0)) for tk in v51_ops)
         tot_sp = sum(int(v51_ops[tk]["cost_ledger"].get("slot_patch_promoted", 0)) for tk in v51_ops)
@@ -638,6 +802,7 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
         "v61_pareto_cooldown": v61_ops,
         "v62_targeted_fixes": v62_ops,
         "v63_gpt62sol_high": v63_gpt_ops,
+        "v7_core_slots_pilot": v7_runs,
         "v51_slot_patch": v51_ops,
         "oracle_ceiling_no_llm": {
             "total_pass_g0": tot_or_g0,

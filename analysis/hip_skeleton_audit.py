@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -43,6 +44,17 @@ DEBUGGER_LEAK_TOKENS = (
     "failed_stage",
 )
 
+SECRET_LEAK_PATTERNS = (
+    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
+    re.compile(r"Bearer\s+[A-Za-z0-9_.-]{16,}"),
+)
+
+
+def _assert_no_secret_leak(text: str, label: str) -> None:
+    for pat in SECRET_LEAK_PATTERNS:
+        if pat.search(text):
+            raise ValueError(f"secret token leak detected in {label}")
+
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -59,7 +71,12 @@ def _verify_receipt_dir(folder: Path) -> dict[str, Any]:
         raise ValueError(f"request SHA-256 mismatch: {folder}")
     if state.get("response_sha256") != _sha256(resp):
         raise ValueError(f"response SHA-256 mismatch: {folder}")
-    req_obj = json.loads(req.read_text(encoding="utf-8"))
+    req_raw = req.read_text(encoding="utf-8")
+    resp_raw = resp.read_text(encoding="utf-8")
+    _assert_no_secret_leak(req_raw, str(req))
+    _assert_no_secret_leak(resp_raw, str(resp))
+    _assert_no_secret_leak(state_p.read_text(encoding="utf-8"), str(state_p))
+    req_obj = json.loads(req_raw)
     # Extract user message payload for exact anti-leakage checks (supports both chat/completions and /v1/responses)
     msgs = req_obj.get("messages") or []
     if msgs:
@@ -79,13 +96,20 @@ def _verify_receipt_dir(folder: Path) -> dict[str, Any]:
 
 def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path | str] | None = None) -> dict[str, Any]:
     root = Path(run_dir)
-    plan = json.loads((root / "campaign_plan.json").read_text(encoding="utf-8"))
-    traj = json.loads((root / "trajectory.json").read_text(encoding="utf-8"))
+    plan_raw = (root / "campaign_plan.json").read_text(encoding="utf-8")
+    traj_raw = (root / "trajectory.json").read_text(encoding="utf-8")
+    _assert_no_secret_leak(plan_raw, str(root / "campaign_plan.json"))
+    _assert_no_secret_leak(traj_raw, str(root / "trajectory.json"))
+    plan = json.loads(plan_raw)
+    traj = json.loads(traj_raw)
     if traj.get("plan") != plan:
         raise ValueError("trajectory plan differs from campaign_plan.json")
 
     arm = plan["arm"]
     task_key = plan["task_key"]
+    regime_mode = str(plan.get("regime_mode") or (traj.get("portfolio") or {}).get("regime_mode") or "prior")
+    if regime_mode not in ("prior", "single"):
+        raise ValueError(f"invalid regime_mode in campaign_plan: {regime_mode!r}")
     receipts: list[dict[str, Any]] = []
     for sp in sorted(root.rglob("request-state.json")):
         rec = _verify_receipt_dir(sp.parent)
@@ -112,8 +136,20 @@ def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path
         raise ValueError("prompt token ledger mismatch")
     if ledger.get("completion_tokens") != sum(r["completion_tokens"] for r in receipts):
         raise ValueError("completion token ledger mismatch")
+    if int(ledger.get("core_slot_promoted", 0)) > int(ledger.get("core_slot_attempts", 0)):
+        raise ValueError("core_slot_promoted exceeds core_slot_attempts")
+    if int(ledger.get("epilogue_slot_promoted", 0)) > int(ledger.get("epilogue_slot_attempts", 0)):
+        raise ValueError("epilogue_slot_promoted exceeds epilogue_slot_attempts")
 
-    specs = [Path(p) for p in holdout_specs] if holdout_specs is not None else [ROOT / "configs/paired_agent_holdout_v1.json"]
+    if holdout_specs is not None:
+        specs = [Path(p) for p in holdout_specs]
+    else:
+        plan_hspec = plan.get("holdout_spec")
+        if plan_hspec:
+            hp = Path(str(plan_hspec))
+            specs = [hp if hp.is_absolute() else (ROOT / hp)]
+        else:
+            specs = [ROOT / "configs/paired_agent_holdout_v1.json"]
     holdout_routes: list[dict[str, Any]] = []
     portfolio = traj["portfolio"]
     variants = portfolio.get("variants", {})
@@ -131,6 +167,7 @@ def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path
                 task_key,
                 dims,
                 custom_splits=portfolio.get("custom_splits") or (),
+                regime_mode=regime_mode,
             )
             var = variants.get(route["regime_id"]) or variants.get("__default__")
             resolved = HIPLaunchSpec.from_dict(var["launch_spec"]).resolve_for_dims(axes, dims, arity) if var else None
@@ -140,6 +177,8 @@ def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path
         "verdict": "PASS",
         "task_key": task_key,
         "arm": arm,
+        "regime_mode": regime_mode,
+        "holdout_spec": str(plan.get("holdout_spec") or "configs/paired_agent_holdout_v1.json"),
         "receipts_verified": len(receipts),
         "summary": traj["summary"],
         "cost_ledger": ledger,

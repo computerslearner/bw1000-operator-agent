@@ -1401,6 +1401,124 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             self.assertIn("small_numel", captured_portfolios[0].variants)
             self.assertEqual(captured_portfolios[0].regime_mode, "single")
 
+    def test_v7_audit_and_equal_round_prefix_summary(self) -> None:
+        from agent.hip_skeleton_agent import (
+            GateOutcome,
+            LLMCallResult,
+            _write_json,
+            run_skeleton_campaign,
+        )
+        from analysis.hip_skeleton_audit import audit_skeleton_campaign
+        from analysis.hip_thesis_summary import compute_prefix_geomean_vs_c0
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+
+        class _V7AuditTransport:
+            def __init__(self) -> None:
+                self.cur_round = 0
+
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role, "input": json.dumps(user_payload)})
+                if role == "judge":
+                    r_idx = int(user_payload["round"])
+                    self.cur_round = r_idx
+                    sp_json = (
+                        '{"parent_regime":"all_shapes","child_regime":"small_numel","expr":"NUMEL","op":"<=","threshold":65536}'
+                        if r_idx == 3
+                        else ""
+                    )
+                    target = "small_numel" if r_idx >= 7 else "all_shapes"
+                    parsed = {
+                        "target_regime_id": target,
+                        "hypothesis": f"r{r_idx}",
+                        "preferred_action": "slot_patch" if r_idx == 2 else "instantiate_skeleton",
+                        "target_knobs_json": '{"vec_width":8,"block_threads":256,"items_per_thread":2}' if r_idx == 1 else '{"vec_width":1,"block_threads":128,"items_per_thread":1}',
+                        "split_rule_json": sp_json,
+                        "stop_early": False,
+                    }
+                else:
+                    r_idx = self.cur_round
+                    if r_idx == 1:
+                        parsed = {"action": "instantiate_skeleton", "knobs_json": '{"vec_width":8,"block_threads":256,"items_per_thread":2}', "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "r1 skel"}
+                    elif r_idx == 2:
+                        parsed = {"action": "slot_patch", "knobs_json": "{}", "slot_id": "ELEMENTWISE_MAIN_LOOP", "replacement_code": "for (int64_t idx = base; idx < total; idx += stride) { float v = __half2float(a[idx]) + __half2float(b[idx]); out[idx] = __float2half_rn(v > 0.0f ? v : 0.0f); }", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "r2 core slot"}
+                    else:
+                        parsed = {"action": "instantiate_skeleton", "knobs_json": '{"vec_width":1,"block_threads":128,"items_per_thread":1}', "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": f"r{r_idx} skel"}
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 15, "completion_tokens": 8})
+                return LLMCallResult(parsed=parsed, prompt_tokens=15, completion_tokens=8, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _V7AuditEngine:
+            def __init__(self) -> None:
+                self.call_n = 0
+
+            def register_portfolio(self, portfolio) -> str:
+                return f"reg-{self.call_n}"
+
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("add_relu_fp16_v1", spec=loaded)
+                return "g0-0", {r["shape_id"]: {"g0_median_us": 50.0, "pytorch_median_us": 100.0, "vs_pytorch_speedup": 2.0} for r in shapes}, {}
+
+            def evaluate_candidate(self, *, task_key, regime_id, rows, portfolio, g0_bundle_id, parent_bundle_id, variant, work_dir, collect_pmc):
+                self.call_n += 1
+                if self.call_n == 1:
+                    return GateOutcome(passed=True, kept=True, statuses={r["shape_id"]: "gain" for r in rows}, min_speedups_vs_g0={r["shape_id"]: 2.0 for r in rows}, regime_geomean_vs_g0=2.0, new_bundle_id="b-1")
+                if self.call_n == 2:
+                    return GateOutcome(passed=True, kept=True, parent_statuses={r["shape_id"]: "gain" for r in rows}, min_speedups_vs_parent={r["shape_id"]: 1.25 for r in rows}, regime_geomean_vs_parent=1.25, new_bundle_id="b-2")
+                if regime_id == "small_numel" and self.call_n == 7:
+                    return GateOutcome(passed=True, kept=True, parent_statuses={r["shape_id"]: "gain" for r in rows}, min_speedups_vs_parent={r["shape_id"]: 2.0 for r in rows}, regime_geomean_vs_parent=2.0, new_bundle_id="b-7")
+                return GateOutcome(passed=True, kept=False, parent_statuses={r["shape_id"]: "flat" for r in rows}, min_speedups_vs_parent={r["shape_id"]: 1.0 for r in rows}, regime_geomean_vs_parent=1.0)
+
+            def evaluate_final(self, *, task_key, g0_bundle_id, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("add_relu_fp16_v1", spec=loaded)
+                return {"g0_bundle_id": g0_bundle_id, "final_bundle_id": "b-7", "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 10.0 if r["shape_id"] in ("S01", "S02") else 20.0, "pytorch_median_us": 100.0, "vs_pytorch_speedup": 10.0 if r["shape_id"] in ("S01", "S02") else 5.0} for r in shapes}, "holdout": {"opt_status": "provisional_pass"}}
+
+        with tempfile.TemporaryDirectory() as td:
+            traj = run_skeleton_campaign(
+                task_key="add_relu_fp16_v1",
+                arm="full_isa_pmc",
+                rounds=0,
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=_V7AuditTransport(),
+                engine=_V7AuditEngine(),
+                regime_mode="single",
+                holdout_spec="configs/hip_v7_pilot_holdout_v1.json",
+                allow_custom_splits=True,
+                enable_slot_patch=True,
+                cooldown_failures=5,
+            )
+            self.assertEqual(traj["cost_ledger"]["core_slot_promoted"], 1)
+            aud = audit_skeleton_campaign(td)
+            self.assertEqual(aud["verdict"], "PASS")
+            self.assertEqual(aud["regime_mode"], "single")
+            self.assertEqual(len(aud["holdout_routes"]), 2)
+            self.assertTrue(all(r["routed_variant"] for r in aud["holdout_routes"]))
+
+            # Equal-round prefix replay matches exact promotions <= max_round (NUMEL <= 65536 splits 5 shapes)
+            self.assertAlmostEqual(compute_prefix_geomean_vs_c0(traj, 1), 2.0, places=3)
+            self.assertAlmostEqual(compute_prefix_geomean_vs_c0(traj, 2), 2.5, places=3)
+            self.assertAlmostEqual(compute_prefix_geomean_vs_c0(traj, 6), 2.5, places=3)
+            self.assertAlmostEqual(compute_prefix_geomean_vs_c0(traj, 8), 3.5355, places=3)
+
+            # Secret-leak detection fails closed if a bearer token appears in any receipt
+            leaked_req = next(Path(td).rglob("request.json"))
+            raw = json.loads(leaked_req.read_text(encoding="utf-8"))
+            raw["leaked"] = "sk-0123456789abcdef0123456789abcdef"
+            req_bytes = (json.dumps(raw, indent=2) + "\n").encode("utf-8")
+            leaked_req.write_bytes(req_bytes)
+            import hashlib
+            st_p = leaked_req.parent / "request-state.json"
+            st_obj = json.loads(st_p.read_text(encoding="utf-8"))
+            st_obj["request_sha256"] = hashlib.sha256(req_bytes).hexdigest()
+            st_p.write_text(json.dumps(st_obj, indent=2) + "\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                audit_skeleton_campaign(td)
+
 
 if __name__ == "__main__":
     unittest.main()
