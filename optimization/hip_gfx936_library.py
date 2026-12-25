@@ -95,18 +95,18 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
         if (hlk_is_aligned16(row_ptr) && HIP_DIM_N >= 8) {{
             const int n_vec = HIP_DIM_N >> 3;
             const uint4* x_vec = reinterpret_cast<const uint4*>(row_ptr);
+            // @SLOT:REDUCE_MAIN_LOOP
             for (int i = lane_in_row; i < n_vec; i += TPR) {{
                 uint4 raw = x_vec[i];
                 const __half2* h2 = reinterpret_cast<const __half2*>(&raw);
-                // @SLOT:REDUCE_VEC8_ACCUM
                 float2 f0 = __half22float2(h2[0]);
                 float2 f1 = __half22float2(h2[1]);
                 float2 f2 = __half22float2(h2[2]);
                 float2 f3 = __half22float2(h2[3]);
                 float s = ((f0.x + f0.y) + (f1.x + f1.y)) + ((f2.x + f2.y) + (f3.x + f3.y));
                 accum_val(s);
-                // @END_SLOT:REDUCE_VEC8_ACCUM
             }}
+            // @END_SLOT:REDUCE_MAIN_LOOP
             const int tail_start = n_vec << 3;
             for (int c = tail_start + lane_in_row; c < HIP_DIM_N; c += TPR) {{
                 accum_val(hlk_f16_to_f32(row_ptr[c]));
@@ -253,6 +253,8 @@ def make_layernorm_hip(
 
         uint4 cache_v[MAX_VECS > 0 ? MAX_VECS : 1];
         __half tail_h = __float2half_rn(0.0f);
+        const int tail_col = tail_start + lane_in_row;
+        // @SLOT:LAYERNORM_STATS_REDUCE
         float local_sum = 0.0f;
 
         #pragma unroll
@@ -269,7 +271,6 @@ def make_layernorm_hip(
                 }}
             }}
         }}
-        const int tail_col = tail_start + lane_in_row;
         if (tail_col < HIP_DIM_N) {{
             tail_h = row_x[tail_col];
             local_sum += hlk_f16_to_f32(tail_h);
@@ -298,6 +299,7 @@ def make_layernorm_hip(
         }}
 
         {reduce_var_block}
+        // @END_SLOT:LAYERNORM_STATS_REDUCE
 
         #pragma unroll
         for (int s = 0; s < MAX_VECS; ++s) {{
@@ -377,7 +379,8 @@ def make_layernorm_hip(
         row_y[c] = hlk_f32_to_f16_rn(y);
     }}"""
     else:
-        body = f"""    float local_sum = 0.0f;
+        body = f"""    // @SLOT:LAYERNORM_STATS_REDUCE
+    float local_sum = 0.0f;
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         local_sum += hlk_f16_to_f32(row_x[c]);
     }}
@@ -388,6 +391,7 @@ def make_layernorm_hip(
         local_var += d * d;
     }}
     {reduce_var_block}
+    // @END_SLOT:LAYERNORM_STATS_REDUCE
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         float y = slot_layernorm_affine(hlk_f16_to_f32(row_x[c]), mean, inv_std, hlk_f16_to_f32(gamma[c]), hlk_f16_to_f32(beta[c]));
         row_y[c] = hlk_f32_to_f16_rn(y);
@@ -1568,6 +1572,7 @@ def make_mmac_gemm_v2_hip(
             {a_commit_code}
             {b_commit_code}
         }};
+        // @SLOT:GEMM_K_LOOP_SCHEDULE
         if (k_full_tiles > 0) {{
             prefetch_ab(0);
             commit_ab(0);
@@ -1584,6 +1589,7 @@ def make_mmac_gemm_v2_hip(
                 }}
             }}
         }}
+        // @END_SLOT:GEMM_K_LOOP_SCHEDULE
         for (int kt = k_full_tiles; kt < num_k_tiles; ++kt) {{
             load_tile_masked(0, kt * BK);
             __syncthreads();
@@ -1618,6 +1624,7 @@ def make_mmac_gemm_v2_hip(
     const bool full_mn = (m0 + BM <= HIP_DIM_M) && (n0 + BN <= HIP_DIM_N);
     const bool aligned_ab = {vec_cond};
 
+    // @SLOT:GEMM_K_LOOP_SCHEDULE
     if (num_k_tiles > 0) {{
         if (full_mn && aligned_ab && k_full_tiles > 0) {{
             load_tile_vec(0, 0);
@@ -1643,7 +1650,8 @@ def make_mmac_gemm_v2_hip(
         }}
         compute_tile(cur);
         __syncthreads();
-    }}"""
+    }}
+    // @END_SLOT:GEMM_K_LOOP_SCHEDULE"""
     else:
         main_loop = f"""{compute_fn}
 {unaligned_load_tile}
@@ -1816,6 +1824,7 @@ def make_add_relu_hip(
         const uint4* bv = reinterpret_cast<const uint4*>(b);
         uint4* ov = reinterpret_cast<uint4*>(output);
         const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {items_per_thread}) + tid;
+        // @SLOT:ELEMENTWISE_MAIN_LOOP
         #pragma unroll
         for (int it = 0; it < {items_per_thread}; ++it) {{
             size_t idx = base + static_cast<size_t>(it) * {block_threads};
@@ -1828,7 +1837,6 @@ def make_add_relu_hip(
                 __half2* oh2 = reinterpret_cast<__half2*>(&out_r);
                 #pragma unroll
                 for (int j = 0; j < 4; ++j) {{
-                    // @SLOT:ADD_RELU_VEC4
                     float2 af = __half22float2(ah2[j]);
                     float2 bf = __half22float2(bh2[j]);
                     __half s0 = hlk_f32_to_f16_rn(af.x + bf.x);
@@ -1836,11 +1844,11 @@ def make_add_relu_hip(
                     __half r0 = (hlk_f16_to_f32(s0) > 0.0f) ? s0 : __float2half_rn(0.0f);
                     __half r1 = (hlk_f16_to_f32(s1) > 0.0f) ? s1 : __float2half_rn(0.0f);
                     oh2[j] = __halves2half2(r0, r1);
-                    // @END_SLOT:ADD_RELU_VEC4
                 }}
                 ov[idx] = out_r;
             }}
         }}
+        // @END_SLOT:ELEMENTWISE_MAIN_LOOP
         const size_t tail_start = n_vec << 3;
         if (blockIdx.x == 0) {{
             for (size_t i = tail_start + tid; i < static_cast<size_t>(HIP_NUMEL); i += {block_threads}) {{
@@ -3458,17 +3466,144 @@ _FORBIDDEN_SLOT_TOKENS = (
     "wmma",
     "cp.async",
 )
-_SLOT_DESCRIPTIONS: dict[str, str] = {
-    "SILU_MATH": "Body of `float slot_silu_f32(float v)`. Can swap `expf(-v)` for `exp2f(-v * 1.4426950408889634f)`, algebraic rewrites, or fast math (guarded by Gate 2 tolerance).",
-    "ADD_RELU_VEC4": "Inner loop body operating on `ah2[j]`, `bh2[j]` -> `oh2[j]` (`__half2`). Can use native `__hadd2` / `__hmax2` or register packing (guarded by bit-exact `atol=0, rtol=0`).",
-    "SWIGLU_MATH": "Body of `float slot_swiglu_f32(float g, float u)`. Can use `exp2f(-g * 1.4426950408889634f)` or FMA scheduling.",
-    "SOFTMAX_EXP": "Body of `float slot_softmax_exp(float x)`. Can use `exp2f(x * 1.4426950408889634f)` or range-guarded fast exponential.",
-    "LAYERNORM_AFFINE": "Body of `float slot_layernorm_affine(float x, float mean, float inv_std, float g, float b)`. Can fuse FMA (`fmaf`) or reorder multiply-add.",
-    "RMSNORM_SCALE": "Body of `float slot_rmsnorm_scale(float x, float inv_rms, float g)`. Can reorder multiply or use `fmaf`.",
-    "RES_RMSNORM_SCALE": "Body of `float slot_res_rmsnorm_scale(float u, float inv_rms, float g)`. Intermediate `u=half(x+res)` stays strictly locked outside the slot.",
-    "REDUCE_VEC8_ACCUM": "8-element `__half2 h2[0..3]` accumulation calling `accum_val(...)`. Can adjust pairwise tree, sequential, or `__half2` reduction (guarded by strict `1e-5` cancel witnesses).",
-    "GEMM_EPILOGUE": "Body of `slot_gemm_epilogue(...)` converting FP32 accumulator to FP16 output (for fused `bias_silu_dual_round`, must still satisfy strict dual-FP16 rounding witnesses).",
+_SLOT_PREPROC_RE = _re.compile(r"^\s*#\s*(?:define|undef|include)\b", _re.MULTILINE)
+_SLOT_METADATA: dict[str, dict[str, Any]] = {
+    "ELEMENTWISE_MAIN_LOOP": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core vectorized main loop over `av[idx]`, `bv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`). "
+            "Can batch `uint4` loads across iterations for MLP, use `__builtin_nontemporal_load`/`store` on large streaming regimes, "
+            "or branchless FP16 ReLU (`__hmax2` / sign mask); MUST preserve bit-exact `atol=0, rtol=0` FP32 add -> FP16 -> ReLU."
+        ),
+    },
+    "REDUCE_MAIN_LOOP": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core vectorized row-reduction loop over `x_vec[i]` (`uint4`, `lane_in_row`, `n_vec`, `TPR`, `accum_val`, `acc`, `comp`). "
+            "Can unroll 2x/4x with independent FP32/FP64 accumulators to break add latency, prefetch `uint4`, or tune pairwise tree reduction "
+            "(guarded by strict `1e-5` cancel witnesses; scalar tail and final wave/block reduction remain locked outside)."
+        ),
+    },
+    "LAYERNORM_STATS_REDUCE": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core mean & centered-variance reduction passes producing `float mean` and `float inv_std` "
+            "(visible locals: `row_x`, `lane_in_row`, `TPR`, `inv_n`, plus `xv`, `n_vec`, `cache_v`, `tail_col`, `tail_h`, `MAX_VECS` in `half_regs`, "
+            "and `smem_w` when `TPR > 64`). Can unroll/dual-accumulate or fuse register passes while preserving FP32 centered variance contract."
+        ),
+    },
+    "GEMM_K_LOOP_SCHEDULE": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core K-tile loop schedule (`num_k_tiles`, `k_full_tiles`, `full_mn`, `aligned_ab`, `BK`, `compute_tile`, `load_tile_vec`, "
+            "`load_tile_unmasked_scalar`, `load_tile_masked`, plus `prefetch_ab`/`commit_ab` in `reg_prefetch`). "
+            "In `double_buffer`, hoisting `if (full_mn && aligned_ab)` outside the K loop removes per-tile branch overhead; "
+            "can also unroll K tiles (`#pragma unroll 2`) or insert `__builtin_amdgcn_sched_barrier(0)` / `s_setprio`."
+        ),
+    },
+    "SILU_MATH": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Body of `float slot_silu_f32(float v)`. Can swap `expf(-v)` for `exp2f(-v * 1.4426950408889634f)`, algebraic rewrites, or fast math (guarded by Gate 2 tolerance).",
+    },
+    "ADD_RELU_VEC4": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Legacy inner loop body operating on `ah2[j]`, `bh2[j]` -> `oh2[j]` (`__half2`).",
+    },
+    "SWIGLU_MATH": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Body of `float slot_swiglu_f32(float g, float u)`. Can use `exp2f(-g * 1.4426950408889634f)` or FMA scheduling.",
+    },
+    "SOFTMAX_EXP": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Body of `float slot_softmax_exp(float x)`. Can use `exp2f(x * 1.4426950408889634f)` or range-guarded fast exponential.",
+    },
+    "LAYERNORM_AFFINE": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Body of `float slot_layernorm_affine(float x, float mean, float inv_std, float g, float b)`. Can fuse FMA (`fmaf`) or reorder multiply-add.",
+    },
+    "RMSNORM_SCALE": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Body of `float slot_rmsnorm_scale(float x, float inv_rms, float g)`. Can reorder multiply or use `fmaf`.",
+    },
+    "RES_RMSNORM_SCALE": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Body of `float slot_res_rmsnorm_scale(float u, float inv_rms, float g)`. Intermediate `u=half(x+res)` stays strictly locked outside the slot.",
+    },
+    "REDUCE_VEC8_ACCUM": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Legacy 8-element `__half2 h2[0..3]` accumulation calling `accum_val(...)`.",
+    },
+    "GEMM_EPILOGUE": {
+        "tier": "epilogue",
+        "max_chars": 4096,
+        "description": "Body of `slot_gemm_epilogue(...)` converting FP32 accumulator to FP16 output (for fused `bias_silu_dual_round`, must still satisfy strict dual-FP16 rounding witnesses).",
+    },
 }
+_SLOT_DESCRIPTIONS: dict[str, str] = {k: str(v["description"]) for k, v in _SLOT_METADATA.items()}
+
+
+def _strip_cpp_comments_and_strings(code: str) -> str:
+    """Strip C/C++ line comments, block comments, and string/char literals for static brace checks."""
+    out: list[str] = []
+    i = 0
+    n = len(code)
+    while i < n:
+        ch = code[i]
+        nxt = code[i + 1] if i + 1 < n else ""
+        if ch == "/" and nxt == "/":
+            i += 2
+            while i < n and code[i] != "\n":
+                i += 1
+            out.append("\n")
+        elif ch == "/" and nxt == "*":
+            i += 2
+            while i + 1 < n and not (code[i] == "*" and code[i + 1] == "/"):
+                if code[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 2
+        elif ch in ('"', "'"):
+            quote = ch
+            i += 1
+            while i < n:
+                if code[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if code[i] == quote:
+                    i += 1
+                    break
+                i += 1
+            out.append(" ")
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _check_balanced_braces(code: str, slot_id: str) -> None:
+    cleaned = _strip_cpp_comments_and_strings(code)
+    depth = 0
+    for ch in cleaned:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                raise ValueError(f"unbalanced braces in slot patch for {slot_id!r}")
+    if depth != 0:
+        raise ValueError(f"unbalanced braces in slot patch for {slot_id!r}")
 
 
 def extract_slots(hip_source: str) -> dict[str, dict[str, Any]]:
@@ -3493,12 +3628,15 @@ def extract_slots(hip_source: str) -> dict[str, dict[str, Any]]:
             if open_id != sid:
                 raise ValueError(f"mismatched @END_SLOT:{sid} (expected {open_id!r})")
             body = "".join(lines[open_line + 1 : idx])
+            meta = _SLOT_METADATA.get(sid, {})
             slots[sid] = {
                 "slot_id": sid,
+                "tier": str(meta.get("tier", "epilogue")),
+                "max_chars": int(meta.get("max_chars", 4096)),
                 "start_line": open_line,
                 "end_line": idx,
                 "body": body,
-                "description": _SLOT_DESCRIPTIONS.get(sid, "Editable micro-kernel region locked inside skeleton ABI."),
+                "description": str(meta.get("description", "Editable micro-kernel region locked inside skeleton ABI.")),
             }
             open_id = None
     if open_id is not None:
@@ -3518,32 +3656,43 @@ def apply_slot_patch(hip_source: str, slot_id: str, replacement_code: str) -> st
     code = str(replacement_code)
     if not code.strip():
         raise ValueError(f"replacement_code for slot {sid!r} must be non-empty")
-    if len(code) > 4096:
-        raise ValueError(f"replacement_code for slot {sid!r} exceeds 4096 chars")
-    for tok in _FORBIDDEN_SLOT_TOKENS:
-        if tok in code:
-            raise ValueError(f"forbidden token {tok!r} in slot patch for {sid!r}")
-    if _re.search(r"\bhlk_[A-Za-z0-9_]+\s*\(", code) and _re.search(r"(?:__device__|__forceinline__|float|double|__half|void)\s+hlk_[A-Za-z0-9_]+\s*\(", code):
-        raise ValueError("slot patch must not redefine hlk_* helpers")
 
     slots = extract_slots(hip_source)
     if sid not in slots:
         raise ValueError(f"unknown slot_id {sid!r}; available={sorted(slots)}")
     info = slots[sid]
+    max_chars = int(info.get("max_chars", 4096))
+    if len(code) > max_chars:
+        raise ValueError(f"replacement_code for slot {sid!r} exceeds {max_chars} chars")
+    if _SLOT_PREPROC_RE.search(code):
+        raise ValueError(f"preprocessor directive (#define/#undef/#include) is forbidden in slot patch for {sid!r}")
+    for tok in _FORBIDDEN_SLOT_TOKENS:
+        if tok in code:
+            raise ValueError(f"forbidden token {tok!r} in slot patch for {sid!r}")
+    if _re.search(r"\bhlk_[A-Za-z0-9_]+\s*\(", code) and _re.search(r"(?:__device__|__forceinline__|float|double|__half|void)\s+hlk_[A-Za-z0-9_]+\s*\(", code):
+        raise ValueError("slot patch must not redefine hlk_* helpers")
+    _check_balanced_braces(code, sid)
+
     lines = hip_source.splitlines(keepends=True)
-    # Preserve trailing newline cleanly inside slot markers
     patched_body = code if code.endswith("\n") else (code + "\n")
     return "".join(lines[: info["start_line"] + 1]) + patched_body + "".join(lines[info["end_line"] :])
 
 
-def describe_slots_for_source(hip_source: str) -> list[dict[str, str]]:
+def describe_slots_for_source(
+    hip_source: str,
+    *,
+    allowed_slot_ids: set[str] | frozenset[str] | None = None,
+) -> list[dict[str, Any]]:
     """Return compact prompt-ready list of editable slots in `hip_source`."""
     slots = extract_slots(hip_source)
     return [
         {
             "slot_id": sid,
-            "description": info["description"],
-            "current_code": info["body"].strip(),
+            "tier": str(info["tier"]),
+            "max_chars": int(info["max_chars"]),
+            "description": str(info["description"]),
+            "current_code": str(info["body"]).strip(),
         }
         for sid, info in slots.items()
+        if allowed_slot_ids is None or sid in allowed_slot_ids
     ]

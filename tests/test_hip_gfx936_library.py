@@ -286,6 +286,73 @@ global_store_short v[24:25], v26, off
         )
         self.assertEqual(gk2.knobs["precision"], "f32_mmac_lds_f16")
 
+    def test_v7_core_slots_extraction_tiers_and_guards(self) -> None:
+        from optimization.hip_gfx936_library import (
+            apply_slot_patch,
+            describe_slots_for_source,
+            extract_slots,
+            make_add_relu_hip,
+            make_layernorm_hip,
+            make_mmac_gemm_v2_hip,
+            make_reduce_sum_hip,
+        )
+
+        # 1. Core slot presence & tier classification across all 4 pilot families
+        ar_slots = extract_slots(make_add_relu_hip(block_threads=256, vec_width=8, items_per_thread=2).hip_source)
+        self.assertIn("ELEMENTWISE_MAIN_LOOP", ar_slots)
+        self.assertNotIn("ADD_RELU_VEC4", ar_slots)
+        self.assertEqual(ar_slots["ELEMENTWISE_MAIN_LOOP"]["tier"], "core")
+        self.assertEqual(ar_slots["ELEMENTWISE_MAIN_LOOP"]["max_chars"], 8192)
+
+        rs_slots = extract_slots(make_reduce_sum_hip(threads_per_row=64, rows_per_block=4, vec_width=8, accum_mode="fp32").hip_source)
+        self.assertIn("REDUCE_MAIN_LOOP", rs_slots)
+        self.assertNotIn("REDUCE_VEC8_ACCUM", rs_slots)
+        self.assertEqual(rs_slots["REDUCE_MAIN_LOOP"]["tier"], "core")
+
+        for cm in ("half_regs", "two_pass"):
+            ln_slots = extract_slots(make_layernorm_hip(threads_per_row=64, rows_per_block=1, vec_width=8, cache_mode=cm).hip_source)
+            self.assertIn("LAYERNORM_STATS_REDUCE", ln_slots)
+            self.assertIn("LAYERNORM_AFFINE", ln_slots)
+            self.assertEqual(ln_slots["LAYERNORM_STATS_REDUCE"]["tier"], "core")
+            self.assertEqual(ln_slots["LAYERNORM_AFFINE"]["tier"], "epilogue")
+
+        for pipe in ("reg_prefetch", "double_buffer"):
+            mm_src = make_mmac_gemm_v2_hip(bm=64, bn=64, bk=32, wm=2, wn=2, pipeline=pipe).hip_source
+            mm_slots = extract_slots(mm_src)
+            self.assertIn("GEMM_K_LOOP_SCHEDULE", mm_slots)
+            self.assertIn("GEMM_EPILOGUE", mm_slots)
+            self.assertEqual(mm_slots["GEMM_K_LOOP_SCHEDULE"]["tier"], "core")
+            self.assertEqual(mm_slots["GEMM_EPILOGUE"]["tier"], "epilogue")
+
+        sync_slots = extract_slots(make_mmac_gemm_v2_hip(bm=64, bn=64, bk=32, wm=2, wn=2, pipeline="sync").hip_source)
+        self.assertNotIn("GEMM_K_LOOP_SCHEDULE", sync_slots)
+        self.assertIn("GEMM_EPILOGUE", sync_slots)
+
+        # 2. Static guards: #define/#include rejection, unbalanced braces, comment-brace tolerance, per-tier char caps
+        mm_src = make_mmac_gemm_v2_hip(bm=64, bn=64, bk=32, wm=2, wn=2, pipeline="double_buffer").hip_source
+        with self.assertRaisesRegex(ValueError, "preprocessor|#define"):
+            apply_slot_patch(mm_src, "GEMM_K_LOOP_SCHEDULE", "#define HIP_DIM_K 16\ncompute_tile(0);")
+        with self.assertRaisesRegex(ValueError, "unbalanced"):
+            apply_slot_patch(mm_src, "GEMM_K_LOOP_SCHEDULE", "for (int kt = 0; kt < num_k_tiles; ++kt) { compute_tile(0);")
+        # Review Focus #1: braces inside comments or string literals must NOT break balance check
+        comment_ok = apply_slot_patch(
+            mm_src,
+            "GEMM_K_LOOP_SCHEDULE",
+            "// note: ignore unmatched } in comment\n/* and { in block comment */\nfor (int kt = 0; kt < num_k_tiles; ++kt) {\n    compute_tile(kt & 1);\n}\n",
+        )
+        self.assertIn("compute_tile(kt & 1);", comment_ok)
+        with self.assertRaisesRegex(ValueError, "4096"):
+            apply_slot_patch(mm_src, "GEMM_EPILOGUE", "return hlk_f32_to_f16_rn(acc_val); // " + "x" * 4100)
+        ok_5k = apply_slot_patch(mm_src, "GEMM_K_LOOP_SCHEDULE", "// " + ("a" * 5000) + "\ncompute_tile(0);")
+        self.assertIn("compute_tile(0);", ok_5k)
+        with self.assertRaisesRegex(ValueError, "8192"):
+            apply_slot_patch(mm_src, "GEMM_K_LOOP_SCHEDULE", "// " + ("a" * 8200) + "\ncompute_tile(0);")
+
+        # 3. describe_slots_for_source filtering & metadata
+        desc_core_only = describe_slots_for_source(mm_src, allowed_slot_ids={"GEMM_K_LOOP_SCHEDULE"})
+        self.assertEqual([d["slot_id"] for d in desc_core_only], ["GEMM_K_LOOP_SCHEDULE"])
+        self.assertEqual(desc_core_only[0]["tier"], "core")
+
 
 if __name__ == "__main__":
     unittest.main()
