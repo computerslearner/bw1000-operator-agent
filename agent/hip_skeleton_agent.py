@@ -568,6 +568,39 @@ def _sanitize_pmc(pmc: Mapping[str, Any] | None) -> dict[str, Any] | None:
     return {k: k0[k] for k in keep if k in k0}
 
 
+def compute_adaptive_rounds(num_regimes: int) -> int:
+    """Allocate round budget proportionally to the operator's active regime count."""
+    n = max(1, int(num_regimes))
+    if n <= 3:
+        return 6
+    if n == 4:
+        return 8
+    if n == 5:
+        return 9
+    return 10
+
+
+def _pick_non_cooled_regime(
+    grouped: Mapping[str, Sequence[Mapping[str, Any]]],
+    regime_state: Mapping[str, Mapping[str, Any]],
+    non_cooled: Sequence[str],
+) -> str:
+    """Pick the highest-priority non-cooled regime: unpromoted first, then largest median latency."""
+    def _score(rid: str) -> tuple[int, float]:
+        st = regime_state.get(rid) or {}
+        unpromoted = 1 if int(st.get("promoted_count", 0)) == 0 else 0
+        timings = st.get("shape_timings") or {}
+        max_us = 0.0
+        for m in timings.values():
+            if isinstance(m, Mapping):
+                u = m.get("g0_median_us")
+                if u is not None:
+                    max_us = max(max_us, float(u))
+        return (unpromoted, max_us)
+
+    return max(non_cooled, key=_score)
+
+
 def build_judge_payload(
     *,
     arm: str,
@@ -577,18 +610,24 @@ def build_judge_payload(
     grouped_shapes: Mapping[str, Sequence[Mapping[str, Any]]],
     regime_state: Mapping[str, dict[str, Any]],
     history: Sequence[Mapping[str, Any]],
+    cooldown_failures: int = 2,
 ) -> dict[str, Any]:
     """Construct arm-filtered observation payload with ZERO leakage for `blind_hip` & `wall_only`."""
     regimes_view: list[dict[str, Any]] = []
     for rid, rows in grouped_shapes.items():
         st = regime_state.get(rid) or {}
+        cf = int(st.get("consecutive_failures", 0))
         entry: dict[str, Any] = {
             "regime_id": rid,
             "shapes": [{"shape_id": r["shape_id"], "dims": r["values"]} for r in rows],
             "promoted_count": int(st.get("promoted_count", 0)),
+            "consecutive_failures": cf,
+            "cooldown": bool(cooldown_failures > 0 and cf >= cooldown_failures),
             "current_knobs": st.get("current_knobs"),
             "already_tried_knobs": list(st.get("tried_knobs") or [])[-8:],
         }
+        if st.get("conflict_signal"):
+            entry["conflict_signal"] = st["conflict_signal"]
         if arm in ("wall_only", "full_isa_pmc"):
             entry["shape_timings"] = st.get("shape_timings") or {}
         if arm == "full_isa_pmc":
@@ -608,6 +647,8 @@ def build_judge_payload(
         }
         if arm in ("wall_only", "full_isa_pmc"):
             h["regime_geomean_vs_g0"] = item.get("regime_geomean_vs_g0")
+            if item.get("regime_geomean_vs_parent") is not None:
+                h["regime_geomean_vs_parent"] = item.get("regime_geomean_vs_parent")
         if arm == "full_isa_pmc":
             h["numeric_precision_hint"] = item.get("numeric_precision_hint")
             h["isa_diff"] = item.get("isa_diff")
@@ -699,6 +740,7 @@ SYSTEM_JUDGE = (
     "You are the Judge role in a BW1000 (gfx936, 80 CUs, Wave64, no AGPR) multi-shape HIP kernel optimizer. "
     "Pick ONE target_regime_id with highest optimization headroom based strictly on the provided evidence. "
     "Prioritize regimes with promoted_count == 0 before refining already-promoted regimes. "
+    "NEVER pick a regime with cooldown=true while any non-cooled regime exists. "
     "NEVER repeat a knob dict already listed in that regime's already_tried_knobs. "
     "Put concrete JSON knob overrides in target_knobs_json (e.g. '{\"rows_per_block\":4,\"accum_mode\":\"kahan_f32\"}'). "
     "Never invent unmeasured counters. Output strictly valid JSON matching the schema."
@@ -713,9 +755,11 @@ SYSTEM_CODER = (
 
 SYSTEM_JUDGE_SPLIT = (
     SYSTEM_JUDGE
-    + " You may optionally split an oversized multi-shape regime with large FLOP/K variance using split_rule_json "
+    + " You may optionally split an oversized multi-shape regime with large FLOP/K variance OR an active conflict_signal "
+    "(where some shapes gained and others regressed vs parent) using split_rule_json "
     "(monotonic inequality only, e.g. '{\"parent_regime\":\"wide_long_k\",\"child_regime\":\"wide_large_k\",\"expr\":\"K\",\"op\":\">\",\"threshold\":1024}'). "
-    "Leave split_rule_json='' when no split is needed; NEVER use '==' or isolate a single shape unnecessarily unless all shapes differ by >=4x work."
+    "When a regime reports conflict_signal with gain_shapes and loss_shapes, prefer emitting split_rule_json to separate them so both keep their fastest kernel. "
+    "Leave split_rule_json='' when no split is needed; NEVER use '=='."
 )
 
 _SLOT_JUDGE_CLAUSE = (
@@ -945,6 +989,10 @@ class GateOutcome:
     statuses: dict[str, str] = field(default_factory=dict)
     min_speedups_vs_g0: dict[str, float] = field(default_factory=dict)
     regime_geomean_vs_g0: float | None = None
+    parent_statuses: dict[str, str] = field(default_factory=dict)
+    min_speedups_vs_parent: dict[str, float] = field(default_factory=dict)
+    regime_geomean_vs_parent: float | None = None
+    conflict_signal: dict[str, Any] | None = None
     new_bundle_id: str | None = None
 
 
@@ -1081,7 +1129,7 @@ class LiveBW1000EvaluationEngine:
     ) -> GateOutcome:
         import torch
 
-        del parent_bundle_id
+        del task_key
         # Gate 0: static preflight
         gate0 = preflight_hip_variant(self.abi, variant, rows)
         if not gate0.passed:
@@ -1164,16 +1212,34 @@ class LiveBW1000EvaluationEngine:
                         isa=isa_summary,
                     )
 
-        # Gate 3: same-card 2 A/A + 3 A/B runner.compare confirmation vs G0
+        # Gate 3: same-card 2 A/A + 3 A/B paired confirmation (dual-baseline: vs parent when regime already promoted, else vs g0/c0)
         cand_portfolio = portfolio.with_variant(variant)
         cand_bundle = register_portfolio_bundle(self.store, cand_portfolio, shape_spec=self.shape_spec)
         sids = [str(r["shape_id"]) for r in rows]
-        runs = self.evaluator.compare_five_windows(g0_bundle_id, cand_bundle.id, sids, work_dir / "confirm")
+        has_parent = (parent_bundle_id != g0_bundle_id) and (regime_id in portfolio.variants)
+        anchor_bundle_id = parent_bundle_id if has_parent else g0_bundle_id
+        runs = self.evaluator.compare_five_windows(
+            anchor_bundle_id,
+            cand_bundle.id,
+            sids,
+            work_dir / ("confirm-parent" if has_parent else "confirm"),
+        )
         assess = assess_windows(runs, sids)
         statuses = {sid: assess["shapes"][sid]["status"] for sid in sids}
         min_sp = {sid: round(min(assess["shapes"][sid]["speedups"]), 4) for sid in sids}
         g_min = round(_geomean(list(min_sp.values())) or 1.0, 4)
-        keep = all(st != "loss" for st in statuses.values()) and any(st == "gain" for st in statuses.values())
+        gain_shapes = [sid for sid, st in statuses.items() if st == "gain"]
+        loss_shapes = [sid for sid, st in statuses.items() if st == "loss"]
+        conflict_signal: dict[str, Any] | None = None
+        if gain_shapes and loss_shapes:
+            conflict_signal = {
+                "baseline": "parent" if has_parent else "g0",
+                "gain_shapes": gain_shapes,
+                "loss_shapes": loss_shapes,
+                "min_speedups": min_sp,
+                "recommendation": "split_regime",
+            }
+        keep = (not loss_shapes) and bool(gain_shapes)
 
         pmc_out = None
         if collect_pmc:
@@ -1188,8 +1254,12 @@ class LiveBW1000EvaluationEngine:
             isa=isa_summary,
             pmc=pmc_out,
             statuses=statuses,
-            min_speedups_vs_g0=min_sp,
-            regime_geomean_vs_g0=g_min,
+            min_speedups_vs_g0={} if has_parent else min_sp,
+            regime_geomean_vs_g0=None if has_parent else g_min,
+            parent_statuses=statuses if has_parent else {},
+            min_speedups_vs_parent=min_sp if has_parent else {},
+            regime_geomean_vs_parent=g_min if has_parent else None,
+            conflict_signal=conflict_signal,
             new_bundle_id=cand_bundle.id,
         )
 
@@ -1377,6 +1447,7 @@ def run_skeleton_campaign(
     gen_max_repairs: int = 3,
     max_custom_splits: int = 1,
     gen_max_tokens: int = 8192,
+    cooldown_failures: int = 2,
     seed: int | None = None,
     temperature: float | None = None,
 ) -> dict[str, Any]:
@@ -1392,6 +1463,9 @@ def run_skeleton_campaign(
     regime_cfg = load_hip_regime_config()
     active_splits: list[dict[str, Any]] = []
     grouped = partition_task_shapes(task_key, shapes, config=regime_cfg)
+    adaptive_rounds = rounds <= 0
+    if adaptive_rounds:
+        rounds = compute_adaptive_rounds(len(grouped))
 
     if from_scratch:
         sys_ver = "hip_skeleton_agent_v6_unified"
@@ -1407,6 +1481,8 @@ def run_skeleton_campaign(
         "task_key": task_key,
         "arm": arm,
         "rounds": rounds,
+        "adaptive_rounds": adaptive_rounds,
+        "cooldown_failures": int(cooldown_failures),
         "max_repairs": max_repairs,
         "shape_spec": shape_spec,
         "device_index": (device_info or {}).get("runtime_index"),
@@ -1451,6 +1527,8 @@ def run_skeleton_campaign(
         "gate2_failures": 0,
         "gate3_promoted": 0,
         "gate3_rejected": 0,
+        "pareto_conflicts": 0,
+        "cooldown_redirects": 0,
     }
 
     def _charge(role: str, res: LLMCallResult) -> None:
@@ -1573,9 +1651,12 @@ def run_skeleton_campaign(
         sids = [str(r["shape_id"]) for r in rows]
         regime_state[rid] = {
             "promoted_count": 0,
+            "consecutive_failures": 0,
+            "conflict_signal": None,
             "current_knobs": None,
             "tried_knobs": [],
             "shape_timings": {sid: g0_metrics.get(sid, {}) for sid in sids},
+            "shape_min_vs_g0": {sid: 1.0 for sid in sids},
             "isa": c0_isa,
             "pmc": g0_pmc.get(rid),
             "best_geo_vs_g0": 1.0,
@@ -1590,6 +1671,13 @@ def run_skeleton_campaign(
         rdir.mkdir(parents=True, exist_ok=True)
         rec: dict[str, Any] = {"round": r_idx, "attempts": []}
 
+        # If every active regime has hit cooldown, reset counters so remaining budget is usable
+        if cooldown_failures > 0 and all(
+            int(regime_state[k].get("consecutive_failures", 0)) >= cooldown_failures for k in grouped
+        ):
+            for k in grouped:
+                regime_state[k]["consecutive_failures"] = 0
+
         if arm == "single_agent":
             payload = build_judge_payload(
                 arm="full_isa_pmc",
@@ -1599,6 +1687,7 @@ def run_skeleton_campaign(
                 grouped_shapes=grouped,
                 regime_state=regime_state,
                 history=history,
+                cooldown_failures=cooldown_failures,
             )
             sa_res = transport.invoke(
                 role="single_agent",
@@ -1628,6 +1717,7 @@ def run_skeleton_campaign(
                 grouped_shapes=grouped,
                 regime_state=regime_state,
                 history=history,
+                cooldown_failures=cooldown_failures,
             )
             if enable_slot_patch:
                 for rv in j_payload.get("regimes", []):
@@ -1681,15 +1771,22 @@ def run_skeleton_campaign(
                         p_old = regime_state[pr]
                         p_sids = {str(r["shape_id"]) for r in grouped[pr]}
                         c_sids = {str(r["shape_id"]) for r in grouped[cr]}
+                        old_min_map = dict(p_old.get("shape_min_vs_g0") or {})
                         regime_state[pr] = {
                             **p_old,
+                            "consecutive_failures": 0,
+                            "conflict_signal": None,
                             "shape_timings": {sid: p_old["shape_timings"].get(sid, g0_metrics.get(sid, {})) for sid in p_sids},
+                            "shape_min_vs_g0": {sid: float(old_min_map.get(sid, 1.0)) for sid in p_sids},
                         }
                         regime_state[cr] = {
                             "promoted_count": 0,
+                            "consecutive_failures": 0,
+                            "conflict_signal": None,
                             "current_knobs": None,
                             "tried_knobs": [],
                             "shape_timings": {sid: g0_metrics.get(sid, {}) for sid in c_sids},
+                            "shape_min_vs_g0": {sid: 1.0 for sid in c_sids},
                             "isa": None,
                             "pmc": g0_pmc.get(pr),
                             "best_geo_vs_g0": 1.0,
@@ -1700,6 +1797,17 @@ def run_skeleton_campaign(
             rid = str(j_dec["target_regime_id"])
             if rid not in grouped:
                 rid = next(iter(grouped))
+            # Enforce hard cooldown redirect when Judge still selects a cooled-down regime
+            if cooldown_failures > 0:
+                non_cooled = [
+                    k for k in grouped
+                    if int(regime_state[k].get("consecutive_failures", 0)) < cooldown_failures
+                ]
+                if non_cooled and rid not in non_cooled:
+                    orig_rid = rid
+                    rid = _pick_non_cooled_regime(grouped, regime_state, non_cooled)
+                    rec["cooldown_redirect"] = {"requested": orig_rid, "selected": rid}
+                    ledger["cooldown_redirects"] += 1
             rec["regime_id"] = rid
 
             cur_var = portfolio.variants.get(rid)
@@ -1745,6 +1853,7 @@ def run_skeleton_campaign(
         last_knobs: dict[str, Any] | None = None
         last_hint = ""
         last_geo: float | None = None
+        last_geo_parent: float | None = None
         last_isa_diff: dict[str, Any] | None = None
 
         max_tries = 1 if arm == "single_agent" else (1 + max_repairs)
@@ -1817,6 +1926,17 @@ def run_skeleton_campaign(
                 work_dir=rdir / tag,
                 collect_pmc=(arm == "full_isa_pmc"),
             )
+            # Compute effective vs_g0 (direct on first promotion, or chained via parent on subsequent rounds)
+            prev_min_vs_g0 = dict(regime_state[rid].get("shape_min_vs_g0") or {})
+            eff_min_vs_g0 = dict(out.min_speedups_vs_g0 or {})
+            eff_geo_vs_g0 = out.regime_geomean_vs_g0
+            if out.min_speedups_vs_parent and not eff_min_vs_g0:
+                eff_min_vs_g0 = {
+                    sid: round(float(prev_min_vs_g0.get(sid, 1.0)) * float(sp_p), 4)
+                    for sid, sp_p in out.min_speedups_vs_parent.items()
+                }
+                eff_geo_vs_g0 = round(_geomean(list(eff_min_vs_g0.values())) or 1.0, 4)
+
             att = {
                 "tag": tag,
                 "action": resp.get("action"),
@@ -1826,8 +1946,12 @@ def run_skeleton_campaign(
                 "diagnostic": out.diagnostic[:400],
                 "kept": out.kept,
                 "statuses": out.statuses,
-                "min_speedups_vs_g0": out.min_speedups_vs_g0,
-                "regime_geomean_vs_g0": out.regime_geomean_vs_g0,
+                "min_speedups_vs_g0": eff_min_vs_g0,
+                "regime_geomean_vs_g0": eff_geo_vs_g0,
+                "parent_statuses": out.parent_statuses,
+                "min_speedups_vs_parent": out.min_speedups_vs_parent,
+                "regime_geomean_vs_parent": out.regime_geomean_vs_parent,
+                "conflict_signal": out.conflict_signal,
                 "isa": _sanitize_isa(out.isa),
             }
             rec["attempts"].append(att)
@@ -1868,8 +1992,28 @@ def run_skeleton_campaign(
                     continue
                 break
 
-            last_geo = out.regime_geomean_vs_g0
-            if out.kept and (out.regime_geomean_vs_g0 or 0.0) > regime_state[rid]["best_geo_vs_g0"] * 1.005:
+            last_geo = eff_geo_vs_g0
+            last_geo_parent = out.regime_geomean_vs_parent
+            if out.conflict_signal:
+                ledger["pareto_conflicts"] += 1
+                regime_state[rid]["conflict_signal"] = out.conflict_signal
+
+            # Dual-baseline Gate 3 promotion:
+            # - If parent comparison ran, require out.kept (zero loss vs parent & >=1 gain vs parent) AND geo_vs_parent > 1.005
+            # - Else (first promotion vs g0/c0), require out.kept AND geo_vs_g0 > best_geo_vs_g0 * 1.005
+            if out.min_speedups_vs_parent:
+                can_promote = bool(
+                    out.kept
+                    and (out.regime_geomean_vs_parent or 0.0) > 1.005
+                    and (eff_geo_vs_g0 or 0.0) > regime_state[rid]["best_geo_vs_g0"] * 1.005
+                )
+            else:
+                can_promote = bool(
+                    out.kept
+                    and (eff_geo_vs_g0 or 0.0) > regime_state[rid]["best_geo_vs_g0"] * 1.005
+                )
+
+            if can_promote:
                 prev_isa = regime_state[rid]["isa"]
                 prev_pmc = regime_state[rid]["pmc"]
                 last_isa_diff = build_parent_candidate_diff(prev_isa, out.isa, prev_pmc, out.pmc) if arm == "full_isa_pmc" else None
@@ -1881,23 +2025,31 @@ def run_skeleton_campaign(
                 if out.new_bundle_id:
                     parent_bundle_id = out.new_bundle_id
                 regime_state[rid]["promoted_count"] += 1
+                regime_state[rid]["consecutive_failures"] = 0
+                regime_state[rid]["conflict_signal"] = None
                 regime_state[rid]["current_knobs"] = knobs
-                regime_state[rid]["best_geo_vs_g0"] = out.regime_geomean_vs_g0 or 1.0
+                regime_state[rid]["best_geo_vs_g0"] = eff_geo_vs_g0 or 1.0
                 if out.isa:
                     regime_state[rid]["isa"] = out.isa
                 if out.pmc:
                     regime_state[rid]["pmc"] = out.pmc
-                for sid, sp in out.min_speedups_vs_g0.items():
+                for sid, sp in eff_min_vs_g0.items():
                     base_m = dict(regime_state[rid]["shape_timings"].get(sid) or {})
                     base_m["min_speedup_vs_g0"] = sp
+                    if sid in out.min_speedups_vs_parent:
+                        base_m["last_speedup_vs_parent"] = out.min_speedups_vs_parent[sid]
                     regime_state[rid]["shape_timings"][sid] = base_m
+                    regime_state[rid]["shape_min_vs_g0"][sid] = sp
                 ledger["gate3_promoted"] += 1
                 promoted = True
                 final_outcome = "promoted"
             else:
                 ledger["gate3_rejected"] += 1
-                final_outcome = "reject_no_gain"
+                final_outcome = "reject_pareto_conflict" if out.conflict_signal else "reject_no_gain"
             break
+
+        if not promoted:
+            regime_state[rid]["consecutive_failures"] = int(regime_state[rid].get("consecutive_failures", 0)) + 1
 
         history.append(
             {
@@ -1907,6 +2059,7 @@ def run_skeleton_campaign(
                 "knobs": last_knobs,
                 "outcome": final_outcome,
                 "regime_geomean_vs_g0": last_geo,
+                "regime_geomean_vs_parent": last_geo_parent,
                 "numeric_precision_hint": last_hint,
                 "isa_diff": last_isa_diff,
             }
@@ -1985,6 +2138,7 @@ def run_ablation_suite(
     allow_custom_splits: bool = False,
     enable_patch_refine: bool = False,
     enable_slot_patch: bool = False,
+    cooldown_failures: int = 2,
     seed: int | None = None,
     temperature: float | None = None,
 ) -> dict[str, Any]:
@@ -2010,6 +2164,7 @@ def run_ablation_suite(
             allow_custom_splits=allow_custom_splits,
             enable_patch_refine=enable_patch_refine,
             enable_slot_patch=enable_slot_patch,
+            cooldown_failures=cooldown_failures,
             seed=seed,
             temperature=temperature,
         )
@@ -2041,7 +2196,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--cpu-affinity", default="17")
         p.add_argument("--model-url", default="http://127.0.0.1:8003/v1")
         p.add_argument("--model-name", default="Qwen3.8-Flash-Next")
-        p.add_argument("--rounds", type=int, default=4)
+        p.add_argument("--rounds", type=int, default=4, help="Fixed rounds (>0) or 0 for adaptive regime-proportional budget.")
+        p.add_argument("--cooldown-failures", type=int, default=2, help="Consecutive failures before cooling down a regime (0 disables).")
         p.add_argument("--max-repairs", type=int, default=1)
         p.add_argument("--max-tokens", type=int, default=4096)
         p.add_argument("--timeout-s", type=float, default=300.0)
@@ -2118,6 +2274,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             from_scratch=args.from_scratch,
             gen_max_repairs=args.gen_max_repairs,
             gen_max_tokens=args.gen_max_tokens,
+            cooldown_failures=args.cooldown_failures,
             seed=args.seed,
             temperature=args.temperature,
         )
@@ -2142,6 +2299,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             from_scratch=args.from_scratch,
             gen_max_repairs=args.gen_max_repairs,
             gen_max_tokens=args.gen_max_tokens,
+            cooldown_failures=args.cooldown_failures,
             seed=args.seed,
             temperature=args.temperature,
         )

@@ -208,6 +208,7 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
     agent_ops = _collect_agent_full_ops(root)
     ablations = _collect_ablation_repeats(root)
     v6_ops = _collect_dir_ops(root, "results/hip_v6_unified_from_scratch_20261224")
+    v61_ops = _collect_dir_ops(root, "results/hip_v6_1_pareto_cooldown_20261225")
     v51_ops = _collect_dir_ops(root, "results/hip_v5_1_slot_triggered_20261224")
 
     # Figure 1: Primary comparison — Live Qwen3.8 Agent vs NO-LLM Oracle Ceiling (vs PyTorch FP32 ref & vs G0)
@@ -464,6 +465,39 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
             )
         lines += ["", "![HIP-Forge v6 Unified From-Scratch](fig4_v6_unified_from_scratch.png)", ""]
 
+    if v61_ops:
+        v61_pass_c0 = sum(int(v61_ops[tk]["summary"]["pass_1_5x_g0"]) for tk in v61_ops)
+        v61_pass_opt = sum(int(v61_ops[tk]["summary"]["pass_1_5x_opt"]) for tk in v61_ops)
+        v61_gen_ok = sum(1 for tk in v61_ops if (v61_ops[tk].get("generation") or {}).get("status") == "passed")
+        tot_conf = sum(int(v61_ops[tk]["cost_ledger"].get("pareto_conflicts", 0)) for tk in v61_ops)
+        tot_cool = sum(int(v61_ops[tk]["cost_ledger"].get("cooldown_redirects", 0)) for tk in v61_ops)
+        tot_sp = sum(int(v61_ops[tk]["cost_ledger"].get("custom_splits_applied", 0)) for tk in v61_ops)
+        lines += [
+            f"### 1.2.1 `HIP-Forge v6.1` 双基线防退化 Gate 3 + L2/HBM 拆细 + 失败冷却 + 自适应轮次（已覆盖 **`{len(v61_ops)}/10`** 算子，Round-0 通过 **`{v61_gen_ok}/{len(v61_ops)}`**，达标 **`{v61_pass_c0}/{len(v61_ops)*10} → {v61_pass_opt}/{len(v61_ops)*10}`**，`conflicts={tot_conf}` / `splits={tot_sp}` / `cooldown={tot_cool}`）",
+            "",
+            "| # | 算子 | 自适应轮次 | `>=1.5x vs PT` (`c0 → Opt`) | 优化增益 (`vs c0`) | `vs PT` (`c0 → Opt`) | `Slot(晋升)` | `Splits / Conf / Cool` | 对比 `v6` (`vs PT`) |",
+            "|---:|---|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        for idx, (tk, _) in enumerate(OP_ORDER, 1):
+            if tk not in v61_ops:
+                lines.append(f"| {idx} | `{tk}` | — | — | — | — | — | — | — |")
+                continue
+            vo = v61_ops[tk]
+            sm = vo["summary"]
+            ld = vo["cost_ledger"]
+            pl = vo["plan"]
+            v6_pt_str = f"`{float(v6_ops[tk]['summary']['geomean_opt_vs_pytorch']):.2f}x` (`{v6_ops[tk]['summary']['pass_1_5x_opt']}/10`)" if tk in v6_ops else "—"
+            lines.append(
+                f"| {idx} | `{tk}` | `{pl.get('rounds', '?')}R` "
+                f"| `{sm['pass_1_5x_g0']}/10 → {sm['pass_1_5x_opt']}/10` "
+                f"| **`{float(sm['geomean_vs_g0']):.4f}x`** "
+                f"| `{float(sm['geomean_g0_vs_pytorch']):.4f}x → {float(sm['geomean_opt_vs_pytorch']):.4f}x` "
+                f"| `{ld.get('slot_patch_attempts', 0)}({ld.get('slot_patch_promoted', 0)})` "
+                f"| `{ld.get('custom_splits_applied', 0)} / {ld.get('pareto_conflicts', 0)} / {ld.get('cooldown_redirects', 0)}` "
+                f"| {v6_pt_str} |"
+            )
+        lines.append("")
+
     if v51_ops:
         tot_sa = sum(int(v51_ops[tk]["cost_ledger"].get("slot_patch_attempts", 0)) for tk in v51_ops)
         tot_sp = sum(int(v51_ops[tk]["cost_ledger"].get("slot_patch_promoted", 0)) for tk in v51_ops)
@@ -530,6 +564,7 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
         "agent_operators": agent_ops,
         "ablations": ablations,
         "v6_unified_from_scratch": v6_ops,
+        "v61_pareto_cooldown": v61_ops,
         "v51_slot_patch": v51_ops,
         "oracle_ceiling_no_llm": {
             "total_pass_g0": tot_or_g0,

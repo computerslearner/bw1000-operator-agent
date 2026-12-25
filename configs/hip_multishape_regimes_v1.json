@@ -66,10 +66,16 @@
           "bottleneck_prior": "host_dispatch_floor_4us"
         },
         {
-          "regime_id": "aligned_throughput",
-          "predicate_desc": "NUMEL > 4096 and NUMEL % 8 == 0",
+          "regime_id": "medium_aligned",
+          "predicate_desc": "4096 < NUMEL <= 1048576 and NUMEL % 8 == 0",
           "skip_default_search": false,
-          "bottleneck_prior": "memory_bandwidth_vectorization"
+          "bottleneck_prior": "l2_resident_vectorization"
+        },
+        {
+          "regime_id": "large_streaming",
+          "predicate_desc": "NUMEL > 1048576 and NUMEL % 8 == 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "hbm_streaming_bandwidth"
         },
         {
           "regime_id": "unaligned_tail",
@@ -89,10 +95,16 @@
           "bottleneck_prior": "host_dispatch_floor_4us"
         },
         {
-          "regime_id": "aligned_throughput",
-          "predicate_desc": "T * I > 4096 and I % 8 == 0",
+          "regime_id": "medium_aligned",
+          "predicate_desc": "4096 < T * I <= 1048576 and I % 8 == 0",
           "skip_default_search": false,
-          "bottleneck_prior": "memory_bandwidth_vectorization"
+          "bottleneck_prior": "l2_resident_vectorization"
+        },
+        {
+          "regime_id": "large_streaming",
+          "predicate_desc": "T * I > 1048576 and I % 8 == 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "hbm_streaming_bandwidth"
         },
         {
           "regime_id": "unaligned_tail",

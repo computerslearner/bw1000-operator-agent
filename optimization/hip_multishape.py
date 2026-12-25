@@ -197,7 +197,7 @@ def classify_operator_shape(
         if numel <= 4096:
             base_regime = "decode_tiny"
         elif numel % 8 == 0:
-            base_regime = "aligned_throughput"
+            base_regime = "medium_aligned" if numel <= 1048576 else "large_streaming"
         else:
             base_regime = "unaligned_tail"
     elif family == "swiglu":
@@ -206,7 +206,7 @@ def classify_operator_shape(
         if numel <= 4096:
             base_regime = "decode_tiny"
         elif inner % 8 == 0:
-            base_regime = "aligned_throughput"
+            base_regime = "medium_aligned" if numel <= 1048576 else "large_streaming"
         else:
             base_regime = "unaligned_tail"
     elif family == "row_reduction_norm":

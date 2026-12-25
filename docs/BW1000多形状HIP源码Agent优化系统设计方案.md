@@ -520,3 +520,35 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
    - **`reduce_sum_v1` 随机种子方差显著**：在 `v6`（`seed=101`, `5R`）中仅达 `2/10`（`1.14x PT`），而在 `v5.1`（`6R`）中同模型曾达 `10/10`（`2.34x PT`），且 `v3/v4` `N=3` 消融亦显示该算子跨种子标准差较大（`5.67 ± 2.08`），说明 5 轮短预算下归约类多形状族选择对探索轨迹敏感。
    - **提示词透明度**：`SYSTEM_CODER_SLOT` 中包含 `exp2f` / `fmaf` 作为通用 `gfx936` 优化示例（区别于零提示的 `from_zero_probe` 诊断实验）。
    - **评价口径**：本节全部实测仍为开发评测（`formal_performance_eligible=false`），完整汇总报表与 `fig4_v6_unified_from_scratch.png` 见 `results/hip_thesis_summary_20261224/REPORT.md`。
+
+---
+
+## 13. `HIP-Forge v6.1`：双基线防退化 Gate 3、L2/HBM 细化分族与冷却自适应调度（2026-12-25，全量 10/10 完成）
+
+> **改进动机**：在 `v6` 全量复盘中发现三类系统性短板：① `Gate 3` 仅对比起点 `c0`，导致第 2 轮起偶发“同族均值涨、个别形状回退”（如 `swiglu R5 L02` 回退 `-5.8%`）；② `aligned_throughput` 横跨 `256 KB–32 MB`（128× 跨度），L2 驻留与 HBM 流式负载混用同一参数；③ 固定 5–6 轮预算且缺乏同族连败冷却，导致 `reduce_sum` 连续 4 轮死磕 `decode_short`、`matmul_v1` 6 族仅各分 1 轮无法二轮精调。
+
+### 13.1 架构与算法升级
+
+1. **双基线不退化 Gate 3 + Pareto 冲突拆族信号（`agent/hip_skeleton_agent.py`）**：当形状族已存在晋升的 `parent` 内核时，同卡 `2 A/A + 3 A/B` 配对门禁直接对比 `parent_bundle_id` 并链式追踪 `vs c0`；同族内任意形状相对 `parent` 出现 `loss` 即拦截晋升（`kept=False`），若同时出现 `gain` 与 `loss` 则记录结构化 `conflict_signal`（`pareto_conflicts`）注入下轮 Judge 引导 `split_rule_json` 拆族。
+2. **先验细化 `aligned_throughput`（`configs/hip_multishape_regimes_v1.json`、`optimization/hip_multishape.py`）**：将 `elementwise` 与 `swiglu` 的 8 对齐族按 `NUMEL <= 1,048,576`（`<= 2 MB/tensor`）拆为 `medium_aligned`（L2 驻留）与 `large_streaming`（HBM 流式）。
+3. **同族连败冷却 + 自适应多轮预算**：新增 `--cooldown-failures`（默认 `2`，硬重定向至最高优先级非冷却族并计入 `cooldown_redirects`）与 `--rounds 0` 自适应轮次分配（`<=3 族 → 6R`、`4 族 → 8R`、`5 族 → 9R`、`>=6 族 → 10R`）。
+4. **测试验证**：本地 `unittest` **`23/23 OK`**，BW1000 远端 `tests/test_hip_skeleton_agent.py` **`10/10 OK`**。
+
+### 13.2 全量 10/10 实卡验证与 `v6.1 vs v6` 对比（归档 `results/hip_v6_1_pareto_cooldown_20261225/`，`10/10 PASS`）
+
+> 汇总统计：**Round-0 从零生成再次实现 `10/10`（100%）通过**；达标数由 `c0` 的 **`66/100`** 跃升至 **`87/100`**（净增 **`+21`** 形状，对比 `v6` `70→85/100`）；全 10 算子独立审计 **`10/10 PASS`**；实机共触发 `pareto_conflicts=2`、`custom_splits=3`、`cooldown_redirects=8`、`slot_patch_promoted=2/21`，累计 tokens `595,158`。
+
+| # | 算子 | 轮次 | `v6`（达标 / `vs PT`） | **`v6.1`（达标 / `vs PT` / `vs c0`）** | `Slot(晋升)` | `Splits / Conf / Cool` | 关键变化 |
+|---:|---|---:|---|---|---:|---:|---|
+| 1 | **`add_relu_fp16_v1`** | `8R` | `10/10` / `4.1500x` | **`10/10` / `5.0958x` / `1.8608x`** | `8(0)` | `0 / 0 / 0` | **`+22.8%`**，达 Oracle `98.8%` |
+| 2 | **`silu_fp16_dev_v1`** | `8R` | `10/10` / `3.3916x` | **`10/10` / `3.4594x` / `1.5736x`** | `1(1)` | `1 / 0 / 0` | `slot_patch 1/1` + 动态拆族 |
+| 3 | **`swiglu_fp16_v1`** | `8R` | `10/10` / `4.8787x` | **`10/10` / `4.2207x` / `2.1769x`** | `1(0)` | `0 / 1 / 2` | R5 精准拦截 `L02` 冲突回退，R7 冷却转 `medium_aligned +8.8%` |
+| 4 | **`reduce_sum_v1`** | `9R` | `2/10` / `1.1366x` | `1/10` / `1.1675x` / `1.1379x` | `2(0)` | `0 / 0 / 1` | R9 冷却转 `tall_narrow` 达 `2.03x c0` 但单点波动未过 |
+| 5 | **`softmax_v1`** | `9R` | `10/10` / `3.8737x` | **`10/10` / `3.4294x` / `1.9792x`** | `3(1)` | `0 / 0 / 0` | 首次实现 `softmax` `@SLOT` 净晋升 |
+| 6 | **`rmsnorm_v1`** | `9R` | `10/10` / `9.9188x` | `10/10` / `8.3496x` / `1.7851x` | `3(0)` | `0 / 0 / 1` | 稳定 `10/10` |
+| 7 | **`layernorm_compat_v1`** | `9R` | `10/10` / `3.8815x` | **`10/10` / `5.2638x` / `2.0218x`** | `2(0)` | `0 / 0 / 1` | **`+35.6%`**，二轮精调显著收益 |
+| 8 | **`residual_rmsnorm_v1`** | `9R` | `10/10` / `9.5874x` | **`10/10` / `13.0123x` / `1.3713x`** | `1(0)` | `0 / 0 / 2` | **`+35.7%`，超越 NO-LLM Oracle (`12.36x`) `+5.3%`** |
+| 9 | **`matmul_v1`** | `10R` | `6/10` / `1.9688x` | **`8/10` / `2.1469x` / `5.8882x`** | `0(0)` | `1 / 1 / 0` | **`+2` 形状**，R1 拆 `wide_large_k`，R9/R10 二轮再提 `+68%`/`+18%` |
+| 10 | **`matmul_bias_silu_v1`** | `10R` | `7/10` / `2.6270x` | **`8/10` / `2.3139x` / `4.1126x`** | `0(0)` | `1 / 0 / 1` | **`+1` 形状，追平 Oracle 上限 `8/10`** |
+
+**诚实结论**：`v6.1` 在矩阵乘（`matmul_v1` `6→8/10`、`matmul_bias_silu_v1` `7→8/10`）、归一化（`layernorm` `+35.6%`、`residual_rmsnorm` `13.01x` 超 Oracle）和逐元素（`add_relu` `+22.8%`）上带来大幅提升，并实机验证了 Pareto 冲突拦截、自动拆族与冷却重定向三大机制；同时诚实记录 `reduce_sum_v1` 仍受归约累加器选型与单形状稳定性波动制约（仅 `1/10`），且严格防退化门禁在 `swiglu` 上主动放弃了带局部回退的均值提升。全部实测仍为开发评测（`formal_performance_eligible=false`）。

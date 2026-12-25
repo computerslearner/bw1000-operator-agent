@@ -387,7 +387,7 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
                 if role == "judge":
                     r_idx = user_payload["round"]
                     parsed = {
-                        "target_regime_id": "aligned_throughput",
+                        "target_regime_id": "large_streaming",
                         "hypothesis": "vectorize then replace expf with exp2f in SILU_MATH slot" if r_idx == 2 else "enable uint4",
                         "preferred_action": "instantiate_skeleton",
                         "target_knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":4}' if r_idx == 1 else "{}",
@@ -558,7 +558,7 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
                 elif role == "judge":
                     r_idx = user_payload["round"]
                     parsed = {
-                        "target_regime_id": "aligned_throughput",
+                        "target_regime_id": "large_streaming",
                         "hypothesis": "vectorize then slot_patch exp2f",
                         "preferred_action": "instantiate_skeleton" if r_idx == 1 else "slot_patch",
                         "target_knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":4}' if r_idx == 1 else "{}",
@@ -665,6 +665,211 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             aud = audit_skeleton_campaign(Path(td))
             self.assertEqual(aud["verdict"], "PASS")
             self.assertEqual(aud["receipts_verified"], 6)
+
+    def test_v61_medium_aligned_vs_large_streaming_split(self) -> None:
+        from optimization.hip_multishape import classify_operator_shape, partition_task_shapes
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        spec = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+        sw_grouped = partition_task_shapes("swiglu_fp16_v1", task_shapes("swiglu_fp16_v1", spec=spec))
+        self.assertEqual(sorted(sw_grouped.keys()), ["decode_tiny", "large_streaming", "medium_aligned", "unaligned_tail"])
+        self.assertEqual([r["shape_id"] for r in sw_grouped["medium_aligned"]], ["M01", "M02", "M03"])
+        self.assertEqual([r["shape_id"] for r in sw_grouped["large_streaming"]], ["L01", "L02", "L03", "L04"])
+
+        ew_med = classify_operator_shape("silu_fp16_dev_v1", [65536])
+        ew_lrg = classify_operator_shape("silu_fp16_dev_v1", [4194304])
+        self.assertEqual(ew_med["regime_id"], "medium_aligned")
+        self.assertEqual(ew_lrg["regime_id"], "large_streaming")
+
+    def test_v61_dual_baseline_pareto_conflict_and_split(self) -> None:
+        from agent.hip_skeleton_agent import GateOutcome, LLMCallResult, _write_json, run_skeleton_campaign
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+
+        class _ConflictTransport:
+            def __init__(self) -> None:
+                self.saw_conflict_in_r3 = False
+
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role, "payload": user_payload})
+                if role == "judge":
+                    r_idx = user_payload["round"]
+                    if r_idx == 3:
+                        for rv in user_payload["regimes"]:
+                            if rv["regime_id"] == "large_streaming" and rv.get("conflict_signal"):
+                                self.saw_conflict_in_r3 = True
+                    split_json = (
+                        '{"parent_regime":"large_streaming","child_regime":"large_xl","expr":"NUMEL","op":">","threshold":6000000}'
+                        if r_idx == 3
+                        else ""
+                    )
+                    parsed = {
+                        "target_regime_id": "large_xl" if r_idx == 3 else "large_streaming",
+                        "hypothesis": "test pareto conflict then split",
+                        "preferred_action": "instantiate_skeleton",
+                        "target_knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":2}',
+                        "split_rule_json": split_json,
+                        "stop_early": False,
+                    }
+                else:
+                    parsed = {
+                        "action": "instantiate_skeleton",
+                        "knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":2}',
+                        "symbol": "",
+                        "hip_source": "",
+                        "grid_x": "",
+                        "grid_y": "",
+                        "grid_z": "",
+                        "block_x": 64,
+                        "rationale": "test",
+                    }
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 50, "completion_tokens": 20})
+                return LLMCallResult(parsed=parsed, prompt_tokens=50, completion_tokens=20, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _ConflictEngine:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("swiglu_fp16_v1", spec=loaded)
+                return "g0-0", {r["shape_id"]: {"g0_median_us": 100.0, "pytorch_median_us": 200.0, "vs_pytorch_speedup": 2.0} for r in shapes}, {}
+
+            def evaluate_candidate(self, *, task_key, regime_id, rows, portfolio, g0_bundle_id, parent_bundle_id, variant, work_dir, collect_pmc):
+                self.calls += 1
+                sids = [r["shape_id"] for r in rows]
+                if self.calls == 1:
+                    return GateOutcome(
+                        passed=True, kept=True,
+                        statuses={s: "gain" for s in sids},
+                        min_speedups_vs_g0={s: 2.0 for s in sids},
+                        regime_geomean_vs_g0=2.0,
+                        new_bundle_id="b-1",
+                    )
+                if self.calls == 2:
+                    # Dual-baseline Pareto conflict vs parent: L01/L04 gain, L02 regresses -> MUST block promotion!
+                    return GateOutcome(
+                        passed=True, kept=False,
+                        statuses={"L01": "gain", "L02": "loss", "L03": "gain", "L04": "gain"},
+                        parent_statuses={"L01": "gain", "L02": "loss", "L03": "gain", "L04": "gain"},
+                        min_speedups_vs_parent={"L01": 1.20, "L02": 0.94, "L03": 1.15, "L04": 1.13},
+                        regime_geomean_vs_parent=1.10,
+                        conflict_signal={"baseline": "parent", "gain_shapes": ["L01", "L03", "L04"], "loss_shapes": ["L02"], "recommendation": "split_regime"},
+                        new_bundle_id="b-2",
+                    )
+                return GateOutcome(
+                    passed=True, kept=True,
+                    statuses={s: "gain" for s in sids},
+                    min_speedups_vs_g0={s: 2.3 for s in sids},
+                    regime_geomean_vs_g0=2.3,
+                    new_bundle_id="b-3",
+                )
+
+            def evaluate_final(self, *, task_key, g0_bundle_id, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("swiglu_fp16_v1", spec=loaded)
+                return {"g0_bundle_id": g0_bundle_id, "final_bundle_id": "b-3", "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 45.0, "pytorch_median_us": 200.0, "vs_pytorch_speedup": 4.44} for r in shapes}, "holdout": {}}
+
+        with tempfile.TemporaryDirectory() as td:
+            tr = _ConflictTransport()
+            eng = _ConflictEngine()
+            traj = run_skeleton_campaign(
+                task_key="swiglu_fp16_v1",
+                arm="full_isa_pmc",
+                rounds=3,
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=tr,
+                engine=eng,
+                allow_custom_splits=True,
+                max_custom_splits=1,
+            )
+            self.assertTrue(tr.saw_conflict_in_r3)
+            self.assertEqual(traj["cost_ledger"]["pareto_conflicts"], 1)
+            self.assertEqual(traj["cost_ledger"]["custom_splits_applied"], 1)
+            self.assertEqual(traj["cost_ledger"]["gate3_rejected"], 1)
+            self.assertIn("large_xl", traj["summary"]["promoted_regimes"])
+
+    def test_v61_cooldown_redirect_and_adaptive_rounds(self) -> None:
+        from agent.hip_skeleton_agent import (
+            GateOutcome,
+            LLMCallResult,
+            _write_json,
+            compute_adaptive_rounds,
+            run_skeleton_campaign,
+        )
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        self.assertEqual(compute_adaptive_rounds(3), 6)
+        self.assertEqual(compute_adaptive_rounds(4), 8)
+        self.assertEqual(compute_adaptive_rounds(5), 9)
+        self.assertEqual(compute_adaptive_rounds(6), 10)
+
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+
+        class _StubbornJudgeTransport:
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role})
+                if role == "judge":
+                    # Stubbornly keeps picking decode_short even after 2 consecutive failures
+                    parsed = {
+                        "target_regime_id": "decode_short",
+                        "hypothesis": "stubborn pick",
+                        "preferred_action": "instantiate_skeleton",
+                        "target_knobs_json": '{"threads_per_row":64,"rows_per_block":1,"vec_width":8,"accum_mode":"fp32"}',
+                        "stop_early": False,
+                    }
+                else:
+                    parsed = {
+                        "action": "instantiate_skeleton",
+                        "knobs_json": '{"threads_per_row":64,"rows_per_block":1,"vec_width":8,"accum_mode":"fp32"}',
+                        "symbol": "",
+                        "hip_source": "",
+                        "grid_x": "",
+                        "grid_y": "",
+                        "grid_z": "",
+                        "block_x": 64,
+                        "rationale": "try",
+                    }
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 40, "completion_tokens": 20})
+                return LLMCallResult(parsed=parsed, prompt_tokens=40, completion_tokens=20, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _CooldownEngine:
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("reduce_sum_v1", spec=loaded)
+                return "g0-0", {r["shape_id"]: {"g0_median_us": 50.0, "pytorch_median_us": 60.0, "vs_pytorch_speedup": 1.2} for r in shapes}, {}
+
+            def evaluate_candidate(self, *, task_key, regime_id, rows, portfolio, g0_bundle_id, parent_bundle_id, variant, work_dir, collect_pmc):
+                if regime_id == "decode_short":
+                    return GateOutcome(passed=True, kept=False, statuses={r["shape_id"]: "flat" for r in rows}, min_speedups_vs_g0={r["shape_id"]: 1.0 for r in rows}, regime_geomean_vs_g0=1.0)
+                return GateOutcome(passed=True, kept=True, statuses={r["shape_id"]: "gain" for r in rows}, min_speedups_vs_g0={r["shape_id"]: 2.0 for r in rows}, regime_geomean_vs_g0=2.0, new_bundle_id=f"b-{regime_id}")
+
+            def evaluate_final(self, *, task_key, g0_bundle_id, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("reduce_sum_v1", spec=loaded)
+                return {"g0_bundle_id": g0_bundle_id, "final_bundle_id": "b-final", "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 25.0, "pytorch_median_us": 60.0, "vs_pytorch_speedup": 2.4} for r in shapes}, "holdout": {}}
+
+        with tempfile.TemporaryDirectory() as td:
+            traj = run_skeleton_campaign(
+                task_key="reduce_sum_v1",
+                arm="full_isa_pmc",
+                rounds=0,  # adaptive rounds: 5 regimes -> 9 rounds
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=_StubbornJudgeTransport(),
+                engine=_CooldownEngine(),
+                cooldown_failures=2,
+            )
+            self.assertEqual(traj["plan"]["rounds"], 9)
+            self.assertTrue(traj["plan"]["adaptive_rounds"])
+            self.assertGreaterEqual(traj["cost_ledger"]["cooldown_redirects"], 1)
+            self.assertTrue(any(r != "decode_short" for r in traj["summary"]["promoted_regimes"]))
 
 
 if __name__ == "__main__":
