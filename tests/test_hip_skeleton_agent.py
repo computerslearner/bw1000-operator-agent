@@ -1072,6 +1072,69 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             self.assertEqual(ver["completion_tokens"], 7)
             self.assertIn('"round": 1', ver["user_text"])
 
+    def test_v7_single_regime_mode_mod_expr_and_pilot_holdout(self) -> None:
+        from optimization.hip_gfx936_library import make_add_relu_hip
+        from optimization.hip_multishape import (
+            HIPRegimeVariant,
+            classify_operator_shape,
+            eval_nonneg_int,
+            initialize_portfolio_from_generated_hip,
+            partition_task_shapes,
+            synthesize_candidate_files,
+        )
+        from optimization.hip_seed_extractor import build_task_abi_contract
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        # 1. Review Focus #3: ast.Mod valid + zero/negative divisor rejection
+        self.assertEqual(eval_nonneg_int("N % 8", {"N": 1003}), 3)
+        self.assertEqual(eval_nonneg_int("N % 8", {"N": 1024}), 0)
+        with self.assertRaises(ValueError):
+            eval_nonneg_int("N % 0", {"N": 1003})
+        with self.assertRaises(ValueError):
+            eval_nonneg_int("N % -8", {"N": 1003})
+
+        # 2. Single-regime root + chained custom splits including modulo odd-tail
+        rs_shapes = task_shapes("reduce_sum_v1", spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+        root_grouped = partition_task_shapes("reduce_sum_v1", rs_shapes, regime_mode="single")
+        self.assertEqual(list(root_grouped.keys()), ["all_shapes"])
+        self.assertEqual(len(root_grouped["all_shapes"]), 10)
+
+        splits = [
+            {"parent_regime": "all_shapes", "child_regime": "odd_tail", "expr": "N % 8", "op": ">=", "threshold": 1},
+            {"parent_regime": "all_shapes", "child_regime": "short_row", "expr": "N", "op": "<=", "threshold": 256},
+        ]
+        split_grouped = partition_task_shapes("reduce_sum_v1", rs_shapes, custom_splits=splits, regime_mode="single")
+        self.assertEqual({r["shape_id"] for r in split_grouped["odd_tail"]}, {"M04"})
+        self.assertEqual({r["shape_id"] for r in split_grouped["short_row"]}, {"S01", "S02", "M03"})
+
+        # 3. Review Focus #5: portfolio metadata persists regime_mode='single' & routes v7 pilot holdout cleanly
+        h_spec = load_shape_spec("configs/hip_v7_pilot_holdout_v1.json")
+        h_tasks = {t["task_key"] for t in h_spec["tasks"]}
+        self.assertEqual(
+            h_tasks,
+            {"add_relu_fp16_v1", "reduce_sum_v1", "layernorm_compat_v1", "matmul_v1", "matmul_bias_silu_v1"},
+        )
+        ar_abi = build_task_abi_contract("add_relu_fp16_v1")
+        k0 = make_add_relu_hip(symbol="ar_c0", block_threads=256, vec_width=8, items_per_thread=1)
+        c0_var = HIPRegimeVariant("__default__", k0.hip_source, k0.launch_spec, k0.primitive_id)
+        port = initialize_portfolio_from_generated_hip(
+            "add_relu_fp16_v1", ar_abi, c0_var, shape_spec="configs/hip_v7_pilot_holdout_v1.json", regime_mode="single"
+        )
+        ar_splits = [{"parent_regime": "all_shapes", "child_regime": "small_numel", "expr": "NUMEL", "op": "<=", "threshold": 65536}]
+        port = port.with_variant(
+            HIPRegimeVariant("small_numel", k0.hip_source, k0.launch_spec, k0.primitive_id),
+            extra_splits=ar_splits,
+        )
+        files = synthesize_candidate_files(port)
+        self.assertIn("'regime_mode': 'single'", files["hip_portfolio_config.py"].decode("utf-8"))
+        self.assertIn('regime_mode=PORTFOLIO_META.get("regime_mode", "prior")', files["generated.py"].decode("utf-8"))
+        # Verify unseen holdout H01/H02 route cleanly under single mode
+        h_ar = task_shapes("add_relu_fp16_v1", spec=h_spec)
+        r_h01 = classify_operator_shape("add_relu_fp16_v1", h_ar[0]["values"], custom_splits=ar_splits, regime_mode="single")
+        r_h02 = classify_operator_shape("add_relu_fp16_v1", h_ar[1]["values"], custom_splits=ar_splits, regime_mode="single")
+        self.assertEqual(r_h01["regime_id"], "all_shapes")
+        self.assertEqual(r_h02["regime_id"], "all_shapes")
+
 
 if __name__ == "__main__":
     unittest.main()

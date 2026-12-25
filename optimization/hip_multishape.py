@@ -58,6 +58,10 @@ def _eval_ast_int(node: ast.AST, symbols: Mapping[str, int]) -> int:
             if right <= 0:
                 raise ValueError("floor division requires positive integer divisor")
             return left // right
+        if isinstance(node.op, ast.Mod):
+            if right <= 0:
+                raise ValueError("modulo requires positive integer divisor")
+            return left % right
         raise ValueError(f"disallowed operator in launch expression: {type(node.op).__name__}")
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
         fname = node.func.id
@@ -180,8 +184,11 @@ def classify_operator_shape(
     *,
     custom_splits: Sequence[Mapping[str, Any]] = (),
     config: Mapping[str, Any] | None = None,
+    regime_mode: str = "prior",
 ) -> dict[str, Any]:
     """Classify any known or unseen operator shape into a BW1000 geometric regime."""
+    if regime_mode not in ("prior", "single"):
+        raise ValueError(f"unsupported regime_mode: {regime_mode!r}; expected 'prior' or 'single'")
     cfg = config if config is not None else load_hip_regime_config()
     task_map = cfg["task_family_map"]
     if task_key not in task_map:
@@ -192,54 +199,61 @@ def classify_operator_shape(
     values = tuple(int(v) for v in dims)
     symbols = shape_symbol_map(axes, values)
 
-    if family == "elementwise":
-        numel = symbols["NUMEL"]
-        if numel <= 4096:
-            base_regime = "decode_tiny"
-        elif numel % 8 == 0:
-            base_regime = "medium_aligned" if numel <= 1048576 else "large_streaming"
-        else:
-            base_regime = "unaligned_tail"
-    elif family == "swiglu":
-        numel = symbols["NUMEL"]
-        inner = symbols["I"]
-        if numel <= 4096:
-            base_regime = "decode_tiny"
-        elif inner % 8 == 0:
-            base_regime = "medium_aligned" if numel <= 1048576 else "large_streaming"
-        else:
-            base_regime = "unaligned_tail"
-    elif family == "row_reduction_norm":
-        m, n = symbols["M"], symbols["N"]
-        if m <= 16 and n <= 256:
-            base_regime = "decode_short"
-        elif n % 8 != 0:
-            base_regime = "irregular_row_tail"
-        elif m >= 512 and n <= 1024:
-            base_regime = "tall_narrow"
-        elif n >= 2048 and n % 8 == 0:
-            base_regime = "wide_aligned"
-        else:
-            base_regime = "balanced_aligned"
-    elif family == "matmul_and_fused":
-        m, n, k = symbols["M"], symbols["N"], symbols["K"]
-        if max(m, n, k) <= 128:
-            base_regime = "small_decode"
-        elif (m % 16 != 0) or (n % 16 != 0) or (k % 16 != 0):
-            base_regime = "irregular_tail"
-        elif n >= 2 * m and n >= 1024:
-            base_regime = "wide_long_k"
-        elif m >= 2 * n and m >= 1024:
-            base_regime = "tall_long_k"
-        elif m * n <= 262144:
-            base_regime = "medium_cu_fill"
-        else:
-            base_regime = "large_square"
+    if regime_mode == "single":
+        base_regime = "all_shapes"
+        meta = {
+            "skip_default_search": False,
+            "bottleneck_prior": "auto_discovered_from_single_root",
+        }
     else:
-        raise ValueError(f"unsupported operator family: {family!r}")
+        if family == "elementwise":
+            numel = symbols["NUMEL"]
+            if numel <= 4096:
+                base_regime = "decode_tiny"
+            elif numel % 8 == 0:
+                base_regime = "medium_aligned" if numel <= 1048576 else "large_streaming"
+            else:
+                base_regime = "unaligned_tail"
+        elif family == "swiglu":
+            numel = symbols["NUMEL"]
+            inner = symbols["I"]
+            if numel <= 4096:
+                base_regime = "decode_tiny"
+            elif inner % 8 == 0:
+                base_regime = "medium_aligned" if numel <= 1048576 else "large_streaming"
+            else:
+                base_regime = "unaligned_tail"
+        elif family == "row_reduction_norm":
+            m, n = symbols["M"], symbols["N"]
+            if m <= 16 and n <= 256:
+                base_regime = "decode_short"
+            elif n % 8 != 0:
+                base_regime = "irregular_row_tail"
+            elif m >= 512 and n <= 1024:
+                base_regime = "tall_narrow"
+            elif n >= 2048 and n % 8 == 0:
+                base_regime = "wide_aligned"
+            else:
+                base_regime = "balanced_aligned"
+        elif family == "matmul_and_fused":
+            m, n, k = symbols["M"], symbols["N"], symbols["K"]
+            if max(m, n, k) <= 128:
+                base_regime = "small_decode"
+            elif (m % 16 != 0) or (n % 16 != 0) or (k % 16 != 0):
+                base_regime = "irregular_tail"
+            elif n >= 2 * m and n >= 1024:
+                base_regime = "wide_long_k"
+            elif m >= 2 * n and m >= 1024:
+                base_regime = "tall_long_k"
+            elif m * n <= 262144:
+                base_regime = "medium_cu_fill"
+            else:
+                base_regime = "large_square"
+        else:
+            raise ValueError(f"unsupported operator family: {family!r}")
 
-    regime_lookup = {r["regime_id"]: r for r in fam_cfg["regimes"]}
-    meta = regime_lookup[base_regime]
+        regime_lookup = {r["regime_id"]: r for r in fam_cfg["regimes"]}
+        meta = regime_lookup[base_regime]
     regime_id = base_regime
     for raw_split in custom_splits:
         split = validate_custom_split(raw_split)
@@ -264,6 +278,7 @@ def partition_task_shapes(
     *,
     custom_splits: Sequence[Mapping[str, Any]] = (),
     config: Mapping[str, Any] | None = None,
+    regime_mode: str = "prior",
 ) -> dict[str, list[dict[str, Any]]]:
     """Group all registered or holdout shapes for a task by geometric regime_id."""
     cfg = config if config is not None else load_hip_regime_config()
@@ -272,7 +287,13 @@ def partition_task_shapes(
         dims = row.get("values")
         if not isinstance(dims, Sequence) or isinstance(dims, (str, bytes)):
             raise ValueError(f"shape record missing values: {row!r}")
-        info = classify_operator_shape(task_key, dims, custom_splits=custom_splits, config=cfg)
+        info = classify_operator_shape(
+            task_key,
+            dims,
+            custom_splits=custom_splits,
+            config=cfg,
+            regime_mode=regime_mode,
+        )
         grouped.setdefault(info["regime_id"], []).append({
             **dict(row),
             "regime_id": info["regime_id"],
@@ -495,6 +516,7 @@ class MultiShapePortfolio:
     abi: ABIContract
     variants: dict[str, HIPRegimeVariant] = field(default_factory=dict)
     custom_splits: tuple[dict[str, Any], ...] = ()
+    regime_mode: str = "prior"
 
     def with_variant(
         self,
@@ -518,6 +540,7 @@ class MultiShapePortfolio:
             abi=self.abi,
             variants=new_variants,
             custom_splits=tuple(validated_splits),
+            regime_mode=self.regime_mode,
         )
 
     def to_summary_dict(self) -> dict[str, Any]:
@@ -527,6 +550,7 @@ class MultiShapePortfolio:
             "shape_spec_version": self.shape_spec_version,
             "g0_candidate_id": self.g0_candidate_id,
             "abi": self.abi.to_dict(),
+            "regime_mode": self.regime_mode,
             "custom_splits": list(self.custom_splits),
             "variants": {
                 rid: {
@@ -760,6 +784,7 @@ def synthesize_candidate_files(portfolio: MultiShapePortfolio) -> dict[str, byte
         "g0_candidate_id": portfolio.g0_candidate_id,
         "axes": list(portfolio.abi.axes),
         "arity": len(portfolio.abi.args),
+        "regime_mode": portfolio.regime_mode,
         "custom_splits": list(portfolio.custom_splits),
         "variants": variants_meta,
     }
@@ -789,6 +814,7 @@ def build(*dims, block=256, threads=128):
         task_key,
         dims,
         custom_splits=PORTFOLIO_META["custom_splits"],
+        regime_mode=PORTFOLIO_META.get("regime_mode", "prior"),
     )
     variant_meta = (
         PORTFOLIO_META["variants"].get(route["regime_id"])
@@ -849,16 +875,25 @@ def initialize_portfolio_from_generated_hip(
     c0_variant: HIPRegimeVariant,
     *,
     shape_spec: str | Path | None = None,
+    regime_mode: str = "prior",
 ) -> MultiShapePortfolio:
     """Create a pure-HIP Round-0 MultiShapePortfolio anchored on Agent-generated `candidate_0`.
 
     Zero dependency on frozen TileLang G0: `c0_variant` is stored under `__default__` so
     every unpromoted regime and every unseen holdout shape executes the generated HIP kernel.
     """
+    if regime_mode not in ("prior", "single"):
+        raise ValueError(f"unsupported regime_mode: {regime_mode!r}; expected 'prior' or 'single'")
     cfg = load_hip_regime_config()
     if task_key not in cfg["task_family_map"]:
         raise ValueError(f"task {task_key!r} is not registered in hip_multishape_regimes_v1.json")
-    spec_version = "paired-agent-holdout-v1" if (shape_spec and "holdout" in str(shape_spec)) else "thesis-dev-v2-shapes"
+    spec_version = "thesis-dev-v2-shapes"
+    if shape_spec:
+        sp_path = Path(shape_spec)
+        if sp_path.is_file():
+            spec_version = str(json.loads(sp_path.read_text(encoding="utf-8")).get("spec_version") or spec_version)
+        elif "holdout" in str(shape_spec):
+            spec_version = "paired-agent-holdout-v1"
     default_var = HIPRegimeVariant(
         regime_id="__default__",
         hip_source=c0_variant.hip_source,
@@ -881,4 +916,5 @@ def initialize_portfolio_from_generated_hip(
         abi=abi,
         variants={"__default__": default_var},
         custom_splits=(),
+        regime_mode=regime_mode,
     )

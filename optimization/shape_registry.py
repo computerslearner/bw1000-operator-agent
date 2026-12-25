@@ -18,7 +18,12 @@ from runner.contract import ROOT
 
 SHAPE_SPEC_VERSION = "thesis-dev-v2-shapes"
 PAIRED_AGENT_SHAPE_SPEC_VERSION = "paired-agent-holdout-v1"
-SUPPORTED_SHAPE_SPEC_VERSIONS = {SHAPE_SPEC_VERSION, PAIRED_AGENT_SHAPE_SPEC_VERSION}
+HIP_V7_PILOT_HOLDOUT_SPEC_VERSION = "hip-v7-pilot-holdout-v1"
+SUPPORTED_SHAPE_SPEC_VERSIONS = {
+    SHAPE_SPEC_VERSION,
+    PAIRED_AGENT_SHAPE_SPEC_VERSION,
+    HIP_V7_PILOT_HOLDOUT_SPEC_VERSION,
+}
 BUCKETS = ("small", "medium", "large")
 REQUIRED_FIELDS = {
     "shape_id", "bucket", "family", "source", "dtype", "layout", "stage", "axes", "values",
@@ -57,6 +62,11 @@ def validate_shape_set(spec: Mapping[str, Any], *, task_key: str | None = None) 
         },
         PAIRED_AGENT_SHAPE_SPEC_VERSION: {
             "task_count": 3,
+            "shape_count": 2,
+            "bucket_counts": {"small": 0, "medium": 1, "large": 1},
+        },
+        HIP_V7_PILOT_HOLDOUT_SPEC_VERSION: {
+            "task_count": 5,
             "shape_count": 2,
             "bucket_counts": {"small": 0, "medium": 1, "large": 1},
         },
