@@ -883,11 +883,13 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
         from optimization.hip_gfx936_library import describe_skeleton_for_task
         from optimization.shape_registry import load_shape_spec, task_shapes
 
-        # Prompt must not hard-bias Judge toward kahan_f32, and reduce_sum default must be fp32
+        # Prompt must not hard-bias Judge toward kahan_f32 or any 1.5x threshold, and reduce_sum default must be fp32
         self.assertNotIn("kahan_f32", SYSTEM_JUDGE)
+        self.assertNotIn("1.5", SYSTEM_JUDGE)
+        self.assertNotIn("unmet_1_5x", SYSTEM_JUDGE)
         self.assertEqual(describe_skeleton_for_task("reduce_sum_v1")["defaults"]["accum_mode"], "fp32")
 
-        # Target-gap fields appear in full_isa_pmc/wall_only but NEVER leak into blind_hip
+        # Continuous headroom fields (no fixed 1.5x cutoff) appear in full_isa_pmc/wall_only but NEVER leak into blind_hip
         rs_state = {
             "wide_aligned": {
                 "promoted_count": 1,
@@ -898,10 +900,13 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
         grouped = {"wide_aligned": [{"shape_id": "L01", "values": [128, 4096]}]}
         p_full = build_judge_payload(arm="full_isa_pmc", task_key="reduce_sum_v1", round_idx=2, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=[])
         p_blind = build_judge_payload(arm="blind_hip", task_key="reduce_sum_v1", round_idx=2, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=[])
-        self.assertEqual(p_full["regimes"][0]["unmet_1_5x_shapes"], ["L01"])
+        self.assertNotIn("unmet_1_5x_shapes", p_full["regimes"][0])
         self.assertEqual(p_full["regimes"][0]["max_median_us"], 40.0)
-        self.assertNotIn("unmet_1_5x_shapes", p_blind["regimes"][0])
+        self.assertEqual(p_full["regimes"][0]["total_median_us"], 40.0)
+        self.assertEqual(p_full["regimes"][0]["min_est_vs_pytorch"], 1.2)
         self.assertNotIn("max_median_us", p_blind["regimes"][0])
+        self.assertNotIn("total_median_us", p_blind["regimes"][0])
+        self.assertNotIn("min_est_vs_pytorch", p_blind["regimes"][0])
 
         # Split-aware adaptive round bonus (+2 capped at 12) + reconfirmed counter
         loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")

@@ -631,21 +631,26 @@ def build_judge_payload(
         if arm in ("wall_only", "full_isa_pmc"):
             timings = st.get("shape_timings") or {}
             entry["shape_timings"] = timings
-            unmet: list[str] = []
             max_us = 0.0
-            for sid, m in timings.items():
+            total_us = 0.0
+            min_pt: float | None = None
+            for m in timings.values():
                 if not isinstance(m, Mapping):
                     continue
                 cur_pt = m.get("est_vs_pytorch", m.get("vs_pytorch_speedup"))
-                if cur_pt is not None and float(cur_pt) < 1.5:
-                    unmet.append(str(sid))
+                if cur_pt is not None:
+                    val_pt = float(cur_pt)
+                    min_pt = val_pt if min_pt is None else min(min_pt, val_pt)
                 u = m.get("g0_median_us")
                 sp_g0 = m.get("min_speedup_vs_g0")
                 if u is not None:
                     cur_u = float(u) / float(sp_g0) if (sp_g0 and float(sp_g0) > 0) else float(u)
                     max_us = max(max_us, cur_u)
-            entry["unmet_1_5x_shapes"] = sorted(unmet)
+                    total_us += cur_u
             entry["max_median_us"] = round(max_us, 2)
+            entry["total_median_us"] = round(total_us, 2)
+            if min_pt is not None:
+                entry["min_est_vs_pytorch"] = round(min_pt, 4)
         if arm == "full_isa_pmc":
             entry["static_isa"] = _sanitize_isa(st.get("isa"))
             entry["pmc"] = _sanitize_pmc(st.get("pmc"))
@@ -755,7 +760,7 @@ def build_debugger_payload(
 SYSTEM_JUDGE = (
     "You are the Judge role in a BW1000 (gfx936, 80 CUs, Wave64, no AGPR) multi-shape HIP kernel optimizer. "
     "Pick ONE target_regime_id with highest optimization headroom based strictly on the provided evidence. "
-    "Prioritize regimes with promoted_count == 0 first; once all regimes are promoted, prioritize regimes that still have unmet_1_5x_shapes and the highest max_median_us for second-pass refinement. "
+    "Prioritize regimes with promoted_count == 0 first; once all regimes are promoted, purely maximize overall speedup by prioritizing regimes with the highest total_median_us / max_median_us and lowest min_est_vs_pytorch (with NO fixed speedup target threshold). "
     "NEVER pick a regime with cooldown=true while any non-cooled regime exists. "
     "NEVER repeat a knob dict already listed in that regime's already_tried_knobs. "
     "Follow skeleton.hardware_notes and put concrete JSON knob overrides in target_knobs_json matching skeleton.allowed_knobs. "
