@@ -210,6 +210,7 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
     v6_ops = _collect_dir_ops(root, "results/hip_v6_unified_from_scratch_20261224")
     v61_ops = _collect_dir_ops(root, "results/hip_v6_1_pareto_cooldown_20261225")
     v62_ops = _collect_dir_ops(root, "results/hip_v6_2_targeted_fixes_20261225")
+    v63_gpt_ops = _collect_dir_ops(root, "results/hip_v6_3_gpt62sol_high_20261225")
     v51_ops = _collect_dir_ops(root, "results/hip_v5_1_slot_triggered_20261224")
 
     # Figure 1: Primary comparison — Live Qwen3.8 Agent vs NO-LLM Oracle Ceiling (vs PyTorch FP32 ref & vs G0)
@@ -534,6 +535,40 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
             )
         lines.append("")
 
+    if v63_gpt_ops:
+        g_gen_ok = sum(1 for tk in v63_gpt_ops if (v63_gpt_ops[tk].get("generation") or {}).get("status") == "passed")
+        g_att1 = sum(1 for tk in v63_gpt_ops if (v63_gpt_ops[tk].get("generation") or {}).get("passed_attempt") == 1)
+        g_sa = sum(int(v63_gpt_ops[tk]["cost_ledger"].get("slot_patch_attempts", 0)) for tk in v63_gpt_ops)
+        g_sp = sum(int(v63_gpt_ops[tk]["cost_ledger"].get("slot_patch_promoted", 0)) for tk in v63_gpt_ops)
+        lines += [
+            f"### 1.2.3 `HIP-Forge v6.3` 跨模型对照：`gpt-6.2-sol`（高推理，`/v1/responses`，无 `1.5x` 门槛 + 优化空间选组，**`{len(v63_gpt_ops)}/10 PASS`**，首试生成 `{g_att1}/10`，生成通过 `{g_gen_ok}/10`，`slot_patch={g_sp}/{g_sa}`）",
+            "",
+            "| # | 算子 | 轮次 | 首轮生成 | `vs c0` | `vs PT` (`c0 → Opt`) | `Slot(晋升)` | `Splits/Conf/Cool/Reconf` | 零调参 Holdout（纯 HIP） |",
+            "|---:|---|---:|---:|---:|---:|---:|---:|---|",
+        ]
+        for idx, (tk, _) in enumerate(OP_ORDER, 1):
+            if tk not in v63_gpt_ops:
+                continue
+            vo = v63_gpt_ops[tk]
+            sm = vo["summary"]
+            ld = vo["cost_ledger"]
+            pl = vo["plan"]
+            gen = vo.get("generation") or {}
+            ho = vo.get("holdout") or {}
+            h_txt = "—"
+            if ho.get("opt_metrics"):
+                parts = [f"`{sid}`: `{ho['opt_metrics'][sid]['vs_pytorch_speedup']:.2f}x PT`" for sid in sorted(ho["opt_metrics"])]
+                h_txt = "；".join(parts)
+            lines.append(
+                f"| {idx} | `{tk}` | `{pl.get('rounds', '?')}R` | `att={gen.get('passed_attempt')}` "
+                f"| **`{float(sm['geomean_vs_g0']):.4f}x`** "
+                f"| `{float(sm['geomean_g0_vs_pytorch']):.4f}x → {float(sm['geomean_opt_vs_pytorch']):.4f}x` "
+                f"| `{ld.get('slot_patch_attempts',0)}({ld.get('slot_patch_promoted',0)})` "
+                f"| `{ld.get('custom_splits_applied',0)}/{ld.get('pareto_conflicts',0)}/{ld.get('cooldown_redirects',0)}/{ld.get('gate3_reconfirm_retries',0)}` "
+                f"| {h_txt} |"
+            )
+        lines.append("")
+
     if v51_ops:
         tot_sa = sum(int(v51_ops[tk]["cost_ledger"].get("slot_patch_attempts", 0)) for tk in v51_ops)
         tot_sp = sum(int(v51_ops[tk]["cost_ledger"].get("slot_patch_promoted", 0)) for tk in v51_ops)
@@ -602,6 +637,7 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
         "v6_unified_from_scratch": v6_ops,
         "v61_pareto_cooldown": v61_ops,
         "v62_targeted_fixes": v62_ops,
+        "v63_gpt62sol_high": v63_gpt_ops,
         "v51_slot_patch": v51_ops,
         "oracle_ceiling_no_llm": {
             "total_pass_g0": tot_or_g0,

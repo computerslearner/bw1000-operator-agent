@@ -60,9 +60,14 @@ def _verify_receipt_dir(folder: Path) -> dict[str, Any]:
     if state.get("response_sha256") != _sha256(resp):
         raise ValueError(f"response SHA-256 mismatch: {folder}")
     req_obj = json.loads(req.read_text(encoding="utf-8"))
-    # Extract user message payload for exact anti-leakage checks
+    # Extract user message payload for exact anti-leakage checks (supports both chat/completions and /v1/responses)
     msgs = req_obj.get("messages") or []
-    user_text = msgs[-1]["content"] if msgs else json.dumps(req_obj)
+    if msgs:
+        user_text = msgs[-1]["content"]
+    elif isinstance(req_obj.get("input"), str):
+        user_text = req_obj["input"]
+    else:
+        user_text = json.dumps(req_obj)
     return {
         "folder": str(folder),
         "role": state.get("role"),

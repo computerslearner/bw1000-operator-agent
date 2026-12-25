@@ -569,3 +569,32 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 **核心结论**：
 - **`reduce_sum_v1`（`1→8/10`）与 `matmul_v1`（`8→9/10`）全面突破**，且两者的零调参纯 HIP Holdout 均达到或超越无 LLM Oracle 水平；
 - 结合 `v6.1` 其余 7 个全满分（`70/70`）算子，**完全零 TileLang 冻结 G0 的纯原生 HIP 系统已达到 `93/100`（严格同版替换 `v6.2` 三算子）乃至 `95/100`（保留 `v6.1` 纯 `f32_mmac` 的 `matmul_bias_silu_v1` `8/10`）**，首次在脱离冻结 G0 的条件下追平并超过原 `2b1d4ef` 冻结基线（`93/100`）。全部结果仍标注 `formal_performance_eligible=false`。
+
+---
+
+## 14. `HIP-Forge v6.3`：去固定门槛 + 优化空间选组 + `gpt-6.2-sol`（高推理）跨模型全量实测（2026-12-25，10/10 PASS）
+
+### 14.1 协议与接口升级
+
+1. **移除 `1.5x` 个人门槛，纯以优化空间选组（`agent/hip_skeleton_agent.py`）**：将 `unmet_1_5x_shapes` 替换为连续指标（`max_median_us`、`total_median_us`、`est_time_share_pct`、`min_est_vs_pytorch`、`last_gain_vs_parent`）及 `full_isa_pmc` 专属的 `optimization_headroom`（ISA 缺陷、PMC 停顿/放大、边际收益趋势与未升级加权，严格保持 `wall_only`/`blind_hip` 零泄露）。
+2. **新增 `OpenAIResponsesTransport`（`/v1/responses`）与审计兼容（`analysis/hip_skeleton_audit.py`）**：支持 `reasoning={"effort":"high"}`、严格 `json_schema`、自定义请求头与环境变量读取密钥（**零凭据写入收据/代码/日志**，本地存档扫描 `0` 泄露）。
+3. **测试验证**：本地 `unittest` **`26/26 OK`**，BW1000 远端 **`12/12 OK`**。
+
+### 14.2 `gpt-6.2-sol`（高推理）vs `Qwen3.8-Flash-Next` vs 无 LLM 枚举上限（归档 `results/hip_v6_3_gpt62sol_high_20261225/`，`10/10 PASS`）
+
+> 汇总统计（`formal_performance_eligible=false`）：10 个算子总耗时 ~56 分钟（4–7 号卡并行）、**审计 `10/10 PASS`、Round-0 生成 `10/10` 通过（首试 `9/10` vs 千问 `8/10`）**；`@SLOT` 源码精修 **`4/41` 净晋升**（千问 `2/26`）；总体几何平均 vs PyTorch：**`gpt-6.2-sol = 3.925x`、`Qwen3.8 = 4.109x`、`Oracle(NO LLM) = 4.735x`**；总请求/tokens：`208 / 722,426`（千问 `215 / 641,359`）；两模型 **各胜 5 个算子**。
+
+| # | 算子 | `Qwen3.8` (`vs PT`) | **`gpt-6.2-sol` 高推理 (`vs PT`)** | `Oracle` (`vs PT`) | `gpt` 首试 / `Slot(晋升)` | `gpt` 零调参 Holdout（纯 HIP） |
+|---:|---|---:|---:|---:|---:|---|
+| 1 | `add_relu_fp16_v1` | **`5.10x`** | `4.90x` | `5.16x` | `att=1` / `6(0)` | — |
+| 2 | `silu_fp16_dev_v1` | `3.46x` | **`3.79x`** | `4.03x` | `att=1` / `3(2)` | — |
+| 3 | `swiglu_fp16_v1` | `4.22x` | **`4.43x`** | `4.88x` | `att=1` / `4(1)` | — |
+| 4 | `reduce_sum_v1` | `1.83x` | **`2.38x`**（**超 Oracle**） | `2.33x` | `att=3` / `4(0)` | **`H01: 3.47x`, `H02: 2.90x`**（双双超 Oracle！） |
+| 5 | `softmax_v1` | `3.43x` | **`3.48x`** | `3.67x` | `att=1` / `3(1)` | — |
+| 6 | `rmsnorm_v1` | `8.35x` | **`8.83x`** | `11.06x` | `att=1` / `3(0)` | — |
+| 7 | `layernorm_compat_v1` | **`5.26x`** | `5.11x` | `6.71x` | `att=1` / `3(0)` | **`H01: 8.32x`, `H02: 8.01x`**（`H02` 超 Oracle `7.90x`！） |
+| 8 | `residual_rmsnorm_v1` | **`13.01x`** | `9.96x` | `12.36x` | `att=1` / `2(0)` | — |
+| 9 | `matmul_v1` | **`2.22x`** | `1.51x` | `2.50x` | `att=1` / `5(0)` | `H01: 2.18x`, `H02: 1.84x` |
+| 10 | `matmul_bias_silu_v1` | **`2.31x`** | `1.88x` | `2.84x` | `att=1` / `8(0)` | — |
+
+**诚实结论与可改进点**：`gpt-6.2-sol`（高推理）在首试代码生成（`9/10`）、局部源码槽位精修（`4/41` 净晋升）、归约/逐元素/未见形状泛化（`reduce_sum` `2.38x`、`H01/H02` 超 Oracle、`layernorm H02 8.01x` 超 Oracle）上表现突出；但在两类矩阵乘上连续花费 `5` 次与 `8` 次尾端 `@SLOT` 精修（`0` 晋升），挤占了核心分块参数探索轮次，导致矩阵乘均值低于 `Qwen3.8`。后续应在矩阵乘上限制尾端 `slot_patch` 连续空转或仅在分块参数收敛后开放。

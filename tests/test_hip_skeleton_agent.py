@@ -1009,6 +1009,69 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             self.assertEqual(traj["plan"]["rounds"], 12)
             self.assertEqual(traj["cost_ledger"]["gate3_reconfirm_retries"], 1)
 
+    def test_responses_api_transport_and_audit_no_secret_leak(self) -> None:
+        from unittest.mock import patch
+        from agent.hip_skeleton_agent import OpenAIResponsesTransport
+        from analysis.hip_skeleton_audit import _verify_receipt_dir
+
+        class _FakeResp:
+            def __init__(self, payload: bytes) -> None:
+                self._payload = payload
+
+            def read(self) -> bytes:
+                return self._payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        captured = {}
+
+        def _fake_urlopen(req, timeout=300):
+            captured["url"] = req.full_url
+            captured["auth"] = req.get_header("Authorization")
+            captured["actor"] = req.get_header("X-openai-actor-authorization")
+            captured["body"] = json.loads(req.data.decode("utf-8"))
+            reply = {
+                "status": "completed",
+                "usage": {"input_tokens": 11, "output_tokens": 7, "output_tokens_details": {"reasoning_tokens": 3}},
+                "output": [{"type": "message", "content": [{"type": "output_text", "text": '{"ok": true}'}]}],
+            }
+            return _FakeResp(json.dumps(reply).encode("utf-8"))
+
+        with tempfile.TemporaryDirectory() as td, patch.dict("os.environ", {"TEST_RESP_KEY": "secret-do-not-save"}), patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+            tr = OpenAIResponsesTransport(
+                base_url="http://example.invalid/v1",
+                model="gpt-6.2-sol",
+                reasoning_effort="high",
+                api_key_env="TEST_RESP_KEY",
+                extra_headers={"x-openai-actor-authorization": "local-image-extension"},
+            )
+            res = tr.invoke(
+                role="judge",
+                system_prompt="Return JSON",
+                user_payload={"round": 1},
+                schema={"type": "object", "additionalProperties": False, "required": ["ok"], "properties": {"ok": {"type": "boolean"}}},
+                receipt_dir=Path(td),
+                max_tokens=4096,
+            )
+            self.assertEqual(res.parsed, {"ok": True})
+            self.assertEqual(res.prompt_tokens, 11)
+            self.assertEqual(res.completion_tokens, 7)
+            self.assertEqual(captured["url"], "http://example.invalid/v1/responses")
+            self.assertEqual(captured["auth"], "Bearer secret-do-not-save")
+            self.assertEqual(captured["actor"], "local-image-extension")
+            self.assertEqual(captured["body"]["reasoning"], {"effort": "high"})
+            # Secret MUST NEVER appear in receipts
+            for name in ("request.json", "request-state.json", "response.json"):
+                self.assertNotIn("secret-do-not-save", (Path(td) / name).read_text(encoding="utf-8"))
+            ver = _verify_receipt_dir(Path(td))
+            self.assertEqual(ver["prompt_tokens"], 11)
+            self.assertEqual(ver["completion_tokens"], 7)
+            self.assertIn('"round": 1', ver["user_text"])
+
 
 if __name__ == "__main__":
     unittest.main()

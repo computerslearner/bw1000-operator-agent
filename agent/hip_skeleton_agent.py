@@ -535,6 +535,145 @@ class OpenAICompatTransport:
         return LLMCallResult(parsed=parsed, prompt_tokens=pt, completion_tokens=ct, elapsed_s=elapsed, raw_text=content)
 
 
+class OpenAIResponsesTransport:
+    """Serialized OpenAI Responses API HTTP client (`/v1/responses`) with reasoning & strict json_schema.
+
+    Credentials are read strictly from an environment variable (`api_key_env`) and NEVER written to receipts.
+    """
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        reasoning_effort: str = "high",
+        api_key_env: str = "OPENAI_API_KEY",
+        extra_headers: Mapping[str, str] | None = None,
+        timeout_s: float = 300.0,
+        max_retries: int = 2,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.reasoning_effort = str(reasoning_effort or "").strip()
+        self.api_key_env = str(api_key_env or "OPENAI_API_KEY")
+        self.extra_headers = {str(k): str(v) for k, v in (extra_headers or {}).items()}
+        self.timeout_s = float(timeout_s)
+        self.max_retries = max(0, int(max_retries))
+
+    def invoke(
+        self,
+        *,
+        role: str,
+        system_prompt: str,
+        user_payload: Mapping[str, Any],
+        schema: Mapping[str, Any],
+        receipt_dir: Path,
+        max_tokens: int = 8192,
+    ) -> LLMCallResult:
+        import os
+
+        receipt_dir.mkdir(parents=True, exist_ok=True)
+        user_input = json.dumps(user_payload, ensure_ascii=False, sort_keys=True)
+        body: dict[str, Any] = {
+            "model": self.model,
+            "instructions": system_prompt,
+            "input": user_input,
+            "store": False,
+            "max_output_tokens": int(max_tokens),
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": f"hip_skeleton_{role}",
+                    "strict": True,
+                    "schema": dict(schema),
+                }
+            },
+        }
+        if self.reasoning_effort:
+            body["reasoning"] = {"effort": self.reasoning_effort}
+        req_sha = _write_json(receipt_dir / "request.json", body)
+        state: dict[str, Any] = {
+            "role": role,
+            "status": "dispatched",
+            "request_sha256": req_sha,
+            "model": self.model,
+            "wire_api": "responses",
+            "reasoning_effort": self.reasoning_effort,
+            "base_url": self.base_url,
+            "timestamp_start": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        }
+        _write_json(receipt_dir / "request-state.json", state)
+
+        endpoint = self.base_url if self.base_url.endswith("/responses") else f"{self.base_url}/responses"
+        headers: dict[str, str] = {"Content-Type": "application/json", **self.extra_headers}
+        api_key = os.environ.get(self.api_key_env, "").strip()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        t0 = time.monotonic()
+        resp_raw: bytes | None = None
+        last_exc: Exception | None = None
+        attempt_errors: list[str] = []
+        for attempt in range(self.max_retries + 1):
+            req = urllib.request.Request(
+                endpoint,
+                data=json.dumps(body).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                    resp_raw = resp.read()
+                break
+            except Exception as exc:
+                last_exc = exc
+                attempt_errors.append(f"attempt={attempt}: {str(exc)[:200]}")
+                state["retry_count"] = attempt
+                state["attempt_errors"] = attempt_errors
+                _write_json(receipt_dir / "request-state.json", state)
+                if attempt < self.max_retries:
+                    time.sleep(3.0 * (attempt + 1))
+        if resp_raw is None:
+            state["status"] = "model_error"
+            state["error"] = str(last_exc)[:400]
+            _write_json(receipt_dir / "request-state.json", state)
+            raise RuntimeError(f"Responses API failed for role={role} after {self.max_retries + 1} attempts: {last_exc}") from last_exc
+
+        elapsed = time.monotonic() - t0
+        resp_obj = json.loads(resp_raw.decode("utf-8"))
+        resp_sha = _write_json(receipt_dir / "response.json", resp_obj)
+        api_status = resp_obj.get("status")
+        usage = resp_obj.get("usage") or {}
+        pt = int(usage.get("input_tokens") or 0)
+        ct = int(usage.get("output_tokens") or 0)
+        rt = int((usage.get("output_tokens_details") or {}).get("reasoning_tokens") or 0)
+        parts = [
+            part["text"]
+            for item in (resp_obj.get("output") or [])
+            if item.get("type") == "message"
+            for part in (item.get("content") or [])
+            if part.get("type") == "output_text"
+        ]
+        content = "".join(parts)
+        state.update(
+            {
+                "status": "complete" if (api_status == "completed" and content) else f"responses_{api_status}",
+                "response_sha256": resp_sha,
+                "prompt_tokens": pt,
+                "completion_tokens": ct,
+                "reasoning_tokens": rt,
+                "elapsed_s": round(elapsed, 3),
+            }
+        )
+        _write_json(receipt_dir / "request-state.json", state)
+        if api_status != "completed" or not content:
+            raise RuntimeError(
+                f"Responses API incomplete for role={role}: status={api_status} details={resp_obj.get('incomplete_details')}"
+            )
+        parsed = json.loads(content)
+        return LLMCallResult(parsed=parsed, prompt_tokens=pt, completion_tokens=ct, elapsed_s=elapsed, raw_text=content)
+
+
 # ---------------------------------------------------------------------------
 # Strict ablation-safe prompt payload builders
 # ---------------------------------------------------------------------------
@@ -2356,6 +2495,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--cpu-affinity", default="17")
         p.add_argument("--model-url", default="http://127.0.0.1:8003/v1")
         p.add_argument("--model-name", default="Qwen3.8-Flash-Next")
+        p.add_argument("--wire-api", default="chat", choices=("chat", "responses"))
+        p.add_argument("--reasoning-effort", default="", choices=("", "low", "medium", "high"))
+        p.add_argument("--api-key-env", default="OPENAI_API_KEY")
+        p.add_argument("--extra-header", action="append", default=[], help="Extra HTTP header KEY=VALUE (not persisted to receipts).")
         p.add_argument("--rounds", type=int, default=4, help="Fixed rounds (>0) or 0 for adaptive regime-proportional budget.")
         p.add_argument("--cooldown-failures", type=int, default=2, help="Consecutive failures before cooling down a regime (0 disables).")
         p.add_argument("--max-repairs", type=int, default=1)
@@ -2400,14 +2543,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     os.environ["TILELANG_DISABLE_CACHE"] = "1"
     os.environ.pop("HLK_PREPARED_LAUNCH_BINDING", None)
 
-    transport = OpenAICompatTransport(
-        base_url=args.model_url,
-        model=args.model_name,
-        temperature=args.temperature,
-        seed=args.seed,
-        timeout_s=args.timeout_s,
-        max_retries=args.llm_retries,
-    )
+    extra_headers: dict[str, str] = {}
+    for item in args.extra_header:
+        if "=" in item:
+            k, v = item.split("=", 1)
+            extra_headers[k.strip()] = v.strip()
+    if args.wire_api == "responses":
+        transport: LLMTransport = OpenAIResponsesTransport(
+            base_url=args.model_url,
+            model=args.model_name,
+            reasoning_effort=args.reasoning_effort or "high",
+            api_key_env=args.api_key_env,
+            extra_headers=extra_headers,
+            timeout_s=args.timeout_s,
+            max_retries=args.llm_retries,
+        )
+    else:
+        transport = OpenAICompatTransport(
+            base_url=args.model_url,
+            model=args.model_name,
+            temperature=args.temperature,
+            seed=args.seed,
+            timeout_s=args.timeout_s,
+            max_retries=args.llm_retries,
+        )
     engine = LiveBW1000EvaluationEngine(
         task_key=args.task,
         selected_card=card,
