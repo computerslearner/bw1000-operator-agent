@@ -889,24 +889,50 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
         self.assertNotIn("unmet_1_5x", SYSTEM_JUDGE)
         self.assertEqual(describe_skeleton_for_task("reduce_sum_v1")["defaults"]["accum_mode"], "fp32")
 
-        # Continuous headroom fields (no fixed 1.5x cutoff) appear in full_isa_pmc/wall_only but NEVER leak into blind_hip
+        # Continuous headroom fields (no fixed 1.5x cutoff) appear cleanly by arm with ZERO leakage
         rs_state = {
             "wide_aligned": {
                 "promoted_count": 1,
                 "consecutive_failures": 0,
                 "shape_timings": {"L01": {"g0_median_us": 40.0, "vs_pytorch_speedup": 1.2}},
-            }
+                "isa": {"isa_flags": ["UNVECTORIZED_GLOBAL_LOAD"]},
+                "pmc": {"l1_stall_pct": 8.0, "l2_hit_pct": 30.0, "l2_read_amplification": 2.0, "l2_write_amplification": 1.0},
+            },
+            "saturated": {
+                "promoted_count": 2,
+                "consecutive_failures": 0,
+                "shape_timings": {"S01": {"g0_median_us": 10.0, "vs_pytorch_speedup": 4.0}},
+                "isa": {"isa_flags": []},
+                "pmc": {"l1_stall_pct": 0.5, "l2_hit_pct": 95.0, "l2_read_amplification": 1.0, "l2_write_amplification": 1.0},
+            },
         }
-        grouped = {"wide_aligned": [{"shape_id": "L01", "values": [128, 4096]}]}
-        p_full = build_judge_payload(arm="full_isa_pmc", task_key="reduce_sum_v1", round_idx=2, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=[])
-        p_blind = build_judge_payload(arm="blind_hip", task_key="reduce_sum_v1", round_idx=2, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=[])
-        self.assertNotIn("unmet_1_5x_shapes", p_full["regimes"][0])
-        self.assertEqual(p_full["regimes"][0]["max_median_us"], 40.0)
-        self.assertEqual(p_full["regimes"][0]["total_median_us"], 40.0)
-        self.assertEqual(p_full["regimes"][0]["min_est_vs_pytorch"], 1.2)
+        grouped = {
+            "wide_aligned": [{"shape_id": "L01", "values": [128, 4096]}],
+            "saturated": [{"shape_id": "S01", "values": [1, 128]}],
+        }
+        hist = [
+            {"round": 1, "regime_id": "wide_aligned", "outcome": "promoted", "regime_geomean_vs_parent": 1.25},
+            {"round": 2, "regime_id": "saturated", "outcome": "promoted", "regime_geomean_vs_parent": 1.005},
+        ]
+        p_full = build_judge_payload(arm="full_isa_pmc", task_key="reduce_sum_v1", round_idx=3, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=hist)
+        p_wall = build_judge_payload(arm="wall_only", task_key="reduce_sum_v1", round_idx=3, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=hist)
+        p_blind = build_judge_payload(arm="blind_hip", task_key="reduce_sum_v1", round_idx=3, max_rounds=6, grouped_shapes=grouped, regime_state=rs_state, history=hist)
+        w_full = next(r for r in p_full["regimes"] if r["regime_id"] == "wide_aligned")
+        s_full = next(r for r in p_full["regimes"] if r["regime_id"] == "saturated")
+        self.assertNotIn("unmet_1_5x_shapes", w_full)
+        self.assertEqual(w_full["max_median_us"], 40.0)
+        self.assertEqual(w_full["total_median_us"], 40.0)
+        self.assertEqual(w_full["est_time_share_pct"], 80.0)
+        self.assertEqual(w_full["min_est_vs_pytorch"], 1.2)
+        self.assertEqual(w_full["optimization_headroom"]["tier"], "high")
+        self.assertEqual(s_full["optimization_headroom"]["tier"], "low")
+        self.assertIn("diminishing_returns", s_full["optimization_headroom"]["reasons"])
+        self.assertNotIn("optimization_headroom", p_wall["regimes"][0])
+        self.assertNotIn("optimization_headroom", p_blind["regimes"][0])
         self.assertNotIn("max_median_us", p_blind["regimes"][0])
         self.assertNotIn("total_median_us", p_blind["regimes"][0])
         self.assertNotIn("min_est_vs_pytorch", p_blind["regimes"][0])
+        self.assertNotIn("est_time_share_pct", p_blind["regimes"][0])
 
         # Split-aware adaptive round bonus (+2 capped at 12) + reconfirmed counter
         loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")

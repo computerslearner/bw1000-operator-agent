@@ -585,20 +585,79 @@ def _pick_non_cooled_regime(
     regime_state: Mapping[str, Mapping[str, Any]],
     non_cooled: Sequence[str],
 ) -> str:
-    """Pick the highest-priority non-cooled regime: unpromoted first, then largest median latency."""
-    def _score(rid: str) -> tuple[int, float]:
+    """Pick the highest-headroom non-cooled regime: unpromoted first, then ISA defects, then latency."""
+    def _score(rid: str) -> tuple[int, int, float]:
         st = regime_state.get(rid) or {}
         unpromoted = 1 if int(st.get("promoted_count", 0)) == 0 else 0
+        isa = st.get("isa") or {}
+        isa_defects = len(isa.get("isa_flags") or ()) if isinstance(isa, Mapping) else 0
         timings = st.get("shape_timings") or {}
         max_us = 0.0
         for m in timings.values():
             if isinstance(m, Mapping):
                 u = m.get("g0_median_us")
+                sp_g0 = m.get("min_speedup_vs_g0")
                 if u is not None:
-                    max_us = max(max_us, float(u))
-        return (unpromoted, max_us)
+                    cur_u = float(u) / float(sp_g0) if (sp_g0 and float(sp_g0) > 0) else float(u)
+                    max_us = max(max_us, cur_u)
+        return (unpromoted, isa_defects, max_us)
 
     return max(non_cooled, key=_score)
+
+
+def _compute_optimization_headroom(
+    *,
+    promoted_count: int,
+    isa: Mapping[str, Any] | None,
+    pmc: Mapping[str, Any] | None,
+    last_gain: float | None,
+    time_share_pct: float,
+) -> dict[str, Any]:
+    """Compute transparent, threshold-free optimization headroom strictly from measured signals."""
+    score = 0
+    reasons: list[str] = []
+    if promoted_count == 0:
+        score += 3
+        reasons.append("unpromoted_base")
+
+    flags = list((isa or {}).get("isa_flags") or ())
+    if flags:
+        score += min(6, 2 * len(flags))
+        for fl in flags[:4]:
+            reasons.append(f"isa:{fl}")
+
+    if pmc:
+        l1_stall = pmc.get("l1_stall_pct")
+        l2_hit = pmc.get("l2_hit_pct")
+        l2_r_amp = pmc.get("l2_read_amplification")
+        l2_w_amp = pmc.get("l2_write_amplification")
+        if l1_stall is not None and float(l1_stall) >= 5.0:
+            score += 2
+            reasons.append(f"pmc:l1_stall={float(l1_stall):.1f}%")
+        if l2_r_amp is not None and float(l2_r_amp) >= 1.5:
+            score += 2
+            reasons.append(f"pmc:l2_read_amp={float(l2_r_amp):.2f}")
+        if l2_w_amp is not None and float(l2_w_amp) >= 1.5:
+            score += 2
+            reasons.append(f"pmc:l2_write_amp={float(l2_w_amp):.2f}")
+        if l2_hit is not None and float(l2_hit) <= 40.0:
+            score += 1
+            reasons.append(f"pmc:l2_hit={float(l2_hit):.1f}%")
+
+    if last_gain is not None:
+        if last_gain >= 1.05:
+            score += 2
+            reasons.append(f"recent_gain:+{(last_gain - 1.0) * 100.0:.1f}%")
+        elif promoted_count >= 1 and last_gain < 1.01 and not flags:
+            score -= 2
+            reasons.append("diminishing_returns")
+
+    if time_share_pct >= 25.0:
+        score += 1
+        reasons.append(f"time_share:{time_share_pct:.1f}%")
+
+    tier = "high" if score >= 4 else ("medium" if score >= 2 else "low")
+    return {"tier": tier, "score": score, "reasons": reasons}
 
 
 def build_judge_payload(
@@ -613,26 +672,60 @@ def build_judge_payload(
     cooldown_failures: int = 2,
 ) -> dict[str, Any]:
     """Construct arm-filtered observation payload with ZERO leakage for `blind_hip` & `wall_only`."""
+    # Precompute recent marginal gain trend and total estimated latency across regimes (non-blind arms only)
+    last_gain_map: dict[str, float] = {}
+    attempts_map: dict[str, int] = {}
+    for item in history:
+        hrid = item.get("regime_id")
+        if not hrid:
+            continue
+        hrid_s = str(hrid)
+        attempts_map[hrid_s] = attempts_map.get(hrid_s, 0) + 1
+        if item.get("outcome") == "promoted":
+            gp = item.get("regime_geomean_vs_parent")
+            if gp is not None:
+                last_gain_map[hrid_s] = float(gp)
+            elif item.get("regime_geomean_vs_g0") is not None:
+                last_gain_map[hrid_s] = float(item["regime_geomean_vs_g0"])
+
+    regime_totals: dict[str, float] = {}
+    if arm in ("wall_only", "full_isa_pmc"):
+        for rid in grouped_shapes:
+            timings = (regime_state.get(rid) or {}).get("shape_timings") or {}
+            tot = 0.0
+            for m in timings.values():
+                if not isinstance(m, Mapping):
+                    continue
+                u = m.get("g0_median_us")
+                sp_g0 = m.get("min_speedup_vs_g0")
+                if u is not None:
+                    tot += float(u) / float(sp_g0) if (sp_g0 and float(sp_g0) > 0) else float(u)
+            regime_totals[rid] = tot
+    grand_total_us = sum(regime_totals.values())
+
     regimes_view: list[dict[str, Any]] = []
     for rid, rows in grouped_shapes.items():
         st = regime_state.get(rid) or {}
         cf = int(st.get("consecutive_failures", 0))
+        prom_cnt = int(st.get("promoted_count", 0))
         entry: dict[str, Any] = {
             "regime_id": rid,
             "shapes": [{"shape_id": r["shape_id"], "dims": r["values"]} for r in rows],
-            "promoted_count": int(st.get("promoted_count", 0)),
+            "promoted_count": prom_cnt,
             "consecutive_failures": cf,
+            "attempts_so_far": attempts_map.get(rid, 0),
             "cooldown": bool(cooldown_failures > 0 and cf >= cooldown_failures),
             "current_knobs": st.get("current_knobs"),
             "already_tried_knobs": list(st.get("tried_knobs") or [])[-8:],
         }
         if st.get("conflict_signal"):
             entry["conflict_signal"] = st["conflict_signal"]
+        time_share = 0.0
         if arm in ("wall_only", "full_isa_pmc"):
             timings = st.get("shape_timings") or {}
             entry["shape_timings"] = timings
             max_us = 0.0
-            total_us = 0.0
+            total_us = regime_totals.get(rid, 0.0)
             min_pt: float | None = None
             for m in timings.values():
                 if not isinstance(m, Mapping):
@@ -646,14 +739,26 @@ def build_judge_payload(
                 if u is not None:
                     cur_u = float(u) / float(sp_g0) if (sp_g0 and float(sp_g0) > 0) else float(u)
                     max_us = max(max_us, cur_u)
-                    total_us += cur_u
+            time_share = (total_us / grand_total_us * 100.0) if grand_total_us > 0 else 0.0
             entry["max_median_us"] = round(max_us, 2)
             entry["total_median_us"] = round(total_us, 2)
+            entry["est_time_share_pct"] = round(time_share, 1)
             if min_pt is not None:
                 entry["min_est_vs_pytorch"] = round(min_pt, 4)
+            if rid in last_gain_map:
+                entry["last_gain_vs_parent"] = round(last_gain_map[rid], 4)
         if arm == "full_isa_pmc":
-            entry["static_isa"] = _sanitize_isa(st.get("isa"))
-            entry["pmc"] = _sanitize_pmc(st.get("pmc"))
+            san_isa = _sanitize_isa(st.get("isa"))
+            san_pmc = _sanitize_pmc(st.get("pmc"))
+            entry["static_isa"] = san_isa
+            entry["pmc"] = san_pmc
+            entry["optimization_headroom"] = _compute_optimization_headroom(
+                promoted_count=prom_cnt,
+                isa=san_isa,
+                pmc=san_pmc,
+                last_gain=last_gain_map.get(rid),
+                time_share_pct=time_share,
+            )
         regimes_view.append(entry)
 
     # Filter history strictly by arm so no forbidden metrics sneak through past summaries
@@ -759,8 +864,8 @@ def build_debugger_payload(
 
 SYSTEM_JUDGE = (
     "You are the Judge role in a BW1000 (gfx936, 80 CUs, Wave64, no AGPR) multi-shape HIP kernel optimizer. "
-    "Pick ONE target_regime_id with highest optimization headroom based strictly on the provided evidence. "
-    "Prioritize regimes with promoted_count == 0 first; once all regimes are promoted, purely maximize overall speedup by prioritizing regimes with the highest total_median_us / max_median_us and lowest min_est_vs_pytorch (with NO fixed speedup target threshold). "
+    "Pick ONE target_regime_id with the highest true optimization headroom based strictly on the provided evidence (NO fixed speedup target threshold). "
+    "Rank candidates primarily by optimization_headroom (tier/score/reasons from ISA defects, PMC stalls/amplification, and recent marginal gain vs parent), then unpromoted_base (promoted_count == 0), using est_time_share_pct / total_median_us as tie-breakers — do NOT waste rounds on regimes showing diminishing_returns while higher-headroom regimes exist. "
     "NEVER pick a regime with cooldown=true while any non-cooled regime exists. "
     "NEVER repeat a knob dict already listed in that regime's already_tried_knobs. "
     "Follow skeleton.hardware_notes and put concrete JSON knob overrides in target_knobs_json matching skeleton.allowed_knobs. "
