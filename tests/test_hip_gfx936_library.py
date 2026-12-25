@@ -353,6 +353,37 @@ global_store_short v[24:25], v26, off
         self.assertEqual([d["slot_id"] for d in desc_core_only], ["GEMM_K_LOOP_SCHEDULE"])
         self.assertEqual(desc_core_only[0]["tier"], "core")
 
+    def test_v7_gate0_exempts_launch_bounds_but_rejects_real_dim_hardcode(self) -> None:
+        from optimization.hip_gfx936_library import make_reduce_sum_hip
+        from optimization.hip_multishape import HIPRegimeVariant
+        from optimization.hip_seed_extractor import build_task_abi_contract
+        from optimization.hip_v7_preflight import preflight_hip_variant_v7
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        abi = build_task_abi_contract("reduce_sum_v1")
+        all_shapes = task_shapes("reduce_sum_v1", spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+
+        # 1. Valid 512-thread and 1024-thread skeletons must PASS Gate 0 even when M=512 / N=1024 exist in the regime
+        for tpr, rpb in ((64, 8), (512, 1), (1024, 1)):
+            kern = make_reduce_sum_hip(
+                symbol=f"rs_t{tpr}_r{rpb}",
+                threads_per_row=tpr,
+                rows_per_block=rpb,
+                vec_width=8,
+                accum_mode="fp32",
+            )
+            var = HIPRegimeVariant("all_shapes", kern.hip_source, kern.launch_spec, kern.primitive_id)
+            rep = preflight_hip_variant_v7(abi, var, all_shapes)
+            self.assertTrue(rep.passed, f"Expected pass for TPR={tpr}, RPB={rpb}, got {rep.errors}")
+
+        # 2. Review Focus #2: real tensor-dimension hardcode in loop body alongside __launch_bounds__(512) MUST STILL FAIL
+        bad_kern = make_reduce_sum_hip(symbol="rs_bad_hardcode", threads_per_row=512, rows_per_block=1, vec_width=8, accum_mode="fp32")
+        bad_src = bad_kern.hip_source.replace("if (row >= HIP_DIM_M)", "if (row >= 512 || row >= HIP_DIM_M)", 1)
+        bad_var = HIPRegimeVariant("all_shapes", bad_src, bad_kern.launch_spec, bad_kern.primitive_id)
+        bad_rep = preflight_hip_variant_v7(abi, bad_var, all_shapes)
+        self.assertFalse(bad_rep.passed)
+        self.assertTrue(any(e["code"] == "SINGLE_SHAPE_HARDCODED_DIMENSION" for e in bad_rep.errors))
+
 
 if __name__ == "__main__":
     unittest.main()
