@@ -1,0 +1,1106 @@
+{
+  "cost_ledger": {
+    "coder_requests": 11,
+    "completion_tokens": 8391,
+    "cooldown_redirects": 1,
+    "core_slot_attempts": 3,
+    "core_slot_promoted": 2,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 1,
+    "debugger_requests": 1,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 1,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 7,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 4,
+    "gen_attempts": 1,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 0,
+    "jitter_spared_retries": 0,
+    "judge_requests": 11,
+    "pareto_conflicts": 2,
+    "prompt_tokens": 105237,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 9,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 3,
+    "slot_patch_promoted": 2,
+    "total_requests": 24
+  },
+  "final_eval": {
+    "final_bundle_id": "817dd5b4bb2b6054dab1d2f558582e20fe4783ccf4307359f5ebab4b3755a2d8",
+    "final_eval_status": "provisional_pass",
+    "final_metrics": {
+      "L01": {
+        "g0_median_us": 15.882,
+        "pytorch_median_us": 77.178,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.8596
+      },
+      "L02": {
+        "g0_median_us": 43.004,
+        "pytorch_median_us": 252.943,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.8818
+      },
+      "L03": {
+        "g0_median_us": 20.276,
+        "pytorch_median_us": 109.097,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.3806
+      },
+      "L04": {
+        "g0_median_us": 89.399,
+        "pytorch_median_us": 506.964,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.6708
+      },
+      "M01": {
+        "g0_median_us": 4.621,
+        "pytorch_median_us": 19.934,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.3141
+      },
+      "M02": {
+        "g0_median_us": 5.535,
+        "pytorch_median_us": 34.281,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 6.1932
+      },
+      "M03": {
+        "g0_median_us": 5.746,
+        "pytorch_median_us": 22.244,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 3.8714
+      },
+      "M04": {
+        "g0_median_us": 5.351,
+        "pytorch_median_us": 22.857,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.2717
+      },
+      "S01": {
+        "g0_median_us": 4.131,
+        "pytorch_median_us": 11.435,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.7682
+      },
+      "S02": {
+        "g0_median_us": 4.185,
+        "pytorch_median_us": 11.825,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.8253
+      }
+    },
+    "g0_bundle_id": "6d2419071301416b6308b758fcc3842ace696a32fd77eaddcf805671422be795",
+    "holdout": {}
+  },
+  "g0_bundle_id": "6d2419071301416b6308b758fcc3842ace696a32fd77eaddcf805671422be795",
+  "generation": {
+    "attempts": [
+      {
+        "diagnostic": "",
+        "failed_stage": "",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD"
+          ],
+          "lds_read_vec_ratio": 0.0,
+          "lds_total_bytes": 0,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 20,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 19
+        },
+        "passed": true,
+        "tag": "g0"
+      }
+    ],
+    "passed_attempt": 1,
+    "status": "passed",
+    "symbol": "softmax_v1_c0_hip"
+  },
+  "plan": {
+    "adaptive_rounds": true,
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "cooldown_failures": 2,
+    "core_slot_fail_cap": 2,
+    "device_index": 6,
+    "device_pci": "0000:bf:00.0",
+    "enable_slot_patch": true,
+    "epilogue_slot_fail_cap": 1,
+    "formal_performance_eligible": false,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "holdout_spec": "configs/hip_v7_pilot_holdout_v1.json",
+    "max_custom_splits": 1,
+    "max_repairs": 2,
+    "regime_mode": "prior",
+    "rounds": 11,
+    "schema_version": 1,
+    "seed": 101,
+    "shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "system": "hip_skeleton_agent_v6_unified",
+    "task_key": "softmax_v1",
+    "temperature": 0.2
+  },
+  "portfolio": {
+    "abi": {
+      "args": [
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "x",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "__half* __restrict__",
+          "dtype": "float16",
+          "is_const": false,
+          "name": "output",
+          "ndim": 2,
+          "role": "output"
+        }
+      ],
+      "axes": [
+        "M",
+        "N"
+      ],
+      "numeric_profile": "FP16-dev-v1",
+      "precision_rules": [
+        "Compute row max and exp(x - max) sum in FP32 for numerical stability, normalize in FP32, and round output to FP16.",
+        "Input x is read-only."
+      ],
+      "task_hash": "2d28ab1940aa60695b8b677811761442337e9c320312dd7eb605e4a54510967f",
+      "task_key": "softmax_v1"
+    },
+    "custom_splits": [
+      {
+        "child_regime": "wide_large",
+        "expr": "NUMEL",
+        "op": ">",
+        "parent_regime": "wide_aligned",
+        "threshold": 1000000
+      }
+    ],
+    "g0_candidate_id": "generated_c0_from_scratch",
+    "regime_mode": "prior",
+    "shape_spec_version": "thesis-dev-v2-shapes",
+    "task_hash": "2d28ab1940aa60695b8b677811761442337e9c320312dd7eb605e4a54510967f",
+    "task_key": "softmax_v1",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "softmax_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "2ccbd88df0c6f732ac54f630a940a028c3cd4bc73dc6fb35ca43dedfc1bca4f0"
+      },
+      "balanced_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_balanced_a_r4_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "balanced_aligned",
+        "round_index": 4,
+        "source_sha256": "b93bd9d394fa1b63337e94f571c5c4c1b6b445de1f29a8203dfe0eb589b54525"
+      },
+      "decode_short": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_decode_sho_r3_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "decode_short",
+        "round_index": 3,
+        "source_sha256": "47a1f9e0de3882c63cafdffc3b5166cfc9b7a760e664bfe5020d7684b9cc0e04"
+      },
+      "irregular_row_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_irregular__r5_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "irregular_row_tail",
+        "round_index": 5,
+        "source_sha256": "20384eebc9029180e3a460b2bdeeae9dec0a37d9dcedf099573f51442cb33371"
+      },
+      "tall_narrow": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_tall_narro_r2_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group+slot:SOFTMAX_MAIN_LOOP",
+        "regime_id": "tall_narrow",
+        "round_index": 11,
+        "source_sha256": "d662f632e13e5d790fae06c292c8ace47ce29b3ae13676c60bc295378645bf35"
+      },
+      "wide_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_align_r1_d1",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group+slot:SOFTMAX_MAIN_LOOP",
+        "regime_id": "wide_aligned",
+        "round_index": 7,
+        "source_sha256": "6994ad2ba448de16da09c2eb1a5cfae13abf1542ba799da8a1c5b7e5e7cdb41b"
+      },
+      "wide_large": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_align_r1_d1",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "wide_large",
+        "round_index": 1,
+        "source_sha256": "e11c7aa84a138ca4bb0c05a00d6d8a27bfa0b8df7c69a4551f92911400617104"
+      }
+    }
+  },
+  "rounds": [
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "diagnostic": "rows_per_block > 1 requires threads_per_row == 64",
+          "failed_stage": "gate0_materialize",
+          "passed": false,
+          "tag": "a0"
+        },
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 7,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 58
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 4.4325,
+            "L02": 3.97,
+            "L04": 3.7343,
+            "M02": 5.7934
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 4.4172,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "gain",
+            "L02": "gain",
+            "L04": "gain",
+            "M02": "gain"
+          },
+          "tag": "d1"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'wide_aligned' regime dominates total execution time (79.9% share) and exhibits severe L2 cache misses (3.1% hit rate) alongside unvectorized global loads. The current default configuration (threads_per_row=64, vec_width=8) likely results in poor memory coalescing and insufficient parallelism for large matrices (up to 2048x8192). Increasing threads_per_row to 256 or 512 will improve occupancy and memory bandwidth utilization, while ensuring vec_width=8 maximizes load efficiency. This targets the primary bottleneck: memory bandwidth saturation due to inefficient access patterns on large shapes.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"threads_per_row\": 256, \"vec_width\": 8, \"cache_mode\": \"half_regs\", \"rows_per_block\": 4}",
+        "target_regime_id": "wide_aligned"
+      },
+      "regime_id": "wide_aligned",
+      "round": 1
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.2,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 10,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L03": 1.3887,
+            "M03": 2.4983
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.8626,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L03": "gain",
+            "M03": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'tall_narrow' regime has the highest optimization headroom (score 9) among unpromoted bases, driven by a large time share (31.0%) and severe memory inefficiencies (L2 hit rate 6.4%, UNVECTORIZED_GLOBAL_LOAD). The current baseline uses scalar loads (vec_width=1 implied by ISA flags and lack of vectorization). By applying the proven vectorization strategy from the 'wide_aligned' regime (vec_width=8, half_regs), we can significantly reduce memory traffic and improve L2 hit rates, leading to substantial speedup.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\": \"half_regs\", \"rows_per_block\": 4, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "tall_narrow"
+      },
+      "regime_id": "tall_narrow",
+      "round": 2
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.3333,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 10,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "S01": 1.0577,
+            "S02": 1.8678
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.4056,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "S01": "gain",
+            "S02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'decode_short' regime is an unpromoted base with high optimization headroom (score 10) due to severe L2 read amplification (9.25x) and unvectorized global loads. The current default knobs likely result in poor memory coalescing or inefficient access patterns for these small shapes. By instantiating the skeleton with optimized knobs (vec_width=8, threads_per_row=64, cache_mode=half_regs), we can vectorize loads, improve L2 hit rates, and reduce latency, significantly improving performance over the baseline.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\": \"half_regs\", \"rows_per_block\": 4, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "decode_short"
+      },
+      "regime_id": "decode_short",
+      "round": 3
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 26,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 38
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "M01": 4.737
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 4.737,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "M01": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'balanced_aligned' regime is unpromoted (promoted_count=0) and exhibits the highest optimization headroom score (8) due to 'UNVECTORIZED_GLOBAL_LOAD' ISA defects and low L2 hit rate (10.9%). It has a significant time share (8.1%) and is currently slower than PyTorch (0.90x). Instantiating the skeleton with vectorized loads (vec_width=8) and appropriate block dimensions should resolve the unvectorized load issue and significantly improve performance.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\": \"half_regs\", \"rows_per_block\": 4, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "balanced_aligned"
+      },
+      "regime_id": "balanced_aligned",
+      "round": 4
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 36
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "M04": 4.458
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 4.458,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "M04": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'irregular_row_tail' regime is unpromoted (promoted_count=0) and exhibits the highest optimization headroom (score 8, tier high). The primary defect is 'UNVECTORIZED_GLOBAL_LOAD' (global_store_dwordx4_ratio=0.0), indicating scalar loads/stores due to the irregular shape (257x1003). By instantiating the skeleton with vectorized loads (vec_width=8) and appropriate block dimensions, we can significantly improve memory throughput. The L2 hit rate is low (25.1%) and L1 stalls are present, suggesting memory latency is a bottleneck that vectorization can alleviate. This regime has a significant time share (9.1%) and is currently slower than PyTorch (0.99x), offering substantial potential gain.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\": \"half_regs\", \"rows_per_block\": 4, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "irregular_row_tail"
+      },
+      "regime_id": "irregular_row_tail",
+      "round": 5
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": {
+            "baseline": "parent",
+            "gain_shapes": [
+              "M02"
+            ],
+            "loss_shapes": [
+              "L01",
+              "L02",
+              "L04"
+            ],
+            "min_speedups": {
+              "L01": 0.7655,
+              "L02": 0.7096,
+              "L04": 0.6144,
+              "M02": 1.1102
+            },
+            "recommendation": "split_regime",
+            "shape_dims": {
+              "L01": {
+                "M": 512,
+                "N": 4096,
+                "NUMEL": 2097152
+              },
+              "L02": {
+                "M": 2048,
+                "N": 4096,
+                "NUMEL": 8388608
+              },
+              "L04": {
+                "M": 2048,
+                "N": 8192,
+                "NUMEL": 16777216
+              },
+              "M02": {
+                "M": 256,
+                "N": 2048,
+                "NUMEL": 524288
+              }
+            }
+          },
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 7,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 60
+          },
+          "kept": false,
+          "knobs": {
+            "code_sha12": "27eec03a02c7",
+            "slot_id": "SOFTMAX_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "L01": 3.3931,
+            "L02": 2.8171,
+            "L04": 2.2944,
+            "M02": 6.4318
+          },
+          "min_speedups_vs_parent": {
+            "L01": 0.7655,
+            "L02": 0.7096,
+            "L04": 0.6144,
+            "M02": 1.1102
+          },
+          "parent_statuses": {
+            "L01": "loss",
+            "L02": "loss",
+            "L04": "loss",
+            "M02": "gain"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 3.4463,
+          "regime_geomean_vs_parent": 0.7802,
+          "statuses": {
+            "L01": "loss",
+            "L02": "loss",
+            "L04": "loss",
+            "M02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'wide_aligned' regime dominates total execution time (65.4%) and exhibits high optimization headroom (score 4) with significant recent gains. The primary bottleneck is low L2 hit rate (12.2%) and potential memory latency stalls in the softmax main loop. By patching the core 'SOFTMAX_MAIN_LOOP' slot to implement an online softmax algorithm (single-pass max/sum accumulation) and using `exp2f` for faster exponential computation, we can reduce register pressure, eliminate redundant memory accesses, and improve instruction-level parallelism, thereby surpassing the skeleton library ceiling.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "wide_aligned"
+      },
+      "regime_id": "wide_aligned",
+      "round": 6
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 7,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 60
+          },
+          "kept": true,
+          "knobs": {
+            "code_sha12": "27eec03a02c7",
+            "slot_id": "SOFTMAX_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "M02": 6.4324
+          },
+          "min_speedups_vs_parent": {
+            "M02": 1.1103
+          },
+          "parent_statuses": {
+            "M02": "gain"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 6.4324,
+          "regime_geomean_vs_parent": 1.1103,
+          "statuses": {
+            "M02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'wide_aligned' regime exhibits a severe Pareto conflict where large shapes (L01, L02, L04) regress significantly (speedups < 1.0 vs parent) while medium shapes (M02) gain. This indicates the current kernel configuration (likely optimized for register pressure or wave occupancy in M02) is suboptimal for the larger memory-bound shapes. Splitting the regime allows applying distinct optimizations (e.g., different cache modes or vector widths) to the large shapes to recover performance, while keeping the fast path for M02. This regime has the highest time share (65.4%) and highest headroom score.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "{\"parent_regime\":\"wide_aligned\",\"child_regime\":\"wide_large\",\"expr\":\"NUMEL\",\"op\":\">\",\"threshold\":1000000}",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "wide_aligned"
+      },
+      "regime_id": "wide_aligned",
+      "round": 7,
+      "split_applied": {
+        "child_regime": "wide_large",
+        "expr": "NUMEL",
+        "op": ">",
+        "parent_regime": "wide_aligned",
+        "threshold": 1000000
+      }
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 9,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 23
+          },
+          "kept": false,
+          "knobs": {
+            "cache_mode": "two_pass",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.1174,
+            "L02": 1.2744,
+            "L04": 1.26
+          },
+          "min_speedups_vs_parent": {
+            "L01": 0.2521,
+            "L02": 0.321,
+            "L04": 0.3374
+          },
+          "parent_statuses": {
+            "L01": "loss",
+            "L02": "loss",
+            "L04": "loss"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.2151,
+          "regime_geomean_vs_parent": 0.3011,
+          "statuses": {
+            "L01": "loss",
+            "L02": "loss",
+            "L04": "loss"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'wide_large' regime has the highest optimization headroom (score 7) due to being an unpromoted base with the largest time share (63.1%) and significant L2 hit rate issues (12.2%). It has never been optimized. The current skeleton uses 'half_regs' which caches data in registers. For large shapes (up to 2048x8192), register pressure or cache thrashing might be limiting performance. Switching to 'two_pass' cache mode allows processing data in two passes (max then sum) without storing intermediate exponentials in registers, potentially reducing register pressure and improving occupancy or memory access patterns for these large matrices. Alternatively, increasing threads_per_row might help with parallelism if the row length allows, but 'two_pass' is a distinct structural change from the current 'half_regs' default that hasn't been tried.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\": \"two_pass\", \"rows_per_block\": 4, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "wide_large"
+      },
+      "regime_id": "wide_large",
+      "round": 8
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [
+              "VGPR_OCCUPANCY_CLIFF_4W"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 7,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 150
+          },
+          "kept": false,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 4.429,
+            "L02": 3.968,
+            "L04": 3.7306
+          },
+          "min_speedups_vs_parent": {
+            "L01": 0.9992,
+            "L02": 0.9995,
+            "L04": 0.999
+          },
+          "parent_statuses": {
+            "L01": "flat",
+            "L02": "flat",
+            "L04": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 4.0323,
+          "regime_geomean_vs_parent": 0.9992,
+          "statuses": {
+            "L01": "flat",
+            "L02": "flat",
+            "L04": "flat"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'wide_large' regime has the highest optimization headroom (score 7, tier high) due to being an unpromoted base with the largest time share (63.1%). The previous attempt with 'two_pass' cache mode failed, but the default 'half_regs' mode has not been tested for this specific regime. Given the large dimensions (up to 2048x8192), 'half_regs' with vec_width=8 and threads_per_row=64 should provide significant vectorization and register efficiency improvements over the baseline, similar to the gains seen in other regimes. The L2 hit rate is low (12.2%), suggesting memory bandwidth is a bottleneck, which vectorized loads/stores in 'half_regs' can alleviate.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\": \"half_regs\", \"rows_per_block\": 4, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "wide_large"
+      },
+      "regime_id": "wide_large",
+      "round": 9
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": {
+            "baseline": "parent",
+            "gain_shapes": [
+              "L03"
+            ],
+            "loss_shapes": [
+              "M03"
+            ],
+            "min_speedups": {
+              "L03": 2.3596,
+              "M03": 0.9416
+            },
+            "recommendation": "split_regime",
+            "shape_dims": {
+              "L03": {
+                "M": 4096,
+                "N": 1024,
+                "NUMEL": 4194304
+              },
+              "M03": {
+                "M": 1024,
+                "N": 256,
+                "NUMEL": 262144
+              }
+            }
+          },
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.2,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 15,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 23
+          },
+          "kept": false,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 1,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L03": 3.2768,
+            "M03": 2.3524
+          },
+          "min_speedups_vs_parent": {
+            "L03": 2.3596,
+            "M03": 0.9416
+          },
+          "parent_statuses": {
+            "L03": "gain",
+            "M03": "loss"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 2.7764,
+          "regime_geomean_vs_parent": 1.4906,
+          "statuses": {
+            "L03": "gain",
+            "M03": "loss"
+          },
+          "tag": "a0"
+        }
+      ],
+      "cooldown_redirect": {
+        "requested": "wide_large",
+        "selected": "tall_narrow"
+      },
+      "judge": {
+        "hypothesis": "The 'wide_large' regime has the highest optimization headroom (score 7, tier high) and dominates total execution time (63.1%). It is currently in cooldown due to two failed skeleton instantiations ('two_pass' and 'half_regs' with default knobs). However, the default configuration (rows_per_block=4, threads_per_row=64) likely causes register pressure or occupancy issues for large matrices (up to 2048x8192) on gfx936, leading to spills or poor wave utilization. By reducing rows_per_block to 1, we decrease register usage per thread, potentially improving occupancy and hiding latency for these large shapes. This is a distinct knob configuration from the previously tried ones.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\": \"half_regs\", \"rows_per_block\": 1, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "wide_large"
+      },
+      "regime_id": "tall_narrow",
+      "round": 10
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.2,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 11,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 27
+          },
+          "kept": true,
+          "knobs": {
+            "code_sha12": "6031242ef71a",
+            "slot_id": "SOFTMAX_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "L03": 3.8198,
+            "M03": 2.7481
+          },
+          "min_speedups_vs_parent": {
+            "L03": 2.7506,
+            "M03": 1.1
+          },
+          "parent_statuses": {
+            "L03": "gain",
+            "M03": "gain"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 3.2399,
+          "regime_geomean_vs_parent": 1.7394,
+          "statuses": {
+            "L03": "gain",
+            "M03": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The regime 'tall_narrow' exhibits a high optimization headroom score (8) driven by a significant Pareto conflict (L03 gains, M03 regresses) and a large time share (26.9%). The shapes M03 (1024x256) and L03 (4096x1024) have vastly different N dimensions (256 vs 1024), leading to different memory access patterns and register pressure requirements. Splitting the regime allows applying specific optimizations (e.g., different cache modes or loop unrolling strategies) to each shape class, resolving the conflict and maximizing performance for both.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "{\"parent_regime\":\"tall_narrow\",\"child_regime\":\"tall_narrow_large_n\",\"expr\":\"N\",\"op\":\">\",\"threshold\":512}",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "tall_narrow"
+      },
+      "regime_id": "tall_narrow",
+      "round": 11
+    }
+  ],
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 1,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 1.3313,
+    "geomean_g0_vs_pytorch": 1.3313,
+    "geomean_opt_vs_pytorch": 4.4454,
+    "geomean_vs_c0": 3.3299,
+    "geomean_vs_g0": 3.3299,
+    "pass_1_5x_g0": 2,
+    "pass_1_5x_opt": 10,
+    "promoted_regimes": [
+      "balanced_aligned",
+      "decode_short",
+      "irregular_row_tail",
+      "tall_narrow",
+      "wide_aligned",
+      "wide_large"
+    ]
+  }
+}

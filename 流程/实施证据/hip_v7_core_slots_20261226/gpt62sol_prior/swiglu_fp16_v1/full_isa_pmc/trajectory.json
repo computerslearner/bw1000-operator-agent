@@ -1,0 +1,902 @@
+{
+  "cost_ledger": {
+    "coder_requests": 8,
+    "completion_tokens": 19180,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 7,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 0,
+    "debugger_requests": 5,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 2,
+    "gate1_failures": 3,
+    "gate2_failures": 0,
+    "gate3_promoted": 4,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 4,
+    "gen_attempts": 1,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 0,
+    "jitter_spared_retries": 0,
+    "judge_requests": 8,
+    "pareto_conflicts": 0,
+    "prompt_tokens": 60972,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 6,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 7,
+    "slot_patch_promoted": 0,
+    "total_requests": 22
+  },
+  "final_eval": {
+    "final_bundle_id": "416dbbf33e5dc988f74b925b65ee6e3df333e15f00c50bdd586d50b2e144352b",
+    "final_eval_status": "provisional_pass",
+    "final_metrics": {
+      "L01": {
+        "g0_median_us": 19.308,
+        "pytorch_median_us": 95.072,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.924
+      },
+      "L02": {
+        "g0_median_us": 62.998,
+        "pytorch_median_us": 331.894,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.2683
+      },
+      "L03": {
+        "g0_median_us": 30.258,
+        "pytorch_median_us": 172.78,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.7102
+      },
+      "L04": {
+        "g0_median_us": 111.379,
+        "pytorch_median_us": 647.678,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.8151
+      },
+      "M01": {
+        "g0_median_us": 7.098,
+        "pytorch_median_us": 18.471,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.6021
+      },
+      "M02": {
+        "g0_median_us": 7.352,
+        "pytorch_median_us": 28.805,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 3.918
+      },
+      "M03": {
+        "g0_median_us": 7.149,
+        "pytorch_median_us": 19.803,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.7698
+      },
+      "M04": {
+        "g0_median_us": 7.55,
+        "pytorch_median_us": 22.51,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.9815
+      },
+      "S01": {
+        "g0_median_us": 4.354,
+        "pytorch_median_us": 18.282,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.1988
+      },
+      "S02": {
+        "g0_median_us": 4.499,
+        "pytorch_median_us": 18.452,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.1014
+      }
+    },
+    "g0_bundle_id": "b4750737944ae37ada618df2797e12f7fc80ecbaa528c776c838dc11647c0440",
+    "holdout": {}
+  },
+  "g0_bundle_id": "b4750737944ae37ada618df2797e12f7fc80ecbaa528c776c838dc11647c0440",
+  "generation": {
+    "attempts": [
+      {
+        "diagnostic": "",
+        "failed_stage": "",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD"
+          ],
+          "lds_read_vec_ratio": 0.0,
+          "lds_total_bytes": 0,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 9,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 10
+        },
+        "passed": true,
+        "tag": "g0"
+      }
+    ],
+    "passed_attempt": 1,
+    "status": "passed",
+    "symbol": "swiglu_fp16_v1_c0_hip"
+  },
+  "plan": {
+    "adaptive_rounds": true,
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "cooldown_failures": 2,
+    "core_slot_fail_cap": 2,
+    "device_index": 5,
+    "device_pci": "0000:b8:00.0",
+    "enable_slot_patch": true,
+    "epilogue_slot_fail_cap": 1,
+    "formal_performance_eligible": false,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "holdout_spec": "configs/hip_v7_pilot_holdout_v1.json",
+    "max_custom_splits": 1,
+    "max_repairs": 2,
+    "regime_mode": "prior",
+    "rounds": 8,
+    "schema_version": 1,
+    "seed": 101,
+    "shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "system": "hip_skeleton_agent_v6_unified",
+    "task_key": "swiglu_fp16_v1",
+    "temperature": 0.2
+  },
+  "portfolio": {
+    "abi": {
+      "args": [
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "gate",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "up",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "__half* __restrict__",
+          "dtype": "float16",
+          "is_const": false,
+          "name": "output",
+          "ndim": 2,
+          "role": "output"
+        }
+      ],
+      "axes": [
+        "T",
+        "I"
+      ],
+      "numeric_profile": "SwiGLU-FP16-v1",
+      "precision_rules": [
+        "Compute silu(gate) in FP32 without early FP16 rounding before multiplying by up in FP32, then round output to FP16.",
+        "Inputs gate and up are read-only."
+      ],
+      "task_hash": "3b3691f7a61f24535677cf319561fca2ecc43292beea4a698070c17f677cc7b4",
+      "task_key": "swiglu_fp16_v1"
+    },
+    "custom_splits": [],
+    "g0_candidate_id": "generated_c0_from_scratch",
+    "regime_mode": "prior",
+    "shape_spec_version": "thesis-dev-v2-shapes",
+    "task_hash": "3b3691f7a61f24535677cf319561fca2ecc43292beea4a698070c17f677cc7b4",
+    "task_key": "swiglu_fp16_v1",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 256)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "swiglu_fp16_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "ed1439efb5fd6fc9a1e90e6cfc9bfc9043c8b3b5e0834763337d75752a17af80"
+      },
+      "decode_tiny": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            512,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 512 * 8 * 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_decode_tin_r3_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "decode_tiny",
+        "round_index": 3,
+        "source_sha256": "0e783cc8a7a2259e4f87612d8f6e8cc41bbbf881a2f03828dee1f42c4abec06e"
+      },
+      "large_streaming": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 256 * 8 * 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_large_stre_r1_d1",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "large_streaming",
+        "round_index": 1,
+        "source_sha256": "06617b50c0cd3b7b30278a6037de778232f698176d7dd4e7d5e6d2e908c61cd0"
+      },
+      "medium_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 256 * 8 * 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_medium_ali_r4_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "medium_aligned",
+        "round_index": 4,
+        "source_sha256": "e63a1c6af770a1cb0024a108c97fcc6ba83fc11f40881f9c9af731e0060ab4b2"
+      },
+      "unaligned_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 256 * 8 * 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_unaligned__r5_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "unaligned_tail",
+        "round_index": 5,
+        "source_sha256": "c3a3ab62b5a0995478d4c2976c758553755359077359b09170565e12b6069a23"
+      }
+    }
+  },
+  "rounds": [
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "[{\"code\": \"SINGLE_SHAPE_HARDCODED_DIMENSION\", \"message\": \"Kernel hardcodes dimension literal 512 which only belongs to a subset of shapes in regime 'large_streaming'; use HIP_DIM_* macros for multi-shape generalization.\"}]",
+          "failed_stage": "gate0_preflight",
+          "isa": null,
+          "kept": false,
+          "knobs": {
+            "block_threads": 512,
+            "items_per_thread": 4,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {},
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": false,
+          "regime_geomean_vs_g0": null,
+          "regime_geomean_vs_parent": null,
+          "statuses": {},
+          "tag": "a0"
+        },
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 256,
+            "items_per_thread": 4,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.6272,
+            "L02": 1.7018,
+            "L03": 1.8968,
+            "L04": 1.8805
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.7728,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "gain",
+            "L02": "gain",
+            "L03": "gain",
+            "L04": "gain"
+          },
+          "tag": "d1"
+        }
+      ],
+      "judge": {
+        "hypothesis": "large_streaming has the highest optimization headroom due to the largest time share, unvectorized global loads, and measurable L1/L2 inefficiency.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\":512,\"items_per_thread\":4,\"vec_width\":8}",
+        "target_regime_id": "large_streaming"
+      },
+      "regime_id": "large_streaming",
+      "round": 1
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.5,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 15,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 24
+          },
+          "kept": false,
+          "knobs": {
+            "block_threads": 256,
+            "items_per_thread": 4,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "S01": 0.9736,
+            "S02": 1.039
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.0058,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "S01": "flat",
+            "S02": "unstable"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "decode_tiny has the highest optimization headroom from its unpromoted status, unvectorized global loads, and severe L2 read amplification.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\":256,\"items_per_thread\":4,\"vec_width\":8}",
+        "target_regime_id": "decode_tiny"
+      },
+      "regime_id": "decode_tiny",
+      "round": 2
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.5,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 15,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 24
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 512,
+            "items_per_thread": 4,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "S01": 0.9751,
+            "S02": 1.0796
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.026,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "S01": "flat",
+            "S02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "Decode-tiny has the highest measured headroom: unvectorized global loads, 2.875x L2 read amplification, and 0% L2 hit rate. Try a larger block while retaining the contiguous uint4 vectorization and existing items-per-thread setting.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\":512,\"items_per_thread\":4,\"vec_width\":8}",
+        "target_regime_id": "decode_tiny"
+      },
+      "regime_id": "decode_tiny",
+      "round": 3
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 256,
+            "items_per_thread": 4,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "M01": 1.6557,
+            "M02": 1.6875,
+            "M03": 1.73
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.6908,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "M01": "gain",
+            "M02": "gain",
+            "M03": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "medium_aligned has the highest actionable headroom: it is unpromoted, dominates remaining time share, and shows unvectorized global loads with very low L2 hit rate.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\":256,\"items_per_thread\":4,\"vec_width\":8}",
+        "target_regime_id": "medium_aligned"
+      },
+      "regime_id": "medium_aligned",
+      "round": 4
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 20,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 27
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 256,
+            "items_per_thread": 4,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "M04": 1.6441
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.6441,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "M04": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The unaligned tail is the highest-headroom regime: it is unpromoted and shows an UNVECTORIZED_GLOBAL_LOAD defect with low L2 hit rate. Contiguous flat uint4 vectorization should address the ISA defect while handling the odd element count.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\":256,\"items_per_thread\":4,\"vec_width\":8}",
+        "target_regime_id": "unaligned_tail"
+      },
+      "regime_id": "unaligned_tail",
+      "round": 5
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "lid)\n                uint4 gr = __builtin_nontemporal_load(gv + idx);\n                           ^                          ~~~~~~~~\n/srv/hlk-learning/hip-multishape-v3-20261223/overlay/results/hip_v7_core_slots_20261226/gpt62sol_prior/swiglu_fp16_v1/full_isa_pmc/round-6/a0/compile/sk_large_stre_r1_d1_512x4096.hip:234:28: error: address argument to nontemporal builtin must be a pointer to integer,",
+          "failed_stage": "gate1_compile",
+          "isa": null,
+          "kept": false,
+          "knobs": {
+            "code_sha12": "e4b6e7653ca3",
+            "slot_id": "SWIGLU_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {},
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": false,
+          "regime_geomean_vs_g0": null,
+          "regime_geomean_vs_parent": null,
+          "statuses": {},
+          "tag": "a0"
+        },
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": false,
+          "knobs": {
+            "code_sha12": "00e490e4adfb",
+            "slot_id": "SWIGLU_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.6256,
+            "L02": 1.7006,
+            "L03": 1.896,
+            "L04": 1.8724
+          },
+          "min_speedups_vs_parent": {
+            "L01": 0.999,
+            "L02": 0.9993,
+            "L03": 0.9996,
+            "L04": 0.9957
+          },
+          "parent_statuses": {
+            "L01": "flat",
+            "L02": "flat",
+            "L03": "flat",
+            "L04": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.77,
+          "regime_geomean_vs_parent": 0.9984,
+          "statuses": {
+            "L01": "flat",
+            "L02": "flat",
+            "L03": "flat",
+            "L04": "flat"
+          },
+          "tag": "d1"
+        }
+      ],
+      "judge": {
+        "hypothesis": "large_streaming has the highest headroom: it dominates time share and shows low L2 hit rate with residual L1 stalls. Patch the core SWIGLU_MAIN_LOOP to improve streaming memory behavior and loop scheduling.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "large_streaming"
+      },
+      "regime_id": "large_streaming",
+      "round": 6
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "[{\"code\": \"SINGLE_SHAPE_HARDCODED_DIMENSION\", \"message\": \"Kernel hardcodes dimension literal 512 which only belongs to a subset of shapes in regime 'large_streaming'; use HIP_DIM_* macros for multi-shape generalization.\"}]",
+          "failed_stage": "gate0_preflight",
+          "isa": null,
+          "kept": false,
+          "knobs": {
+            "code_sha12": "8a62b882a069",
+            "slot_id": "SWIGLU_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {},
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": false,
+          "regime_geomean_vs_g0": null,
+          "regime_geomean_vs_parent": null,
+          "statuses": {},
+          "tag": "a0"
+        },
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "or_type<unsigned int, 4> *') invalid)\n        gr[it] = __builtin_nontemporal_load(gv + idx[it]);\n                 ^                          ~~~~~~~~~~~~\n/srv/hlk-learning/hip-multishape-v3-20261223/overlay/results/hip_v7_core_slots_20261226/gpt62sol_prior/swiglu_fp16_v1/full_isa_pmc/round-7/d1/compile/sk_large_stre_r1_d1_512x4096.hip:242:18: error: address argument to nontemporal builtin must be ",
+          "failed_stage": "gate1_compile",
+          "isa": null,
+          "kept": false,
+          "knobs": {
+            "code_sha12": "621f15ae3f89",
+            "slot_id": "SWIGLU_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {},
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": false,
+          "regime_geomean_vs_g0": null,
+          "regime_geomean_vs_parent": null,
+          "statuses": {},
+          "tag": "d1"
+        },
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": false,
+          "knobs": {
+            "code_sha12": "6b8c6fe1814e",
+            "slot_id": "SWIGLU_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.6261,
+            "L02": 1.6804,
+            "L03": 1.896,
+            "L04": 1.8717
+          },
+          "min_speedups_vs_parent": {
+            "L01": 0.9993,
+            "L02": 0.9874,
+            "L03": 0.9996,
+            "L04": 0.9953
+          },
+          "parent_statuses": {
+            "L01": "flat",
+            "L02": "flat",
+            "L03": "flat",
+            "L04": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.7647,
+          "regime_geomean_vs_parent": 0.9954,
+          "statuses": {
+            "L01": "flat",
+            "L02": "flat",
+            "L03": "flat",
+            "L04": "flat"
+          },
+          "tag": "d2"
+        }
+      ],
+      "judge": {
+        "hypothesis": "large_streaming has the highest headroom because it dominates runtime share and shows elevated L1 stalls with low L2 hit rate; prioritize the unlocked core vectorized loop to improve streaming memory behavior and loop scheduling.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "large_streaming"
+      },
+      "regime_id": "large_streaming",
+      "round": 7
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "ral_load(gv + idx[lane]);\n                               ^                          ~~~~~~~~~~~~~~\n/srv/hlk-learning/hip-multishape-v3-20261223/overlay/results/hip_v7_core_slots_20261226/gpt62sol_prior/swiglu_fp16_v1/full_isa_pmc/round-8/a0/compile/sk_decode_tin_r3_a0_1x128.hip:243:32: error: address argument to nontemporal builtin must be a pointer to integer, float, pointer, or a vector of such ",
+          "failed_stage": "gate1_compile",
+          "isa": null,
+          "kept": false,
+          "knobs": {
+            "code_sha12": "32f69009987f",
+            "slot_id": "SWIGLU_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {},
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": false,
+          "regime_geomean_vs_g0": null,
+          "regime_geomean_vs_parent": null,
+          "statuses": {},
+          "tag": "a0"
+        },
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.5,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 15,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 24
+          },
+          "kept": false,
+          "knobs": {
+            "code_sha12": "a95ce493c226",
+            "slot_id": "SWIGLU_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "S01": 0.9657,
+            "S02": 1.0729
+          },
+          "min_speedups_vs_parent": {
+            "S01": 0.9904,
+            "S02": 0.9938
+          },
+          "parent_statuses": {
+            "S01": "flat",
+            "S02": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.0179,
+          "regime_geomean_vs_parent": 0.9921,
+          "statuses": {
+            "S01": "flat",
+            "S02": "flat"
+          },
+          "tag": "d1"
+        }
+      ],
+      "judge": {
+        "hypothesis": "decode_tiny has the strongest actionable headroom among non-cooled regimes due to severe L2 read amplification and zero L2 hit rate; patching its core vectorized loop is preferable to epilogue work.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "decode_tiny"
+      },
+      "regime_id": "decode_tiny",
+      "round": 8
+    }
+  ],
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 1,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 2.6231,
+    "geomean_g0_vs_pytorch": 2.6231,
+    "geomean_opt_vs_pytorch": 4.0705,
+    "geomean_vs_c0": 1.5711,
+    "geomean_vs_g0": 1.5711,
+    "pass_1_5x_g0": 10,
+    "pass_1_5x_opt": 10,
+    "promoted_regimes": [
+      "decode_tiny",
+      "large_streaming",
+      "medium_aligned",
+      "unaligned_tail"
+    ]
+  }
+}

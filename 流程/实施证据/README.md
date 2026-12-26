@@ -1,5 +1,11 @@
 # 毕设工程证据与外部依赖索引
 
+## HIP-Forge v7 双模型核心槽位实证
+
+[仓库内 v7 证据包](hip_v7_core_slots_20261226/README.md)保存了当前主线 24 组 BW1000 开发运行的脱敏原始摘要，包括每组的 `campaign_plan.json`、`trajectory.json`、`audit.json` 和 `device-selection.json`。覆盖 Qwen3.8 与 `gpt-6.2-sol` 的 10 组 `prior` 运行，以及两个算子的 4 组 `single` 对照。包内 `summary.json` 汇总运行身份、设备选择、收益、成本账本和 Holdout 路由，`manifest.sha256` 提供文件摘要。
+
+该证据包的结果均保持 `formal_performance_eligible=false`。它支持 v7 开发结果的审阅和收据复核，不替代 [paired-agent-freeze-v1.json](../../configs/paired_agent_freeze_v1.json) 规定的正式多窗口冻结实验。包内没有 hsaco、原始 CSV 计时窗口或完整 BW1000 环境，外部复现仍需按冻结协议准备设备和依赖。
+
 ## 双起点与连续继承配对小试
 
 [实验判断](../../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#双-g0-和连续继承的同卡对照)与[逐组 CSV](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-01.csv)。模型首轮共享、相同候选复用计时。CSV 每行 wall1–3 是同一对候选三个进程的加速比，same 表示同方案，1 为恒等值。reopen 是事后分支，contrast 是定向配对。seed 是公开的模型采样编号。CSV SHA-256 为 `5579add68559676a78a11b6d30705e0948402765d277d4b2122bd962436583c1`。

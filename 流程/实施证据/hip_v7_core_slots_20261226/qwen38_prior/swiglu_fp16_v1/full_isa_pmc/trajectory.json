@@ -1,0 +1,810 @@
+{
+  "cost_ledger": {
+    "coder_requests": 8,
+    "completion_tokens": 4814,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 1,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 0,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 1,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 4,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 4,
+    "gen_attempts": 2,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 1,
+    "jitter_spared_retries": 0,
+    "judge_requests": 8,
+    "pareto_conflicts": 0,
+    "prompt_tokens": 55503,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 7,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 1,
+    "slot_patch_promoted": 0,
+    "total_requests": 18
+  },
+  "final_eval": {
+    "final_bundle_id": "67b9d202a26543a07eedae8e171759d4ab93d342acbe8ab8d00eb536a3f44d85",
+    "final_eval_status": "provisional_pass",
+    "final_metrics": {
+      "L01": {
+        "g0_median_us": 17.671,
+        "pytorch_median_us": 95.073,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.3802
+      },
+      "L02": {
+        "g0_median_us": 59.505,
+        "pytorch_median_us": 331.829,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.5765
+      },
+      "L03": {
+        "g0_median_us": 35.098,
+        "pytorch_median_us": 172.812,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.9237
+      },
+      "L04": {
+        "g0_median_us": 105.361,
+        "pytorch_median_us": 648.02,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 6.1505
+      },
+      "M01": {
+        "g0_median_us": 4.824,
+        "pytorch_median_us": 18.769,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 3.8904
+      },
+      "M02": {
+        "g0_median_us": 6.618,
+        "pytorch_median_us": 28.938,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.3727
+      },
+      "M03": {
+        "g0_median_us": 4.939,
+        "pytorch_median_us": 19.985,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.0459
+      },
+      "M04": {
+        "g0_median_us": 5.323,
+        "pytorch_median_us": 22.692,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.2632
+      },
+      "S01": {
+        "g0_median_us": 4.32,
+        "pytorch_median_us": 18.667,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.3213
+      },
+      "S02": {
+        "g0_median_us": 4.324,
+        "pytorch_median_us": 18.671,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.3176
+      }
+    },
+    "g0_bundle_id": "6220da6e695ddcf77b2b34b41195d2712027d32f45e083b655db801337e3fbc5",
+    "holdout": {}
+  },
+  "g0_bundle_id": "6220da6e695ddcf77b2b34b41195d2712027d32f45e083b655db801337e3fbc5",
+  "generation": {
+    "attempts": [
+      {
+        "diagnostic": "[{\"code\": \"MISSING_SHAPE_MACROS\", \"message\": \"Multi-shape regime HIP kernel must reference shape macros (HIP_DIM_T, HIP_DIM_I, HIP_DIM_0) instead of hardcoding single-shape constants.\"}]",
+        "failed_stage": "gate0_preflight",
+        "isa": null,
+        "passed": false,
+        "tag": "g0"
+      },
+      {
+        "diagnostic": "",
+        "failed_stage": "",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD"
+          ],
+          "lds_read_vec_ratio": 0.0,
+          "lds_total_bytes": 0,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 9,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 10
+        },
+        "passed": true,
+        "tag": "gd1"
+      }
+    ],
+    "passed_attempt": 2,
+    "status": "passed",
+    "symbol": "swiglu_fp16_v1_c0_hip"
+  },
+  "plan": {
+    "adaptive_rounds": true,
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "cooldown_failures": 2,
+    "core_slot_fail_cap": 2,
+    "device_index": 5,
+    "device_pci": "0000:b8:00.0",
+    "enable_slot_patch": true,
+    "epilogue_slot_fail_cap": 1,
+    "formal_performance_eligible": false,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "holdout_spec": "configs/hip_v7_pilot_holdout_v1.json",
+    "max_custom_splits": 1,
+    "max_repairs": 2,
+    "regime_mode": "prior",
+    "rounds": 8,
+    "schema_version": 1,
+    "seed": 101,
+    "shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "system": "hip_skeleton_agent_v6_unified",
+    "task_key": "swiglu_fp16_v1",
+    "temperature": 0.2
+  },
+  "portfolio": {
+    "abi": {
+      "args": [
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "gate",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "up",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "__half* __restrict__",
+          "dtype": "float16",
+          "is_const": false,
+          "name": "output",
+          "ndim": 2,
+          "role": "output"
+        }
+      ],
+      "axes": [
+        "T",
+        "I"
+      ],
+      "numeric_profile": "SwiGLU-FP16-v1",
+      "precision_rules": [
+        "Compute silu(gate) in FP32 without early FP16 rounding before multiplying by up in FP32, then round output to FP16.",
+        "Inputs gate and up are read-only."
+      ],
+      "task_hash": "3b3691f7a61f24535677cf319561fca2ecc43292beea4a698070c17f677cc7b4",
+      "task_key": "swiglu_fp16_v1"
+    },
+    "custom_splits": [],
+    "g0_candidate_id": "generated_c0_from_scratch",
+    "regime_mode": "prior",
+    "shape_spec_version": "thesis-dev-v2-shapes",
+    "task_hash": "3b3691f7a61f24535677cf319561fca2ecc43292beea4a698070c17f677cc7b4",
+    "task_key": "swiglu_fp16_v1",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_T * HIP_DIM_I, 256)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "swiglu_fp16_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "dffb4649252558beb6c31175a70e0516e9f612813bcc550428d14918c1eedf01"
+      },
+      "decode_tiny": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 64 * 8 * 1)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_decode_tin_r3_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "decode_tiny",
+        "round_index": 3,
+        "source_sha256": "d2cb2154cf509e9723cbebf251359928ae113d642cde75b004d4c00ae3fbdbfe"
+      },
+      "large_streaming": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 256 * 8 * 2)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_large_stre_r1_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "large_streaming",
+        "round_index": 1,
+        "source_sha256": "7a080c39b37d98d16b2227fdc89c5a2badc6bfdd111415d9a8f64d677d5551d5"
+      },
+      "medium_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 256 * 8 * 2)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_medium_ali_r2_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "medium_aligned",
+        "round_index": 2,
+        "source_sha256": "328e8a5af8ef9503ba6eb79b8bcdc172cc8d2233e6bad178f0a3d292b23fff06"
+      },
+      "unaligned_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_NUMEL, 256 * 8 * 2)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_unaligned__r4_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "unaligned_tail",
+        "round_index": 4,
+        "source_sha256": "e3490ecf464def8113479cb684e9d375c5dafc63a84aae3f140f99f4a4a413d9"
+      }
+    }
+  },
+  "rounds": [
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 256,
+            "items_per_thread": 2,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.7772,
+            "L02": 1.8491,
+            "L03": 1.6539,
+            "L04": 2.0119
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.8185,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "gain",
+            "L02": "gain",
+            "L03": "gain",
+            "L04": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'large_streaming' regime dominates total execution time (87.5%) and exhibits high L1 stalls (6.0%) with near-zero L2 hit rate (0.4%), indicating a memory-bound bottleneck exacerbated by inefficient global loads (UNVECTORIZED_GLOBAL_LOAD flag). Although the skeleton defaults to vec_width=8, the ISA flag suggests the current kernel implementation is not effectively utilizing vectorized loads for these large shapes, leading to excessive memory transactions. Optimizing the main loop to ensure proper vectorization and potentially adjusting block_threads/items_per_thread to improve memory coalescing and occupancy for these large matrices should yield the highest absolute time reduction.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "large_streaming"
+      },
+      "regime_id": "large_streaming",
+      "round": 1
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 256,
+            "items_per_thread": 2,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "M01": 2.4456,
+            "M02": 1.8742,
+            "M03": 2.5045
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.2558,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "M01": "gain",
+            "M02": "gain",
+            "M03": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'medium_aligned' regime has high optimization headroom (score 8) due to UNVECTORIZED_GLOBAL_LOAD and low L2 hit rate (5.0%). It is an unpromoted base with significant time share (13.4%). Applying vectorized loads (vec_width=8) and appropriate thread/block configuration should significantly reduce memory stalls and improve throughput, similar to the success in 'large_streaming'.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\": 256, \"items_per_thread\": 2, \"vec_width\": 8}",
+        "target_regime_id": "medium_aligned"
+      },
+      "regime_id": "medium_aligned",
+      "round": 2
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.3333,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 15,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 24
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 64,
+            "items_per_thread": 1,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "S01": 0.9828,
+            "S02": 1.1523
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.0642,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "S01": "flat",
+            "S02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'decode_tiny' regime is unpromoted and exhibits severe L2 read amplification (3.38x) with 0% L2 hit rate, indicating inefficient memory access patterns likely due to unvectorized loads (ISA flag: UNVECTORIZED_GLOBAL_LOAD). Although the absolute time share is low (3.8%), the headroom score is highest (10) due to these clear defects. By applying vectorized loads (vec_width=8) and appropriate block sizing, we can significantly reduce memory traffic and latency, potentially unlocking large relative speedups for these small shapes.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\": 64, \"items_per_thread\": 1, \"vec_width\": 8}",
+        "target_regime_id": "decode_tiny"
+      },
+      "regime_id": "decode_tiny",
+      "round": 3
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 20,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 27
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 256,
+            "items_per_thread": 2,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "M04": 2.314
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.314,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "M04": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'unaligned_tail' regime is unpromoted (promoted_count=0) and exhibits the highest optimization headroom (score 8, tier high). The primary bottleneck is the 'UNVECTORIZED_GLOBAL_LOAD' ISA flag, which causes low L2 hit rates (2.5%) and high L1 stalls (2.021%) due to inefficient memory access patterns for the odd-shaped input (257x1003). By instantiating the skeleton with vectorized loads (vec_width=8), we can leverage the hardware's ability to handle contiguous flat memory access, significantly improving memory throughput and reducing stalls. This regime has a significant time share (4.9%) and is currently slower than PyTorch (1.82x), indicating substantial room for improvement.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\": 256, \"items_per_thread\": 2, \"vec_width\": 8}",
+        "target_regime_id": "unaligned_tail"
+      },
+      "regime_id": "unaligned_tail",
+      "round": 4
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.2,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": false,
+          "knobs": {
+            "code_sha12": "00e490e4adfb",
+            "slot_id": "SWIGLU_MAIN_LOOP",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.0798,
+            "L02": 0.9797,
+            "L03": 0.8207,
+            "L04": 1.1188
+          },
+          "min_speedups_vs_parent": {
+            "L01": 0.6076,
+            "L02": 0.5298,
+            "L03": 0.4962,
+            "L04": 0.5561
+          },
+          "parent_statuses": {
+            "L01": "loss",
+            "L02": "loss",
+            "L03": "loss",
+            "L04": "loss"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 0.9928,
+          "regime_geomean_vs_parent": 0.5459,
+          "statuses": {
+            "L01": "loss",
+            "L02": "loss",
+            "L03": "loss",
+            "L04": "loss"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'large_streaming' regime dominates total execution time (87.6%) and exhibits high L1 stalls (4.48%) with very low L2 hit rates (2.4%), indicating a memory-bound bottleneck where data is streaming through without reuse. The current configuration (block_threads=256, items_per_thread=2) may not be saturating memory bandwidth or hiding latency effectively. Increasing items_per_thread to 4 will increase Instruction Level Parallelism (ILP) and memory request granularity, potentially improving throughput for this streaming workload. Additionally, the SWIGLU_MATH slot uses `expf`, which is expensive; replacing it with `exp2f` (using the hardware SFU via `exp2f(-g * 1.4426950408889634f)`) can reduce ALU pressure and latency, further aiding memory-bound performance by reducing compute stalls.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\": 256, \"items_per_thread\": 4, \"vec_width\": 8}",
+        "target_regime_id": "large_streaming"
+      },
+      "regime_id": "large_streaming",
+      "round": 5
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 26
+          },
+          "kept": true,
+          "knobs": {
+            "block_threads": 256,
+            "items_per_thread": 4,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.6208,
+            "L02": 1.6965,
+            "L03": 1.8892,
+            "L04": 1.8827
+          },
+          "min_speedups_vs_parent": {
+            "L01": 0.912,
+            "L02": 0.9175,
+            "L03": 1.1423,
+            "L04": 0.9358
+          },
+          "parent_statuses": {
+            "L01": "flat",
+            "L02": "flat",
+            "L03": "gain",
+            "L04": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.7684,
+          "regime_geomean_vs_parent": 0.9725,
+          "statuses": {
+            "L01": "flat",
+            "L02": "flat",
+            "L03": "gain",
+            "L04": "flat"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "large_streaming dominates total execution time (87.6% share) and exhibits high L1 stalls (4.48%) with very low L2 hit rate (2.38%), indicating memory bandwidth saturation and latency sensitivity. The previous slot_patch attempt failed, likely due to suboptimal scheduling or register pressure. By increasing items_per_thread to 4, we increase Instruction Level Parallelism (ILP) and memory access batching, which helps hide memory latency and improve throughput for streaming workloads on gfx936. This knob change is untried for this regime.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\": 256, \"items_per_thread\": 4, \"vec_width\": 8}",
+        "target_regime_id": "large_streaming"
+      },
+      "regime_id": "large_streaming",
+      "round": 6
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.5,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 15,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 24
+          },
+          "kept": false,
+          "knobs": {
+            "block_threads": 128,
+            "items_per_thread": 1,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "S01": 0.9758,
+            "S02": 1.154
+          },
+          "min_speedups_vs_parent": {
+            "S01": 0.9929,
+            "S02": 1.0015
+          },
+          "parent_statuses": {
+            "S01": "flat",
+            "S02": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.0612,
+          "regime_geomean_vs_parent": 0.9972,
+          "statuses": {
+            "S01": "flat",
+            "S02": "flat"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'decode_tiny' regime exhibits severe L2 read amplification (6.25x) and 0% L2 hit rate, indicating inefficient memory access patterns likely due to small working set or poor coalescing in the current configuration (block_threads=64, items_per_thread=1). Increasing block_threads to 128 or 256 with items_per_thread=1 or 2 can improve warp occupancy and memory coalescing for these tiny shapes, reducing amplification and latency. This regime has high optimization headroom (score 5) and is not in cooldown.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\": 128, \"items_per_thread\": 1, \"vec_width\": 8}",
+        "target_regime_id": "decode_tiny"
+      },
+      "regime_id": "decode_tiny",
+      "round": 7
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.3333,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 15,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 24
+          },
+          "kept": false,
+          "knobs": {
+            "block_threads": 64,
+            "items_per_thread": 2,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "S01": 0.9801,
+            "S02": 1.0616
+          },
+          "min_speedups_vs_parent": {
+            "S01": 0.9973,
+            "S02": 0.9213
+          },
+          "parent_statuses": {
+            "S01": "flat",
+            "S02": "loss"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.02,
+          "regime_geomean_vs_parent": 0.9585,
+          "statuses": {
+            "S01": "flat",
+            "S02": "loss"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'decode_tiny' regime exhibits severe L2 read amplification (6.25x) and 0% L2 hit rate, indicating inefficient memory access patterns for small tensors. The current kernel uses a simple loop with `items_per_thread=1`. By increasing `items_per_thread` to 2, we can improve instruction-level parallelism (ILP) and potentially coalesce memory accesses better or hide latency, reducing the read amplification. This regime has high optimization headroom (score 5) and is not in cooldown.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"block_threads\": 64, \"items_per_thread\": 2, \"vec_width\": 8}",
+        "target_regime_id": "decode_tiny"
+      },
+      "regime_id": "decode_tiny",
+      "round": 8
+    }
+  ],
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 2,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 2.5918,
+    "geomean_g0_vs_pytorch": 2.5918,
+    "geomean_opt_vs_pytorch": 4.6738,
+    "geomean_vs_c0": 1.7952,
+    "geomean_vs_g0": 1.7952,
+    "pass_1_5x_g0": 10,
+    "pass_1_5x_opt": 10,
+    "promoted_regimes": [
+      "decode_tiny",
+      "large_streaming",
+      "medium_aligned",
+      "unaligned_tail"
+    ]
+  }
+}

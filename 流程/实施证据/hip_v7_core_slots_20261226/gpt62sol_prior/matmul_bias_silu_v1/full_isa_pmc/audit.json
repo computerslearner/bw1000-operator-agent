@@ -1,0 +1,82 @@
+{
+  "verdict": "PASS",
+  "task_key": "matmul_bias_silu_v1",
+  "arm": "full_isa_pmc",
+  "regime_mode": "prior",
+  "holdout_spec": "configs/hip_v7_pilot_holdout_v1.json",
+  "receipts_verified": 25,
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 1,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 0.8304,
+    "geomean_g0_vs_pytorch": 0.8304,
+    "geomean_opt_vs_pytorch": 2.4295,
+    "geomean_vs_c0": 2.9415,
+    "geomean_vs_g0": 2.9415,
+    "pass_1_5x_g0": 3,
+    "pass_1_5x_opt": 8,
+    "promoted_regimes": [
+      "irregular_tail",
+      "large_square",
+      "medium_cu_fill",
+      "tall_long_k",
+      "wide_large_k",
+      "wide_long_k"
+    ]
+  },
+  "cost_ledger": {
+    "coder_requests": 12,
+    "completion_tokens": 23584,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 4,
+    "core_slot_promoted": 1,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 1,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 0,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 7,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 5,
+    "gen_attempts": 1,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 0,
+    "jitter_spared_retries": 0,
+    "judge_requests": 12,
+    "pareto_conflicts": 1,
+    "prompt_tokens": 107600,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 8,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 4,
+    "slot_patch_promoted": 1,
+    "total_requests": 25
+  },
+  "holdout_routes": [
+    {
+      "shape_id": "H01",
+      "regime_id": "medium_cu_fill",
+      "routed_variant": true,
+      "grid": [
+        25,
+        1,
+        1
+      ]
+    },
+    {
+      "shape_id": "H02",
+      "regime_id": "wide_long_k",
+      "routed_variant": true,
+      "grid": [
+        144,
+        1,
+        1
+      ]
+    }
+  ]
+}

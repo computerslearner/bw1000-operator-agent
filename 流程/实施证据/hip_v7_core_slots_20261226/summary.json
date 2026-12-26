@@ -1,0 +1,2302 @@
+{
+  "schema_version": "hip-forge-v7-evidence-summary-v1",
+  "evidence_status": "development_evidence",
+  "formal_performance_eligible": false,
+  "main_head_at_import": "0ae89c4c421f05f578be3be08a8b25f653d24442",
+  "merge_commit": "b016b35",
+  "source_archive": "results/hip_v7_core_slots_20261226",
+  "imported_archive": "流程/实施证据/hip_v7_core_slots_20261226",
+  "raw_run_count": 24,
+  "raw_file_count_before_import": 96,
+  "models": {
+    "gpt62sol_prior": {
+      "run_count": 10,
+      "prior_run_count": 10,
+      "single_run_count": 0,
+      "all_audits_pass": true,
+      "prior_geomean_of_operator_geomeans_vs_pytorch": 4.0371,
+      "prior_pass_shapes_total": 89,
+      "prior_core_slot_promoted": 5,
+      "prior_core_slot_attempts": 43,
+      "epilogue_slot_attempts": 0,
+      "custom_splits_applied": 3
+    },
+    "gpt62sol_single": {
+      "run_count": 2,
+      "prior_run_count": 0,
+      "single_run_count": 2,
+      "all_audits_pass": true,
+      "prior_geomean_of_operator_geomeans_vs_pytorch": null,
+      "prior_pass_shapes_total": 0,
+      "prior_core_slot_promoted": 0,
+      "prior_core_slot_attempts": 0,
+      "epilogue_slot_attempts": 0,
+      "custom_splits_applied": 0
+    },
+    "qwen38_prior": {
+      "run_count": 10,
+      "prior_run_count": 10,
+      "single_run_count": 0,
+      "all_audits_pass": true,
+      "prior_geomean_of_operator_geomeans_vs_pytorch": 4.1757,
+      "prior_pass_shapes_total": 95,
+      "prior_core_slot_promoted": 3,
+      "prior_core_slot_attempts": 23,
+      "epilogue_slot_attempts": 0,
+      "custom_splits_applied": 3
+    },
+    "qwen38_single": {
+      "run_count": 2,
+      "prior_run_count": 0,
+      "single_run_count": 2,
+      "all_audits_pass": true,
+      "prior_geomean_of_operator_geomeans_vs_pytorch": null,
+      "prior_pass_shapes_total": 0,
+      "prior_core_slot_promoted": 0,
+      "prior_core_slot_attempts": 0,
+      "epilogue_slot_attempts": 0,
+      "custom_splits_applied": 0
+    }
+  },
+  "runs": [
+    {
+      "run_dir": "gpt62sol_prior/add_relu_fp16_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "add_relu_fp16_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 24,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:b8:00.0",
+        "runtime_index": 5,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263995.9105847,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11796480
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263996.1630394,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11358208
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263996.4150789,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11358208
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263996.667048,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11358208
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263996.919052,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11358208
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.6356,
+        "geomean_opt_vs_pytorch": 4.435,
+        "geomean_vs_c0": 1.6757,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "decode_tiny",
+          "large_streaming",
+          "medium_aligned",
+          "unaligned_large_n"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 24,
+        "prompt_tokens": 72929,
+        "completion_tokens": 14997,
+        "core_slot_attempts": 6,
+        "core_slot_promoted": 1,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 1,
+        "gate0_failures": 0,
+        "gate1_failures": 3,
+        "gate2_failures": 0,
+        "gate3_promoted": 5,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "medium_aligned",
+          "routed_variant": true,
+          "grid": [
+            64,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "unaligned_large_n",
+          "routed_variant": true,
+          "grid": [
+            367,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "gpt62sol_prior/layernorm_compat_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "layernorm_compat_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 19,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:bf:00.0",
+        "runtime_index": 6,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257298.5426526,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11812864
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257298.7946496,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11370496
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257299.0466518,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11370496
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257299.2986543,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11370496
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257299.5506573,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11370496
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.2648,
+        "geomean_opt_vs_pytorch": 5.1609,
+        "geomean_vs_c0": 2.2792,
+        "pass_1_5x_g0": 9,
+        "pass_1_5x_opt": 9,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 19,
+        "prompt_tokens": 61469,
+        "completion_tokens": 14092,
+        "core_slot_attempts": 2,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "wide_aligned",
+          "routed_variant": true,
+          "grid": [
+            192,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "wide_aligned",
+          "routed_variant": true,
+          "grid": [
+            256,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "gpt62sol_prior/matmul_bias_silu_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "matmul_bias_silu_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 25,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:b8:00.0",
+        "runtime_index": 5,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257294.5646884,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11747328
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257294.8166862,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11321344
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257295.0686898,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11321344
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257295.3206966,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11321344
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257295.5726967,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11321344
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 0.8304,
+        "geomean_opt_vs_pytorch": 2.4295,
+        "geomean_vs_c0": 2.9415,
+        "pass_1_5x_g0": 3,
+        "pass_1_5x_opt": 8,
+        "promoted_regimes": [
+          "irregular_tail",
+          "large_square",
+          "medium_cu_fill",
+          "tall_long_k",
+          "wide_large_k",
+          "wide_long_k"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 25,
+        "prompt_tokens": 107600,
+        "completion_tokens": 23584,
+        "core_slot_attempts": 4,
+        "core_slot_promoted": 1,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 1,
+        "gate0_failures": 0,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 7,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "medium_cu_fill",
+          "routed_variant": true,
+          "grid": [
+            25,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "wide_long_k",
+          "routed_variant": true,
+          "grid": [
+            144,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "gpt62sol_prior/matmul_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "matmul_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 26,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:bf:00.0",
+        "runtime_index": 6,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263155.8482287,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11743232
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263156.10022,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11296768
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263156.3522196,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11296768
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263156.6042264,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11296768
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263156.856227,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11296768
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 0.0669,
+        "geomean_opt_vs_pytorch": 1.9241,
+        "geomean_vs_c0": 30.3411,
+        "pass_1_5x_g0": 1,
+        "pass_1_5x_opt": 6,
+        "promoted_regimes": [
+          "irregular_tail",
+          "large_square",
+          "medium_cu_fill",
+          "small_decode",
+          "tall_long_k",
+          "wide_large_k",
+          "wide_long_k"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 26,
+        "prompt_tokens": 121550,
+        "completion_tokens": 27943,
+        "core_slot_attempts": 5,
+        "core_slot_promoted": 2,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 1,
+        "gate0_failures": 1,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 9,
+        "gate3_rejected": 3
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "medium_cu_fill",
+          "routed_variant": true,
+          "grid": [
+            50,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "wide_long_k",
+          "routed_variant": true,
+          "grid": [
+            288,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "gpt62sol_prior/reduce_sum_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "reduce_sum_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 22,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:9e:00.0",
+        "runtime_index": 7,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257302.540929,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11853824
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257302.7929325,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11419648
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257303.0449333,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11419648
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257303.296934,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11419648
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798257303.54898,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11419648
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 0.6607,
+        "geomean_opt_vs_pytorch": 2.4688,
+        "geomean_vs_c0": 3.7535,
+        "pass_1_5x_g0": 0,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "tall_narrow",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 22,
+        "prompt_tokens": 66324,
+        "completion_tokens": 27036,
+        "core_slot_attempts": 5,
+        "core_slot_promoted": 1,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 0,
+        "gate2_failures": 3,
+        "gate3_promoted": 6,
+        "gate3_rejected": 3
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "wide_aligned",
+          "routed_variant": true,
+          "grid": [
+            192,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "wide_aligned",
+          "routed_variant": true,
+          "grid": [
+            256,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "gpt62sol_prior/residual_rmsnorm_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "residual_rmsnorm_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 20,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:9e:00.0",
+        "runtime_index": 7,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260767.5305455,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11591680
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260767.782533,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11255808
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260768.0345507,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11255808
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260768.28654,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11255808
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260768.538537,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11255808
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 5.6419,
+        "geomean_opt_vs_pytorch": 10.6377,
+        "geomean_vs_c0": 1.8913,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 20,
+        "prompt_tokens": 56636,
+        "completion_tokens": 14695,
+        "core_slot_attempts": 1,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 1,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "gpt62sol_prior/rmsnorm_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "rmsnorm_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 19,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:b8:00.0",
+        "runtime_index": 5,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798259531.7567227,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11743232
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798259532.0087245,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11366400
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798259532.260729,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11366400
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798259532.5127296,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11223040
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798259532.7647326,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11280384
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 7.0962,
+        "geomean_opt_vs_pytorch": 10.8856,
+        "geomean_vs_c0": 1.5333,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "irregular_row_tail",
+          "tall_narrow",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 19,
+        "prompt_tokens": 56230,
+        "completion_tokens": 14139,
+        "core_slot_attempts": 3,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "gpt62sol_prior/silu_fp16_dev_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "silu_fp16_dev_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 21,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:9e:00.0",
+        "runtime_index": 7,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262255.778998,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11837440
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262256.0309901,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11358208
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262256.2830088,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11419648
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262256.5354125,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11419648
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262256.7880054,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11419648
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.1721,
+        "geomean_opt_vs_pytorch": 3.0078,
+        "geomean_vs_c0": 1.3663,
+        "pass_1_5x_g0": 7,
+        "pass_1_5x_opt": 8,
+        "promoted_regimes": [
+          "decode_tiny",
+          "large_streaming",
+          "medium_aligned",
+          "unaligned_tail"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 21,
+        "prompt_tokens": 60552,
+        "completion_tokens": 17029,
+        "core_slot_attempts": 8,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 4,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 4
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "gpt62sol_prior/softmax_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "softmax_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 19,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:bf:00.0",
+        "runtime_index": 6,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260510.8270714,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11812864
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260511.0789587,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11354112
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260511.3309722,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11354112
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260511.5829594,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11354112
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260511.8349729,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11354112
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 1.585,
+        "geomean_opt_vs_pytorch": 3.0709,
+        "geomean_vs_c0": 1.9328,
+        "pass_1_5x_g0": 6,
+        "pass_1_5x_opt": 8,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 19,
+        "prompt_tokens": 63163,
+        "completion_tokens": 16505,
+        "core_slot_attempts": 2,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "gpt62sol_prior/swiglu_fp16_v1/full_isa_pmc",
+      "model": "gpt62sol_prior",
+      "task_key": "swiglu_fp16_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 22,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:b8:00.0",
+        "runtime_index": 5,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260618.1954317,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11710464
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260618.4478319,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11345920
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260618.6998506,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11354112
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260618.951859,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11354112
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798260619.2038682,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11354112
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.6231,
+        "geomean_opt_vs_pytorch": 4.0705,
+        "geomean_vs_c0": 1.5711,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "decode_tiny",
+          "large_streaming",
+          "medium_aligned",
+          "unaligned_tail"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 22,
+        "prompt_tokens": 60972,
+        "completion_tokens": 19180,
+        "core_slot_attempts": 7,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 0,
+        "gate0_failures": 2,
+        "gate1_failures": 3,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 4
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "gpt62sol_single/add_relu_fp16_v1/full_isa_pmc",
+      "model": "gpt62sol_single",
+      "task_key": "add_relu_fp16_v1",
+      "regime_mode": "single",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 13,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:9e:00.0",
+        "runtime_index": 7,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258677.669661,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11935744
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258677.9216533,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11493376
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258678.1736517,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11354112
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258678.4256592,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11407360
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258678.6777174,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11407360
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.5827,
+        "geomean_opt_vs_pytorch": 2.6285,
+        "geomean_vs_c0": 1.0083,
+        "pass_1_5x_g0": 9,
+        "pass_1_5x_opt": 9,
+        "promoted_regimes": []
+      },
+      "cost_ledger": {
+        "total_requests": 13,
+        "prompt_tokens": 17145,
+        "completion_tokens": 8129,
+        "core_slot_attempts": 0,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 0,
+        "gate3_rejected": 6
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "all_shapes",
+          "routed_variant": true,
+          "grid": [
+            2048,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "all_shapes",
+          "routed_variant": true,
+          "grid": [
+            11719,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "gpt62sol_single/reduce_sum_v1/full_isa_pmc",
+      "model": "gpt62sol_single",
+      "task_key": "reduce_sum_v1",
+      "regime_mode": "single",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 14,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:bf:00.0",
+        "runtime_index": 6,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258388.0698118,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11882496
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258388.3228133,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11452416
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258388.57581,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11452416
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258388.8288176,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11460608
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798258389.081817,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11460608
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 0.9573,
+        "geomean_opt_vs_pytorch": 0.9664,
+        "geomean_vs_c0": 1.002,
+        "pass_1_5x_g0": 1,
+        "pass_1_5x_opt": 1,
+        "promoted_regimes": []
+      },
+      "cost_ledger": {
+        "total_requests": 14,
+        "prompt_tokens": 19685,
+        "completion_tokens": 12037,
+        "core_slot_attempts": 0,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 1,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 0,
+        "gate3_rejected": 6
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "all_shapes",
+          "routed_variant": true,
+          "grid": [
+            768,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "all_shapes",
+          "routed_variant": true,
+          "grid": [
+            1024,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "qwen38_prior/add_relu_fp16_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "add_relu_fp16_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 20,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:86:00.0",
+        "runtime_index": 4,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253480.7190268,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11427840
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253480.971473,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11014144
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253481.2234643,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11014144
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253481.475467,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10858496
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253481.7274675,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10911744
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.6462,
+        "geomean_opt_vs_pytorch": 4.9569,
+        "geomean_vs_c0": 1.8665,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "decode_tiny",
+          "large_streaming",
+          "medium_aligned",
+          "unaligned_tail"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 20,
+        "prompt_tokens": 55498,
+        "completion_tokens": 6389,
+        "core_slot_attempts": 5,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 4,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 3
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "medium_aligned",
+          "routed_variant": true,
+          "grid": [
+            64,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "unaligned_tail",
+          "routed_variant": true,
+          "grid": [
+            367,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "qwen38_prior/layernorm_compat_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "layernorm_compat_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 22,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:bf:00.0",
+        "runtime_index": 6,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251232.651563,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10715136
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251232.9026773,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10346496
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251233.1545398,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10346496
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251233.4065237,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10346496
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251233.6585329,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10346496
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.4124,
+        "geomean_opt_vs_pytorch": 5.4062,
+        "geomean_vs_c0": 2.2361,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 22,
+        "prompt_tokens": 63074,
+        "completion_tokens": 7691,
+        "core_slot_attempts": 1,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 3,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "wide_aligned",
+          "routed_variant": true,
+          "grid": [
+            192,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "wide_aligned",
+          "routed_variant": true,
+          "grid": [
+            256,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "qwen38_prior/matmul_bias_silu_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "matmul_bias_silu_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 30,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:b8:00.0",
+        "runtime_index": 5,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251228.6724184,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10711040
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251228.9243748,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10297344
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251229.1763566,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10297344
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251229.4283674,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10297344
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251229.6803796,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10297344
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 0.7797,
+        "geomean_opt_vs_pytorch": 2.4606,
+        "geomean_vs_c0": 3.157,
+        "pass_1_5x_g0": 3,
+        "pass_1_5x_opt": 8,
+        "promoted_regimes": [
+          "irregular_tail",
+          "large_square",
+          "medium_cu_fill",
+          "tall_long_k",
+          "wide_large_k",
+          "wide_long_k"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 30,
+        "prompt_tokens": 129070,
+        "completion_tokens": 13640,
+        "core_slot_attempts": 1,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 1,
+        "gate0_failures": 5,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 6,
+        "gate3_rejected": 6
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "medium_cu_fill",
+          "routed_variant": true,
+          "grid": [
+            25,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "wide_long_k",
+          "routed_variant": true,
+          "grid": [
+            144,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "qwen38_prior/matmul_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "matmul_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 27,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:86:00.0",
+        "runtime_index": 4,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251224.6668978,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10633216
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251224.9191935,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10252288
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251225.1711798,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10252288
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251225.423197,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10252288
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798251225.675203,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10252288
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 0.4292,
+        "geomean_opt_vs_pytorch": 2.2518,
+        "geomean_vs_c0": 5.2707,
+        "pass_1_5x_g0": 2,
+        "pass_1_5x_opt": 9,
+        "promoted_regimes": [
+          "irregular_tail",
+          "large_square",
+          "medium_cu_fill",
+          "small_decode",
+          "tall_long_k",
+          "tall_long_k_large_k",
+          "wide_long_k"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 27,
+        "prompt_tokens": 124025,
+        "completion_tokens": 9709,
+        "core_slot_attempts": 2,
+        "core_slot_promoted": 1,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 1,
+        "gate0_failures": 2,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 7,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "medium_cu_fill",
+          "routed_variant": true,
+          "grid": [
+            50,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "wide_long_k",
+          "routed_variant": true,
+          "grid": [
+            72,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "qwen38_prior/reduce_sum_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "reduce_sum_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 24,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:9e:00.0",
+        "runtime_index": 7,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798254033.3347247,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11198464
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798254033.5867126,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10907648
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798254033.8387246,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10907648
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798254034.090722,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10821632
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798254034.342725,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10883072
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 0.9966,
+        "geomean_opt_vs_pytorch": 1.8341,
+        "geomean_vs_c0": 1.8475,
+        "pass_1_5x_g0": 2,
+        "pass_1_5x_opt": 8,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 24,
+        "prompt_tokens": 60610,
+        "completion_tokens": 10607,
+        "core_slot_attempts": 0,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 1,
+        "gate1_failures": 0,
+        "gate2_failures": 4,
+        "gate3_promoted": 4,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "wide_aligned",
+          "routed_variant": true,
+          "grid": [
+            768,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "wide_aligned",
+          "routed_variant": true,
+          "grid": [
+            1024,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "qwen38_prior/residual_rmsnorm_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "residual_rmsnorm_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 24,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:9e:00.0",
+        "runtime_index": 7,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798264370.7116468,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11907072
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798264370.964165,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11505664
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798264371.2161636,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11505664
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798264371.4681642,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11505664
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798264371.7201788,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11505664
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 5.8941,
+        "geomean_opt_vs_pytorch": 10.7829,
+        "geomean_vs_c0": 1.8203,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 24,
+        "prompt_tokens": 70621,
+        "completion_tokens": 12572,
+        "core_slot_attempts": 1,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 3,
+        "gate1_failures": 2,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "qwen38_prior/rmsnorm_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "rmsnorm_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 20,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:b8:00.0",
+        "runtime_index": 5,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262851.3114042,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11784192
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262851.563371,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11350016
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262851.8153727,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11350016
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262852.0673747,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11350016
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798262852.3193777,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11350016
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 4.5074,
+        "geomean_opt_vs_pytorch": 7.6062,
+        "geomean_vs_c0": 1.6939,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "wide_aligned"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 20,
+        "prompt_tokens": 55822,
+        "completion_tokens": 5583,
+        "core_slot_attempts": 1,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 1,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "qwen38_prior/silu_fp16_dev_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "silu_fp16_dev_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 21,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:9e:00.0",
+        "runtime_index": 7,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263315.8368626,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11190272
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263316.0888584,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10801152
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263316.340862,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10801152
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263316.592861,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10801152
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798263316.844863,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 10821632
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.186,
+        "geomean_opt_vs_pytorch": 3.4732,
+        "geomean_vs_c0": 1.6051,
+        "pass_1_5x_g0": 7,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "decode_tiny",
+          "large_streaming",
+          "medium_aligned",
+          "unaligned_tail"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 21,
+        "prompt_tokens": 63303,
+        "completion_tokens": 7483,
+        "core_slot_attempts": 8,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 4,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 4
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "qwen38_prior/softmax_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "softmax_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 24,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:bf:00.0",
+        "runtime_index": 6,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261699.7676635,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11763712
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261700.0196657,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11313152
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261700.2716656,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11313152
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261700.5236685,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11313152
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261700.775671,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11313152
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 1.3313,
+        "geomean_opt_vs_pytorch": 4.4454,
+        "geomean_vs_c0": 3.3299,
+        "pass_1_5x_g0": 2,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "balanced_aligned",
+          "decode_short",
+          "irregular_row_tail",
+          "tall_narrow",
+          "wide_aligned",
+          "wide_large"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 24,
+        "prompt_tokens": 105237,
+        "completion_tokens": 8391,
+        "core_slot_attempts": 3,
+        "core_slot_promoted": 2,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 1,
+        "gate0_failures": 1,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 7,
+        "gate3_rejected": 4
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "qwen38_prior/swiglu_fp16_v1/full_isa_pmc",
+      "model": "qwen38_prior",
+      "task_key": "swiglu_fp16_v1",
+      "regime_mode": "prior",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 18,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:b8:00.0",
+        "runtime_index": 5,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261835.92565,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11636736
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261836.1776123,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11296768
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261836.4304922,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11296768
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261836.682661,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11296768
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798261836.9354706,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11296768
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.5918,
+        "geomean_opt_vs_pytorch": 4.6738,
+        "geomean_vs_c0": 1.7952,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "decode_tiny",
+          "large_streaming",
+          "medium_aligned",
+          "unaligned_tail"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 18,
+        "prompt_tokens": 55503,
+        "completion_tokens": 4814,
+        "core_slot_attempts": 1,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 0,
+        "gate0_failures": 1,
+        "gate1_failures": 0,
+        "gate2_failures": 0,
+        "gate3_promoted": 4,
+        "gate3_rejected": 4
+      },
+      "holdout_routes": []
+    },
+    {
+      "run_dir": "qwen38_single/add_relu_fp16_v1/full_isa_pmc",
+      "model": "qwen38_single",
+      "task_key": "add_relu_fp16_v1",
+      "regime_mode": "single",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 15,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:9e:00.0",
+        "runtime_index": 7,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798252424.151925,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11530240
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798252424.4039223,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11071488
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798252424.6559305,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11124736
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798252424.9079275,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11124736
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798252425.159934,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11124736
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 2.6657,
+        "geomean_opt_vs_pytorch": 5.0797,
+        "geomean_vs_c0": 1.9039,
+        "pass_1_5x_g0": 10,
+        "pass_1_5x_opt": 10,
+        "promoted_regimes": [
+          "all_shapes"
+        ]
+      },
+      "cost_ledger": {
+        "total_requests": 15,
+        "prompt_tokens": 30233,
+        "completion_tokens": 5018,
+        "core_slot_attempts": 4,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 0,
+        "custom_splits_applied": 0,
+        "gate0_failures": 0,
+        "gate1_failures": 2,
+        "gate2_failures": 0,
+        "gate3_promoted": 1,
+        "gate3_rejected": 5
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "all_shapes",
+          "routed_variant": true,
+          "grid": [
+            128,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "all_shapes",
+          "routed_variant": true,
+          "grid": [
+            733,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "qwen38_single/reduce_sum_v1/full_isa_pmc",
+      "model": "qwen38_single",
+      "task_key": "reduce_sum_v1",
+      "regime_mode": "single",
+      "arm": "full_isa_pmc",
+      "audit_verdict": "PASS",
+      "receipts_verified": 16,
+      "formal_performance_eligible": false,
+      "device": {
+        "pci_bus_id": "0000:bf:00.0",
+        "runtime_index": 6,
+        "samples": [
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253084.0163243,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11489280
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253084.2693257,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11096064
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253084.5223296,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11096064
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253084.7753303,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11096064
+          },
+          {
+            "gpu_busy_percent": 0,
+            "mem_busy_percent": 100,
+            "unix_time": 1798253085.028333,
+            "vram_total_bytes": 68702699520,
+            "vram_used_bytes": 11096064
+          }
+        ]
+      },
+      "summary": {
+        "geomean_c0_vs_pytorch": 0.9953,
+        "geomean_opt_vs_pytorch": 0.972,
+        "geomean_vs_c0": 0.9864,
+        "pass_1_5x_g0": 1,
+        "pass_1_5x_opt": 1,
+        "promoted_regimes": []
+      },
+      "cost_ledger": {
+        "total_requests": 16,
+        "prompt_tokens": 25805,
+        "completion_tokens": 7503,
+        "core_slot_attempts": 0,
+        "core_slot_promoted": 0,
+        "epilogue_slot_attempts": 0,
+        "epilogue_slot_promoted": 0,
+        "jitter_spared_retries": 1,
+        "custom_splits_applied": 0,
+        "gate0_failures": 1,
+        "gate1_failures": 0,
+        "gate2_failures": 2,
+        "gate3_promoted": 0,
+        "gate3_rejected": 6
+      },
+      "holdout_routes": [
+        {
+          "shape_id": "H01",
+          "regime_id": "all_shapes",
+          "routed_variant": true,
+          "grid": [
+            768,
+            1,
+            1
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "regime_id": "all_shapes",
+          "routed_variant": true,
+          "grid": [
+            1024,
+            1,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "本证据包包含 24 组运行的 campaign_plan.json、trajectory.json、audit.json 和 device-selection.json。",
+    "本证据包不包含 hipcc 生成的 hsaco、原始 CSV 计时窗口和服务器外部运行环境。",
+    "全部结果仍为 formal_performance_eligible=false，不能替代 paired_agent_freeze_v1 正式冻结实验。",
+    "single 模式的 4 组实卡运行没有产生成功的自动拆族，相关结论应限定为负结果。"
+  ]
+}

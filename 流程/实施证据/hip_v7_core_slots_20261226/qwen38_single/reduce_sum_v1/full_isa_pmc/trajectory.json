@@ -1,0 +1,752 @@
+{
+  "cost_ledger": {
+    "coder_requests": 6,
+    "completion_tokens": 7503,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 0,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 0,
+    "debugger_requests": 2,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 1,
+    "gate1_failures": 0,
+    "gate2_failures": 2,
+    "gate3_promoted": 0,
+    "gate3_reconfirm_retries": 6,
+    "gate3_rejected": 6,
+    "gen_attempts": 2,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 1,
+    "jitter_spared_retries": 1,
+    "judge_requests": 6,
+    "pareto_conflicts": 0,
+    "prompt_tokens": 25805,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 8,
+    "slot_patch_attempts": 0,
+    "slot_patch_promoted": 0,
+    "total_requests": 16
+  },
+  "final_eval": {
+    "final_bundle_id": "66971f412d10089b2fd741b2a42a55db1527b465d9c648861064046da63d62cf",
+    "final_eval_status": "provisional_pass",
+    "final_metrics": {
+      "L01": {
+        "g0_median_us": 16.352,
+        "pytorch_median_us": 17.925,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 1.0962
+      },
+      "L02": {
+        "g0_median_us": 37.67,
+        "pytorch_median_us": 27.817,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 0.7384
+      },
+      "L03": {
+        "g0_median_us": 26.479,
+        "pytorch_median_us": 20.522,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 0.775
+      },
+      "L04": {
+        "g0_median_us": 67.363,
+        "pytorch_median_us": 43.598,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 0.6472
+      },
+      "M01": {
+        "g0_median_us": 12.813,
+        "pytorch_median_us": 10.016,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 0.7817
+      },
+      "M02": {
+        "g0_median_us": 13.949,
+        "pytorch_median_us": 12.539,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 0.8989
+      },
+      "M03": {
+        "g0_median_us": 16.682,
+        "pytorch_median_us": 16.013,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 0.9599
+      },
+      "M04": {
+        "g0_median_us": 13.095,
+        "pytorch_median_us": 12.097,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 0.9238
+      },
+      "S01": {
+        "g0_median_us": 4.227,
+        "pytorch_median_us": 9.082,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.1485
+      },
+      "S02": {
+        "g0_median_us": 6.02,
+        "pytorch_median_us": 8.34,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 1.3853
+      }
+    },
+    "g0_bundle_id": "66971f412d10089b2fd741b2a42a55db1527b465d9c648861064046da63d62cf",
+    "holdout": {
+      "g0_metrics": {
+        "H01": {
+          "g0_median_us": 19.711,
+          "pytorch_median_us": 18.313,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 0.9291
+        },
+        "H02": {
+          "g0_median_us": 27.872,
+          "pytorch_median_us": 21.394,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 0.7676
+        }
+      },
+      "g0_status": "provisional_pass",
+      "opt_metrics": {
+        "H01": {
+          "g0_median_us": 21.844,
+          "pytorch_median_us": 18.364,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 0.8407
+        },
+        "H02": {
+          "g0_median_us": 29.455,
+          "pytorch_median_us": 21.398,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 0.7265
+        }
+      },
+      "opt_status": "provisional_pass"
+    }
+  },
+  "g0_bundle_id": "66971f412d10089b2fd741b2a42a55db1527b465d9c648861064046da63d62cf",
+  "generation": {
+    "attempts": [
+      {
+        "diagnostic": "L04/uniform-s2027: bad=1 max_err=1.52588e-05 (tol atol=1e-05, rtol=1e-06)",
+        "failed_stage": "gate2_correctness",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD"
+          ],
+          "lds_read_vec_ratio": 0.0,
+          "lds_total_bytes": 2048,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 14,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 11
+        },
+        "passed": false,
+        "tag": "g0"
+      },
+      {
+        "diagnostic": "",
+        "failed_stage": "",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD"
+          ],
+          "lds_read_vec_ratio": 1.0,
+          "lds_total_bytes": 4096,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 14,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 13
+        },
+        "passed": true,
+        "tag": "gd1"
+      }
+    ],
+    "passed_attempt": 2,
+    "status": "passed",
+    "symbol": "reduce_sum_v1_c0_hip"
+  },
+  "plan": {
+    "adaptive_rounds": true,
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "cooldown_failures": 2,
+    "core_slot_fail_cap": 2,
+    "device_index": 6,
+    "device_pci": "0000:bf:00.0",
+    "enable_slot_patch": true,
+    "epilogue_slot_fail_cap": 1,
+    "formal_performance_eligible": false,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "holdout_spec": "configs/hip_v7_pilot_holdout_v1.json",
+    "max_custom_splits": 3,
+    "max_repairs": 2,
+    "regime_mode": "single",
+    "rounds": 6,
+    "schema_version": 1,
+    "seed": 102,
+    "shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "system": "hip_skeleton_agent_v6_unified",
+    "task_key": "reduce_sum_v1",
+    "temperature": 0.2
+  },
+  "portfolio": {
+    "abi": {
+      "args": [
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "x",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "float* __restrict__",
+          "dtype": "float32",
+          "is_const": false,
+          "name": "output",
+          "ndim": 2,
+          "role": "output"
+        }
+      ],
+      "axes": [
+        "M",
+        "N"
+      ],
+      "numeric_profile": "FP16-dev-v1",
+      "precision_rules": [
+        "Accumulate row sum in FP32 across all N columns and write FP32 output [M, 1].",
+        "Preserve all Wave64 lanes (offsets 32,16,8,4,2,1) and tail columns."
+      ],
+      "task_hash": "dd76d523b0e3ed683fa67989b3bdaafce8de183a032447460976d74f127fc668",
+      "task_key": "reduce_sum_v1"
+    },
+    "custom_splits": [],
+    "g0_candidate_id": "generated_c0_from_scratch",
+    "regime_mode": "single",
+    "shape_spec_version": "thesis-dev-v2-shapes",
+    "task_hash": "dd76d523b0e3ed683fa67989b3bdaafce8de183a032447460976d74f127fc668",
+    "task_key": "reduce_sum_v1",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 1)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "256 * 8",
+          "symbol": "reduce_sum_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "2b03e97f01ea8462a4bf1bc9d1d0d52292865e5c4fd3085059d15411242b1b93"
+      }
+    }
+  },
+  "rounds": [
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "L04/uniform-s2026: bad=1 max_err=1.52588e-05 (tol atol=1e-05, rtol=1e-06)",
+          "failed_stage": "gate2_correctness",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 7,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 9
+          },
+          "kept": false,
+          "knobs": {
+            "accum_mode": "fp32",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 1
+          },
+          "min_speedups_vs_g0": {},
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": false,
+          "regime_geomean_vs_g0": null,
+          "regime_geomean_vs_parent": null,
+          "statuses": {},
+          "tag": "a0"
+        },
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 7,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 10
+          },
+          "kept": false,
+          "knobs": {
+            "accum_mode": "kahan_f32",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 1
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.012,
+            "L02": 1.2241,
+            "L03": 1.5882,
+            "L04": 1.1038,
+            "M01": 2.1065,
+            "M02": 1.5016,
+            "M03": 3.76,
+            "M04": 2.1542,
+            "S01": 0.9866,
+            "S02": 1.336
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.5365,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "unstable",
+            "L02": "unstable",
+            "L03": "unstable",
+            "L04": "unstable",
+            "M01": "unstable",
+            "M02": "unstable",
+            "M03": "unstable",
+            "M04": "unstable",
+            "S01": "unstable",
+            "S02": "unstable"
+          },
+          "tag": "d1"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The regime exhibits severe L2 read/write amplification (7.5x/8.0x) and 0% L2 hit rate, driven by UNVECTORIZED_GLOBAL_LOAD. The current default vec_width=8 is likely ineffective or misaligned for the memory access patterns of these shapes, causing scalar or sub-optimal vector loads that thrash the L2 cache. Increasing vec_width to 16 (if supported by hardware/ISA constraints implied by 'unvectorized' flag needing higher width) or adjusting threads_per_row to improve coalescing is the primary lever. Given the allowed knobs, vec_width=16 is not an option, but vec_width=8 is default. The flag 'UNVECTORIZED_GLOBAL_LOAD' suggests the compiler failed to vectorize. We must try vec_width=1 or 2 to see if explicit scalarization helps with alignment issues, OR more likely, the issue is that vec_width=8 is too large for some shapes causing misalignment, or too small. However, looking at hardware notes, it suggests starting with defaults. The high amplification suggests poor coalescing. Let's try vec_width=1 to force scalar loads which might be better aligned for odd shapes (like M04 257x1003) or vec_width=2. But wait, the ISA flag says UNVECTORIZED. This usually means the compiler didn't generate vector instructions. Forcing vec_width=1 might actually help if the data is unaligned. Alternatively, increasing threads_per_row might help with occupancy and hiding latency. Let's try vec_width=1 first to address the unvectorized load issue directly, as it often resolves alignment penalties on non-power-of-2 dimensions.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"vec_width\": 1}",
+        "target_regime_id": "all_shapes"
+      },
+      "regime_id": "all_shapes",
+      "round": 1
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 13
+          },
+          "kept": false,
+          "knobs": {
+            "accum_mode": "fp32",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 3.1134,
+            "L02": 2.3311,
+            "L03": 3.5057,
+            "L04": 2.3571,
+            "M01": 2.9545,
+            "M02": 3.2375,
+            "M03": 3.715,
+            "M04": 2.1988,
+            "S01": 0.9857,
+            "S02": 1.3211
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.3908,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "unstable",
+            "L02": "unstable",
+            "L03": "unstable",
+            "L04": "unstable",
+            "M01": "unstable",
+            "M02": "unstable",
+            "M03": "unstable",
+            "M04": "unstable",
+            "S01": "unstable",
+            "S02": "unstable"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The current kernel suffers from severe L2 read/write amplification (7.5x/8.0x) and 0% L2 hit rate due to UNVECTORIZED_GLOBAL_LOAD (vec_width=1). The hardware notes explicitly recommend vec_width=8 for balanced regimes to improve memory coalescing and reduce traffic. Additionally, the previous attempt used kahan_f32 which caused a numerical precision failure (bad=1) and is slower than fp32. Switching to vec_width=8 and accum_mode='fp32' should significantly reduce memory stalls and improve throughput, especially for the large shapes (L02, L03, L04) which are currently slower than PyTorch.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"accum_mode\": \"fp32\", \"rows_per_block\": 4, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "all_shapes"
+      },
+      "regime_id": "all_shapes",
+      "round": 2
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "diagnostic": "rows_per_block > 1 requires threads_per_row == 64 (1 Wave64 per row)",
+          "failed_stage": "gate0_materialize",
+          "passed": false,
+          "tag": "a0"
+        },
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 12,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 11
+          },
+          "kept": false,
+          "knobs": {
+            "accum_mode": "fp32",
+            "rows_per_block": 1,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 2.9015,
+            "L02": 2.318,
+            "L03": 1.698,
+            "L04": 2.2971,
+            "M01": 3.0612,
+            "M02": 3.2679,
+            "M03": 3.0394,
+            "M04": 2.207,
+            "S01": 0.9948,
+            "S02": 1.3074
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.1676,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "unstable",
+            "L02": "unstable",
+            "L03": "unstable",
+            "L04": "unstable",
+            "M01": "unstable",
+            "M02": "unstable",
+            "M03": "unstable",
+            "M04": "unstable",
+            "S01": "unstable",
+            "S02": "unstable"
+          },
+          "tag": "d1"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The current 'all_shapes' regime suffers from severe L2 read/write amplification (7.5x/8.0x) and 0% L2 hit rate, driven by UNVECTORIZED_GLOBAL_LOAD and poor memory coalescing. The previous attempt with vec_width=8 failed likely due to register pressure or misalignment on specific shapes (like M04 with N=1003). By increasing threads_per_row to 128 and using vec_width=2, we improve coalescing granularity and reduce per-thread register pressure compared to vec_width=8, while maintaining high parallelism. This should significantly reduce L2 amplification and improve performance for the large shapes (L02, L03, L04) which dominate the time share and have the worst speedups vs PyTorch.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"accum_mode\": \"fp32\", \"rows_per_block\": 4, \"threads_per_row\": 128, \"vec_width\": 2}",
+        "target_regime_id": "all_shapes"
+      },
+      "regime_id": "all_shapes",
+      "round": 3
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 12,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 11
+          },
+          "kept": false,
+          "knobs": {
+            "accum_mode": "fp32",
+            "rows_per_block": 1,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 2.9527,
+            "L02": 2.41,
+            "L03": 1.6978,
+            "L04": 2.2616,
+            "M01": 3.0076,
+            "M02": 3.2599,
+            "M03": 2.9324,
+            "M04": 2.2088,
+            "S01": 0.9932,
+            "S02": 1.293
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.1617,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "unstable",
+            "L02": "unstable",
+            "L03": "unstable",
+            "L04": "unstable",
+            "M01": "unstable",
+            "M02": "unstable",
+            "M03": "unstable",
+            "M04": "unstable",
+            "S01": "unstable",
+            "S02": "unstable"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The current baseline suffers from severe L2 read/write amplification (7.5x/8.0x) and 0% L2 hit rate, indicating poor memory coalescing and inefficient global loads/stores. The ISA flag 'UNVECTORIZED_GLOBAL_LOAD' confirms that global memory accesses are not vectorized. By increasing vec_width to 8, we can coalesce loads/stores into wider transactions (dwordx4), significantly reducing L2 traffic and improving bandwidth utilization. Previous attempts with vec_width=8 failed likely due to suboptimal thread/block configurations or lack of proper alignment handling, but given the high headroom score and specific ISA defect, a refined configuration with vec_width=8 and potentially adjusted threads_per_row or rows_per_block is the highest priority. Since 'all_shapes' is the only regime and has high headroom, we target it. We will try vec_width=8 with threads_per_row=64 and rows_per_block=1 to minimize LDS usage and maximize occupancy, addressing the unvectorized load issue directly.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"accum_mode\": \"fp32\", \"rows_per_block\": 1, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "all_shapes"
+      },
+      "regime_id": "all_shapes",
+      "round": 4
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 12,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 7
+          },
+          "kept": false,
+          "knobs": {
+            "accum_mode": "fp32",
+            "rows_per_block": 1,
+            "threads_per_row": 64,
+            "vec_width": 2
+          },
+          "min_speedups_vs_g0": {
+            "L01": 1.6538,
+            "L02": 1.6679,
+            "L03": 1.5192,
+            "L04": 1.7759,
+            "M01": 2.9578,
+            "M02": 2.33,
+            "M03": 2.8258,
+            "M04": 2.1986,
+            "S01": 0.9855,
+            "S02": 1.3628
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.8329,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "unstable",
+            "L02": "unstable",
+            "L03": "unstable",
+            "L04": "unstable",
+            "M01": "unstable",
+            "M02": "unstable",
+            "M03": "unstable",
+            "M04": "unstable",
+            "S01": "unstable",
+            "S02": "unstable"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The current kernel suffers from severe L2 read/write amplification (7.5x/8.0x) and 0% L2 hit rate, indicating poor memory coalescing or inefficient access patterns. The ISA flag 'UNVECTORIZED_GLOBAL_LOAD' confirms that global loads are not vectorized, likely due to `vec_width=1` in the best-performing (though rejected for accuracy) configuration or suboptimal thread mapping. Previous attempts with `vec_width=8` and `rows_per_block=1` or `4` failed to improve speed significantly, possibly due to register pressure or poor occupancy. However, `vec_width=2` has not been tried. A moderate vectorization (`vec_width=2`) combined with `rows_per_block=1` (to maximize parallelism for small shapes and avoid LDS overhead) and `threads_per_row=64` (Wave64) might balance memory throughput and occupancy better than `vec_width=1` (too many instructions) or `vec_width=8` (potential register spills or poor tail handling). Given the high L2 amplification, improving coalescing via vectorization is the primary lever. We will try `vec_width=2` with `rows_per_block=1` and `threads_per_row=64` to see if it reduces instruction count and improves memory efficiency without the register pressure of `vec_width=8`.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"accum_mode\": \"fp32\", \"rows_per_block\": 1, \"threads_per_row\": 64, \"vec_width\": 2}",
+        "target_regime_id": "all_shapes"
+      },
+      "regime_id": "all_shapes",
+      "round": 5
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 13
+          },
+          "kept": false,
+          "knobs": {
+            "accum_mode": "fp32",
+            "rows_per_block": 8,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 3.1315,
+            "L02": 2.316,
+            "L03": 3.5157,
+            "L04": 2.2822,
+            "M01": 2.9813,
+            "M02": 3.3248,
+            "M03": 3.7528,
+            "M04": 2.1968,
+            "S01": 0.9823,
+            "S02": 1.3463
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.398,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "unstable",
+            "L02": "unstable",
+            "L03": "unstable",
+            "L04": "unstable",
+            "M01": "unstable",
+            "M02": "unstable",
+            "M03": "unstable",
+            "M04": "unstable",
+            "S01": "unstable",
+            "S02": "unstable"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The current 'all_shapes' regime suffers from severe L2 read/write amplification (7.5x/8.0x) and 0% L2 hit rate, indicating poor memory coalescing and cache utilization. The ISA flag 'UNVECTORIZED_GLOBAL_LOAD' confirms that global loads are not vectorized, likely due to the `vec_width=1` or `vec_width=2` settings in recent attempts, or inefficient access patterns for the current `rows_per_block`. Previous attempts with `vec_width=8` and `rows_per_block=1` or `4` failed to improve geomean, possibly due to register pressure or suboptimal thread mapping for the specific shape mix (especially the large L04 shape which dominates time). The hardware notes suggest `rows_per_block=4/8` with `threads_per_row=64` is balanced. However, the high L2 amplification suggests we need to improve data reuse or access patterns. Since `vec_width=8` was tried with `rows_per_block=1` and `4` without success, and `vec_width=1` with `rows_per_block=4` was rejected for accuracy (though it had a good geomean of 1.53, it was rejected for precision), we should try `vec_width=8` with `rows_per_block=8` to increase work per thread and potentially improve L2 locality by processing more rows per block, reducing the number of blocks and thus the overhead, while maintaining vectorization. Alternatively, `threads_per_row=128` might help with wider shapes if `vec_width=8` is kept, but `threads_per_row=64` is the Wave64 native width. Let's try `rows_per_block=8` with `vec_width=8` and `threads_per_row=64` to see if increased block size improves L2 hit rates by keeping more data in registers/L1 across more rows, or if it spills. Another option is `vec_width=2` with `rows_per_block=8` if `vec_width=8` causes spills. Given `vgpr_count=13` is low, we have room for more registers. Let's try `rows_per_block=8`, `vec_width=8`, `threads_per_row=64`, `accum_mode=fp32`.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"accum_mode\": \"fp32\", \"rows_per_block\": 8, \"threads_per_row\": 64, \"vec_width\": 8}",
+        "target_regime_id": "all_shapes"
+      },
+      "regime_id": "all_shapes",
+      "round": 6
+    }
+  ],
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 2,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 0.9953,
+    "geomean_g0_vs_pytorch": 0.9953,
+    "geomean_opt_vs_pytorch": 0.972,
+    "geomean_vs_c0": 0.9864,
+    "geomean_vs_g0": 0.9864,
+    "pass_1_5x_g0": 1,
+    "pass_1_5x_opt": 1,
+    "promoted_regimes": []
+  }
+}

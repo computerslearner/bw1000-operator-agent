@@ -1,0 +1,1296 @@
+{
+  "cost_ledger": {
+    "coder_requests": 12,
+    "completion_tokens": 9709,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 2,
+    "core_slot_promoted": 1,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 1,
+    "debugger_requests": 2,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 2,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 7,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 5,
+    "gen_attempts": 1,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 0,
+    "jitter_spared_retries": 0,
+    "judge_requests": 12,
+    "pareto_conflicts": 1,
+    "prompt_tokens": 124025,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 12,
+    "slot_patch_attempts": 2,
+    "slot_patch_promoted": 1,
+    "total_requests": 27
+  },
+  "final_eval": {
+    "final_bundle_id": "66cf49f94042532901e5a47df79512dcb42b680db1eaf89d73377a5fb8041198",
+    "final_eval_status": "provisional_pass",
+    "final_metrics": {
+      "L01": {
+        "g0_median_us": 14.537,
+        "pytorch_median_us": 28.314,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 1.9477
+      },
+      "L02": {
+        "g0_median_us": 40.823,
+        "pytorch_median_us": 85.312,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.0898
+      },
+      "L03": {
+        "g0_median_us": 317.577,
+        "pytorch_median_us": 595.026,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 1.8736
+      },
+      "L04": {
+        "g0_median_us": 176.273,
+        "pytorch_median_us": 535.213,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 3.0363
+      },
+      "M01": {
+        "g0_median_us": 20.643,
+        "pytorch_median_us": 33.748,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 1.6348
+      },
+      "M02": {
+        "g0_median_us": 19.735,
+        "pytorch_median_us": 33.281,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 1.6864
+      },
+      "M03": {
+        "g0_median_us": 8.602,
+        "pytorch_median_us": 18.559,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.1576
+      },
+      "M04": {
+        "g0_median_us": 33.88,
+        "pytorch_median_us": 46.113,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 1.3611
+      },
+      "S01": {
+        "g0_median_us": 4.402,
+        "pytorch_median_us": 18.501,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.2034
+      },
+      "S02": {
+        "g0_median_us": 4.358,
+        "pytorch_median_us": 18.534,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 4.2529
+      }
+    },
+    "g0_bundle_id": "aa8f9c82a06b7a30c3749c3b7a9bc3f47f5a8317c130fb4b0394f9215375d1b7",
+    "holdout": {
+      "g0_metrics": {
+        "H01": {
+          "g0_median_us": 47.348,
+          "pytorch_median_us": 21.469,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 0.4534
+        },
+        "H02": {
+          "g0_median_us": 276.098,
+          "pytorch_median_us": 47.141,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 0.1707
+        }
+      },
+      "g0_status": "provisional_pass",
+      "opt_metrics": {
+        "H01": {
+          "g0_median_us": 9.9,
+          "pytorch_median_us": 21.39,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 2.1605
+        },
+        "H02": {
+          "g0_median_us": 16.291,
+          "pytorch_median_us": 46.442,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 2.8508
+        }
+      },
+      "opt_status": "provisional_pass"
+    }
+  },
+  "g0_bundle_id": "aa8f9c82a06b7a30c3749c3b7a9bc3f47f5a8317c130fb4b0394f9215375d1b7",
+  "generation": {
+    "attempts": [
+      {
+        "diagnostic": "",
+        "failed_stage": "",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD",
+            "ZERO_MMAC_IN_MATMUL"
+          ],
+          "lds_read_vec_ratio": 1.0,
+          "lds_total_bytes": 4096,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 8,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 34
+        },
+        "passed": true,
+        "tag": "g0"
+      }
+    ],
+    "passed_attempt": 1,
+    "status": "passed",
+    "symbol": "matmul_v1_c0_hip"
+  },
+  "plan": {
+    "adaptive_rounds": true,
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "cooldown_failures": 2,
+    "core_slot_fail_cap": 2,
+    "device_index": 4,
+    "device_pci": "0000:86:00.0",
+    "enable_slot_patch": true,
+    "epilogue_slot_fail_cap": 1,
+    "formal_performance_eligible": false,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "holdout_spec": "configs/hip_v7_pilot_holdout_v1.json",
+    "max_custom_splits": 1,
+    "max_repairs": 2,
+    "regime_mode": "prior",
+    "rounds": 12,
+    "schema_version": 1,
+    "seed": 101,
+    "shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "system": "hip_skeleton_agent_v6_unified",
+    "task_key": "matmul_v1",
+    "temperature": 0.2
+  },
+  "portfolio": {
+    "abi": {
+      "args": [
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "a",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "b",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "__half* __restrict__",
+          "dtype": "float16",
+          "is_const": false,
+          "name": "output",
+          "ndim": 2,
+          "role": "output"
+        }
+      ],
+      "axes": [
+        "M",
+        "N",
+        "K"
+      ],
+      "numeric_profile": "FP16-dev-v1",
+      "precision_rules": [
+        "Multiply A[M,K] * B[K,N] with FP32 accumulation (v_mmac_f32_16x16x16_f16 allowed), then round output Y[M,N] to FP16.",
+        "Inputs a and b are read-only; cover all M, N, K including non-divisible tails."
+      ],
+      "task_hash": "549309f6e902c603b3d8d96555345d8ff3e1ef38879d89a993637fdf6c5e8425",
+      "task_key": "matmul_v1"
+    },
+    "custom_splits": [
+      {
+        "child_regime": "tall_long_k_large_k",
+        "expr": "K",
+        "op": ">",
+        "parent_regime": "tall_long_k",
+        "threshold": 1024
+      }
+    ],
+    "g0_candidate_id": "generated_c0_from_scratch",
+    "regime_mode": "prior",
+    "shape_spec_version": "thesis-dev-v2-shapes",
+    "task_hash": "549309f6e902c603b3d8d96555345d8ff3e1ef38879d89a993637fdf6c5e8425",
+    "task_key": "matmul_v1",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            16,
+            16,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_N, 16)",
+            "ceildiv(HIP_DIM_M, 16)",
+            "1"
+          ],
+          "shared_bytes_expr": "2 * 16 * 16 * 4",
+          "symbol": "matmul_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "249f352caa4aad296c3ff017a93516276ba3a36d2be09237c3b2fac4e348b0f9"
+      },
+      "irregular_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 64) * ceildiv(HIP_DIM_N, 64)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_irregular__r5_a0",
+          "workspace": []
+        },
+        "primitive_id": "mmac_v2_transposed_vec4_reg_prefetch",
+        "regime_id": "irregular_tail",
+        "round_index": 5,
+        "source_sha256": "4e03c3ff0195c8e3d304d777525e185370c33532125bd677410f569416b77fe0"
+      },
+      "large_square": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_large_squa_r3_a0",
+          "workspace": []
+        },
+        "primitive_id": "mmac_v2_transposed_vec4_double_buffer",
+        "regime_id": "large_square",
+        "round_index": 3,
+        "source_sha256": "99dc1bd3e1dabe07e6c4addcaa9fc84c03203c2e23ad6b821f1b976475278f60"
+      },
+      "medium_cu_fill": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 64) * ceildiv(HIP_DIM_N, 64)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_medium_cu__r4_a0",
+          "workspace": []
+        },
+        "primitive_id": "mmac_v2_transposed_vec4_reg_prefetch",
+        "regime_id": "medium_cu_fill",
+        "round_index": 4,
+        "source_sha256": "9727662434f12156e07c9ea9df101107ca03cd444f90ebd2ea2dfff66f665d03"
+      },
+      "small_decode": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 32) * ceildiv(HIP_DIM_N, 32)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_small_deco_r6_a0",
+          "workspace": []
+        },
+        "primitive_id": "mmac_v2_transposed_vec4_reg_prefetch",
+        "regime_id": "small_decode",
+        "round_index": 6,
+        "source_sha256": "e72edaa3617da5e90b4f8608b47b1ed3fb5f2f548738b7db4aed990923d0049a"
+      },
+      "tall_long_k": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_tall_long__r2_a0",
+          "workspace": []
+        },
+        "primitive_id": "mmac_v2_transposed_vec4_reg_prefetch",
+        "regime_id": "tall_long_k",
+        "round_index": 2,
+        "source_sha256": "6bf6324a906677ef205092fa8bf28a9a5eb5dcbede4053b7e572d2b098da685f"
+      },
+      "tall_long_k_large_k": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_tall_long__r2_a0",
+          "workspace": []
+        },
+        "primitive_id": "mmac_v2_transposed_vec4_reg_prefetch",
+        "regime_id": "tall_long_k_large_k",
+        "round_index": 2,
+        "source_sha256": "6bf6324a906677ef205092fa8bf28a9a5eb5dcbede4053b7e572d2b098da685f"
+      },
+      "wide_long_k": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_long__r1_a0",
+          "workspace": []
+        },
+        "primitive_id": "mmac_v2_transposed_vec4_double_buffer+slot:GEMM_K_LOOP_SCHEDULE",
+        "regime_id": "wide_long_k",
+        "round_index": 12,
+        "source_sha256": "03be3e7ade1aa755fbdfbabfcb6c2423216b4eb959e2192422c8d7c8a192a73d"
+      }
+    }
+  },
+  "rounds": [
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 36864,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 20,
+            "v_mmac_count": 128,
+            "v_mmac_f16_count": 128,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 50
+          },
+          "kept": true,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 128,
+            "bn": 128,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "double_buffer",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 36864,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "L03": 25.3641,
+            "M01": 4.5436
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 10.7352,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L03": "gain",
+            "M01": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'wide_long_k' regime dominates total execution time (59.3%) and exhibits severe performance deficits (0.07x vs PyTorch) due to 'ZERO_MMAC_IN_MATMUL' and 'UNVECTORIZED_GLOBAL_LOAD' ISA flags. The current kernel is likely falling back to scalar FMA or inefficient memory access patterns for large K dimensions. By enabling 'f16_mmac' precision and tuning block sizes (bm/bn) and pipeline stages for large K, we can leverage the hardware's matrix multiply capabilities and improve memory coalescing, aiming for a massive speedup.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"precision\": \"f16_mmac\", \"bm\": 128, \"bn\": 128, \"bk\": 32, \"pipeline\": \"double_buffer\", \"group_m\": 8, \"b_layout\": \"transposed_vec4\", \"pad_a\": 4, \"pad_b\": 4, \"wm\": 4, \"wn\": 4}",
+        "target_regime_id": "wide_long_k"
+      },
+      "regime_id": "wide_long_k",
+      "round": 1
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "SCRATCH_SPILL_DETECTED",
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 18432,
+            "scratch_spill_bytes": 76,
+            "sfu_op_count": 0,
+            "sgpr_count": 20,
+            "v_mmac_count": 136,
+            "v_mmac_f16_count": 136,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 64
+          },
+          "kept": true,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 128,
+            "bn": 128,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "reg_prefetch",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 18432,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "L04": 27.4275,
+            "M02": 4.6957
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 11.3486,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L04": "gain",
+            "M02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'tall_long_k' regime dominates total execution time (80.4%) and is currently running a scalar fallback kernel (ZERO_MMAC_IN_MATMUL, UNVECTORIZED_GLOBAL_LOAD) because the default tile sizes (BM=64, BN=64) are too small for the tall M dimension (2048/4096) and long K dimension (512/4096), leading to poor occupancy and lack of vectorization. By increasing tile sizes to BM=128, BN=128, and BK=32, we can enable the MMAC path and vectorized loads, similar to the successful 'wide_long_k' regime. The hardware notes suggest reg_prefetch + group_m=8 is preferred, which aligns with the default skeleton but needs larger tiles to be effective for this shape.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"bm\": 128, \"bn\": 128, \"bk\": 32, \"wm\": 4, \"wn\": 4, \"group_m\": 8, \"pipeline\": \"reg_prefetch\", \"precision\": \"f16_mmac\", \"b_layout\": \"transposed_vec4\", \"pad_a\": 4, \"pad_b\": 4}",
+        "target_regime_id": "tall_long_k"
+      },
+      "regime_id": "tall_long_k",
+      "round": 2
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 36864,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 20,
+            "v_mmac_count": 256,
+            "v_mmac_f16_count": 256,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 50
+          },
+          "kept": true,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 128,
+            "bn": 128,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "double_buffer",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 36864,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "L02": 15.1233
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 15.1233,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'large_square' regime (1024x1024x1024) has the highest optimization headroom (score 10) and dominates the total execution time (44.6% share). It is currently unpromoted and running a naive scalar kernel (ZERO_MMAC_IN_MATMUL, UNVECTORIZED_GLOBAL_LOAD) which is 7x slower than PyTorch. Instantiating the optimized skeleton with f16_mmac, double_buffering, and vectorized loads will provide the largest absolute speedup.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"b_layout\": \"transposed_vec4\", \"bk\": 32, \"bm\": 128, \"bn\": 128, \"fused_epilogue\": \"plain\", \"group_m\": 8, \"pad_a\": 4, \"pad_b\": 4, \"pipeline\": \"double_buffer\", \"precision\": \"f16_mmac\", \"static_lds_bytes\": 36864, \"version\": 2, \"wm\": 4, \"wn\": 4}",
+        "target_regime_id": "large_square"
+      },
+      "regime_id": "large_square",
+      "round": 3
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 9216,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 18,
+            "v_mmac_count": 32,
+            "v_mmac_f16_count": 32,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 41
+          },
+          "kept": true,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 64,
+            "bn": 64,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "reg_prefetch",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 9216,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "L01": 6.399,
+            "M03": 3.1547
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 4.493,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "L01": "gain",
+            "M03": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'medium_cu_fill' regime is an unpromoted base with high optimization headroom (score 9) and significant time share (14.7%). It currently suffers from ZERO_MMAC_IN_MATMUL and UNVECTORIZED_GLOBAL_LOAD, indicating it is likely running a naive scalar or non-tiled fallback kernel. By instantiating the optimized skeleton with parameters tuned for medium-sized matrices (512x512x512 and 256x512x256), we can leverage the MMAC units and vectorized loads to drastically reduce execution time. The hardware notes suggest TM=1/TN=1 (64x64 w=4x4) excels on unaligned/medium cases, so we will use bm=64, bn=64, wm=4, wn=4 with reg_prefetch pipeline.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"b_layout\": \"transposed_vec4\", \"bk\": 32, \"bm\": 64, \"bn\": 64, \"fused_epilogue\": \"plain\", \"group_m\": 8, \"pad_a\": 4, \"pad_b\": 4, \"pipeline\": \"reg_prefetch\", \"precision\": \"f16_mmac\", \"static_lds_bytes\": 18432, \"version\": 2, \"wm\": 4, \"wn\": 4}",
+        "target_regime_id": "medium_cu_fill"
+      },
+      "regime_id": "medium_cu_fill",
+      "round": 4
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 9216,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 20,
+            "v_mmac_count": 68,
+            "v_mmac_f16_count": 68,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 37
+          },
+          "kept": true,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 64,
+            "bn": 64,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "reg_prefetch",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 9216,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "M04": 2.9183
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.9183,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "M04": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'irregular_tail' regime (M04: 257x1025x513) is currently unpromoted and slower than PyTorch (0.47x). The static ISA shows ZERO_MMAC_IN_MATMUL, indicating the kernel is falling back to a scalar path because the dimensions are not multiples of the tile size (128x128 or 64x64). The hardware notes explicitly state that 'TM=1/TN=1 (64x64 w=4x4) excels on unaligned M04'. By switching to smaller tiles (bm=64, bn=64) and ensuring the pipeline is optimized for this shape, we can enable vectorized loads and MMAC instructions, significantly improving performance. The high L2 hit rate (97%) suggests memory latency is not the primary bottleneck, but instruction efficiency is.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"b_layout\": \"transposed_vec4\", \"bk\": 32, \"bm\": 64, \"bn\": 64, \"fused_epilogue\": \"plain\", \"group_m\": 8, \"pad_a\": 4, \"pad_b\": 4, \"pipeline\": \"reg_prefetch\", \"precision\": \"f16_mmac\", \"static_lds_bytes\": 9216, \"version\": 2, \"wm\": 4, \"wn\": 4}",
+        "target_regime_id": "irregular_tail"
+      },
+      "regime_id": "irregular_tail",
+      "round": 5
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 4608,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 2,
+            "v_mmac_f16_count": 2,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 15
+          },
+          "kept": true,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 32,
+            "bn": 32,
+            "fused_epilogue": "plain",
+            "group_m": 1,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "reg_prefetch",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 4608,
+            "version": 2,
+            "wm": 2,
+            "wn": 2
+          },
+          "min_speedups_vs_g0": {
+            "S01": 0.9942,
+            "S02": 1.2163
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.0997,
+          "regime_geomean_vs_parent": null,
+          "statuses": {
+            "S01": "flat",
+            "S02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The 'small_decode' regime is unpromoted (promoted_count=0) and has the highest optimization headroom score (12). It suffers from ZERO_MMAC_IN_MATMUL, indicating the kernel is likely falling back to scalar FMA or inefficient paths for small dimensions (16x16, 64x64), and UNVECTORIZED_GLOBAL_LOAD/STORE with high L2 read amplification (1.94x). By instantiating the skeleton with smaller block sizes (bm=32, bn=32) and potentially adjusting pipeline to 'sync' or 'reg_prefetch' to reduce overhead for tiny tiles, we can enable MMAC usage and vectorized loads, significantly improving performance for these latency-bound shapes.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"bm\": 32, \"bn\": 32, \"bk\": 32, \"wm\": 2, \"wn\": 2, \"pipeline\": \"reg_prefetch\", \"precision\": \"f16_mmac\", \"b_layout\": \"transposed_vec4\", \"group_m\": 1, \"pad_a\": 4, \"pad_b\": 4}",
+        "target_regime_id": "small_decode"
+      },
+      "regime_id": "small_decode",
+      "round": 6
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "SCRATCH_SPILL_DETECTED",
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 18432,
+            "scratch_spill_bytes": 68,
+            "sfu_op_count": 0,
+            "sgpr_count": 20,
+            "v_mmac_count": 144,
+            "v_mmac_f16_count": 144,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 64
+          },
+          "kept": false,
+          "knobs": {
+            "code_sha12": "c8ba2a8f2ebf",
+            "slot_id": "GEMM_K_LOOP_SCHEDULE",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "L04": 26.6376,
+            "M02": 4.653
+          },
+          "min_speedups_vs_parent": {
+            "L04": 0.9712,
+            "M02": 0.9909
+          },
+          "parent_statuses": {
+            "L04": "flat",
+            "M02": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 11.133,
+          "regime_geomean_vs_parent": 0.981,
+          "statuses": {
+            "L04": "flat",
+            "M02": "flat"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The `tall_long_k` regime exhibits SCRATCH_SPILL_DETECTED (76 bytes) and high L1 stalls (0.704%) with a significant time share (30.1%). The current `reg_prefetch` pipeline with `bk=32` likely causes register pressure leading to spills. Increasing `bk` to 64 reduces the number of K-loop iterations and barrier synchronizations, potentially improving instruction-level parallelism and reducing loop overhead, while potentially alleviating spill pressure by allowing better register reuse patterns or reducing the frequency of prefetch commits. Alternatively, switching to `double_buffer` might help hide latency better if spills are due to prefetch logic, but `bk=64` is a strong first lever for long-K shapes to reduce loop overhead and barrier counts.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "tall_long_k"
+      },
+      "regime_id": "tall_long_k",
+      "round": 7
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "diagnostic": "unknown knob 'fused_epilogue' for matmul_v1; allowed=['b_layout', 'bk', 'bm', 'bn', 'group_m', 'pad_a', 'pad_b', 'pipeline', 'precision', 'wm', 'wn']",
+          "failed_stage": "gate0_materialize",
+          "passed": false,
+          "tag": "a0"
+        },
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": {
+            "baseline": "parent",
+            "gain_shapes": [
+              "M02"
+            ],
+            "loss_shapes": [
+              "L04"
+            ],
+            "min_speedups": {
+              "L04": 0.4129,
+              "M02": 1.3602
+            },
+            "recommendation": "split_regime",
+            "shape_dims": {
+              "L04": {
+                "K": 4096,
+                "M": 4096,
+                "N": 512,
+                "NUMEL": 8589934592
+              },
+              "M02": {
+                "K": 512,
+                "M": 2048,
+                "N": 128,
+                "NUMEL": 134217728
+              }
+            }
+          },
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 9216,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 34,
+            "v_mmac_f16_count": 34,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 47
+          },
+          "kept": false,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 64,
+            "bn": 64,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "reg_prefetch",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 9216,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "L04": 11.3248,
+            "M02": 6.3871
+          },
+          "min_speedups_vs_parent": {
+            "L04": 0.4129,
+            "M02": 1.3602
+          },
+          "parent_statuses": {
+            "L04": "loss",
+            "M02": "gain"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 8.5049,
+          "regime_geomean_vs_parent": 0.7494,
+          "statuses": {
+            "L04": "loss",
+            "M02": "gain"
+          },
+          "tag": "d1"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The `tall_long_k` regime exhibits a `SCRATCH_SPILL_DETECTED` ISA flag and high VGPR usage (64), indicating register pressure in the `reg_prefetch` pipeline. This spill causes memory stalls and limits occupancy. By switching to `double_buffer` (which typically uses fewer registers for prefetching) and potentially adjusting block sizes to reduce register footprint, we can eliminate the spill, improve occupancy, and reduce kernel time. The regime has high time share (30.1%) and high optimization headroom score (9).",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"b_layout\": \"transposed_vec4\", \"bk\": 32, \"bm\": 128, \"bn\": 128, \"fused_epilogue\": \"plain\", \"group_m\": 8, \"pad_a\": 4, \"pad_b\": 4, \"pipeline\": \"double_buffer\", \"precision\": \"f16_mmac\", \"static_lds_bytes\": 36864, \"version\": 2, \"wm\": 4, \"wn\": 4}",
+        "target_regime_id": "tall_long_k"
+      },
+      "regime_id": "tall_long_k",
+      "round": 8
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "diagnostic": "unknown knob 'fused_epilogue' for matmul_v1; allowed=['b_layout', 'bk', 'bm', 'bn', 'group_m', 'pad_a', 'pad_b', 'pipeline', 'precision', 'wm', 'wn']",
+          "failed_stage": "gate0_materialize",
+          "passed": false,
+          "tag": "a0"
+        },
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 9216,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 34,
+            "v_mmac_f16_count": 34,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 47
+          },
+          "kept": true,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 64,
+            "bn": 64,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "reg_prefetch",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 9216,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "M02": 6.3862
+          },
+          "min_speedups_vs_parent": {
+            "M02": 1.36
+          },
+          "parent_statuses": {
+            "M02": "gain"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 6.3862,
+          "regime_geomean_vs_parent": 1.36,
+          "statuses": {
+            "M02": "gain"
+          },
+          "tag": "d1"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The regime 'tall_long_k' has the highest optimization headroom (score 13) due to a severe Pareto conflict: shape M02 (K=512) gained +36% while L04 (K=4096) lost -59% with the current 'reg_prefetch' pipeline. The current knobs (reg_prefetch, bk=32) are optimized for smaller K but cause spills and inefficiency for large K. Splitting the regime by K allows M02 to keep the fast reg_prefetch kernel while L04 can be re-instantiated with 'double_buffer' (proven effective for large K in 'wide_long_k') to recover performance. Additionally, the ISA shows SCRATCH_SPILL_DETECTED, which splitting and tuning for L04 can resolve.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "{\"parent_regime\":\"tall_long_k\",\"child_regime\":\"tall_long_k_large_k\",\"expr\":\"K\",\"op\":\">\",\"threshold\":1024}",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "tall_long_k"
+      },
+      "regime_id": "tall_long_k",
+      "round": 9,
+      "split_applied": {
+        "child_regime": "tall_long_k_large_k",
+        "expr": "K",
+        "op": ">",
+        "parent_regime": "tall_long_k",
+        "threshold": 1024
+      }
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 9216,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 16,
+            "v_mmac_count": 6,
+            "v_mmac_f16_count": 6,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 40
+          },
+          "kept": false,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 64,
+            "bn": 64,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "reg_prefetch",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 9216,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "L04": 11.3248
+          },
+          "min_speedups_vs_parent": {
+            "L04": 0.4129
+          },
+          "parent_statuses": {
+            "L04": "loss"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 11.3248,
+          "regime_geomean_vs_parent": 0.4129,
+          "statuses": {
+            "L04": "loss"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The regime 'tall_long_k_large_k' has the highest optimization headroom (score 12) due to being an unpromoted base with significant time share (27.1%) and critical ISA defects: SCRATCH_SPILL_DETECTED and UNVECTORIZED_GLOBAL_LOAD/STORE. The scratch spill (76 bytes) indicates register pressure issues, likely caused by the current tile configuration (bm=128, bn=128, wm=4, wn=4) exceeding VGPR limits for the large K dimension (4096). Reducing the tile size or warp mapping will eliminate spills, improving occupancy and performance. Additionally, the unvectorized loads/stores suggest memory access inefficiencies that can be addressed by tuning block dimensions or layout. Given the hardware notes preferring reg_prefetch and group_m=8, and the need to reduce register pressure, I will try reducing bm/bn to 64x64 with wm=4, wn=4 (which was successful in 'medium_cu_fill' and 'irregular_tail') or adjusting wm/wn to reduce per-thread register usage. Since 'tall_long_k' (similar shape but smaller K) used bm=128, bn=128, wm=4, wn=4 and spilled, reducing to bm=64, bn=64, wm=4, wn=4 is a logical step to fit within register limits while maintaining good parallelism for the large K. I will also ensure pipeline is reg_prefetch as per hardware notes.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"b_layout\": \"transposed_vec4\", \"bk\": 32, \"bm\": 64, \"bn\": 64, \"group_m\": 8, \"pad_a\": 4, \"pad_b\": 4, \"pipeline\": \"reg_prefetch\", \"precision\": \"f16_mmac\", \"wm\": 4, \"wn\": 4}",
+        "target_regime_id": "tall_long_k_large_k"
+      },
+      "regime_id": "tall_long_k_large_k",
+      "round": 10
+    },
+    {
+      "attempts": [
+        {
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 36864,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 28,
+            "v_mmac_count": 8,
+            "v_mmac_f16_count": 8,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 58
+          },
+          "kept": false,
+          "knobs": {
+            "b_layout": "transposed_vec4",
+            "bk": 32,
+            "bm": 128,
+            "bn": 128,
+            "fused_epilogue": "plain",
+            "group_m": 8,
+            "pad_a": 4,
+            "pad_b": 4,
+            "pipeline": "double_buffer",
+            "precision": "f16_mmac",
+            "static_lds_bytes": 36864,
+            "version": 2,
+            "wm": 4,
+            "wn": 4
+          },
+          "min_speedups_vs_g0": {
+            "L04": 14.7834
+          },
+          "min_speedups_vs_parent": {
+            "L04": 0.539
+          },
+          "parent_statuses": {
+            "L04": "loss"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 14.7834,
+          "regime_geomean_vs_parent": 0.539,
+          "statuses": {
+            "L04": "loss"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "This regime has the highest optimization headroom (score 12) due to being an unpromoted base with significant time share (27.1%) and critical ISA defects (SCRATCH_SPILL_DETECTED, UNVECTORIZED_GLOBAL_LOAD/STORE). The current configuration (inherited from tall_long_k) uses reg_prefetch with 128x128 tiles, which causes register spills (76 bytes) on this large K dimension (4096). Switching to double_buffering with 128x128 tiles (similar to the successful wide_long_k and large_square regimes) should eliminate spills by moving data to LDS, improving occupancy and memory efficiency. The high L2 read amplification and low hit rate also suggest that better tiling/pipelining will help.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"b_layout\": \"transposed_vec4\", \"bk\": 32, \"bm\": 128, \"bn\": 128, \"group_m\": 8, \"pad_a\": 4, \"pad_b\": 4, \"pipeline\": \"double_buffer\", \"precision\": \"f16_mmac\", \"wm\": 4, \"wn\": 4}",
+        "target_regime_id": "tall_long_k_large_k"
+      },
+      "regime_id": "tall_long_k_large_k",
+      "round": 11
+    },
+    {
+      "attempts": [
+        {
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.0,
+            "isa_flags": [
+              "UNVECTORIZED_GLOBAL_LOAD",
+              "UNVECTORIZED_GLOBAL_STORE"
+            ],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 36864,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 18,
+            "v_mmac_count": 136,
+            "v_mmac_f16_count": 136,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 52
+          },
+          "kept": true,
+          "knobs": {
+            "code_sha12": "57d0a6727927",
+            "slot_id": "GEMM_K_LOOP_SCHEDULE",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "L03": 26.612,
+            "M01": 4.4818
+          },
+          "min_speedups_vs_parent": {
+            "L03": 1.0492,
+            "M01": 0.9864
+          },
+          "parent_statuses": {
+            "L03": "gain",
+            "M01": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 10.9211,
+          "regime_geomean_vs_parent": 1.0173,
+          "statuses": {
+            "L03": "gain",
+            "M01": "flat"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "The `wide_long_k` regime has the highest time share (53.5%) and significant optimization headroom (score 7) due to ISA defects (UNVECTORIZED_GLOBAL_LOAD/STORE) and high L2 read amplification. The current `double_buffer` pipeline has unhoisted branches inside the K-loop (`if (full_mn && aligned_ab)`), causing branch overhead and preventing optimal vectorization. By patching the `GEMM_K_LOOP_SCHEDULE` core slot to hoist these conditions outside the loop and potentially unroll K-tiles, we can reduce branch divergence and improve memory access patterns, directly addressing the ISA defects and L2 stalls.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "wide_long_k"
+      },
+      "regime_id": "wide_long_k",
+      "round": 12
+    }
+  ],
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 1,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 0.4292,
+    "geomean_g0_vs_pytorch": 0.4292,
+    "geomean_opt_vs_pytorch": 2.2518,
+    "geomean_vs_c0": 5.2707,
+    "geomean_vs_g0": 5.2707,
+    "pass_1_5x_g0": 2,
+    "pass_1_5x_opt": 9,
+    "promoted_regimes": [
+      "irregular_tail",
+      "large_square",
+      "medium_cu_fill",
+      "small_decode",
+      "tall_long_k",
+      "tall_long_k_large_k",
+      "wide_long_k"
+    ]
+  }
+}
