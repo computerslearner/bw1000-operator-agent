@@ -184,10 +184,10 @@ class SourceCandidate:
         return directory / "source" / self.manifest["entry"]
 
 
-def task_contract_hash(task_key):
+def task_contract_hash(task_key, shape_spec=None):
     adapter = get_task_adapter(task_key)
-    adapter.load_contract("all")
-    return hash_files([p for p in adapter.directory.iterdir() if p.is_file()])
+    adapter.load_contract("all", shape_spec=shape_spec)
+    return adapter.contract_hash(shape_spec)
 
 
 def encode_unified_diff(lines):
@@ -243,13 +243,13 @@ class CandidateStore:
         return verify_bundle(self.directory / candidate_id, candidate_id=candidate_id,
                              task_key=task_key, task_hash=task_hash)
 
-    def register(self, task_key, source_root, entry, include=()):
-        task_hash = task_contract_hash(task_key)
+    def register(self, task_key, source_root, entry, include=(), shape_spec=None):
+        task_hash = task_contract_hash(task_key, shape_spec)
         files = read_sources(Path(source_root), (entry, *include))
         return self._publish(task_key, task_hash, entry, files)
 
-    def apply(self, task_key, parent_id, diff):
-        task_hash = task_contract_hash(task_key)
+    def apply(self, task_key, parent_id, diff, shape_spec=None):
+        task_hash = task_contract_hash(task_key, shape_spec)
         parent = self.load(parent_id, task_key=task_key, task_hash=task_hash)
         with TemporaryDirectory(prefix="patch-", dir=self.directory) as staging:
             root = Path(staging) / "source"
@@ -294,19 +294,21 @@ def main():
     register.add_argument("--source-root", type=Path, required=True)
     register.add_argument("--entry", required=True, help="entry path relative to source root")
     register.add_argument("--include", action="append", default=[], help="additional relative path")
+    register.add_argument("--shape-spec", help="registered v2 shape specification")
     apply = actions.add_parser("apply")
     apply.add_argument("--task", required=True)
     apply.add_argument("--parent", required=True)
     apply.add_argument("--patch", type=Path, required=True)
+    apply.add_argument("--shape-spec", help="registered v2 shape specification")
     show = actions.add_parser("show")
     show.add_argument("candidate_id")
     args = parser.parse_args()
     store = CandidateStore()
     try:
         if args.action == "register":
-            candidate = store.register(args.task, args.source_root, args.entry, args.include)
+            candidate = store.register(args.task, args.source_root, args.entry, args.include, args.shape_spec)
         elif args.action == "apply":
-            candidate = store.apply(args.task, args.parent, read_regular(args.patch, PATCH_LIMIT))
+            candidate = store.apply(args.task, args.parent, read_regular(args.patch, PATCH_LIMIT), args.shape_spec)
         else:
             candidate = store.load(args.candidate_id)
     except (ValueError, OSError, subprocess.TimeoutExpired) as error:

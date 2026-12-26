@@ -1,0 +1,283 @@
+{
+  "schema_version": "paired-agent-freeze-record-v1",
+  "status": "protocol_frozen_pending_execution",
+  "frozen_at": "2026-12-22T03:49:44.402184+00:00",
+  "config": "configs/paired_agent_freeze_v1.json",
+  "config_sha256": "0ec38af7774a38f9730a48bbd5a7475b28f74787f91043997363202b6a16cd05",
+  "source_hashes": {
+    "agent/diverse_generation.py": "f52e1c4f66c464ea0c7025ae35c21819e7c62146eb16ed4632de1c06534b098b",
+    "optimization/continuous_inheritance.py": "73b557ef8090cdaa7f8b1a1b5a0d4c3071dfa0a0ce3a3df56abe04894e56f7db",
+    "scripts/paired_agent_pilot.py": "788eb31bcc05af9ec8223ef3502aba2a884f6ef5bfb7ce61d16e10fea8ad2f45",
+    "scripts/paired_agent_worker.py": "1c764a876557eb44ef3831be6796254f195e22e94ad84bc24847c0ad1f19ec93",
+    "runner/device_pool.py": "4c5e5254bb29fb738f46b989df6ed1891e9ea0782af9e7f29b73ad8b3bd9327e",
+    "runner/timing.py": "d5ecfcbd7339bdda9f2b33a633dd09e05d4b85cae75f611f83580ce2bb3ec720",
+    "runner/task_registry.py": "dff635a72aa01a19a7fba7f42809b6c0beaaaba074d1514f064262f1da90e262",
+    "runner/weekly.py": "83521a6f6bc09406dbdc55914def6dbc2b589ff66fe6deab5cd2168690b8a2e2",
+    "optimization/shape_registry.py": "67b3616b6a24e767acae86b88328ceae5a05d841b373231c77a2bdb3e40c51ee",
+    "optimization/v2_contract.py": "2696d9d9eac5771517223390c90ac53e83d44593e567f21052a940be8ac5590d",
+    "scripts/paired_agent_holdout_controller.py": "7cfd9f6d38721a5461ea8d4861dd819139af4546b33c985731f5c81bb64d0555",
+    "scripts/prepare_paired_agent_holdout.py": "a38b504168bf3c7c2de09a8b90ed627432639632ec7951987024b3f4bb968a73",
+    "configs/thesis_dev_v2_shapes.json": "5e892896eff0bcd3197138ced68e407d055052d5f0af994e3a520e410ab30d38",
+    "configs/paired_agent_holdout_v1.json": "e3e627ca68af4c2d9c35c6631aa64b801c536bfa51ee0f3181c3623ebc7ab53d"
+  },
+  "shape_binding": {
+    "version": "paired-agent-holdout-v1",
+    "source": "configs/paired_agent_holdout_v1.json",
+    "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+    "tasks": {
+      "matmul_v1": {
+        "family": "matmul",
+        "shape_ids": [
+          "H01",
+          "H02"
+        ],
+        "task_contract_sha256": "e61db42d06db888f95b1c0f70b1aaa56b180845baba87ed0b9c6aefef2f424cc"
+      },
+      "layernorm_compat_v1": {
+        "family": "layernorm",
+        "shape_ids": [
+          "H01",
+          "H02"
+        ],
+        "task_contract_sha256": "117f93798b8881966420d0c3045228fd8bd97a5d841ff9b9a0a66307decb10eb"
+      },
+      "reduce_sum_v1": {
+        "family": "reduce-sum",
+        "shape_ids": [
+          "H01",
+          "H02"
+        ],
+        "task_contract_sha256": "590629c9caaf27d560d4fbf7e859b06901b5573f1582f8f22c41bf121166919d"
+      }
+    }
+  },
+  "protocol": {
+    "schema_version": "paired-agent-freeze-v1",
+    "status": "protocol_frozen_pending_execution",
+    "purpose": "在未见形状上区分固定策略、单起点多轮 Agent、反馈 Agent 和双起点失败重选的独立贡献",
+    "baseline_commit": "804d677",
+    "hardware": {
+      "architecture": "gfx936",
+      "wavefront": 64,
+      "device_selection": "每轮先扫描八张卡，再绑定一个物理 PCI。基线、候选、A/A 和独立确认必须使用同一 PCI",
+      "exclusive_access_required": false,
+      "record_required": [
+        "runtime_index",
+        "pci_bus_id",
+        "five_load_samples",
+        "vram_free",
+        "gpu_busy"
+      ]
+    },
+    "model": {
+      "name": "Qwen3.8-Flash-Next",
+      "thinking": true,
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "timeout_seconds": 900,
+      "request_budget_per_sequence": 4,
+      "same_request_contract": true,
+      "model_seed_field": "seed",
+      "seeds": [
+        11,
+        23,
+        37
+      ],
+      "no_hidden_evaluation_labels": true
+    },
+    "targets": [
+      {
+        "task_key": "matmul_v1",
+        "family": "matmul",
+        "shapes": [
+          {
+            "shape_id": "H01",
+            "bucket": "medium",
+            "family": "matmul",
+            "source": "held-out-engineering",
+            "dtype": "float16",
+            "layout": "row_major",
+            "stage": "prefill",
+            "axes": [
+              "M",
+              "N",
+              "K"
+            ],
+            "values": [
+              320,
+              640,
+              320
+            ]
+          },
+          {
+            "shape_id": "H02",
+            "bucket": "large",
+            "family": "matmul",
+            "source": "held-out-engineering",
+            "dtype": "float16",
+            "layout": "row_major",
+            "stage": "throughput",
+            "axes": [
+              "M",
+              "N",
+              "K"
+            ],
+            "values": [
+              768,
+              1536,
+              384
+            ]
+          }
+        ]
+      },
+      {
+        "task_key": "layernorm_compat_v1",
+        "family": "layernorm",
+        "shapes": [
+          {
+            "shape_id": "H01",
+            "bucket": "medium",
+            "family": "layernorm",
+            "source": "held-out-engineering",
+            "dtype": "float16",
+            "layout": "contiguous",
+            "stage": "prefill",
+            "axes": [
+              "M",
+              "N"
+            ],
+            "values": [
+              768,
+              3072
+            ]
+          },
+          {
+            "shape_id": "H02",
+            "bucket": "large",
+            "family": "layernorm",
+            "source": "held-out-engineering",
+            "dtype": "float16",
+            "layout": "contiguous",
+            "stage": "throughput",
+            "axes": [
+              "M",
+              "N"
+            ],
+            "values": [
+              1024,
+              4096
+            ]
+          }
+        ]
+      },
+      {
+        "task_key": "reduce_sum_v1",
+        "family": "reduce-sum",
+        "shapes": [
+          {
+            "shape_id": "H01",
+            "bucket": "medium",
+            "family": "reduce-sum",
+            "source": "held-out-engineering",
+            "dtype": "float16",
+            "layout": "contiguous",
+            "stage": "prefill",
+            "axes": [
+              "M",
+              "N"
+            ],
+            "values": [
+              768,
+              3072
+            ]
+          },
+          {
+            "shape_id": "H02",
+            "bucket": "large",
+            "family": "reduce-sum",
+            "source": "held-out-engineering",
+            "dtype": "float16",
+            "layout": "contiguous",
+            "stage": "throughput",
+            "axes": [
+              "M",
+              "N"
+            ],
+            "values": [
+              1024,
+              4096
+            ]
+          }
+        ]
+      }
+    ],
+    "arms": {
+      "fixed": {
+        "model_requests": 0,
+        "candidate_slots": 4,
+        "initial_g0_candidates": 0,
+        "first_round_selection": "fixed_menu_winner",
+        "strategy": "预登记机制和参数菜单，按同一晋升门槛选优"
+      },
+      "blind_single_g0": {
+        "model_requests": 4,
+        "candidate_slots": 4,
+        "initial_g0_candidates": 1,
+        "first_round_selection": "single_g0",
+        "strategy": "一个 G0，连续继承，模型看父版和正确性结果，不看性能配对结果"
+      },
+      "feedback_single_g0": {
+        "model_requests": 4,
+        "candidate_slots": 4,
+        "initial_g0_candidates": 1,
+        "first_round_selection": "single_g0",
+        "strategy": "一个 G0，连续继承，模型可看同卡配对和失败类别"
+      },
+      "diverse_recovery": {
+        "model_requests": 4,
+        "candidate_slots": 4,
+        "initial_g0_candidates": 2,
+        "first_round_selection": "retain_one_by_same_card_pairing",
+        "strategy": "两个算法家族 G0，第一轮只保留一个，失败候选最多一次结构重选，之后严格继承"
+      }
+    },
+    "protocol": {
+      "baseline_reference": "同任务同输入的 PyTorch 参考，仅用于工程收益。Agent 归因必须同时报告 G0、固定策略和无反馈臂",
+      "timing_metric": "完整调用 wall_group_mean_us，包含正常输出分配，不包含编译、输入生成和正确性检查",
+      "warmup": 20,
+      "wall_groups": 5,
+      "wall_repeats_per_group": 50,
+      "event_samples": 50,
+      "a_a_processes": 2,
+      "ab_processes": 3,
+      "schedule_seed": 17,
+      "calibration": "A/A 最大相对 IQR <= 0.10，差异 d=max(max(S,1/S)-1)，晋升线 1+max(0.03,3d)",
+      "candidate_gate": "编译、完整正确性、生命周期、设备包和同卡配对全部通过，三次 AB 均达到晋升线",
+      "primary_claim": "每个任务至少 3 个种子中的 2 个，diverse_recovery 相对 fixed 和 feedback_single_g0 均稳定获益，且没有其他目标形状退化",
+      "secondary_claim": "diverse_recovery 相对 blind_single_g0 的净收益和失败后重选成功率",
+      "stop_rule": "任一任务在 3 个种子中不足 2 个满足主要判据即停止扩大调用，并保留负结果",
+      "post_hoc_rule": "主实验结束后不得开放新菜单或重用标签。诊断重放必须单列为附录，不得改变主判定"
+    },
+    "required_evidence": [
+      "protocol.json 和配置 SHA-256",
+      "每个起点的真实模型请求、响应、token 和候选哈希",
+      "候选源码、源码 manifest、任务哈希和 shape-set 哈希",
+      "每个形状的编译、正确性、生命周期、A/A、A/B 和独立确认报告",
+      "八卡准入记录、运行级 PCI 绑定、库环境和工具链快照",
+      "fixed、blind、feedback、diverse_recovery 的逐形状选择和成本表"
+    ],
+    "formal_freeze_prerequisites": [
+      "官方隔离发布镜像可重建",
+      "gfx936 设备包导出产生可加载 ELF",
+      "十个 v2 任务的 source-bundle 父版配对报告",
+      "正式 operator release manifest 和独立进程确认",
+      "当前 development_freeze_candidate 的原始失败事件不可变"
+    ]
+  },
+  "execution": {
+    "model_dispatched": false,
+    "device_runs": 0,
+    "primary_result": null,
+    "post_hoc_reopen_allowed": false
+  }
+}

@@ -1,29 +1,44 @@
 """Compile candidate Python in a disposable container, score its device package separately."""
 import hashlib
 import json
+import os
 from functools import lru_cache
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from optimization.jobs import publish_report
 from optimization.candidates import CandidateStore
-from optimization.isolation import IMAGE, ENTRYPOINT, container_base
+from optimization.isolation import IMAGE, ENTRYPOINT, bind_runtime, container_base
 from runner.contract import ROOT, evaluation_task
 from runner.environment import pci_load_window
 from runner.device_package import PACKAGES, checked_graph, prepared_launch_binding
 from runner.observation import digest, evidence_path, evaluation_report, observation_task
 from runner.process import run_command, save
 
-BOOT = ENTRYPOINT.split("exec python")[0] + 'export TILELANG_DISABLE_CACHE=1\nexec python "$@"'
+BOOT = ENTRYPOINT.split('exec "$HLK_ROOT/.venv/bin/python"')[0] + 'export TILELANG_DISABLE_CACHE=1\nexec "$HLK_ROOT/.venv/bin/python" "$@"'
 RUNTIME = ("runner","env","runtime",".venv","third_party","optimization")
 CACHE = ROOT/"results/source_optimization/device_packages"
 
-def run_container(work, command, arguments, seconds, slot):
+def run_container(work, command, arguments, seconds, slot, *, candidate_root=None):
     cid = work / "container.cid"
     log = work/"process.log"
+    if os.environ.get("HLK_ISOLATION_MODE") == "host":
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        if candidate_root is not None:
+            env["HLK_CANDIDATE_ROOT"] = str(Path(candidate_root).resolve())
+        process = run_command([sys.executable, *arguments], log,
+                              timeout_seconds=seconds,
+                              output_limit_bytes=32*1024**2,
+                              env=env, pass_fds=(slot,))
+        save(work/"process.json",process)
+        if process["status"] != "passed" or process["returncode"] != 0:
+            raise RuntimeError(f"host fallback {process['status']}, exit {process['returncode']}: {log}")
+        return log
     try:
-        process = run_command([*command,"--entrypoint","/usr/bin/bash",IMAGE,"-c",BOOT,"worker",*arguments],
+        process = run_command([*command,"--entrypoint","/bin/bash",IMAGE,"-c",BOOT,"worker",*arguments],
                               log,timeout_seconds=seconds,output_limit_bytes=32*1024**2,pass_fds=(slot,))
         save(work/"process.json",process)
     finally:
@@ -42,8 +57,7 @@ def container(work, *, memory="2g"):
     work.mkdir(parents=True,exist_ok=True)
     command,bind = container_base(work, memory=memory)
     command[:] = [argument for argument in command if argument != "--rm"]
-    for name in RUNTIME:
-        bind(ROOT/name,ROOT/name)
+    bind_runtime(bind, RUNTIME)
     return command,bind
 
 def geometry(baseline):
@@ -112,7 +126,8 @@ def compile_package(work, candidate, baseline, seconds, slot, *, cases=None, cac
     bind(request,"/request.json")
     bind(candidate.directory/"source","/candidate")
     module = "optimization.compile_progress" if trace_shapes else "optimization.device_export"
-    log = run_container(work,command,["-m",module,"/request.json"],seconds,slot)
+    log = run_container(work,command,["-m",module,str(request)],seconds,slot,
+                        candidate_root=candidate.directory/"source")
     lines = [line.partition(b"=")[2] for line in log.read_bytes().splitlines() if line.startswith(b"HCU_DEVICE_PACKAGE=")]
     if len(lines) != 1:
         raise ValueError("compiler did not return exactly one device package")
@@ -154,9 +169,16 @@ def verify_prepared_execution(kind, report, packages):
             raise ValueError("observed launch backend differs from the bound scoring mode")
 
 
+def scoring_memory(baseline):
+    # Keep a prior trial's recorded cap for all its stages. Two large matrix
+    # v2 trials exhausted the 4 GiB host cgroup during scoring and profiling.
+    matrix = baseline.get("task_key") in ("matmul_v1", "matmul_bias_silu_v1")
+    return baseline.get("scorer_memory", "16g" if matrix and baseline.get("shape_spec") else "4g")
+
+
 def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=None,launch_binding=None):
     kind = {"runner.evaluate":"evaluations","runner.compare":"comparisons","runner.profile":"profiles"}[module]
-    scorer_memory = baseline.get("scorer_memory", "4g")
+    scorer_memory = scoring_memory(baseline)
     command,bind = container(work, memory=scorer_memory)
     inherited = baseline.get("launch_binding")
     if launch_binding is None:
@@ -176,6 +198,13 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
         command.extend(["--cpuset-cpus",",".join(map(str,sorted(set(cpu_affinity))))])
     for name in ("agent","schemas","tasks/task_catalog.json","tasks/"+baseline["task_key"]):
         bind(ROOT/name,ROOT/name)
+    if baseline.get("shape_spec") is not None:
+        from runner.task_registry import get_task_adapter
+        adapter = get_task_adapter(baseline["task_key"])
+        shape_path = adapter._shape_spec_path(baseline["shape_spec"])
+        if adapter.contract_hash(shape_path) != baseline["task_hash"]:
+            raise ValueError("v2 scoring contract changed")
+        bind(shape_path, shape_path)
     if baseline.get("engineering_context") is not None:
         from runner.engineering import dependencies
         from runner.task_registry import get_task_adapter
@@ -219,7 +248,9 @@ def score(work,module,args,run_id,packages,baseline,seconds,slot,*,cpu_affinity=
         raise ValueError("score report incomplete")
     data["host_load"] = {"before":before,"after":pci_load_window(baseline["device"]["pci_bus_id"])}
     data.update(execution_backend="isolated-device",device_packages={p.stem:digest(p) for p in packages},
-                timing_backend="HIP module launch via ctypes",scoring_image=IMAGE,scorer_memory=scorer_memory)
+                timing_backend="HIP module launch via ctypes",scoring_image=IMAGE,
+                isolation_mode=("host-fallback" if os.environ.get("HLK_ISOLATION_MODE") == "host" else "container"),
+                scorer_memory=scorer_memory)
     if launch_binding is not None:
         if data["status"] in ("provisional_pass", "diagnostic_measured", "captured"):
             verify_prepared_execution(kind, data, packages)

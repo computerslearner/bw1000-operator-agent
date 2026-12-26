@@ -1,5 +1,5 @@
 """Isolated direct use of the delivered Python callable, supplementary to device-only scoring."""
-import argparse,json,time
+import argparse,json,time,os
 from pathlib import Path
 
 def kernel_only_guard():
@@ -96,11 +96,18 @@ def original_call(work, state, candidate, package, slot):
     command, bind = container(work, memory="4g")
     for name in ("agent", "tasks/task_catalog.json", "tasks/" + state["task"]):
         bind(ROOT / name, ROOT / name)
-    bind(candidate.directory / "source", "/candidate")
-    bind(package, PACKAGES / package.name)
+    host_mode = os.environ.get("HLK_ISOLATION_MODE") == "host"
+    if host_mode:
+        source_arg = str(candidate.directory / "source" / candidate.manifest["entry"])
+        package_arg = str(package)
+    else:
+        bind(candidate.directory / "source", "/candidate")
+        bind(package, PACKAGES / package.name)
+        source_arg = "/candidate/" + candidate.manifest["entry"]
+        package_arg = str(PACKAGES / package.name)
     log = run_container(work, command, [
-        "-m", "agent.generation_abi_validation", "--source", "/candidate/" + candidate.manifest["entry"],
-        "--task", state["task"], "--package", str(PACKAGES / package.name),
+        "-m", "agent.generation_abi_validation", "--source", source_arg,
+        "--task", state["task"], "--package", package_arg,
         "--block", str(state["plan"]["block"]), "--threads", str(state["plan"]["threads"])
     ], 600, slot)
     return log, source_observations(log, state["task"])

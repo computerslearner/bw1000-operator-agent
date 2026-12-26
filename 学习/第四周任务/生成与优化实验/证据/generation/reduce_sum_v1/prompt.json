@@ -1,0 +1,115 @@
+{
+  "task": {
+    "task_id": "ReduceSum-FP16",
+    "task_key": "reduce_sum_v1",
+    "spec_version": "thesis-dev-v1",
+    "numeric_profile": "FP16-dev-v1"
+  },
+  "input_order": [
+    "x"
+  ],
+  "shape_axes": [
+    "M",
+    "N"
+  ],
+  "input_dtype": "float16",
+  "output_dtype": "float32",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "shapes": [
+    {
+      "shape_id": "D01",
+      "M": 1,
+      "N": 128
+    },
+    {
+      "shape_id": "D02",
+      "M": 16,
+      "N": 256
+    },
+    {
+      "shape_id": "D03",
+      "M": 128,
+      "N": 1024
+    },
+    {
+      "shape_id": "D04",
+      "M": 512,
+      "N": 4096
+    },
+    {
+      "shape_id": "D05",
+      "M": 4096,
+      "N": 256
+    },
+    {
+      "shape_id": "D06",
+      "M": 32,
+      "N": 8192
+    },
+    {
+      "shape_id": "D07",
+      "M": 7,
+      "N": 1003
+    },
+    {
+      "shape_id": "D08",
+      "M": 129,
+      "N": 4097
+    }
+  ],
+  "tolerance": {
+    "state": "provisional",
+    "version": "ReduceSum-FP16-dev-v1",
+    "atol": 1e-05,
+    "rtol": 1e-06
+  },
+  "reference": "\"\"\"Independent FP16-input, FP32-output row reduction reference.\"\"\"\nimport torch\nfrom runner.weekly import WeeklyTask\n\nTASK = WeeklyTask(\"reduce_sum_v1\", \"ReduceSum-FP16\", (\"x\",), (\"M\", \"N\"), (\"D03\", \"D08\"),\n                  1e-5, 1e-6, row_output=True, spec_version=\"thesis-dev-v1\", numeric_profile=\"FP16-dev-v1\",\n                  input_dtype=\"float16\", precision_description=\"float16 input; float32 accumulation and output\")\n\n\ndef validate_inputs(x):\n    if x.ndim != 2 or not x.numel() or x.dtype != torch.float16 or not x.is_contiguous():\n        raise ValueError(\"expected a nonempty contiguous float16 matrix\")\n    if not bool(torch.isfinite(x).all()):\n        raise ValueError(\"expected finite input\")\n\n\ndef reference(x):\n    return torch.sum(x, dim=-1, keepdim=True, dtype=torch.float32)\n\n\ndef make_inputs(case):\n    shape = case[\"M\"], case[\"N\"]\n    if case[\"pattern\"] == \"uniform\":\n        generator = torch.Generator().manual_seed(case[\"seed\"])\n        return ((torch.rand(shape, generator=generator) * 2 - 1).half(),)\n    x = torch.zeros(shape, dtype=torch.float16)\n    if case[\"pattern\"] == \"tail_probe\":\n        x[:, -1] = 0.75\n    elif case[\"pattern\"] != \"zeros\":\n        raise ValueError(\"unknown development pattern\")\n    return (x,)\n",
+  "reference_sha256": "1fcbccacb66d574fa2862f3bbb033cced37b4abf56be99b67d1a97c9e03a75ef",
+  "target": {
+    "backend": "hcu",
+    "tilelang": "0.1.12+cuda.git28bb2c7e",
+    "hip": "6.3.25405"
+  },
+  "contract": {
+    "adapter_version": 1,
+    "task_key": "reduce_sum_v1",
+    "task_id": "ReduceSum-FP16",
+    "spec_version": "thesis-dev-v1",
+    "numeric_profile": "FP16-dev-v1",
+    "task_hash": "6c9e0a523be8c0629478d0655fd36759e6ea5008c2c4022b1531150316b6c289",
+    "inputs": [
+      "x"
+    ],
+    "shape_axes": [
+      "M",
+      "N"
+    ],
+    "input_dtype": "float16",
+    "output_dtype": "float32",
+    "scope": "all",
+    "checks": 18,
+    "numeric_contract": "float16 input; float32 accumulation and output",
+    "tolerance": {
+      "state": "provisional",
+      "version": "ReduceSum-FP16-dev-v1",
+      "atol": 1e-05,
+      "rtol": 1e-06
+    },
+    "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17"
+  },
+  "contract_text": "# ReduceSum-FP16 development contract\n\nContiguous float16 matrix. Sum the last axis using float32 accumulation and return a float32 column matrix.\n\nForward only. Contiguous inputs on one device. Bounded finite development inputs in [-1, 1]. Original inputs and previous outputs must remain intact. Development tolerances below are provisional.\n",
+  "generation_policy": "contract_source_v6",
+  "platform_api": {
+    "text": "# HCU source generation API facts\n\nThis file is API context, not a solution for any task. Numerical semantics and axes come only from the bound task.\nInstalled TileLang 0.1.12+28bb2c7e, target kind hcu, mcpu from torch.cuda.get_device_properties(0).gcnArchName.split(\":\")[0].\nUse import torch, import tilelang, import tilelang.language as T; torch is for target discovery and empty workspace metadata only.\nUse @T.prim_func, explicit T.Tensor((dims...), \"float16\"/\"float32\"), with T.Kernel(grid..., threads=threads), T.Parallel and T.serial.\nbuild returns a compiled callable accepting (*inputs, output). Output belongs to caller. No torch arithmetic/library reference fallback.\nT.alloc_fragment(shape, dtype), T.alloc_shared(shape,dtype), T.clear(buffer), T.copy(source_region,destination). A Python numeric literal cannot serve as the source of a region copy. Use the constant in a scalar expression or initialize a buffer with T.fill(buffer,value).\nT.reduce_sum(src,dst,dim=axis,clear=True), T.reduce_max(src,dst,dim=axis,clear=True) are reduction forms. T.max(a,b) is scalar max.\nFP32 intermediates require explicit T.Cast(\"float32\", input), with explicit FP16 cast at each contract rounding boundary.\nPrimFunc scalar assignments are lexical immutable bindings: keep row/col and intermediate values in their defining region. Mutable accumulators require T.alloc_var/fragment and supported updates.\nDo not invent scalar variable names or use a loop-local binding outside that loop.\nTail masks and initialized padding are required when dimensions are not multiples of a tile.\nT.gemm may select matrix intrinsics. Installed HCU codegen emits old __builtin_hcu_mmac_f32_16x16x16_f16 while clang registers __builtin_amdgcn_mmac_f32_16x16x16f16.\nA scoped T.import_source(\"#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16\\n\") was independently compiled/run on gfx936 (matrix_path04); vendor source is unchanged. This is API compatibility only, not numerical conformance.\nDo not use unavailable CUDA-only target/features. Passing a small matrix or accumulation witness does not prove a full task.\nDo not infer saturation, occupancy, or a good tile from names; this task values correctness and executable code, not speed.\n\nLearning pilot first-draft rules: retain the task dtype, build signature and caller-owned output. Use a positive launch grid, guard every tail access, and ensure each output has a unique writer. Give each valid input exactly one reduction contribution. Use the proven reduction primitives and the contract accumulator precision. Do not shadow the outer threads parameter with a local value. Parallel iterations must not write the same partial slot without a valid reduction. Keep inactive lanes participating in uniform required synchronization with the correct identity. Do not specialize to a measured test case.\n\nGeneric compile interface: tilelang.compile(prim_func, target={\"kind\":\"hcu\",\"mcpu\":arch}); arch is torch.cuda.get_device_properties(0).gcnArchName.split(\":\")[0]. No operator body is supplied.\nCaller ABI: build(M, N, block=256, threads=128) returns a callable invoked as kernel(x, output). Shape arguments are positional. Both launch parameters are passed by keyword.\n",
+    "sha256": "f4d4ac9d6c2d371ffd3b8ae56b8d307c584b06fc9a0d69c1409380a67f4ab2cd"
+  },
+  "output_protocol": "Entire reply must be a complete original Python module, stop + AST + unique build + interface + isolation/numerics/evaluation validation. End comment optional; no trimming, extraction, byte completion or library fallback.",
+  "independent_generation": "No complete kernel examples, target implementations, source retrieval, or registered answers. Public API and mathematical reference only. Speed is not an acceptance gate.",
+  "shared_api_diagnostics": {
+    "text": "# Additional minimal API facts, targeted feedback v1\n\nApplies to the installed TileLang 0.1.12+cuda.git28bb2c7e, BW1000 gfx936, HIP6.3.25405 / torch2.5.1; generic two-row FP32 checksum probes in generation_planning09. No target implementation is supplied.\n- T.reduce_sum(src,dst,dim=axis,clear=True) takes Buffer/region operands. An indexed scalar dst is a BufferLoad; it has no shape. The 128-element fragment to one-element fragment probe passed at128threads. The direct33-element fragment mapping failed layout inference at128threads. Buffer-valid does not guarantee a legal layout; use initialized padding and a bounded layout that can be compiled for every task shape. These facts do not specify an operator solution.\n- T.sblock_attr exists. T.Kernel creates an active block frame here; the attribute at its top passed. Explicit T.sblock also passed. In a bare PrimFunc body before T.Kernel it fails with an out-of-frame error. T.import_source internally calls block attributes and has the same scope requirement. Inside Kernel, a terminated generic source string passed. A // comment without a final newline failed device compilation, so imported source text must terminate cleanly. Do not classify these errors as unavailable APIs.\n- Numerical feedback distinguishes first_violation (first actual tolerance failure, values and effective threshold) from worst_position (maximum absolute error, possibly within tolerance). Reference FP32 GEMM/C/D/SiLU stages may be reconstructed; candidate intermediate values remain unknown unless observed. Do not alter tolerance or formal reference.\n- Aim for complete executable correctness before speed. All eight original shapes, tails, explicit dtype boundaries, dynamic input/output ownership and extra inputs are evaluated. No project kernel imports, target answer lookup, or reference/library output fallback.\n- Matrix fragments and shared-memory tiles have physical extents used by the layout pass. Clipping a tile extent to an odd input dimension can make the iteration-to-thread mapping non-bijective. When a tail shape fails layout inference, test a supported physical tile with bounds-checked loads, neutral padding and guarded output stores. Verify the emitted module on divisible and non-divisible shapes.\n- For centered reductions, mask padded lanes at the point where each contribution enters the sum. Zero padding before subtracting a nonzero mean still contributes mean squared in the variance pass. Divide by the number of valid elements.\n- If the contract rounds an intermediate before multiple consumers, each consumer must read the rounded value, including any pass that recomputes it. Track the value used by the normalization numerator and the value used to form its row statistic independently.\n",
+    "sha256": "150c3745c4f7dd09ccc44a1400f01351390e78f014e4941928001a567e17cf0e"
+  }
+}

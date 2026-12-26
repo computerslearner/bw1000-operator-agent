@@ -1,0 +1,245 @@
+{
+  "spec_version": "hip-multishape-regimes-v1",
+  "description": "BW1000 (gfx936) multi-shape geometric regime definitions, hardware microarchitecture constraints, and native HIP optimization primitives anchored on the 2b1d4ef frozen G0 baseline.",
+  "baseline_anchor": {
+    "commit": "2b1d4ef",
+    "code_commit": "d484825",
+    "archive_path": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/acceptance-evidence.tar.gz",
+    "archive_sha256": "eac50e931c5af129c885900c01c02a5aa720a9e9074da14e0cf6adb4fb48f87d",
+    "release_member": "results/body-acceptance/release.json",
+    "acceptance_pass_rate": "93/100"
+  },
+  "hardware_microarch": {
+    "arch": "gfx936",
+    "product": "BW1000_H",
+    "toolchain": "DTK 25.04.2",
+    "compute_units": 80,
+    "simds_per_cu": 4,
+    "wavefront_size": 64,
+    "max_threads_per_block": 1024,
+    "max_waves_per_cu": 40,
+    "max_waves_per_simd": 10,
+    "lds_bytes_per_block": 65536,
+    "lds_bytes_per_cu": 65536,
+    "lds_banks": 32,
+    "cache_line_bytes": 64,
+    "vgpr_max": 256,
+    "vgpr_granule": 4,
+    "vgpr_occupancy_ladder": [
+      {"max_vgpr": 24, "waves_per_cu": 40},
+      {"max_vgpr": 32, "waves_per_cu": 32},
+      {"max_vgpr": 40, "waves_per_cu": 24},
+      {"max_vgpr": 48, "waves_per_cu": 20},
+      {"max_vgpr": 64, "waves_per_cu": 16},
+      {"max_vgpr": 84, "waves_per_cu": 12},
+      {"max_vgpr": 128, "waves_per_cu": 8},
+      {"max_vgpr": 256, "waves_per_cu": 4}
+    ],
+    "sgpr_per_simd": 800,
+    "sgpr_granule": 8,
+    "sgpr_max": 104,
+    "sgpr_safe_no_limit": 80,
+    "agpr_supported": false,
+    "agpr_note": "No separate AGPR file on gfx936; FP32 v_mmac accumulators consume VGPR directly.",
+    "dispatch_floor_us": 4.0
+  },
+  "task_family_map": {
+    "add_relu_fp16_v1": "elementwise",
+    "silu_fp16_dev_v1": "elementwise",
+    "swiglu_fp16_v1": "swiglu",
+    "reduce_sum_v1": "row_reduction_norm",
+    "softmax_v1": "row_reduction_norm",
+    "rmsnorm_v1": "row_reduction_norm",
+    "layernorm_compat_v1": "row_reduction_norm",
+    "residual_rmsnorm_v1": "row_reduction_norm",
+    "matmul_v1": "matmul_and_fused",
+    "matmul_bias_silu_v1": "matmul_and_fused"
+  },
+  "operator_families": {
+    "elementwise": {
+      "axes": ["N"],
+      "regimes": [
+        {
+          "regime_id": "decode_tiny",
+          "predicate_desc": "NUMEL <= 4096",
+          "skip_default_search": true,
+          "bottleneck_prior": "host_dispatch_floor_4us"
+        },
+        {
+          "regime_id": "medium_aligned",
+          "predicate_desc": "4096 < NUMEL <= 1048576 and NUMEL % 8 == 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "l2_resident_vectorization"
+        },
+        {
+          "regime_id": "large_streaming",
+          "predicate_desc": "NUMEL > 1048576 and NUMEL % 8 == 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "hbm_streaming_bandwidth"
+        },
+        {
+          "regime_id": "unaligned_tail",
+          "predicate_desc": "NUMEL > 4096 and NUMEL % 8 != 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "vectorized_bulk_with_scalar_tail"
+        }
+      ]
+    },
+    "swiglu": {
+      "axes": ["T", "I"],
+      "regimes": [
+        {
+          "regime_id": "decode_tiny",
+          "predicate_desc": "T * I <= 4096",
+          "skip_default_search": true,
+          "bottleneck_prior": "host_dispatch_floor_4us"
+        },
+        {
+          "regime_id": "medium_aligned",
+          "predicate_desc": "4096 < T * I <= 1048576 and I % 8 == 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "l2_resident_vectorization"
+        },
+        {
+          "regime_id": "large_streaming",
+          "predicate_desc": "T * I > 1048576 and I % 8 == 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "hbm_streaming_bandwidth"
+        },
+        {
+          "regime_id": "unaligned_tail",
+          "predicate_desc": "T * I > 4096 and I % 8 != 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "vectorized_bulk_with_scalar_tail"
+        }
+      ]
+    },
+    "row_reduction_norm": {
+      "axes": ["M", "N"],
+      "regimes": [
+        {
+          "regime_id": "decode_short",
+          "predicate_desc": "M <= 16 and N <= 256",
+          "skip_default_search": true,
+          "bottleneck_prior": "host_dispatch_floor_4us"
+        },
+        {
+          "regime_id": "irregular_row_tail",
+          "predicate_desc": "N % 8 != 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "row_tail_vector_and_rounding_guard"
+        },
+        {
+          "regime_id": "tall_narrow",
+          "predicate_desc": "M >= 512 and N <= 1024",
+          "skip_default_search": false,
+          "bottleneck_prior": "multi_row_wave_occupancy"
+        },
+        {
+          "regime_id": "wide_aligned",
+          "predicate_desc": "N >= 2048 and N % 8 == 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "wide_row_vec128_and_wave64_reduction"
+        },
+        {
+          "regime_id": "balanced_aligned",
+          "predicate_desc": "remaining aligned medium rows",
+          "skip_default_search": false,
+          "bottleneck_prior": "balanced_wave64_row_mapping"
+        }
+      ]
+    },
+    "matmul_and_fused": {
+      "axes": ["M", "N", "K"],
+      "regimes": [
+        {
+          "regime_id": "small_decode",
+          "predicate_desc": "max(M, N, K) <= 128",
+          "skip_default_search": true,
+          "bottleneck_prior": "host_dispatch_floor_4us"
+        },
+        {
+          "regime_id": "irregular_tail",
+          "predicate_desc": "M % 16 != 0 or N % 16 != 0 or K % 16 != 0",
+          "skip_default_search": false,
+          "bottleneck_prior": "tail_branch_divergence_and_k_peel"
+        },
+        {
+          "regime_id": "medium_cu_fill",
+          "predicate_desc": "M % 16 == 0 and N % 16 == 0 and K % 16 == 0 and M * N <= 262144",
+          "skip_default_search": false,
+          "bottleneck_prior": "cu_underutilization_below_80_cu"
+        },
+        {
+          "regime_id": "wide_long_k",
+          "predicate_desc": "M % 16 == 0 and N % 16 == 0 and K % 16 == 0 and N >= 2 * M and N >= 1024",
+          "skip_default_search": false,
+          "bottleneck_prior": "l2_b_reuse_and_wide_mmac_tile"
+        },
+        {
+          "regime_id": "tall_long_k",
+          "predicate_desc": "M % 16 == 0 and N % 16 == 0 and K % 16 == 0 and M >= 2 * N and M >= 1024",
+          "skip_default_search": false,
+          "bottleneck_prior": "mmac_precision_throughput_and_l2_a_reuse"
+        },
+        {
+          "regime_id": "large_square",
+          "predicate_desc": "remaining aligned large matrices",
+          "skip_default_search": false,
+          "bottleneck_prior": "mmac_lds_double_buffer_and_vgpr_cap"
+        }
+      ]
+    }
+  },
+  "primitives": [
+    {
+      "primitive_id": "vec128_uint4_main_scalar_tail",
+      "applicable_families": ["elementwise", "swiglu", "row_reduction_norm"],
+      "target_bottlenecks": ["memory_bandwidth_vectorization", "vectorized_bulk_with_scalar_tail", "row_tail_vector_and_rounding_guard", "wide_row_vec128_and_wave64_reduction"],
+      "gfx936_constraints": "Use 128-bit uint4/float4 loads (8xFP16) on aligned bulk prefix (N & ~7) and predicated scalar tail [N & ~7, N); verify global_load_dwordx4 ratio increases without VGPR spill.",
+      "falsification_rule": "Reject if global_load_dwordx4 ratio stays near 0, L2 read amplification rises, or paired wall speedup fails 1+max(3%,3d)."
+    },
+    {
+      "primitive_id": "wave64_shfl_xor_tree_reduce",
+      "applicable_families": ["row_reduction_norm"],
+      "target_bottlenecks": ["wide_row_vec128_and_wave64_reduction", "balanced_wave64_row_mapping", "multi_row_wave_occupancy"],
+      "gfx936_constraints": "Reduce across all 64 lanes with __shfl_xor(val, offset, 64) for offset=32,16,8,4,2,1; use tiny LDS array [num_waves] for cross-wave merge; single-wave blocks need zero LDS barrier.",
+      "falsification_rule": "Reject if s_barrier density does not decrease or numerical tail/cancellation checks fail."
+    },
+    {
+      "primitive_id": "multi_row_wave_group",
+      "applicable_families": ["row_reduction_norm"],
+      "target_bottlenecks": ["multi_row_wave_occupancy", "balanced_wave64_row_mapping"],
+      "gfx936_constraints": "Assign 1 Wave64 per row and pack 2 or 4 rows per workgroup (128 or 256 threads) with exact row bounds check (row < HIP_DIM_M).",
+      "falsification_rule": "Reject if grid_blocks drops below 80 CUs or paired wall regresses on any shape in the regime."
+    },
+    {
+      "primitive_id": "lds_pad_b128_double_buffer",
+      "applicable_families": ["matmul_and_fused"],
+      "target_bottlenecks": ["mmac_lds_double_buffer_and_vgpr_cap", "l2_b_reuse_and_wide_mmac_tile", "mmac_precision_throughput_and_l2_a_reuse"],
+      "gfx936_constraints": "Pad shared memory stride (+8 half) to avoid 32-bank LDS conflicts; keep total LDS <= 65536 B and VGPR <= 128 (8 waves/CU) because AGPR=0.",
+      "falsification_rule": "Reject if scratch_spill_bytes > 0, VGPR > 128 causes occupancy cliff without wall gain, or ds_read_b128 fails to improve."
+    },
+    {
+      "primitive_id": "mmac_f16_in_f32_acc_dual_round_epilogue",
+      "applicable_families": ["matmul_and_fused"],
+      "target_bottlenecks": ["mmac_precision_throughput_and_l2_a_reuse", "mmac_lds_double_buffer_and_vgpr_cap", "cu_underutilization_below_80_cu"],
+      "gfx936_constraints": "Use __builtin_amdgcn_mmac_f32_16x16x16f16 (FP16 inputs, FP32 VGPR accumulators); for matmul_bias_silu_v1 strictly preserve c=half(acc), d=half(float(c)+float(bias)), y=half(silu(float(d))).",
+      "falsification_rule": "Reject if fused numerical tolerance fails or v_mmac_f32_16x16x16_f16 is absent in gfx936 assembly."
+    },
+    {
+      "primitive_id": "l2_tile_swizzle_group",
+      "applicable_families": ["matmul_and_fused"],
+      "target_bottlenecks": ["l2_b_reuse_and_wide_mmac_tile", "mmac_precision_throughput_and_l2_a_reuse", "mmac_lds_double_buffer_and_vgpr_cap"],
+      "gfx936_constraints": "Group workgroup tile coordinates in swizzled slabs of size GROUP_M (e.g. 4 or 8) with remainder-safe fallback for non-divisible grid dimensions.",
+      "falsification_rule": "Reject if L2 hit rate does not increase or L2 read amplification does not drop on long-K shapes."
+    },
+    {
+      "primitive_id": "interior_fast_fringe_clamped_mmac",
+      "applicable_families": ["matmul_and_fused"],
+      "target_bottlenecks": ["tail_branch_divergence_and_k_peel"],
+      "gfx936_constraints": "Hoist interior block check (by < M/BM && bx < N/BN) outside the K loop; use unmasked vector loads inside interior blocks and bounds-guarded loads with zero fill on fringe tiles and K remainder.",
+      "falsification_rule": "Reject if tail_probe fails, out-of-bounds read occurs, or paired wall fails to beat G0 on irregular_tail."
+    }
+  ]
+}

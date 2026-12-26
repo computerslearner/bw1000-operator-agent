@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BW1000 HCU hardware snapshot",
+  "type": "object",
+  "required": ["schema_version", "identity", "limits", "software", "kernel_static", "kernel_dynamic", "field_status", "binding", "provenance"],
+  "properties": {
+    "schema_version": {"const": "hcu-hardware-v1"},
+    "identity": {
+      "type": "object",
+      "required": ["product", "arch", "arch_family", "wavefront_size", "compute_units", "pci_bus_id"],
+      "properties": {
+        "product": {"type": ["string", "null"]},
+        "arch": {"type": "string", "minLength": 1},
+        "arch_family": {"type": "string", "minLength": 1},
+        "wavefront_size": {"type": ["integer", "null"], "minimum": 1},
+        "compute_units": {"type": ["integer", "null"], "minimum": 1},
+        "pci_bus_id": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "required": ["max_threads_per_block", "max_threads_per_compute_unit", "max_block_dimensions", "max_grid_dimensions", "lds_bytes_per_block", "lds_bytes_per_compute_unit", "registers_per_block", "device_memory_bytes"],
+      "properties": {
+        "max_threads_per_block": {"type": ["integer", "null"], "minimum": 0},
+        "max_threads_per_compute_unit": {"type": ["integer", "null"], "minimum": 0},
+        "max_block_dimensions": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 0}},
+        "max_grid_dimensions": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 0}},
+        "lds_bytes_per_block": {"type": ["integer", "null"], "minimum": 0},
+        "lds_bytes_per_compute_unit": {"type": ["integer", "null"], "minimum": 0},
+        "registers_per_block": {"type": ["integer", "null"], "minimum": 0},
+        "device_memory_bytes": {"type": ["integer", "null"], "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "memory": {
+      "type": "object",
+      "properties": {
+        "device_clock_khz": {"type": ["integer", "null"], "minimum": 0},
+        "memory_clock_khz": {"type": ["integer", "null"], "minimum": 0},
+        "memory_bus_width_bits": {"type": ["integer", "null"], "minimum": 0},
+        "theoretical_bandwidth_bytes_per_second": {"type": ["integer", "null"], "minimum": 0},
+        "bandwidth_source": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "software": {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
+    "kernel_static": {"type": "object", "additionalProperties": true},
+    "kernel_dynamic": {"type": "object", "additionalProperties": true},
+    "field_status": {"type": "object", "additionalProperties": true},
+    "binding": {
+      "type": "object",
+      "required": ["candidate_id", "shape_id", "profile_sha256", "device_package_sha256"],
+      "properties": {
+        "candidate_id": {"type": ["string", "null"]},
+        "shape_id": {"type": ["string", "null"]},
+        "profile_sha256": {"type": ["string", "null"]},
+        "device_package_sha256": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "provenance": {"type": "object", "additionalProperties": true}
+  },
+  "additionalProperties": false
+}

@@ -33,3 +33,7 @@ M=128、N=18944、K=3584、64×128×16 和 128 线程的完整调用对照中，
 
 
 宽投影和小尾矩阵都应直接与 FP16 torch.mm 配对。在 (M,N,K)=(127,18944,3584) 和 (43,271,149)，同卡库通过抵消、错位和尾项检查，可作为工程分派。新的 MMAC tile 需要同时量化相对已发布内核与该库的差距。 数据见 results/engineering/operator_skills/depth11/comparisons.json。
+
+每轮 MatMul 提案先读取当前 `hcu-hardware-v1` 快照。`gfx936` 与 FP16 输入可以选择 `isa_path` 路线，前提是同一候选的目标编译和设备包反汇编包含合法 `v_mmac_f32_16x16x16_f16` 证据。静态 opcode 只能证明编译产物存在矩阵指令，动态 MMAC 次数、利用率、occupancy 和实际带宽仍需 hipprof 或其他已校准计数器提供。缺少这些计数时在 `resource_prediction` 中保持 `source=prediction`，并把下一步设为 `measurement`。
+
+快照中的 64-wide wavefront、80 CU、每块 65536 B LDS、每块 196608 个寄存器和 1024 线程上限用于筛选 tile、K tile、线程映射与流水级数。模型每轮只改变一个机制族，并在 `shape_ids` 中明确作用形状。提案必须同时引用冻结硬件 evidence ID 与父候选证据，候选的 grid、block、动态 LDS、VGPR、SGPR、设备包摘要和 Profile 只能沿同一 PCI 与形状绑定。

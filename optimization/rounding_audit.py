@@ -1,6 +1,7 @@
 """Verify both FP16 rounding boundaries on the exact compiled MatMul+Bias+SiLU package."""
 import argparse
 import json
+import os
 from pathlib import Path
 
 TASK = "matmul_bias_silu_v1"
@@ -92,9 +93,14 @@ def audit(study):
                 attempts = list(folder.glob("score-*"))
                 work = folder/f"score-{len(attempts)+1}"
                 command,bind = container(work, memory="4g")
-                bind(package,PACKAGES/package.name)
+                host_mode = os.environ.get("HLK_ISOLATION_MODE") == "host"
+                if host_mode:
+                    package_arg = str(package)
+                else:
+                    bind(package,PACKAGES/package.name)
+                    package_arg = str(PACKAGES/package.name)
                 log = run_container(work,command,["-m","optimization.rounding_audit","--package",
-                                                   str(PACKAGES/package.name)],90,slot)
+                                                   package_arg],90,slot)
                 lines = [line.partition("=")[2] for line in log.read_text().splitlines() if line.startswith("ROUNDING_RESULT=")]
                 if len(lines) != 1:
                     raise ValueError("missing isolated rounding results")

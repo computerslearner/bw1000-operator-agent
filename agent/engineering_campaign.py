@@ -17,7 +17,7 @@ from runner.contract import ROOT
 DEFAULT_LIMITS = {"model": 2, "patch": 2, "profile": 1, "pair": 8, "wall": 1800}
 
 
-def start(identifier, task, shape, *, release=MANIFEST, limits=None, profile=None, comparison_profile=None):
+def start(identifier, task, shape, *, release=MANIFEST, limits=None, profile=None, comparison_profile=None, hardware_snapshot=None):
     from agent.release_targets import targets
     catalog = targets(Path(release))["tasks"][task]
     key = "x".join(map(str, shape))
@@ -25,12 +25,16 @@ def start(identifier, task, shape, *, release=MANIFEST, limits=None, profile=Non
     if row is None or row["campaign_shape_id"] is None or catalog["engineering_evaluation"] is None:
         raise ValueError("shape has no deployed source experiment entry")
     baseline = bound(catalog["engineering_evaluation"])
-    state = campaign.start(identifier, baseline=baseline, mode="F3", profile=profile,
+    start_kwargs = dict(identifier=identifier, baseline=baseline, mode="F3", profile=profile,
         comparison_profile=comparison_profile, target_shape=row["campaign_shape_id"],
         operator_skill=True, library_feedback=True, repair_feedback="v2",
+        hardware_snapshot=hardware_snapshot,
         limits={**DEFAULT_LIMITS, **(limits or {})}, canonical_context=True,
         focus="Optimize this engineering shape against its editable parent and the measured released backend. "
               "Use the failure or measured trial to revise the next hypothesis, or explain why stopping is justified.")
+    if hardware_snapshot is not None:
+        start_kwargs["target_speedup"] = 1.5
+    state = campaign.start(**start_kwargs)
     freeze(campaign.location(identifier) / "entry.json", {
         "release": receipt(Path(release).resolve()), "task": task, "shape": shape,
         "baseline": catalog["engineering_evaluation"], "published_backend": row["backend"]})
@@ -93,6 +97,7 @@ def main():
     new.add_argument("--release", type=Path, default=MANIFEST)
     new.add_argument("--profile", type=Path)
     new.add_argument("--comparison-profile", type=Path)
+    new.add_argument("--hardware-snapshot", type=Path)
     for name, default in DEFAULT_LIMITS.items():
         new.add_argument("--profile-budget" if name == "profile" else "--" + name, dest="limit_" + name,
                          type=int, default=default)
@@ -107,6 +112,7 @@ def main():
             shape = [int(n) for n in args.shape.split("x")]
             start(args.id, args.task, shape, release=args.release, profile=args.profile,
                   comparison_profile=args.comparison_profile,
+                  hardware_snapshot=args.hardware_snapshot,
                   limits={k: getattr(args, "limit_" + k) for k in campaign.LIMITS})
         if not args.bound_worker:
             from runner.device_pool import MASKS, binding_environment

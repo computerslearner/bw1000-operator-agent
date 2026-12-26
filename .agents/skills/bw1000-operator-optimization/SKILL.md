@@ -35,6 +35,14 @@ OP05 的 D07 可用 `--history-record op05-d07-original` 绑定 7×1003 的慢�
 
 Qwen2.5-7B 注意力后的 BF16 RMSNorm 使用[两次舍入与整请求评价](references/qwen2-rmsnorm-bf16.md)。HCU 工程可通过 `python -m agent.qwen_norm_advisor --help` 用实际父版 Profile 选择行分组或单发射融合。
 
+## 硬件上下文协议
+
+Source campaign 会冻结一份 `hcu-hardware-v1` 快照并把摘要作为 evidence ID 注入每轮请求。模型必须结合快照中的架构、wavefront、CU、线程上限、LDS、寄存器和工具链选择路线。候选的编译产物、设备包、Profile 和形状证据要沿同一候选与同一物理 PCI 绑定。
+
+快照中的 `kernel_static` 只表示编译或反汇编可观察内容。`kernel_dynamic` 中的 `mmac_instructions`、`occupancy`、`dram_bytes` 和寄存器活跃度缺失时保持 `null` 或 `unknown`。静态 MMAC opcode 不能推导动态执行次数或利用率。预测资源写入 `resource_prediction` 并标记 `source=prediction`，实测资源必须引用当前候选的 Profile 或设备包证据。
+
+每轮 patch 或 repair 选择一个机制族并显式填写 `mechanism`、`route`、`shape_ids`、`hardware_evidence_ids` 和 `resource_prediction`。证据不足时提交 `measurement` 路线，先完成编译、反汇编、完整调用正确性和同卡配对，再评价收益。
+
 
 八题可用 `optimization.release_dispatch.prepare(task, *inputs)` 为固定输入缓冲区准备完整调用，调用返回的函数即可取得新输出。准备阶段验证布局、数值契约与物理卡，复用阶段允许原地更新输入值。矩阵开发计时关闭 TF32 与 FP16 低精度归约。F1–F3 源码 campaign 在 `--operator-skill --target-shape D05` 基础上可加 `--library-feedback`；DAG 与 MCP 使用 `library_feedback: true`。控制器按物理 PCI、登记轴序、数值参考与形状查询并冻结配对记录。引用时注明被测实现，候选更换后重新做正确性和计时。
 

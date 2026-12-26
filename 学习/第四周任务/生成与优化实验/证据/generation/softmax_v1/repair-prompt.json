@@ -1,0 +1,320 @@
+{
+  "task": {
+    "task_id": "Softmax-FP16",
+    "task_key": "softmax_v1",
+    "spec_version": "thesis-dev-v1",
+    "numeric_profile": "FP16-dev-v1"
+  },
+  "input_order": [
+    "x"
+  ],
+  "shape_axes": [
+    "M",
+    "N"
+  ],
+  "input_dtype": "float16",
+  "output_dtype": "float16",
+  "plan": {
+    "block": 256,
+    "threads": 128
+  },
+  "shapes": [
+    {
+      "shape_id": "D01",
+      "M": 1,
+      "N": 128
+    },
+    {
+      "shape_id": "D02",
+      "M": 16,
+      "N": 256
+    },
+    {
+      "shape_id": "D03",
+      "M": 128,
+      "N": 1024
+    },
+    {
+      "shape_id": "D04",
+      "M": 512,
+      "N": 4096
+    },
+    {
+      "shape_id": "D05",
+      "M": 4096,
+      "N": 256
+    },
+    {
+      "shape_id": "D06",
+      "M": 32,
+      "N": 8192
+    },
+    {
+      "shape_id": "D07",
+      "M": 7,
+      "N": 1003
+    },
+    {
+      "shape_id": "D08",
+      "M": 129,
+      "N": 4097
+    }
+  ],
+  "tolerance": {
+    "state": "provisional",
+    "version": "Softmax-FP16-dev-v1",
+    "atol": 1e-05,
+    "rtol": 0.001
+  },
+  "reference": "\"\"\"Independent reference for Softmax-FP16.\"\"\"\nimport torch\nfrom runner.weekly import WeeklyTask\n\nTASK = WeeklyTask('softmax_v1', 'Softmax-FP16', ('x',), ('M', 'N'), (\"D03\", \"D07\"),\n                  1e-05, 0.001, spec_version=\"thesis-dev-v1\", numeric_profile=\"FP16-dev-v1\",\n                  input_dtype=\"float16\", output_dtype=\"float16\",\n                  precision_description=\"float16 inputs and output with float32 intermediate arithmetic\")\n\n\ndef validate_inputs(x):\n    inputs = (x,)\n    if any(x.dtype != torch.float16 or not x.numel() or not x.is_contiguous()\n           or x.device != inputs[0].device or not bool(torch.isfinite(x).all()) for x in inputs):\n        raise ValueError(\"expected finite contiguous FP16 inputs on one device\")\n    if x.ndim != 2:\n        raise ValueError(\"expected X[M,N] with matching affine vectors\")\n\n\ndef reference(x):\n    return torch.softmax(x.float(), dim=-1).half()\n\n\ndef make_inputs(row):\n    m, n = row[\"M\"], row[\"N\"]\n    shapes = ((m, n), )\n    if row[\"pattern\"] == \"uniform\":\n        generator = torch.Generator().manual_seed(row[\"seed\"])\n        return tuple((torch.rand(shape, generator=generator) * 2 - 1).half() for shape in shapes)\n    values = tuple(torch.zeros(shape, dtype=torch.float16) for shape in shapes)\n    if row[\"pattern\"] == \"tail_probe\":\n        values[0][:, -1] = 0.75\n    elif row[\"pattern\"] != \"zeros\":\n        raise ValueError(\"unknown development pattern\")\n    return values\n",
+  "reference_sha256": "ae26b10fe6e60a9dad891367e9b4e1a74092f5cbcb071f364df11320d6d66cd4",
+  "target": {
+    "backend": "hcu",
+    "tilelang": "0.1.12+cuda.git28bb2c7e",
+    "hip": "6.3.25405"
+  },
+  "contract": {
+    "adapter_version": 1,
+    "task_key": "softmax_v1",
+    "task_id": "Softmax-FP16",
+    "spec_version": "thesis-dev-v1",
+    "numeric_profile": "FP16-dev-v1",
+    "task_hash": "fa295cd082048345aa668d558a4e3b481bccff46c280ffb02d59ebb959829474",
+    "inputs": [
+      "x"
+    ],
+    "shape_axes": [
+      "M",
+      "N"
+    ],
+    "input_dtype": "float16",
+    "output_dtype": "float16",
+    "scope": "all",
+    "checks": 18,
+    "numeric_contract": "float16 inputs and output with float32 intermediate arithmetic",
+    "tolerance": {
+      "state": "provisional",
+      "version": "Softmax-FP16-dev-v1",
+      "atol": 1e-05,
+      "rtol": 0.001
+    },
+    "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17"
+  },
+  "contract_text": "# Softmax-FP16 development contract\n\nstable last-axis max subtraction, exp and normalization in FP32; FP16 output\n\nForward only with finite contiguous FP16 inputs on one device. Bounded development inputs in [-1,1]. Separate input and output buffers. Tolerances are provisional development gates.\n",
+  "generation_policy": "contract_source_v6",
+  "platform_api": {
+    "text": "# HCU source generation API facts\n\nThis file is API context, not a solution for any task. Numerical semantics and axes come only from the bound task.\nInstalled TileLang 0.1.12+28bb2c7e, target kind hcu, mcpu from torch.cuda.get_device_properties(0).gcnArchName.split(\":\")[0].\nUse import torch, import tilelang, import tilelang.language as T; torch is for target discovery and empty workspace metadata only.\nUse @T.prim_func, explicit T.Tensor((dims...), \"float16\"/\"float32\"), with T.Kernel(grid..., threads=threads), T.Parallel and T.serial.\nbuild returns a compiled callable accepting (*inputs, output). Output belongs to caller. No torch arithmetic/library reference fallback.\nT.alloc_fragment(shape, dtype), T.alloc_shared(shape,dtype), T.clear(buffer), T.copy(source_region,destination). A Python numeric literal cannot serve as the source of a region copy. Use the constant in a scalar expression or initialize a buffer with T.fill(buffer,value).\nT.reduce_sum(src,dst,dim=axis,clear=True), T.reduce_max(src,dst,dim=axis,clear=True) are reduction forms. T.max(a,b) is scalar max.\nFP32 intermediates require explicit T.Cast(\"float32\", input), with explicit FP16 cast at each contract rounding boundary.\nPrimFunc scalar assignments are lexical immutable bindings: keep row/col and intermediate values in their defining region. Mutable accumulators require T.alloc_var/fragment and supported updates.\nDo not invent scalar variable names or use a loop-local binding outside that loop.\nTail masks and initialized padding are required when dimensions are not multiples of a tile.\nT.gemm may select matrix intrinsics. Installed HCU codegen emits old __builtin_hcu_mmac_f32_16x16x16_f16 while clang registers __builtin_amdgcn_mmac_f32_16x16x16f16.\nA scoped T.import_source(\"#define __builtin_hcu_mmac_f32_16x16x16_f16 __builtin_amdgcn_mmac_f32_16x16x16f16\\n\") was independently compiled/run on gfx936 (matrix_path04); vendor source is unchanged. This is API compatibility only, not numerical conformance.\nDo not use unavailable CUDA-only target/features. Passing a small matrix or accumulation witness does not prove a full task.\nDo not infer saturation, occupancy, or a good tile from names; this task values correctness and executable code, not speed.\n\nLearning pilot first-draft rules: retain the task dtype, build signature and caller-owned output. Use a positive launch grid, guard every tail access, and ensure each output has a unique writer. Give each valid input exactly one reduction contribution. Use the proven reduction primitives and the contract accumulator precision. Do not shadow the outer threads parameter with a local value. Parallel iterations must not write the same partial slot without a valid reduction. Keep inactive lanes participating in uniform required synchronization with the correct identity. Do not specialize to a measured test case.\n\nGeneric compile interface: tilelang.compile(prim_func, target={\"kind\":\"hcu\",\"mcpu\":arch}); arch is torch.cuda.get_device_properties(0).gcnArchName.split(\":\")[0]. No operator body is supplied.\nCaller ABI: build(M, N, block=256, threads=128) returns a callable invoked as kernel(x, output). Shape arguments are positional. Both launch parameters are passed by keyword.\n",
+    "sha256": "f4d4ac9d6c2d371ffd3b8ae56b8d307c584b06fc9a0d69c1409380a67f4ab2cd"
+  },
+  "output_protocol": "Entire reply must be a complete original Python module, stop + AST + unique build + interface + isolation/numerics/evaluation validation. End comment optional; no trimming, extraction, byte completion or library fallback.",
+  "independent_generation": "No complete kernel examples, target implementations, source retrieval, or registered answers. Public API and mathematical reference only. Speed is not an acceptance gate.",
+  "shared_api_diagnostics": {
+    "text": "# Additional minimal API facts, targeted feedback v1\n\nApplies to the installed TileLang 0.1.12+cuda.git28bb2c7e, BW1000 gfx936, HIP6.3.25405 / torch2.5.1; generic two-row FP32 checksum probes in generation_planning09. No target implementation is supplied.\n- T.reduce_sum(src,dst,dim=axis,clear=True) takes Buffer/region operands. An indexed scalar dst is a BufferLoad; it has no shape. The 128-element fragment to one-element fragment probe passed at128threads. The direct33-element fragment mapping failed layout inference at128threads. Buffer-valid does not guarantee a legal layout; use initialized padding and a bounded layout that can be compiled for every task shape. These facts do not specify an operator solution.\n- T.sblock_attr exists. T.Kernel creates an active block frame here; the attribute at its top passed. Explicit T.sblock also passed. In a bare PrimFunc body before T.Kernel it fails with an out-of-frame error. T.import_source internally calls block attributes and has the same scope requirement. Inside Kernel, a terminated generic source string passed. A // comment without a final newline failed device compilation, so imported source text must terminate cleanly. Do not classify these errors as unavailable APIs.\n- Numerical feedback distinguishes first_violation (first actual tolerance failure, values and effective threshold) from worst_position (maximum absolute error, possibly within tolerance). Reference FP32 GEMM/C/D/SiLU stages may be reconstructed; candidate intermediate values remain unknown unless observed. Do not alter tolerance or formal reference.\n- Aim for complete executable correctness before speed. All eight original shapes, tails, explicit dtype boundaries, dynamic input/output ownership and extra inputs are evaluated. No project kernel imports, target answer lookup, or reference/library output fallback.\n- Matrix fragments and shared-memory tiles have physical extents used by the layout pass. Clipping a tile extent to an odd input dimension can make the iteration-to-thread mapping non-bijective. When a tail shape fails layout inference, test a supported physical tile with bounds-checked loads, neutral padding and guarded output stores. Verify the emitted module on divisible and non-divisible shapes.\n- For centered reductions, mask padded lanes at the point where each contribution enters the sum. Zero padding before subtracting a nonzero mean still contributes mean squared in the variance pass. Divide by the number of valid elements.\n- If the contract rounds an intermediate before multiple consumers, each consumer must read the rounded value, including any pass that recomputes it. Track the value used by the normalization numerator and the value used to form its row statistic independently.\n",
+    "sha256": "150c3745c4f7dd09ccc44a1400f01351390e78f014e4941928001a567e17cf0e"
+  },
+  "previous_result": {
+    "stage": "evaluate",
+    "status": "failed",
+    "error": "RuntimeError: container failed, exit 1: /srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212/results/source_generation/20261212_165304_748901_a63863/evaluation-1/compile/process.log",
+    "prior_files": {
+      "generated.py": "\n\nimport torch\nimport tilelang\nimport tilelang.language as T\n\n\ndef _arch() -> str:\n    return torch.cuda.get_device_properties(0).gcnArchName.split(\":\")[0]\n\n\ndef build(M: int, N: int, block: int = 256, threads: int = 128):\n    if M <= 0 or N <= 0:\n        raise ValueError(\"M and N must be positive\")\n    if threads <= 0:\n        raise ValueError(\"threads must be positive\")\n\n    # Keep a bounded physical tile.  The tile is always a multiple of the\n    # launch width, which avoids non-bijective tail layouts.  Bounds checks\n    # and neutral padding make arbitrary N safe.\n    tile = int(block)\n    if tile < threads:\n        tile = threads\n    tile = ((tile + threads - 1) // threads) * threads\n\n    num_tiles = (N + tile - 1) // tile\n\n    @T.prim_func\n    def softmax_fp16(\n        x: T.Tensor((M, N), \"float16\"),\n        y: T.Tensor((M, N), \"float16\"),\n    ):\n        with T.Kernel(M, threads=threads) as row:\n            # Shared row storage in FP32.  This is the only place where the\n            # row is materialized; all arithmetic below is FP32.\n            row_f32 = T.alloc_shared((tile,), \"float32\")\n\n            # Per-thread partial statistics.  One element per physical thread.\n            max_part = T.alloc_shared((threads,), \"float32\")\n            sum_part = T.alloc_shared((threads,), \"float32\")\n\n            # Row-wide broadcast statistics.\n            row_max = T.alloc_shared((1,), \"float32\")\n            row_sum = T.alloc_shared((1,), \"float32\")\n\n            # Fragments used by the reduction primitives.\n            max_frag = T.alloc_fragment((1,), \"float32\")\n            sum_frag = T.alloc_fragment((1,), \"float32\")\n\n            # ------------------------------------------------------------------\n            # Pass 1: stable row maximum.\n            # ------------------------------------------------------------------\n            T.fill(max_part, -3.4028234663852886e38)\n\n            for tile_id in T.serial(num_tiles):\n                base = tile_id * tile\n\n                # Load one bounded tile into FP32 shared memory.  Invalid\n                # lanes are filled with -inf so they cannot affect max.\n                for i in T.Parallel(tile):\n                    col = base + i\n                    if col < N:\n                        row_f32[i] = T.Cast(\"float32\", x[row, col])\n                    else:\n                        row_f32[i] = -3.4028234663852886e38\n\n                # Each thread reduces a strided subset of the tile.\n                for t in T.Parallel(threads):\n                    local_max = -3.4028234663852886e38\n                    for j in T.serial(tile // threads):\n                        idx = t + j * threads\n                        local_max = T.max(local_max, row_f32[idx])\n                    max_part[t] = local_max\n\n                # Reduce the thread partials to one value for this tile.\n                T.reduce_max(max_part, max_frag, dim=0, clear=True)\n\n                # Keep the running row maximum.\n                if tile_id == 0:\n                    row_max[0] = max_frag[0]\n                else:\n                    row_max[0] = T.max(row_max[0], max_frag[0])\n\n            # ------------------------------------------------------------------\n            # Pass 2: exp(x - row_max) and row sum.\n            # ------------------------------------------------------------------\n            T.fill(sum_part, 0.0)\n\n            for tile_id in T.serial(num_tiles):\n                base = tile_id * tile\n\n                # Reload and exponentiate with the final stable maximum.\n                for i in T.Parallel(tile):\n                    col = base + i\n                    if col < N:\n                        val = T.Cast(\"float32\", x[row, col])\n                        row_f32[i] = T.exp(val - row_max[0])\n                    else:\n                        row_f32[i] = 0.0\n\n                # Each thread sums its strided subset.\n                for t in T.Parallel(threads):\n                    local_sum = 0.0\n                    for j in T.serial(tile // threads):\n                        idx = t + j * threads\n                        local_sum = local_sum + row_f32[idx]\n                    sum_part[t] = local_sum\n\n                # Reduce thread partials.\n                T.reduce_sum(sum_part, sum_frag, dim=0, clear=True)\n\n                # Accumulate the row sum.\n                if tile_id == 0:\n                    row_sum[0] = sum_frag[0]\n                else:\n                    row_sum[0] = row_sum[0] + sum_frag[0]\n\n            # ------------------------------------------------------------------\n            # Pass 3: normalize and write FP16 output.\n            # ------------------------------------------------------------------\n            inv_sum = 1.0 / row_sum[0]\n\n            for tile_id in T.serial(num_tiles):\n                base = tile_id * tile\n\n                # Recompute exp in FP32 and multiply by the reciprocal sum.\n                # This avoids storing a second full row and keeps the\n                # normalization numerator and denominator in FP32.\n                for i in T.Parallel(tile):\n                    col = base + i\n                    if col < N:\n                        val = T.Cast(\"float32\", x[row, col])\n                        out_val = T.exp(val - row_max[0]) * inv_sum\n                        y[row, col] = T.Cast(\"float16\", out_val)\n\n    return tilelang.compile(\n        softmax_fp16,\n        target={\"kind\": \"hcu\", \"mcpu\": _arch()},\n    )\n\n\n# END_GENERATED_MODULE"
+    },
+    "instruction": "Return only the hash-bound local edit JSON described in the system instruction.",
+    "compiler_diagnostics": [
+      "    max_part[t] = local_max\n  File \"/srv/shaowenjie-storage/hlk/third_party/tilelang-hygon/tilelang/language/eager/builder.py\", line 703, in rval\n    raise RuntimeError(\nRuntimeError: Immutable variable `local_max` is used outside its defining region!\nvariable `local_max` is defined in frame: script.ir_builder.tirx.ForFrame(stmts=(t = T.int32()\nj = T.int32()"
+    ],
+    "response_diagnostic": {
+      "finish_reason": "stop",
+      "usage": {
+        "total_tokens": 8492,
+        "completion_tokens": 5439,
+        "prompt_tokens": 3053,
+        "reasoning_tokens": 4095
+      },
+      "final_text_tail": "loat32\", x[row, col])\n                        row_f32[i] = T.exp(val - row_max[0])\n                    else:\n                        row_f32[i] = 0.0\n\n                # Each thread sums its strided subset.\n                for t in T.Parallel(threads):\n                    local_sum = 0.0\n                    for j in T.serial(tile // threads):\n                        idx = t + j * threads\n                        local_sum = local_sum + row_f32[idx]\n                    sum_part[t] = local_sum\n\n                # Reduce thread partials.\n                T.reduce_sum(sum_part, sum_frag, dim=0, clear=True)\n\n                # Accumulate the row sum.\n                if tile_id == 0:\n                    row_sum[0] = sum_frag[0]\n                else:\n                    row_sum[0] = row_sum[0] + sum_frag[0]\n\n            # ------------------------------------------------------------------\n            # Pass 3: normalize and write FP16 output.\n            # ------------------------------------------------------------------\n            inv_sum = 1.0 / row_sum[0]\n\n            for tile_id in T.serial(num_tiles):\n                base = tile_id * tile\n\n                # Recompute exp in FP32 and multiply by the reciprocal sum.\n                # This avoids storing a second full row and keeps the\n                # normalization numerator and denominator in FP32.\n                for i in T.Parallel(tile):\n                    col = base + i\n                    if col < N:\n                        val = T.Cast(\"float32\", x[row, col])\n                        out_val = T.exp(val - row_max[0]) * inv_sum\n                        y[row, col] = T.Cast(\"float16\", out_val)\n\n    return tilelang.compile(\n        softmax_fp16,\n        target={\"kind\": \"hcu\", \"mcpu\": _arch()},\n    )\n\n\n# END_GENERATED_MODULE"
+    },
+    "failure_category": "compile_or_execution",
+    "targeted_api_hints": [],
+    "numeric_diagnostic_note": "first_violation is first actual tolerance failure; worst_position is maximum absolute error and may pass tolerance. Candidate intermediate values are unknown unless explicitly observed.",
+    "source_locations": [
+      {
+        "file": "generated.py",
+        "line": 9,
+        "kind": "Subscript",
+        "text": "    return torch.cuda.get_device_properties(0).gcnArchName.split(\":\")[0]"
+      },
+      {
+        "file": "generated.py",
+        "line": 21,
+        "kind": "Assign",
+        "text": "    tile = int(block)"
+      },
+      {
+        "file": "generated.py",
+        "line": 23,
+        "kind": "Assign",
+        "text": "        tile = threads"
+      },
+      {
+        "file": "generated.py",
+        "line": 24,
+        "kind": "Assign",
+        "text": "    tile = ((tile + threads - 1) // threads) * threads"
+      },
+      {
+        "file": "generated.py",
+        "line": 26,
+        "kind": "Assign",
+        "text": "    num_tiles = (N + tile - 1) // tile"
+      },
+      {
+        "file": "generated.py",
+        "line": 36,
+        "kind": "Assign",
+        "text": "            row_f32 = T.alloc_shared((tile,), \"float32\")"
+      },
+      {
+        "file": "generated.py",
+        "line": 39,
+        "kind": "Assign",
+        "text": "            max_part = T.alloc_shared((threads,), \"float32\")"
+      },
+      {
+        "file": "generated.py",
+        "line": 40,
+        "kind": "Assign",
+        "text": "            sum_part = T.alloc_shared((threads,), \"float32\")"
+      },
+      {
+        "file": "generated.py",
+        "line": 43,
+        "kind": "Assign",
+        "text": "            row_max = T.alloc_shared((1,), \"float32\")"
+      },
+      {
+        "file": "generated.py",
+        "line": 44,
+        "kind": "Assign",
+        "text": "            row_sum = T.alloc_shared((1,), \"float32\")"
+      },
+      {
+        "file": "generated.py",
+        "line": 47,
+        "kind": "Assign",
+        "text": "            max_frag = T.alloc_fragment((1,), \"float32\")"
+      },
+      {
+        "file": "generated.py",
+        "line": 48,
+        "kind": "Assign",
+        "text": "            sum_frag = T.alloc_fragment((1,), \"float32\")"
+      },
+      {
+        "file": "generated.py",
+        "line": 55,
+        "kind": "For",
+        "text": "            for tile_id in T.serial(num_tiles):"
+      },
+      {
+        "file": "generated.py",
+        "line": 56,
+        "kind": "Assign",
+        "text": "                base = tile_id * tile"
+      },
+      {
+        "file": "generated.py",
+        "line": 60,
+        "kind": "For",
+        "text": "                for i in T.Parallel(tile):"
+      },
+      {
+        "file": "generated.py",
+        "line": 61,
+        "kind": "Assign",
+        "text": "                    col = base + i"
+      },
+      {
+        "file": "generated.py",
+        "line": 63,
+        "kind": "Subscript",
+        "text": "                        row_f32[i] = T.Cast(\"float32\", x[row, col])"
+      },
+      {
+        "file": "generated.py",
+        "line": 65,
+        "kind": "Subscript",
+        "text": "                        row_f32[i] = -3.4028234663852886e38"
+      },
+      {
+        "file": "generated.py",
+        "line": 68,
+        "kind": "For",
+        "text": "                for t in T.Parallel(threads):"
+      },
+      {
+        "file": "generated.py",
+        "line": 69,
+        "kind": "Assign",
+        "text": "                    local_max = -3.4028234663852886e38"
+      },
+      {
+        "file": "generated.py",
+        "line": 70,
+        "kind": "For",
+        "text": "                    for j in T.serial(tile // threads):"
+      },
+      {
+        "file": "generated.py",
+        "line": 71,
+        "kind": "Assign",
+        "text": "                        idx = t + j * threads"
+      },
+      {
+        "file": "generated.py",
+        "line": 72,
+        "kind": "Subscript",
+        "text": "                        local_max = T.max(local_max, row_f32[idx])"
+      },
+      {
+        "file": "generated.py",
+        "line": 73,
+        "kind": "Subscript",
+        "text": "                    max_part[t] = local_max"
+      },
+      {
+        "file": "generated.py",
+        "line": 80,
+        "kind": "Subscript",
+        "text": "                    row_max[0] = max_frag[0]"
+      },
+      {
+        "file": "generated.py",
+        "line": 82,
+        "kind": "Subscript",
+        "text": "                    row_max[0] = T.max(row_max[0], max_frag[0])"
+      },
+      {
+        "file": "generated.py",
+        "line": 89,
+        "kind": "For",
+        "text": "            for tile_id in T.serial(num_tiles):"
+      },
+      {
+        "file": "generated.py",
+        "line": 90,
+        "kind": "Assign",
+        "text": "                base = tile_id * tile"
+      }
+    ],
+    "parent_source_hashes": {
+      "generated.py": "d49f73aca6b9ea3dc345c8eea08c6dbf2cb8ff2a599a2f436a6a9e82a62fb72a"
+    },
+    "counterexample_scope": "Only visible development examples below; evaluator-only extra input details and labels are excluded.",
+    "repair_contract": {
+      "mode": "point_patch",
+      "parent_source_sha256": "d49f73aca6b9ea3dc345c8eea08c6dbf2cb8ff2a599a2f436a6a9e82a62fb72a",
+      "max_edits": 4,
+      "application": "unique nonoverlapping original spans, rebuild entire module and rerun all checks"
+    }
+  }
+}

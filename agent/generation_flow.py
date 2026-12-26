@@ -47,12 +47,34 @@ def require_full_report(report,state,shape_count):
         raise ValueError("generation requires a bound full evaluation with complete timing")
 
 
+def _payload_from_prepared(prepared):
+    """Extract the JSON prompt payload from either supported model transport."""
+    if isinstance(prepared, dict) and isinstance(prepared.get("messages"), list):
+        messages = prepared["messages"]
+        if not messages or not isinstance(messages[-1], dict):
+            raise ValueError("prepared chat request has no final message")
+        content = messages[-1].get("content")
+    elif isinstance(prepared, dict) and "input" in prepared:
+        content = prepared.get("input")
+        if isinstance(content, str) and content.startswith("Return JSON only.\n"):
+            content = content[len("Return JSON only.\n"):]
+    else:
+        raise ValueError("prepared request has neither messages nor Responses input")
+    if not isinstance(content, str):
+        raise ValueError("prepared request payload is not text")
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError as error:
+        raise ValueError("prepared request payload is not JSON") from error
+
+
 def setup(folder,state):
     from agent import generation
     adapter=get_task_adapter(state["task"])
     config=read(bound_config(state))["model"]
     advisor=generation.generation_advisor(config)
-    prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
+    prompt=generation.context(adapter,include_contract=True,policy=config.get("generation_policy"),
+                              feedback=config.get("generation_feedback"), algorithm_family=config.get("algorithm_family"))
     if config.get("generation_public_projection") is not None:
         from agent.generation_projection import context as projection_context
         prompt = projection_context(prompt, config["generation_public_projection"])
@@ -62,7 +84,7 @@ def setup(folder,state):
     # Documentation is a versioned request input. Retain its bound snapshot on resume,
     # while regenerating every task/reference/ABI/config field and comparing the request.
     from hashlib import sha256
-    payload=json.loads(prepared['messages'][-1]['content'])
+    payload=_payload_from_prepared(prepared)
     for key in ('platform_api','shared_api_diagnostics'):
         if key in payload:
             item=payload[key]
@@ -90,9 +112,9 @@ def allocate(folder,state,prompt,work,*,kind="source"):
     save(folder/"generation.json",state)
 
 
-def repair_bundle(state,response,work):
+def repair_bundle(state,response,work, *, algorithm_family=None):
     from agent import generation
-    candidate=generation.register(state["task"],response,work)
+    candidate=generation.register(state["task"],response,work,algorithm_family=algorithm_family)
     parent_id=state.get("parent_candidate")
     if parent_id is None:
         return candidate
@@ -148,8 +170,28 @@ def evaluate_once(work,state,adapter,candidate):
                      invoke,maximum_attempts=1,recover=recover)
 
 
-def execute(folder,state):
+def execute(folder,state,*,defer_device=False):
     from agent import generation
+    if state["status"] == "awaiting_device":
+        if state["stage"] != "evaluate" or not state.get("candidate"):
+            raise ValueError("invalid device checkpoint")
+        candidate = CandidateStore().load(state["candidate"])
+        if candidate.manifest_sha256 != state["manifest_sha256"]:
+            raise ValueError("registered candidate changed")
+        if defer_device:
+            from agent.source_preflight import validate_sources
+            try:
+                validate_sources(candidate.files, candidate.manifest["entry"])
+            except ValueError as error:
+                state.update(status="preflight_failed", stage="register", failure_kind="register",
+                             error=str(error)[:1800])
+                state["attempts"][-1].update(status=state["status"], stage=state["stage"],
+                                             failure_kind="register", error=state["error"])
+                save(Path(state["attempt_directory"])/"preflight-recheck.json",
+                     dict(candidate=candidate.id, status=state["status"], error=state["error"]))
+                save(folder/"generation.json", state)
+            return state
+        state.update(status="running", device_resumed_at=time.time())
     if state["status"]=="report_pending" and state["stage"]!="evaluate":
         raise ValueError("pending report outside evaluation")
     if state["status"] not in ("running","awaiting_model","replay_ready","report_pending"):
@@ -196,14 +238,19 @@ def execute(folder,state):
             save(path,state)
         if state["stage"]=="register":
             response=read(work/"normalized.json")
-            if config.get("generation_repair") in ("projection_checked_v3","projection_grouped_fragment_v1","projection_grouped_schema_v1","projection_adaptive_edits_v1"):
+            if (config.get("generation_policy") == "contract_source_v6"
+                    or config.get("generation_repair") in ("projection_checked_v3","projection_grouped_fragment_v1","projection_grouped_schema_v1","projection_adaptive_edits_v1")):
                 from agent.generation_kernel_checks import precheck
                 precheck(response, work, check_tile_fill=config.get("generation_repair") == "projection_adaptive_edits_v1",
-                         check_loop_bounds=config.get("generation_loop_bound_check",False))
-            candidate=repair_bundle(state,response,work)
+                         check_loop_bounds=config.get("generation_loop_bound_check",False),
+                         strict=config.get("generation_policy") == "contract_source_v6")
+            candidate=repair_bundle(state,response,work, algorithm_family=config.get("algorithm_family"))
             state.update(candidate=candidate.id,manifest_sha256=candidate.manifest_sha256,stage="evaluate")
             save(path,state)
         if state["stage"]=="evaluate":
+            if defer_device:
+                state.update(status="awaiting_device", device_deferred_at=time.time())
+                return state
             candidate=CandidateStore().load(state["candidate"])
             if state.get("attempts") and state["attempts"][-1].get("kind") == "projection_fragment":
                 from agent.projection_fragment_probe import check
@@ -224,13 +271,22 @@ def execute(folder,state):
 
     except Exception as error:
         unknown=state["stage"]=="generate" and (work/"request.json").exists() and not (work/"response.json").exists()
-        failure_status="model_result_unknown" if unknown else "failed"
+        from agent.generation_failure import classify_failure
+        failure_class=classify_failure(error, stage=state["stage"], unknown_response=unknown)
+        # Keep the historical recoverable `failed` status for source/model
+        # errors.  The new failure_kind carries the finer taxonomy used by the
+        # diverse-family controller.  Infrastructure failures remain terminal
+        # and are intentionally visible as their own status.
+        failure_status = ("failed" if failure_class in {"candidate_invalid", "model_response_invalid", "pipeline_failed"}
+                          else failure_class)
         if isinstance(error, ReportPublicationError) and state["stage"]=="evaluate":
+            failure_class="infrastructure_blocked"
             failure_status="report_pending"
         if isinstance(error, generation.EvaluationBindingError) or (state.get('requires_direct_source') and state['stage']=='completed'):
+            failure_class="validation_unknown"
             failure_status="validation_unknown"
         state.update(status=failure_status,
-                     failure_kind="model_response" if state["stage"]=="generate" else state["stage"],
+                     failure_kind=failure_class,
                      error=type(error).__name__+": "+str(error)[:1800])
         if state["stage"]=="register" and not (work/"preflight.json").exists():
             save(work/"preflight.json",{"status":"failed","error":state["error"],"task_hash":adapter.contract_descriptor()["task_hash"]})
@@ -270,10 +326,14 @@ def execute(folder,state):
     return state
 
 
-def repair(folder,state,budget):
+def repair(folder,state,budget,*,defer_device=False):
+    if state["status"] == "awaiting_device":
+        return state
     if state["status"] in ("report_pending","provisional_pass","model_result_unknown","planning_failed","heldout_fail","validation_unknown","rechecking") or state["model_calls"]>=budget:
         return state
     if state["status"]=="running":
+        if defer_device:
+            return state
         return execute(folder,state)
     if state.get("origin")!="model" or not state["model_calls"]:
         raise ValueError("repair requires a dispatched model run")
@@ -403,6 +463,8 @@ def repair(folder,state,budget):
     save(work/"parent_state.json",state)
     allocate(folder,state,prompt,work,kind=mode)
     try:
+        if defer_device:
+            return execute(folder,state,defer_device=True)
         return execute(folder,state)
     except Exception:
         return read(folder/"generation.json")

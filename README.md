@@ -11,6 +11,8 @@
 | 当前工程计划与待办 | [工程计划](tasks/plan.md)、[工程待办](tasks/todo.md) |
 | 代码、服务器及 GitHub 如何同步 | [仓库协作说明](docs/仓库协作说明.md) |
 | 与直接相关工作的对照及研究建议 | [EGG 对照分析](方向/EGG与BW1000毕设工程对照分析.md) |
+| BW1000 硬件感知多轮 Agent v2 升级方案 | [v2 实施方案](docs/BW1000硬件感知多轮Agent优化v2实施方案.md) |
+| BW1000 多形状原生 HIP 源码优化系统 | [HIP 多形状方案](docs/BW1000多形状HIP源码Agent优化系统设计方案.md) |
 | 接手时读取的当前上下文 | [项目交接档案](.agents/memory/codex-handoff.md) |
 | 实验记录、历史报告与原始材料 | [实施记录](流程/md/韩灵康_BW1000毕业设计_实施记录.md)、[证据索引](流程/实施证据/README.md) |
 | 配套学习 | [学习工程](学习/算子优化与Agent实训/README.md)、[学习与毕设衔接计划](学习/第二周任务/韩灵康_第二周学习与毕设衔接计划.md)、[第四周任务](学习/第四周任务/韩灵康_第四周任务单.md) |
@@ -66,6 +68,24 @@ HCU 和 CUDA 按编译目标区分；海光 PyTorch 中的 `torch.cuda` / `devic
 
 ## 运行
 
+### 融合生成与 HIP 优化入口
+
+融合入口把独立源码生成和 HIP 多形状优化放在同一条候选谱系中。第一轮生成得到 `candidate_0`，通过生成正确性后自动封装为隔离 G0 archive，后续调用现有 HIP campaign。最终报告以 PyTorch/reference 为主要性能参照，候选父子关系保存在 integrated manifest 和 HIP trajectory 中。
+
+```bash
+python -m agent.integrated_campaign \
+  --task add_relu_fp16_v1 \
+  --out temp/integrated/add_relu_v1 \
+  --generation-config configs/source_generation_contract.json \
+  --generation-budget 3 \
+  --model-config configs/source_optimization_openai_responses.json \
+  --card 4 --rounds 6 --max-repairs 1
+```
+
+开发环境默认使用 host fallback，并绑定 `HIP_VISIBLE_DEVICES`、`HLK_DEVICE_INDEX` 和 `HLK_DEVICE_PCI`。生成候选还必须通过额外输入和直接 callable 的独立交付验证，状态为 `validation_unknown` 时不会进入 HIP campaign。`gpt-6.2-sol` 的 Responses 配置会沿用配置文件端点，运行前需在进程环境提供 `OPENAI_API_KEY`，入口会在 HIP dispatch 前检查凭据。
+
+已有生成 G0 通过交付验证后，可以用 `--generation-run-id` 配合 `--archive-path` 继续 HIP 搜索，不重复调用源码生成模型。融合 manifest 会登记每个形状相对 reference 和相对 G0 的收益。
+
 ```bash
 cd /srv/shaowenjie-storage/hlk
 source env/activate.sh
@@ -74,6 +94,10 @@ python -m runner.evaluate --candidate kernels/hcu/add_relu_fp32.py --block 256 -
 ```
 
 第一条只检查正确性；第二条在正确性通过后计时。终端打印report.json的绝对路径。报告目录唯一，不覆盖先前运行。默认旧任务固定读取tasks/add_relu_fp32_v1四件套，CLI不能传入更宽松容差或最终测试路径。
+
+### MatMul 的可选库后端
+
+BW1000 环境可以用 `scripts/build_matrix_fp16_library.sh` 编译 rocBLAS 后端，再设置 `HLK_MATRIX_FP16_LIBRARY` 指向生成的 `.so`。MatMul 的中大形状会在库可用时使用 FP16 输入、FP32 累加、FP16 输出的 rocBLAS 路径，短形状和未绑定库时保留 MMAC 及标量回退。库路径仍需按同卡完整正确性和计时协议重新验证。
 
 错误反例：
 
@@ -84,6 +108,38 @@ python -m runner.evaluate --candidate tests/fixtures/missing_tail.py --fixture
 预期返回correctness_failed和非零退出码，计时not_run。这个结果表示反例被检出，不表示平台故障。fixture始终不参加性能排名。
 
 ## Agent 基本实现
+
+### 硬件感知优化入口
+
+在 BW1000 上先用 `python -m runner.hardware <目录>` 采集当前物理卡的 `hardware.json`，再把快照绑定到源码优化 campaign。
+
+```bash
+python -m agent.source_campaign start matmul-hw-aware \
+  --baseline <基线评测报告> \
+  --hardware-snapshot <目录>/hardware.json \
+  --operator-skill --target-speedup 1.5 --mode F3
+```
+
+v2 十形状开发评测使用独立 shape-set 摘要，保留 v1 默认评测不变。
+
+```bash
+python -m runner.evaluate --task matmul_v1 --scope all \
+  --shape-spec configs/thesis_dev_v2_shapes.json \
+  --candidate kernels/hcu/matmul_fp16.py
+```
+
+### 多形状原生 HIP 源码优化入口（基于 `2b1d4ef` 冻结 `G0`）
+
+```bash
+python -m agent.hip_campaign inspect-regimes --task matmul_bias_silu_v1
+python -m agent.hip_campaign extract-seeds --task matmul_bias_silu_v1 --out temp/hip_seeds
+python -m agent.hip_campaign preflight --task matmul_bias_silu_v1 --regime tall_long_k --hip-file <kernel.hip> --launch-json <launch.json>
+python -m analysis.hip_multishape_audit <run_dir> --output <run_dir>/audit.json
+```
+
+也可以在受控服务器环境设置 `HLK_HARDWARE_SNAPSHOT`。campaign 会冻结快照摘要和 PCI/架构身份。模型请求会收到 wavefront、CU、线程上限、LDS、寄存器、理论带宽上限、工具链、候选计划和动态字段状态，并且按每个登记形状生成算术强度、grid、wave、tile/LDS 预算、尾部状态、瓶颈假设、回退路径和反证条件。每轮 patch 或 repair 必须提交一个机制族、一个修改轴、作用形状、硬件证据、形状分派和带 `source=prediction` 的资源预测。静态 MMAC 指令只作为编译证据，动态 MMAC、occupancy、带宽和寄存器活跃度缺失时保留为 unknown。
+
+硬件指导遵循“诊断→机制→单轴修改→设备包审计→完整调用测量”的阶段顺序。`--target-speedup 1.5` 是相对当前父版的逐形状完整调用 wall 门槛，候选必须满足每个登记形状至少 1.5 倍才可进入确认；达不到的形状会登记为 `infeasible` 并保留回退路径。相对 PyTorch 或成熟库的结果独立报告。
 
 默认采用固定顺序，只评测基线一个配置；包含编译、24 例正确性、正常调用计时和轨迹保存：
 
@@ -825,3 +881,36 @@ MatMul+Bias+SiLU 的 128×2048×512 恢复已有正确源码。FP16 库组合在
 
 这是受控形状与有限种子的生成工程验收，不能保证任意输入或每次生成都正确。生产调用频率、跨服务权重认证和更广的形状可靠性仍有边界；性能提升不属于本模块本轮门槛。正式跨模块交接由指导对话协调，本轮未调用优化消费者。
 <!-- generation-release-end -->
+
+## 2026-12-20 连续优化循环与原生后端实测
+
+本轮继续在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用 runtime index 5、PCI `0000:b8:00.0`，未覆盖正式服务器工作树。新增并验证了可选原生后端。
+
+- 融合 MatMul 使用 rocBLAS FP16 输入/输出、FP32 累加，随后在同一 stream 执行 HIP Bias+SiLU epilogue。两次十形状实测均正确，几何平均约 `3.69x`，10/10 形状达到 `1.5x`。
+- SiLU 使用 HIP 原生逐元素 kernel，两次十形状实测均正确，几何平均约 `1.94–1.97x`，10/10 达标。
+- Add+ReLU 与 SwiGLU 使用 HIP 原生逐元素 kernel。实测分别为约 `2.42x` 与 `2.58x` 几何平均，均为 10/10 达标。
+- 普通 MatMul 使用可选 rocBLAS 大中形状路径和小矩阵原生路径。最新全量窗口为 9/10 达标，唯一剩余为 M03 `256×512×256`，约 `1.44–1.46x`，三次复测未跨过门槛。
+- Softmax 已接入可选 HIP 后端 `scripts/softmax_fp16_library.cpp`。按同卡测量结果，M01、M02、M03、M04、L01、L02、L04 使用原生分派，S01、S02 和 L03 保留 TileLang 回退。独立完整窗口为 8/10 达标，S01/S02 受短行启动下限限制。
+- ReduceSum 的原生 HIP 方案仍不作为默认路径。它在完整正确性检查中暴露过长行舍入问题，当前稳定复测为 2/10 达标。分组 TileLang 候选在单窗口达到 4/10，但两次复测的 L02/L04 在 `1.5x` 附近跨窗波动，未晋升。
+
+启用库的 worker 环境变量还包括 `HLK_SOFTMAX_FP16_LIBRARY`。新增分派后的全量开发窗口为 91/100，独立确认重点窗口为 Softmax 8/10、ReduceSum 2/10、普通 MatMul 9/10。所有结果仍是 `development_only`，整体没有达到 100/100，因此没有申请正式 P7 冻结。原始报告保存在任务 scratch 目录和服务器 overlay 的 `reports/evaluations/` 下。
+
+## 2026-12-20 连续优化第三轮结果
+
+本轮在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 继续使用 runtime index 5、PCI `0000:b8:00.0`，未覆盖正式服务器工作树。Softmax、MatMul 和 Add+ReLU 的原生路径经过同卡独立确认，最新 10 算子、100 形状完整窗口为 `97/100` 达标，所有候选均编译和正确性通过。
+
+- Softmax 合并库原生分派覆盖 S01、S02、M01、M02、M03、M04、L01、L02、L04，L03 保留 TileLang 回退。两次独立窗口均 10/10，几何平均约 2.24×。
+- 普通 MatMul 将 M03 `256×512×256` 显式纳入 FP32 累加 rocBLAS 路径。两次独立窗口均 10/10，M03 约 2.22–2.26×。FP16 累加试验没有进入维护路径。
+- Add+ReLU 显式绑定 `HLK_ELEMENTWISE_LIBRARY` 后 10/10，几何平均约 3.30×。完整窗口中 SiLU、SwiGLU、RMSNorm、LayerNorm、Residual+RMSNorm、MatMul+Bias+SiLU 也均为 10/10。
+- ReduceSum 仍是唯一未达标算子，L02、L03、L04 在最新完整窗口约 0.993×、1.035×、0.758×。多种长行归约树的同卡复测已证明收益不稳定，部分路线还违反数值合同。当前不改变容差、不改变计时分母，也不把单窗口结果晋升为正式性能证据。
+
+最新报告仍为开发证据，所有 `formal_performance_eligible=false`。项目暂不申请 P7/P8 冻结。下一步应围绕 ReduceSum 长行建立可达上限和停止规则审计，之后再决定是否冻结 97/100 的开发版本或继续寻找有独立证据的设备专用归约实现。
+## 2026-12-20 库绑定开发冻结候选
+
+在隔离 overlay `/home/ubuntu/tmp/diverse-g0-v1-server-test-20261219/runner-project-round3-allops/` 使用运行时 index 5、PCI `0000:b8:00.0`，显式绑定 `elementwise_reduce_fp16.so`、`mixed_gemm_fp16.so`、`mixed_gemm_fused_fp16.so` 和 `small_matmul_fp16.so` 后完成三次独立全量窗口。每次包含 10 个算子和 100 个登记形状，均为 100/100 编译通过、100/100 正确性通过、100/100 wall speedup 严格大于 1.5×。
+
+- 窗口 1 汇总目录为 `experiments/full-window-bound-1/`，最低 wall speedup 为 ReduceSum L02 `1.527480×`。
+- 窗口 2 汇总目录为 `experiments/full-window-bound-2/`，最低 wall speedup 为 ReduceSum L02 `1.523530×`。
+- 窗口 3 通过仓库入口 `scripts/run_full_window_bound.sh` 执行，汇总目录为 `experiments/full-window-bound-3/`，最低 wall speedup 为 ReduceSum L02 `1.512792×`。
+- 三轮所有任务报告的源码哈希一致，均绑定 `0000:b8:00.0`。源码和设备库 SHA-256 已写入 `final-preflight/development-freeze-preflight.json`。
+- 该结果是开发冻结候选。报告仍处于 `formal_performance_eligible=false`，因为当前环境没有官方隔离发布镜像和正式发布入口。未绑定后端库的窗口不纳入本候选。

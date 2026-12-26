@@ -12,6 +12,62 @@ from runner.process import save
 
 
 class GenerationFlowTests(unittest.TestCase):
+    def test_partial_shape_patch_requires_new_geometry_guard(self):
+        from agent.source_preflight import validate_shape_scope
+        rows = [
+            {"shape_id": "M03", "values": [1024, 256]},
+            {"shape_id": "L03", "values": [4096, 1024]},
+            {"shape_id": "S01", "values": [1, 128]},
+        ]
+        decision = {"candidate_scope": "shape_family",
+                    "affected_shapes": ["M03", "L03"],
+                    "unchanged_shapes": ["S01"]}
+        parent = {"kernel.py": b"def build(m,n,block=1,threads=1):\n    return m+n\n"}
+        child = {"kernel.py": b"def build(m,n,block=1,threads=1):\n    rows_per_block=2\n    return m+n\n"}
+        with self.assertRaisesRegex(ValueError, "explicit if/elif"):
+            validate_shape_scope(parent, child, decision, rows)
+        guarded = {"kernel.py": b"def build(m,n,block=1,threads=1):\n    if (m,n) in ((1024,256),(4096,1024)):\n        rows_per_block=2\n    return m+n\n"}
+        self.assertIsNone(validate_shape_scope(parent, guarded, decision, rows))
+
+    def test_bad_patch_is_a_recoverable_decision_error(self):
+        from agent.source_preflight import validate_sources
+        with self.assertRaisesRegex(ValueError, "invalid candidate generated.py:3:"):
+            validate_sources({"generated.py":b"def build(n,block,threads):\n    for i in range(n):\n    return n\n"},
+                             "generated.py")
+
+    def test_archived_parent_reconstruction_does_not_grant_delivery(self):
+        from agent.generation_contract import source_bundle
+        src = ("def build(n, block, threads):\n"
+               "    def kernel(*inputs, output):\n        return None\n    return kernel\n")
+        with self.assertRaisesRegex(ValueError, "keyword-only"):
+            source_bundle(src)
+        self.assertEqual(source_bundle(src, archived_parent=True)["files"][0]["content"], src)
+        with self.assertRaises(ValueError):
+            source_bundle("import os\n"+src, archived_parent=True)
+
+    def test_tilelang_cast_order(self):
+        from agent.source_preflight import validate_sources
+        def check(expr):
+            src = "import tilelang.language as T\ndef build(n, block, threads):\n    return "+expr+"\n"
+            return validate_sources({"generated.py":src.encode()}, "generated.py", 1)
+        check("T.cast(0, 'float16')")
+        check("T.Cast('float16', n)")
+        with self.assertRaisesRegex(ValueError, "cast argument order"):
+            check("T.cast('float16', n)")
+
+    def test_returned_kernel_cannot_require_keyword_output(self):
+        from agent.source_preflight import validate_sources
+        def check(arguments, extra=""):
+            text = ("def build(n, block=256, threads=128):\n"
+                    f"    def kernel({arguments}):\n        return None\n"
+                    + extra + "    return kernel\n")
+            return validate_sources({"generated.py": text.encode()}, "generated.py", 1)
+        with self.assertRaisesRegex(ValueError, "keyword-only.*output"):
+            check("*inputs, output")
+        check("x, output")
+        check("*args, stream=None")
+        check("*inputs, output", "    kernel = wrap(kernel)\n")
+
     def setUp(self):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -48,6 +104,36 @@ class GenerationFlowTests(unittest.TestCase):
         if interrupt:
             raise KeyboardInterrupt()
         return path,data
+
+    def test_registered_source_can_wait_without_device_or_model_redispatch(self):
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
+        with patch.object(Advisor,"propose",side_effect=self.model), patch.object(
+                generation,"evaluate",side_effect=self.evaluate) as device:
+            for _ in range(2):
+                paused=generation.resume(state["id"],defer_device=True)
+                self.assertEqual(paused["status"],"awaiting_device")
+                self.assertNotIn("evaluation",paused)
+            self.assertEqual(generation.repair(state["id"])["status"],"awaiting_device")
+            device.assert_not_called()
+            done=generation.resume(state["id"])
+            self.assertEqual(done["candidate"],paused["candidate"])
+            self.assertEqual(done["status"],"provisional_pass")
+            self.assertEqual((self.count,device.call_count),(1,1))
+
+    def test_preflight_recheck_allows_one_deferred_repair(self):
+        state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)
+        with patch.object(Advisor,"propose",side_effect=self.model), patch.object(
+                generation,"evaluate",side_effect=self.evaluate) as device:
+            first=generation.resume(state["id"],defer_device=True)
+            with patch("agent.source_preflight.validate_sources",side_effect=ValueError("bad ABI")):
+                bad=generation.resume(state["id"],defer_device=True)
+            self.assertEqual(bad["status"],"preflight_failed")
+            fixed=generation.repair(state["id"],defer_device=True)
+            self.assertNotEqual(first["candidate"],fixed["candidate"])
+            self.assertEqual(fixed["status"],"awaiting_device")
+            device.assert_not_called()
+            self.assertEqual(generation.resume(state["id"])["status"],"provisional_pass")
+            self.assertEqual((self.count,device.call_count),(2,1))
 
     def test_report_publication_crash_recovers_without_model_or_device_redispatch(self):
         state=generation.prepare("add_relu_fp16_v1",config_path=generation.CONFIG)

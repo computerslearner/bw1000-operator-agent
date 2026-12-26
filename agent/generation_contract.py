@@ -49,13 +49,13 @@ def check_source_imports(tree):
                 raise ValueError(f"only functools.lru_cache is supported on line {n.lineno}")
 
 
-def source_bundle(content,*,transport=None):
+def source_bundle(content,*,transport=None,archived_parent=False):
  if not isinstance(content,str) or not content or len(content.encode())>SOURCE_LIMIT:raise ValueError('missing or oversized complete source')
  content,_=source_text(content,transport)
  # No source completion, marker insertion, prose extraction or length salvage.
  tree=ast.parse(content);builds=[n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=='build']
  if len(builds)!=1 or not isinstance(builds[0],ast.FunctionDef):raise ValueError('source needs exactly one synchronous build')
- validate_sources({'generated.py':content.encode()},'generated.py')
+ validate_sources({'generated.py':content.encode()},'generated.py',archived_parent=archived_parent)
  check_source_imports(tree)
  for node in ast.walk(tree):
   if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in {'eval','exec','__import__','open'}:raise ValueError('dynamic source/answer lookup is forbidden')

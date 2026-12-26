@@ -1,0 +1,210 @@
+{
+  "spec_version": "hip-v7-pilot-holdout-v1",
+  "description": "Independent 5-task held-out shape set for HIP-Forge v7 pilot (preserves paired-agent-holdout-v1 verbatim for matmul/layernorm/reduce_sum and adds unseen H01/H02 for add_relu_fp16_v1 and matmul_bias_silu_v1). Do not mix with thesis-dev-v2-shapes.",
+  "tasks": [
+    {
+      "task_key": "add_relu_fp16_v1",
+      "family": "elementwise",
+      "shapes": [
+        {
+          "shape_id": "H01",
+          "bucket": "medium",
+          "family": "elementwise",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "prefill",
+          "axes": [
+            "N"
+          ],
+          "values": [
+            524288
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "bucket": "large",
+          "family": "elementwise",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "throughput",
+          "axes": [
+            "N"
+          ],
+          "values": [
+            3000007
+          ]
+        }
+      ]
+    },
+    {
+      "task_key": "matmul_v1",
+      "family": "matmul",
+      "shapes": [
+        {
+          "shape_id": "H01",
+          "bucket": "medium",
+          "family": "matmul",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "row_major",
+          "stage": "prefill",
+          "axes": [
+            "M",
+            "N",
+            "K"
+          ],
+          "values": [
+            320,
+            640,
+            320
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "bucket": "large",
+          "family": "matmul",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "row_major",
+          "stage": "throughput",
+          "axes": [
+            "M",
+            "N",
+            "K"
+          ],
+          "values": [
+            768,
+            1536,
+            384
+          ]
+        }
+      ]
+    },
+    {
+      "task_key": "matmul_bias_silu_v1",
+      "family": "matmul",
+      "shapes": [
+        {
+          "shape_id": "H01",
+          "bucket": "medium",
+          "family": "matmul",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "row_major",
+          "stage": "prefill",
+          "axes": [
+            "M",
+            "N",
+            "K"
+          ],
+          "values": [
+            320,
+            640,
+            320
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "bucket": "large",
+          "family": "matmul",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "row_major",
+          "stage": "throughput",
+          "axes": [
+            "M",
+            "N",
+            "K"
+          ],
+          "values": [
+            768,
+            1536,
+            384
+          ]
+        }
+      ]
+    },
+    {
+      "task_key": "layernorm_compat_v1",
+      "family": "layernorm",
+      "shapes": [
+        {
+          "shape_id": "H01",
+          "bucket": "medium",
+          "family": "layernorm",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "prefill",
+          "axes": [
+            "M",
+            "N"
+          ],
+          "values": [
+            768,
+            3072
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "bucket": "large",
+          "family": "layernorm",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "throughput",
+          "axes": [
+            "M",
+            "N"
+          ],
+          "values": [
+            1024,
+            4096
+          ]
+        }
+      ]
+    },
+    {
+      "task_key": "reduce_sum_v1",
+      "family": "reduce-sum",
+      "shapes": [
+        {
+          "shape_id": "H01",
+          "bucket": "medium",
+          "family": "reduce-sum",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "prefill",
+          "axes": [
+            "M",
+            "N"
+          ],
+          "values": [
+            768,
+            3072
+          ]
+        },
+        {
+          "shape_id": "H02",
+          "bucket": "large",
+          "family": "reduce-sum",
+          "source": "held-out-engineering",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "throughput",
+          "axes": [
+            "M",
+            "N"
+          ],
+          "values": [
+            1024,
+            4096
+          ]
+        }
+      ]
+    }
+  ]
+}

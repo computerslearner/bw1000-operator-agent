@@ -85,6 +85,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--enumerate", action="store_true")
     parser.add_argument("--record", type=Path)
+    parser.add_argument("--pci", help="Require this physical card after full inventory and normal admission checks")
     parser.add_argument("--min-free-gib", type=int, default=8)
     parser.add_argument("--max-busy", type=int, default=10)
     parser.add_argument("command", nargs=argparse.REMAINDER)
@@ -113,7 +114,11 @@ def main():
               "mem_busy_note":"raw field retained; no interpretation or admission threshold validated",
               "exclusive_access":False}
     try:
-        selected = choose(rows, min_free_bytes=args.min_free_gib*2**30, max_busy=args.max_busy)
+        eligible = rows
+        if args.pci:
+            record["policy"]["required_pci"] = args.pci
+            eligible = [r if r["pci_bus_id"] == args.pci else {**r, "samples": []} for r in rows]
+        selected = choose(eligible, min_free_bytes=args.min_free_gib*2**30, max_busy=args.max_busy)
     except (RuntimeError, ValueError) as error:
         save(args.record, {**record, "status":"unavailable", "reason":str(error)})
         raise

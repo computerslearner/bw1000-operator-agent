@@ -1,0 +1,233 @@
+{
+  "schema_version": "hip-feedback-card-experiment-v1",
+  "status": "E8_candidate_rejected_shape_portfolio_contract_implemented",
+  "purpose": "first same-card G0-to-HIP-feedback-agent pilot",
+  "frozen_parent": {
+    "evaluation_commit": "d484825",
+    "analysis_commit": "2b1d4ef",
+    "acceptance_csv": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/acceptance.csv",
+    "acceptance_csv_sha256": "f16174b60d3649f3012beb24726f55db3f8a37e0f467dc54485ce1e9cd3529ba",
+    "historical_pci": "0000:bf:00.0",
+    "historical_cpu_affinity": [16]
+  },
+  "server": {
+    "host": "dcu-hlk",
+    "project_root": "/srv/shaowenjie-storage/hlk",
+    "do_not_modify_dirty_deploy_tree": true,
+    "process_root": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot",
+    "same_pci_required": true,
+    "same_cpu_affinity_required": true
+  },
+  "task": {
+    "task_key": "matmul_bias_silu_v1",
+    "main_shape": {"id": "L04", "values": [4096, 512, 4096], "stage": "prefill_or_long_matmul"},
+    "control_shapes": [
+      {"id": "L03", "values": [512, 4096, 4096], "role": "long_n_control"},
+      {"id": "M04", "values": [257, 1025, 513], "role": "irregular_tail_control"}
+    ],
+    "initial_scope": ["L04"],
+    "correctness_scope_after_candidate": ["L04 candidate", "L03 frozen G0 fallback", "M04 frozen G0 fallback"],
+    "numeric_contract": {
+      "input_dtype": "float16",
+      "accumulation": "float32",
+      "rounding": ["C_to_fp16", "bias_to_fp16_or_registered_boundary", "output_to_fp16"],
+      "epilogue_order": ["matmul", "bias", "silu"],
+      "input_immutability": true,
+      "second_invocation": true,
+      "allocation_lifecycle": true
+    },
+    "shape_scope_policy": {
+      "source_is_shape_specialized": true,
+      "candidate_scope": "one generated HIP source per shape",
+      "control_fallback": "controls retain their own frozen G0 HIP source and device package",
+      "forbidden": "never launch an L04 HIP source with L03 or M04 dimensions"
+    }
+  },
+  "admission": {
+    "inventory_command": "env -u HIP_VISIBLE_DEVICES -u ROCR_VISIBLE_DEVICES -u CUDA_VISIBLE_DEVICES -u GPU_DEVICE_ORDINAL .venv/bin/python -m runner.device_pool --enumerate",
+    "selection_command": ".venv/bin/python -m runner.device_pool --record <process_root>/device-selection.json --min-free-gib 8 --max-busy 10",
+    "required_cards": 8,
+    "samples": 5,
+    "interval_seconds": 0.25,
+    "selection_policy": ["all eight PCI identities present", "gpu_busy_percent <= 10", "at least 8 GiB free VRAM", "minimum busy then minimum used VRAM"],
+    "historical_pci_is_preference_only": true,
+    "if_selected_pci_differs": "create a new run binding and remeasure G0 on the selected PCI"
+  },
+  "stages": [
+    {
+      "id": "E0_admission",
+      "input": "unmasked eight-card inventory",
+      "action": "record device-selection.json and preserve five load samples plus PCI mapping",
+      "pass": "exactly eight unique runtime/PCI pairs and one card satisfies policy",
+      "stop": "any mapping mismatch, masked inventory, or no eligible card"
+    },
+    {
+      "id": "E1_environment",
+      "input": "selected device-selection.json",
+      "action": "bind HIP_VISIBLE_DEVICES, HLK_DEVICE_INDEX, HLK_DEVICE_PCI only for child process, run runner.hardware.collect",
+      "pass": "hardware snapshot verifies actual PCI, architecture, tool versions, CPU affinity and load",
+      "stop": "PCI mismatch, torch sees more than one device, compiler or hipprof unavailable"
+    },
+    {
+      "id": "E2_g0_capture",
+      "input": "frozen G0 TileLang source and task contract",
+      "action": "compile the frozen G0 on the selected card, capture generated HIP, launch metadata and device package hash",
+      "pass": "G0 source hash, generated HIP hash, task hash, compiler, architecture and PCI are bound in one parent manifest",
+      "stop": "source/contract mismatch or generated HIP cannot be captured"
+    },
+    {
+      "id": "E3_g0_correctness",
+      "input": "G0 parent and registered task inputs",
+      "action": "run L04 first, then L03/M04, including tail, zero, positive/negative, rounding witness, input protection and second invocation",
+      "pass": "all registered checks pass before any performance timing",
+      "stop": "any numerical, ABI or lifecycle failure"
+    },
+    {
+      "id": "E4_g0_profile_and_timing",
+      "input": "correct G0 on selected PCI",
+      "action": "capture launch/resource/ISA facts and same-card A/A, then baseline complete-call median and p90",
+      "pass": "two A/A windows are within 10% relative IQR and all facts are bound to G0",
+      "stop": "unstable A/A, device change, or missing parent evidence"
+    },
+    {
+      "id": "E4b_shape_portfolio",
+      "input": "shape-specialized G0 candidates and control-shape frozen G0 sources",
+      "action": "construct hip-shape-portfolio-v1 with one candidate binding per shape, explicit L04 candidate scope, and L03/M04 frozen fallback bindings",
+      "pass": "every required shape routes to its own candidate ID and source hash, legacy G0 is allowed only as explicit legacy_frozen fallback, and no candidate is reused across shape IDs",
+      "stop": "missing shape binding, source hash mismatch, cross-shape candidate reuse, or L04 source assigned to a control shape"
+    },
+    {
+      "id": "E4c_shape_aware_single_agent",
+      "input": "shape descriptors, compact metric card, selected skill card and current portfolio",
+      "action": "route one target shape to one optimization axis and build a short diagnosis/plan/code/repair context for the single model Agent",
+      "pass": "context contains one target shape, one skill card, at most four critical metrics, explicit unknown fields, and a locked candidate scope",
+      "stop": "multiple axes exposed in one turn, unknown metrics treated as measured, or shape scope missing"
+    },
+    {
+      "id": "E5_feedback_context",
+      "input": "complete HIP source, parent profile, hardware snapshot, task contract, observed history",
+      "action": "build hip-feedback-context-v1 and ask one Agent for one mechanism-family patch",
+      "pass": "response has evidence IDs, hypothesis, expected observation, falsification, affected/risk shapes and one kernel.hip patch",
+      "stop": "Agent edits host/ABI, imports CUDA assumptions, or lacks measurable mechanism"
+    },
+    {
+      "id": "E6_candidate_compile",
+      "input": "validated HIP patch and G0 parent",
+      "action": "compile for actual architecture, inspect device package and ISA, compare launch/resource graph",
+      "pass": "candidate compiles, ABI is unchanged and declared mechanism changes the device graph or intended ISA/resource region",
+      "stop": "compile failure, ABI change, Wave32 assumption, CUDA/CDNA dialect, spill or unchanged graph without registered reason"
+    },
+    {
+      "id": "E7_candidate_correctness",
+      "input": "candidate device package",
+      "action": "run the full L04/L03/M04 correctness and lifecycle gate",
+      "pass": "all checks pass and candidate remains bound to selected PCI",
+      "stop": "any numerical, tail, input-protection or lifecycle failure. Do not time this candidate"
+    },
+    {
+      "id": "E8_l04_pair",
+      "input": "correct candidate and G0 parent",
+      "action": "same-card two A/A runs and three A/B complete-call runs on L04, same inputs, CPU affinity and allocation boundary",
+      "pass": "relative IQR <= 10%, speedup >= max(3%, 3*A/A drift), no device switch",
+      "stop": "unstable or below-threshold result. Keep candidate as experiment only"
+    },
+    {
+      "id": "E9_controls_and_decision",
+      "input": "candidate passing E8",
+      "action": "measure L03 and M04 controls with the same A/A/A-B protocol and record final decision",
+      "pass": "no control regression > 3% and all evidence hashes close",
+      "stop": "control regression. Retain G0 as dispatch parent"
+    }
+  ],
+  "hardware_facts": {
+    "must_record": ["pci_bus_id", "arch", "wavefront_size", "compute_units", "grid", "block", "kernel_count", "lds_bytes", "vgpr_per_thread", "sgpr_per_wave", "spill_status", "static_mmac_instructions", "kernel_median_us", "complete_call_median_us", "complete_call_p90_us", "isa_summary", "device_package_sha256"],
+    "must_remain_unknown_when_unavailable": ["occupancy", "dram_bytes", "dram_bandwidth_bytes_per_second", "mmac_utilization", "lds_bank_conflicts", "stall_reason"]
+  },
+  "budget": {
+    "new_candidates": 1,
+    "repairs": 1,
+    "extra_profiles": 2,
+    "feedback_rounds_now": 1,
+    "multi_round_ablation": "deferred_until_E8_or_explicit_stop"
+  },
+  "patch_transport": {
+    "normalizer": "optimization/hip_patch_normalizer.py",
+    "preserves_raw_response": true,
+    "records": ["raw_patch_sha256", "normalized_patch_sha256", "normalization_reason"],
+    "semantic_validation_after_normalization": true
+  },
+  "implementation_status": {
+    "shape_scope": "implemented_and_unit_tested",
+    "portfolio_router": "implemented_and_unit_tested",
+    "patch_normalizer": "implemented_and_unit_tested",
+    "real_portfolio_on_card": "not_created",
+    "shape_regime_router": "implemented_and_unit_tested",
+    "compact_metric_card": "implemented_and_unit_tested",
+    "single_agent_modes": "implemented_and_unit_tested",
+    "shape_aware_controller": "implemented_and_unit_tested",
+    "shape_context_cli": "implemented_and_unit_tested",
+    "prompt_cards": "implemented_and_unit_tested",
+    "mode_response_validation": "implemented_and_unit_tested",
+    "candidate_pipeline": "implemented_and_unit_tested",
+    "real_model_request_after_integration": "not_run",
+    "next_model_request": "ready_after_shape_specific_g0_profile_and_portfolio_audit"
+  },
+  "latest_run": {
+    "status": "candidate_rejected_repair_exercised",
+    "selected_pci": "0000:9e:00.0",
+    "runtime_index": 7,
+    "cpu_affinity": [16],
+    "hardware_snapshot": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/hardware-9e-cpu16/hardware.json",
+    "g0_hip_capture_manifest": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/g0_hip_capture/manifest.json",
+    "g0_correctness": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/g0-correctness.json",
+    "parent_profile_L04": "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/profile-parent-L04.json",
+    "aa_windows": [
+      "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/aa-g0-1/g0-baseline.json",
+      "/srv/shaowenjie-storage/hlk/temp/hip-feedback-card-pilot/aa-g0-2/g0-baseline.json"
+    ],
+    "l04_aa_medians_us": [3954.934887588024, 3950.245678424835],
+    "l04_aa_relative_drift": 0.0011862027195409394,
+    "l04_parent_profile_kernel_median_us": 3911.8365,
+    "l04_parent_profile_kernel_p90_us": 3927.037,
+    "feedback_agent": {
+      "model": "Qwen3.8-Flash-Next",
+      "initial_request_sha256": "c3fedb1971646ba7769d26e36ec44b1b30e935cc64ddcb16b33746ece8640fdc",
+      "repair_request_sha256": "33d0e84711660b09b4d95538996aa298fc0ee869d2c944ca5d4c8d11d68b3d23",
+      "initial_candidate_id": "10c2d8ed5cd8f0164bf7baf3ff5206b7012381676455bdf0b5dce10e182573d6",
+      "repair_candidate_id": "5d5ee574e72ae2389efc34db5fa82135a12b1d1693fc3fa8f6179c25d69b03da",
+      "initial_compile": "failed: uint1 has no member y",
+      "repair_compile": "passed",
+      "repair_l04_correctness": "passed",
+      "repair_device_package_sha256": "66fa98d63cf9118b7d873118d6b8729809806d4f6bfe6c98ee92fbd1e4374d47",
+      "g0_device_package_sha256": "66fa98d63cf9118b7d873118d6b8729809806d4f6bfe6c98ee92fbd1e4374d47",
+      "repair_l04_speedup": -0.00026297495823801587,
+      "repair_decision": "retain_g0",
+      "raw_model_patch_format": "invalid_hunk_counts_twice",
+      "shape_scope_finding": "HIP source is shape-specialized. L04 source must not be launched for L03/M04. Controls use their own frozen G0 HIP sources."
+    },
+    "timing_gate": {
+      "aa_relative_drift": 0.000098596628678,
+      "parent_median_us": 3955.61,
+      "candidate_median_us": 3956.6505,
+      "speedup": -0.00026297495823801587,
+      "useful_gain_threshold": 0.03,
+      "passed": false
+    },
+    "shape_portfolio_preflight": {
+      "status": "source_and_existing_package_routing_preflight",
+      "path": "学习/第六周任务/temp/2026-12-22-three_round_hardware_agent_setup/shape-g0-portfolio-preflight.json",
+      "portfolio_id": "1486814cd24438d45d9d8474d5670c4b241e9a834a32ad1659c2f2fd7cdee8d5",
+      "candidate_ids": {
+        "L04": "1f5b26fba73e5d723866d58312320c1d84627ee7990649607d43b21ea5f9920e",
+        "L03": "b71548badb9e22f727d6d81b29303d7cc450b9bbc2ce350b3423c66c7421551c",
+        "M04": "cbdfc47dd29e1f4bc7efd3e2c0a7418916db4037ae4fc8ee133a23b810af74e6"
+      },
+      "device_package_validation": "existing_capture_hashes_imported",
+      "correctness_validation": "not_run",
+      "performance_validation": "not_run"
+    },
+    "formal_performance_eligible": false,
+    "next_gate": "create_and_audit_shape_specific_portfolio_before_next_model_request"
+  },
+  "formal_performance_eligible": false
+}

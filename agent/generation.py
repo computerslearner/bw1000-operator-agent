@@ -89,7 +89,7 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def context(adapter, *, include_contract=False, policy=None, feedback=None):
+def context(adapter, *, include_contract=False, policy=None, feedback=None, algorithm_family=None):
     generation_policy=policy
     _, policy = adapter.load_contract("all")
     contract = read(adapter.directory / "cases.json")
@@ -129,6 +129,23 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
         text=payload['platform_api']['text']
         text=text[:text.find('End every complete generated module')] if 'End every complete generated module' in text else text
         text+=chr(10)+'Generic compile interface: tilelang.compile(prim_func, target={"kind":"hcu","mcpu":arch}); arch is torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]. No operator body is supplied.'+chr(10)
+        if adapter.key == "reduce_sum_v1":
+            text += (
+                "ReduceSum FP16 public transfer check: on 2048x8192, a single serial FP32 "
+                "accumulator per row failed both uniform cases (max absolute error 6.10e-5). "
+                "Avoid a long serial dependency. Use a distributed FP32 fragment of block "
+                "partial sums, initialized once per row. Cover every column exactly once "
+                "with masked tiles and T.Parallel over the fragment. After all tiles, "
+                "T.reduce_sum(src, dst, dim=0) writes a length-one FP32 destination buffer. "
+                "A length-one source cannot combine independent threads. Keep a single "
+                "writer for the caller's (M,1) output. Also handle odd width 1003. "
+                "A 256-element fragment accumulated 32 terms per lane at width 8192 "
+                "and missed a near-zero CPU FP32 reference by 1.09673e-5. For long rows "
+                "(N >= 4096) bound the serial chain to at most eight inputs by using "
+                "a 1024-element distributed FP32 fragment and matching tile stride. "
+                "Choose this tile at build time. Keep the supplied block for shorter rows "
+                "and the supplied threads for the launch. Never branch on values or seeds.\n"
+            )
         if adapter.key == "matmul_bias_silu_v1":
             text += ("TileLang loop variables from T.serial and T.Parallel are IR values. "
                      "Index a Python list or tuple only with a host integer. For a dynamic group, "
@@ -143,6 +160,17 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
         payload['platform_api']={'text':text,'sha256':sha256(text.encode()).hexdigest()}
         payload['output_protocol']='Entire reply must be a complete original Python module, stop + AST + unique build + interface + isolation/numerics/evaluation validation. End comment optional; no trimming, extraction, byte completion or library fallback.'
         payload['independent_generation']='No complete kernel examples, target implementations, source retrieval, or registered answers. Public API and mathematical reference only. Speed is not an acceptance gate.'
+        if algorithm_family is not None:
+            from agent.generation_family_contract import family_contract
+            family = family_contract(algorithm_family)
+            payload['algorithm_family'] = {
+                'family_id': algorithm_family,
+                'description': family['description'],
+                'required_markers': list(family['required_markers']),
+                'forbidden_markers': list(family['forbidden_markers']),
+                'scaffold_rules': list(family['scaffold']),
+                'instruction': 'Keep the algorithm family distinction while satisfying all API and numerical rules. Do not use the other family as a fallback.'
+            }
     if feedback is not None:
         if feedback not in ('targeted_v1','source_v2','ownership_v1','device_overload_v1'):raise ValueError('unknown generation feedback')
         hints=ROOT/'docs/hcu_generation_diagnostics.md'
@@ -158,7 +186,7 @@ def context(adapter, *, include_contract=False, policy=None, feedback=None):
     return payload
 
 
-def register(task_key, response, directory):
+def register(task_key, response, directory, *, algorithm_family=None):
     if not isinstance(response, dict) or set(response) != set(SCHEMA["required"]):
         raise ValueError("incomplete generation response")
     for key in ("entry", "build_notes", "reason"):
@@ -181,6 +209,12 @@ def register(task_key, response, directory):
     validate_entry(entry, files)
     from agent.source_preflight import validate_sources
     adapter=get_task_adapter(task_key)
+    if algorithm_family is not None:
+        from agent.generation_family_contract import validate_family_source
+        family_rows = validate_family_source(files[entry], algorithm_family)
+        if family_rows:
+            first = family_rows[0]
+            raise ValueError(f"algorithm family {algorithm_family} {first['kind']}: {first['detail']}")
     result=validate_sources(files,entry,len(adapter.task.dimensions))
     save(Path(directory)/"preflight.json",{**result,"contract":adapter.contract_descriptor()})
     with TemporaryDirectory(dir=directory) as staging:
@@ -232,7 +266,8 @@ def prepare(task, *, run_id=None, config_path=None, replay=None):
     adapter = get_task_adapter(task)
     config_path = config_for(task,mode='replay' if replay is not None else 'model',config_path=config_path)
     config = read(config_path)["model"]
-    prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"),feedback=config.get("generation_feedback"))
+    prompt = context(adapter, include_contract=True, policy=config.get("generation_policy"),
+                     feedback=config.get("generation_feedback"), algorithm_family=config.get("algorithm_family"))
     if config.get("generation_public_projection") is not None:
         from agent.generation_projection import context as projection_context
         prompt = projection_context(prompt, config["generation_public_projection"])
@@ -254,7 +289,7 @@ def prepare(task, *, run_id=None, config_path=None, replay=None):
     return state
 
 
-def resume(run_id):
+def resume(run_id, *, defer_device=False):
     folder = RUNS / report_run_id(run_id)
     if not (folder / "generation.json").is_file():
         raise ValueError("unknown generation run")
@@ -262,7 +297,11 @@ def resume(run_id):
         state = read(folder / "generation.json")
         if state.get("schema_version")==2:
             from agent.generation_flow import execute
+            if defer_device:
+                return execute(folder,state,defer_device=True)
             return execute(folder,state)
+        if defer_device:
+            raise ValueError("device deferral requires schema version 2")
         if state["status"] not in ("awaiting_model", "replay_ready"):
             if state["status"] == "running":
                 raise RuntimeError("interrupted generation; inspect the recorded stage before retrying")
@@ -311,7 +350,7 @@ def execute(folder, state):
     return state
 
 
-def repair(run_id, *, budget=3):
+def repair(run_id, *, budget=3, defer_device=False):
     if not 1 <= budget <= 3:
         raise ValueError("development repair budget is 1..3 including initial generation")
     folder = RUNS / report_run_id(run_id)
@@ -320,7 +359,11 @@ def repair(run_id, *, budget=3):
         state = read(path)
         if state.get("schema_version")==2:
             from agent.generation_flow import repair as resume_repair
+            if defer_device:
+                return resume_repair(folder,state,budget,defer_device=True)
             return resume_repair(folder,state,budget)
+        if defer_device:
+            raise ValueError("device deferral requires schema version 2")
         if state.get("origin") != "model" or state["model_calls"] == 0:
             raise ValueError("repair requires a dispatched model run")
         if state["status"] == "provisional_pass" or state["model_calls"] >= budget:

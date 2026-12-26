@@ -91,7 +91,10 @@ def proposal_patch(proposal, files, fact_ids, *, allow_patch, explain_matches=Fa
             raise ValueError("edits must use complete source lines")
         text = modified.get(path, files.get(path, ""))
         pattern = re.escape(before)
-        if not before.endswith("\n"):
+        if infer_line_endings and before.endswith("\n"):
+            # A complete EOF line may have no LF in the frozen parent.
+            pattern = re.escape(before[:-1]) + r"(?:\n|\Z)"
+        elif not before.endswith("\n"):
             # A model can omit the delimiter of an interior line or quote an unterminated EOF verbatim.
             pattern += r"(?:\n|\Z)"
         matches = list(re.finditer(r"^(?=(" + pattern + r"))", text, re.MULTILINE))

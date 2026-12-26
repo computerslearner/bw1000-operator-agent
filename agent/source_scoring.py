@@ -54,8 +54,10 @@ def stage(state, work, label, module, args, ids, slot):
                 for cid,package in zip(dict.fromkeys(ids),packages):
                     verify(folder/("numeric-probe-"+cid),package,binding,CandidateStore().load(cid),slot)
         scoring_args = args
+        if module == "runner.evaluate" and baseline.get("shape_spec") is not None:
+            scoring_args = [*args, "--shape-spec", baseline["shape_spec"]]
         if module == "runner.evaluate" and baseline.get("engineering_context") is not None:
-            scoring_args = [*args, "--engineering-context", baseline["engineering_context"]["path"]]
+            scoring_args = [*scoring_args, "--engineering-context", baseline["engineering_context"]["path"]]
         path, result = score(folder/"score",module,scoring_args,run_id,packages,baseline,seconds(),slot,cpu_affinity=state["spec"].get("cpu_affinity"))
         return published(path, result)
     def published(path, result):
@@ -99,10 +101,31 @@ def noise_gate(control, protocol):
             "max_relative_iqr":control["max_relative_iqr"],
             "noise":noise,"min_gain":max(protocol["min_gain_floor"],3*noise)}
 
-def qualifies(row, calibration, protocol):
+def per_shape_target(row, target, shape_ids=None):
+    """Require a complete-call wall target for every selected shape."""
+    if target is None:
+        return {"enabled": False, "target": None, "all_shapes_qualified": True, "shapes": {}}
+    shapes = row.get("shapes", {})
+    selected = list(shape_ids or shapes)
+    details = {}
+    for shape in selected:
+        speedup = shapes.get(shape, {}).get("speedup") if isinstance(shapes.get(shape), dict) else None
+        details[shape] = {
+            "speedup": speedup,
+            "target": target,
+            "status": "qualified" if speedup is not None and speedup >= target else "infeasible",
+            "reason": None if speedup is not None and speedup >= target else "complete-call speedup is below target",
+        }
+    return {"enabled": True, "target": target, "all_shapes_qualified": bool(details)
+            and all(item["status"] == "qualified" for item in details.values()), "shapes": details}
+
+
+def qualifies(row, calibration, protocol, *, target_speedup=None, shape_ids=None):
+    target = per_shape_target(row, target_speedup, shape_ids)
     return (calibration["stable"] and row["geomean_speedup"] >= 1+calibration["min_gain"]
             and row["worst_time_regression"] <= protocol["max_shape_regression"]
-            and row["max_relative_iqr"] <= protocol["max_relative_iqr"])
+            and row["max_relative_iqr"] <= protocol["max_relative_iqr"]
+            and target["all_shapes_qualified"])
 
 def launch_comparison(change, comparison_cases, candidate_cases, shape_ids):
     """Summarize actual launches for changed geometries, preserving multi-kernel order."""
@@ -172,12 +195,13 @@ def device_change(s, work, item, baseline, slot):
     return change
 
 
-def gate_feedback(result, gate, policy):
+def gate_feedback(result, gate, policy, *, target_speedup=None, shape_ids=None):
     return {"baseline_stable":gate["stable"],"baseline_max_relative_iqr":gate.get("max_relative_iqr"),
             "baseline_side_difference":gate.get("noise"),"required_speedup":1+gate["min_gain"],
             "iqr_limit":policy["max_relative_iqr"],"regression_limit":policy["max_shape_regression"],
             "regressed_shapes":[k for k,v in result["shapes"].items()
-                                if 1/v["speedup"]-1 > policy["max_shape_regression"]]}
+                                if 1/v["speedup"]-1 > policy["max_shape_regression"]],
+            "per_shape_target": per_shape_target(result, target_speedup, shape_ids)}
 
 
 def assess(s,work,item,slot,checkpoint):
@@ -217,6 +241,11 @@ def assess(s,work,item,slot,checkpoint):
             failure = visible["evaluation_failure"]
             del failure["detail"]
             failure["failure_counts"] = failure_counts(report, s["shape_ids"])
+            if s["spec"].get("repair_feedback") == "v2":
+                from agent.source_repair_feedback import softmax_failure_examples
+                examples = softmax_failure_examples(report, s["shape_ids"])
+                if examples:
+                    failure["public_failure_examples"] = examples
         return event
     if scope and not scope["matches"]:
         if change["equivalent_to"]:
@@ -229,6 +258,9 @@ def assess(s,work,item,slot,checkpoint):
         visible["outcome"] = data["outcome"]
         return event
     protocol = json.loads(bound(s["spec"]["config"]).read_bytes())["protocol"]
+    # Single-target pairs only contain the targeted shape. Never represent
+    # that gate as a ten-shape qualification.
+    gate_shapes = [scope["target"]["shape_id"]] if scope else s.get("shape_ids")
     def measure(label,other,trial):
         records = item.setdefault("pair_operations",{})
         if label not in records:
@@ -275,22 +307,33 @@ def assess(s,work,item,slot,checkpoint):
         if change and "launch_comparison" in change:
             visible["paired_reference_id"] = base
         visible["paired_timing"] = comparison
-        visible["screen_gate"] = gate_feedback(comparison,s["calibration"],protocol)
+        visible["screen_gate"] = gate_feedback(comparison,s["calibration"],protocol,
+                                                target_speedup=s["spec"].get("target_speedup"),
+                                                shape_ids=gate_shapes)
     data["outcome"] = "keep_baseline"
-    if not qualifies(comparison,s["calibration"],protocol):
+    if not qualifies(comparison,s["calibration"],protocol,
+                     target_speedup=s["spec"].get("target_speedup"), shape_ids=gate_shapes):
         return event
     for i in range(max(2,protocol["confirmation_runs"])):
         check = measure(f"confirm-{i+1}",base,cid)
         if check is None:
             data["outcome"] = "pending_confirmation"
             return event
-        if not qualifies(check,s["calibration"],protocol):
+        if not qualifies(check,s["calibration"],protocol,
+                         target_speedup=s["spec"].get("target_speedup"), shape_ids=gate_shapes):
             return event
     if s["best"] != base:
         check = measure("incumbent",s["best"],cid)
-        if check is None or not qualifies(check,s["calibration"],protocol):
+        if check is None or not qualifies(check,s["calibration"],protocol,
+                                          target_speedup=s["spec"].get("target_speedup"), shape_ids=gate_shapes):
             data["outcome"] = "retain_incumbent"
             return event
+    if item.get("candidate_scope") == "diagnostic_only":
+        data["outcome"] = "diagnostic_only"
+        return event
+    if scope and s["spec"].get("shape_spec"):
+        data["outcome"] = "confirmed_target_only"
+        return event
     s["best"] = cid
     data["outcome"] = "confirmed"
     return event

@@ -9,6 +9,46 @@ from optimization.jobs import device_slot, run_stage
 
 
 class SourceWorkflowTests(unittest.TestCase):
+    def test_eof_delimiter_tolerance_preserves_exact_line_matching(self):
+        from optimization.candidates import apply_diff
+        proposal = {
+            "action":"patch","reason":"EOF","hypothesis":"EOF","expected_observation":"EOF",
+            "falsification":"EOF","evidence_ids":["case"],
+            "edits":[{"path":"kernel.py","before":"x = 1\n# END\n","after":"x = 2\n# END\n"}],
+        }
+        original = b"x = 1\n# END"
+        with self.assertRaises(ValueError):
+            proposal_patch(proposal, {"kernel.py":original}, {"case"}, allow_patch=True)
+        patch_bytes = proposal_patch(proposal, {"kernel.py":original}, {"case"}, allow_patch=True,
+                                     infer_line_endings=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "kernel.py").write_bytes(original)
+            apply_diff(root, patch_bytes)
+            self.assertEqual((root / "kernel.py").read_bytes(), b"x = 2\n# END\n")
+        for bad in (b"x = 1\n# ENDING", b"x = 1\n# END\nx = 1\n# END"):
+            with self.assertRaises(ValueError):
+                proposal_patch(proposal, {"kernel.py":bad}, {"case"}, allow_patch=True,
+                               infer_line_endings=True)
+
+    def test_image_requires_immutable_identity_and_runtime_keeps_editable_paths(self):
+        from optimization.isolation import DEFAULT_IMAGE, scoring_image, bind_runtime
+        self.assertEqual(scoring_image({}), DEFAULT_IMAGE)
+        identity = "sha256:" + "a" * 64
+        self.assertEqual(scoring_image({"HLK_SCORING_IMAGE": identity}), identity)
+        for bad in ("latest", "runtime:latest", "", "sha256:" + "A" * 64):
+            with self.assertRaises(ValueError):
+                scoring_image({"HLK_SCORING_IMAGE": bad})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "actual").mkdir()
+            (root / ".venv").symlink_to(root / "actual", target_is_directory=True)
+            bound = []
+            with patch("optimization.isolation.ROOT", root):
+                bind_runtime(lambda src, dst: bound.append((src, dst)), [".venv"])
+            self.assertEqual(bound, [(root / "actual", root / ".venv"),
+                                     (root / "actual", root / "actual")])
+
     def setUp(self):
         self.code = {"kernel.py": b"def build(n):\n    return n\n"}
         self.proposal = {"action": "patch", "reason": "test", "hypothesis": "test",

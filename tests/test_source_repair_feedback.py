@@ -7,10 +7,52 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from agent import source_campaign as campaign, source_scoring as scoring
+from optimization.isolation import IMAGE
 from runner.process import save
 
 
 class RepairFeedbackTests(unittest.TestCase):
+    def test_pinned_wave_primitive_arity_is_actionable_without_raw_trace(self):
+        from agent.source_repair_feedback import compiler_failure
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "compiler.log"
+            for op in ("max", "sum"):
+                log.write_text('File "/candidate/generated.py", line 57\n'
+                               f'TypeError: warp_reduce_{op}() takes 1 positional argument but 2 were given\n'
+                               'private compiler context')
+                feedback = compiler_failure(log, {"generated.py":"digest"}, version="v2")
+                self.assertEqual(feedback["category"], "wave_reduce_arity")
+                self.assertIn(f"T.warp_reduce_{op}(value)", feedback["cause"])
+                self.assertEqual(feedback["source"], {"file":"generated.py","line":57})
+                self.assertNotIn("private", json.dumps(feedback))
+                self.assertEqual(compiler_failure(log, {"generated.py":"digest"})["category"], "TypeError")
+
+    def test_softmax_public_examples_are_bounded_and_exclude_input_material(self):
+        from agent.source_repair_feedback import softmax_failure_examples
+        ids = ["S01", "S02", "M04", "L04"]
+        cases = [
+            {"shape_id":s, "pattern":p, "status":"numeric_fail", "bad_element_count":3,
+             "max_abs_error":.1, "reference_at_worst":.1, "candidate_at_worst":0,
+             "softmax_rows":{"passed":False,"max_row_error":1,"limit":.0009765625,"secret":42},
+             "seed":"private-seed", "inputs":[99], "file":"/private/input.pt"}
+            for s,p in zip(ids,["uniform","zeros","tail_probe","alternating_peak"])
+        ]
+        cases.append({**cases[0],"shape_id":"HIDDEN"})
+        report = {"task_key":"softmax_v1","shape_spec":"configs/thesis_dev_v2_shapes.json",
+                  "correctness":{"cases":cases}}
+        result = softmax_failure_examples(report, ids)
+        self.assertEqual([r["shape_id"] for r in result], ["L04","M04","S02","S01"])
+        self.assertEqual(result[0]["candidate_at_worst"], 0)
+        self.assertEqual(result[0]["row_probability"]["max_row_error"], 1)
+        encoded = json.dumps(result, allow_nan=False)
+        for private in ("private", "seed", "inputs", "file", "secret", "HIDDEN"):
+            self.assertNotIn(private, encoded)
+        cases[0]["candidate_at_worst"] = float("nan")
+        result = softmax_failure_examples(report, ids)
+        self.assertNotIn("candidate_at_worst", result[-1])
+        for changed in ({"task_key":"rmsnorm_v1"}, {"shape_spec":None}):
+            self.assertEqual(softmax_failure_examples({**report,**changed}, ids), [])
+
     def test_opt_in_is_frozen_and_does_not_change_initial_request(self):
         with tempfile.TemporaryDirectory() as temporary, ExitStack() as mocks:
             root = Path(temporary)
@@ -92,7 +134,7 @@ class RepairFeedbackTests(unittest.TestCase):
             log.parent.mkdir(parents=True)
             log.write_text('File "/candidate/generated.py", line 9, in build\nSyntaxError: private traceback text\n')
             state = {"id":"trial","started":0,"status":"ready","pending":"execute","history":[],
-                     "spec":{"limits":{"wall":1,"model":1},"repair_feedback":"v1"},
+                     "spec":{"limits":{"wall":1,"model":1},"repair_feedback":"v1","scoring_image":IMAGE},
                      "used":{"model":1},"candidates":{"a":{"files":{}},"b":{"files":{"generated.py":"digest"}}},
                      "turns":[{"number":1,"action":{"kind":"patch","candidate_id":"a","child":failed}}]}
             save(root/"trial"/"campaign.json",state)

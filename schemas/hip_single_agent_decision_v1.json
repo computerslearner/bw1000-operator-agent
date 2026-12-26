@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BW1000 HIP single Agent decision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["decision", "target_shape", "reason", "evidence_ids", "next_action", "fallback"],
+  "properties": {
+    "decision": {"type": "string", "enum": ["promote", "retain_g0", "request_measurement", "stop"]},
+    "target_shape": {"type": "string", "minLength": 1},
+    "reason": {"type": "string", "minLength": 1},
+    "evidence_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "next_action": {"type": "string", "minLength": 1},
+    "fallback": {"type": "string", "minLength": 1}
+  }
+}

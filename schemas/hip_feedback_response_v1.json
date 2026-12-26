@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BW1000 HIP feedback response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "mechanism_family", "evidence_ids", "hypothesis", "expected_observation", "falsification", "patch", "affected_shapes", "unchanged_shapes", "risk_shapes", "fallback"],
+  "properties": {
+    "action": {"type": "string", "enum": ["patch", "stop"]},
+    "mechanism_family": {"type": "string", "enum": ["algorithm_structure", "parallel_mapping", "memory_pipeline"]},
+    "evidence_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "hypothesis": {"type": "string", "minLength": 1},
+    "expected_observation": {"type": "string", "minLength": 1},
+    "falsification": {"type": "string", "minLength": 1},
+    "patch": {"type": "string"},
+    "affected_shapes": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "unchanged_shapes": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "risk_shapes": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "fallback": {"type": "string", "minLength": 1}
+  }
+}

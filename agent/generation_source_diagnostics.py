@@ -12,6 +12,10 @@ API_FACTS = (
     " TileLang tensor-dependent if/else arms are separate IR regions. A plain scalar first bound "
     "inside an arm cannot be read after the conditional, even when both arms bind the same name. "
     "Keep the consuming operation inside each arm or allocate a mutable scalar in the enclosing region."
+    " T.Parallel is an iterator and must be written as `for i, j in T.Parallel(...)` with"
+    " explicit loop targets. Do not use `with T.Parallel(...)`. Names such as i, j, tx and"
+    " lane are not implicit variables. T.alloc_fragment and T.alloc_shared allocate whole"
+    " tiles, so allocation and T.clear/T.fill must stay outside an elementwise parallel body."
 )
 TILE_OPS = {"clear": "fill", "fill": "fill", "copy": "copy"}
 FRAME = re.compile(r'File "/candidate/([^"\n]+)", line (\d+)')

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BW1000 HIP single Agent shape strategy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target_shapes",
+    "candidate_scope",
+    "mechanism",
+    "selected_axis",
+    "source_regions",
+    "expected_changes",
+    "falsification",
+    "fallback"
+  ],
+  "properties": {
+    "target_shapes": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "candidate_scope": {"type": "string", "enum": ["shape_specific", "regime_family", "global"]},
+    "mechanism": {"type": "string", "minLength": 1},
+    "selected_axis": {"type": "string", "minLength": 1},
+    "source_regions": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "expected_changes": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "falsification": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "fallback": {"type": "string", "minLength": 1}
+  }
+}

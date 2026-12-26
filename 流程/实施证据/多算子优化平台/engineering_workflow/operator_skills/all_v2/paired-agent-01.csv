@@ -1,0 +1,32 @@
+task,seed,arm,search_order,final,charged_requests,charged_tokens,job,reference,verdict,wall1,wall2,wall3
+ln,41,fixed,both_128 > both_64 > both_256,both_128,0,0,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+ln,41,blind,both_128 > both_256 > cache_256,both_128,3,1016,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+ln,41,feedback,both_128 > both_256 > cache_128,both_128,3,1394,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+ln,41,inherit,both_128 > both_256 > both_64,both_128,3,1246,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+ln,41,reopen,both_128 > both_256 > both_64,both_128,3,1246,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+mm,41,fixed,scalar_128 > mmac_64_64_32 > mmac_128_128_32 > mmac_128_128_64,mmac_128_128_32,0,0,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+mm,41,single,mmac_128_128_64 > mmac_128_128_32 > mmac_128_128_16 > mmac_64_128_32,mmac_128_128_32,4,2193,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+mm,41,dual,scalar_256 > mmac_128_128_32 > scalar_128 > mmac_128_128_64,mmac_128_128_32,4,1583,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+ln,89,fixed,both_128 > both_64 > both_256,both_128,0,0,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+ln,89,blind,cache_128 > both_256 > both_128,both_256,3,1018,confirm,reload_128,confirmed,2.260378,2.345679,2.297652
+ln,89,feedback,cache_128 > both_128 > both_256,both_128,3,1418,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+ln,89,inherit,cache_128 > reload_256 > reload_64,reload_128,3,1290,confirm,reload_128,same,1.0,1.0,1.0
+ln,89,reopen,cache_128 > parallel_128 > parallel_256,parallel_128,3,1275,recheck,reload_128,confirmed,2.25014,2.266944,2.266087
+mm,89,fixed,scalar_128 > mmac_64_64_32 > mmac_128_128_32 > mmac_128_128_64,mmac_128_128_32,0,0,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+mm,89,single,mmac_128_128_64 > mmac_128_128_32 > mmac_128_128_16 > mmac_64_128_32,mmac_128_128_32,4,2215,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+mm,89,dual,scalar_256 > mmac_128_128_32 > scalar_128 > mmac_128_128_64,mmac_128_128_32,4,1593,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+ln,137,fixed,both_128 > both_64 > both_256,both_128,0,0,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+ln,137,blind,cache_128 > both_256 > both_128,both_256,3,1014,confirm,reload_128,confirmed,2.260378,2.345679,2.297652
+ln,137,feedback,cache_128 > both_128 > both_256,both_128,3,1431,confirm,reload_128,confirmed,2.270845,2.335948,2.28834
+ln,137,inherit,cache_128 > reload_256 > reload_64,reload_128,3,1282,confirm,reload_128,same,1.0,1.0,1.0
+ln,137,reopen,cache_128 > parallel_128 > parallel_256,parallel_128,3,1280,recheck,reload_128,confirmed,2.25014,2.266944,2.266087
+mm,137,fixed,scalar_128 > mmac_64_64_32 > mmac_128_128_32 > mmac_128_128_64,mmac_128_128_32,0,0,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+mm,137,single,mmac_128_128_32 > mmac_128_128_64 > mmac_128_128_16 > mmac_64_128_32,mmac_128_128_32,4,2274,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+mm,137,dual,scalar_256 > mmac_128_128_32 > scalar_128 > mmac_128_128_64,mmac_128_128_32,4,1613,confirm,scalar_128,confirmed,5.969802,5.976532,5.972742
+ln,,contrast,,cache_128,,,recheck,reload_128,loss,0.442317,0.443078,0.442031
+ln,,contrast,,parallel_128,,,recheck,reload_128,confirmed,2.25014,2.266944,2.266087
+ln,,contrast,,both_128,,,recheck,parallel_128,flat,1.014703,1.015614,1.003244
+ln,,contrast,,both_128,,,confirm,both_256,flat,0.995958,0.995061,1.00457
+mm,,contrast,,mmac_128_128_32,,,confirm,mmac_128_128_64,confirmed,1.187838,1.188606,1.187403
+mm,,contrast,,mmac_128_128_32,,,reference,torch,confirmed,1.249858,1.25122,1.249531
+ln,,contrast,,both_128,,,confirm,torch,confirmed,6.326557,6.467181,6.31007

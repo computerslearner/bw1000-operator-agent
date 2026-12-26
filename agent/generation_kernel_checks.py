@@ -4,7 +4,7 @@ import builtins
 import symtable
 
 
-def kernel_findings(source, filename, *, check_tile_fill=False):
+def kernel_findings(source, filename, *, check_tile_fill=False, strict=False):
     tree = ast.parse(source, filename)
     symbols = symtable.symtable(source, filename, "exec")
     namespaces = {}
@@ -28,6 +28,7 @@ def kernel_findings(source, filename, *, check_tile_fill=False):
     def parallel(node):
         return isinstance(node, ast.For) and isinstance(node.iter, ast.Call) and is_api(node.iter.func, "Parallel")
     findings = []
+    suspicious_indices = {"i", "j", "k", "k0", "lane", "tx", "ty", "bx", "by"}
     for fn in ast.walk(tree):
         if not isinstance(fn, ast.FunctionDef) or not any(is_api(d, "prim_func") for d in fn.decorator_list):
             continue
@@ -35,6 +36,11 @@ def kernel_findings(source, filename, *, check_tile_fill=False):
         if scope is None:
             continue
         nodes = list(fn.body)
+        function_bound = {
+            n.id for n in ast.walk(fn)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del))
+        }
+        function_bound.update(a.arg for a in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs)
         for node in nodes:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda,
                                  ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
@@ -44,15 +50,38 @@ def kernel_findings(source, filename, *, check_tile_fill=False):
                 name = node.value.id
                 if name not in globals_defined and scope.lookup(name).is_global():
                     findings.append((node.lineno, "unbound_buffer", name))
-            if check_tile_fill and isinstance(node,ast.Call) and any(is_api(node.func,name) for name in ("clear","fill")):
+            if isinstance(node, ast.With) and any(
+                    isinstance(item.context_expr, ast.Call)
+                    and is_api(item.context_expr.func, "Parallel")
+                    for item in node.items):
+                if strict:
+                    findings.append((node.lineno, "parallel_context_manager",
+                                     "T.Parallel must be used as a for-loop iterator with explicit loop bindings"))
+            if isinstance(node, ast.Call) and any(is_api(node.func, name) for name in ("clear", "fill")):
                 parent = parents[node]
                 while parent is not fn:
                     if parallel(parent):
-                        findings.append((node.lineno,"tile_fill_inside_parallel",
-                            f"whole-tile {node.func.attr} inside elementwise loop on line {parent.lineno}; move tile initialization outside or initialize the owned scalar"))
+                        if check_tile_fill or strict:
+                            findings.append((node.lineno, "tile_fill_inside_parallel",
+                                f"whole-tile {node.func.attr} inside elementwise loop on line {parent.lineno}; move tile initialization outside or initialize the owned scalar"))
+                        break
+                    parent = parents[parent]
+            if strict and isinstance(node, ast.Call) and any(
+                    is_api(node.func, name) for name in ("alloc_fragment", "alloc_shared")):
+                parent = parents[node]
+                while parent is not fn:
+                    if parallel(parent):
+                        findings.append((node.lineno, "fragment_allocation_inside_parallel",
+                                         f"{node.func.attr} allocates a whole tile inside elementwise loop on line {parent.lineno}; allocate it outside the parallel body"))
                         break
                     parent = parents[parent]
             if parallel(node):
+                if strict:
+                    loop_targets = {n.id for n in ast.walk(node.target) if isinstance(n, ast.Name)}
+                    loaded = {n.id for n in ast.walk(node)
+                              if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+                    for name in sorted((loaded & suspicious_indices) - function_bound - loop_targets):
+                        findings.append((node.lineno, "unbound_parallel_index", name))
                 guards = []
                 parent = parents[node]
                 while parent is not fn:
@@ -80,11 +109,12 @@ def kernel_findings(source, filename, *, check_tile_fill=False):
             for line,kind,detail in sorted(set(findings))]
 
 
-def precheck(response, work, *, check_tile_fill=False, check_loop_bounds=False):
+def precheck(response, work, *, check_tile_fill=False, check_loop_bounds=False, strict=False):
     from agent.generation_evidence import ref
     from runner.process import save
     rows = [row for file in response["files"] if file["path"].endswith(".py")
-            for row in kernel_findings(file["content"], file["path"], check_tile_fill=check_tile_fill)]
+            for row in kernel_findings(file["content"], file["path"],
+                                       check_tile_fill=check_tile_fill, strict=strict)]
     if check_loop_bounds:
         rows += [row for file in response["files"] if file["path"].endswith(".py")
                  for row in conditional_loop_bound_findings(file["content"],file["path"])]

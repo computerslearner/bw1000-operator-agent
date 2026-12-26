@@ -1,0 +1,64 @@
+{
+  "schema_version": "hip-feedback-agent-v1",
+  "purpose": "week6-learning-and-thesis-pilot",
+  "frozen_parent": {
+    "evaluation_commit": "d484825",
+    "analysis_commit": "2b1d4ef",
+    "acceptance_csv": "流程/实施证据/多算子优化平台/engineering_workflow/operator_skills/all_v2/acceptance.csv",
+    "acceptance_csv_sha256": "f16174b60d3649f3012beb24726f55db3f8a37e0f467dc54485ce1e9cd3529ba",
+    "generator_status": "read_only"
+  },
+  "task": {
+    "task_key": "matmul_bias_silu_v1",
+    "main_shape": {"id": "L04", "values": [4096, 512, 4096]},
+    "control_shapes": [
+      {"id": "L03", "values": [512, 4096, 4096]},
+      {"id": "M04", "values": [257, 1025, 513]}
+    ],
+    "numeric_contract": [
+      "FP32 accumulation",
+      "FP16 rounding at C and D boundaries",
+      "bias then FP32 SiLU",
+      "read-only inputs",
+      "unchanged output ownership and lifecycle"
+    ]
+  },
+  "hardware": {
+    "backend": "AMD/Hygon HCU",
+    "architecture_source": "actual hardware snapshot",
+    "wavefront_source": "actual hardware snapshot",
+    "same_pci_required": true,
+    "unknown_dynamic_fields": ["occupancy", "dram_bytes", "dram_bandwidth_bytes_per_second", "mmac_utilization", "lds_bank_conflicts", "stall_reason"]
+  },
+  "agent": {
+    "allowed_transform_families": ["algorithm_structure", "parallel_mapping", "memory_pipeline"],
+    "one_patch_per_attempt": true,
+    "send_complete_parent_hip": true,
+    "send_parent_profile": true,
+    "send_hardware_snapshot": true,
+    "send_observed_history_only": true,
+    "max_new_candidates": 1,
+    "max_repairs": 1,
+    "max_extra_profiles": 2
+  },
+  "gates": {
+    "correctness_before_timing": true,
+    "a_a_runs": 2,
+    "a_b_runs": 3,
+    "max_relative_iqr": 0.1,
+    "min_useful_gain": 0.03,
+    "max_control_regression": 0.03,
+    "device_graph_change_required": true
+  },
+  "stages": [
+    "capture_g0_hip_and_parent_manifest",
+    "capture_hardware_profile_isa_and_launch_facts",
+    "run_one_feedback_agent_attempt_on_L04",
+    "compile_and_static_validate",
+    "run_full_correctness_and_lifecycle_gate",
+    "run_same_card_AA_AB_complete_call_gate",
+    "accept_or_retain_or_revert",
+    "only_then_expand_controls_and_design_ablation"
+  ]
+}
+

@@ -1,5 +1,5 @@
 """Run task-registered numerical witnesses against the compiled device package."""
-import json
+import json, os
 
 from optimization.device_worker import container, run_container
 from runner.device_package import PACKAGES
@@ -9,8 +9,13 @@ from runner.process import save
 
 def verify(work, package, binding, candidate, slot):
     command,bind=container(work,memory="4g")
-    bind(package,PACKAGES/package.name)
-    log=run_container(work,command,["-m",binding["module"],"--package",str(PACKAGES/package.name)],90,slot)
+    host_mode = os.environ.get("HLK_ISOLATION_MODE") == "host"
+    if host_mode:
+        package_arg = str(package)
+    else:
+        bind(package,PACKAGES/package.name)
+        package_arg = str(PACKAGES/package.name)
+    log=run_container(work,command,["-m",binding["module"],"--package",package_arg],90,slot)
     lines=[line[len(binding["prefix"]):] for line in log.read_text().splitlines() if line.startswith(binding["prefix"])]
     if len(lines)!=1:
         raise ValueError("numeric probe returned no unique result")

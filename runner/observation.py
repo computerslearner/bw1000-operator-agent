@@ -44,13 +44,14 @@ def observation_task(report, *, full=False):
     scope = report.get("scope_selection")
     if full and scope != "all":
         raise ValueError("comparison requires full development coverage")
-    rows, policy = (adapter.load_contract(scope, engineering=report["engineering_context"])
-                    if report.get("engineering_context") is not None else adapter.load_contract(scope))
+    shape_spec = report.get("shape_spec")
+    rows, policy = (adapter.load_contract(scope, engineering=report["engineering_context"], shape_spec=shape_spec)
+                    if report.get("engineering_context") is not None else adapter.load_contract(scope, shape_spec=shape_spec))
     if (report.get("is_fixture") or report.get("status") != "provisional_pass"
             or report.get("correctness", {}).get("status") != "provisional_pass"
             or report.get("compile", {}).get("status") != "passed"):
         raise ValueError("a reviewed evaluation that passed correctness is required")
-    if (hash_files([path for path in task.directory.iterdir() if path.is_file()]) != report.get("task_hash")
+    if (adapter.contract_hash(shape_spec) != report.get("task_hash")
             or report.get("tolerance_record") != policy["tolerance"]
             or report.get("timing_protocol_id") != policy["timing_protocol_id"]
             or digest(ROOT / policy["spec_path"]) != policy["spec_sha256"]):
@@ -59,9 +60,14 @@ def observation_task(report, *, full=False):
     if hash_files(env_files) != report.get("environment_id"):
         raise ValueError("recorded environment changed")
     expected = {row["case_id"]: row for row in rows}
-    lifecycle = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
-    life_id = lifecycle["shape_id"] + "-lifecycle"
-    expected[life_id] = {**lifecycle, "case_id": life_id, "pattern": "lifecycle"}
+    if shape_spec is None:
+        lifecycle = json.loads((task.directory / "cases.json").read_text())["lifecycle"]
+        life_id = lifecycle["shape_id"] + "-lifecycle"
+        expected[life_id] = {**lifecycle, "case_id": life_id, "pattern": "lifecycle"}
+    else:
+        from runner.weekly import v2_lifecycle
+        lifecycle = v2_lifecycle(task, shape_spec)
+        expected[lifecycle["case_id"]] = {**lifecycle, "pattern": "lifecycle"}
     checks = report["correctness"].get("cases", [])
     if (len(checks) != len(expected) or {case.get("case_id") for case in checks} != set(expected)
             or any(case.get("status") != "provisional_pass"

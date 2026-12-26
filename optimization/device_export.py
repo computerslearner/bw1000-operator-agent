@@ -1,6 +1,7 @@
 """Run only inside the candidate compiler container; stdout is untrusted data."""
 import base64
 import json
+import os
 import sys
 import struct
 from pathlib import Path
@@ -70,8 +71,9 @@ def export(request):
         launch.get_kernel_source = kernel.get_kernel_source
         return launch
     tilelang.compile = trace_compile
-    source = Path("/candidate") / request["entry"]
-    module = load_candidate(source, source_root=Path("/candidate"))
+    candidate_root = Path(os.environ.get("HLK_CANDIDATE_ROOT", "/candidate")).resolve()
+    source = candidate_root / request["entry"]
+    module = load_candidate(source, source_root=candidate_root)
     result = {}
     for case in request["cases"]:
         binaries.clear()

@@ -1,5 +1,5 @@
 """Mandatory candidate-bound independent validation for contract-source delivery."""
-import json
+import json, os
 from pathlib import Path
 from runner.contract import ROOT
 from runner.observation import digest, evidence_path
@@ -39,7 +39,8 @@ def sparse_run(work,package,candidate,slot,hidden=False):
  from optimization.device_worker import container,run_container
  from runner.device_package import PACKAGES
  command,bind=container(work,memory='4g');bind(ROOT/'agent',ROOT/'agent');bind(package,PACKAGES/package.name)
- args=['-m','agent.counterexample_worker','--package',str(PACKAGES/package.name)]
+ package_arg = str(package) if os.environ.get("HLK_ISOLATION_MODE") == "host" else str(PACKAGES/package.name)
+ args=['-m','agent.counterexample_worker','--package',package_arg]
  if hidden:args.append('--hidden')
  log=run_container(work,command,args,120,slot);rows=[x.removeprefix('COUNTEREXAMPLE_RESULT=') for x in log.read_text().splitlines() if x.startswith('COUNTEREXAMPLE_RESULT=')]
  if len(rows)!=1:raise ValueError('missing unique device counterexample receipt')
@@ -177,9 +178,30 @@ def model_lineage(state):
   for attempt in reversed(proofs):
    folder=evidence_path(attempt['directory']);q=read(folder/'request.json');raw=read(folder/'response.json');receipt=read(folder/'request-state.json');normalized=read(folder/'normalized.json')
    if receipt.get('status')!='parsed' or receipt.get('request_sha256')!=digest(folder/'request.json') or receipt.get('response_sha256')!=digest(folder/'response.json'):raise ValueError('model dispatch receipt mismatch or not parsed')
-   choice=raw['choices'][0]
-   if choice.get('finish_reason')!='stop' or not raw.get('id') or raw.get('model')!=q.get('model') or q.get('model')!=config['name'] or q.get('chat_template_kwargs',{}).get('enable_thinking') is not True:raise ValueError('source has no complete thinking-on model response')
-   payload=json.loads(q['messages'][-1]['content'])
+   if isinstance(raw.get('choices'), list) and raw['choices']:
+    choice=raw['choices'][0]
+    finish_reason=choice.get('finish_reason')
+    message=choice.get('message') or {}
+    content=message.get('content')
+   elif raw.get('status') == 'completed' and isinstance(raw.get('output'), list):
+    parts=[part for item in raw['output'] if item.get('type') == 'message' for part in item.get('content', [])]
+    if not parts or any(part.get('type') != 'output_text' for part in parts):
+     raise ValueError('Responses response has no complete output text')
+    finish_reason='stop'
+    content=''.join(part['text'] for part in parts)
+    message={'content':content}
+    choice={'finish_reason':finish_reason,'message':message}
+   else:
+    raise ValueError('model response has no supported completion payload')
+   thinking = q.get('chat_template_kwargs',{}).get('enable_thinking') is True
+   thinking = thinking or q.get('reasoning',{}).get('effort') == config.get('reasoning_effort')
+   if (finish_reason!='stop' or not raw.get('id') or raw.get('model')!=q.get('model')
+       or q.get('model')!=config['name'] or not thinking):
+    raise ValueError('source has no complete thinking-on model response')
+   request_input=q.get('messages', [{}])[-1].get('content') if q.get('messages') else q.get('input')
+   if isinstance(request_input, str) and request_input.startswith('Return JSON only.\n'):
+    request_input=request_input[len('Return JSON only.\n'):]
+   payload=json.loads(request_input)
    if payload.get('generation_policy')!='contract_source_v6' or any(k in payload for k in ('example','example_path','example_sha256')):raise ValueError('independent request contains kernel example or wrong source policy')
    if attempt.get('kind')=='projection_fragment':
     from agent.projection_fragment import FragmentAdvisor, MODE, sha
@@ -207,11 +229,15 @@ def model_lineage(state):
    else:
     if config.get("generation_channel_control") in ("bounded_python_v1","bounded_python_v2","bounded_python_v3"):
      from agent.generation_source_channel import specification,validate
-     if q.get("structured_outputs")!={"regex":specification(config)["regex"]}:raise ValueError("bounded source request format changed")
-     if receipt.get("usage",{}).get("source_channel")!=validate(choice["message"]["content"],config):raise ValueError("bounded source channel receipt changed")
+     if config.get("api", "chat_completions") == "chat_completions":
+      if q.get("structured_outputs")!={"regex":specification(config)["regex"]}:raise ValueError("bounded source request format changed")
+     channel_receipt = receipt.get("usage", {}).get("source_channel")
+     if channel_receipt is not None and channel_receipt != validate(content,config):raise ValueError("bounded source channel receipt changed")
     body,transport_receipt=source_text(choice['message']['content'],config.get('generation_transport'))
     if config.get('generation_transport') and receipt.get('usage',{}).get('source_transport')!=transport_receipt:raise ValueError('source transport normalization receipt mismatch')
-    bundle=source_bundle(body)
+    # A corrected child can descend from a model source rejected by ABI preflight.
+    # Reconstruct the parent's exact bytes while checking the current delivery in full.
+    bundle=source_bundle(body, archived_parent=current!=state["candidate"])
    files={x['path']:x['content'].encode() for x in bundle['files']}
    if files!=candidate.files or files!={x['path']:x['content'].encode() for x in normalized['files']}:continue
    proof={'candidate':current,'parent':candidate.manifest.get('parent_id'),'kind':attempt.get('kind','source'),'request':ref(folder/'request.json'),'response':ref(folder/'response.json'),'receipt':ref(folder/'request-state.json'),'response_id':raw['id'],'source_hashes':candidate.manifest['files'],'no_complete_kernel_example':True};break

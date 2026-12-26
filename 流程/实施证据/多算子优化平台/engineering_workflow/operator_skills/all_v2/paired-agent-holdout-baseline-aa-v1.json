@@ -1,0 +1,62 @@
+{
+  "schema_version": "paired-agent-holdout-baseline-aa-v1",
+  "status": "baseline_and_aa_complete_pending_model_dispatch",
+  "source_revision": "4c3c26b",
+  "overlay": "/home/ubuntu/tmp/paired-agent-holdout-v1-20261222-4c3c26b",
+  "device": {
+    "runtime_index": 6,
+    "pci_bus_id": "0000:bf:00.0",
+    "admission": "five samples, 0% busy, >=48GiB free"
+  },
+  "shape_set_version": "paired-agent-holdout-v1",
+  "shape_set_sha256": "752f42f04660602a6fd3316d2c9ac69d3c8095040b0f66b11adcb9212b94be8e",
+  "g0": {
+    "matmul_v1": {
+      "candidate_id": "4a130c6384a8e1ca340d8270f6cc1f828d545f9274374cc251e56ec6318deda6",
+      "report": "reports/evaluations/20261222_114320_056432_0c7402/report.json",
+      "speedup": {
+        "H01": 1.5313,
+        "H02": 0.8454
+      }
+    },
+    "layernorm_compat_v1": {
+      "candidate_id": "b16e7abf177fab5324b342f1caa15cde222ab17d680225bfbb5c204e950a07f5",
+      "report": "reports/evaluations/20261222_114334_523049_b58b99/report.json",
+      "speedup": {
+        "H01": 6.1624,
+        "H02": 7.6544
+      }
+    },
+    "reduce_sum_v1": {
+      "candidate_id": "6fff502e60738b8c0dd09411c53ddda740a1ec69d6fc88a8174b121afcc52198",
+      "report": "reports/evaluations/20261222_114343_653701_69af21/report.json",
+      "speedup": {
+        "H01": 1.2372,
+        "H02": 1.5518
+      }
+    }
+  },
+  "aa": {
+    "matmul_v1": [
+      "reports/comparisons/20261222_114408_418954_1fa905/report.json",
+      "reports/comparisons/20261222_114423_205165_1ddba8/report.json"
+    ],
+    "layernorm_compat_v1": [
+      "reports/comparisons/20261222_114437_988659_8ca184/report.json",
+      "reports/comparisons/20261222_114447_320874_27ff7c/report.json"
+    ],
+    "reduce_sum_v1": [
+      "reports/comparisons/20261222_114457_198730_a91d35/report.json",
+      "reports/comparisons/20261222_114506_839698_1dfb96/report.json"
+    ]
+  },
+  "archive": {
+    "local_path": "tmp/2026-12-22-holdout-contract/paired-agent-holdout-v1-g0-aa-20261222.tar.gz",
+    "sha256": "2e32a4a51d5c2a584c33d57330230030b1988c2a6172158cbf4f33dbb9b038c4"
+  },
+  "model_dispatched": false,
+  "device_runs": 9,
+  "formal_performance_eligible": false,
+  "decision": "development_only_baseline_and_calibration",
+  "next_gate": "dispatch_frozen_model_arms_only_after_source_bundle_and_device_package_checks"
+}

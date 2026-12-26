@@ -1,8 +1,10 @@
 """Trusted executable tasks and their contract, source and worker bindings."""
 import importlib
+import hashlib
 import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from runner.contract import ROOT, TASK_ID, hash_files, load_task
 
@@ -36,19 +38,65 @@ class TaskAdapter:
         return {'task_id': self.task_id, 'task_key': self.key,
                 'spec_version': task.spec_version, 'numeric_profile': task.numeric_profile}
 
-    def load_contract(self, scope='dcu', *, engineering=None):
+    def _shape_spec_path(self, shape_spec):
+        if shape_spec is None:
+            return None
+        raw = Path(shape_spec)
+        path = (ROOT / raw).resolve() if not raw.is_absolute() else raw.resolve()
+        allowed = {
+            "thesis_dev_v2_shapes.json",
+            "paired_agent_holdout_v1.json",
+            "hip_v7_pilot_holdout_v1.json",
+        }
+        if not path.is_relative_to((ROOT / "configs").resolve()) or path.name not in allowed:
+            raise ValueError("shape specification must be a registered project config")
+        return path
+
+    def contract_hash(self, shape_spec=None):
+        # Only declared contract files participate.  Python bytecode caches and
+        # saved inputs are runtime artefacts and would otherwise make the task
+        # hash differ between Windows and BW1000 after an import.
+        stable_files = [
+            p for p in self.directory.iterdir()
+            if p.is_file() and p.suffix.lower() in {".py", ".json", ".md"}
+        ]
+        # ``runner.contract.hash_files`` preserves the host path separator for
+        # legacy evidence.  Task contracts are shared by Windows preparation
+        # and Linux execution, so normalize the relative path here.
+        base_digest = hashlib.sha256()
+        for path in sorted(stable_files, key=lambda item: item.relative_to(ROOT).as_posix()):
+            base_digest.update(path.relative_to(ROOT).as_posix().encode("utf-8"))
+            base_digest.update(path.read_bytes())
+        base = base_digest.hexdigest()
+        path = self._shape_spec_path(shape_spec)
+        if path is None:
+            return base
+        from optimization.shape_registry import load_shape_spec, shape_set_digest
+        spec = load_shape_spec(path)
+        if self.key not in {row["task_key"] for row in spec["tasks"]}:
+            raise ValueError("shape specification has no entry for this task")
+        binding = base + "\n" + shape_set_digest(spec)
+        if self.key in {"reduce_sum_v1", "softmax_v1"}:
+            from optimization.v2_contract import special_cases
+            binding += "\n" + json.dumps(special_cases(self.key, spec), sort_keys=True)
+        return hashlib.sha256(binding.encode("ascii")).hexdigest()
+
+    def load_contract(self, scope='dcu', *, engineering=None, shape_spec=None):
         if scope not in ('dcu', 'all'):
             raise ValueError('scope must be dcu or all')
         if self.module is None:
             return load_task()
         from runner.weekly import load_contract
-        return load_contract(self.task, scope, engineering=engineering)
+        path = self._shape_spec_path(shape_spec)
+        return load_contract(self.task, scope, engineering=engineering,
+                             shape_spec=str(path) if path is not None else None)
 
     def validate_request(self, request):
         if request.get('task_key', TASK_ID) != self.key:
             raise ValueError('worker request differs from the registered task')
-        self.load_contract(request.get("scope", "dcu"), engineering=request.get("engineering_context"))
-        contract_hash = hash_files([p for p in self.directory.iterdir() if p.is_file()])
+        shape_spec = request.get("shape_spec")
+        self.load_contract(request.get("scope", "dcu"), engineering=request.get("engineering_context"), shape_spec=shape_spec)
+        contract_hash = self.contract_hash(shape_spec)
         if request.get('task_hash') != contract_hash:
             raise ValueError('task contract changed or request is bound to another task')
 
@@ -66,7 +114,7 @@ class TaskAdapter:
         task = self.task
         return {
             "adapter_version": self.api_version, "task_key": self.key, **self.metadata,
-            "task_hash": hash_files([p for p in self.directory.iterdir() if p.is_file()]),
+            "task_hash": self.contract_hash(),
             "inputs": list(task.input_names) if task else ["a", "b"],
             "shape_axes": list(task.dimensions) if task else ["N"],
             "input_dtype": task.input_dtype if task else policy["dtype"],

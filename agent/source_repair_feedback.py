@@ -1,5 +1,6 @@
 """Public repair diagnostics derived from a campaign's own compiler and evaluation records."""
 import ast
+import math
 import re
 from collections import Counter
 
@@ -26,6 +27,37 @@ def failure_counts(report, shapes):
                 reason = status if status in KNOWN_FAILURES else "check_failed"
         groups.setdefault(shape, Counter())[reason] += 1
     return {shape: dict(counts) for shape, counts in groups.items()}
+
+
+def softmax_failure_examples(report, shapes):
+    """Bounded observations from public v2 cases, without tensors or input seeds."""
+    if report.get("task_key") != "softmax_v1" or not report.get("shape_spec"):
+        return []
+    cases = report.get("correctness", {}).get("cases", [])
+    examples = []
+    for shape in dict.fromkeys(["L04", "M04", "S02", "S01", *shapes]):
+        failed = [c for c in cases if c.get("shape_id") == shape and shape in shapes
+                  and c.get("pattern") in ("uniform", "zeros", "tail_probe", "alternating_peak")
+                  and c.get("status") == "numeric_fail"]
+        if not failed:
+            continue
+        priority = {"alternating_peak":0, "tail_probe":1, "zeros":2, "uniform":3}
+        case = min(failed, key=lambda c: priority[c["pattern"]])
+        example = {k:case[k] for k in ("shape_id", "pattern", "status") }
+        for key in ("bad_element_count", "max_abs_error", "reference_at_worst", "candidate_at_worst"):
+            value = case.get(key)
+            if type(value) in (int, float) and math.isfinite(value):
+                example[key] = value
+        rows = case.get("softmax_rows", {})
+        example["row_probability"] = {
+            k: rows[k] for k in ("passed", "max_row_error", "limit", "negative")
+            if k in rows and (rows[k] is None or type(rows[k]) is bool
+                             or (type(rows[k]) in (int, float) and math.isfinite(rows[k])))
+        }
+        examples.append(example)
+        if len(examples) == 4:
+            break
+    return examples
 
 
 def citation_binding(parent, citations, owners):
@@ -80,6 +112,10 @@ def grid_binding_hints(files):
 
 
 COMPILER_SIGNATURES = (
+    ("warp_reduce_max() takes 1 positional argument", "wave_reduce_arity",
+     "Pinned TileLang uses T.warp_reduce_max(value). Pass one scalar value. Wave width comes from the device target."),
+    ("warp_reduce_sum() takes 1 positional argument", "wave_reduce_arity",
+     "Pinned TileLang uses T.warp_reduce_sum(value). Pass one scalar value. Wave width comes from the device target."),
     ("[Tilelang Semantic Check] Nested parallel loops are not allowed", "nested_parallel_loops",
      "Flatten the nested parallel indices into one T.Parallel iteration space. Recover row and column "
      "from that index. For row sums, give each element its own squared slot and reduce the column axis "

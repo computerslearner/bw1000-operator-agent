@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BW1000 HIP single Agent diagnosis",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target_shape",
+    "regime",
+    "bottleneck_hypothesis",
+    "confidence",
+    "selected_axis",
+    "selected_skill",
+    "evidence_ids",
+    "unknown_fields"
+  ],
+  "properties": {
+    "target_shape": {"type": "string", "minLength": 1},
+    "regime": {"type": "string", "minLength": 1},
+    "bottleneck_hypothesis": {"type": "string", "minLength": 1},
+    "confidence": {"type": "string", "minLength": 1},
+    "selected_axis": {"type": "string", "minLength": 1},
+    "selected_skill": {"type": "string", "minLength": 1},
+    "evidence_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "unknown_fields": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  }
+}
