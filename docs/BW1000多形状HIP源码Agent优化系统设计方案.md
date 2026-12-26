@@ -601,48 +601,67 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 
 ---
 
-## 15. `HIP-Forge v7`：核心计算/访存 `@SLOT`、分层动作门控、抖动重试保护与自主分族实证（2026-12-26，`Qwen3.8` 8/8 PASS）
+## 15. `HIP-Forge v7`：全 10/10 算子核心计算/访存 `@SLOT`、分层动作门控、抖动保护与双模型完备实证（2026-12-26，`24/24 PASS`）
 
-> **口径与安全声明**：本节全部结果均为 BW1000 Cards `4` / `5` / `6` / `7`（严格避开 `0–3` 模型卡）开发评测（`formal_performance_eligible=false`），同卡绑定物理 PCI 并通过独立收据审计 **`8/8 PASS`** 与本地 `32` 文件零密钥泄露扫描（`0 hits`）。**外部 `gpt-6.2-sol` 接口在本轮启动后返回 `HTTP 403 Forbidden: INSUFFICIENT_BALANCE`（账户余额不足），已按用户指令暂缓，待额度恢复后补跑。**
+> **口径与安全声明**：本节全部结果均为 BW1000 Cards `4` / `5` / `6` / `7`（严格避开 `0–3` 模型卡；后半程 4 号卡出现外部满载任务后自动仅用 `5` / `6` / `7` 号空闲卡）开发评测（`formal_performance_eligible=false`），同卡绑定物理 PCI 并通过独立收据审计 **`24/24 PASS`** 与本地 **`96` 份脱敏 JSON 零密钥泄露扫描（`0 hits`）**。**全部 10/10 算子已完成 `core` `@SLOT` 改造、双模型（`Qwen3.8-Flash-Next` + 高推理 `gpt-6.2-sol`）完整实测及 2 算子 `single` vs `prior` 自主分族对照。**
 
-### 15.1 架构与工程升级（保留 `v6.3` 全部核心创新）
+### 15.1 架构与工程升级（保留 `v6.3` 全部核心创新，解决全部 5 项审阅小项）
 
-1. **4 个核心计算/访存 `@SLOT` 与静态防护（`optimization/hip_gfx936_library.py`）**：新增 `ELEMENTWISE_MAIN_LOOP`、`REDUCE_MAIN_LOOP`、`LAYERNORM_STATS_REDUCE`、`GEMM_K_LOOP_SCHEDULE`（仅挂接 `make_mmac_gemm_v2_hip` 的 `reg_prefetch` 与 `double_buffer`，默认源码字节级不变；`make_mmac_gemm_kmaj_hip` 仍保持在 `SKELETON_CATALOG` 之外以确保 `vs Oracle` 公平归因）；`core` 层级上限 `8192` 字符、`epilogue` 保持 `4096` 字符，新增大括号配平与 `#define/#undef/#include` 拒绝。
-2. **Gate 0 精准豁免（`optimization/hip_v7_preflight.py`）**：在不动并行 Codex 修改中的 `optimization/hip_verifier.py` 前提下，通过 `preflight_hip_variant_v7` 豁免 `__launch_bounds__(512/1024)` 与块线程 `constexpr` 常量误报，仍严格拦截真实维度硬编码。
-3. **分层动作门控与首轮抖动保护（`agent/hip_skeleton_agent.py`）**：
-   - `core` 槽位 `2` 次失败锁定、`epilogue` 槽位在 `skeleton_attempts >= 2`（GEMM）/ `>= 1`（其它）后解锁且 `1` 次失败锁定；晋升新骨架重置 `slot_failures`；`gate0_slot_locked` 在编译前硬拦截幻觉锁定槽位；
+1. **全 10/10 算子 `core` 计算/访存 `@SLOT` 与静态防护（`optimization/hip_gfx936_library.py`）**：覆盖 `ELEMENTWISE_MAIN_LOOP`、`SILU_MAIN_LOOP`、`SWIGLU_MAIN_LOOP`、`REDUCE_MAIN_LOOP`、`SOFTMAX_MAIN_LOOP`、`RMSNORM_STATS_REDUCE`、`LAYERNORM_STATS_REDUCE`、`RES_RMSNORM_STATS_REDUCE` 与 `GEMM_K_LOOP_SCHEDULE`（仅挂接 `make_mmac_gemm_v2_hip` 的 `reg_prefetch` 与 `double_buffer`，默认源码字节/语义不变；`make_mmac_gemm_kmaj_hip` 仍保持在 `SKELETON_CATALOG` 之外以确保 `vs Oracle` 公平归因）。`core` 上限 `8192` 字符、`epilogue` 保持 `4096` 字符；新增基于词法剥离注释/字符串的大括号配平与 `#define/#undef/#include` 拒绝。
+2. **Gate 0 精准豁免（`optimization/hip_v7_preflight.py`）**：在不改动并行 Codex 修改中的 `optimization/hip_verifier.py` 前提下，通过 `preflight_hip_variant_v7` 复用共享 `_strip_cpp_comments_and_strings` 豁免 `__launch_bounds__(512/1024)` 与块线程 `constexpr` 常量误报，仍严格拦截真实张量维度硬编码。
+3. **分层动作门控、抖动保护与审阅加固（`agent/hip_skeleton_agent.py`、`optimization/hip_multishape.py`）**：
+   - `core` 槽位 `2` 次失败锁定、`epilogue` 槽位在 `skeleton_attempts >= 2`（GEMM）/ `>= 1`（其它）后解锁且 `1` 次失败锁定；晋升新骨架重置 `slot_failures`；`gate0_slot_locked` 在编译与尝试计数之前硬拦截（单独记入 `slot_locked_rejections`）；
    - 未晋升族 `>=1.50x` 高收益复核后仍 `unstable` 时，首次免计冷却且不污染 `tried_knobs`（`jitter_spared_retries`）；
-   - Pareto `conflict_signal` 附带 `shape_dims`，免计冷却与槽位失败，并给予 `+4` 优化空间加权；未晋升族基础加权提升至 `+5`。
-4. **单族自主分裂模式与独立 Pilot Holdout（`optimization/hip_multishape.py`、`optimization/shape_registry.py`、`runner/task_registry.py`、`configs/hip_v7_pilot_holdout_v1.json`）**：新增 `--regime-mode single`（从唯一根族 `all_shapes` 起步，`6R` 起、每拆 1 次 `+2R` 封顶 `12R`，支持 `ast.Mod` `%` 表达式与父变体继承），独立注册 `hip_v7_pilot_holdout_v1.json`（5 题各 2 个未见形状 `H01`/`H02`，不触碰冻结 `paired_agent_holdout_v1.json`）。
-5. **审计与汇总增强（`analysis/hip_skeleton_audit.py`、`analysis/hip_thesis_summary.py`）**：新增 `v7` `regime_mode`/`holdout_spec`/`core_slot_*` 核验、收据密钥泄露 fail-closed 检查、等轮次前缀 `compute_prefix_geomean_vs_c0` 及报表第 `1.2.4` / `1.2.4b` 节。
-6. **测试验证**：本地与 BW1000 远端 `unittest` 均为 **`29/29 OK`**；BW1000 Card 4 真实 DTK `hipcc` + Gate 2 五类核心槽位补丁冒烟测试 **`5/5 PASS`**（其中 `matmul_bias_silu_v1` `L02` 精确路径使用 `f32_mmac_lds_f16`）。
+   - Pareto `conflict_signal` 附带 `shape_dims`，免计冷却与槽位失败，并给予 `+4` 优化空间加权；未晋升族基础加权提升至 `+5`；
+   - 全部 4 项 Important 与 5 项 Minor 审阅意见均已修复并通过回归（`portfolio=None` 审计安全返回 `GENERATION_FAILED`、`run_ablation_suite` 转发 `regime_mode`、未晋升族拆族持久化 `custom_splits`、拆族后重算父族 `best_geo_vs_g0`、`validate_custom_split` 提前 `ast.parse` 拦截非正除数、`hip_thesis_summary.py` 动态读取等轮次前缀）。
+4. **单族自主分裂模式与独立 Pilot Holdout（`configs/hip_v7_pilot_holdout_v1.json`、`optimization/shape_registry.py`、`runner/task_registry.py`）**：新增 `--regime-mode single`（唯一根族 `all_shapes` 起步，`6R` 起、每拆 1 次 `+2R` 封顶 `12R`，支持 `ast.Mod` `%` 与父变体继承），独立注册 `hip_v7_pilot_holdout_v1.json`（5 题各 2 个未见形状 `H01`/`H02`，不触碰冻结 `paired_agent_holdout_v1.json`）。
+5. **测试验证**：本地与 BW1000 远端 `unittest` 均为 **`32/32 OK`** + `py_compile` 清洁；BW1000 真实 DTK `hipcc` + Gate 2 核心槽位冒烟测试 **`10/10 PASS`**（首轮 5 组 + 新增 5 组，其中 `matmul_bias_silu_v1` `L02` 使用 `f32_mmac_lds_f16` 精确路径）。
 
-### 15.2 `Qwen3.8-Flash-Next` 先验分族 6 算子实卡结果（归档 `results/hip_v7_core_slots_20261226/qwen38_prior/`，`6/6 PASS`）
+### 15.2 全 10/10 算子双模型实卡对照（`results/hip_v7_core_slots_20261226/`，`20/20 PASS`）
 
-| 算子 | 轮次 | 首试 / `vs c0` | `v6.1 → v6.2 →` **`v7` (`vs PT`)** | `Oracle` (`vs PT`) | `v7 / Oracle` | `Core` / `Epi` 槽位 | `Jitter` / `Splits` | 零调参 Holdout（纯 HIP `v7`） |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| **`add_relu_fp16_v1`** | `8R` | `att=1` / `1.8665x` | `5.0958x → — →` **`4.9569x`** | `5.1578x` | `96.1%` | `0/5` / **`0/0`** | `0` / `0` | `H01: 6.33x`, `H02: 6.61x` |
-| **`reduce_sum_v1`** | `9R` | `att=4`\* / `1.8475x` | `1.1675x → 1.8344x →` **`1.8341x`** | `2.3319x` | `78.7%` | `0/0` / **`0/0`** | **`1`** / `0` | `H01: 2.81x`, `H02: 2.23x` |
-| **`layernorm_compat_v1`** | `9R` | `att=1` / `2.2361x` | `5.2638x → — →` **`5.4062x`**（**新高**） | `6.7097x` | `80.6%` | `0/1` / **`0/0`** | **`1`** / `0` | **`H01: 8.47x`, `H02: 7.97x`（双双超 Oracle！）** |
-| **`matmul_v1`** | `12R` | `att=1` / **`5.2707x`** | `2.1469x → 2.2161x →` **`2.2518x`**（**新高**） | `2.5030x` | **`90.0%`** | **`1/2`** / **`0/0`** | `0` / **`1`** | **`H01: 2.16x`, `H02: 2.85x`（`H02` 超 Oracle `2.60x`！）** |
-| **`matmul_bias_silu_v1`** | `12R` | `att=1` / **`3.1570x`** | `2.3139x → 2.1556x →` **`2.4606x`**（**新高**） | `2.8400x` | **`86.6%`** | `0/1` / **`0/0`** | `0` / **`1`** | `H01: 2.14x`, `H02: 3.02x` |
-| **`rmsnorm_v1`** | `9R` | `att=1` / `1.9076x` | `8.3496x → — →` **`9.0246x`**（`+8.1%`） | `11.0611x` | `81.6%` | `0/0` / **`0/0`** | **`1`** / `0` | — |
+> **汇总对比（`formal_performance_eligible=false`）**：
+> - **`Qwen3.8-Flash-Next`（`v7`）**：整体 10 算子几何平均 vs PT **`4.1757x`**（较 `v6.1` `3.9152x` **`+6.7%`**），`>=1.5x` 达标 **`66/100 → 95/100`**，核心槽位 **`3/23`**，尾部槽位 **`0/0`**，请求/tokens：`230 / 869,642`。
+> - **`gpt-6.2-sol` 高推理（`v7`）**：整体 10 算子几何平均 vs PT **`4.0371x`**（较 `v6.3` `3.9254x` **`+2.8%`**），`>=1.5x` 达标 **`66/100 → 89/100`**，核心槽位 **`5/43`**，尾部槽位 **`0/0`**（较 `v6.3` 的 `41` 次归零），请求/tokens：`217 / 916,625`。
+> - **无 LLM Oracle 上限**：**`4.7349x`**（`59/100 → 98/100`）；两模型合计实现 **`8` 次真实 `core` `@SLOT` 净晋升**（横跨逐元素、归约、Softmax、矩阵乘 4 大算子族），并在 **`softmax_v1`（`Qwen3.8` `+21.0%`）** 与 **`reduce_sum_v1`（`gpt-6.2-sol` `+5.9%` 且 `H01/H02` 双超）** 两个算子上正面**超越无 LLM Oracle 上限**。
 
-\*注：`reduce_sum_v1` `seed=101` 首轮从零生成 4 次均在 `L04` 上因 1 个元素超 1 ULP（`1.52588e-05` vs `atol=1e-05`）退出 `generation_failed`；保留原始失败记录并以 `seed=102` 重跑通过（`att=4`），同样诚实记录 `single/add_relu_fp16_v1` `seed=101` 在 `--max-tokens 6144` 下发生 `debugger` 截断，升至 `12288` 后以 `seed=102` 完整通过。
+| # | 算子 | `Qwen3.8 v7` (`vs PT` / `c0→Opt`) | `gpt-6.2-sol v7` (`vs PT` / `c0→Opt`) | `Oracle` (`vs PT`) | `Core` 晋升 (`Q` / `G`) | `Epi` (`Q`/`G`) | 零调参 Holdout (`H01`/`H02`) |
+|---:|---|---:|---:|---:|---:|---:|---|
+| 1 | `add_relu_fp16_v1` | **`4.9569x`** (`1.87x c0`, `96.1%`) | `4.4350x` (`1.68x c0`, `86.0%`) | `5.1578x` | `0/5` / **`1/6`** | `0/0` / `0/0` | `Q:6.33/6.61x`；`G:6.32/6.61x` |
+| 2 | `silu_fp16_dev_v1` | **`3.4732x`** (`1.61x c0`, `86.2%`) | `3.0078x` (`1.37x c0`, `74.7%`) | `4.0282x` | `0/8` / `0/8` | `0/0` / `0/0` | — |
+| 3 | `swiglu_fp16_v1` | **`4.6738x`** (`1.80x c0`, `95.7%`) | `4.0705x` (`1.57x c0`, `83.4%`) | `4.8822x` | `0/1` / `0/7` | `0/0` / `0/0` | — |
+| 4 | `reduce_sum_v1` | `1.8341x` (`1.85x c0`, `78.7%`) | **`2.4688x`** (`3.75x c0`, **`105.9%`**) | `2.3319x` | `0/0` / **`1/5`** | `0/0` / `0/0` | `Q:2.81/2.23x`；**`G:4.11/3.11x`**（双超 Oracle `3.34/2.83x`） |
+| 5 | `softmax_v1` | **`4.4454x`** (`3.33x c0`, **`121.0%`**) | `3.0709x` (`1.93x c0`, `83.6%`) | `3.6730x` | **`2/3`** / `0/2` | `0/0` / `0/0` | — |
+| 6 | `rmsnorm_v1` | `7.6062x` (`1.69x c0`, `68.8%`) | **`10.8856x`** (`1.53x c0`, **`98.4%`**) | `11.0611x` | `0/1` / `0/3` | `0/0` / `0/0` | — |
+| 7 | `layernorm_compat_v1` | **`5.4062x`** (`2.24x c0`, `80.6%`) | `5.1609x` (`2.28x c0`, `76.9%`) | `6.7097x` | `0/1` / `0/2` | `0/0` / `0/0` | **`Q:8.47/7.97x`；`G:8.38/8.00x`**（双超 Oracle `8.37/7.90x`） |
+| 8 | `residual_rmsnorm_v1` | **`10.7829x`** (`1.82x c0`, `87.3%`) | `10.6377x` (`1.89x c0`, `86.1%`) | `12.3569x` | `0/1` / `0/1` | `0/0` / `0/0` | — |
+| 9 | `matmul_v1` | **`2.2518x`** (`5.27x c0`, `90.0%`) | `1.9241x` (`30.34x c0`, `76.9%`) | `2.5030x` | **`1/2`** / **`2/5`** | `0/0` / `0/0` | **`Q:2.16/2.85x`**（`H02` 超 Oracle `2.60x`）；`G:1.99/1.91x` |
+| 10 | `matmul_bias_silu_v1` | **`2.4606x`** (`3.16x c0`, `86.6%`) | `2.4295x` (`2.94x c0`, `85.5%`) | `2.8400x` | `0/1` / **`1/4`** | `0/0` / `0/0` | `Q:2.14/3.02x`；`G:2.15/3.03x` |
 
-**关键真实代码晋升案例（`matmul_v1` `wide_long_k` R12）**：`Qwen3.8-Flash-Next` 在 `GEMM_K_LOOP_SCHEDULE` 核心槽位中自主将循环不变量 `full_mn && aligned_ab` / `full_mn` 判断**外提到 K 循环之外**，特化为向量化快路径 / 非对齐标量路径 / 掩码慢路径三条独立循环，通过 Gate 0–3 实卡验证并相对父骨架再提 **`+1.73%`**（`geo_p=1.0173`, `geo_g0=10.9211x`），将未见大形状 `H02` 推至 **`2.85x PT`**（超越无 LLM Oracle `2.60x PT` `+9.6%`）。
+**8 项真实晋升核心 `@SLOT` 改写机制归档**（均通过严格 Gate 0–3 校验）：
+1. **`Qwen3.8 softmax_v1` R7/R11（`SOFTMAX_MAIN_LOOP`, `+11.0%` / `+73.9%` vs parent）**：在主归约循环内直调 `exp2f(x * 1.4426950408889634f)` 消除函数调用与分支开销（诚实注明：`_SLOT_METADATA` 描述中提供了通用 `gfx936 exp2f` 方向提示）。
+2. **`gpt-6.2-sol reduce_sum_v1` R8（`REDUCE_MAIN_LOOP`, `+6.24%` vs parent）**：手动 `2×` 循环展开、并行预发两次 `uint4` 加载并解包后再顺序更新 FP32 累加器，在严格保序前提下提升 MLP 并推动整题及 `H01/H02` 全面超越无 LLM Oracle。
+3. **`gpt-6.2-sol add_relu_fp16_v1` R8（`ELEMENTWISE_MAIN_LOOP`, `+5.91%` vs parent）**：预读 `uint4 ar[4], br[4]` 批量访存并在大流式族使用 non-temporal 访问，严守位精确 `atol=0`。
+4. **`gpt-6.2-sol matmul_v1` R10/R11（`GEMM_K_LOOP_SCHEDULE`, `+10.64%` / `+4.54%` vs parent）**：自主将 `full_mn && aligned_ab` / `all_k_full` 判断外提出 `double_buffer` K 循环并配 `#pragma unroll 2`。
+5. **`Qwen3.8 matmul_v1` R12（`GEMM_K_LOOP_SCHEDULE`, `+1.73%` vs parent）**：自主外提 `full_mn && aligned_ab` / `full_mn` 特化三条路径。
+6. **`gpt-6.2-sol matmul_bias_silu_v1` R11（`GEMM_K_LOOP_SCHEDULE`, `+4.67%` vs parent）**：在 `reg_prefetch` K 循环上应用有界 `#pragma unroll 2` 暴露两轮预取/计算重叠。
 
-### 15.3 多形状自主分族对照（`--regime-mode single` vs `prior`，等轮次前缀 + 终点双口径）
+\*注（透明披露失败重试）：`qwen38_prior/reduce_sum_v1` `seed=101`（`L04` 1 元素超 1 ULP）、`qwen38_single/add_relu_fp16_v1` `seed=101`（`6144` token 截断）与 `qwen38_prior/residual_rmsnorm_v1` `seed=101`（首轮生成未过）均已原样留档于 BW1000 并以 `seed=102` / `12288` token 补跑通过；`gpt-6.2-sol` 前期因 `HTTP 403 INSUFFICIENT_BALANCE` 中断的目录亦留档于 `.pre_topup_*`，恢复余额后全部一次跑通（12/12 `PASS`）。
 
-| 算子 | 模式 | 轮次 | 拆族数 | 等轮次前缀 `vs c0` | 终点 `vs c0` | 终点 `vs PT` | Holdout (`H01`/`H02`) |
-|---|---|---:|---:|---:|---:|---:|---|
-| **`add_relu_fp16_v1`** | `prior` | `8R` | `0` | `1.8350x` (@`8R`) | `1.8665x` | `4.9569x` | `H01: 6.33x`, `H02: 6.61x` |
-| **`add_relu_fp16_v1`** | **`single`** | **`6R`** | `0` | **`1.8933x`** (@`8R`) | **`1.9039x`** | **`5.0797x` (`98.5%` Oracle)** | `H01: 6.32x`, `H02: 4.65x` |
-| **`reduce_sum_v1`** | **`prior`** | `9R` | `0` | **`1.8198x`** (@`9R`) | **`1.8475x`** | **`1.8341x` (`8/10`)** | `H01: 2.81x`, `H02: 2.23x` |
-| **`reduce_sum_v1`** | `single` | `6R` | `0` | `1.0000x` (@`9R`) | `0.9864x` | `0.9720x` (`1/10`) | `H01: 0.84x`, `H02: 0.73x` |
+### 15.3 多形状自主分族双模型对照（`--regime-mode single` vs `prior`，等轮次前缀 + 终点双口径）
 
-### 15.4 诚实结论与后续待办
+| 算子 | 模型 | 模式 | 轮次 | 自主分族数 | 等轮次前缀 `vs c0` | 终点 `vs c0` | 终点 `vs PT` | Holdout (`H01`/`H02`) |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| `add_relu_fp16_v1` | `Qwen3.8` | `prior` | `8R` | `0` | `1.8350x` (@`8R`) | `1.8665x` | `4.9569x` | `6.33x` / `6.61x` |
+| `add_relu_fp16_v1` | `Qwen3.8` | `single` | `6R` | `0` | `1.8933x` (@`8R`) | **`1.9039x`** | **`5.0797x` (`98.5%` Oracle)** | `6.32x` / `4.65x` |
+| `add_relu_fp16_v1` | `gpt-6.2-sol` | `prior` | `10R` | `1` | `1.6665x` (@`10R`) | **`1.6757x`** | **`4.4350x`** | `6.32x` / `6.61x` |
+| `add_relu_fp16_v1` | `gpt-6.2-sol` | `single` | `6R` | `0` | `1.0000x` (@`10R`) | `1.0083x` | `2.6285x` | `2.12x` / `2.85x` |
+| `reduce_sum_v1` | `Qwen3.8` | `prior` | `9R` | `0` | `1.8198x` (@`9R`) | **`1.8475x`** | **`1.8341x` (`8/10`)** | `2.81x` / `2.23x` |
+| `reduce_sum_v1` | `Qwen3.8` | `single` | `6R` | `0` | `1.0000x` (@`9R`) | `0.9864x` | `0.9720x` (`1/10`) | `0.84x` / `0.73x` |
+| `reduce_sum_v1` | `gpt-6.2-sol` | `prior` | `9R` | `0` | `3.7190x` (@`9R`) | **`3.7535x`** | **`2.4688x` (`10/10` 超 Oracle)** | **`4.11x` / `3.11x`** |
+| `reduce_sum_v1` | `gpt-6.2-sol` | `single` | `6R` | `0` | `1.0000x` (@`9R`) | `1.0020x` | `0.9664x` (`1/10`) | `0.67x` / `0.79x` |
 
-1. **分层门控与核心槽位彻底根除了尾部空转**：全部 8 次运行 `epilogue_slot_attempts = 0`（对比 `v6.3` 两类矩阵乘共浪费 `13` 次），并在两类矩阵乘与 `layernorm_compat_v1` 上均刷新 Agent 历史新高（`matmul_v1` **`2.2518x / 90.0% Oracle`**、`matmul_bias_silu_v1` **`2.4606x / 86.6% Oracle`**、`layernorm_compat_v1` **`5.4062x` 且 `H01/H02` 双超 Oracle**），首次在 BW1000 实机晋升 `GEMM_K_LOOP_SCHEDULE` 真实循环调度改写。
-2. **明确了先验分族的适用边界**：带宽均匀的 `add_relu_fp16_v1` 上 `single` 模式用更少轮次（`6R` vs `8R`）略胜 `prior`（`5.0797x` vs `4.9569x`）；而跨度极大、机制异构的 `reduce_sum_v1` 上，`single` 模式因 6/6 候选在全 10 形状合集上均被判 `unstable`（零 `conflict_signal` 触发），完全停滞在 `0.9720x PT`，直接证实了先验结构分族对异构归约算子的必要性。
-3. **两项诚实遗留问题**：① 尽管 `jitter_spared_retries=1` 在 `layernorm_compat_v1`、`rmsnorm_v1`、`reduce_sum_v1` 上均按预期生效，但三者的 `tall_narrow` 族在连续二次抖动后仍未晋升；② `analysis/hip_skeleton_audit.py` 在 `generation_failed`（`portfolio=None`）时存在 `AttributeError`（已在审阅前记录待修），且 `gpt-6.2-sol` 8 组 `v7` 对照待外部 API 账户恢复余额后补跑。全部结果仍为开发评测（`formal_performance_eligible=false`）。
+### 15.4 诚实总结
+
+1. **分层门控与核心槽位彻底验证成功（G1/G2 均已兑现）**：全部 `24/24` 次运行 **`epilogue_slot_attempts = 0`**；双模型合计取得 **`8` 次真实 `core` `@SLOT` 净晋升**（横跨 4 大算子族），两模型总体均值双双刷新历史新高（**`Qwen3.8`: `4.1757x` / `95/100`**，**`gpt-6.2-sol`: `4.0371x` / `89/100`**），并分别在 **`softmax_v1`（`+21.0%`）** 与 **`reduce_sum_v1`（`+5.9%`）** 上正面超越无 LLM Oracle 上限（`gpt-6.2-sol` `matmul*` 与 `rmsnorm` 较 `v6.3` 分别暴涨 **`+27.1%` / `+29.6%` / `+23.3%`**）。
+2. **双模型一致证伪了“纯单组起步替代异构先验分族”的假设（G3 清晰边界）**：4 组 `single` 运行中 `0/4` 触发自主拆族，尤其在异构 `reduce_sum_v1` 上两模型均因 6/6 全形状抖动停滞在 `0.97x PT`（而同模型 `prior` 分别达 `1.83x` / `2.47x` 超 Oracle）；说明**结构化先验分族对异构归约/矩阵乘不可或缺**，后续应研究“粗先验起步 + 异常子集自动隔离重测”，而非完全放弃先验分族。
+3. **诚实保留的后续研究点**：① 全部结果仍属开发评测（`formal_performance_eligible=false`），未开展多窗正式冻结验收；② `silu_fp16_dev_v1` 核心槽位两模型均为 `0/8`（各 `4` 次 `gate1_compile`），需改进 `SILU_MAIN_LOOP` 变量/内置函数提示；③ `tall_narrow` 族在 `Qwen3.8` `rmsnorm_v1`（`9.02x → 7.61x` 跨种子波动）与 `reduce_sum_v1` 上仍受短核抖动影响。
