@@ -151,6 +151,22 @@ def validate_custom_split(split: Mapping[str, Any]) -> dict[str, Any]:
     expr = str(split["expr"]).strip()
     if "==" in expr or "!=" in expr:
         raise ValueError("exact-point equality predicates are forbidden in custom splits")
+    try:
+        tree = ast.parse(expr, mode="eval")
+    except SyntaxError as exc:
+        raise ValueError(f"invalid custom split expr {expr!r}: {exc}") from exc
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mod, ast.FloorDiv)):
+            if isinstance(node.right, ast.Constant) and type(node.right.value) is int and node.right.value <= 0:
+                raise ValueError(f"custom split expr {expr!r} requires positive divisor")
+            if (
+                isinstance(node.right, ast.UnaryOp)
+                and isinstance(node.right.op, ast.USub)
+                and isinstance(node.right.operand, ast.Constant)
+                and type(node.right.operand.value) is int
+                and node.right.operand.value >= 0
+            ):
+                raise ValueError(f"custom split expr {expr!r} requires positive divisor")
     threshold = split["threshold"]
     if type(threshold) is not int or threshold <= 0:
         raise ValueError("custom split threshold must be a positive integer")

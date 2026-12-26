@@ -1667,6 +1667,142 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             self.assertEqual(len(traj["portfolio"]["custom_splits"]), 1)
             self.assertEqual(traj["portfolio"]["custom_splits"][0]["child_regime"], "small_numel")
 
+    def test_v7_deferred_minors_hardening(self) -> None:
+        """Verify all 5 deferred minor review items are hardened cleanly."""
+        from agent.hip_skeleton_agent import (
+            GateOutcome,
+            LLMCallResult,
+            _write_json,
+            run_skeleton_campaign,
+        )
+        from optimization.hip_gfx936_library import make_add_relu_hip
+        from optimization.hip_multishape import (
+            HIPRegimeVariant,
+            classify_operator_shape,
+            initialize_portfolio_from_generated_hip,
+            synthesize_candidate_files,
+            validate_custom_split,
+        )
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        # 1) validate_custom_split eagerly rejects syntax error & non-positive literal divisor
+        with self.assertRaises(ValueError):
+            validate_custom_split({"parent_regime": "all_shapes", "child_regime": "bad_mod", "expr": "N % 0", "op": ">=", "threshold": 1})
+        with self.assertRaises(ValueError):
+            validate_custom_split({"parent_regime": "all_shapes", "child_regime": "bad_div", "expr": "N // -4", "op": ">=", "threshold": 1})
+        with self.assertRaises(ValueError):
+            validate_custom_split({"parent_regime": "all_shapes", "child_regime": "bad_syn", "expr": "N + )", "op": ">=", "threshold": 1})
+        # Valid modulo passes eagerly
+        self.assertEqual(
+            validate_custom_split({"parent_regime": "all_shapes", "child_regime": "odd_tail", "expr": "N % 8", "op": ">=", "threshold": 1})["child_regime"],
+            "odd_tail",
+        )
+
+        # 2) Chained 2-split single-mode synthesized portfolio routes H01/H02 identically via generated.py metadata
+        ar_abi = build_task_abi_contract("add_relu_fp16_v1")
+        k0 = make_add_relu_hip(symbol="ar_chain", block_threads=256, vec_width=8, items_per_thread=1)
+        c0_var = HIPRegimeVariant("__default__", k0.hip_source, k0.launch_spec, k0.primitive_id)
+        port = initialize_portfolio_from_generated_hip(
+            "add_relu_fp16_v1", ar_abi, c0_var, shape_spec="configs/hip_v7_pilot_holdout_v1.json", regime_mode="single"
+        )
+        chained_splits = [
+            {"parent_regime": "all_shapes", "child_regime": "small_numel", "expr": "NUMEL", "op": "<=", "threshold": 65536},
+            {"parent_regime": "all_shapes", "child_regime": "odd_tail", "expr": "N % 8", "op": ">=", "threshold": 1},
+        ]
+        port = port.with_variant(HIPRegimeVariant("odd_tail", k0.hip_source, k0.launch_spec, k0.primitive_id), extra_splits=chained_splits)
+        files = synthesize_candidate_files(port)
+        meta_ns: dict = {}
+        exec(files["hip_portfolio_config.py"].decode("utf-8"), meta_ns)
+        self.assertEqual(meta_ns["PORTFOLIO_META"]["regime_mode"], "single")
+        h_ar = task_shapes("add_relu_fp16_v1", spec=load_shape_spec("configs/hip_v7_pilot_holdout_v1.json"))
+        r_h01 = classify_operator_shape("add_relu_fp16_v1", h_ar[0]["values"], custom_splits=meta_ns["PORTFOLIO_META"]["custom_splits"], regime_mode="single")
+        r_h02 = classify_operator_shape("add_relu_fp16_v1", h_ar[1]["values"], custom_splits=meta_ns["PORTFOLIO_META"]["custom_splits"], regime_mode="single")
+        self.assertEqual(r_h01["regime_id"], "all_shapes")
+        self.assertEqual(r_h02["regime_id"], "odd_tail")
+
+        # 3) Locked-slot hallucination does NOT inflate epilogue_slot_attempts (increments slot_locked_rejections instead),
+        #    and custom split recomputes parent's best_geo_vs_g0 from filtered p_sids.
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+        judge_r4: dict = {}
+
+        class _HardeningTransport:
+            def __init__(self) -> None:
+                self.r = 0
+
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role})
+                if role == "judge":
+                    self.r = int(user_payload["round"])
+                    if self.r == 4:
+                        judge_r4["payload"] = user_payload
+                    sp = '{"parent_regime":"all_shapes","child_regime":"small_numel","expr":"NUMEL","op":"<=","threshold":65536}' if self.r == 3 else ""
+                    parsed = {
+                        "target_regime_id": "all_shapes",
+                        "hypothesis": f"r{self.r}",
+                        "preferred_action": "slot_patch" if self.r == 2 else "instantiate_skeleton",
+                        "target_knobs_json": '{"bm":64,"bn":64,"bk":32,"wm":2,"wn":2,"precision":"f16_mmac","b_layout":"transposed_vec4","pad_a":4,"pad_b":4,"pipeline":"reg_prefetch","group_m":8}',
+                        "split_rule_json": sp,
+                        "stop_early": False,
+                    }
+                else:
+                    if self.r == 1:
+                        parsed = {"action": "instantiate_skeleton", "knobs_json": '{"bm":64,"bn":64,"bk":32,"wm":2,"wn":2,"precision":"f16_mmac","b_layout":"transposed_vec4","pad_a":4,"pad_b":4,"pipeline":"reg_prefetch","group_m":8}', "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "sk1"}
+                    elif self.r == 2:
+                        parsed = {"action": "slot_patch", "knobs_json": "{}", "slot_id": "GEMM_EPILOGUE", "replacement_code": "return hlk_f32_to_f16_rn(acc_val);", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "locked epi"}
+                    else:
+                        parsed = {"action": "instantiate_skeleton", "knobs_json": '{"bm":64,"bn":128,"bk":32,"wm":2,"wn":4,"precision":"f16_mmac","b_layout":"transposed_vec4","pad_a":4,"pad_b":4,"pipeline":"reg_prefetch","group_m":8}', "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "sk2"}
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 5, "completion_tokens": 5})
+                return LLMCallResult(parsed=parsed, prompt_tokens=5, completion_tokens=5, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _HardeningEngine:
+            def __init__(self) -> None:
+                self.n = 0
+
+            def register_portfolio(self, portfolio) -> str:
+                return f"reg-{self.n}"
+
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("matmul_v1", spec=loaded)
+                return "g0-0", {r["shape_id"]: {"g0_median_us": 100.0, "pytorch_median_us": 100.0, "vs_pytorch_speedup": 1.0} for r in shapes}, {}
+
+            def evaluate_candidate(self, *, task_key, regime_id, rows, portfolio, g0_bundle_id, parent_bundle_id, variant, work_dir, collect_pmc):
+                self.n += 1
+                if self.n == 1:
+                    # S01/S02/M01 fast (4.0x), remaining large shapes modest (1.2x)
+                    sp = {r["shape_id"]: (4.0 if r["shape_id"] in ("S01", "S02", "M01") else 1.2) for r in rows}
+                    return GateOutcome(passed=True, kept=True, statuses={k: "gain" for k in sp}, min_speedups_vs_g0=sp, regime_geomean_vs_g0=2.0, new_bundle_id="b-1")
+                # After split moves fast S01/S02 to small_numel, parent (M/L) has ~1.35x vs g0; a 1.15x vs parent (~1.55x vs g0) MUST promote!
+                return GateOutcome(passed=True, kept=True, parent_statuses={r["shape_id"]: "gain" for r in rows}, min_speedups_vs_parent={r["shape_id"]: 1.15 for r in rows}, regime_geomean_vs_parent=1.15, new_bundle_id=f"b-{self.n}")
+
+            def evaluate_final(self, *, task_key, g0_bundle_id, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("matmul_v1", spec=loaded)
+                return {"g0_bundle_id": g0_bundle_id, "final_bundle_id": "b-f", "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 50.0, "pytorch_median_us": 100.0, "vs_pytorch_speedup": 2.0} for r in shapes}, "holdout": {}}
+
+        with tempfile.TemporaryDirectory() as td:
+            traj = run_skeleton_campaign(
+                task_key="matmul_v1",
+                arm="full_isa_pmc",
+                rounds=4,
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=_HardeningTransport(),
+                engine=_HardeningEngine(),
+                regime_mode="single",
+                allow_custom_splits=True,
+                enable_slot_patch=True,
+                cooldown_failures=5,
+            )
+            ld = traj["cost_ledger"]
+            self.assertEqual(ld["epilogue_slot_attempts"], 0)
+            self.assertEqual(ld["slot_locked_rejections"], 1)
+            # Parent regime promoted in R3 after recomputing best_geo_vs_g0 over shrunken p_sids
+            self.assertEqual(traj["rounds"][2]["attempts"][0]["regime_geomean_vs_parent"], 1.15)
+            self.assertGreaterEqual(ld["gate3_promoted"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

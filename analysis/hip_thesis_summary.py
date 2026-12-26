@@ -99,11 +99,15 @@ def compute_prefix_geomean_vs_c0(trajectory: Mapping[str, Any], max_round: int) 
 
 V7_PRIOR_OPS = (
     "add_relu_fp16_v1",
+    "silu_fp16_dev_v1",
+    "swiglu_fp16_v1",
     "reduce_sum_v1",
+    "softmax_v1",
+    "rmsnorm_v1",
     "layernorm_compat_v1",
+    "residual_rmsnorm_v1",
     "matmul_v1",
     "matmul_bias_silu_v1",
-    "rmsnorm_v1",
 )
 V7_SINGLE_PREFIX_ROUNDS = {
     "add_relu_fp16_v1": 8,
@@ -130,7 +134,6 @@ def _collect_v7_pilot_runs(root: Path) -> dict[str, dict[str, dict[str, Any]]]:
             if p is None:
                 continue
             tj = _load_json(p)
-            eq_r = V7_SINGLE_PREFIX_ROUNDS.get(tk)
             out[g][tk] = {
                 "summary": tj["summary"],
                 "cost_ledger": tj["cost_ledger"],
@@ -138,10 +141,27 @@ def _collect_v7_pilot_runs(root: Path) -> dict[str, dict[str, dict[str, Any]]]:
                 "generation": tj.get("generation"),
                 "holdout": (tj.get("final_eval") or {}).get("holdout") or {},
                 "custom_splits": (tj.get("portfolio") or {}).get("custom_splits") or [],
-                "equal_round_prefix_vs_c0": compute_prefix_geomean_vs_c0(tj, eq_r) if eq_r else None,
-                "equal_round_target": eq_r,
+                "equal_round_prefix_vs_c0": None,
+                "equal_round_target": None,
                 "source": str(p.relative_to(root)).replace("\\", "/"),
+                "_raw_trajectory": tj,
             }
+    # Derive equal-round prefix dynamically from matching prior run's plan.rounds (fallback to V7_SINGLE_PREFIX_ROUNDS)
+    for p_grp_name, s_grp_name in (("qwen38_prior", "qwen38_single"), ("gpt62sol_prior", "gpt62sol_single")):
+        p_grp = out.get(p_grp_name) or {}
+        s_grp = out.get(s_grp_name) or {}
+        for tk in set(p_grp) | set(s_grp):
+            eq_r = int((p_grp.get(tk) or {}).get("plan", {}).get("rounds") or V7_SINGLE_PREFIX_ROUNDS.get(tk) or 0)
+            if eq_r <= 0:
+                continue
+            for grp in (p_grp, s_grp):
+                if tk in grp:
+                    raw_tj = grp[tk]["_raw_trajectory"]
+                    grp[tk]["equal_round_prefix_vs_c0"] = compute_prefix_geomean_vs_c0(raw_tj, eq_r)
+                    grp[tk]["equal_round_target"] = eq_r
+    for g in groups:
+        for tk in out[g]:
+            out[g][tk].pop("_raw_trajectory", None)
     return out
 
 
@@ -713,7 +733,6 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
                 "|---|---|---|---:|---:|---:|---:|---:|---|",
             ]
             for tk in ("add_relu_fp16_v1", "reduce_sum_v1"):
-                eq_r = V7_SINGLE_PREFIX_ROUNDS[tk]
                 for m_label, p_grp, s_grp in (("Qwen3.8", qp, qs), ("gpt-6.2-sol", gp, gs)):
                     for mode_lbl, grp in (("prior", p_grp), ("single", s_grp)):
                         if tk not in grp:
@@ -722,8 +741,9 @@ def generate_summary(root: Path, out_dir: Path, overrides: dict[str, str]) -> di
                         sm = vo["summary"]
                         ld = vo["cost_ledger"]
                         pl = vo["plan"]
+                        eq_r = vo.get("equal_round_target")
                         pref = vo.get("equal_round_prefix_vs_c0")
-                        pref_str = f"`{pref:.4f}x` (@`{eq_r}R`)" if pref is not None else "—"
+                        pref_str = f"`{pref:.4f}x` (@`{eq_r}R`)" if (pref is not None and eq_r) else "—"
                         lines.append(
                             f"| `{tk}` | `{m_label}` | `{mode_lbl}` | `{pl.get('rounds', '?')}R` "
                             f"| `{ld.get('custom_splits_applied', 0)}` "

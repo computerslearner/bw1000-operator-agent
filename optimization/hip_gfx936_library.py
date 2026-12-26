@@ -1926,6 +1926,7 @@ def make_silu_hip(
         const uint4* xv = reinterpret_cast<const uint4*>(x);
         uint4* ov = reinterpret_cast<uint4*>(output);
         const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {items_per_thread}) + tid;
+        // @SLOT:SILU_MAIN_LOOP
         #pragma unroll
         for (int it = 0; it < {items_per_thread}; ++it) {{
             size_t idx = base + static_cast<size_t>(it) * {block_threads};
@@ -1944,6 +1945,7 @@ def make_silu_hip(
                 ov[idx] = out_r;
             }}
         }}
+        // @END_SLOT:SILU_MAIN_LOOP
         const size_t tail_start = n_vec << 3;
         if (blockIdx.x == 0) {{
             for (size_t i = tail_start + tid; i < static_cast<size_t>(HIP_NUMEL); i += {block_threads}) {{
@@ -2026,6 +2028,7 @@ def make_swiglu_hip(
         const uint4* uv = reinterpret_cast<const uint4*>(up);
         uint4* ov = reinterpret_cast<uint4*>(output);
         const size_t base = static_cast<size_t>(blockIdx.x) * (static_cast<size_t>({block_threads}) * {items_per_thread}) + tid;
+        // @SLOT:SWIGLU_MAIN_LOOP
         #pragma unroll
         for (int it = 0; it < {items_per_thread}; ++it) {{
             size_t idx = base + static_cast<size_t>(it) * {block_threads};
@@ -2047,6 +2050,7 @@ def make_swiglu_hip(
                 ov[idx] = out_r;
             }}
         }}
+        // @END_SLOT:SWIGLU_MAIN_LOOP
         const size_t tail_start = n_vec << 3;
         if (blockIdx.x == 0) {{
             for (size_t i = tail_start + tid; i < static_cast<size_t>(HIP_NUMEL); i += {block_threads}) {{
@@ -2149,6 +2153,7 @@ def make_rmsnorm_hip(
         uint4* yv = reinterpret_cast<uint4*>(row_y);
         uint4 cache_v[MAX_VECS > 0 ? MAX_VECS : 1];
         __half tail_h = __float2half_rn(0.0f);
+        // @SLOT:RMSNORM_STATS_REDUCE
         float local_ss = 0.0f;
         #pragma unroll
         for (int s = 0; s < MAX_VECS; ++s) {{
@@ -2171,6 +2176,7 @@ def make_rmsnorm_hip(
             local_ss += tf * tf;
         }}
         {reduce_ss}
+        // @END_SLOT:RMSNORM_STATS_REDUCE
         #pragma unroll
         for (int s = 0; s < MAX_VECS; ++s) {{
             int idx = lane_in_row + s * TPR;
@@ -2219,12 +2225,14 @@ def make_rmsnorm_hip(
         }}
     }}"""
     else:
-        body = f"""    float local_ss = 0.0f;
+        body = f"""    // @SLOT:RMSNORM_STATS_REDUCE
+    float local_ss = 0.0f;
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         float xf = hlk_f16_to_f32(row_x[c]);
         local_ss += xf * xf;
     }}
     {reduce_ss}
+    // @END_SLOT:RMSNORM_STATS_REDUCE
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         row_y[c] = hlk_f32_to_f16_rn(slot_rmsnorm_scale(hlk_f16_to_f32(row_x[c]), inv_rms, hlk_f16_to_f32(gamma[c])));
     }}"""
@@ -2318,6 +2326,7 @@ def make_residual_rmsnorm_hip(
         uint4* yv = reinterpret_cast<uint4*>(row_y);
         uint4 cache_u[MAX_VECS > 0 ? MAX_VECS : 1];
         __half tail_u = __float2half_rn(0.0f);
+        // @SLOT:RES_RMSNORM_STATS_REDUCE
         float local_ss = 0.0f;
         #pragma unroll
         for (int s = 0; s < MAX_VECS; ++s) {{
@@ -2350,6 +2359,7 @@ def make_residual_rmsnorm_hip(
             local_ss += uf * uf;
         }}
         {reduce_ss}
+        // @END_SLOT:RES_RMSNORM_STATS_REDUCE
         #pragma unroll
         for (int s = 0; s < MAX_VECS; ++s) {{
             int idx = lane_in_row + s * TPR;
@@ -2397,13 +2407,15 @@ def make_residual_rmsnorm_hip(
         }}
     }}"""
     else:
-        body = f"""    float local_ss = 0.0f;
+        body = f"""    // @SLOT:RES_RMSNORM_STATS_REDUCE
+    float local_ss = 0.0f;
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         __half u = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[c]) + hlk_f16_to_f32(row_r[c]));
         float uf = hlk_f16_to_f32(u);
         local_ss += uf * uf;
     }}
     {reduce_ss}
+    // @END_SLOT:RES_RMSNORM_STATS_REDUCE
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         __half u = hlk_f32_to_f16_rn(hlk_f16_to_f32(row_x[c]) + hlk_f16_to_f32(row_r[c]));
         row_y[c] = hlk_f32_to_f16_rn(slot_res_rmsnorm_scale(hlk_f16_to_f32(u), inv_rms, hlk_f16_to_f32(gamma[c])));
@@ -2502,6 +2514,7 @@ def make_softmax_hip(
         uint4* yv = reinterpret_cast<uint4*>(row_y);
         uint4 cache_v[MAX_VECS > 0 ? MAX_VECS : 1];
         __half tail_h = __float2half_rn(0.0f);
+        // @SLOT:SOFTMAX_MAIN_LOOP
         float local_max = -3.402823466e+38f;
         #pragma unroll
         for (int s = 0; s < MAX_VECS; ++s) {{
@@ -2550,6 +2563,7 @@ def make_softmax_hip(
             local_sum += tail_e;
         }}
         {reduce_sum}
+        // @END_SLOT:SOFTMAX_MAIN_LOOP
         #pragma unroll
         for (int s = 0; s < MAX_VECS; ++s) {{
             int idx = lane_in_row + s * TPR;
@@ -2607,7 +2621,8 @@ def make_softmax_hip(
         }}
     }}"""
     elif cache_mode == "two_pass":
-        body = f"""    float local_max = -3.402823466e+38f;
+        body = f"""    // @SLOT:SOFTMAX_MAIN_LOOP
+    float local_max = -3.402823466e+38f;
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         local_max = fmaxf(local_max, hlk_f16_to_f32(row_x[c]));
     }}
@@ -2617,6 +2632,7 @@ def make_softmax_hip(
         local_sum += expf(hlk_f16_to_f32(row_x[c]) - row_max);
     }}
     {reduce_sum}
+    // @END_SLOT:SOFTMAX_MAIN_LOOP
     for (int c = lane_in_row; c < HIP_DIM_N; c += TPR) {{
         row_y[c] = hlk_f32_to_f16_rn(expf(hlk_f16_to_f32(row_x[c]) - row_max) * inv_sum);
     }}"""
@@ -3503,6 +3519,49 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
             "`load_tile_unmasked_scalar`, `load_tile_masked`, plus `prefetch_ab`/`commit_ab` in `reg_prefetch`). "
             "In `double_buffer`, hoisting `if (full_mn && aligned_ab)` outside the K loop removes per-tile branch overhead; "
             "can also unroll K tiles (`#pragma unroll 2`) or insert `__builtin_amdgcn_sched_barrier(0)` / `s_setprio`."
+        ),
+    },
+    "SILU_MAIN_LOOP": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core vectorized SiLU loop over `xv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`, `slot_silu_f32`). "
+            "Can batch `uint4` loads across iterations for MLP, use `__builtin_nontemporal_load`/`store` on large streaming regimes, "
+            "or inline fast `exp2f` sigmoid while passing Gate 2."
+        ),
+    },
+    "SWIGLU_MAIN_LOOP": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core vectorized SwiGLU loop over `gv[idx]`, `uv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`, `slot_swiglu_f32`). "
+            "Can batch `uint4` loads across iterations for MLP, use nontemporal hints on streaming regimes, or inline `exp2f` while passing Gate 2."
+        ),
+    },
+    "RMSNORM_STATS_REDUCE": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core RMS sum-of-squares reduction producing `float inv_rms` "
+            "(visible locals: `row_x`, `lane_in_row`, `TPR`, `inv_n`, plus `xv`, `n_vec`, `cache_v`, `tail_col`, `tail_h`, `MAX_VECS` in `half_regs`, "
+            "and `smem_w` when `TPR > 64`). Can unroll/dual-accumulate with `fmaf` while preserving FP32 variance contract."
+        ),
+    },
+    "RES_RMSNORM_STATS_REDUCE": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core fused residual+RMSNorm reduction producing `float inv_rms` and caching intermediate FP16 `u = half(x + residual)` "
+            "(visible locals: `row_x`, `row_r`, `lane_in_row`, `TPR`, `inv_n`, plus `xv`, `rv`, `n_vec`, `cache_u`, `tail_col`, `tail_u`, `MAX_VECS` in `half_regs`). "
+            "MUST keep intermediate FP16 rounding `U=half(x+res)` intact."
+        ),
+    },
+    "SOFTMAX_MAIN_LOOP": {
+        "tier": "core",
+        "max_chars": 8192,
+        "description": (
+            "Core row-max and exp-sum passes producing `row_max`, `inv_sum` (and `exp_buf`/`STORE_EXPS` in `half_regs`). "
+            "Can explore online-softmax single-pass fusion, `exp2f(x * 1.4426950408889634f)`, or unrolled `uint4` prefetch while passing Gate 2."
         ),
     },
     "SILU_MATH": {

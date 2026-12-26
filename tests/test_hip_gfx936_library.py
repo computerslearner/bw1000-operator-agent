@@ -341,6 +341,13 @@ global_store_short v[24:25], v26, off
             "// note: ignore unmatched } in comment\n/* and { in block comment */\nfor (int kt = 0; kt < num_k_tiles; ++kt) {\n    compute_tile(kt & 1);\n}\n",
         )
         self.assertIn("compute_tile(kt & 1);", comment_ok)
+        # String literal braces must also be ignored cleanly
+        str_ok = apply_slot_patch(
+            mm_src,
+            "GEMM_K_LOOP_SCHEDULE",
+            'const char* _tag = "{{}";\n(void)_tag;\nfor (int kt = 0; kt < num_k_tiles; ++kt) {\n    compute_tile(kt & 1);\n}\n',
+        )
+        self.assertIn("compute_tile(kt & 1);", str_ok)
         with self.assertRaisesRegex(ValueError, "4096"):
             apply_slot_patch(mm_src, "GEMM_EPILOGUE", "return hlk_f32_to_f16_rn(acc_val); // " + "x" * 4100)
         ok_5k = apply_slot_patch(mm_src, "GEMM_K_LOOP_SCHEDULE", "// " + ("a" * 5000) + "\ncompute_tile(0);")
@@ -383,6 +390,38 @@ global_store_short v[24:25], v26, off
         bad_rep = preflight_hip_variant_v7(abi, bad_var, all_shapes)
         self.assertFalse(bad_rep.passed)
         self.assertTrue(any(e["code"] == "SINGLE_SHAPE_HARDCODED_DIMENSION" for e in bad_rep.errors))
+
+    def test_v7_remaining_five_ops_core_slots_and_tiers(self) -> None:
+        from optimization.hip_gfx936_library import (
+            apply_slot_patch,
+            extract_slots,
+            make_residual_rmsnorm_hip,
+            make_rmsnorm_hip,
+            make_silu_hip,
+            make_softmax_hip,
+            make_swiglu_hip,
+        )
+
+        cases = [
+            ("silu", make_silu_hip(block_threads=256, vec_width=8, items_per_thread=2).hip_source, "SILU_MAIN_LOOP", "SILU_MATH"),
+            ("swiglu", make_swiglu_hip(block_threads=256, vec_width=8, items_per_thread=2).hip_source, "SWIGLU_MAIN_LOOP", "SWIGLU_MATH"),
+            ("rmsnorm_hr", make_rmsnorm_hip(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode="half_regs").hip_source, "RMSNORM_STATS_REDUCE", "RMSNORM_SCALE"),
+            ("rmsnorm_2p", make_rmsnorm_hip(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode="two_pass").hip_source, "RMSNORM_STATS_REDUCE", "RMSNORM_SCALE"),
+            ("res_rms_hr", make_residual_rmsnorm_hip(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode="half_regs").hip_source, "RES_RMSNORM_STATS_REDUCE", "RES_RMSNORM_SCALE"),
+            ("res_rms_2p", make_residual_rmsnorm_hip(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode="two_pass").hip_source, "RES_RMSNORM_STATS_REDUCE", "RES_RMSNORM_SCALE"),
+            ("softmax_hr", make_softmax_hip(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode="half_regs").hip_source, "SOFTMAX_MAIN_LOOP", "SOFTMAX_EXP"),
+            ("softmax_2p", make_softmax_hip(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode="two_pass").hip_source, "SOFTMAX_MAIN_LOOP", "SOFTMAX_EXP"),
+        ]
+        for label, src, core_sid, epi_sid in cases:
+            slots = extract_slots(src)
+            self.assertIn(core_sid, slots, f"{label} missing {core_sid}")
+            self.assertIn(epi_sid, slots, f"{label} missing {epi_sid}")
+            self.assertEqual(slots[core_sid]["tier"], "core", label)
+            self.assertEqual(slots[epi_sid]["tier"], "epilogue", label)
+            self.assertEqual(slots[core_sid]["max_chars"], 8192, label)
+            self.assertEqual(slots[epi_sid]["max_chars"], 4096, label)
+            patched = apply_slot_patch(src, core_sid, slots[core_sid]["body"] + "\n// v7 smoke")
+            self.assertIn("// v7 smoke", patched)
 
 
 if __name__ == "__main__":

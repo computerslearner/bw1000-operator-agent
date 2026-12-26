@@ -1890,6 +1890,7 @@ def run_skeleton_campaign(
         "custom_hip_promoted": 0,
         "custom_splits_applied": 0,
         "gate0_failures": 0,
+        "slot_locked_rejections": 0,
         "gate1_failures": 0,
         "gate2_failures": 0,
         "gate3_promoted": 0,
@@ -2167,12 +2168,19 @@ def run_skeleton_campaign(
                         p_sids = {str(r["shape_id"]) for r in grouped[pr]}
                         c_sids = {str(r["shape_id"]) for r in grouped[cr]}
                         old_min_map = dict(p_old.get("shape_min_vs_g0") or {})
+                        p_min_map = {sid: float(old_min_map.get(sid, 1.0)) for sid in p_sids}
+                        p_best_geo = (
+                            round(_geomean(list(p_min_map.values())) or 1.0, 4)
+                            if portfolio.variants.get(pr) is not None
+                            else 1.0
+                        )
                         regime_state[pr] = {
                             **p_old,
                             "consecutive_failures": 0,
                             "conflict_signal": None,
                             "shape_timings": {sid: p_old["shape_timings"].get(sid, g0_metrics.get(sid, {})) for sid in p_sids},
-                            "shape_min_vs_g0": {sid: float(old_min_map.get(sid, 1.0)) for sid in p_sids},
+                            "shape_min_vs_g0": p_min_map,
+                            "best_geo_vs_g0": p_best_geo,
                         }
                         pvar_inherit = portfolio.variants.get(pr)
                         if pvar_inherit is not None:
@@ -2316,23 +2324,11 @@ def run_skeleton_campaign(
             act = resp.get("action")
             req_slot_id = str(resp.get("slot_id") or "").strip() if act == "slot_patch" else ""
             slot_tier = ""
-            if act == "instantiate_skeleton":
-                ledger["skeleton_attempts"] += 1
-            elif act == "slot_patch":
-                ledger["slot_patch_attempts"] += 1
-                if cur_parent_var is not None and req_slot_id:
-                    all_p_slots = extract_slots(cur_parent_var.hip_source)
-                    slot_tier = str((all_p_slots.get(req_slot_id) or {}).get("tier", "epilogue"))
-                    if slot_tier == "core":
-                        ledger["core_slot_attempts"] += 1
-                    else:
-                        ledger["epilogue_slot_attempts"] += 1
-            else:
-                ledger["custom_hip_attempts"] += 1
 
-            # Hard Gate 0 enforcement for locked/disallowed @SLOT targets before compilation
+            # Hard Gate 0 enforcement for locked/disallowed @SLOT targets before counting/compilation
             if act == "slot_patch" and (not enable_slot_patch or req_slot_id not in round_unlocked_slots):
                 ledger["gate0_failures"] += 1
+                ledger["slot_locked_rejections"] += 1
                 last_slot_locked = True
                 diag_msg = (
                     f"Slot {req_slot_id!r} is locked or unavailable for regime {rid!r}; "
@@ -2372,6 +2368,19 @@ def run_skeleton_campaign(
 
             last_slot_locked = False
             last_slot_id_tried = req_slot_id
+            if act == "instantiate_skeleton":
+                ledger["skeleton_attempts"] += 1
+            elif act == "slot_patch":
+                ledger["slot_patch_attempts"] += 1
+                if cur_parent_var is not None and req_slot_id:
+                    all_p_slots = extract_slots(cur_parent_var.hip_source)
+                    slot_tier = str((all_p_slots.get(req_slot_id) or {}).get("tier", "epilogue"))
+                    if slot_tier == "core":
+                        ledger["core_slot_attempts"] += 1
+                    else:
+                        ledger["epilogue_slot_attempts"] += 1
+            else:
+                ledger["custom_hip_attempts"] += 1
 
             try:
                 var, knobs, hip_src = materialize_candidate_variant(
