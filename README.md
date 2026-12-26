@@ -1,21 +1,54 @@
-# HLK BW1000 算子与 Agent 工程
+# HLK BW1000 算子与 Agent 工程（`main` 主线：`HIP-Forge v7`）
 
-本仓库以 **v6 毕业设计工程的持续建设** 为主线，研究算子优化、可信评测、Profile 反馈及优化 Agent。个人学习是围绕这个工程开展的配套过程，也是后续研究本方向的起点；工程可以先行，学习按任务逐步追赶。
+> **当前唯一实验主线：`HIP-Forge v7`**（已通过 PR #1 合入 `main`，`b016b35`）——全 10/10 算子纯原生 HIP 从零生成 + 多形状骨架/`core @SLOT` 分层门控优化闭环。**尚未执行正式多窗口冻结实验**（当前 24/24 `v7` 运行均为开发评测 `formal_performance_eligible=false`；[`configs/paired_agent_freeze_v1.json`](configs/paired_agent_freeze_v1.json) 仍为 `protocol_frozen_pending_execution`）。
 
-## 从这里开始
+## 当前主线速览（从这里开始）
 
-| 目的 | 入口 |
+| 目的 | 唯一入口 |
 |---|---|
-| 项目约定与两个工具的协作规则 | [AGENTS.md](AGENTS.md) |
-| 长期目标、阶段检查与验收依据 | [v6 完整工程](流程/md/pro/韩灵康_BW1000毕业设计完整工程_v6/韩灵康_BW1000毕业设计完整工程_v6/README_完整工程说明_v6.md) |
-| 当前工程计划与待办 | [工程计划](tasks/plan.md)、[工程待办](tasks/todo.md) |
-| 代码、服务器及 GitHub 如何同步 | [仓库协作说明](docs/仓库协作说明.md) |
-| 与直接相关工作的对照及研究建议 | [EGG 对照分析](方向/EGG与BW1000毕设工程对照分析.md) |
-| BW1000 硬件感知多轮 Agent v2 升级方案 | [v2 实施方案](docs/BW1000硬件感知多轮Agent优化v2实施方案.md) |
-| BW1000 多形状原生 HIP 源码优化系统 | [HIP 多形状方案](docs/BW1000多形状HIP源码Agent优化系统设计方案.md) |
-| 接手时读取的当前上下文 | [项目交接档案](.agents/memory/codex-handoff.md) |
-| 实验记录、历史报告与原始材料 | [实施记录](流程/md/韩灵康_BW1000毕业设计_实施记录.md)、[证据索引](流程/实施证据/README.md) |
-| 配套学习 | [学习工程](学习/算子优化与Agent实训/README.md)、[学习与毕设衔接计划](学习/第二周任务/韩灵康_第二周学习与毕设衔接计划.md)、[第四周任务](学习/第四周任务/韩灵康_第四周任务单.md) |
+| 主线设计文档与 `v7` 完整结果 | [BW1000 多形状 HIP 设计方案（第 15 节为 `v7`）](docs/BW1000多形状HIP源码Agent优化系统设计方案.md) |
+| 交接档案（接手先读顶部 `2026-12-26`） | [codex-handoff.md](.agents/memory/codex-handoff.md) |
+| 协作约定与设备/安全规则 | [AGENTS.md](AGENTS.md)、[仓库协作说明](docs/仓库协作说明.md) |
+| 主线代码入口 | [`agent/hip_skeleton_agent.py`](agent/hip_skeleton_agent.py)、[`optimization/hip_gfx936_library.py`](optimization/hip_gfx936_library.py)、[`optimization/hip_v7_preflight.py`](optimization/hip_v7_preflight.py) |
+| 审计与汇总脚本 | [`analysis/hip_skeleton_audit.py`](analysis/hip_skeleton_audit.py)、[`analysis/hip_thesis_summary.py`](analysis/hip_thesis_summary.py) |
+| 试点未见形状 / 冻结协议配置 | [`configs/hip_v7_pilot_holdout_v1.json`](configs/hip_v7_pilot_holdout_v1.json)、[`configs/paired_agent_freeze_v1.json`](configs/paired_agent_freeze_v1.json) |
+| 本地实验汇总与 `v7` 归档（`.gitignore`，仅本地） | `results/README.md`、`results/hip_thesis_summary_20261224/REPORT.md`、`results/hip_v7_core_slots_20261226/` |
+
+### 当前 `v7` 关键实测（BW1000，`24/24 PASS`，`formal_performance_eligible=false`）
+
+| 方案 / 模型 | 10 算子几何平均 `vs PyTorch` | `>=1.5x` 达标形状 | 核心 `@SLOT` / 尾部 `@SLOT` | 亮点与边界 |
+|---|---:|---:|---:|---|
+| **`Qwen3.8-Flash-Next`（`v7 prior`）** | **`4.1757x`**（较 `v6.1` `+6.7%`） | **`66/100 → 95/100`** | `3/23` / `0/0` | `softmax_v1` `4.4454x`（超 Oracle `+21.0%`；提示含通用 `exp2f` 方向） |
+| **`gpt-6.2-sol` 高推理（`v7 prior`）** | **`4.0371x`**（较 `v6.3` `+2.8%`） | **`66/100 → 89/100`** | `5/43` / `0/0` | `reduce_sum_v1` `2.4688x`（`10/10`，超 Oracle `+5.9%`，`H01/H02` 双超）；尾部空转自 41 归零 |
+| 无 LLM Oracle 上限（公平对照） | `4.7349x` | `59/100 → 98/100` | — | `make_mmac_gemm_kmaj_hip` 仍保留在 `SKELETON_CATALOG` 之外 |
+| `single` vs `prior`（2 算子对照，4/4 PASS） | — | — | `0/4` 触发拆族 | `reduce_sum_v1` 双模型在 `single` 下均停滞在 `0.97x`，证伪纯单组替代异构先验 |
+
+### 主线 `v7` 标准命令（BW1000 空闲卡 4–7，禁触 0–3）
+
+```bash
+# 运行单个算子 v7 从零生成 + 优化（本地 Qwen3.8-Flash-Next 示例）
+python -m agent.hip_skeleton_agent run \
+  --task softmax_v1 --card 5 --from-scratch --rounds 0 \
+  --enable-slot-patch --allow-custom-splits --regime-mode prior \
+  --holdout-spec configs/hip_v7_pilot_holdout_v1.json \
+  --out results/hip_v7_dev/softmax_v1
+
+# 独立收据审计 & 生成汇总报告
+python -m analysis.hip_skeleton_audit results/hip_v7_dev/softmax_v1
+python -m analysis.hip_thesis_summary --root . --out results/hip_thesis_summary_20261224
+```
+
+### 模块与分支定位（一眼区分主次）
+
+| 类别 | 路径 / 分支 | 状态与说明 |
+|---|---|---|
+| **主线核心** | `main`、`agent/hip_skeleton_agent.py`、`optimization/hip_gfx936_library.py`、`optimization/hip_v7_preflight.py`、`optimization/hip_multishape.py` | **当前活跃研究主线（`v6 → v7` 统一于此）** |
+| **公共评测底座** | `runner/`、`tasks/`、`configs/thesis_dev_v2_shapes.json`、`configs/hip_multishape_regimes_v1.json` | 复用既有编译、正确性与计时契约 |
+| **历史设计 / 辅助** | [v6 完整工程](流程/md/pro/韩灵康_BW1000毕业设计完整工程_v6/韩灵康_BW1000毕业设计完整工程_v6/README_完整工程说明_v6.md)、[v2 实施方案](docs/BW1000硬件感知多轮Agent优化v2实施方案.md)、[EGG 对照分析](方向/EGG与BW1000毕设工程对照分析.md)、[工程计划](tasks/plan.md) / [待办](tasks/todo.md) | 长期目标与历史方案依据 |
+| **历史入口 / 兼容** | `agent/run.py`、`agent/search.py`、`agent/source_campaign.py`、`agent/hip_campaign.py`、`agent/integrated_campaign.py` | 保留兼容与历史对照，不再作为 `v7` 默认主入口 |
+| **历史证据 / 学习** | [实施记录](流程/md/韩灵康_BW1000毕业设计_实施记录.md)、[证据索引](流程/实施证据/README.md)、[学习工程](学习/算子优化与Agent实训/README.md)、[衔接计划](学习/第二周任务/韩灵康_第二周学习与毕设衔接计划.md) | 只读追溯与个人配套学习（不与主线实测混标） |
+
+---
 
 ## 源码与成果归属
 
@@ -23,7 +56,11 @@
 
 交叉成果通过源码提交、任务编号、数值契约、设备身份和原始证据关联。同一次实验保留一个原始归档位置；教学简化版明确标注来源版本。每项学习只提供一条当前动作，不要求工程等待学习进度。
 
-## GitHub 导入基线（2026-12-10）
+---
+
+## 历史说明、导入基线与早期入口（保留归档）
+
+### GitHub 导入基线（2026-12-10）
 
 - 私有仓库：<https://github.com/computerslearner/bw1000-operator-agent>。
 - 核心源码从 `/srv/shaowenjie-storage/hlk` 只读采集，包含原提交 `1deb7f6` 之后尚未提交的当前源码；448 项文件的原始身份见 [导入清单](docs/repository-source-manifest.json)。与本地重叠的 14 项源码字节一致。
