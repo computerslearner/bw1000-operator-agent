@@ -23,6 +23,6 @@
 
 ## 证据边界
 
-本包支持审阅 v7 的运行身份、审计结果、模型请求账本、槽位晋升统计和 Holdout 路由。它不包含 hsaco、原始 CSV 计时窗口或完整 BW1000 环境，因此不能替代正式多窗口冻结验收。正式冻结协议位于 `configs/paired_agent_freeze_v1.json`，当前状态仍是 `protocol_frozen_pending_execution`。
+本包支持审阅 v7 的运行身份、审计结果、模型请求账本、槽位晋升统计和 Holdout 路由。它不包含 hsaco、原始 CSV 计时窗口或完整 BW1000 环境，因此不能替代正式多窗口冻结验收。仓库中的 `configs/paired_agent_freeze_v1.json` 是先前登记的三任务四臂配对研究冻结协议，当前状态仍是 `protocol_frozen_pending_execution`。v7 双模型 24 组结果尚未登记独立的正式冻结协议。
 
 设计和结果解释见 [HIP-Forge v7 第 15 节](../../../docs/BW1000多形状HIP源码Agent优化系统设计方案.md#15-hip-forge-v7全-1010-算子核心计算访存-slot分层动作门控抖动保护与双模型完备实证-2026-12-26-2424-pass)。

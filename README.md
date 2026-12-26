@@ -11,7 +11,7 @@
 | 协作约定与设备/安全规则 | [AGENTS.md](AGENTS.md)、[仓库协作说明](docs/仓库协作说明.md) |
 | 主线代码入口 | [`agent/hip_skeleton_agent.py`](agent/hip_skeleton_agent.py)、[`optimization/hip_gfx936_library.py`](optimization/hip_gfx936_library.py)、[`optimization/hip_v7_preflight.py`](optimization/hip_v7_preflight.py) |
 | 审计与汇总脚本 | [`analysis/hip_skeleton_audit.py`](analysis/hip_skeleton_audit.py)、[`analysis/hip_thesis_summary.py`](analysis/hip_thesis_summary.py) |
-| 试点未见形状 / 冻结协议配置 | [`configs/hip_v7_pilot_holdout_v1.json`](configs/hip_v7_pilot_holdout_v1.json)、[`configs/paired_agent_freeze_v1.json`](configs/paired_agent_freeze_v1.json) |
+| 试点未见形状 / 既有冻结研究协议 | [`configs/hip_v7_pilot_holdout_v1.json`](configs/hip_v7_pilot_holdout_v1.json)、[`configs/paired_agent_freeze_v1.json`](configs/paired_agent_freeze_v1.json) |
 | `v7` 已提交证据包 | [HIP-Forge v7 证据归档](流程/实施证据/hip_v7_core_slots_20261226/README.md) |
 | 本地实验汇总与历史归档 | `results/README.md`、`results/hip_thesis_summary_20261224/REPORT.md`、`results/hip_v7_core_slots_20261226/`（服务器或本机保留） |
 

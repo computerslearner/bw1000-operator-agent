@@ -4,7 +4,7 @@
 
 [仓库内 v7 证据包](hip_v7_core_slots_20261226/README.md)保存了当前主线 24 组 BW1000 开发运行的脱敏原始摘要，包括每组的 `campaign_plan.json`、`trajectory.json`、`audit.json` 和 `device-selection.json`。覆盖 Qwen3.8 与 `gpt-6.2-sol` 的 10 组 `prior` 运行，以及两个算子的 4 组 `single` 对照。包内 `summary.json` 汇总运行身份、设备选择、收益、成本账本和 Holdout 路由，`manifest.sha256` 提供文件摘要。
 
-该证据包的结果均保持 `formal_performance_eligible=false`。它支持 v7 开发结果的审阅和收据复核，不替代 [paired-agent-freeze-v1.json](../../configs/paired_agent_freeze_v1.json) 规定的正式多窗口冻结实验。包内没有 hsaco、原始 CSV 计时窗口或完整 BW1000 环境，外部复现仍需按冻结协议准备设备和依赖。
+该证据包的结果均保持 `formal_performance_eligible=false`。它支持 v7 开发结果的审阅和收据复核。仓库中的 [paired-agent-freeze-v1.json](../../configs/paired_agent_freeze_v1.json) 是先前登记的三任务四臂配对研究冻结协议，尚未执行。当前没有单独登记一份针对 v7 双模型 24 组结果的正式多窗口冻结协议。包内没有 hsaco、原始 CSV 计时窗口或完整 BW1000 环境，外部复现仍需按适用协议准备设备和依赖。
 
 ## 双起点与连续继承配对小试
 
