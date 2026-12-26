@@ -1,5 +1,26 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 2026-12-26 `HIP-Forge v7` 合入 `main` 主线：全 10/10 算子核心 `@SLOT`、分层门控与双模型 24/24 PASS
+
+在 `feature/hip-multishape-agent` 完成 `HIP-Forge v6 → v6.1 → v6.2 → v6.3 → v7`（代码/文档提交至 `d7be5b9`，随后本交接记录一并通过 PR #1 合入 `main` 作为后续研究主线；**未删除** `feature/hip-multishape-agent`，因为本地工作树上仍保留并行未提交改动，未 stash/reset/混提交）。
+
+- **架构演进主线（`v6 → v7`）**：
+  - `v6`（`83f9729..4b16a5e`）：取消 TileLang 冻结 G0 依赖，Round-0 从零生成纯原生 HIP `candidate_0` 并接入 `__default__` 路由，与后续多形状优化统一为单轨迹三角色闭环（`10/10 PASS`，`70→85/100`）。
+  - `v6.1 / v6.2`（`38596a5`、`3f002ca`）：双基线防退化 Gate 3 + Pareto 冲突拆族信号、L2/HBM 细化分族、连败冷却 + 自适应轮次（拆族 `+2R` 封顶 `12R`）、`reduce_sum_v1` 去偏置与高收益 `unstable` 单次重测、`f32_mmac_lds_f16` 精确路径实卡证伪（`reduce_sum 8/10`、`matmul 9/10`）。
+  - `v6.3`（`13b08eb..412b11f`）：移除固定 `1.5x` 门槛改按连续优化空间选组，新增 `OpenAIResponsesTransport` 完成 `gpt-6.2-sol` 高推理 10/10 实测（`3.925x vs PT`），定位出矩阵乘尾部 `@SLOT` 空转（41 次）问题。
+  - `v7`（`6e28161..d7be5b9`，11 个提交）：全部 10/10 算子挂接 `core` 计算/访存 `@SLOT`（`8192` 字符）与注释/字符串词法级大括号及宏防护；`optimization/hip_v7_preflight.py` 独立包装豁免 `__launch_bounds__(512/1024)` 与块线程 `constexpr` 误报（未触碰并行改动中的 `optimization/hip_verifier.py`）；`core` 2 次失败锁定、`epilogue` 门控与 1 次失败锁定、首次高收益抖动免冷却、`gate0_slot_locked` 硬拦截；新增 `--regime-mode single` 与独立 `configs/hip_v7_pilot_holdout_v1.json`（已在 `optimization/shape_registry.py` 与 `runner/task_registry.py` 增量注册，不触碰冻结 `paired_agent_holdout_v1.json`）；全部 4 项 Important 与 5 项 Minor 审阅意见已修复，本地与 BW1000 远端 `unittest` 均 `32/32 OK`。
+- **BW1000 实测汇总（本地 `.gitignore` 归档 `results/hip_v7_core_slots_20261226/`，96 份脱敏 JSON / 0 密钥泄露；汇总报告 `results/hip_thesis_summary_20261224/REPORT.md` 1.2.4 / 1.2.4b；设计文档第 15 节）**：
+  - 隔离 overlay：`/srv/hlk-learning/hip-multishape-v3-20261223/overlay/`（代码已同步至 `7e1d1bb`，`d7be5b9` 仅文档），venv 使用 `/srv/shaowenjie-storage/hlk/env/activate.sh`。全程避开运行本地 `Qwen3.8-Flash-Next` 的 Cards `0–3` 与 `/srv/shaowenjie-storage/hlk`；实卡任务已全部结束，Cards `4–7` 回归空闲。
+  - **24/24 审计 `PASS`**（真实 DTK `hipcc` + Gate 2 核心槽位冒烟 `10/10 PASS`）：
+    - `Qwen3.8-Flash-Next`（`10/10 prior`）：几何平均 vs PT **`4.1757x`**（较 `v6.1` `3.9152x` `+6.7%`），`66/100 → 95/100`，`core=3/23`、`epilogue=0/0`，`230 req / 869,642 tok`；`softmax_v1` 达 **`4.4454x`**（**超 Oracle `3.6730x` `+21.0%`**，注：`_SLOT_METADATA` 含通用 `gfx936 exp2f` 提示）。
+    - `gpt-6.2-sol` 高推理（`10/10 prior`）：几何平均 vs PT **`4.0371x`**（较 `v6.3` `3.9254x` `+2.8%`），`66/100 → 89/100`，`core=5/43`、`epilogue=0/0`（自 `v6.3` 的 `41` 次归零），`217 req / 916,625 tok`；`reduce_sum_v1` 达 **`2.4688x`**（**`10/10` 超 Oracle `2.3319x` `+5.9%`**，`H01/H02 4.11/3.11x` 双超 Oracle）；`matmul` / `matmul_bias_silu` / `rmsnorm` 较 `v6.3` 分别 `+27.1%` / `+29.6%` / `+23.3%`。
+    - 无 LLM Oracle 上限：`4.7349x`（`59/100 → 98/100`）；`make_mmac_gemm_kmaj_hip` 仍保留在 `SKELETON_CATALOG` 之外以确保公平归因。
+    - 2 算子 `--regime-mode single` 双模型对照（`4/4 PASS`）：`0/4` 触发自主拆族，`reduce_sum_v1` 两模型均因 6/6 全形状抖动停滞在 `0.97x`（vs `prior 1.83x / 2.47x`），证伪纯单组起步替代异构先验分族。
+  - 失败重试已透明留档（BW1000 `.seed101_gen_failed` / `.pre_topup_*`）：`qwen38` `seed=101` 的 `reduce_sum` 1-ULP 误差、`add_relu` `6144` token 截断、`residual_rmsnorm` 首轮生成失败均已以 `seed=102` / `12288` token 重跑通过；`gpt-6.2-sol` 前期余额不足中断后全部重跑 `12/12 PASS`。
+- **冻结实验状态（截至 2026-12-26）**：**尚未执行正式冻结实验**。全部 24/24 `v7` 运行 `formal_performance_eligible=false`（开发单窗口，仅附带试点未见形状 `hip_v7_pilot_holdout_v1.json` 零调参检查）；`configs/paired_agent_freeze_v1.json` 状态仍为 `protocol_frozen_pending_execution`。
+- **并行未提交改动保护清单**：本地工作树保留 21 个未提交修改文件（如 `optimization/hip_verifier.py`、`agent/hip_roles.py`、`agent/integrated_campaign.py` 等）及未跟踪目录 `学习/第六周任务/`、`projects/`、`agent/hip_ten_operator_campaign.py`、`configs/source_optimization_openai_responses.json`、`tests/test_hip_patch_first_contract.py` 等，**未合入 `main`**，切勿 stash/reset/覆盖。
+- **下一步候选**：① 改进 `SILU_MAIN_LOOP` 变量/内置函数提示（双模型均 `0/8`，各 4 次 `gate1_compile`）；② 用“粗粒度先验 + 异常形状隔离/逐形状复核”替代纯 `single` 模式，缓解 `reduce_sum`/`rmsnorm`/`layernorm` 的 `tall_narrow` 抖动；③ 对 `v7` 胜出算子补多种子重复或按冻结协议开展正式多窗口冻结评估；④ 如需把并行未提交改动切到主线，先核对与 `main` 的差异再另行分支处理。
+
 ## 2026-12-22 多形状原生 HIP 系统升级、LayerNorm 28x 突破与四臂消融实测（feature/hip-multishape-agent）
 
 在 `feature/hip-multishape-agent` 上继续完成第二轮深度加固与 BW1000 实机闭环（隔离目录 `/home/ubuntu/tmp/hip-multishape-agent-20261222/`，严格仅用 Cards 5/6/7，0–3 号卡与 `/srv/shaowenjie-storage/hlk` 未触碰，本地精简回执位于 `results/hip_multishape_pilot_20261222/`，`formal_performance_eligible=false`）：
