@@ -151,7 +151,19 @@ def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path
         else:
             specs = [ROOT / "configs/paired_agent_holdout_v1.json"]
     holdout_routes: list[dict[str, Any]] = []
-    portfolio = traj["portfolio"]
+    portfolio = traj.get("portfolio")
+    if portfolio is None:
+        return {
+            "verdict": "GENERATION_FAILED",
+            "task_key": task_key,
+            "arm": arm,
+            "regime_mode": regime_mode,
+            "holdout_spec": str(plan.get("holdout_spec") or "configs/paired_agent_holdout_v1.json"),
+            "receipts_verified": len(receipts),
+            "summary": traj["summary"],
+            "cost_ledger": ledger,
+            "holdout_routes": holdout_routes,
+        }
     variants = portfolio.get("variants", {})
     axes = tuple(portfolio["abi"]["axes"])
     arity = len(portfolio["abi"]["args"])

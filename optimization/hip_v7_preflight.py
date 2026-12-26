@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping, Sequence
 
+from optimization.hip_gfx936_library import _strip_cpp_comments_and_strings
 from optimization.hip_multishape import ABIContract, HIPRegimeVariant
 from optimization.hip_verifier import HIPPreflightReport, preflight_hip_variant
 
@@ -21,10 +22,9 @@ _BLOCK_CONST_RE = re.compile(
 
 
 def _strip_launch_and_thread_constants(source: str) -> str:
-    """Mask comments, `__launch_bounds__(...)`, and block-thread `constexpr int` constants."""
-    no_block = re.sub(r"/\*[\s\S]*?\*/", " ", source)
-    no_line = re.sub(r"//[^\n]*", " ", no_block)
-    no_lb = _LAUNCH_BOUNDS_RE.sub(" ", no_line)
+    """Mask comments/strings via shared C++ lexer, `__launch_bounds__(...)`, and block-thread `constexpr int`."""
+    stripped = _strip_cpp_comments_and_strings(source)
+    no_lb = _LAUNCH_BOUNDS_RE.sub(" ", stripped)
     return _BLOCK_CONST_RE.sub(" ", no_lb)
 
 

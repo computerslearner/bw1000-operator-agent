@@ -1526,6 +1526,147 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit_skeleton_campaign(td)
 
+    def test_v7_final_review_fixes_regression(self) -> None:
+        """Regression tests for all 4 Important findings from final whole-branch review."""
+        from agent.hip_skeleton_agent import (
+            GateOutcome,
+            LLMCallResult,
+            _write_json,
+            run_ablation_suite,
+            run_skeleton_campaign,
+        )
+        from analysis.hip_skeleton_audit import audit_skeleton_campaign
+        from optimization.hip_gfx936_library import make_add_relu_hip
+        from optimization.hip_multishape import HIPRegimeVariant
+        from optimization.hip_v7_preflight import preflight_hip_variant_v7
+        from optimization.shape_registry import load_shape_spec, task_shapes
+
+        # 1) analysis/hip_skeleton_audit.py: portfolio=None (generation_failed) must NOT crash
+        #    and must return a non-PASS verdict while still enforcing secret-leak detection.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            plan = {
+                "schema_version": 1,
+                "system": "hip_skeleton_agent_v6_unified",
+                "task_key": "reduce_sum_v1",
+                "arm": "full_isa_pmc",
+                "regime_mode": "single",
+                "holdout_spec": "configs/hip_v7_pilot_holdout_v1.json",
+                "rounds": 6,
+            }
+            traj_failed = {
+                "plan": plan,
+                "portfolio": None,
+                "g0_bundle_id": None,
+                "final_eval": {"final_eval_status": "generation_failed", "final_metrics": {}, "holdout": {}},
+                "summary": {"gen_status": "failed"},
+                "cost_ledger": {"total_requests": 0, "prompt_tokens": 0, "completion_tokens": 0},
+                "rounds": [],
+            }
+            _write_json(root / "campaign_plan.json", plan)
+            _write_json(root / "trajectory.json", traj_failed)
+            aud_fail = audit_skeleton_campaign(root)
+            self.assertEqual(aud_fail["verdict"], "GENERATION_FAILED")
+            self.assertEqual(aud_fail["holdout_routes"], [])
+            # Secret leak check must still run even when portfolio is None
+            traj_failed["summary"]["leak"] = "sk-0123456789abcdef0123456789abcdef"
+            _write_json(root / "trajectory.json", traj_failed)
+            with self.assertRaises(ValueError):
+                audit_skeleton_campaign(root)
+
+        # 2) optimization/hip_v7_preflight.py: `// note /*` must NOT swallow subsequent real dim hardcode
+        from optimization.hip_gfx936_library import make_reduce_sum_hip
+        from optimization.hip_v7_preflight import _strip_launch_and_thread_constants
+        rs_abi = build_task_abi_contract("reduce_sum_v1")
+        rs_shapes = task_shapes("reduce_sum_v1", spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))
+        rs_k = make_reduce_sum_hip(symbol="rs_tricky", threads_per_row=512, rows_per_block=1, vec_width=8, accum_mode="fp32")
+        tricky_src = rs_k.hip_source.replace(
+            "if (row >= HIP_DIM_M)",
+            "// note /* start\n    if (row >= 512 || row >= HIP_DIM_M) /* close */",
+            1,
+        )
+        self.assertIn("512", _strip_launch_and_thread_constants(tricky_src))
+        tricky_var = HIPRegimeVariant("all_shapes", tricky_src, rs_k.launch_spec, "tricky")
+        rep = preflight_hip_variant_v7(rs_abi, tricky_var, rs_shapes)
+        self.assertFalse(rep.passed)
+        self.assertTrue(any(e.get("code") == "SINGLE_SHAPE_HARDCODED_DIMENSION" for e in rep.errors))
+
+        # 3) run_ablation_suite forwards regime_mode="single" to shared Round-0 baseline portfolio
+        loaded = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+        seen_baseline_modes: list[str] = []
+
+        class _SingleAblateEngine:
+            def evaluate_baseline(self, portfolio, out_dir):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                seen_baseline_modes.append(portfolio.regime_mode)
+                shapes = task_shapes("add_relu_fp16_v1", spec=loaded)
+                return "g0-0", {r["shape_id"]: {"g0_median_us": 10.0, "pytorch_median_us": 20.0, "vs_pytorch_speedup": 2.0} for r in shapes}, {}
+
+            def evaluate_candidate(self, **kw):
+                rows = kw["rows"]
+                return GateOutcome(passed=True, kept=False, statuses={r["shape_id"]: "flat" for r in rows}, min_speedups_vs_g0={r["shape_id"]: 1.0 for r in rows}, regime_geomean_vs_g0=1.0)
+
+            def evaluate_final(self, **kw):
+                kw["out_dir"].mkdir(parents=True, exist_ok=True)
+                shapes = task_shapes("add_relu_fp16_v1", spec=loaded)
+                return {"g0_bundle_id": kw["g0_bundle_id"], "final_bundle_id": kw["g0_bundle_id"], "final_eval_status": "provisional_pass", "final_metrics": {r["shape_id"]: {"g0_median_us": 10.0, "pytorch_median_us": 20.0, "vs_pytorch_speedup": 2.0} for r in shapes}, "holdout": {}}
+
+        class _SingleAblateTransport:
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role})
+                if role == "judge":
+                    parsed = {"target_regime_id": "all_shapes", "hypothesis": "h", "preferred_action": "instantiate_skeleton", "target_knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":1}', "split_rule_json": "", "stop_early": False}
+                else:
+                    parsed = {"action": "instantiate_skeleton", "knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":1}', "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "r"}
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 5, "completion_tokens": 5})
+                return LLMCallResult(parsed=parsed, prompt_tokens=5, completion_tokens=5, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        with tempfile.TemporaryDirectory() as td:
+            run_ablation_suite(
+                task_key="add_relu_fp16_v1",
+                arms=("full_isa_pmc",),
+                rounds=1,
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=_SingleAblateTransport(),
+                engine=_SingleAblateEngine(),
+                regime_mode="single",
+            )
+            self.assertEqual(seen_baseline_modes, ["single"])
+
+        # 4) Splitting an unpromoted regime still persists portfolio.custom_splits
+        class _UnpromSplitTransport:
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                req_sha = _write_json(receipt_dir / "request.json", {"role": role})
+                if role == "judge":
+                    sp = '{"parent_regime":"all_shapes","child_regime":"small_numel","expr":"NUMEL","op":"<=","threshold":65536}' if int(user_payload["round"]) == 1 else ""
+                    parsed = {"target_regime_id": "all_shapes", "hypothesis": "split unpromoted", "preferred_action": "instantiate_skeleton", "target_knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":1}', "split_rule_json": sp, "stop_early": False}
+                else:
+                    parsed = {"action": "instantiate_skeleton", "knobs_json": '{"block_threads":256,"vec_width":8,"items_per_thread":1}', "slot_id": "", "replacement_code": "", "symbol": "", "hip_source": "", "grid_x": "", "grid_y": "", "grid_z": "", "block_x": 64, "rationale": "r"}
+                resp_sha = _write_json(receipt_dir / "response.json", parsed)
+                _write_json(receipt_dir / "request-state.json", {"role": role, "request_sha256": req_sha, "response_sha256": resp_sha, "prompt_tokens": 5, "completion_tokens": 5})
+                return LLMCallResult(parsed=parsed, prompt_tokens=5, completion_tokens=5, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        with tempfile.TemporaryDirectory() as td:
+            traj = run_skeleton_campaign(
+                task_key="add_relu_fp16_v1",
+                arm="full_isa_pmc",
+                rounds=1,
+                max_repairs=0,
+                out_dir=Path(td),
+                transport=_UnpromSplitTransport(),
+                engine=_SingleAblateEngine(),
+                regime_mode="single",
+                allow_custom_splits=True,
+                max_custom_splits=2,
+            )
+            self.assertEqual(traj["cost_ledger"]["custom_splits_applied"], 1)
+            self.assertEqual(len(traj["portfolio"]["custom_splits"]), 1)
+            self.assertEqual(traj["portfolio"]["custom_splits"][0]["child_regime"], "small_numel")
+
 
 if __name__ == "__main__":
     unittest.main()

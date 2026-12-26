@@ -20,7 +20,7 @@ import statistics
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
@@ -2193,6 +2193,7 @@ def run_skeleton_campaign(
                             child_best_geo = round(_geomean(list(child_min_vs_g0.values())) or 1.0, 4)
                             child_cur_knobs = p_old.get("current_knobs")
                         else:
+                            portfolio = replace(portfolio, custom_splits=tuple(active_splits))
                             child_timings = {sid: g0_metrics.get(sid, {}) for sid in c_sids}
                             child_min_vs_g0 = {sid: 1.0 for sid in c_sids}
                             child_best_geo = 1.0
@@ -2689,7 +2690,7 @@ def run_ablation_suite(
 ) -> dict[str, Any]:
     """Run equal-budget arms sequentially on the same physical PCI with shared Round-0 G0."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    init_p = initialize_portfolio_from_frozen_g0(task_key, shape_spec=shape_spec)
+    init_p = replace(initialize_portfolio_from_frozen_g0(task_key, shape_spec=shape_spec), regime_mode=regime_mode)
     shared = engine.evaluate_baseline(init_p, out_dir / "shared-round-0")
     arm_summaries: dict[str, Any] = {}
     for arm in arms:
