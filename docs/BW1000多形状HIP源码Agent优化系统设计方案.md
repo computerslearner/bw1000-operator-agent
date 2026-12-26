@@ -598,3 +598,51 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 | 10 | `matmul_bias_silu_v1` | **`2.31x`** | `1.88x` | `2.84x` | `att=1` / `8(0)` | — |
 
 **诚实结论与可改进点**：`gpt-6.2-sol`（高推理）在首试代码生成（`9/10`）、局部源码槽位精修（`4/41` 净晋升）、归约/逐元素/未见形状泛化（`reduce_sum` `2.38x`、`H01/H02` 超 Oracle、`layernorm H02 8.01x` 超 Oracle）上表现突出；但在两类矩阵乘上连续花费 `5` 次与 `8` 次尾端 `@SLOT` 精修（`0` 晋升），挤占了核心分块参数探索轮次，导致矩阵乘均值低于 `Qwen3.8`。后续应在矩阵乘上限制尾端 `slot_patch` 连续空转或仅在分块参数收敛后开放。
+
+---
+
+## 15. `HIP-Forge v7`：核心计算/访存 `@SLOT`、分层动作门控、抖动重试保护与自主分族实证（2026-12-26，`Qwen3.8` 8/8 PASS）
+
+> **口径与安全声明**：本节全部结果均为 BW1000 Cards `4` / `5` / `6` / `7`（严格避开 `0–3` 模型卡）开发评测（`formal_performance_eligible=false`），同卡绑定物理 PCI 并通过独立收据审计 **`8/8 PASS`** 与本地 `32` 文件零密钥泄露扫描（`0 hits`）。**外部 `gpt-6.2-sol` 接口在本轮启动后返回 `HTTP 403 Forbidden: INSUFFICIENT_BALANCE`（账户余额不足），已按用户指令暂缓，待额度恢复后补跑。**
+
+### 15.1 架构与工程升级（保留 `v6.3` 全部核心创新）
+
+1. **4 个核心计算/访存 `@SLOT` 与静态防护（`optimization/hip_gfx936_library.py`）**：新增 `ELEMENTWISE_MAIN_LOOP`、`REDUCE_MAIN_LOOP`、`LAYERNORM_STATS_REDUCE`、`GEMM_K_LOOP_SCHEDULE`（仅挂接 `make_mmac_gemm_v2_hip` 的 `reg_prefetch` 与 `double_buffer`，默认源码字节级不变；`make_mmac_gemm_kmaj_hip` 仍保持在 `SKELETON_CATALOG` 之外以确保 `vs Oracle` 公平归因）；`core` 层级上限 `8192` 字符、`epilogue` 保持 `4096` 字符，新增大括号配平与 `#define/#undef/#include` 拒绝。
+2. **Gate 0 精准豁免（`optimization/hip_v7_preflight.py`）**：在不动并行 Codex 修改中的 `optimization/hip_verifier.py` 前提下，通过 `preflight_hip_variant_v7` 豁免 `__launch_bounds__(512/1024)` 与块线程 `constexpr` 常量误报，仍严格拦截真实维度硬编码。
+3. **分层动作门控与首轮抖动保护（`agent/hip_skeleton_agent.py`）**：
+   - `core` 槽位 `2` 次失败锁定、`epilogue` 槽位在 `skeleton_attempts >= 2`（GEMM）/ `>= 1`（其它）后解锁且 `1` 次失败锁定；晋升新骨架重置 `slot_failures`；`gate0_slot_locked` 在编译前硬拦截幻觉锁定槽位；
+   - 未晋升族 `>=1.50x` 高收益复核后仍 `unstable` 时，首次免计冷却且不污染 `tried_knobs`（`jitter_spared_retries`）；
+   - Pareto `conflict_signal` 附带 `shape_dims`，免计冷却与槽位失败，并给予 `+4` 优化空间加权；未晋升族基础加权提升至 `+5`。
+4. **单族自主分裂模式与独立 Pilot Holdout（`optimization/hip_multishape.py`、`optimization/shape_registry.py`、`runner/task_registry.py`、`configs/hip_v7_pilot_holdout_v1.json`）**：新增 `--regime-mode single`（从唯一根族 `all_shapes` 起步，`6R` 起、每拆 1 次 `+2R` 封顶 `12R`，支持 `ast.Mod` `%` 表达式与父变体继承），独立注册 `hip_v7_pilot_holdout_v1.json`（5 题各 2 个未见形状 `H01`/`H02`，不触碰冻结 `paired_agent_holdout_v1.json`）。
+5. **审计与汇总增强（`analysis/hip_skeleton_audit.py`、`analysis/hip_thesis_summary.py`）**：新增 `v7` `regime_mode`/`holdout_spec`/`core_slot_*` 核验、收据密钥泄露 fail-closed 检查、等轮次前缀 `compute_prefix_geomean_vs_c0` 及报表第 `1.2.4` / `1.2.4b` 节。
+6. **测试验证**：本地与 BW1000 远端 `unittest` 均为 **`29/29 OK`**；BW1000 Card 4 真实 DTK `hipcc` + Gate 2 五类核心槽位补丁冒烟测试 **`5/5 PASS`**（其中 `matmul_bias_silu_v1` `L02` 精确路径使用 `f32_mmac_lds_f16`）。
+
+### 15.2 `Qwen3.8-Flash-Next` 先验分族 6 算子实卡结果（归档 `results/hip_v7_core_slots_20261226/qwen38_prior/`，`6/6 PASS`）
+
+| 算子 | 轮次 | 首试 / `vs c0` | `v6.1 → v6.2 →` **`v7` (`vs PT`)** | `Oracle` (`vs PT`) | `v7 / Oracle` | `Core` / `Epi` 槽位 | `Jitter` / `Splits` | 零调参 Holdout（纯 HIP `v7`） |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **`add_relu_fp16_v1`** | `8R` | `att=1` / `1.8665x` | `5.0958x → — →` **`4.9569x`** | `5.1578x` | `96.1%` | `0/5` / **`0/0`** | `0` / `0` | `H01: 6.33x`, `H02: 6.61x` |
+| **`reduce_sum_v1`** | `9R` | `att=4`\* / `1.8475x` | `1.1675x → 1.8344x →` **`1.8341x`** | `2.3319x` | `78.7%` | `0/0` / **`0/0`** | **`1`** / `0` | `H01: 2.81x`, `H02: 2.23x` |
+| **`layernorm_compat_v1`** | `9R` | `att=1` / `2.2361x` | `5.2638x → — →` **`5.4062x`**（**新高**） | `6.7097x` | `80.6%` | `0/1` / **`0/0`** | **`1`** / `0` | **`H01: 8.47x`, `H02: 7.97x`（双双超 Oracle！）** |
+| **`matmul_v1`** | `12R` | `att=1` / **`5.2707x`** | `2.1469x → 2.2161x →` **`2.2518x`**（**新高**） | `2.5030x` | **`90.0%`** | **`1/2`** / **`0/0`** | `0` / **`1`** | **`H01: 2.16x`, `H02: 2.85x`（`H02` 超 Oracle `2.60x`！）** |
+| **`matmul_bias_silu_v1`** | `12R` | `att=1` / **`3.1570x`** | `2.3139x → 2.1556x →` **`2.4606x`**（**新高**） | `2.8400x` | **`86.6%`** | `0/1` / **`0/0`** | `0` / **`1`** | `H01: 2.14x`, `H02: 3.02x` |
+| **`rmsnorm_v1`** | `9R` | `att=1` / `1.9076x` | `8.3496x → — →` **`9.0246x`**（`+8.1%`） | `11.0611x` | `81.6%` | `0/0` / **`0/0`** | **`1`** / `0` | — |
+
+\*注：`reduce_sum_v1` `seed=101` 首轮从零生成 4 次均在 `L04` 上因 1 个元素超 1 ULP（`1.52588e-05` vs `atol=1e-05`）退出 `generation_failed`；保留原始失败记录并以 `seed=102` 重跑通过（`att=4`），同样诚实记录 `single/add_relu_fp16_v1` `seed=101` 在 `--max-tokens 6144` 下发生 `debugger` 截断，升至 `12288` 后以 `seed=102` 完整通过。
+
+**关键真实代码晋升案例（`matmul_v1` `wide_long_k` R12）**：`Qwen3.8-Flash-Next` 在 `GEMM_K_LOOP_SCHEDULE` 核心槽位中自主将循环不变量 `full_mn && aligned_ab` / `full_mn` 判断**外提到 K 循环之外**，特化为向量化快路径 / 非对齐标量路径 / 掩码慢路径三条独立循环，通过 Gate 0–3 实卡验证并相对父骨架再提 **`+1.73%`**（`geo_p=1.0173`, `geo_g0=10.9211x`），将未见大形状 `H02` 推至 **`2.85x PT`**（超越无 LLM Oracle `2.60x PT` `+9.6%`）。
+
+### 15.3 多形状自主分族对照（`--regime-mode single` vs `prior`，等轮次前缀 + 终点双口径）
+
+| 算子 | 模式 | 轮次 | 拆族数 | 等轮次前缀 `vs c0` | 终点 `vs c0` | 终点 `vs PT` | Holdout (`H01`/`H02`) |
+|---|---|---:|---:|---:|---:|---:|---|
+| **`add_relu_fp16_v1`** | `prior` | `8R` | `0` | `1.8350x` (@`8R`) | `1.8665x` | `4.9569x` | `H01: 6.33x`, `H02: 6.61x` |
+| **`add_relu_fp16_v1`** | **`single`** | **`6R`** | `0` | **`1.8933x`** (@`8R`) | **`1.9039x`** | **`5.0797x` (`98.5%` Oracle)** | `H01: 6.32x`, `H02: 4.65x` |
+| **`reduce_sum_v1`** | **`prior`** | `9R` | `0` | **`1.8198x`** (@`9R`) | **`1.8475x`** | **`1.8341x` (`8/10`)** | `H01: 2.81x`, `H02: 2.23x` |
+| **`reduce_sum_v1`** | `single` | `6R` | `0` | `1.0000x` (@`9R`) | `0.9864x` | `0.9720x` (`1/10`) | `H01: 0.84x`, `H02: 0.73x` |
+
+### 15.4 诚实结论与后续待办
+
+1. **分层门控与核心槽位彻底根除了尾部空转**：全部 8 次运行 `epilogue_slot_attempts = 0`（对比 `v6.3` 两类矩阵乘共浪费 `13` 次），并在两类矩阵乘与 `layernorm_compat_v1` 上均刷新 Agent 历史新高（`matmul_v1` **`2.2518x / 90.0% Oracle`**、`matmul_bias_silu_v1` **`2.4606x / 86.6% Oracle`**、`layernorm_compat_v1` **`5.4062x` 且 `H01/H02` 双超 Oracle**），首次在 BW1000 实机晋升 `GEMM_K_LOOP_SCHEDULE` 真实循环调度改写。
+2. **明确了先验分族的适用边界**：带宽均匀的 `add_relu_fp16_v1` 上 `single` 模式用更少轮次（`6R` vs `8R`）略胜 `prior`（`5.0797x` vs `4.9569x`）；而跨度极大、机制异构的 `reduce_sum_v1` 上，`single` 模式因 6/6 候选在全 10 形状合集上均被判 `unstable`（零 `conflict_signal` 触发），完全停滞在 `0.9720x PT`，直接证实了先验结构分族对异构归约算子的必要性。
+3. **两项诚实遗留问题**：① 尽管 `jitter_spared_retries=1` 在 `layernorm_compat_v1`、`rmsnorm_v1`、`reduce_sum_v1` 上均按预期生效，但三者的 `tall_narrow` 族在连续二次抖动后仍未晋升；② `analysis/hip_skeleton_audit.py` 在 `generation_failed`（`portfolio=None`）时存在 `AttributeError`（已在审阅前记录待修），且 `gpt-6.2-sol` 8 组 `v7` 对照待外部 API 账户恢复余额后补跑。全部结果仍为开发评测（`formal_performance_eligible=false`）。
