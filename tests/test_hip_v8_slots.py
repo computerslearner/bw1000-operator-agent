@@ -70,3 +70,18 @@ class TestHipV8SlotHelpers(unittest.TestCase):
         self.assertIn("isa_diff", BLIND_FORBIDDEN_KEYS)
         self.assertIn("recent_isa_diff", BLIND_FORBIDDEN_KEYS)
         self.assertIn("recent_isa_diff", WALL_ONLY_FORBIDDEN_KEYS)
+
+    def test_skill_memory_is_opt_in_and_family_filtered(self) -> None:
+        from agent.hip_skeleton_agent import load_skill_memory
+
+        self.assertEqual(load_skill_memory(None, "softmax_v1"), [])
+        rows = load_skill_memory("configs/hip_v8_verified_skill_memory.json", "softmax_v1")
+        self.assertEqual([row["id"] for row in rows], ["mem_softmax_exp2"])
+        self.assertLessEqual(len(load_skill_memory("configs/hip_v8_verified_skill_memory.json", "add_relu_fp16_v1", top_k=1)), 1)
+
+    def test_skill_memory_keys_are_forbidden_in_blind_and_wall(self) -> None:
+        from analysis.hip_skeleton_audit import BLIND_FORBIDDEN_KEYS, WALL_ONLY_FORBIDDEN_KEYS
+
+        self.assertIn("verified_skill_hints", BLIND_FORBIDDEN_KEYS)
+        self.assertIn("verified_skill_hints", WALL_ONLY_FORBIDDEN_KEYS)
+        self.assertIn("flat_stagnation_signal", BLIND_FORBIDDEN_KEYS)

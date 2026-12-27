@@ -66,6 +66,16 @@ from runner.task_registry import get_task_adapter
 ABLATION_ARMS = ("full_isa_pmc", "wall_only", "blind_hip", "single_agent")
 
 
+def load_skill_memory(path: str | Path | None, task_key: str, *, top_k: int = 3) -> list[dict[str, Any]]:
+    """Load only verified, task-family-matching skill hints from an explicit read-only JSON file."""
+    if not path:
+        return []
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    entries = data.get("entries") or []
+    matched = [dict(row) for row in entries if task_key in (row.get("families") or [])]
+    return matched[: max(0, int(top_k))]
+
+
 # ---------------------------------------------------------------------------
 # Strict xgrammar-compatible JSON Schemas
 # ---------------------------------------------------------------------------
@@ -981,6 +991,7 @@ def build_coder_payload(
     parent_primitive_id: str | None = None,
     allowed_slot_ids: set[str] | frozenset[str] | None = None,
     recent_isa_diff: Mapping[str, Any] | None = None,
+    verified_skill_hints: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Coder payload intentionally excludes isolated Debugger diagnostics."""
     payload: dict[str, Any] = {
@@ -1006,6 +1017,8 @@ def build_coder_payload(
         payload["current_hip_source"] = parent_hip_source[:12000]
     if recent_isa_diff:
         payload["recent_isa_diff"] = dict(recent_isa_diff)
+    if verified_skill_hints:
+        payload["verified_skill_hints"] = [dict(v) for v in verified_skill_hints]
     return payload
 
 
@@ -1821,6 +1834,7 @@ def run_skeleton_campaign(
     epilogue_slot_fail_cap: int = 1,
     seed: int | None = None,
     temperature: float | None = None,
+    skill_memory_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Execute one auditable `(task, arm)` multi-shape campaign."""
     if arm not in ABLATION_ARMS:
@@ -1862,6 +1876,8 @@ def run_skeleton_campaign(
         "cooldown_failures": int(cooldown_failures),
         "regime_mode": regime_mode,
         "holdout_spec": str(holdout_spec) if holdout_spec is not None else "configs/paired_agent_holdout_v1.json",
+        "skill_memory_path": str(skill_memory_path) if skill_memory_path else "",
+        "skill_memory_sha256": None,
         "core_slot_fail_cap": int(core_slot_fail_cap),
         "epilogue_slot_fail_cap": int(epilogue_slot_fail_cap),
         "max_repairs": max_repairs,
@@ -1888,6 +1904,13 @@ def run_skeleton_campaign(
     if temperature is not None:
         plan["temperature"] = float(temperature)
     _write_json(out_dir / "campaign_plan.json", plan)
+    skill_memory = load_skill_memory(skill_memory_path, task_key)
+    if skill_memory_path:
+        try:
+            plan["skill_memory_sha256"] = hashlib.sha256(Path(skill_memory_path).read_bytes()).hexdigest()
+            _write_json(out_dir / "campaign_plan.json", plan)
+        except OSError:
+            raise
 
     ledger = {
         "total_requests": 0,
@@ -2129,6 +2152,8 @@ def run_skeleton_campaign(
                 history=history,
                 cooldown_failures=cooldown_failures,
             )
+            if arm == "full_isa_pmc" and skill_memory:
+                j_payload["verified_skill_hints"] = [dict(v) for v in skill_memory]
             if enable_slot_patch:
                 for rv in j_payload.get("regimes", []):
                     rrid = rv.get("regime_id")
@@ -2296,6 +2321,7 @@ def run_skeleton_campaign(
                 parent_primitive_id=cur_var.primitive_id if (use_slot or use_patch) else None,
                 allowed_slot_ids=unlocked_slots if use_slot else None,
                 recent_isa_diff=(regime_state[rid].get("last_isa_diff") if arm == "full_isa_pmc" else None),
+                verified_skill_hints=(skill_memory if arm == "full_isa_pmc" else None),
             )
             c_sys = SYSTEM_CODER_SLOT if use_slot else (SYSTEM_CODER_PATCH if use_patch else SYSTEM_CODER)
             c_schema = CODER_SLOT_SCHEMA if use_slot else CODER_SCHEMA
@@ -2807,6 +2833,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--min-free-gib", type=int, default=40)
         p.add_argument("--max-busy", type=int, default=10)
         p.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
+        p.add_argument("--skill-memory", default="", help="Optional read-only verified skill memory JSON")
         p.add_argument("--out", required=True)
         if name == "run":
             p.add_argument("--arm", default="full_isa_pmc", choices=ABLATION_ARMS)
@@ -2902,6 +2929,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             holdout_spec=args.holdout_spec,
             seed=args.seed,
             temperature=args.temperature,
+            skill_memory_path=args.skill_memory or None,
         )
         print(json.dumps(traj["summary"], indent=2), flush=True)
     else:

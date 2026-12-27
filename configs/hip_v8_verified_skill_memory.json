@@ -1,0 +1,42 @@
+{
+  "schema_version": "hip-v8-verified-skill-memory-v1",
+  "provenance": "distilled strictly from BW1000 gfx936 HIP-Forge v7 PASS trajectories",
+  "entries": [
+    {
+      "id": "mem_elem_nt_u4",
+      "families": ["add_relu_fp16_v1", "silu_fp16_dev_v1", "swiglu_fp16_v1"],
+      "technique": "Use hlk_nt_load_u4 / hlk_nt_store_u4 inside core @SLOT on large streaming regimes (NUMEL >= 262144) to avoid polluting L2; NEVER call raw __builtin_nontemporal_load on uint4*.",
+      "anti_pattern": "Do not use nontemporal loads on small_decode (NUMEL < 65536) where L2 residency helps."
+    },
+    {
+      "id": "mem_elem_batch_mlp",
+      "families": ["add_relu_fp16_v1", "silu_fp16_dev_v1", "swiglu_fp16_v1"],
+      "technique": "In ELEMENTWISE/SILU/SWIGLU_MAIN_LOOP with items_per_thread>=2, hoist all uint4 loads before the compute loop to increase memory-level parallelism (MLP) without spilling VGPRs.",
+      "anti_pattern": "Avoid unrolling beyond 4x uint4 registers when VGPR > 64."
+    },
+    {
+      "id": "mem_reduce_dual_acc",
+      "families": ["reduce_sum_v1"],
+      "technique": "In REDUCE_MAIN_LOOP, unroll 2x with two independent FP32 accumulators (or Kahan only on wide N>=4096) to break add latency while keeping TPR=64, rows_per_block=4/8 (lds=0).",
+      "anti_pattern": "Do not use fp64/kahan on small or balanced rows unless Gate 2 reports strict 1e-5 error."
+    },
+    {
+      "id": "mem_norm_wave64_halfregs",
+      "families": ["rmsnorm_v1", "layernorm_compat_v1", "residual_rmsnorm_v1"],
+      "technique": "Prefer TPR=64 + cache_mode='half_regs' (lds=0, zero cross-wave barriers) and fuse fmaf inside *_STATS_REDUCE; keep U=half(x+residual) exact in residual_rmsnorm.",
+      "anti_pattern": "Avoid two_pass when MAX_VECS <= 8; two_pass doubles L2 read amplification."
+    },
+    {
+      "id": "mem_softmax_exp2",
+      "families": ["softmax_v1"],
+      "technique": "In SOFTMAX_MAIN_LOOP, replace expf(x - row_max) with exp2f((x - row_max) * 1.4426950408889634f) and unroll uint4 cache passes with TPR=64 half_regs.",
+      "anti_pattern": "Do not drop max-subtraction stability guard; check Gate 2 on extreme logits."
+    },
+    {
+      "id": "mem_gemm_hoist_branch",
+      "families": ["matmul_v1", "matmul_bias_silu_v1"],
+      "technique": "In GEMM_K_LOOP_SCHEDULE, hoist (full_mn && aligned_ab) checks outside the K loop, prefer reg_prefetch + group_m=8, and keep f32_mmac for dual-FP16 rounding compliance.",
+      "anti_pattern": "Avoid double_buffer on 128x128 f32_mmac when static LDS exceeds 64 KiB or cuts occupancy to 1 wave/CU."
+    }
+  ]
+}

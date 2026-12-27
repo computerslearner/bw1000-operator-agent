@@ -27,6 +27,8 @@ BLIND_FORBIDDEN_KEYS = (
     "pmc",
     "isa_diff",
     "recent_isa_diff",
+    "verified_skill_hints",
+    "flat_stagnation_signal",
 )
 
 WALL_ONLY_FORBIDDEN_KEYS = (
@@ -38,6 +40,8 @@ WALL_ONLY_FORBIDDEN_KEYS = (
     "static_isa",
     "isa_diff",
     "recent_isa_diff",
+    "verified_skill_hints",
+    "flat_stagnation_signal",
     "numeric_precision_hint",
 )
 
