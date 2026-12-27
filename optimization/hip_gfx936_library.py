@@ -3490,7 +3490,8 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "Core vectorized main loop over `av[idx]`, `bv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`). "
             "Can batch `uint4` loads across iterations for MLP, use `hlk_nt_load_u4`/`hlk_nt_store_u4` on large streaming regimes, "
-            "or branchless FP16 ReLU (`__hmax2` / sign mask); MUST preserve bit-exact `atol=0, rtol=0` FP32 add -> FP16 -> ReLU."
+            "or branchless FP16 ReLU (`__hmax2` / sign mask); MUST preserve bit-exact `atol=0, rtol=0` FP32 add -> FP16 -> ReLU. "
+            "Use hlk_nt_load_u4(&xv[idx]) / hlk_nt_store_u4(&ov[idx], out_r) for nontemporal streaming; NEVER call raw __builtin_nontemporal_load/store directly on uint4*."
         ),
     },
     "REDUCE_MAIN_LOOP": {
@@ -3527,7 +3528,8 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "Core vectorized SiLU loop over `xv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`, `slot_silu_f32`). "
             "Can batch `uint4` loads across iterations for MLP, use `hlk_nt_load_u4`/`hlk_nt_store_u4` on large streaming regimes, "
-            "or inline fast `exp2f` sigmoid while passing Gate 2."
+            "or inline fast `exp2f` sigmoid while passing Gate 2. "
+            "Use hlk_nt_load_u4(&xv[idx]) / hlk_nt_store_u4(&ov[idx], out_r) for nontemporal streaming; NEVER call raw __builtin_nontemporal_load/store directly on uint4*."
         ),
     },
     "SWIGLU_MAIN_LOOP": {
@@ -3535,7 +3537,8 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
         "max_chars": 8192,
         "description": (
             "Core vectorized SwiGLU loop over `gv[idx]`, `uv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`, `slot_swiglu_f32`). "
-            "Can batch `uint4` loads across iterations for MLP, use `hlk_nt_load_u4`/`hlk_nt_store_u4` on streaming regimes, or inline `exp2f` while passing Gate 2."
+            "Can batch `uint4` loads across iterations for MLP, use `hlk_nt_load_u4`/`hlk_nt_store_u4` on streaming regimes, or inline `exp2f` while passing Gate 2. "
+            "Use hlk_nt_load_u4(&xv[idx]) / hlk_nt_store_u4(&ov[idx], out_r) for nontemporal streaming; NEVER call raw __builtin_nontemporal_load/store directly on uint4*."
         ),
     },
     "RMSNORM_STATS_REDUCE": {
@@ -3610,6 +3613,46 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
         "description": "Body of `slot_gemm_epilogue(...)` converting FP32 accumulator to FP16 output (for fused `bias_silu_dual_round`, must still satisfy strict dual-FP16 rounding witnesses).",
     },
 }
+_SLOT_CONTRACTS = {
+    "ELEMENTWISE_MAIN_LOOP": {
+        "visible_locals": {"av": "const uint4*", "bv": "const uint4*", "ov": "uint4*", "n_vec": "const size_t", "base": "const size_t", "tid": "const size_t"},
+        "allowed_helpers": ("hlk_nt_load_u4", "hlk_nt_store_u4", "hlk_f16_to_f32", "hlk_f32_to_f16_rn", "__half22float2", "__halves2half2"),
+    },
+    "SILU_MAIN_LOOP": {
+        "visible_locals": {"xv": "const uint4*", "ov": "uint4*", "n_vec": "const size_t", "base": "const size_t", "tid": "const size_t"},
+        "allowed_helpers": ("hlk_nt_load_u4", "hlk_nt_store_u4", "slot_silu_f32", "hlk_f32_to_f16_rn", "__half22float2", "__halves2half2", "exp2f", "fmaf"),
+    },
+    "SWIGLU_MAIN_LOOP": {
+        "visible_locals": {"gv": "const uint4*", "uv": "const uint4*", "ov": "uint4*", "n_vec": "const size_t", "base": "const size_t", "tid": "const size_t"},
+        "allowed_helpers": ("hlk_nt_load_u4", "hlk_nt_store_u4", "slot_swiglu_f32", "hlk_f32_to_f16_rn", "__half22float2", "__halves2half2", "exp2f", "fmaf"),
+    },
+    "REDUCE_MAIN_LOOP": {
+        "visible_locals": {"x_vec": "const uint4*", "lane_in_row": "const int", "n_vec": "const int", "TPR": "constexpr int", "acc": "float|double", "comp": "float", "accum_val": "lambda(float)"},
+        "allowed_helpers": ("hlk_nt_load_u4", "__half22float2", "hlk_kahan_add_f32"),
+    },
+    "LAYERNORM_STATS_REDUCE": {
+        "visible_locals": {"row_x": "const __half*", "lane_in_row": "const int", "TPR": "constexpr int", "inv_n": "const float", "xv": "const uint4* (half_regs)", "n_vec": "const int (half_regs)", "cache_v": "uint4[MAX_VECS] (half_regs)", "tail_col": "const int (half_regs)", "tail_h": "__half (half_regs)", "MAX_VECS": "constexpr int (half_regs)", "smem_w": "__shared__ float[16] (TPR>64)"},
+        "allowed_helpers": ("hlk_nt_load_u4", "hlk_wave64_sum_f32", "hlk_block_sum_f32", "hlk_f16_to_f32", "__half22float2", "rsqrtf", "fmaf"),
+    },
+    "RMSNORM_STATS_REDUCE": {
+        "visible_locals": {"row_x": "const __half*", "lane_in_row": "const int", "TPR": "constexpr int", "inv_n": "const float", "xv": "const uint4* (half_regs)", "n_vec": "const int (half_regs)", "cache_v": "uint4[MAX_VECS] (half_regs)", "tail_start": "const int (half_regs)", "tail_h": "__half (half_regs)", "MAX_VECS": "constexpr int (half_regs)", "smem_w": "__shared__ float[16] (TPR>64)"},
+        "allowed_helpers": ("hlk_nt_load_u4", "hlk_wave64_sum_f32", "hlk_block_sum_f32", "hlk_f16_to_f32", "__half22float2", "rsqrtf", "fmaf"),
+    },
+    "RES_RMSNORM_STATS_REDUCE": {
+        "visible_locals": {"row_x": "const __half*", "row_r": "const __half*", "lane_in_row": "const int", "TPR": "constexpr int", "inv_n": "const float", "xv": "const uint4* (half_regs)", "rv": "const uint4* (half_regs)", "n_vec": "const int (half_regs)", "cache_u": "uint4[MAX_VECS] (half_regs)", "tail_start": "const int (half_regs)", "tail_u": "__half (half_regs)", "MAX_VECS": "constexpr int (half_regs)", "smem_w": "__shared__ float[16] (TPR>64)"},
+        "allowed_helpers": ("hlk_nt_load_u4", "hlk_wave64_sum_f32", "hlk_block_sum_f32", "hlk_f16_to_f32", "hlk_f32_to_f16_rn", "__half22float2", "__halves2half2", "rsqrtf", "fmaf"),
+    },
+    "SOFTMAX_MAIN_LOOP": {
+        "visible_locals": {"row_x": "const __half*", "lane_in_row": "const int", "TPR": "constexpr int", "xv": "const uint4* (half_regs)", "n_vec": "const int (half_regs)", "cache_v": "uint4[MAX_VECS] (half_regs)", "tail_start": "const int (half_regs)", "tail_h": "__half (half_regs)", "MAX_VECS": "constexpr int (half_regs)", "smem_w": "__shared__ float[16] (TPR>64)"},
+        "allowed_helpers": ("hlk_nt_load_u4", "hlk_wave64_max_f32", "hlk_wave64_sum_f32", "hlk_block_max_f32", "hlk_block_sum_f32", "slot_softmax_exp", "hlk_f16_to_f32", "__half22float2", "exp2f", "fmaxf"),
+    },
+    "GEMM_K_LOOP_SCHEDULE": {
+        "visible_locals": {"num_k_tiles": "const int", "k_full_tiles": "const int", "full_mn": "const bool", "aligned_ab": "const bool", "BK": "constexpr int", "compute_tile": "lambda(int buf)", "prefetch_ab": "lambda(int k0_or_kt)", "commit_ab": "lambda(int buf)", "load_tile_vec": "lambda(int buf, int k0) (double_buffer)", "load_tile_unmasked_scalar": "lambda(int buf, int k0)", "load_tile_masked": "lambda(int buf, int k0)"},
+        "allowed_helpers": ("__syncthreads", "__builtin_amdgcn_sched_barrier", "__builtin_amdgcn_s_setprio"),
+    },
+}
+for _slot_id, _slot_contract in _SLOT_CONTRACTS.items():
+    _SLOT_METADATA[_slot_id].update(_slot_contract)
 _SLOT_DESCRIPTIONS: dict[str, str] = {k: str(v["description"]) for k, v in _SLOT_METADATA.items()}
 
 
@@ -3696,6 +3739,8 @@ def extract_slots(hip_source: str) -> dict[str, dict[str, Any]]:
                 "end_line": idx,
                 "body": body,
                 "description": str(meta.get("description", "Editable micro-kernel region locked inside skeleton ABI.")),
+                "visible_locals": dict(meta.get("visible_locals") or {}),
+                "allowed_helpers": list(meta.get("allowed_helpers") or ()),
             }
             open_id = None
     if open_id is not None:
@@ -3750,6 +3795,8 @@ def describe_slots_for_source(
             "tier": str(info["tier"]),
             "max_chars": int(info["max_chars"]),
             "description": str(info["description"]),
+            "visible_locals": dict(info.get("visible_locals") or {}),
+            "allowed_helpers": list(info.get("allowed_helpers") or ()),
             "current_code": str(info["body"]).strip(),
         }
         for sid, info in slots.items()
