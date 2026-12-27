@@ -285,6 +285,9 @@ def build_live_hip_callable(
     try:
         fn = prepare_launch(lg)
     except Exception:
+        import os as _os
+        if _os.environ.get("HLK_FORBID_CTYPE_FALLBACK") == "1":
+            raise
         fn = lg
 
     def wrapped(*args):
