@@ -592,6 +592,25 @@ HIP_SHAPE_ABI_HEADER = """// Shared read-only BW1000 (gfx936) Wave64, block-redu
 typedef _Float16 hlk_f16x4 __attribute__((ext_vector_type(4)));
 typedef float hlk_f32x4 __attribute__((ext_vector_type(4)));
 
+// Safe 16-byte nontemporal load/store helpers for gfx936 (avoids Clang error on HIP uint4 struct pointers).
+__device__ __forceinline__ uint4 hlk_nt_load_u4(const uint4* ptr) {
+    const unsigned int* p = reinterpret_cast<const unsigned int*>(ptr);
+    uint4 v;
+    v.x = __builtin_nontemporal_load(p + 0);
+    v.y = __builtin_nontemporal_load(p + 1);
+    v.z = __builtin_nontemporal_load(p + 2);
+    v.w = __builtin_nontemporal_load(p + 3);
+    return v;
+}
+
+__device__ __forceinline__ void hlk_nt_store_u4(uint4* ptr, uint4 val) {
+    unsigned int* p = reinterpret_cast<unsigned int*>(ptr);
+    __builtin_nontemporal_store(val.x, p + 0);
+    __builtin_nontemporal_store(val.y, p + 1);
+    __builtin_nontemporal_store(val.z, p + 2);
+    __builtin_nontemporal_store(val.w, p + 3);
+}
+
 __device__ __forceinline__ __half hlk_f32_to_f16_rn(float x) {
     return __float2half_rn(x);
 }

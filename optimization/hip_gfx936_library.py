@@ -3489,7 +3489,7 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
         "max_chars": 8192,
         "description": (
             "Core vectorized main loop over `av[idx]`, `bv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`). "
-            "Can batch `uint4` loads across iterations for MLP, use `__builtin_nontemporal_load`/`store` on large streaming regimes, "
+            "Can batch `uint4` loads across iterations for MLP, use `hlk_nt_load_u4`/`hlk_nt_store_u4` on large streaming regimes, "
             "or branchless FP16 ReLU (`__hmax2` / sign mask); MUST preserve bit-exact `atol=0, rtol=0` FP32 add -> FP16 -> ReLU."
         ),
     },
@@ -3526,7 +3526,7 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
         "max_chars": 8192,
         "description": (
             "Core vectorized SiLU loop over `xv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`, `slot_silu_f32`). "
-            "Can batch `uint4` loads across iterations for MLP, use `__builtin_nontemporal_load`/`store` on large streaming regimes, "
+            "Can batch `uint4` loads across iterations for MLP, use `hlk_nt_load_u4`/`hlk_nt_store_u4` on large streaming regimes, "
             "or inline fast `exp2f` sigmoid while passing Gate 2."
         ),
     },
@@ -3535,7 +3535,7 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
         "max_chars": 8192,
         "description": (
             "Core vectorized SwiGLU loop over `gv[idx]`, `uv[idx]` -> `ov[idx]` (`uint4`, `n_vec`, `base`, `tid`, `slot_swiglu_f32`). "
-            "Can batch `uint4` loads across iterations for MLP, use nontemporal hints on streaming regimes, or inline `exp2f` while passing Gate 2."
+            "Can batch `uint4` loads across iterations for MLP, use `hlk_nt_load_u4`/`hlk_nt_store_u4` on streaming regimes, or inline `exp2f` while passing Gate 2."
         ),
     },
     "RMSNORM_STATS_REDUCE": {
