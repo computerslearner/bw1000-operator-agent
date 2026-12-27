@@ -980,6 +980,7 @@ def build_coder_payload(
     parent_hip_source: str | None = None,
     parent_primitive_id: str | None = None,
     allowed_slot_ids: set[str] | frozenset[str] | None = None,
+    recent_isa_diff: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Coder payload intentionally excludes isolated Debugger diagnostics."""
     payload: dict[str, Any] = {
@@ -1003,6 +1004,8 @@ def build_coder_payload(
         payload["two_stage_patch_refine"] = True
         payload["parent_primitive_id"] = parent_primitive_id or ""
         payload["current_hip_source"] = parent_hip_source[:12000]
+    if recent_isa_diff:
+        payload["recent_isa_diff"] = dict(recent_isa_diff)
     return payload
 
 
@@ -2292,6 +2295,7 @@ def run_skeleton_campaign(
                 parent_hip_source=cur_var.hip_source if (use_slot or use_patch) else None,
                 parent_primitive_id=cur_var.primitive_id if (use_slot or use_patch) else None,
                 allowed_slot_ids=unlocked_slots if use_slot else None,
+                recent_isa_diff=(regime_state[rid].get("last_isa_diff") if arm == "full_isa_pmc" else None),
             )
             c_sys = SYSTEM_CODER_SLOT if use_slot else (SYSTEM_CODER_PATCH if use_patch else SYSTEM_CODER)
             c_schema = CODER_SLOT_SCHEMA if use_slot else CODER_SCHEMA
@@ -2527,6 +2531,14 @@ def run_skeleton_campaign(
                     continue
                 break
 
+            if arm == "full_isa_pmc":
+                last_isa_diff = build_parent_candidate_diff(
+                    regime_state[rid].get("isa"), out.isa,
+                    regime_state[rid].get("pmc"), out.pmc,
+                )
+                att["isa_diff"] = last_isa_diff
+                regime_state[rid]["last_isa_diff"] = last_isa_diff
+
             last_geo = eff_geo_vs_g0
             last_geo_parent = out.regime_geomean_vs_parent
             if act == "instantiate_skeleton":
@@ -2553,9 +2565,6 @@ def run_skeleton_campaign(
                 )
 
             if can_promote:
-                prev_isa = regime_state[rid]["isa"]
-                prev_pmc = regime_state[rid]["pmc"]
-                last_isa_diff = build_parent_candidate_diff(prev_isa, out.isa, prev_pmc, out.pmc) if arm == "full_isa_pmc" else None
                 portfolio = portfolio.with_variant(var, extra_splits=active_splits)
                 if act == "slot_patch":
                     ledger["slot_patch_promoted"] += 1

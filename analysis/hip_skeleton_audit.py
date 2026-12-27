@@ -25,6 +25,8 @@ BLIND_FORBIDDEN_KEYS = (
     "l2_read_amplification",
     "static_isa",
     "pmc",
+    "isa_diff",
+    "recent_isa_diff",
 )
 
 WALL_ONLY_FORBIDDEN_KEYS = (
@@ -35,6 +37,7 @@ WALL_ONLY_FORBIDDEN_KEYS = (
     "l2_read_amplification",
     "static_isa",
     "isa_diff",
+    "recent_isa_diff",
     "numeric_precision_hint",
 )
 

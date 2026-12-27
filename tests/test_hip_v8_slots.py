@@ -48,3 +48,25 @@ class TestHipV8SlotHelpers(unittest.TestCase):
         row = next(item for item in described if item["slot_id"] == "ELEMENTWISE_MAIN_LOOP")
         self.assertTrue(row["visible_locals"])
         self.assertTrue(row["allowed_helpers"])
+
+    def test_parent_candidate_diff_keeps_extended_isa_fields(self) -> None:
+        from optimization.hip_isa_pmc import build_parent_candidate_diff
+
+        diff = build_parent_candidate_diff(
+            {"lds_total_bytes": 10, "global_store_dwordx4_ratio": 0.2, "s_waitcnt_count": 3, "isa_flags": ["a", "b"]},
+            {"lds_total_bytes": 14, "global_store_dwordx4_ratio": 0.5, "s_waitcnt_count": 5, "isa_flags": ["b", "c"]},
+            None,
+            None,
+        )["isa_diff"]
+        self.assertEqual(diff["lds_total_bytes_delta"], 4.0)
+        self.assertEqual(diff["store_dwordx4_ratio_delta"], 0.3)
+        self.assertEqual(diff["s_waitcnt_delta"], 2.0)
+        self.assertEqual(diff["flags_added"], ["c"])
+        self.assertEqual(diff["flags_removed"], ["a"])
+
+    def test_audit_forbids_isa_diff_in_blind_and_wall_payloads(self) -> None:
+        from analysis.hip_skeleton_audit import BLIND_FORBIDDEN_KEYS, WALL_ONLY_FORBIDDEN_KEYS
+
+        self.assertIn("isa_diff", BLIND_FORBIDDEN_KEYS)
+        self.assertIn("recent_isa_diff", BLIND_FORBIDDEN_KEYS)
+        self.assertIn("recent_isa_diff", WALL_ONLY_FORBIDDEN_KEYS)

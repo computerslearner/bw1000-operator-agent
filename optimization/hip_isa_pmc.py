@@ -348,6 +348,11 @@ def build_parent_candidate_diff(
             "v_mmac_f32_delta": _delta(cand_isa, parent_isa, "v_mmac_f32_count"),
             "sfu_op_delta": _delta(cand_isa, parent_isa, "sfu_op_count"),
             "s_barrier_delta": _delta(cand_isa, parent_isa, "s_barrier_count"),
+            "lds_total_bytes_delta": _delta(cand_isa, parent_isa, "lds_total_bytes"),
+            "store_dwordx4_ratio_delta": _delta(cand_isa, parent_isa, "global_store_dwordx4_ratio"),
+            "s_waitcnt_delta": _delta(cand_isa, parent_isa, "s_waitcnt_count"),
+            "flags_added": sorted(set((cand_isa or {}).get("isa_flags") or ()) - set((parent_isa or {}).get("isa_flags") or ())),
+            "flags_removed": sorted(set((parent_isa or {}).get("isa_flags") or ()) - set((cand_isa or {}).get("isa_flags") or ())),
             "candidate_isa_flags": list((cand_isa or {}).get("isa_flags", [])),
         },
         "pmc_diff": {
