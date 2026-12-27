@@ -1,0 +1,72 @@
+{
+  "schema_version": "hip-v8-qwen-freeze-v1",
+  "protocol_id": "hip_v8_qwen_freeze_v1",
+  "formal_performance_eligible": false,
+  "allowed_model_only": "Qwen3.8-Flash-Next",
+  "forbid_external_api": true,
+  "source_scope": {
+    "main_shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+    "regime_config": "configs/hip_regime_partition_v1.json"
+  },
+  "hardware_policy": {
+    "allowed_cards": [4, 5, 6, 7],
+    "forbidden_cards": [0, 1, 2, 3],
+    "numa_local_cpu_map": {"4": 104, "5": 112, "6": 120, "7": 128},
+    "min_free_gib": 40,
+    "max_busy_percent": 10,
+    "forbid_ctype_fallback": true,
+    "preferred_probe_cards": [5, 6],
+    "probe_s01_max_us": 6.0,
+    "probe_aa_max_iqr": 0.04,
+    "probe_aa_max_d": 0.04
+  },
+  "model": {
+    "name": "Qwen3.8-Flash-Next",
+    "base_url": "http://127.0.0.1:8003/v1",
+    "wire_api": "chat",
+    "temperature": 0.2,
+    "max_tokens": 12288,
+    "gen_max_tokens": 12288,
+    "timeout_s": 900,
+    "llm_retries": 2
+  },
+  "campaign_flags": {
+    "arm": "full_isa_pmc",
+    "rounds": 0,
+    "regime_mode": "prior",
+    "from_scratch": true,
+    "enable_slot_patch": true,
+    "allow_custom_splits": true,
+    "max_custom_splits": 2,
+    "cooldown_failures": 2,
+    "max_repairs": 1,
+    "gen_max_repairs": 3
+  },
+  "operators": [
+    "add_relu_fp16_v1",
+    "silu_fp16_dev_v1",
+    "swiglu_fp16_v1",
+    "reduce_sum_v1",
+    "softmax_v1",
+    "rmsnorm_v1",
+    "layernorm_compat_v1",
+    "residual_rmsnorm_v1",
+    "matmul_v1",
+    "matmul_bias_silu_v1"
+  ],
+  "targeted_pain_operators": [
+    "silu_fp16_dev_v1",
+    "softmax_v1",
+    "swiglu_fp16_v1"
+  ],
+  "multiseed_ablation": {
+    "operators": ["silu_fp16_dev_v1", "softmax_v1", "reduce_sum_v1"],
+    "seeds": [101, 102, 103],
+    "skill_memory_path": "configs/hip_v8_verified_skill_memory.json"
+  },
+  "track_b_matmul": {
+    "operators": ["matmul_v1", "matmul_bias_silu_v1"],
+    "enable_extended_catalog": true
+  }
+}

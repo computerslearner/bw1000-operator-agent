@@ -131,3 +131,33 @@ class TestNumaAndRounds(unittest.TestCase):
         self.assertEqual(compute_adaptive_rounds(5), 9)
         self.assertEqual(compute_adaptive_rounds(6), 10)
         self.assertEqual(compute_adaptive_rounds(8), 10)
+
+
+class TestV8ConfigAndSecretScan(unittest.TestCase):
+    def test_secret_scan_does_not_flag_slot_names_but_flags_real_key(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from scripts.run_hip_v8_campaign import scan_secrets
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "safe.json").write_text('{"slot": "sk_mmac_v2"}\n', encoding="utf-8")
+            self.assertEqual(scan_secrets(root), [])
+            (root / "bad.txt").write_text("sk-1234567890abcdefghij\n", encoding="utf-8")
+            self.assertTrue(scan_secrets(root))
+
+    def test_qwen_config_is_local_only(self) -> None:
+        import json
+        from pathlib import Path
+        from scripts.run_hip_v8_campaign import validate_qwen_only
+
+        cfg = json.loads(Path("configs/hip_v8_qwen_freeze_v1.json").read_text(encoding="utf-8"))
+        validate_qwen_only(cfg)
+        bad = json.loads(json.dumps(cfg))
+        bad["model"]["base_url"] = "https://example.invalid/v1"
+        with self.assertRaisesRegex(ValueError, "v8 Qwen-only runner forbids external/GPT models"):
+            validate_qwen_only(bad)
+        bad = json.loads(json.dumps(cfg))
+        bad["model"]["name"] = "gpt-test"
+        with self.assertRaisesRegex(ValueError, "v8 Qwen-only runner forbids external/GPT models"):
+            validate_qwen_only(bad)
