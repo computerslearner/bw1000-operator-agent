@@ -932,6 +932,8 @@ def build_judge_payload(
                 entry["min_est_vs_pytorch"] = round(min_pt, 4)
             if rid in last_gain_map:
                 entry["last_gain_vs_parent"] = round(last_gain_map[rid], 4)
+            if st.get("flat_stagnation_signal"):
+                entry["flat_stagnation_signal"] = st["flat_stagnation_signal"]
         if arm == "full_isa_pmc":
             san_isa = _sanitize_isa(st.get("isa"))
             san_pmc = _sanitize_pmc(st.get("pmc"))
@@ -1078,6 +1080,7 @@ SYSTEM_JUDGE_SPLIT = (
     "(where some shapes gained and others regressed vs parent) using split_rule_json "
     "(monotonic inequality only, e.g. '{\"parent_regime\":\"wide_long_k\",\"child_regime\":\"wide_large_k\",\"expr\":\"K\",\"op\":\">\",\"threshold\":1024}'). "
     "When a regime reports conflict_signal with gain_shapes and loss_shapes, prefer emitting split_rule_json to separate them so both keep their fastest kernel. "
+    "Also when conflict_signal reports conflict_kind='outlier_unstable' with gain_shapes and outlier_shapes, prefer emitting split_rule_json to isolate the noisy outlier_shapes so the stable gain_shapes promote cleanly. "
     "Leave split_rule_json='' when no split is needed; NEVER use '=='."
 )
 
@@ -1570,13 +1573,16 @@ class LiveBW1000EvaluationEngine:
         gain_shapes = [sid for sid, st in statuses.items() if st == "gain"]
         loss_shapes = [sid for sid, st in statuses.items() if st == "loss"]
         reconfirmed = False
-        # Single strict re-confirm on high-gain micro-kernel A/A jitter (same d<=0.1 / iqr<=0.1 thresholds!)
-        if (
+        unstable_shapes = [sid for sid, st in statuses.items() if st == "unstable"]
+        should_reconfirm = (
             not loss_shapes
-            and not gain_shapes
-            and any(st == "unstable" for st in statuses.values())
-            and max(min_sp.values(), default=0.0) >= 1.15
-        ):
+            and bool(unstable_shapes)
+            and (
+                (not gain_shapes and max(min_sp.values(), default=0.0) >= 1.15)
+                or (min(min_sp.values(), default=0.0) >= 1.25)
+            )
+        )
+        if should_reconfirm:
             reconfirmed = True
             runs = self.evaluator.compare_five_windows(
                 anchor_bundle_id,
@@ -1597,25 +1603,40 @@ class LiveBW1000EvaluationEngine:
             g_min = round(_geomean(list(min_sp.values())) or 1.0, 4)
             gain_shapes = [sid for sid, st in statuses.items() if st == "gain"]
             loss_shapes = [sid for sid, st in statuses.items() if st == "loss"]
+            unstable_shapes = [sid for sid, st in statuses.items() if st == "unstable"]
         conflict_signal: dict[str, Any] | None = None
+        shape_dims: dict[str, dict[str, int]] = {}
+        for r in rows:
+            sid_r = str(r["shape_id"])
+            vals_r = [int(v) for v in r["values"]]
+            d_map = {str(ax): vals_r[i] for i, ax in enumerate(self.abi.axes) if i < len(vals_r)}
+            prod = 1
+            for v in vals_r:
+                prod *= v
+            d_map["NUMEL"] = prod
+            shape_dims[sid_r] = d_map
         if gain_shapes and loss_shapes:
-            shape_dims: dict[str, dict[str, int]] = {}
-            for r in rows:
-                sid_r = str(r["shape_id"])
-                vals_r = [int(v) for v in r["values"]]
-                d_map = {str(ax): vals_r[i] for i, ax in enumerate(self.abi.axes) if i < len(vals_r)}
-                prod = 1
-                for v in vals_r:
-                    prod *= v
-                d_map["NUMEL"] = prod
-                shape_dims[sid_r] = d_map
             conflict_signal = {
+                "conflict_kind": "pareto_loss",
                 "baseline": "parent" if has_parent else "g0",
                 "gain_shapes": gain_shapes,
                 "loss_shapes": loss_shapes,
                 "min_speedups": min_sp,
+                "shape_max_rel_iqr": shape_max_rel_iqr,
                 "shape_dims": shape_dims,
                 "recommendation": "split_regime",
+            }
+        elif gain_shapes and unstable_shapes and (not loss_shapes) and len(rows) >= 2:
+            conflict_signal = {
+                "conflict_kind": "outlier_unstable",
+                "baseline": "parent" if has_parent else "g0",
+                "gain_shapes": gain_shapes,
+                "loss_shapes": [],
+                "outlier_shapes": unstable_shapes,
+                "min_speedups": min_sp,
+                "shape_max_rel_iqr": shape_max_rel_iqr,
+                "shape_dims": shape_dims,
+                "recommendation": "split_regime_isolate_outliers",
             }
         keep = (not loss_shapes) and bool(gain_shapes)
 
@@ -2084,6 +2105,8 @@ def run_skeleton_campaign(
             "slot_failures": {},
             "jitter_strikes": 0,
             "conflict_signal": None,
+            "consecutive_all_flat": 0,
+            "flat_stagnation_signal": None,
             "current_knobs": None,
             "tried_knobs": [],
             "shape_timings": {sid: g0_metrics.get(sid, {}) for sid in sids},
@@ -2488,6 +2511,20 @@ def run_skeleton_campaign(
                 work_dir=rdir / tag,
                 collect_pmc=(arm == "full_isa_pmc"),
             )
+            if out.passed:
+                statuses_now = out.statuses or {}
+                if statuses_now and all(st == "flat" for st in statuses_now.values()):
+                    regime_state[rid]["consecutive_all_flat"] = int(
+                        regime_state[rid].get("consecutive_all_flat", 0)
+                    ) + 1
+                    if regime_state[rid]["consecutive_all_flat"] >= 2:
+                        regime_state[rid]["flat_stagnation_signal"] = {
+                            "consecutive_all_flat": regime_state[rid]["consecutive_all_flat"],
+                            "recommendation": "switch_algorithm_axis_or_core_slot",
+                        }
+                else:
+                    regime_state[rid]["consecutive_all_flat"] = 0
+                    regime_state[rid]["flat_stagnation_signal"] = None
             # Compute effective vs_g0 (direct on first promotion, or chained via parent on subsequent rounds)
             prev_min_vs_g0 = dict(regime_state[rid].get("shape_min_vs_g0") or {})
             eff_min_vs_g0 = dict(out.min_speedups_vs_g0 or {})
@@ -2637,9 +2674,21 @@ def run_skeleton_campaign(
                 else:
                     is_high_gain_jitter = bool(
                         out.reconfirmed
-                        and regime_state[rid]["promoted_count"] == 0
-                        and max((eff_min_vs_g0 or {}).values(), default=0.0) >= 1.50
+                        and not any(st == "loss" for st in (out.statuses or {}).values())
                         and any(st == "unstable" for st in (out.statuses or {}).values())
+                        and (
+                            (
+                                regime_state[rid]["promoted_count"] == 0
+                                and max((eff_min_vs_g0 or {}).values(), default=0.0) >= 1.50
+                            )
+                            or (
+                                min(
+                                    (out.min_speedups_vs_parent or eff_min_vs_g0 or {}).values(),
+                                    default=0.0,
+                                )
+                                >= 1.25
+                            )
+                        )
                     )
                     if is_high_gain_jitter and int(regime_state[rid].get("jitter_strikes", 0)) == 0:
                         regime_state[rid]["jitter_strikes"] = 1
