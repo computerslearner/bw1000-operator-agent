@@ -189,16 +189,17 @@ abi = build_task_abi_contract("add_relu_fp16_v1")
 k = make_add_relu_hip(vec_width=8, block_threads=256, items_per_thread=1)
 fn = build_live_hip_callable(abi=abi, dims=[256], hip_source=k.hip_source, launch_spec=k.launch_spec)
 a = torch.randn(256, device="cuda", dtype=torch.float16); b = torch.randn(256, device="cuda", dtype=torch.float16)
-for _ in range(30): fn(a, b)
+out = torch.empty_like(a)
+for _ in range(30): fn(a, b, out)
 torch.cuda.synchronize()
 def measure():
     xs = []
     for _ in range({rounds}):
-        for _ in range(20): fn(a, b)
+        for _ in range(20): fn(a, b, out)
         torch.cuda.synchronize()
         for _ in range({groups}):
             t = time.perf_counter()
-            for _ in range({repeats}): fn(a, b)
+            for _ in range({repeats}): fn(a, b, out)
             torch.cuda.synchronize()
             xs.append((time.perf_counter() - t) * 1e6 / {repeats})
     return xs
