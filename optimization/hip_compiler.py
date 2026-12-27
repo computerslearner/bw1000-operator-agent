@@ -131,6 +131,21 @@ class DTKHipccBackend:
         return CompiledHIPArtifact(elf_bytes=elf, asm_text=asm_text, compile_log=log)
 
 
+def prepare_launch_or_fallback(lg: Any) -> tuple[Any, str]:
+    """Prepare native C++ HIP launcher; fail closed when HLK_FORBID_CTYPE_FALLBACK=1."""
+    import os as _os
+    from runner.device_package import prepare_launch
+
+    try:
+        fn = prepare_launch(lg)
+        backend = "ctypes" if fn is lg else "prepared"
+        return fn, backend
+    except Exception:
+        if _os.environ.get("HLK_FORBID_CTYPE_FALLBACK") == "1":
+            raise
+        return lg, "ctypes"
+
+
 def make_synthetic_amdgpu_elf(tag: bytes) -> bytes:
     """Create a valid minimal 64-bit little-endian AMDGPU (e_machine=224) ELF header for offline tests."""
     digest = hashlib.sha256(tag).digest()
@@ -260,7 +275,7 @@ def build_live_hip_callable(
 ) -> Any:
     """Compile one shape-specialized HIP kernel on host and wrap it via runner.device_package.LaunchGraph."""
     import tempfile
-    from runner.device_package import LaunchGraph, prepare_launch
+    from runner.device_package import LaunchGraph
 
     backend = compiler if compiler is not None else DTKHipccBackend()
     resolved = launch_spec.resolve_for_dims(abi.axes, dims, len(abi.args))
@@ -282,17 +297,12 @@ def build_live_hip_callable(
     io_stub = [[list(dims), arg.dtype] for arg in abi.args]
     checked_graph(graph, len(io_stub))
     lg = LaunchGraph(graph, io_stub)
-    try:
-        fn = prepare_launch(lg)
-    except Exception:
-        import os as _os
-        if _os.environ.get("HLK_FORBID_CTYPE_FALLBACK") == "1":
-            raise
-        fn = lg
+    fn, launch_backend = prepare_launch_or_fallback(lg)
 
     def wrapped(*args):
         return fn(*args)
 
+    wrapped.launch_backend = launch_backend
     wrapped.get_kernel_source = lambda: full_source
     wrapped.__hcu_device_graph__ = graph
     return wrapped

@@ -41,6 +41,7 @@ from optimization.hip_live_runner import (
     admit_bw1000_compute_card,
     validate_compute_card_selection,
 )
+from optimization.hip_compiler import prepare_launch_or_fallback
 from optimization.hip_multishape import (
     HIPLaunchSpec,
     MultiShapePortfolio,
@@ -1497,10 +1498,7 @@ class LiveBW1000EvaluationEngine:
             }
             checked_graph(graph, len(io_stub))
             lg = LaunchGraph(graph, io_stub)
-            try:
-                fn = prepare_launch(lg)
-            except Exception:
-                fn = lg
+            fn, _ = prepare_launch_or_fallback(lg)
             for cname, inp in cases:
                 exp = self.task.reference.reference(*inp)
                 out = torch.full(self.task.output_shape(inp), float("nan"), dtype=out_dtype, device="cuda")
@@ -1672,10 +1670,7 @@ class LiveBW1000EvaluationEngine:
             }
             checked_graph(graph, len(io_stub))
             lg = LaunchGraph(graph, io_stub)
-            try:
-                fn = prepare_launch(lg)
-            except Exception:
-                fn = lg
+            fn, _ = prepare_launch_or_fallback(lg)
             for cname, inp in cases:
                 exp = self.task.reference.reference(*inp)
                 out = torch.full(self.task.output_shape(inp), float("nan"), dtype=out_dtype, device="cuda")

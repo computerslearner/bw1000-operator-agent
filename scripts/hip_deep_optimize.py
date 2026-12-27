@@ -55,6 +55,7 @@ from optimization.hip_seed_extractor import (
     initialize_portfolio_from_frozen_g0,
 )
 from optimization.hip_verifier import preflight_hip_variant
+from optimization.hip_compiler import prepare_launch_or_fallback
 from optimization.shape_gates import assess_windows
 from optimization.shape_registry import load_shape_spec, task_shapes
 from runner.device_package import LaunchGraph, checked_graph, prepare_launch
@@ -616,10 +617,7 @@ def _sweep_regime(
             ]
             checked_graph(graph, len(io_stub))
             lg = LaunchGraph(graph, io_stub)
-            try:
-                fn = prepare_launch(lg)
-            except Exception:
-                fn = lg
+            fn, _ = prepare_launch_or_fallback(lg)
 
             # Full correctness across all patterns + witness probes
             max_err_seen = 0.0
@@ -727,10 +725,7 @@ def _sweep_regime(
                     [list(sdata["out_shape"]), task.output_dtype]
                 ]
                 lg = LaunchGraph(graph, io_stub)
-                try:
-                    fn = prepare_launch(lg)
-                except Exception:
-                    fn = lg
+                fn, _ = prepare_launch_or_fallback(lg)
                 u_inp = sdata["uniform_inputs"]
                 o_shape = sdata["out_shape"]
                 us = _time_callable_us(lambda: fn(*u_inp, torch.empty(o_shape, dtype=out_dtype, device="cuda")), warmup=20, groups=7, inner=40)
