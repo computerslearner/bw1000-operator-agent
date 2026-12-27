@@ -1297,6 +1297,9 @@ class GateOutcome:
     min_speedups_vs_parent: dict[str, float] = field(default_factory=dict)
     regime_geomean_vs_parent: float | None = None
     conflict_signal: dict[str, Any] | None = None
+    aa_noise_d: float | None = None
+    aa_stable: bool = True
+    shape_max_rel_iqr: dict[str, float] = field(default_factory=dict)
     reconfirmed: bool = False
     new_bundle_id: str | None = None
 
@@ -1538,6 +1541,12 @@ class LiveBW1000EvaluationEngine:
             work_dir / ("confirm-parent" if has_parent else "confirm"),
         )
         assess = assess_windows(runs, sids)
+        aa_noise_d = round(max((float(g["noise"]) for g in assess["gates"]), default=0.0), 4)
+        aa_stable = all(bool(g["stable"]) for g in assess["gates"])
+        shape_max_rel_iqr = {
+            sid: round(max((float(x) for x in assess["shapes"][sid]["relative_iqrs"]), default=0.0), 4)
+            for sid in sids
+        }
         statuses = {sid: assess["shapes"][sid]["status"] for sid in sids}
         min_sp = {sid: round(min(assess["shapes"][sid]["speedups"]), 4) for sid in sids}
         g_min = round(_geomean(list(min_sp.values())) or 1.0, 4)
@@ -1557,8 +1566,15 @@ class LiveBW1000EvaluationEngine:
                 cand_bundle.id,
                 sids,
                 work_dir / ("confirm-parent-retry" if has_parent else "confirm-retry"),
+                invalidate_aa_cache=True,
             )
             assess = assess_windows(runs, sids)
+            aa_noise_d = round(max((float(g["noise"]) for g in assess["gates"]), default=0.0), 4)
+            aa_stable = all(bool(g["stable"]) for g in assess["gates"])
+            shape_max_rel_iqr = {
+                sid: round(max((float(x) for x in assess["shapes"][sid]["relative_iqrs"]), default=0.0), 4)
+                for sid in sids
+            }
             statuses = {sid: assess["shapes"][sid]["status"] for sid in sids}
             min_sp = {sid: round(min(assess["shapes"][sid]["speedups"]), 4) for sid in sids}
             g_min = round(_geomean(list(min_sp.values())) or 1.0, 4)
@@ -1605,6 +1621,9 @@ class LiveBW1000EvaluationEngine:
             min_speedups_vs_parent=min_sp if has_parent else {},
             regime_geomean_vs_parent=g_min if has_parent else None,
             conflict_signal=conflict_signal,
+            aa_noise_d=aa_noise_d,
+            aa_stable=aa_stable,
+            shape_max_rel_iqr=shape_max_rel_iqr,
             reconfirmed=reconfirmed,
             new_bundle_id=cand_bundle.id,
         )
@@ -2461,6 +2480,9 @@ def run_skeleton_campaign(
                 "min_speedups_vs_parent": out.min_speedups_vs_parent,
                 "regime_geomean_vs_parent": out.regime_geomean_vs_parent,
                 "conflict_signal": out.conflict_signal,
+                "aa_noise_d": out.aa_noise_d,
+                "aa_stable": out.aa_stable,
+                "shape_max_rel_iqr": out.shape_max_rel_iqr,
                 "isa": _sanitize_isa(out.isa),
             }
             rec["attempts"].append(att)

@@ -553,6 +553,8 @@ class LiveBW1000EvaluatorBackend:
         candidate_id: str,
         target_shape_ids: Sequence[str],
         work_dir: Path,
+        *,
+        invalidate_aa_cache: bool = False,
     ) -> list[dict[str, Any]]:
         if parent_id not in self._eval_report_paths:
             self.run_evaluate_cli(parent_id, work_dir / "ensure_parent_eval", check_only=True)
@@ -563,15 +565,30 @@ class LiveBW1000EvaluatorBackend:
         shape_tuple = tuple(target_shape_ids)
 
         aa_key = (parent_id, shape_tuple)
-        if aa_key not in self._aa_cache:
+        if invalidate_aa_cache:
+            self._aa_cache.pop(aa_key, None)
+
+        if aa_key in self._aa_cache:
+            aa_runs = self._aa_cache[aa_key]
+        else:
             aa_runs: list[dict[str, Any]] = []
+            aa_all_stable = True
             for label in ("control-1", "control-2"):
                 shapes_summary: dict[str, Any] = {}
                 receipts: dict[str, str] = {}
                 for sid in shape_tuple:
                     cpath, summ = self._run_one_compare(parent_rep, parent_rep, sid, work_dir / label)
-                    shapes_summary[sid] = summ["shapes"][sid]
+                    sh = summ["shapes"][sid]
+                    shapes_summary[sid] = sh
                     receipts[sid] = _file_sha256(cpath)
+                    sp = float(sh["speedup"])
+                    d_val = max(sp, 1.0 / sp) - 1.0 if sp > 0 else 1.0
+                    max_iqr = max(
+                        float(sh["reference"]["relative_iqr"]),
+                        float(sh["candidate"]["relative_iqr"]),
+                    )
+                    if d_val > 0.10 or max_iqr > 0.10:
+                        aa_all_stable = False
                 digest_blob = hashlib.sha256(
                     json.dumps({"label": label, "receipts": receipts}, sort_keys=True).encode("utf-8")
                 ).hexdigest()
@@ -580,7 +597,8 @@ class LiveBW1000EvaluatorBackend:
                     "report": {"sha256": digest_blob, "per_shape_sha256": receipts},
                     "summary": {"shapes": shapes_summary},
                 })
-            self._aa_cache[aa_key] = aa_runs
+            if aa_all_stable:
+                self._aa_cache[aa_key] = aa_runs
 
         ab_runs: list[dict[str, Any]] = []
         for label in ("screen", "confirm-1", "confirm-2"):
@@ -599,7 +617,7 @@ class LiveBW1000EvaluatorBackend:
                 "summary": {"shapes": shapes_summary},
             })
 
-        all_runs = [*self._aa_cache[aa_key], *ab_runs]
+        all_runs = [*aa_runs, *ab_runs]
         _write_json(work_dir / "five_windows.json", all_runs)
         return all_runs
 
@@ -896,6 +914,31 @@ def _run_pmc_worker(req_path: Path) -> int:
             fn(*gpu_inputs, output)
         torch.cuda.synchronize()
     return 0
+
+
+# Compatibility facade used by the v8 cache-safety contract.  It keeps the
+# backend's cache/compare behavior while allowing offline tests to use a
+# synthetic PCI identifier without relaxing the production card validator.
+class LiveBW1000Evaluator(LiveBW1000EvaluatorBackend):
+    def __init__(
+        self,
+        *,
+        task_key: str,
+        selected_card: Mapping[str, Any],
+        env: Mapping[str, str],
+        shape_spec: str | Path = "configs/thesis_dev_v2_shapes.json",
+        cpu_affinity: Sequence[int] = (16,),
+        timeout_seconds: int = 420,
+    ) -> None:
+        self.task_key = task_key
+        self.selected_card = dict(selected_card)
+        self.bound_pci = str(selected_card["pci_bus_id"]).lower()
+        self.env = dict(env)
+        self.shape_spec = str(shape_spec)
+        self.cpu_affinity = tuple(int(c) for c in cpu_affinity)
+        self.timeout_seconds = int(timeout_seconds)
+        self._eval_report_paths = {}
+        self._aa_cache = {}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

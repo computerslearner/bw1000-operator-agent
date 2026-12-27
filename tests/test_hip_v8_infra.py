@@ -35,3 +35,59 @@ class TestHipV8InfraLauncher(unittest.TestCase):
             fn, backend = prepare_launch_or_fallback(sentinel)
             self.assertIs(fn, prepared)
             self.assertEqual(backend, "prepared")
+
+
+class TestAACacheSafety(unittest.TestCase):
+    def _make_fake_compare(self, speedup: float, rel_iqr: float, tag: str):
+        from pathlib import Path
+        return (
+            Path(f"/tmp/{tag}.json"),
+            {
+                "shapes": {
+                    "S01": {
+                        "speedup": speedup,
+                        "reference": {"relative_iqr": rel_iqr},
+                        "candidate": {"relative_iqr": rel_iqr},
+                    }
+                }
+            },
+        )
+
+    def test_unstable_aa_is_never_cached_and_invalidate_forces_remeasure(self) -> None:
+        from pathlib import Path
+        import tempfile
+        from optimization.hip_live_runner import LiveBW1000Evaluator
+
+        ev = LiveBW1000Evaluator(
+            task_key="add_relu_fp16_v1",
+            selected_card={"runtime_index": 5, "pci_bus_id": "0000:81:00.0"},
+            env={},
+            cpu_affinity=(112,),
+        )
+        ev._eval_report_paths["p"] = Path("/tmp/p.json")
+        ev._eval_report_paths["c"] = Path("/tmp/c.json")
+
+        calls = {"aa": 0}
+        def fake_one(ref_p, cand_p, sid, out_dir):
+            if ref_p == cand_p:
+                calls["aa"] += 1
+                if calls["aa"] <= 2:
+                    return self._make_fake_compare(1.20, 0.02, f"aa_{calls['aa']}")
+                return self._make_fake_compare(1.01, 0.01, f"aa_{calls['aa']}")
+            return self._make_fake_compare(1.50, 0.01, f"ab_{out_dir.name}")
+
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(ev, "_run_one_compare", side_effect=fake_one), \
+             mock.patch("optimization.hip_live_runner._file_sha256", side_effect=lambda p: str(p)):
+            ev.compare_five_windows("p", "c", ["S01"], Path(td) / "r1")
+            self.assertEqual(calls["aa"], 2)
+            self.assertNotIn(("p", ("S01",)), ev._aa_cache)
+
+            ev.compare_five_windows("p", "c", ["S01"], Path(td) / "r2")
+            self.assertEqual(calls["aa"], 4)
+            self.assertIn(("p", ("S01",)), ev._aa_cache)
+
+            ev.compare_five_windows(
+                "p", "c", ["S01"], Path(td) / "r3", invalidate_aa_cache=True
+            )
+            self.assertEqual(calls["aa"], 6)
