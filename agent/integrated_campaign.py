@@ -1,3 +1,6 @@
+# DEPRECATED: Legacy pre-v7 HIP campaign entrypoint.
+# Active mainline entrypoint is `agent/hip_skeleton_agent.py` (HIP-Forge v7/v8).
+# Retained strictly for historical test compatibility; DO NOT use for formal freeze runs.
 """Unified generation-to-HIP campaign entry point.
 
 The first model round creates candidate_0 through the normal source-generation
