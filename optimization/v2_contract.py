@@ -44,8 +44,13 @@ def special_cases(task_key, spec):
         if "H02" in shapes:
             probes.extend([("H02", "cancel_tail"), ("H02", "ones")])
     if task_key == "softmax_v1":
-        probes.extend([("M04", "tail_probe"), ("L01", "alternating_peak"),
-                       ("L02", "alternating_peak"), ("L04", "alternating_peak")])
+        if "M04" in shapes:
+            probes.append(("M04", "tail_probe"))
+        for sid in ("L01", "L02", "L04"):
+            if sid in shapes:
+                probes.append((sid, "alternating_peak"))
+        if "H02" in shapes:
+            probes.append(("H02", "alternating_peak"))
     cases = []
     for key, pattern in probes:
         shape = shapes[key]

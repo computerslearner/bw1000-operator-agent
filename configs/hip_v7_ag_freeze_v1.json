@@ -1,0 +1,86 @@
+{
+  "schema_version": "hip-v7-ag-freeze-v1",
+  "status": "protocol_frozen_stage1_qwen38",
+  "purpose": "Independent branch formal freeze of authentic HIP-Forge v7 (0ae89c4 / v7-mainline-20261226) preserving full adaptive rounds (6/8/9/10..12R), native _hip_launch.so enforcement, NUMA-local CPU pinning (Node 1), and low-concurrency jitter control. Stage 1 runs Qwen3.8-Flash-Next across all 10 operators; if verified superior, can replace prior freeze candidate.",
+  "baseline_tag": "v7-mainline-20261226",
+  "baseline_commit": "0ae89c4",
+  "branch": "feature/hip-v7-ag-freeze",
+  "source_scope": {
+    "main_shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+    "regime_config": "configs/hip_multishape_regimes_v1.json",
+    "evidence_owner": "流程/实施证据/hip_v7_ag_freeze_v1/"
+  },
+  "operators": [
+    "add_relu_fp16_v1",
+    "silu_fp16_dev_v1",
+    "swiglu_fp16_v1",
+    "reduce_sum_v1",
+    "softmax_v1",
+    "rmsnorm_v1",
+    "layernorm_compat_v1",
+    "residual_rmsnorm_v1",
+    "matmul_v1",
+    "matmul_bias_silu_v1"
+  ],
+  "stage1_model": {
+    "model_id": "qwen38",
+    "model_name": "Qwen3.8-Flash-Next",
+    "model_url": "http://127.0.0.1:8003/v1",
+    "wire_api": "chat",
+    "arm": "full_isa_pmc",
+    "regime_mode": "prior",
+    "from_scratch": true,
+    "enable_slot_patch": true,
+    "allow_custom_splits": true,
+    "max_custom_splits": 1,
+    "rounds_argument": 0,
+    "rounds_policy": "authentic v7 compute_adaptive_rounds: <=3 regimes -> 6R, 4 -> 8R, 5 -> 9R, >=6 -> 10R, +2R per split capped at 12R (no artificial 8R cap)",
+    "max_repairs": 2,
+    "gen_max_repairs": 3,
+    "max_tokens": 12288,
+    "gen_max_tokens": 12288,
+    "temperature": 0.2,
+    "seed": 101,
+    "timeout_s": 900,
+    "llm_retries": 2
+  },
+  "hardware": {
+    "architecture": "gfx936",
+    "wavefront": 64,
+    "allowed_cards": [4, 5, 6, 7],
+    "forbidden_cards": [0, 1, 2, 3],
+    "card_numa_node": 1,
+    "numa_local_cpu_affinity": {
+      "4": 104,
+      "5": 112,
+      "6": 120,
+      "7": 128
+    },
+    "min_free_gib": 40,
+    "max_gpu_busy_percent": 10,
+    "require_native_hip_launch": true,
+    "forbid_ctype_fallback": true,
+    "concurrency_policy": "max_2_cards_adaptive_to_1",
+    "preferred_worker_cards": [5, 6],
+    "health_probe": {
+      "max_s01_g0_median_us": 6.0,
+      "two_card_aa_max_rel_iqr": 0.04,
+      "two_card_aa_max_d": 0.04
+    }
+  },
+  "protocol": {
+    "timing_protocol_id": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17",
+    "primary_metric": "wall_group_mean_us",
+    "a_a_processes": 2,
+    "a_b_processes": 3,
+    "max_relative_iqr": 0.10,
+    "promotion_line": "1 + max(0.03, 3*d)",
+    "algorithm_invariants": [
+      "zero changes to v7 skeletons, prompts, or Gate 0-3 thresholds",
+      "zero cherry-picking: keep all attempt receipts, retries use new seed only on generation_failed",
+      "formal_performance_eligible remains false until full 10-op audit PASS, Holdout verified, 0-hit secret scan, and manifest.sha256 complete"
+    ]
+  },
+  "formal_performance_eligible": false
+}
