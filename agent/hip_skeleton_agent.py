@@ -855,6 +855,7 @@ def build_judge_payload(
     regime_state: Mapping[str, dict[str, Any]],
     history: Sequence[Mapping[str, Any]],
     cooldown_failures: int = 2,
+    enable_extended_catalog: bool = False,
 ) -> dict[str, Any]:
     """Construct arm-filtered observation payload with ZERO leakage for `blind_hip` & `wall_only`."""
     # Precompute recent marginal gain trend and total estimated latency across regimes (non-blind arms only)
@@ -974,7 +975,9 @@ def build_judge_payload(
         "round": round_idx,
         "max_rounds": max_rounds,
         "hardware": {"arch": "gfx936", "product": "BW1000_H", "compute_units": 80, "wavefront": 64, "lds_bytes": 65536, "agpr": False},
-        "skeleton": describe_skeleton_for_task(task_key),
+        "skeleton": describe_skeleton_for_task(task_key, extended_catalog=enable_extended_catalog),
+        "catalog_track": "B_extended" if enable_extended_catalog else "A_fair_v7",
+        "enable_extended_catalog": bool(enable_extended_catalog),
         "regimes": regimes_view,
         "recent_history": hist_view,
     }
@@ -994,6 +997,7 @@ def build_coder_payload(
     allowed_slot_ids: set[str] | frozenset[str] | None = None,
     recent_isa_diff: Mapping[str, Any] | None = None,
     verified_skill_hints: Sequence[Mapping[str, Any]] | None = None,
+    enable_extended_catalog: bool = False,
 ) -> dict[str, Any]:
     """Coder payload intentionally excludes isolated Debugger diagnostics."""
     payload: dict[str, Any] = {
@@ -1004,7 +1008,9 @@ def build_coder_payload(
         "preferred_action": judge_decision.get("preferred_action", "instantiate_skeleton"),
         "target_knobs_json": judge_decision.get("target_knobs_json", "{}"),
         "parent_knobs": dict(parent_knobs or {}),
-        "skeleton": describe_skeleton_for_task(task_key),
+        "skeleton": describe_skeleton_for_task(task_key, extended_catalog=enable_extended_catalog),
+        "catalog_track": "B_extended" if enable_extended_catalog else "A_fair_v7",
+        "enable_extended_catalog": bool(enable_extended_catalog),
     }
     if enable_slot_patch and parent_hip_source:
         slots = describe_slots_for_source(parent_hip_source, allowed_slot_ids=allowed_slot_ids)
@@ -1037,6 +1043,7 @@ def build_debugger_payload(
     failing_slot_id: str = "",
     failing_replacement_code: str = "",
     editable_slots: Sequence[Mapping[str, str]] | None = None,
+    enable_extended_catalog: bool = False,
 ) -> dict[str, Any]:
     """Isolated Debugger sees exact compiler/numeric/witness error without polluting Judge/Coder."""
     payload: dict[str, Any] = {
@@ -1048,7 +1055,9 @@ def build_debugger_payload(
         "failing_action": failing_action,
         "failing_knobs": dict(failing_knobs or {}),
         "failing_hip_source": failing_hip_source[:4000],
-        "skeleton": describe_skeleton_for_task(task_key),
+        "skeleton": describe_skeleton_for_task(task_key, extended_catalog=enable_extended_catalog),
+        "catalog_track": "B_extended" if enable_extended_catalog else "A_fair_v7",
+        "enable_extended_catalog": bool(enable_extended_catalog),
     }
     if failing_slot_id or editable_slots:
         payload["failing_slot_id"] = failing_slot_id
@@ -1244,6 +1253,7 @@ def materialize_candidate_variant(
     response: Mapping[str, Any],
     parent_bundle_id: str,
     parent_variant: HIPRegimeVariant | None = None,
+    enable_extended_catalog: bool = False,
 ) -> tuple[HIPRegimeVariant, dict[str, Any], str]:
     """Turn a Coder/Debugger/SingleAgent JSON response into a `HIPRegimeVariant`."""
     action = str(response["action"])
@@ -1253,7 +1263,7 @@ def materialize_candidate_variant(
         knobs = json.loads(raw_knobs) if isinstance(raw_knobs, str) else dict(raw_knobs)
         if not isinstance(knobs, dict):
             raise ValueError("knobs_json must decode to a JSON object")
-        gk = instantiate_skeleton(task_key, sym, knobs)
+        gk = instantiate_skeleton(task_key, sym, knobs, extended_catalog=enable_extended_catalog)
         var = HIPRegimeVariant(
             regime_id=regime_id,
             hip_source=gk.hip_source,
@@ -1856,6 +1866,7 @@ def run_skeleton_campaign(
     seed: int | None = None,
     temperature: float | None = None,
     skill_memory_path: str | Path | None = None,
+    enable_extended_catalog: bool = False,
 ) -> dict[str, Any]:
     """Execute one auditable `(task, arm)` multi-shape campaign."""
     if arm not in ABLATION_ARMS:
@@ -1909,6 +1920,8 @@ def run_skeleton_campaign(
         "card_numa_node": (device_info or {}).get("card_numa_node"),
         "cpu_affinity_local_numa": (device_info or {}).get("cpu_affinity_local_numa"),
         "formal_performance_eligible": False,
+        "catalog_track": "B_extended" if enable_extended_catalog else "A_fair_v7",
+        "enable_extended_catalog": bool(enable_extended_catalog),
     }
     if from_scratch:
         plan["from_scratch"] = True
@@ -2144,6 +2157,7 @@ def run_skeleton_campaign(
                 regime_state=regime_state,
                 history=history,
                 cooldown_failures=cooldown_failures,
+                enable_extended_catalog=enable_extended_catalog,
             )
             sa_res = transport.invoke(
                 role="single_agent",
@@ -2174,6 +2188,7 @@ def run_skeleton_campaign(
                 regime_state=regime_state,
                 history=history,
                 cooldown_failures=cooldown_failures,
+                enable_extended_catalog=enable_extended_catalog,
             )
             if arm == "full_isa_pmc" and skill_memory:
                 j_payload["verified_skill_hints"] = [dict(v) for v in skill_memory]
@@ -2345,6 +2360,7 @@ def run_skeleton_campaign(
                 allowed_slot_ids=unlocked_slots if use_slot else None,
                 recent_isa_diff=(regime_state[rid].get("last_isa_diff") if arm == "full_isa_pmc" else None),
                 verified_skill_hints=(skill_memory if arm == "full_isa_pmc" else None),
+                enable_extended_catalog=enable_extended_catalog,
             )
             c_sys = SYSTEM_CODER_SLOT if use_slot else (SYSTEM_CODER_PATCH if use_patch else SYSTEM_CODER)
             c_schema = CODER_SLOT_SCHEMA if use_slot else CODER_SCHEMA
@@ -2423,6 +2439,7 @@ def run_skeleton_campaign(
                         failing_slot_id=req_slot_id,
                         failing_replacement_code=str(resp.get("replacement_code") or ""),
                         editable_slots=parent_slots if is_slot_err else None,
+                        enable_extended_catalog=enable_extended_catalog,
                     )
                     d_res = transport.invoke(
                         role="debugger",
@@ -2462,6 +2479,7 @@ def run_skeleton_campaign(
                     response=resp,
                     parent_bundle_id=parent_bundle_id,
                     parent_variant=cur_parent_var,
+                    enable_extended_catalog=enable_extended_catalog,
                 )
             except Exception as exc:
                 ledger["gate0_failures"] += 1
@@ -2482,6 +2500,7 @@ def run_skeleton_campaign(
                         failing_slot_id=str(resp.get("slot_id") or "") if is_slot_err else "",
                         failing_replacement_code=str(resp.get("replacement_code") or "") if is_slot_err else "",
                         editable_slots=parent_slots if is_slot_err else None,
+                        enable_extended_catalog=enable_extended_catalog,
                     )
                     d_res = transport.invoke(
                         role="debugger",
@@ -2580,6 +2599,7 @@ def run_skeleton_campaign(
                         failing_slot_id=str(resp.get("slot_id") or "") if is_slot_err else "",
                         failing_replacement_code=str(resp.get("replacement_code") or "") if is_slot_err else "",
                         editable_slots=parent_slots if is_slot_err else None,
+                        enable_extended_catalog=enable_extended_catalog,
                     )
                     d_res = transport.invoke(
                         role="debugger",
@@ -2801,6 +2821,7 @@ def run_ablation_suite(
     holdout_spec: str | Path | None = None,
     seed: int | None = None,
     temperature: float | None = None,
+    enable_extended_catalog: bool = False,
 ) -> dict[str, Any]:
     """Run equal-budget arms sequentially on the same physical PCI with shared Round-0 G0."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2829,6 +2850,7 @@ def run_ablation_suite(
             holdout_spec=holdout_spec,
             seed=seed,
             temperature=temperature,
+            enable_extended_catalog=enable_extended_catalog,
         )
         arm_summaries[arm] = {
             "summary": traj["summary"],
@@ -2883,6 +2905,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--max-busy", type=int, default=10)
         p.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
         p.add_argument("--skill-memory", default="", help="Optional read-only verified skill memory JSON")
+        p.add_argument("--enable-extended-catalog", action="store_true", help="Opt into Track B kmaj_f32_mmac catalog for matmul tasks.")
         p.add_argument("--out", required=True)
         if name == "run":
             p.add_argument("--arm", default="full_isa_pmc", choices=ABLATION_ARMS)
@@ -2979,6 +3002,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
             temperature=args.temperature,
             skill_memory_path=args.skill_memory or None,
+            enable_extended_catalog=args.enable_extended_catalog,
         )
         print(json.dumps(traj["summary"], indent=2), flush=True)
     else:
@@ -3002,6 +3026,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             holdout_spec=args.holdout_spec,
             seed=args.seed,
             temperature=args.temperature,
+            enable_extended_catalog=args.enable_extended_catalog,
         )
         print(json.dumps(suite["arms"], indent=2), flush=True)
     return 0

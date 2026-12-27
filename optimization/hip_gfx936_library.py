@@ -923,6 +923,7 @@ def make_mmac_gemm_v2_hip(
     group_m: int = 4,
     fused_epilogue: Literal["plain", "bias_silu_dual_round"] = "plain",
     split_k_note: bool = False,
+    unaligned_vec2: bool = False,
 ) -> GeneratedHIPKernel:
     """v2 BW1000 gfx936 v_mmac GEMM eliminating all 4 v1 silicon bottlenecks.
 
@@ -1436,7 +1437,63 @@ def make_mmac_gemm_v2_hip(
     const int tile_n = blockIdx.x % num_pid_n;"""
     )
 
-    unaligned_load_tile = f"""    auto load_tile_unmasked_scalar = [&](int buf, int k0) {{
+    if unaligned_vec2 and lds_is_f16:
+        unaligned_load_tile = f"""    auto load_tile_unmasked_scalar = [&](int buf, int k0) {{
+        for (int idx = tid; idx < (BM * BK + 1) / 2; idx += BLOCK_THREADS) {{
+            const int elem = idx * 2;
+            const int row_a = elem / BK;
+            const int col_a = elem - row_a * BK;
+            const size_t ga = static_cast<size_t>(m0 + row_a) * static_cast<size_t>(HIP_DIM_K) + (k0 + col_a);
+            if (col_a + 1 < BK && ((reinterpret_cast<uintptr_t>(a + ga) & 3u) == 0u)) {{
+                const __half2 h2 = *reinterpret_cast<const __half2*>(a + ga);
+                const __half* hp = reinterpret_cast<const __half*>(&h2);
+                sA[buf][row_a][col_a] = hp[0];
+                sA[buf][row_a][col_a + 1] = hp[1];
+            }} else {{
+                sA[buf][row_a][col_a] = {conv_expr("a[ga]")};
+                if (col_a + 1 < BK) sA[buf][row_a][col_a + 1] = {conv_expr("a[ga + 1]")};
+            }}
+        }}
+        for (int idx = tid; idx < (BK * BN + 1) / 2; idx += BLOCK_THREADS) {{
+            const int elem = idx * 2;
+            const int row_b = elem / BN;
+            const int col_b = elem - row_b * BN;
+            const size_t gb = static_cast<size_t>(k0 + row_b) * static_cast<size_t>(HIP_DIM_N) + (n0 + col_b);
+            if (col_b + 1 < BN && ((reinterpret_cast<uintptr_t>(b + gb) & 3u) == 0u)) {{
+                const __half2 h2 = *reinterpret_cast<const __half2*>(b + gb);
+                const __half* hp = reinterpret_cast<const __half*>(&h2);
+                sB[buf][{('col_b' if b_transposed else 'row_b')}][{('row_b' if b_transposed else 'col_b')}] = hp[0];
+                sB[buf][{('col_b + 1' if b_transposed else 'row_b')}][{('row_b' if b_transposed else 'col_b + 1')}] = hp[1];
+            }} else {{
+                {store_b_idx} = {conv_expr("b[gb]")};
+                if (col_b + 1 < BN) {{
+                    {store_b_idx.replace('col_b', 'col_b + 1')} = {conv_expr("b[gb + 1]")};
+                }}
+            }}
+        }}
+    }};
+    auto load_tile_masked = [&](int buf, int k0) {{
+        for (int idx = tid; idx < BM * BK; idx += BLOCK_THREADS) {{
+            const int row_a = idx / BK;
+            const int col_a = idx - row_a * BK;
+            const int gm = m0 + row_a;
+            const int gk = k0 + col_a;
+            sA[buf][row_a][col_a] = (gm < HIP_DIM_M && gk < HIP_DIM_K)
+                ? {conv_expr("a[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_K) + gk]")}
+                : {zero_val};
+        }}
+        for (int idx = tid; idx < BK * BN; idx += BLOCK_THREADS) {{
+            const int row_b = idx / BN;
+            const int col_b = idx - row_b * BN;
+            const int gk = k0 + row_b;
+            const int gn = n0 + col_b;
+            {store_b_idx} = (gk < HIP_DIM_K && gn < HIP_DIM_N)
+                ? {conv_expr("b[static_cast<size_t>(gk) * static_cast<size_t>(HIP_DIM_N) + gn]")}
+                : {zero_val};
+        }}
+    }};"""
+    else:
+        unaligned_load_tile = f"""    auto load_tile_unmasked_scalar = [&](int buf, int k0) {{
         for (int idx = tid; idx < BM * BK; idx += BLOCK_THREADS) {{
             const int row_a = idx / BK;
             const int col_a = idx - row_a * BK;
@@ -1795,6 +1852,7 @@ def make_mmac_gemm_v2_hip(
             "pipeline": pipeline,
             "group_m": group_m,
             "fused_epilogue": fused_epilogue,
+            "unaligned_vec2": unaligned_vec2,
             "static_lds_bytes": total_lds,
         },
     )
@@ -2985,19 +3043,23 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
         }"""
 
     fast_loop_body = (
-        """            for (int kt = kt_start; kt < kt_full_end; ++kt) {
+        """// @SLOT:GEMM_K_LOOP_SCHEDULE
+            for (int kt = kt_start; kt < kt_full_end; ++kt) {
                 const int cur = (kt - kt_start) & 1;
                 if (kt + 1 < kt_full_end) prefetch_ab(kt + 1);
                 compute_tile(cur);
                 if (kt + 1 < kt_full_end) { commit_ab(cur ^ 1); __syncthreads(); }
-            }"""
+            }
+// @END_SLOT:GEMM_K_LOOP_SCHEDULE"""
         if pipeline == "reg_double_buffer"
-        else """            for (int kt = kt_start; kt < kt_full_end; ++kt) {
+        else """// @SLOT:GEMM_K_LOOP_SCHEDULE
+            for (int kt = kt_start; kt < kt_full_end; ++kt) {
                 if (kt + 1 < kt_full_end) prefetch_ab(kt + 1);
                 compute_tile(0);
                 __syncthreads();
                 if (kt + 1 < kt_full_end) { commit_ab(0); __syncthreads(); }
-            }"""
+            }
+// @END_SLOT:GEMM_K_LOOP_SCHEDULE"""
     )
 
     tile_coord = (
@@ -3424,15 +3486,19 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
 }
 
 
-def describe_skeleton_for_task(task_key: str) -> dict[str, object]:
+def describe_skeleton_for_task(task_key: str, *, extended_catalog: bool = False) -> dict[str, object]:
     """Return a JSON-serializable knob specification for an agent prompt."""
     spec = SKELETON_CATALOG.get(task_key)
     if spec is None:
         raise KeyError(f"no gfx936 skeleton registered for task {task_key!r}")
+    allowed = {str(k): list(v) for k, v in (spec["allowed_knobs"] or {}).items()}  # type: ignore[union-attr]
+    if extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1"):
+        if "kmaj_f32_mmac" not in allowed["precision"]:
+            allowed["precision"].append("kmaj_f32_mmac")
     return {
         "task_key": task_key,
         "skeleton_id": spec["skeleton_id"],
-        "allowed_knobs": spec["allowed_knobs"],
+        "allowed_knobs": allowed,
         "defaults": spec["defaults"],
         "hardware_notes": spec["hardware_notes"],
     }
@@ -3442,12 +3508,18 @@ def instantiate_skeleton(
     task_key: str,
     symbol: str,
     knobs: dict[str, object],
+    *,
+    extended_catalog: bool = False,
 ) -> GeneratedHIPKernel:
     """Validate knob dictionary and instantiate a macro-parametric `gfx936` kernel."""
     spec = SKELETON_CATALOG.get(task_key)
     if spec is None:
         raise KeyError(f"no gfx936 skeleton registered for task {task_key!r}")
-    allowed: dict[str, list[object]] = spec["allowed_knobs"]  # type: ignore[assignment]
+    allowed: dict[str, list[object]] = {
+        str(k): list(v) for k, v in (spec["allowed_knobs"] or {}).items()  # type: ignore[union-attr]
+    }
+    if extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1"):
+        allowed["precision"].append("kmaj_f32_mmac")
     defaults: dict[str, object] = spec["defaults"]  # type: ignore[assignment]
     merged: dict[str, object] = dict(defaults)
     for key, val in knobs.items():
@@ -3457,6 +3529,20 @@ def instantiate_skeleton(
             raise ValueError(f"invalid value {val!r} for knob {key!r}; allowed={allowed[key]}")
         merged[key] = val
     fixed: dict[str, object] = dict(spec.get("fixed_kwargs", {}))  # type: ignore[arg-type]
+    if extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1") and merged.get("precision") == "kmaj_f32_mmac":
+        return make_mmac_gemm_kmaj_hip(
+            symbol=symbol,
+            bm=int(merged["bm"]),
+            bn=int(merged["bn"]),
+            bk=min(int(merged["bk"]), 32),
+            wm=int(merged["wm"]),
+            wn=int(merged["wn"]),
+            pipeline="reg_double_buffer" if merged["pipeline"] == "double_buffer" else "reg_prefetch",
+            kk_dbuf=True,
+            group_m=int(merged["group_m"]),
+            split_k=1,
+            fused_epilogue=str(fixed.get("fused_epilogue", "plain")),  # type: ignore[arg-type]
+        )
     factory = spec["factory"]
     return factory(symbol=symbol, **merged, **fixed)  # type: ignore[operator,return-value]
 

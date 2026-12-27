@@ -74,7 +74,13 @@ def _geomean(vals: Sequence[float]) -> float | None:
     return math.exp(sum(math.log(v) for v in pos) / len(pos))
 
 
-def candidate_grid(task_key: str, regime_id: str, kernel_gen: str = "v2") -> list[GeneratedHIPKernel]:
+def candidate_grid(
+    task_key: str,
+    regime_id: str,
+    kernel_gen: str = "v2",
+    *,
+    enable_extended_catalog: bool = False,
+) -> list[GeneratedHIPKernel]:
     """Structured single-axis BW1000 gfx936 candidate grids per operator family."""
     if task_key in ("add_relu_fp16_v1", "silu_fp16_dev_v1", "swiglu_fp16_v1"):
         factory = {
@@ -189,6 +195,10 @@ def candidate_grid(task_key: str, regime_id: str, kernel_gen: str = "v2") -> lis
 
     if task_key in ("matmul_v1", "matmul_bias_silu_v1"):
         epi = "bias_silu_dual_round" if task_key == "matmul_bias_silu_v1" else "plain"
+        if enable_extended_catalog:
+            v2_candidates = candidate_grid(task_key, regime_id, kernel_gen="v2")
+            kmaj_candidates = candidate_grid(task_key, regime_id, kernel_gen="v3")
+            return v2_candidates + [gk for gk in kmaj_candidates if int(gk.knobs.get("split_k", 1)) == 1]
         if kernel_gen == "v3":
             # K-major Half-LDS exact-promote FP32 MMAC with deterministic Split-K
             # (zero LDS pad, 0 bank conflicts, 16B A/B loads, 2x smaller LDS vs v2 f32_mmac!)
@@ -513,6 +523,7 @@ def _sweep_regime(
     atol: float,
     rtol: float,
     kernel_gen: str = "v2",
+    enable_extended_catalog: bool = False,
 ) -> dict[str, Any]:
     import torch
 
@@ -554,7 +565,12 @@ def _sweep_regime(
             "lib_us": lib_us,
         }
 
-    candidates = candidate_grid(task_key, regime_id, kernel_gen=kernel_gen)
+    candidates = candidate_grid(
+        task_key,
+        regime_id,
+        kernel_gen=kernel_gen,
+        enable_extended_catalog=enable_extended_catalog,
+    )
     results: list[dict[str, Any]] = []
     passed_ranked: list[tuple[float, dict[str, Any], GeneratedHIPKernel]] = []
     best_entry: dict[str, Any] | None = None
@@ -842,6 +858,7 @@ def run_deep_optimize(args: argparse.Namespace) -> int:
             atol=atol,
             rtol=rtol,
             kernel_gen=args.kernel_gen,
+            enable_extended_catalog=args.enable_extended_catalog,
         )
         best_kernel: GeneratedHIPKernel | None = res.pop("best_kernel")
         top_kernels = res.pop("top_kernels")
@@ -1069,6 +1086,8 @@ def run_deep_optimize(args: argparse.Namespace) -> int:
         "final_bundle_id": opt_bundle.id,
         "promoted_regimes": final_kept_regimes,
         "formal_performance_eligible": False,
+        "catalog_track": "B_extended" if args.enable_extended_catalog else "A_fair_v7",
+        "enable_extended_catalog": bool(args.enable_extended_catalog),
         "summary": {
             "pass_1_5x_g0": pass_g0,
             "pass_1_5x_opt": pass_opt,
@@ -1138,6 +1157,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--check-holdout", action="store_true")
     parser.add_argument("--force-adopt", action="store_true")
     parser.add_argument("--kernel-gen", default="v2", choices=("v1", "v2", "v3"))
+    parser.add_argument("--enable-extended-catalog", action="store_true", help="Track B: merge v2 with kmaj split_k=1 candidates.")
     parser.add_argument("--only-regimes", default="")
     parser.add_argument("--top-k-confirm", type=int, default=1)
     args = parser.parse_args(argv)
