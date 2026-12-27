@@ -323,7 +323,11 @@ def _run_agent(cfg: Mapping[str, Any], root: Path, op: str, card: int, seed: int
             raise RuntimeError(f"secret scan failed for {run_dir}")
         result = {"operator": op, "status": verdict, "returncode": proc.returncode, "run_dir": str(run_dir), "seed": actual_seed}
         _append_state(_campaign_root(root), op, "run", verdict, f"card={card} seed={actual_seed}")
-        if verdict != "GENERATION_FAILED":
+        # Preserve both failure classes and retry once with seed+1. A missing
+        # trajectory usually means Round-0 failed before the agent could write
+        # its normal receipt, so it needs the same bounded recovery as an
+        # explicit GENERATION_FAILED trajectory.
+        if verdict not in {"GENERATION_FAILED", "NO_TRAJECTORY"}:
             return result
     return result
 

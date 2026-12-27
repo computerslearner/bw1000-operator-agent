@@ -666,6 +666,58 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
             self.assertEqual(aud["verdict"], "PASS")
             self.assertEqual(aud["receipts_verified"], 6)
 
+    def test_round0_debugger_truncation_writes_generation_failed_trajectory(self) -> None:
+        from agent.hip_skeleton_agent import run_skeleton_campaign
+
+        generated_src = (
+            'extern "C" __global__ void silu_fp16_dev_v1_c0_hip('
+            'const __half* x, __half* output) { output[0] = x[0]; }\n'
+        )
+
+        class _TruncatedDebuggerTransport:
+            def invoke(self, *, role, system_prompt, user_payload, schema, receipt_dir, max_tokens=4096):
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                if role == "gen_debugger":
+                    raise ValueError("model_output_truncated for role=gen_debugger (4096 tokens)")
+                if role != "gen_coder":
+                    raise AssertionError(f"unexpected role {role}")
+                parsed = {
+                    "hypothesis": "invalid generated source",
+                    "symbol": "silu_fp16_dev_v1_c0_hip",
+                    "hip_source": generated_src,
+                    "block_x": 256,
+                    "block_y": 1,
+                    "block_z": 1,
+                    "grid_x_expr": "(HIP_NUMEL + 255) / 256",
+                    "grid_y_expr": "1",
+                    "grid_z_expr": "1",
+                    "shared_bytes_expr": "0",
+                }
+                return LLMCallResult(parsed=parsed, prompt_tokens=10, completion_tokens=10, elapsed_s=0.01, raw_text=json.dumps(parsed))
+
+        class _FailingGenerationEngine:
+            def validate_generated_c0(self, **kwargs):
+                return GateOutcome(passed=False, failed_stage="gate0_preflight", diagnostic="invalid grid expression")
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            traj = run_skeleton_campaign(
+                task_key="silu_fp16_dev_v1",
+                arm="full_isa_pmc",
+                rounds=0,
+                max_repairs=0,
+                out_dir=root,
+                transport=_TruncatedDebuggerTransport(),
+                engine=_FailingGenerationEngine(),
+                from_scratch=True,
+                gen_max_repairs=1,
+            )
+            self.assertEqual(traj["summary"]["gen_status"], "failed")
+            self.assertEqual(traj["final_eval"]["final_eval_status"], "generation_failed")
+            self.assertTrue((root / "trajectory.json").is_file())
+            self.assertEqual(traj["cost_ledger"]["gen_debugger_requests"], 0)
+            self.assertEqual(traj["cost_ledger"]["gen_attempts"], 2)
+
     def test_v61_medium_aligned_vs_large_streaming_split(self) -> None:
         from optimization.hip_multishape import classify_operator_shape, partition_task_shapes
         from optimization.shape_registry import load_shape_spec, task_shapes

@@ -2046,14 +2046,30 @@ def run_skeleton_campaign(
                 "failing_hip_source": cand_src[:6000],
             }
             if g_idx < int(gen_max_repairs):
-                gd_res = transport.invoke(
-                    role="gen_debugger",
-                    system_prompt=SYSTEM_GEN_DEBUGGER,
-                    user_payload={**gen_payload, **last_gen_err},
-                    schema=GEN_DEBUGGER_SCHEMA,
-                    receipt_dir=r0_dir / f"gen-debugger-{g_idx + 1}",
-                    max_tokens=gen_max_tokens,
-                )
+                try:
+                    gd_res = transport.invoke(
+                        role="gen_debugger",
+                        system_prompt=SYSTEM_GEN_DEBUGGER,
+                        user_payload={**gen_payload, **last_gen_err},
+                        schema=GEN_DEBUGGER_SCHEMA,
+                        receipt_dir=r0_dir / f"gen-debugger-{g_idx + 1}",
+                        max_tokens=gen_max_tokens,
+                    )
+                except ValueError as exc:
+                    # A truncated debugger response is a recoverable generation
+                    # failure. Keep the Round-0 receipt and let the next loop
+                    # iteration (or the final failure path) write trajectory.json.
+                    if "model_output_truncated" not in str(exc):
+                        raise
+                    gen_attempts_log.append({
+                        "tag": f"gen-debugger-{g_idx + 1}",
+                        "passed": False,
+                        "failed_stage": "gen_debugger",
+                        "diagnostic": str(exc)[:400],
+                        "isa": {},
+                    })
+                    g_resp = {}
+                    continue
                 _charge("gen_debugger", gd_res)
                 g_resp = gd_res.parsed
 

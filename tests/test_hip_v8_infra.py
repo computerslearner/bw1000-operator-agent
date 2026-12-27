@@ -161,3 +161,34 @@ class TestV8ConfigAndSecretScan(unittest.TestCase):
         bad["model"]["name"] = "gpt-test"
         with self.assertRaisesRegex(ValueError, "v8 Qwen-only runner forbids external/GPT models"):
             validate_qwen_only(bad)
+
+    def test_no_trajectory_retries_once_with_seed_plus_one(self) -> None:
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        import scripts.run_hip_v8_campaign as campaign
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "silu_fp16_dev_v1"
+            calls: list[list[str]] = []
+
+            def fake_run(cmd, **kwargs):
+                calls.append(list(cmd))
+                if len(calls) == 2:
+                    retry_dir = root / "seed2027-a2"
+                    retry_dir.mkdir(parents=True, exist_ok=True)
+                    (retry_dir / "trajectory.json").write_text("{}", encoding="utf-8")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with mock.patch.object(campaign, "_agent_command", return_value=[sys.executable, "-c", "pass"]), \
+                 mock.patch.object(campaign.subprocess, "run", side_effect=fake_run), \
+                 mock.patch.object(campaign, "_audit_run", return_value="PASS"):
+                result = campaign._run_agent({}, root, "silu_fp16_dev_v1", 5, 2026)
+
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["seed"], 2027)
+            self.assertEqual(len(calls), 2)
+            self.assertTrue((root / "seed2026-a1").is_dir())
+            self.assertTrue((root / "seed2027-a2" / "trajectory.json").is_file())
