@@ -91,3 +91,43 @@ class TestAACacheSafety(unittest.TestCase):
                 "p", "c", ["S01"], Path(td) / "r3", invalidate_aa_cache=True
             )
             self.assertEqual(calls["aa"], 6)
+
+
+class TestNumaAndRounds(unittest.TestCase):
+    def test_resolve_numa_local_cpu_fallback_map(self) -> None:
+        from pathlib import Path
+        from optimization.hip_live_runner import resolve_numa_local_cpu
+
+        for card, expected_cpu in ((4, 104), (5, 112), (6, 120), (7, 128)):
+            info = resolve_numa_local_cpu(card, "0000:81:00.0", sysfs_root=Path("/nonexistent_sysfs"))
+            self.assertEqual(info["cpu"], expected_cpu)
+            self.assertEqual(info["numa_node"], 1)
+            self.assertEqual(info["source"], "fallback_map")
+
+    def test_resolve_numa_local_cpu_reads_sysfs(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from optimization.hip_live_runner import resolve_numa_local_cpu
+
+        with tempfile.TemporaryDirectory() as td:
+            # Windows cannot create a directory containing ':'
+            pci_token = "0000_81_00.0"
+            dev = Path(td) / pci_token
+            dev.mkdir()
+            (dev / "numa_node").write_text("1\n", encoding="utf-8")
+            (dev / "local_cpulist").write_text("96-191,288-383\n", encoding="utf-8")
+            info = resolve_numa_local_cpu(5, pci_token, sysfs_root=Path(td))
+            self.assertEqual(info["numa_node"], 1)
+            self.assertEqual(info["cpu"], 112)
+            self.assertEqual(info["source"], "sysfs")
+
+    def test_compute_adaptive_rounds_locked_to_v7_authentic_schedule(self) -> None:
+        from agent.hip_skeleton_agent import compute_adaptive_rounds
+
+        self.assertEqual(compute_adaptive_rounds(1), 6)
+        self.assertEqual(compute_adaptive_rounds(2), 6)
+        self.assertEqual(compute_adaptive_rounds(3), 6)
+        self.assertEqual(compute_adaptive_rounds(4), 8)
+        self.assertEqual(compute_adaptive_rounds(5), 9)
+        self.assertEqual(compute_adaptive_rounds(6), 10)
+        self.assertEqual(compute_adaptive_rounds(8), 10)

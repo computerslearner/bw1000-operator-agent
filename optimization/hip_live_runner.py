@@ -54,6 +54,7 @@ ALLOWED_COMPUTE_PCIS: dict[str, int] = {
     "0000:9e:00.0": 7,
 }
 ALLOWED_INDEX_TO_PCI: dict[int, str] = {idx: pci for pci, idx in ALLOWED_COMPUTE_PCIS.items()}
+BW1000_DEFAULT_NUMA_CPUS: dict[int, int] = {4: 104, 5: 112, 6: 120, 7: 128}
 
 
 def _write_json(path: Path, data: Any) -> str:
@@ -88,6 +89,52 @@ def validate_compute_card_selection(runtime_index: int, pci_bus_id: str | None =
                 f"BW1000 card/PCI mismatch: index {runtime_index} does not match {pci_norm!r} "
                 f"(expected index {ALLOWED_COMPUTE_PCIS[pci_norm]})."
             )
+
+
+def _parse_cpulist(spec: str) -> list[int]:
+    cpus: list[int] = []
+    for part in spec.strip().split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            lo_s, hi_s = part.split("-", 1)
+            cpus.extend(range(int(lo_s), int(hi_s) + 1))
+        else:
+            cpus.append(int(part))
+    return cpus
+
+
+def resolve_numa_local_cpu(
+    card_index: int,
+    pci_bus_id: str | None = None,
+    *,
+    sysfs_root: Path = Path("/sys/bus/pci/devices"),
+) -> dict[str, Any]:
+    """Resolve a dedicated NUMA-local CPU core for BW1000 compute cards 4-7."""
+    validate_compute_card_selection(int(card_index), pci_bus_id if pci_bus_id in ALLOWED_COMPUTE_PCIS else None)
+    preferred = BW1000_DEFAULT_NUMA_CPUS[int(card_index)]
+    if pci_bus_id:
+        dev_dir = sysfs_root / str(pci_bus_id).lower()
+        cpulist_path = dev_dir / "local_cpulist"
+        numa_path = dev_dir / "numa_node"
+        if cpulist_path.is_file():
+            local_cpus = _parse_cpulist(cpulist_path.read_text(encoding="utf-8"))
+            numa_node = int(numa_path.read_text(encoding="utf-8").strip()) if numa_path.is_file() else 1
+            if local_cpus:
+                chosen = preferred if preferred in local_cpus else local_cpus[min(len(local_cpus) - 1, (int(card_index) - 4) * 8)]
+                return {
+                    "cpu": chosen,
+                    "numa_node": numa_node,
+                    "source": "sysfs",
+                    "local_cpus": local_cpus,
+                }
+    return {
+        "cpu": preferred,
+        "numa_node": 1,
+        "source": "fallback_map",
+        "local_cpus": list(range(96, 192)),
+    }
 
 
 def select_compute_card_from_observations(

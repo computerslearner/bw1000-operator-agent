@@ -39,6 +39,7 @@ from optimization.hip_live_runner import (
     LiveBW1000EvaluatorBackend,
     _extract_timing_metrics,
     admit_bw1000_compute_card,
+    resolve_numa_local_cpu,
     validate_compute_card_selection,
 )
 from optimization.hip_compiler import prepare_launch_or_fallback
@@ -1864,6 +1865,9 @@ def run_skeleton_campaign(
         "shape_spec": shape_spec,
         "device_index": (device_info or {}).get("runtime_index"),
         "device_pci": (device_info or {}).get("pci_bus_id"),
+        "cpu_affinity": list((device_info or {}).get("cpu_affinity") or ()),
+        "card_numa_node": (device_info or {}).get("card_numa_node"),
+        "cpu_affinity_local_numa": (device_info or {}).get("cpu_affinity_local_numa"),
         "formal_performance_eligible": False,
     }
     if from_scratch:
@@ -2767,7 +2771,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--task", required=True, choices=tuple(sorted(SKELETON_CATALOG)))
         p.add_argument("--card", type=int, required=True, help="Explicit idle card strictly in {4,5,6,7} (never 0-3).")
-        p.add_argument("--cpu-affinity", default="17")
+        p.add_argument("--cpu-affinity", default="auto", help="CPU list or auto for the card's NUMA-local CPU")
         p.add_argument("--model-url", default="http://127.0.0.1:8003/v1")
         p.add_argument("--model-name", default="Qwen3.8-Flash-Next")
         p.add_argument("--wire-api", default="chat", choices=("chat", "responses"))
@@ -2813,6 +2817,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     if card["runtime_index"] != args.card:
         raise RuntimeError(f"Requested card {args.card} unavailable; admitted {card['runtime_index']} instead.")
 
+    numa_info = resolve_numa_local_cpu(int(card["runtime_index"]), str(card["pci_bus_id"]))
+    if str(args.cpu_affinity).strip().lower() == "auto":
+        cpu_affinity = [int(numa_info["cpu"])]
+    else:
+        cpu_affinity = [int(c) for c in str(args.cpu_affinity).split(",") if str(c).strip()]
+    is_local = all(int(c) in [int(v) for v in numa_info["local_cpus"]] for c in cpu_affinity)
+    if not is_local:
+        print(f"[WARN] cross-NUMA cpu_affinity={cpu_affinity} local_cpus={numa_info['local_cpus']}", file=sys.stderr)
+    card = dict(card)
+    card["cpu_affinity"] = cpu_affinity
+    card["card_numa_node"] = int(numa_info["numa_node"])
+    card["cpu_affinity_local_numa"] = bool(is_local)
+
     import os
     os.environ["HIP_VISIBLE_DEVICES"] = str(card["runtime_index"])
     os.environ["HLK_DEVICE_INDEX"] = str(card["runtime_index"])
@@ -2849,7 +2866,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         selected_card=card,
         bound_env=bound_env,
         shape_spec=args.shape_spec,
-        cpu_affinity=[int(c) for c in args.cpu_affinity.split(",")],
+        cpu_affinity=cpu_affinity,
         holdout_spec=args.holdout_spec,
     )
     if args.cmd == "run":
