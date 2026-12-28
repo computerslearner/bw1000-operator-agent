@@ -168,11 +168,13 @@ class TestV8ConfigAndSecretScan(unittest.TestCase):
                 {"knobs": {"precision": "kmaj_f32_mmac", "split_k": 1}, "status": "pass"},
                 {"knobs": {"precision": "kmaj_f32_mmac", "split_k": 3}, "status": "pass"},
                 {"knobs": {"precision": "f16_mmac", "split_k": 2}, "status": "reject"},
-            ]}
+            ], "selected_after_confirm": {"knobs": {"layout": "kmaj_half_lds", "split_k": 3}}}
         }
         self.assertEqual(_track_b_catalog_counts(sweep), {
-            "kmaj_tried": 2, "kmaj_kept": 2,
+            "kmaj_tried": 2, "kmaj_kept": 1,
             "split_k_tried": 2, "split_k_kept": 1,
+            "agent_kmaj_tried": 0, "agent_kmaj_kept": 0,
+            "agent_split_k_tried": 0, "agent_split_k_kept": 0,
         })
 
     def test_secret_scan_does_not_flag_slot_names_but_flags_real_key(self) -> None:

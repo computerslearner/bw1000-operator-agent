@@ -516,9 +516,26 @@ def _stats(values: Sequence[float], *, total_expected: int | None = None) -> dic
     return result
 
 
-def _track_b_catalog_counts(sweep: Mapping[str, Any]) -> dict[str, int]:
-    """Count extended-catalog attempts and kept k-major/split-K candidates."""
-    counts = {"kmaj_tried": 0, "kmaj_kept": 0, "split_k_tried": 0, "split_k_kept": 0}
+def _track_b_catalog_counts(sweep: Mapping[str, Any], trajectory: Mapping[str, Any] | None = None) -> dict[str, int]:
+    """Count extended-catalog attempts and *selected* k-major/split-K candidates.
+
+    ``mm3`` Oracle rows identify K-major kernels by layout rather than by a
+    precision string.  A passing screening row is only a trial.  Kept counts
+    come from ``selected_after_confirm``/explicit promotion receipts, and the
+    Agent trajectory is included as a separate source of the same accounting.
+    """
+    counts = {
+        "kmaj_tried": 0, "kmaj_kept": 0, "split_k_tried": 0, "split_k_kept": 0,
+        "agent_kmaj_tried": 0, "agent_kmaj_kept": 0,
+        "agent_split_k_tried": 0, "agent_split_k_kept": 0,
+    }
+    def is_kmaj(knobs: Mapping[str, Any]) -> bool:
+        return str(knobs.get("precision") or "").startswith("kmaj_") or str(knobs.get("layout") or "") == "kmaj_half_lds"
+    def is_split(knobs: Mapping[str, Any]) -> bool:
+        try:
+            return int(knobs.get("split_k") or 1) > 1
+        except (TypeError, ValueError):
+            return False
     if not isinstance(sweep, Mapping):
         return counts
     for entry in sweep.values():
@@ -529,23 +546,35 @@ def _track_b_catalog_counts(sweep: Mapping[str, Any]) -> dict[str, int]:
             knobs = row.get("knobs") or {}
             precision = str(knobs.get("precision") or "")
             split_k = int(knobs.get("split_k") or 1)
-            if precision.startswith("kmaj_"):
+            if is_kmaj(knobs):
                 counts["kmaj_tried"] += 1
-                if str(row.get("status") or "").lower() in {"pass", "kept", "selected"}:
-                    counts["kmaj_kept"] += 1
-            if split_k > 1:
+            if is_split(knobs):
                 counts["split_k_tried"] += 1
-                if str(row.get("status") or "").lower() in {"pass", "kept", "selected"}:
-                    counts["split_k_kept"] += 1
-        selected = entry.get("selected_after_confirm") or entry.get("best") or {}
+        selected = entry.get("selected_after_confirm") or {}
         if isinstance(selected, Mapping):
             knobs = selected.get("knobs") or {}
-            precision = str(knobs.get("precision") or "")
-            split_k = int(knobs.get("split_k") or 1)
-            if precision.startswith("kmaj_"):
-                counts["kmaj_kept"] = max(counts["kmaj_kept"], 1)
-            if split_k > 1:
-                counts["split_k_kept"] = max(counts["split_k_kept"], 1)
+            if is_kmaj(knobs):
+                counts["kmaj_kept"] += 1
+            if is_split(knobs):
+                counts["split_k_kept"] += 1
+    for rec in (trajectory or {}).get("rounds") or []:
+        for att in rec.get("attempts") or []:
+            knobs = att.get("knobs") or {}
+            if not isinstance(knobs, Mapping):
+                continue
+            kept = bool(att.get("kept")) or str(att.get("outcome") or "").lower() == "promoted"
+            if is_kmaj(knobs):
+                counts["agent_kmaj_tried"] += 1
+                if kept:
+                    counts["agent_kmaj_kept"] += 1
+            if is_split(knobs):
+                counts["agent_split_k_tried"] += 1
+                if kept:
+                    counts["agent_split_k_kept"] += 1
+    counts["kmaj_tried"] += counts["agent_kmaj_tried"]
+    counts["kmaj_kept"] += counts["agent_kmaj_kept"]
+    counts["split_k_tried"] += counts["agent_split_k_tried"]
+    counts["split_k_kept"] += counts["agent_split_k_kept"]
     return counts
 
 
@@ -596,7 +625,8 @@ def write_audit_summary(cfg: Mapping[str, Any], out_dir: Path) -> dict[str, Any]
         agent_run = _find_pass_run(out_dir / "track_b" / "agent" / op)
         oracle = _load_json(out_dir / "track_b" / "oracle_v8_ext" / op / "deep_opt_result.json")
         sweep = _load_json(out_dir / "track_b" / "oracle_v8_ext" / op / "sweep_summary.json")
-        catalog_counts = _track_b_catalog_counts(sweep)
+        agent_trajectory = _load_json(agent_run / "trajectory.json") if agent_run else {}
+        catalog_counts = _track_b_catalog_counts(sweep, agent_trajectory)
         oracle_summary = oracle.get("summary") or {}
         track_b[op] = {
             "agent": _metric_from_run(agent_run) if agent_run else {"verdict": "MISSING"},
