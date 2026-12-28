@@ -1913,6 +1913,7 @@ def run_skeleton_campaign(
     seed: int | None = None,
     temperature: float | None = None,
     skill_memory_path: str | Path | None = None,
+    skill_memory_mode: str = "off",
     enable_extended_catalog: bool = False,
 ) -> dict[str, Any]:
     """Execute one auditable `(task, arm)` multi-shape campaign."""
@@ -1922,6 +1923,8 @@ def run_skeleton_campaign(
         raise ValueError(f"no gfx936 skeleton registered for {task_key!r}")
     if regime_mode not in ("prior", "single"):
         raise ValueError(f"unsupported regime_mode {regime_mode!r}; expected 'prior' or 'single'")
+    if skill_memory_mode not in ("off", "always", "on_stagnation"):
+        raise ValueError("skill_memory_mode must be one of off, always, on_stagnation")
 
     if regime_mode == "single":
         allow_custom_splits = True
@@ -1956,6 +1959,7 @@ def run_skeleton_campaign(
         "regime_mode": regime_mode,
         "holdout_spec": str(holdout_spec) if holdout_spec is not None else "configs/paired_agent_holdout_v1.json",
         "skill_memory_path": str(skill_memory_path) if skill_memory_path else "",
+        "skill_memory_mode": skill_memory_mode,
         "skill_memory_sha256": None,
         "core_slot_fail_cap": int(core_slot_fail_cap),
         "epilogue_slot_fail_cap": int(epilogue_slot_fail_cap),
@@ -1985,7 +1989,7 @@ def run_skeleton_campaign(
     if temperature is not None:
         plan["temperature"] = float(temperature)
     _write_json(out_dir / "campaign_plan.json", plan)
-    skill_memory = load_skill_memory(skill_memory_path, task_key)
+    skill_memory = load_skill_memory(skill_memory_path, task_key) if skill_memory_mode != "off" else []
     if skill_memory_path:
         try:
             plan["skill_memory_sha256"] = hashlib.sha256(Path(skill_memory_path).read_bytes()).hexdigest()
@@ -2203,6 +2207,34 @@ def run_skeleton_campaign(
         rdir.mkdir(parents=True, exist_ok=True)
         rec: dict[str, Any] = {"round": r_idx, "attempts": []}
 
+        round_skill_memory: list[dict[str, Any]] = []
+        if arm == "full_isa_pmc" and skill_memory:
+            if skill_memory_mode == "always":
+                round_skill_memory = [dict(v) for v in skill_memory]
+            elif skill_memory_mode == "on_stagnation":
+                trigger = False
+                for rid0, rows0 in grouped.items():
+                    st0 = regime_state.get(rid0) or {}
+                    if st0.get("flat_stagnation_signal"):
+                        trigger = True
+                        break
+                    if r_idx >= 2 and int(st0.get("promoted_count", 0)) < 1:
+                        for rr0 in rows0:
+                            sid0 = str(rr0["shape_id"])
+                            tm0 = (st0.get("shape_timings") or {}).get(sid0) or {}
+                            med0 = tm0.get("g0_median_us") if isinstance(tm0, Mapping) else None
+                            if med0 is not None:
+                                roof0 = compute_shape_roofline(task_key, rr0["values"], float(med0), grid_blocks=tm0.get("grid_blocks"), precision=str((st0.get("current_knobs") or {}).get("precision") or ""))
+                                if roof0.get("roof_util") is not None and float(roof0["roof_util"]) < 0.65:
+                                    trigger = True
+                                    break
+                        if trigger:
+                            break
+                if trigger:
+                    round_skill_memory = [dict(skill_memory[0])]
+        if round_skill_memory:
+            rec["skill_memory_injected"] = [str(v.get("id") or "") for v in round_skill_memory]
+
         # If every active regime has hit cooldown, reset counters so remaining budget is usable
         if cooldown_failures > 0 and all(
             int(regime_state[k].get("consecutive_failures", 0)) >= cooldown_failures for k in grouped
@@ -2253,8 +2285,8 @@ def run_skeleton_campaign(
                 cooldown_failures=cooldown_failures,
                 enable_extended_catalog=enable_extended_catalog,
             )
-            if arm == "full_isa_pmc" and skill_memory:
-                j_payload["verified_skill_hints"] = [dict(v) for v in skill_memory]
+            if arm == "full_isa_pmc" and round_skill_memory:
+                j_payload["verified_skill_hints"] = [dict(v) for v in round_skill_memory]
             if enable_slot_patch:
                 for rv in j_payload.get("regimes", []):
                     rrid = rv.get("regime_id")
@@ -2422,7 +2454,7 @@ def run_skeleton_campaign(
                 parent_primitive_id=cur_var.primitive_id if (use_slot or use_patch) else None,
                 allowed_slot_ids=unlocked_slots if use_slot else None,
                 recent_isa_diff=(regime_state[rid].get("last_isa_diff") if arm == "full_isa_pmc" else None),
-                verified_skill_hints=(skill_memory if arm == "full_isa_pmc" else None),
+                verified_skill_hints=(round_skill_memory if arm == "full_isa_pmc" else None),
                 enable_extended_catalog=enable_extended_catalog,
             )
             c_sys = SYSTEM_CODER_SLOT if use_slot else (SYSTEM_CODER_PATCH if use_patch else SYSTEM_CODER)
@@ -2968,6 +3000,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--max-busy", type=int, default=10)
         p.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
         p.add_argument("--skill-memory", default="", help="Optional read-only verified skill memory JSON")
+        p.add_argument("--skill-memory-mode", default="off", choices=("off", "always", "on_stagnation"))
         p.add_argument("--enable-extended-catalog", action="store_true", help="Opt into Track B kmaj_f32_mmac catalog for matmul tasks.")
         p.add_argument("--out", required=True)
         if name == "run":
@@ -3065,6 +3098,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
             temperature=args.temperature,
             skill_memory_path=args.skill_memory or None,
+            skill_memory_mode=args.skill_memory_mode,
             enable_extended_catalog=args.enable_extended_catalog,
         )
         print(json.dumps(traj["summary"], indent=2), flush=True)

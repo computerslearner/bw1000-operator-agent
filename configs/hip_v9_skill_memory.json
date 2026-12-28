@@ -1,0 +1,12 @@
+{
+  "schema_version": "hip-v9-skill-memory-v1",
+  "provenance": "v8 verified BW1000 gfx936 trajectories, injected only by explicit skill_memory_mode",
+  "entries": [
+    {"id":"mem_elem_nt_u4","families":["add_relu_fp16_v1","silu_fp16_dev_v1","swiglu_fp16_v1"],"technique":"Use hlk_nt_load_u4 / hlk_nt_store_u4 for large streaming regimes and keep scalar tail guards.","anti_pattern":"Do not use nontemporal loads on small decode shapes."},
+    {"id":"mem_elem_batch_mlp","families":["add_relu_fp16_v1","silu_fp16_dev_v1","swiglu_fp16_v1"],"technique":"Hoist uint4 loads and use items_per_thread 2-4 without spilling VGPRs.","anti_pattern":"Avoid unrolling beyond four vector registers."},
+    {"id":"mem_reduce_dual_acc","families":["reduce_sum_v1"],"technique":"Use two independent FP32 accumulators in REDUCE_MAIN_LOOP while preserving 1e-5 correctness.","anti_pattern":"Do not use fp64 or Kahan on small rows."},
+    {"id":"mem_norm_wave64_halfregs","families":["rmsnorm_v1","layernorm_compat_v1","residual_rmsnorm_v1"],"technique":"Prefer TPR=64 and cache_mode half_regs with rows_per_block 4/8 when measured useful.","anti_pattern":"Avoid two_pass when MAX_VECS is small."},
+    {"id":"mem_softmax_exp2","families":["softmax_v1"],"technique":"Use exp2f with max-subtraction and test online-softmax under Gate 2.","anti_pattern":"Never remove the max-subtraction stability guard."},
+    {"id":"mem_gemm_hoist_branch","families":["matmul_v1","matmul_bias_silu_v1"],"technique":"Hoist full_mn checks, use reg_prefetch and f32_mmac for dual-FP16 rounding compliance.","anti_pattern":"Avoid double_buffer when LDS exceeds 64 KiB."}
+  ]
+}
