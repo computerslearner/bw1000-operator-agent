@@ -1,6 +1,8 @@
 import unittest
 
 from agent.hip_skeleton_agent import build_judge_payload
+from optimization.hip_gfx936_library import instantiate_skeleton
+from optimization.hip_multishape import HIP_SHAPE_ABI_HEADER
 from optimization.hip_v7_preflight import check_static_bounds_hazards
 
 
@@ -27,6 +29,12 @@ class V9AgentRooflineTest(unittest.TestCase):
         self.assertEqual(check_static_bounds_hazards(safe)["errors"], [])
         bad = "uint4* row_ptr; auto* q = reinterpret_cast<uint4*>(row_ptr); q[0] = q[1];"
         self.assertTrue(check_static_bounds_hazards(bad)["errors"])
+
+    def test_v9_controlled_knobs_round_trip(self):
+        k = instantiate_skeleton("silu_fp16_dev_v1", "silu_v9", {"math_mode": "exp2f_fast", "stream_mode": "nt_u4"})
+        self.assertEqual(k.knobs["math_mode"], "exp2f_fast")
+        self.assertEqual(k.knobs["stream_mode"], "nt_u4")
+        self.assertIn("hlk_fast_exp2f", HIP_SHAPE_ABI_HEADER)
 
 
 if __name__ == "__main__":

@@ -30,6 +30,8 @@ def make_reduce_sum_hip(
     rows_per_block: int = 1,
     vec_width: int = 8,
     accum_mode: Literal["fp32", "kahan_f32", "fp64"] = "kahan_f32",
+    stream_mode: Literal["normal", "nt_u4"] = "normal",
+    unroll_acc: int = 1,
 ) -> GeneratedHIPKernel:
     """Macro-parametric FP16->FP32 row ReduceSum kernel for BW1000 gfx936.
 
@@ -49,6 +51,10 @@ def make_reduce_sum_hip(
         raise ValueError(f"unsupported vec_width {vec_width}; choose 1, 2, or 8")
     if accum_mode not in ("fp32", "kahan_f32", "fp64"):
         raise ValueError(f"unsupported accum_mode: {accum_mode!r}")
+    if stream_mode not in ("normal", "nt_u4"):
+        raise ValueError(f"unsupported stream_mode: {stream_mode!r}")
+    if unroll_acc not in (1, 2, 4):
+        raise ValueError("unroll_acc must be 1, 2, or 4")
 
     acc_type = "double" if accum_mode == "fp64" else "float"
     use_kahan = 1 if accum_mode == "kahan_f32" else 0
@@ -56,7 +62,7 @@ def make_reduce_sum_hip(
     use_block_f64 = 1 if (accum_mode in ("fp64", "kahan_f32")) else 0
 
     src = f"""// Macro-parametric BW1000 gfx936 ReduceSum (FP16 -> FP32)
-// Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, ACC={accum_mode}
+// Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, ACC={accum_mode}, STREAM={stream_mode}, UNROLL={unroll_acc}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const __half* __restrict__ x,
     float* __restrict__ output
@@ -188,6 +194,8 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             "rows_per_block": rows_per_block,
             "vec_width": vec_width,
             "accum_mode": accum_mode,
+            "stream_mode": stream_mode,
+            "unroll_acc": unroll_acc,
         },
     )
 
@@ -1864,6 +1872,8 @@ def make_add_relu_hip(
     block_threads: int = 256,
     vec_width: int = 8,
     items_per_thread: int = 1,
+    stream_mode: Literal["normal", "nt_u4"] = "normal",
+    grid_stride: bool = False,
 ) -> GeneratedHIPKernel:
     """Bit-exact (`atol=0, rtol=0`) FP16 Add+ReLU: `relu(half(float(a)+float(b)))`."""
     if block_threads % 64 != 0 or not (64 <= block_threads <= 1024):
@@ -1872,6 +1882,8 @@ def make_add_relu_hip(
         raise ValueError(f"vec_width must be 1 or 8, got {vec_width}")
     if items_per_thread not in (1, 2, 4):
         raise ValueError(f"items_per_thread must be 1, 2, or 4, got {items_per_thread}")
+    if stream_mode not in ("normal", "nt_u4"):
+        raise ValueError("invalid add_relu stream_mode")
 
     elem_per_block = block_threads * vec_width * items_per_thread
     if vec_width == 8:
@@ -1937,7 +1949,7 @@ def make_add_relu_hip(
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 Add+ReLU (bit-exact FP16 IO, FP32 add -> FP16 -> ReLU)
-// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}
+// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}, STREAM={stream_mode}, GRID_STRIDE={grid_stride}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const __half* __restrict__ a,
     const __half* __restrict__ b,
@@ -1957,7 +1969,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             shared_bytes_expr="0",
         ),
         primitive_id="vec128_uint4_main_scalar_tail" if vec_width == 8 else "scalar_aligned_tail",
-        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread},
+        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread, "stream_mode": stream_mode, "grid_stride": grid_stride},
     )
 
 
@@ -1967,6 +1979,8 @@ def make_silu_hip(
     block_threads: int = 256,
     vec_width: int = 8,
     items_per_thread: int = 1,
+    math_mode: Literal["ieee", "exp2f_fast"] = "ieee",
+    stream_mode: Literal["normal", "nt_u4"] = "normal",
 ) -> GeneratedHIPKernel:
     """Macro-parametric FP16 SiLU kernel with IEEE FP32 `x / (1 + expf(-x))`."""
     if block_threads % 64 != 0 or not (64 <= block_threads <= 1024):
@@ -1975,6 +1989,9 @@ def make_silu_hip(
         raise ValueError(f"vec_width must be 1 or 8, got {vec_width}")
     if items_per_thread not in (1, 2, 4):
         raise ValueError(f"items_per_thread must be 1, 2, or 4, got {items_per_thread}")
+    if math_mode not in ("ieee", "exp2f_fast") or stream_mode not in ("normal", "nt_u4"):
+        raise ValueError("invalid SiLU math_mode or stream_mode")
+    silu_expr = "v / (1.0f + expf(-v))" if math_mode == "ieee" else "v / (1.0f + exp2f(-v * 1.4426950408889634f))"
 
     elem_per_block = block_threads * vec_width * items_per_thread
     if vec_width == 8:
@@ -2034,10 +2051,10 @@ def make_silu_hip(
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 SiLU (FP16 IO, IEEE FP32 sigmoid)
-// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}
+// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}, MATH={math_mode}, STREAM={stream_mode}
 __device__ __forceinline__ float slot_silu_f32(float v) {{
 // @SLOT:SILU_MATH
-    return v / (1.0f + expf(-v));
+    return {silu_expr};
 // @END_SLOT:SILU_MATH
 }}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
@@ -2058,7 +2075,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             shared_bytes_expr="0",
         ),
         primitive_id="vec128_uint4_main_scalar_tail" if vec_width == 8 else "scalar_aligned_tail",
-        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread},
+        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread, "math_mode": math_mode, "stream_mode": stream_mode},
     )
 
 
@@ -2068,6 +2085,8 @@ def make_swiglu_hip(
     block_threads: int = 256,
     vec_width: int = 8,
     items_per_thread: int = 1,
+    math_mode: Literal["ieee", "exp2f_fast"] = "ieee",
+    stream_mode: Literal["normal", "nt_u4"] = "normal",
 ) -> GeneratedHIPKernel:
     """Macro-parametric FP16 SwiGLU kernel: `half(silu(float(gate)) * float(up))`."""
     if block_threads % 64 != 0 or not (64 <= block_threads <= 1024):
@@ -2076,6 +2095,9 @@ def make_swiglu_hip(
         raise ValueError(f"vec_width must be 1 or 8, got {vec_width}")
     if items_per_thread not in (1, 2, 4):
         raise ValueError(f"items_per_thread must be 1, 2, or 4, got {items_per_thread}")
+    if math_mode not in ("ieee", "exp2f_fast") or stream_mode not in ("normal", "nt_u4"):
+        raise ValueError("invalid SwiGLU math_mode or stream_mode")
+    swiglu_expr = "(g / (1.0f + expf(-g))) * u" if math_mode == "ieee" else "(g / (1.0f + exp2f(-g * 1.4426950408889634f))) * u"
 
     elem_per_block = block_threads * vec_width * items_per_thread
     if vec_width == 8:
@@ -2142,10 +2164,10 @@ def make_swiglu_hip(
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 SwiGLU (FP16 IO, IEEE FP32 silu(gate)*up)
-// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}
+// Knobs: BT={block_threads}, VEC={vec_width}, IPT={items_per_thread}, MATH={math_mode}, STREAM={stream_mode}
 __device__ __forceinline__ float slot_swiglu_f32(float g, float u) {{
 // @SLOT:SWIGLU_MATH
-    return (g / (1.0f + expf(-g))) * u;
+    return {swiglu_expr};
 // @END_SLOT:SWIGLU_MATH
 }}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
@@ -2167,7 +2189,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             shared_bytes_expr="0",
         ),
         primitive_id="vec128_uint4_main_scalar_tail" if vec_width == 8 else "scalar_aligned_tail",
-        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread},
+        knobs={"block_threads": block_threads, "vec_width": vec_width, "items_per_thread": items_per_thread, "math_mode": math_mode, "stream_mode": stream_mode},
     )
 
 
@@ -2536,6 +2558,8 @@ def make_softmax_hip(
     rows_per_block: int = 1,
     vec_width: int = 8,
     cache_mode: Literal["half_regs", "two_pass"] = "half_regs",
+    math_mode: Literal["ieee", "exp2f_fast"] = "ieee",
+    stream_mode: Literal["normal", "nt_u4"] = "normal",
 ) -> GeneratedHIPKernel:
     """Macro-parametric FP16 Softmax with Wave64 reductions, `uint4` loads, and spill-safe `expf` caching."""
     if threads_per_row % 64 != 0 or not (64 <= threads_per_row <= 1024):
@@ -2546,6 +2570,9 @@ def make_softmax_hip(
         raise ValueError(f"unsupported vec_width {vec_width}; choose 1 or 8")
     if cache_mode not in ("half_regs", "two_pass"):
         raise ValueError(f"unsupported cache_mode: {cache_mode!r}")
+    if math_mode not in ("ieee", "exp2f_fast") or stream_mode not in ("normal", "nt_u4"):
+        raise ValueError("invalid Softmax math_mode or stream_mode")
+    softmax_exp = "expf(x)" if math_mode == "ieee" else "exp2f(x * 1.4426950408889634f)"
     block_threads = threads_per_row * rows_per_block
     if block_threads > 1024:
         raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
@@ -2726,10 +2753,10 @@ def make_softmax_hip(
     }}"""
 
     src = f"""// Macro-parametric BW1000 gfx936 Softmax (FP16 IO, FP32 stable reduction, IEEE expf)
-// Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}
+// Knobs: TPR={threads_per_row}, RPB={rows_per_block}, VEC={vec_width}, CACHE={cache_mode}, MATH={math_mode}, STREAM={stream_mode}
 __device__ __forceinline__ float slot_softmax_exp(float x) {{
 // @SLOT:SOFTMAX_EXP
-    return expf(x);
+    return {softmax_exp};
 // @END_SLOT:SOFTMAX_EXP
 }}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
@@ -2766,6 +2793,8 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             "rows_per_block": rows_per_block,
             "vec_width": vec_width,
             "cache_mode": cache_mode,
+            "math_mode": math_mode,
+            "stream_mode": stream_mode,
         },
     )
 
@@ -3334,9 +3363,11 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "block_threads": [64, 128, 256, 512, 1024],
             "vec_width": [1, 8],
             "items_per_thread": [1, 2, 4],
+            "stream_mode": ["normal", "nt_u4"],
+            "grid_stride": [False, True],
         },
         "defaults": {"block_threads": 256, "vec_width": 8, "items_per_thread": 2},
-        "hardware_notes": "Bit-exact atol=0/rtol=0: round FP32 sum to FP16 first, then apply ReLU.",
+        "hardware_notes": "Bit-exact atol=0/rtol=0. For L04 tail, start at block_threads=256, items_per_thread=2; use nt_u4/grid_stride only after Gate 2 and tail timing checks.",
     },
     "silu_fp16_dev_v1": {
         "skeleton_id": "silu_vec_gfx936",
@@ -3345,9 +3376,11 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "block_threads": [64, 128, 256, 512, 1024],
             "vec_width": [1, 8],
             "items_per_thread": [1, 2, 4],
+            "math_mode": ["ieee", "exp2f_fast"],
+            "stream_mode": ["normal", "nt_u4"],
         },
         "defaults": {"block_threads": 256, "vec_width": 8, "items_per_thread": 2},
-        "hardware_notes": "Use IEEE expf in FP32 for sigmoid; uint4 loads with scalar tail.",
+        "hardware_notes": "Probe B found exp2f_fast close to IEEE on the same card. Try it only with full Gate 2 coverage and preserve IEEE fallback; uint4 loads retain scalar tails.",
     },
     "swiglu_fp16_v1": {
         "skeleton_id": "swiglu_vec_gfx936",
@@ -3356,9 +3389,11 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "block_threads": [64, 128, 256, 512, 1024],
             "vec_width": [1, 8],
             "items_per_thread": [1, 2, 4],
+            "math_mode": ["ieee", "exp2f_fast"],
+            "stream_mode": ["normal", "nt_u4"],
         },
         "defaults": {"block_threads": 256, "vec_width": 8, "items_per_thread": 2},
-        "hardware_notes": "Contiguous flat HIP_NUMEL uint4 vectorization handles odd I seamlessly.",
+        "hardware_notes": "Use exp2f_fast and nt_u4 as controlled candidates. Keep odd-I scalar tail and validate SwiGLU Gate 2 before promotion.",
     },
     "reduce_sum_v1": {
         "skeleton_id": "reduce_sum_wave64_gfx936",
@@ -3368,6 +3403,8 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "rows_per_block": [1, 2, 4, 8],
             "vec_width": [1, 2, 8],
             "accum_mode": ["fp32", "kahan_f32", "fp64"],
+            "stream_mode": ["normal", "nt_u4"],
+            "unroll_acc": [1, 2, 4],
         },
         "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "accum_mode": "fp32"},
         "hardware_notes": "Start with accum_mode='fp32' + threads_per_row=64 + rows_per_block=4/8 (lds=0) for balanced/tall_narrow/decode/tail regimes (much faster than kahan_f32). Use kahan_f32 or fp64 ONLY on wide_aligned (N>=4096) or if Gate 2 reports strict 1e-5 accuracy error.",
@@ -3380,9 +3417,11 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "rows_per_block": [1, 2, 4, 8],
             "vec_width": [1, 8],
             "cache_mode": ["half_regs", "two_pass"],
+            "math_mode": ["ieee", "exp2f_fast"],
+            "stream_mode": ["normal", "nt_u4"],
         },
         "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "cache_mode": "half_regs"},
-        "hardware_notes": "Wave64 (tpr=64, lds=0) with half_regs avoids cross-wave barriers and spills; STORE_EXPS activates automatically when MAX_VECS<=4.",
+        "hardware_notes": "Probe C kept rpb=1 fastest for Softmax L03. Prefer online-softmax/exp2f and only test rpb=4/8 as measured alternatives; STORE_EXPS activates automatically when MAX_VECS<=4.",
     },
     "rmsnorm_v1": {
         "skeleton_id": "rmsnorm_wave64_gfx936",
@@ -3406,7 +3445,7 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "cache_mode": ["half_regs", "lds", "two_pass"],
         },
         "defaults": {"threads_per_row": 64, "rows_per_block": 4, "vec_width": 8, "cache_mode": "half_regs"},
-        "hardware_notes": "Single-pass uint4 half_regs (lds=0 when tpr=64) gave 24.86x vs G0 by eliminating multi-pass L2 re-reads.",
+        "hardware_notes": "Probe C selected rows_per_block=4 for LayerNorm L03 (rpb=2/4 roughly 55 us vs 80.8 us at rpb=1); keep tpr=64, lds=0 and validate half_regs.",
     },
     "residual_rmsnorm_v1": {
         "skeleton_id": "residual_rmsnorm_wave64_gfx936",

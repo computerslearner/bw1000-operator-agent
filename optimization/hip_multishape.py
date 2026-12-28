@@ -592,6 +592,15 @@ HIP_SHAPE_ABI_HEADER = """// Shared read-only BW1000 (gfx936) Wave64, block-redu
 typedef _Float16 hlk_f16x4 __attribute__((ext_vector_type(4)));
 typedef float hlk_f32x4 __attribute__((ext_vector_type(4)));
 
+// v9 controlled SFU primitives.  Callers must retain the IEEE path until the
+// complete Gate-2 error suite has passed on the target shape family.
+__device__ __forceinline__ float hlk_fast_exp2f(float x) {
+    return exp2f(x);
+}
+__device__ __forceinline__ float hlk_silu_fast_f32(float v) {
+    return v / (1.0f + hlk_fast_exp2f(-v * 1.4426950408889634f));
+}
+
 // Safe 16-byte nontemporal load/store helpers for gfx936 (avoids Clang error on HIP uint4 struct pointers).
 __device__ __forceinline__ uint4 hlk_nt_load_u4(const uint4* ptr) {
     const unsigned int* p = reinterpret_cast<const unsigned int*>(ptr);
