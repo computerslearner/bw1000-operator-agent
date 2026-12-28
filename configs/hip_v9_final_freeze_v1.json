@@ -1,0 +1,77 @@
+{
+  "schema_version": "hip-v9-final-freeze-v1",
+  "protocol_id": "hip_v9_final_freeze_v1",
+  "formal_performance_eligible": false,
+  "source_scope": {
+    "main_shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+    "regime_config": "configs/hip_regime_partition_v1.json"
+  },
+  "hardware_policy": {
+    "allowed_cards": [4, 5, 6, 7],
+    "forbidden_cards": [0, 1, 2, 3],
+    "numa_local_cpu_map": {"4": 104, "5": 112, "6": 120, "7": 128},
+    "min_free_gib": 40,
+    "max_busy_percent": 10,
+    "forbid_ctype_fallback": true,
+    "preferred_probe_cards": [5, 6],
+    "probe_s01_max_us": 6.0,
+    "probe_aa_max_iqr": 0.04,
+    "probe_aa_max_d": 0.04
+  },
+  "campaign_flags": {
+    "arm": "full_isa_pmc",
+    "rounds": 0,
+    "from_scratch": true,
+    "enable_slot_patch": true,
+    "allow_custom_splits": true,
+    "max_custom_splits": 2,
+    "cooldown_failures": 2,
+    "max_repairs": 1,
+    "gen_max_repairs": 3,
+    "skill_memory_mode": "off",
+    "enable_extended_catalog": false,
+    "seed": 2026
+  },
+  "models": {
+    "qwen38": {
+      "name": "Qwen3.8-Flash-Next",
+      "base_url": "http://127.0.0.1:8003/v1",
+      "wire_api": "chat",
+      "temperature": 0.2,
+      "max_tokens": 12288,
+      "gen_max_tokens": 12288,
+      "timeout_s": 900,
+      "llm_retries": 2
+    },
+    "gpt62sol": {
+      "name": "gpt-6.2-sol",
+      "base_url": "http://49.51.197.206:8080/v1",
+      "wire_api": "responses",
+      "reasoning_effort": "high",
+      "api_key_env": "OPENAI_API_KEY",
+      "extra_header_env": "HIP_V7_EXTRA_HEADER",
+      "temperature": 0.2,
+      "max_tokens": 12288,
+      "gen_max_tokens": 12288,
+      "timeout_s": 900,
+      "llm_retries": 2
+    }
+  },
+  "operators": [
+    "add_relu_fp16_v1",
+    "silu_fp16_dev_v1",
+    "swiglu_fp16_v1",
+    "reduce_sum_v1",
+    "softmax_v1",
+    "rmsnorm_v1",
+    "layernorm_compat_v1",
+    "residual_rmsnorm_v1",
+    "matmul_v1",
+    "matmul_bias_silu_v1"
+  ],
+  "single_negative_control_operators": [
+    "add_relu_fp16_v1",
+    "reduce_sum_v1"
+  ]
+}

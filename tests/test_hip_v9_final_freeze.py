@@ -1,0 +1,74 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts.run_hip_v9_final_freeze import (
+    DEFAULT_CONFIG, OPS, _model_command, build_protocol_record, holdout_rows,
+    load_json, scan_secrets, write_audit,
+)
+
+
+class HipV9FinalFreezeTests(unittest.TestCase):
+    def test_config_is_exactly_dual_model_and_formal_false(self):
+        cfg = load_json(DEFAULT_CONFIG)
+        self.assertEqual(cfg["schema_version"], "hip-v9-final-freeze-v1")
+        self.assertFalse(cfg["formal_performance_eligible"])
+        self.assertEqual(len(cfg["operators"]), 10)
+        self.assertEqual(cfg["models"]["qwen38"]["base_url"], "http://127.0.0.1:8003/v1")
+        self.assertEqual(cfg["models"]["gpt62sol"]["wire_api"], "responses")
+        self.assertEqual(cfg["campaign_flags"]["rounds"], 0)
+
+    def test_protocol_record_contains_hashes_and_round_table(self):
+        with tempfile.TemporaryDirectory() as td:
+            record = build_protocol_record(DEFAULT_CONFIG, Path(td))
+            self.assertEqual(record["adaptive_rounds_table"], {"3": 6, "4": 8, "5": 9, "6": 10})
+            self.assertEqual(set(record["task_contract_hashes"]), set(OPS))
+            self.assertTrue(record["protocol_sha256"])
+            self.assertTrue((Path(td) / "protocol_record.json").is_file())
+
+    def test_gpt_command_has_no_literal_secret(self):
+        cfg = load_json(DEFAULT_CONFIG)
+        with patch.dict(os.environ, {"HIP_V7_EXTRA_HEADER": "local-test-header"}, clear=False):
+            cmd = _model_command("gpt62sol", "add_relu_fp16_v1", Path("/tmp/run"), 5, 2026, cfg)
+        text = " ".join(cmd)
+        self.assertIn("--api-key-env OPENAI_API_KEY", text)
+        self.assertNotIn("OPENAI_API_KEY=", text)
+        self.assertNotIn("sk-", text)
+        self.assertNotIn("x-openai-actor-authorization", text.lower())
+
+    def test_scan_secrets_has_no_false_positive_for_slot_names(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "receipt.json"
+            p.write_text(json.dumps({"slot": "ELEMENTWISE_MAIN_LOOP", "mode": "on_stagnation"}), encoding="utf-8")
+            self.assertEqual(scan_secrets(Path(td)), [])
+
+    def test_audit_summary_has_twenty_holdout_rows(self):
+        cfg = load_json(DEFAULT_CONFIG)
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            for model_stage in ("qwen38_prior", "gpt62sol_prior"):
+                for op in OPS:
+                    run = out / model_stage / op / "seed2026-a1"
+                    run.mkdir(parents=True)
+                    trajectory = {
+                        "summary": {"geomean_opt_vs_pytorch": 2.0, "geomean_vs_g0": 1.5, "pass_1_5x_opt": 10},
+                        "cost_ledger": {"total_requests": 1, "prompt_tokens": 1, "completion_tokens": 1},
+                        "rounds": [],
+                        "final_eval": {"holdout": {"opt_metrics": {
+                            "H01": {"g0_median_us": 10.0, "opt_median_us": 5.0, "pytorch_median_us": 20.0, "vs_g0_speedup": 2.0, "vs_pytorch_speedup": 4.0},
+                            "H02": {"g0_median_us": 12.0, "opt_median_us": 6.0, "pytorch_median_us": 24.0, "vs_g0_speedup": 2.0, "vs_pytorch_speedup": 4.0},
+                        }}}
+                    }
+                    (run / "trajectory.json").write_text(json.dumps(trajectory), encoding="utf-8")
+                    (run / "audit.json").write_text(json.dumps({"verdict": "PASS", "summary": trajectory["summary"], "cost_ledger": trajectory["cost_ledger"]}), encoding="utf-8")
+            summary = write_audit(cfg, out)
+            self.assertEqual(len(summary["holdout_details"]), 40)
+            self.assertFalse(summary["formal_performance_eligible"])
+            self.assertEqual(summary["secret_scan_hits"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

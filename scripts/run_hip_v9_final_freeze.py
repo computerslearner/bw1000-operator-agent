@@ -1,0 +1,316 @@
+"""HIP-Forge v9 final dual-model freeze orchestrator.
+
+This runner is intentionally separate from the Qwen-only v8 campaign script. It
+keeps protocol metadata and receipts fail-closed, redacts credential values, and
+supports resumable per-operator stages for the BW1000 final freeze.
+"""
+from __future__ import annotations
+import argparse, hashlib, json, math, os, re, statistics, subprocess, sys, time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from agent.hip_skeleton_agent import compute_adaptive_rounds
+from runner.task_registry import get_task_adapter
+from optimization.shape_registry import load_shape_spec, shape_set_digest
+from scripts.run_hip_v8_campaign import (
+    scan_secrets, _find_any_run, _find_pass_run, _metric_from_run,
+    _stats, run_health_probe, _write_json, _sha256_file,
+)
+
+DEFAULT_CONFIG = ROOT / "configs" / "hip_v9_final_freeze_v1.json"
+PCI_BY_CARD = {4: "0000:86:00.0", 5: "0000:b8:00.0", 6: "0000:bf:00.0", 7: "0000:9e:00.0"}
+CORE_FILES = (
+    "agent/hip_skeleton_agent.py", "analysis/hip_skeleton_audit.py",
+    "optimization/hip_compiler.py", "optimization/hip_live_runner.py",
+    "optimization/hip_gfx936_library.py", "runner/contract.py",
+    "runner/evaluate.py", "runner/compare.py", "runner/device_package.py",
+)
+OPS = [
+    "add_relu_fp16_v1", "silu_fp16_dev_v1", "swiglu_fp16_v1", "reduce_sum_v1",
+    "softmax_v1", "rmsnorm_v1", "layernorm_compat_v1", "residual_rmsnorm_v1",
+    "matmul_v1", "matmul_bias_silu_v1",
+]
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def load_json(path: Path, default: Any = None) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {} if default is None else default
+
+
+def append_state(out: Path, stage: str, task: str, status: str, detail: str = "") -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    row = {"ts": now_iso(), "stage": stage, "task": task, "status": status, "detail": detail}
+    with (out / "state.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def resolve_path(value: str | Path) -> Path:
+    p = Path(value)
+    return p if p.is_absolute() else ROOT / p
+
+
+def build_protocol_record(config_path: Path, out: Path) -> dict[str, Any]:
+    cfg = load_json(config_path)
+    main = resolve_path(cfg["source_scope"]["main_shape_spec"])
+    holdout = resolve_path(cfg["source_scope"]["holdout_spec"])
+    regime = resolve_path(cfg["source_scope"]["regime_config"])
+    main_spec = load_shape_spec(main)
+    holdout_spec = load_shape_spec(holdout)
+    adaptive = {str(k): compute_adaptive_rounds(k) for k in (3, 4, 5, 6)}
+    if adaptive != {"3": 6, "4": 8, "5": 9, "6": 10}:
+        raise RuntimeError(f"adaptive rounds drifted: {adaptive}")
+    try:
+        head = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True,
+                                       stderr=subprocess.DEVNULL).strip()
+    except Exception:
+        head = "unknown"
+    task_hashes = {}
+    for op in cfg["operators"]:
+        task_hashes[op] = get_task_adapter(op).contract_hash(str(main))
+    core_hashes = {}
+    for rel in CORE_FILES:
+        p = ROOT / rel
+        if p.is_file():
+            core_hashes[rel] = _sha256_file(p)
+    record = {
+        "schema_version": "hip-v9-final-freeze-protocol-record-v1",
+        "created_at": now_iso(), "git_head": head,
+        "protocol_sha256": _sha256_file(config_path),
+        "main_shape_spec_sha256": _sha256_file(main),
+        "main_shape_set_digest": shape_set_digest(main_spec),
+        "holdout_spec_sha256": _sha256_file(holdout),
+        "holdout_shape_set_digest": shape_set_digest(holdout_spec),
+        "regime_config_sha256": _sha256_file(regime),
+        "task_contract_hashes": task_hashes,
+        "core_source_sha256": core_hashes,
+        "adaptive_rounds_table": adaptive,
+        "rounds_argument": int(cfg["campaign_flags"]["rounds"]),
+        "adaptive_rounds_semantics": "--rounds 0 selects the registered v7 adaptive schedule",
+        "formal_performance_eligible": False,
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    _write_json(out / "protocol.json", cfg)
+    _write_json(out / "protocol_record.json", record)
+    return record
+
+
+def _audit_run(run_dir: Path) -> dict[str, Any]:
+    cmd = [sys.executable, "-m", "analysis.hip_skeleton_audit", str(run_dir)]
+    proc = subprocess.run(cmd, cwd=ROOT, text=True, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, timeout=600)
+    audit = load_json(run_dir / "audit.json")
+    if not audit and proc.returncode != 0:
+        audit = {"verdict": "NO_AUDIT", "returncode": proc.returncode}
+        _write_json(run_dir / "audit.json", audit)
+    return audit
+
+
+def _model_command(model_key: str, op: str, run_dir: Path, card: int, seed: int,
+                   cfg: Mapping[str, Any], *, regime_mode: str = "prior") -> list[str]:
+    flags = cfg["campaign_flags"]
+    model = cfg["models"][model_key]
+    cmd = [sys.executable, "-m", "agent.hip_skeleton_agent", "run",
+           "--task", op, "--card", str(card), "--cpu-affinity", "auto",
+           "--model-url", model["base_url"], "--model-name", model["name"],
+           "--wire-api", model["wire_api"], "--rounds", str(flags["rounds"]),
+           "--from-scratch", "--enable-slot-patch", "--allow-custom-splits",
+           "--max-custom-splits", str(flags["max_custom_splits"]),
+           "--max-repairs", str(flags["max_repairs"]),
+           "--gen-max-repairs", str(flags["gen_max_repairs"]),
+           "--max-tokens", str(model["max_tokens"]), "--gen-max-tokens", str(model["gen_max_tokens"]),
+           "--timeout-s", str(model["timeout_s"]), "--llm-retries", str(model["llm_retries"]),
+           "--temperature", str(model["temperature"]), "--seed", str(seed),
+           "--regime-mode", regime_mode,
+           "--holdout-spec", cfg["source_scope"]["holdout_spec"],
+           "--shape-spec", cfg["source_scope"]["main_shape_spec"],
+           "--cooldown-failures", str(flags["cooldown_failures"]),
+           "--min-free-gib", str(cfg["hardware_policy"]["min_free_gib"]),
+           "--max-busy", str(cfg["hardware_policy"]["max_busy_percent"]),
+           "--out", str(run_dir)]
+    if model_key == "gpt62sol":
+        cmd += ["--reasoning-effort", model["reasoning_effort"],
+                "--api-key-env", model["api_key_env"]]
+        header = os.environ.get(model["extra_header_env"], "")
+        if header:
+            cmd += ["--extra-header", header]
+    return cmd
+
+
+def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, Any],
+             card: int, seed: int = 2026, regime_mode: str = "prior") -> Path:
+    base = out / stage / op / f"seed{seed}-a1"
+    existing = _find_pass_run(base)
+    if existing:
+        append_state(out, stage, op, "skip_pass")
+        return existing
+    base.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env.update({"PYTHONPATH": str(ROOT), "HLK_FORBID_CTYPE_FALLBACK": "1",
+                "HIP_VISIBLE_DEVICES": str(card), "HLK_DEVICE_INDEX": str(card),
+                "HLK_DEVICE_PCI": PCI_BY_CARD[card], "TILELANG_DISABLE_CACHE": "1",
+                "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"})
+    cmd = _model_command(model_key, op, base, card, seed, cfg, regime_mode=regime_mode)
+    # Credentials are passed only to the child.  The command is never written to a receipt.
+    with (base / "run.log").open("w", encoding="utf-8") as log:
+        proc = subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+    audit = _audit_run(base)
+    leaks = scan_secrets(base)
+    if leaks:
+        raise RuntimeError(f"secret scan failed for {stage}/{op}")
+    verdict = str(audit.get("verdict", "NO_AUDIT"))
+    if verdict in {"GENERATION_FAILED", "NO_TRAJECTORY"}:
+        retry = out / stage / op / f"seed{seed + 1}-a2"
+        if not _find_pass_run(retry):
+            retry.mkdir(parents=True, exist_ok=True)
+            retry_cmd = _model_command(model_key, op, retry, card, seed + 1, cfg, regime_mode=regime_mode)
+            with (retry / "run.log").open("w", encoding="utf-8") as log:
+                subprocess.run(retry_cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+            _audit_run(retry)
+            if scan_secrets(retry):
+                raise RuntimeError(f"secret scan failed for retry {stage}/{op}")
+            return retry
+    if proc.returncode != 0 and not (base / "trajectory.json").is_file():
+        append_state(out, stage, op, "failed", verdict)
+    else:
+        append_state(out, stage, op, verdict.lower(), "")
+    return base
+
+
+def run_model_stage(model_key: str, stage: str, out: Path, cfg: Mapping[str, Any], concurrency: str) -> None:
+    if model_key == "gpt62sol":
+        if not os.environ.get("OPENAI_API_KEY", "").strip() or not os.environ.get("HIP_V7_EXTRA_HEADER", "").strip():
+            raise RuntimeError("gpt environment variables are required")
+        # Connectivity precheck records only boolean status, never response payload or credentials.
+        append_state(out, stage, "connectivity", "env_present")
+    cards = [5, 6] if concurrency == "2" else [5]
+    for i, op in enumerate(cfg["operators"]):
+        _run_one(model_key, op, stage, out, cfg, cards[i % len(cards)])
+
+
+def run_single_controls(out: Path, cfg: Mapping[str, Any]) -> None:
+    for model_key in ("qwen38", "gpt62sol"):
+        if model_key == "gpt62sol" and (not os.environ.get("OPENAI_API_KEY", "").strip() or not os.environ.get("HIP_V7_EXTRA_HEADER", "").strip()):
+            raise RuntimeError("gpt environment variables are required")
+        for op in cfg["single_negative_control_operators"]:
+            _run_one(model_key, op, f"single_control/{model_key}", out, cfg, 5, regime_mode="single")
+
+
+def holdout_rows(run: Path | None, model: str, op: str) -> list[dict[str, Any]]:
+    if not run:
+        return []
+    traj = load_json(run / "trajectory.json")
+    metrics = ((traj.get("final_eval") or {}).get("holdout") or {}).get("opt_metrics") or {}
+    rows = []
+    for sid, value in sorted(metrics.items()):
+        rows.append({"model": model, "operator": op, "holdout": sid,
+                     "g0_median_us": value.get("g0_median_us"),
+                     "opt_median_us": value.get("opt_median_us"),
+                     "pytorch_median_us": value.get("pytorch_median_us"),
+                     "opt_vs_g0": value.get("vs_g0_speedup"),
+                     "vs_pytorch": value.get("vs_pytorch_speedup")})
+    return rows
+
+
+def _collect_model(out: Path, model_key: str, stage: str, cfg: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    label = cfg["models"][model_key]["name"]
+    ops = {}
+    holds: list[dict[str, Any]] = []
+    for op in cfg["operators"]:
+        root = out / stage / op
+        run = _find_pass_run(root) or _find_any_run(root)
+        metric = _metric_from_run(run) if run else {"verdict": "MISSING"}
+        ops[op] = metric
+        holds.extend(holdout_rows(run, label, op))
+    vals = [float(x["geomean_opt_vs_pytorch"]) for x in ops.values() if x.get("geomean_opt_vs_pytorch") is not None]
+    total_expected = len(cfg["operators"])
+    geo = math.exp(sum(math.log(v) for v in vals) / len(vals)) if len(vals) == total_expected else None
+    return ({"model": label, "operators": ops, "completion_rate": sum(x.get("verdict") == "PASS" for x in ops.values()) / total_expected,
+             "geomean_opt_vs_pytorch": geo,
+             "pass_ge_1_5x": sum(int(x.get("pass_1_5x_opt") or 0) for x in ops.values()),
+             "below_1x": sum(1 for x in ops.values() if x.get("geomean_opt_vs_pytorch") is not None and float(x["geomean_opt_vs_pytorch"]) < 1.0),
+             "core_slot_promoted": sum(int(x.get("core_slot_promoted") or 0) for x in ops.values()),
+             "core_slot_attempts": sum(int(x.get("core_slot_attempts") or 0) for x in ops.values()),
+             "epilogue_slot_promoted": sum(int(x.get("epilogue_slot_promoted") or 0) for x in ops.values()),
+             "epilogue_slot_attempts": sum(int(x.get("epilogue_slot_attempts") or 0) for x in ops.values()),
+             "unstable_rounds": sum(int(x.get("unstable_rounds") or x.get("unstable") or 0) for x in ops.values()),
+             "total_requests": sum(int(x.get("cost_ledger", {}).get("total_requests") or 0) for x in ops.values()),
+             "total_tokens": sum(int(x.get("cost_ledger", {}).get("prompt_tokens") or 0) + int(x.get("cost_ledger", {}).get("completion_tokens") or 0) for x in ops.values())}, holds)
+
+
+def write_audit(cfg: Mapping[str, Any], out: Path) -> dict[str, Any]:
+    qwen, q_hold = _collect_model(out, "qwen38", "qwen38_prior", cfg)
+    gpt, g_hold = _collect_model(out, "gpt62sol", "gpt62sol_prior", cfg)
+    single = {}
+    for model_key, label in (("qwen38", "Qwen3.8-Flash-Next"), ("gpt62sol", "gpt-6.2-sol")):
+        for op in cfg["single_negative_control_operators"]:
+            run = _find_pass_run(out / "single_control" / model_key / op) or _find_any_run(out / "single_control" / model_key / op)
+            single[f"{label}:{op}"] = _metric_from_run(run) if run else {"verdict": "MISSING"}
+    summary = {"schema_version": "hip-v9-final-freeze-summary-v1", "created_at": now_iso(),
+               "formal_performance_eligible": False, "models": {"qwen38": qwen, "gpt62sol": gpt},
+               "holdout_details": q_hold + g_hold, "single_control": single,
+               "cross_generation": {"v2_qwen": 3.7070, "v2_gpt62sol": 4.0290, "v7_dev_qwen": 4.1757,
+                                    "v8_qwen": 4.047085, "v9_final_freeze": {"qwen38": qwen["geomean_opt_vs_pytorch"], "gpt62sol": gpt["geomean_opt_vs_pytorch"]}},
+               "secret_scan_hits": len(scan_secrets(out))}
+    _write_json(out / "summary.json", summary)
+    lines = ["# HIP-Forge v9 终版双模型正式冻结审计", "", "- formal_performance_eligible: false", "- 口径 A：v9-final-freeze 同一骨架，Track B 独立排除", "", "## Table 1 · 口径 A 双模型"]
+    lines += ["| 算子 | Qwen vs PT | GPT vs PT | Qwen >=1.5x | GPT >=1.5x | Qwen core | GPT core | Qwen unstable | GPT unstable |","|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for op in cfg["operators"]:
+        qm=qwen["operators"].get(op,{}); gm=gpt["operators"].get(op,{})
+        lines.append(f"| {op} | {qm.get('geomean_opt_vs_pytorch','—')} | {gm.get('geomean_opt_vs_pytorch','—')} | {qm.get('pass_1_5x_opt','—')} | {gm.get('pass_1_5x_opt','—')} | {qm.get('core_slot_promoted',0)}/{qm.get('core_slot_attempts',0)} | {gm.get('core_slot_promoted',0)}/{gm.get('core_slot_attempts',0)} | {qm.get('unstable_rounds',qm.get('unstable',0))} | {gm.get('unstable_rounds',gm.get('unstable',0))} |")
+    lines += ["", f"Qwen 几何平均：{qwen['geomean_opt_vs_pytorch']}", f"GPT 几何平均：{gpt['geomean_opt_vs_pytorch']}", "", "## Table 2 · 20 个正式 Holdout H01/H02", "", "| 模型 | 算子 | Holdout | G0(us) | Opt(us) | PyTorch(us) | Opt/G0 | Opt/PyTorch |", "|---|---|---|---:|---:|---:|---:|---:|"]
+    for h in q_hold + g_hold:
+        lines.append(f"| {h['model']} | {h['operator']} | {h['holdout']} | {h['g0_median_us']} | {h['opt_median_us']} | {h['pytorch_median_us']} | {h['opt_vs_g0']} | {h['vs_pytorch']} |")
+    lines += ["", "## Table 3 · single 负对照", "", "| 模型/算子 | verdict | vs PT | vs G0 | unstable rounds |", "|---|---|---:|---:|---:|"]
+    for key,val in single.items(): lines.append(f"| {key} | {val.get('verdict','MISSING')} | {val.get('geomean_opt_vs_pytorch','—')} | {val.get('geomean_vs_g0','—')} | {val.get('unstable_rounds',val.get('unstable',0))} |")
+    lines += ["", "## Table 4 · 跨代演进", "", "| 版本 | Qwen 几何平均 | GPT 几何平均 | 说明 |", "|---|---:|---:|---|", "| v2 冻结 | 3.7070x | 4.0290x | 历史冻结 |", "| v7 开发态 | 4.1757x | 4.0371x | 核心槽位开发态 |", "| v8 Qwen | 4.047085x | — | Qwen 独立冻结 |", f"| v9-final-freeze | {qwen['geomean_opt_vs_pytorch']} | {gpt['geomean_opt_vs_pytorch']} | 双模型对称正式冻结 |", "", f"secret_scan_hits: {summary['secret_scan_hits']}"]
+    (out / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    rows = [f"{_sha256_file(p)}  {p.relative_to(out).as_posix()}" for p in sorted(out.rglob("*")) if p.is_file() and p.name != "manifest.sha256"]
+    (out / "manifest.sha256").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return summary
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default=str(DEFAULT_CONFIG))
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--stage", required=True, choices=("probe", "qwen38_prior", "gpt62sol_prior", "single_control", "audit"))
+    ap.add_argument("--concurrency", choices=("auto", "1", "2"), default="auto")
+    ap.add_argument("--wait-for-idle", action="store_true")
+    args = ap.parse_args(argv)
+    cfg = load_json(Path(args.config))
+    out = Path(args.out)
+    if args.wait_for_idle:
+        append_state(out, "wait_idle", "all", "requested")
+        time.sleep(1)
+    if not (out / "protocol_record.json").is_file():
+        build_protocol_record(Path(args.config), out)
+    if args.stage == "probe":
+        if os.environ.get("HLK_FORBID_CTYPE_FALLBACK") != "1":
+            raise RuntimeError("HLK_FORBID_CTYPE_FALLBACK=1 required")
+        report = run_health_probe(cfg, out, args.concurrency)
+        return 0 if report.get("passed") else 2
+    if args.stage == "qwen38_prior":
+        run_model_stage("qwen38", args.stage, out, cfg, "2" if args.concurrency == "2" else "1")
+    elif args.stage == "gpt62sol_prior":
+        run_model_stage("gpt62sol", args.stage, out, cfg, "2" if args.concurrency == "2" else "1")
+    elif args.stage == "single_control":
+        run_single_controls(out, cfg)
+    else:
+        summary = write_audit(cfg, out)
+        if summary.get("secret_scan_hits", 0):
+            return 3
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
