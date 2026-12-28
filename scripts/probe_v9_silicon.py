@@ -85,7 +85,7 @@ int main() {
   const int rows=4096, cols=1024; float *r=nullptr,*o=nullptr; ck(hipMalloc(&r,rows*cols*sizeof(float)),"row malloc"); ck(hipMalloc(&o,rows*cols*sizeof(float)),"row malloc");
   for(int rpb: {1,2,4,8}) { double t=timed([&]{row_layernorm<<<(rows+rpb-1)/rpb,64*rpb>>>(r,o,rows,cols,rpb);}); ck(hipGetLastError(),"ln"); printf("LAYER %d %.6f\n",rpb,t); t=timed([&]{row_softmax<<<(rows+rpb-1)/rpb,64*rpb>>>(r,o,rows,cols,rpb);}); ck(hipGetLastError(),"sm"); printf("SOFTMAX %d %.6f\n",rpb,t); }
   rocblas_handle h; if(rocblas_create_handle(&h)!=rocblas_status_success) return 3; float alpha=1,beta=0;
-  for(auto dims: {std::vector<int>{128,2048,512},std::vector<int>{512,512,512},std::vector<int>{1024,1024,1024},std::vector<int>{4096,512,4096}}){ int M=dims[0],N=dims[1],K=dims[2]; _Float16 *a=nullptr,*b=nullptr; float *c=nullptr; hipMalloc(&a,M*K*sizeof(_Float16)); hipMalloc(&b,K*N*sizeof(_Float16)); hipMalloc(&c,M*N*sizeof(float)); rocblas_set_stream(h,0); hipDeviceSynchronize(); hipEvent_t ea,eb; hipEventCreate(&ea); hipEventCreate(&eb); hipEventRecord(ea); for(int q=0;q<5;++q) rocblas_gemm_ex(h,rocblas_operation_none,rocblas_operation_none,N,M,K,&alpha,b,rocblas_datatype_f16_r,N,a,rocblas_datatype_f16_r,K,&beta,c,rocblas_datatype_f32_r,N,c,rocblas_datatype_f32_r,N,rocblas_datatype_f32_r,rocblas_gemm_algo_standard,0,0); hipEventRecord(eb); hipEventSynchronize(eb); double t=ms(ea,eb)/5.0; double tfl=(2.0*M*N*K)/(t*1e9); printf("GEMM %d %d %d %.6f %.6f\n",M,N,K,t,tfl); hipFree(a);hipFree(b);hipFree(c); }
+  for(auto dims: {std::vector<int>{128,2048,512},std::vector<int>{512,512,512},std::vector<int>{1024,1024,1024},std::vector<int>{4096,512,4096}}){ int M=dims[0],N=dims[1],K=dims[2]; _Float16 *a=nullptr,*b=nullptr; float *c=nullptr; hipMalloc(&a,M*K*sizeof(_Float16)); hipMalloc(&b,K*N*sizeof(_Float16)); hipMalloc(&c,M*N*sizeof(float)); hipMemset(a,0,M*K*sizeof(_Float16)); hipMemset(b,0,K*N*sizeof(_Float16)); hipMemset(c,0,M*N*sizeof(float)); rocblas_set_stream(h,0); hipDeviceSynchronize(); hipEvent_t ea,eb; hipEventCreate(&ea); hipEventCreate(&eb); hipEventRecord(ea); for(int q=0;q<5;++q) rocblas_gemm_ex(h,rocblas_operation_none,rocblas_operation_none,N,M,K,&alpha,b,rocblas_datatype_f16_r,N,a,rocblas_datatype_f16_r,K,&beta,c,rocblas_datatype_f32_r,N,c,rocblas_datatype_f32_r,N,rocblas_datatype_f32_r,rocblas_gemm_algo_standard,0,0); hipEventRecord(eb); hipEventSynchronize(eb); double t=ms(ea,eb)/5.0; double tfl=(2.0*M*N*K)/(t*1e9); printf("GEMM %d %d %d %.6f %.6f\n",M,N,K,t,tfl); hipFree(a);hipFree(b);hipFree(c); }
   rocblas_destroy_handle(h); hipFree(x);hipFree(y);hipFree(r);hipFree(o); return 0;
 }
 '''
@@ -101,11 +101,12 @@ def _parse(text: str) -> dict:
         p = line.split()
         if not p: continue
         if p[0] == "DEVICE": out["device"] = json.loads(line[len("DEVICE "):])
-        elif p[0] == "SFU": out["sfu"].append({"mode": int(p[1]), "median_us": float(p[2])})
-        elif p[0] == "RELU": out["relu"].append({"block_threads": int(p[1]), "items_per_thread": int(p[2]), "median_us": float(p[3])})
-        elif p[0] == "LAYER": out["layernorm"].append({"rows_per_block": int(p[1]), "median_us": float(p[2])})
-        elif p[0] == "SOFTMAX": out["softmax"].append({"rows_per_block": int(p[1]), "median_us": float(p[2])})
-        elif p[0] == "GEMM": out["gemm"].append({"M": int(p[1]), "N": int(p[2]), "K": int(p[3]), "median_us": float(p[4]), "tflops": float(p[5])})
+        # hipEventElapsedTime reports milliseconds.  Receipts use microseconds.
+        elif p[0] == "SFU": out["sfu"].append({"mode": int(p[1]), "median_us": float(p[2]) * 1000.0})
+        elif p[0] == "RELU": out["relu"].append({"block_threads": int(p[1]), "items_per_thread": int(p[2]), "median_us": float(p[3]) * 1000.0})
+        elif p[0] == "LAYER": out["layernorm"].append({"rows_per_block": int(p[1]), "median_us": float(p[2]) * 1000.0})
+        elif p[0] == "SOFTMAX": out["softmax"].append({"rows_per_block": int(p[1]), "median_us": float(p[2]) * 1000.0})
+        elif p[0] == "GEMM": out["gemm"].append({"M": int(p[1]), "N": int(p[2]), "K": int(p[3]), "median_us": float(p[4]) * 1000.0, "tflops": float(p[5])})
     return out
 
 
