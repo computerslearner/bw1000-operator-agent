@@ -35,6 +35,41 @@ class TestHipV8MatmulTrackB(unittest.TestCase):
         self.assertIn("// @SLOT:GEMM_K_LOOP_SCHEDULE", generated.hip_source)
         self.assertIn("// @END_SLOT:GEMM_K_LOOP_SCHEDULE", generated.hip_source)
 
+    def test_extended_catalog_materializes_matmul_kmaj_f16_split_k5(self) -> None:
+        from optimization.hip_gfx936_library import describe_skeleton_for_task, instantiate_skeleton
+
+        described = describe_skeleton_for_task("matmul_v1", extended_catalog=True)
+        self.assertIn("kmaj_f16_mmac", described["allowed_knobs"]["precision"])
+        generated = instantiate_skeleton(
+            "matmul_v1",
+            "track_b_f16",
+            {
+                "precision": "kmaj_f16_mmac",
+                "bm": 128,
+                "bn": 128,
+                "bk": 32,
+                "wm": 2,
+                "wn": 2,
+                "pipeline": "reg_prefetch",
+                "group_m": 8,
+                "split_k": 5,
+            },
+            extended_catalog=True,
+        )
+        self.assertEqual(generated.knobs["precision"], "kmaj_f16_mmac")
+        self.assertEqual(generated.knobs["split_k"], 5)
+        self.assertEqual(generated.launch_spec.workspace, (((5, "HIP_DIM_M", "HIP_DIM_N"), "float32"),))
+        self.assertEqual(len(generated.launch_spec.extra_calls), 1)
+        self.assertIn("hlk_mmac_f32_16x16x16_f16", generated.hip_source)
+        self.assertIn("__half2* out2", generated.hip_source)
+        self.assertIn("uint2", generated.hip_source)
+
+    def test_matmul_bias_does_not_expose_kmaj_f16(self) -> None:
+        from optimization.hip_gfx936_library import describe_skeleton_for_task
+
+        described = describe_skeleton_for_task("matmul_bias_silu_v1", extended_catalog=True)
+        self.assertNotIn("kmaj_f16_mmac", described["allowed_knobs"]["precision"])
+
     def test_payload_and_materialization_record_track(self) -> None:
         from agent.hip_skeleton_agent import build_coder_payload, build_debugger_payload, build_judge_payload
 

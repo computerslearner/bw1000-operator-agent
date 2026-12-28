@@ -3,6 +3,8 @@ import unittest
 from agent.hip_skeleton_agent import build_judge_payload
 from optimization.hip_gfx936_library import describe_skeleton_for_task, instantiate_skeleton
 from optimization.hip_multishape import HIP_SHAPE_ABI_HEADER
+from optimization.hip_multishape import partition_task_shapes
+from optimization.shape_registry import load_shape_spec
 from optimization.hip_v7_preflight import check_static_bounds_hazards
 
 
@@ -43,6 +45,13 @@ class V9AgentRooflineTest(unittest.TestCase):
         k = instantiate_skeleton("matmul_v1", "kmaj", {"precision": "kmaj_f32_mmac", "split_k": 3, "bm": 128, "bn": 128, "wm": 4, "wn": 4}, extended_catalog=True)
         self.assertEqual(k.knobs["split_k"], 3)
         self.assertEqual(k.knobs["layout"], "kmaj_half_lds")
+
+    def test_layernorm_tall_narrow_is_partitioned_and_available(self):
+        spec = load_shape_spec("configs/thesis_dev_v2_shapes.json")
+        task = next(item for item in spec["tasks"] if item["task_key"] == "layernorm_compat_v1")
+        grouped = partition_task_shapes(task["task_key"], task["shapes"])
+        self.assertIn("tall_narrow", grouped)
+        self.assertEqual({row["shape_id"] for row in grouped["tall_narrow"]}, {"M03", "L03"})
 
 
 if __name__ == "__main__":

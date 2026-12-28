@@ -3355,6 +3355,143 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     )
 
 
+def make_mmac_gemm_kmaj_f16_hip(
+    *,
+    symbol: str = "mmac_kmaj_f16_gfx936_gemm_hip",
+    bm: int = 128,
+    bn: int = 128,
+    bk: int = 32,
+    wm: int = 2,
+    wn: int = 2,
+    pipeline: Literal["reg_prefetch", "double_buffer"] = "reg_prefetch",
+    group_m: int = 8,
+    split_k: int = 1,
+) -> GeneratedHIPKernel:
+    """Track-B K-major Half-LDS FP16 MMAC candidate for plain MatMul.
+
+    This is deliberately separate from the D05-safe fused path.  It uses the
+    v2 half-LDS implementation and the native ``16x16x16_f16`` MMAC primitive.
+    For ``split_k > 1`` the primary kernel writes deterministic FP32 partials
+    and a second kernel performs an ordered reduction with vectorized FP16
+    writeback.  The extended catalog is the only caller allowed to expose it.
+    """
+    if (bm, bn, wm, wn) != (128, 128, 2, 2):
+        raise ValueError("kmaj_f16_mmac is fixed to 128x128 w=2x2")
+    if bk not in (32, 64):
+        raise ValueError("kmaj_f16_mmac supports bk in {32,64}")
+    if split_k < 1 or split_k > 5:
+        raise ValueError("split_k must be in [1,5]")
+    if bk == 64 and pipeline == "reg_prefetch":
+        raise ValueError("bk=64 requires double_buffer")
+
+    base = make_mmac_gemm_v2_hip(
+        symbol=symbol,
+        precision="f16_mmac",
+        bm=bm,
+        bn=bn,
+        bk=bk,
+        wm=wm,
+        wn=wn,
+        pad_a=4,
+        pad_b=4,
+        b_layout="transposed_vec4",
+        pipeline="double_buffer" if pipeline == "double_buffer" else "reg_prefetch",
+        group_m=group_m,
+        fused_epilogue="plain",
+        vec_store=True,
+    )
+    if split_k == 1:
+        knobs = dict(base.knobs)
+        knobs.update({"precision": "kmaj_f16_mmac", "layout": "kmaj_half_lds", "split_k": 1})
+        return GeneratedHIPKernel(
+            symbol=base.symbol,
+            hip_source=base.hip_source.replace("Silicon-verified v2", "Track-B kmaj_f16_mmac"),
+            launch_spec=base.launch_spec,
+            primitive_id="mmac_kmaj_half_lds_f16",
+            knobs=knobs,
+        )
+
+    source = base.hip_source
+    source = source.replace(
+        "__half* __restrict__ output",
+        "float* __restrict__ partial",
+        1,
+    )
+    source = source.replace(
+        "    const int n0 = tile_n * BN;\n",
+        "    const int n0 = tile_n * BN;\n"
+        "    const int split_id = blockIdx.y;\n"
+        "    const size_t plane = static_cast<size_t>(HIP_DIM_M) * static_cast<size_t>(HIP_DIM_N);\n",
+        1,
+    )
+    old_store = (
+        "output[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = "
+        "slot_gemm_epilogue(acc[ti][tj][i]);"
+    )
+    new_store = (
+        "partial[static_cast<size_t>(split_id) * plane + "
+        "static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = acc[ti][tj][i];"
+    )
+    if old_store not in source:
+        raise ValueError("unexpected v2 kmaj_f16 epilogue anchor")
+    source = source.replace(old_store, new_store, 1)
+    reduce_symbol = f"{symbol}_reduce"
+    source += f"""
+extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
+    const float* __restrict__ partial,
+    __half* __restrict__ output
+) {{
+    constexpr int SPLIT_K = {split_k};
+    const size_t plane = static_cast<size_t>(HIP_DIM_M) * static_cast<size_t>(HIP_DIM_N);
+    const size_t idx4 = (static_cast<size_t>(blockIdx.x) * 256u + threadIdx.x) * 4u;
+    if (idx4 >= plane) return;
+    if (idx4 + 3u < plane) {{
+        float4 s = *reinterpret_cast<const float4*>(partial + idx4);
+        #pragma unroll
+        for (int k = 1; k < SPLIT_K; ++k) {{
+            const float4 p = *reinterpret_cast<const float4*>(partial + static_cast<size_t>(k) * plane + idx4);
+            s.x += p.x; s.y += p.y; s.z += p.z; s.w += p.w;
+        }}
+        __half2* out2 = reinterpret_cast<__half2*>(output + idx4);
+        out2[0] = __halves2half2(hlk_f32_to_f16_rn(s.x), hlk_f32_to_f16_rn(s.y));
+        out2[1] = __halves2half2(hlk_f32_to_f16_rn(s.z), hlk_f32_to_f16_rn(s.w));
+    }} else {{
+        for (int e = 0; e < 4; ++e) {{
+            const size_t idx = idx4 + static_cast<size_t>(e);
+            if (idx >= plane) continue;
+            float s = partial[idx];
+            #pragma unroll
+            for (int k = 1; k < SPLIT_K; ++k) s += partial[static_cast<size_t>(k) * plane + idx];
+            output[idx] = hlk_f32_to_f16_rn(s);
+        }}
+    }}
+}}
+"""
+    launch = HIPLaunchSpec(
+        symbol=symbol,
+        block=base.launch_spec.block,
+        grid_expr=(f"ceildiv(HIP_DIM_M, {bm}) * ceildiv(HIP_DIM_N, {bn})", str(split_k), "1"),
+        shared_bytes_expr=base.launch_spec.shared_bytes_expr,
+        workspace=(((split_k, "HIP_DIM_M", "HIP_DIM_N"), "float32"),),
+        extra_calls=(HIPLaunchSpec(
+            symbol=reduce_symbol,
+            block=(256, 1, 1),
+            grid_expr=("ceildiv(HIP_DIM_M * HIP_DIM_N, 1024)", "1", "1"),
+            shared_bytes_expr="0",
+            arg_indices=(2, 1),
+        ),),
+    )
+    knobs = dict(base.knobs)
+    knobs.update({"precision": "kmaj_f16_mmac", "layout": "kmaj_half_lds", "split_k": split_k})
+    return GeneratedHIPKernel(
+        symbol=symbol,
+        hip_source=source,
+        launch_spec=launch,
+        primitive_id="mmac_kmaj_half_lds_f16_splitk",
+        knobs=knobs,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Skeleton catalog bridge for LLM-guided multi-shape HIP agents (`HIP-Forge v3`)
 # ---------------------------------------------------------------------------
@@ -3540,6 +3677,8 @@ def describe_skeleton_for_task(task_key: str, *, extended_catalog: bool = False)
     if extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1"):
         if "kmaj_f32_mmac" not in allowed["precision"]:
             allowed["precision"].append("kmaj_f32_mmac")
+        if task_key == "matmul_v1" and "kmaj_f16_mmac" not in allowed["precision"]:
+            allowed["precision"].append("kmaj_f16_mmac")
         allowed["split_k"] = [1, 2, 3, 4, 5]
     return {
         "task_key": task_key,
@@ -3566,6 +3705,8 @@ def instantiate_skeleton(
     }
     if extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1"):
         allowed["precision"].append("kmaj_f32_mmac")
+        if task_key == "matmul_v1":
+            allowed["precision"].append("kmaj_f16_mmac")
         allowed["split_k"] = [1, 2, 3, 4, 5]
     defaults: dict[str, object] = spec["defaults"]  # type: ignore[assignment]
     merged: dict[str, object] = dict(defaults)
@@ -3576,6 +3717,18 @@ def instantiate_skeleton(
             raise ValueError(f"invalid value {val!r} for knob {key!r}; allowed={allowed[key]}")
         merged[key] = val
     fixed: dict[str, object] = dict(spec.get("fixed_kwargs", {}))  # type: ignore[arg-type]
+    if extended_catalog and task_key == "matmul_v1" and merged.get("precision") == "kmaj_f16_mmac":
+        return make_mmac_gemm_kmaj_f16_hip(
+            symbol=symbol,
+            bm=int(merged.get("bm", 128)),
+            bn=int(merged.get("bn", 128)),
+            bk=int(merged.get("bk", 32)),
+            wm=int(merged.get("wm", 2)),
+            wn=int(merged.get("wn", 2)),
+            pipeline="double_buffer" if merged.get("pipeline") == "double_buffer" else "reg_prefetch",
+            group_m=int(merged.get("group_m", 8)),
+            split_k=int(merged.get("split_k", 1)),
+        )
     if extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1") and merged.get("precision") == "kmaj_f32_mmac":
         return make_mmac_gemm_kmaj_hip(
             symbol=symbol,

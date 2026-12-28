@@ -28,6 +28,7 @@ from optimization.hip_gfx936_library import (
     make_layernorm_hip,
     make_mmac_gemm_hip,
     make_mmac_gemm_kmaj_hip,
+    make_mmac_gemm_kmaj_f16_hip,
     make_mmac_gemm_v2_hip,
     make_reduce_sum_hip,
     make_residual_rmsnorm_hip,
@@ -198,7 +199,36 @@ def candidate_grid(
         if enable_extended_catalog:
             v2_candidates = candidate_grid(task_key, regime_id, kernel_gen="v2")
             kmaj_candidates = candidate_grid(task_key, regime_id, kernel_gen="v3")
-            return v2_candidates + [gk for gk in kmaj_candidates if int(gk.knobs.get("split_k", 1)) == 1]
+            ext = v2_candidates + [gk for gk in kmaj_candidates if int(gk.knobs.get("split_k", 1)) == 1]
+            if task_key == "matmul_v1":
+                f16_specs = [
+                    (32, "reg_prefetch", 1),
+                    (32, "reg_prefetch", 2),
+                    (32, "reg_prefetch", 3),
+                    (32, "reg_prefetch", 4),
+                    (32, "reg_prefetch", 5),
+                    (64, "double_buffer", 1),
+                    (64, "double_buffer", 2),
+                    (64, "double_buffer", 3),
+                    (64, "double_buffer", 4),
+                    (64, "double_buffer", 5),
+                ]
+                for idx, (bk, pipe, split_k) in enumerate(f16_specs):
+                    try:
+                        ext.append(make_mmac_gemm_kmaj_f16_hip(
+                            symbol=f"mm4_{regime_id}_c{idx}",
+                            bm=128,
+                            bn=128,
+                            bk=bk,
+                            wm=2,
+                            wn=2,
+                            pipeline=pipe,  # type: ignore[arg-type]
+                            group_m=8,
+                            split_k=split_k,
+                        ))
+                    except ValueError:
+                        continue
+            return ext
         if kernel_gen == "v3":
             # K-major Half-LDS exact-promote FP32 MMAC with deterministic Split-K
             # (zero LDS pad, 0 bank conflicts, 16B A/B loads, 2x smaller LDS vs v2 f32_mmac!)
