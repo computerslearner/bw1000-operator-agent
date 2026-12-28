@@ -29,6 +29,10 @@ BLIND_FORBIDDEN_KEYS = (
     "recent_isa_diff",
     "verified_skill_hints",
     "flat_stagnation_signal",
+    "roofline",
+    "wave_eff",
+    "roofline_headroom",
+    "on_stagnation_skill_hints",
 )
 
 WALL_ONLY_FORBIDDEN_KEYS = (
@@ -42,6 +46,10 @@ WALL_ONLY_FORBIDDEN_KEYS = (
     "recent_isa_diff",
     "verified_skill_hints",
     "flat_stagnation_signal",
+    "roofline",
+    "wave_eff",
+    "roofline_headroom",
+    "on_stagnation_skill_hints",
     "numeric_precision_hint",
 )
 

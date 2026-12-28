@@ -58,6 +58,7 @@ from optimization.hip_seed_extractor import (
     initialize_portfolio_from_frozen_g0,
 )
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
+from optimization.hip_roofline import compute_shape_roofline
 from optimization.shape_gates import assess_windows
 from optimization.shape_registry import load_shape_spec, task_shapes
 from runner.device_package import LaunchGraph, checked_graph, prepare_launch
@@ -794,6 +795,7 @@ def _compute_optimization_headroom(
     last_gain: float | None,
     time_share_pct: float,
     conflict_signal: Mapping[str, Any] | None = None,
+    roofline: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute transparent, threshold-free optimization headroom strictly from measured signals."""
     score = 0
@@ -804,6 +806,23 @@ def _compute_optimization_headroom(
     if conflict_signal:
         score += 4
         reasons.append("pareto_conflict_needs_split")
+
+    # Roofline is an observable hardware signal and is only passed by the
+    # full_isa_pmc arm.  The thresholds are scheduling hints, never Gate 2/3
+    # criteria or a fixed business speedup target.
+    if roofline and roofline.get("observed", True):
+        min_util = roofline.get("min_roof_util")
+        avg_wave = roofline.get("avg_wave_eff")
+        if min_util is not None:
+            min_util = float(min_util)
+            if min_util < 0.45:
+                score += 4; reasons.append("roofline:low_util")
+            elif min_util < 0.70:
+                score += 2; reasons.append("roofline:mid_util")
+            elif min_util >= 0.88 and not flags:
+                score -= 1; reasons.append("near_roofline_peak")
+        if avg_wave is not None and float(avg_wave) < 0.80:
+            score += 3; reasons.append("wave_quantization:low_tail_util")
 
     flags = list((isa or {}).get("isa_flags") or ())
     if flags:
@@ -940,6 +959,33 @@ def build_judge_payload(
             san_pmc = _sanitize_pmc(st.get("pmc"))
             entry["static_isa"] = san_isa
             entry["pmc"] = san_pmc
+            # Derive roofline only for the evidence-bearing arm.  Shape IDs,
+            # dimensions and timings remain the same observations already
+            # visible to this arm.  Blind and wall-only payloads never receive
+            # these keys.
+            roof_rows: list[dict[str, Any]] = []
+            for row in rows:
+                sid = str(row["shape_id"])
+                tm = (timings if isinstance(timings, Mapping) else {}).get(sid) or {}
+                med = tm.get("g0_median_us", tm.get("median_us")) if isinstance(tm, Mapping) else None
+                grid = tm.get("grid_blocks") if isinstance(tm, Mapping) else None
+                precision = str((st.get("current_knobs") or {}).get("precision") or "")
+                if med is not None:
+                    roof_rows.append(compute_shape_roofline(task_key, row["values"], float(med), grid_blocks=grid, precision=precision))
+            if roof_rows:
+                utils = [float(x["roof_util"]) for x in roof_rows if x.get("roof_util") is not None]
+                waves = [float(x["wave_eff"]) for x in roof_rows if x.get("wave_eff") is not None]
+                bottlenecks = [str(x["bottleneck"]) for x in roof_rows if x.get("bottleneck")]
+                roof = {
+                    "min_roof_util": round(min(utils), 6) if utils else None,
+                    "avg_wave_eff": round(sum(waves) / len(waves), 6) if waves else None,
+                    "bottleneck_hint": max(set(bottlenecks), key=bottlenecks.count) if bottlenecks else None,
+                    "observed": any(isinstance((timings if isinstance(timings, Mapping) else {}).get(str(r["shape_id"])), Mapping) and ((timings if isinstance(timings, Mapping) else {}).get(str(r["shape_id"]) or {}).get("grid_blocks") is not None) for r in rows),
+                    "shapes": roof_rows,
+                }
+                entry["roofline"] = roof
+            else:
+                roof = None
             entry["optimization_headroom"] = _compute_optimization_headroom(
                 promoted_count=prom_cnt,
                 isa=san_isa,
@@ -947,6 +993,7 @@ def build_judge_payload(
                 last_gain=last_gain_map.get(rid),
                 time_share_pct=time_share,
                 conflict_signal=st.get("conflict_signal"),
+                roofline=roof,
             )
         regimes_view.append(entry)
 
@@ -1069,7 +1116,7 @@ def build_debugger_payload(
 SYSTEM_JUDGE = (
     "You are the Judge role in a BW1000 (gfx936, 80 CUs, Wave64, no AGPR) multi-shape HIP kernel optimizer. "
     "Pick ONE target_regime_id with the highest true optimization headroom based strictly on the provided evidence (NO fixed speedup target threshold). "
-    "Rank candidates primarily by optimization_headroom (tier/score/reasons from ISA defects, PMC stalls/amplification, and recent marginal gain vs parent), then unpromoted_base (promoted_count == 0), using est_time_share_pct / total_median_us as tie-breakers — do NOT waste rounds on regimes showing diminishing_returns while higher-headroom regimes exist. "
+    "Rank candidates primarily by optimization_headroom (tier/score/reasons from ISA defects, PMC stalls/amplification, measured roofline utilization and wave quantization, and recent marginal gain vs parent), then unpromoted_base (promoted_count == 0), using est_time_share_pct / total_median_us as tie-breakers — do NOT waste rounds on regimes showing diminishing_returns while higher-headroom regimes exist. "
     "NEVER pick a regime with cooldown=true while any non-cooled regime exists. "
     "NEVER repeat a knob dict already listed in that regime's already_tried_knobs. "
     "Follow skeleton.hardware_notes and put concrete JSON knob overrides in target_knobs_json matching skeleton.allowed_knobs. "
