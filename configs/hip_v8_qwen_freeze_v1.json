@@ -63,7 +63,8 @@
   "multiseed_ablation": {
     "operators": ["silu_fp16_dev_v1", "softmax_v1", "reduce_sum_v1"],
     "seeds": [101, 102, 103],
-    "skill_memory_path": "configs/hip_v8_verified_skill_memory.json"
+    "skill_memory_path": "configs/hip_v8_verified_skill_memory.json",
+    "skill_memory_mode": "on_stagnation"
   },
   "track_b_matmul": {
     "operators": ["matmul_v1", "matmul_bias_silu_v1"],

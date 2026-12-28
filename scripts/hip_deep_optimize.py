@@ -42,6 +42,7 @@ from optimization.hip_live_runner import (
     LiveBW1000EvaluatorBackend,
     _extract_timing_metrics,
     admit_bw1000_compute_card,
+    resolve_numa_local_cpu,
     validate_compute_card_selection,
 )
 from optimization.hip_multishape import (
@@ -853,12 +854,16 @@ def run_deep_optimize(args: argparse.Namespace) -> int:
     store = CandidateStore(STORE)
     g0_bundle = register_portfolio_bundle(store, portfolio, shape_spec=shape_spec)
 
+    if args.cpu_affinity.strip().lower() == "auto":
+        resolved_affinity = [int(resolve_numa_local_cpu(selected_card["runtime_index"], selected_card.get("pci_bus_id"))["cpu"])]
+    else:
+        resolved_affinity = [int(c) for c in args.cpu_affinity.split(",")]
     evaluator = LiveBW1000EvaluatorBackend(
         task_key=task_key,
         selected_card=selected_card,
         env=bound_env,
         shape_spec=shape_spec,
-        cpu_affinity=[int(c) for c in args.cpu_affinity.split(",")],
+        cpu_affinity=resolved_affinity,
     )
     print(f"=== [{task_key}] Running G0 baseline evaluation on Card {selected_card['runtime_index']} ({selected_card['pci_bus_id']}) ===", flush=True)
     g0_report, g0_rep_path = evaluator.run_evaluate_cli(g0_bundle.id, out_dir / "g0-baseline-eval", check_only=False)
@@ -1029,7 +1034,7 @@ def run_deep_optimize(args: argparse.Namespace) -> int:
 
     # Zero-tuning unseen holdout check (`configs/paired_agent_holdout_v1.json`)
     holdout_results: dict[str, Any] = {}
-    holdout_path = Path("configs/paired_agent_holdout_v1.json")
+    holdout_path = Path(args.holdout_spec)
     if args.check_holdout and holdout_path.is_file():
         h_spec = load_shape_spec(holdout_path)
         if task_key in {row["task_key"] for row in h_spec["tasks"]}:
@@ -1039,7 +1044,7 @@ def run_deep_optimize(args: argparse.Namespace) -> int:
                 selected_card=selected_card,
                 env=bound_env,
                 shape_spec=str(holdout_path),
-                cpu_affinity=[int(c) for c in args.cpu_affinity.split(",")],
+                cpu_affinity=resolved_affinity,
             )
             h_g0_bundle = register_portfolio_bundle(
                 store,
@@ -1129,6 +1134,7 @@ def run_deep_optimize(args: argparse.Namespace) -> int:
         "regime_confirmations": regime_confirmations,
         "pmc_diffs": pmc_diffs,
         "holdout": holdout_results,
+        "holdout_spec": str(args.holdout_spec),
     }
     _write_json(out_dir / "deep_opt_result.json", final_doc)
 
@@ -1179,6 +1185,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--card", type=int, required=True, help="Explicit idle card strictly in {4,5,6,7} (never 0-3).")
     parser.add_argument("--cpu-affinity", default="16")
     parser.add_argument("--shape-spec", default="configs/thesis_dev_v2_shapes.json")
+    parser.add_argument("--holdout-spec", default="configs/paired_agent_holdout_v1.json")
     parser.add_argument("--min-free-gib", type=int, default=40)
     parser.add_argument("--max-busy", type=int, default=10)
     parser.add_argument("--out", required=True)

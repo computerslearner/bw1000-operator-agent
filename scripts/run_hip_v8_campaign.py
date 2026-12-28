@@ -304,7 +304,7 @@ def _campaign_root(path: Path) -> Path:
     return path
 
 
-def _agent_command(cfg: Mapping[str, Any], op: str, card: int, out_dir: Path, seed: int, *, skill_memory: str | None = None, extended: bool = False) -> list[str]:
+def _agent_command(cfg: Mapping[str, Any], op: str, card: int, out_dir: Path, seed: int, *, skill_memory: str | None = None, skill_memory_mode: str | None = None, extended: bool = False) -> list[str]:
     model, flags = cfg["model"], cfg["campaign_flags"]
     cmd = [sys.executable, "-m", "agent.hip_skeleton_agent", "run", "--task", op, "--card", str(card),
            "--cpu-affinity", "auto", "--model-url", str(model["base_url"]), "--model-name", str(model["name"]),
@@ -319,12 +319,13 @@ def _agent_command(cfg: Mapping[str, Any], op: str, card: int, out_dir: Path, se
            "--max-busy", str(cfg["hardware_policy"]["max_busy_percent"]), "--out", str(out_dir)]
     if skill_memory:
         cmd.extend(["--skill-memory", skill_memory])
+        cmd.extend(["--skill-memory-mode", skill_memory_mode or "on_stagnation"])
     if extended:
         cmd.append("--enable-extended-catalog")
     return cmd
 
 
-def _run_agent(cfg: Mapping[str, Any], root: Path, op: str, card: int, seed: int, *, skill_memory: str | None = None, extended: bool = False) -> dict[str, Any]:
+def _run_agent(cfg: Mapping[str, Any], root: Path, op: str, card: int, seed: int, *, skill_memory: str | None = None, skill_memory_mode: str | None = None, extended: bool = False) -> dict[str, Any]:
     root.mkdir(parents=True, exist_ok=True)
     for child in sorted(root.iterdir()):
         if child.is_dir() and _audit_pass(child):
@@ -338,7 +339,7 @@ def _run_agent(cfg: Mapping[str, Any], root: Path, op: str, card: int, seed: int
         run_dir = root / f"seed{actual_seed}-a{attempt}"
         run_dir.mkdir(parents=True, exist_ok=True)
         with (run_dir / "run.log").open("w", encoding="utf-8") as log:
-            proc = subprocess.run(_agent_command(cfg, op, card, run_dir, actual_seed, skill_memory=skill_memory, extended=extended),
+            proc = subprocess.run(_agent_command(cfg, op, card, run_dir, actual_seed, skill_memory=skill_memory, skill_memory_mode=skill_memory_mode, extended=extended),
                                   cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=False)
         verdict = _audit_run(run_dir, env) if (run_dir / "trajectory.json").is_file() else "NO_TRAJECTORY"
         if scan_secrets(run_dir):
@@ -419,11 +420,12 @@ def run_stage(cfg: Mapping[str, Any], out_dir: Path, stage: str, concurrency: st
     if stage == "track_b":
         results = [_run_track_b_item(cfg, out_dir, item, cards[index % len(cards)]) for index, item in enumerate(plan)]
     elif stage == "ablation":
+        skill_memory_mode = str(cfg.get("multiseed_ablation", {}).get("skill_memory_mode", "always"))
         def work(pair: tuple[int, Mapping[str, Any]]) -> dict[str, Any]:
             index, item = pair
             label = "skill_on" if item["skill"] else "skill_off"
             root = out_dir / "ablation" / str(item["op"]) / f"seed{item['seed']}" / label
-            return _run_agent(cfg, root, str(item["op"]), cards[index % len(cards)], int(item["seed"]), skill_memory=str(item["skill"]) if item["skill"] else None)
+            return _run_agent(cfg, root, str(item["op"]), cards[index % len(cards)], int(item["seed"]), skill_memory=str(item["skill"]) if item["skill"] else None, skill_memory_mode=skill_memory_mode)
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(cards)) as pool:
             results = list(pool.map(work, list(enumerate(plan))))
     else:

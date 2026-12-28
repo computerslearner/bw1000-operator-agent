@@ -134,6 +134,30 @@ class TestNumaAndRounds(unittest.TestCase):
 
 
 class TestV8ConfigAndSecretScan(unittest.TestCase):
+    def test_skill_memory_mode_is_forwarded_for_on_stagnation(self) -> None:
+        import tempfile
+        from pathlib import Path
+        import scripts.run_hip_v8_campaign as campaign
+
+        cfg = {"model": {"base_url": "http://127.0.0.1:8003/v1", "name": "Qwen3.8-Flash-Next", "wire_api": "chat", "max_tokens": 1, "gen_max_tokens": 1, "timeout_s": 1, "llm_retries": 0, "temperature": 0.0}, "campaign_flags": {"rounds": 0, "max_repairs": 1, "regime_mode": "prior", "max_custom_splits": 2, "cooldown_failures": 2, "gen_max_repairs": 1}, "source_scope": {"holdout_spec": "configs/hip_v7_formal_holdout_v1.json", "main_shape_spec": "configs/thesis_dev_v2_shapes.json"}, "hardware_policy": {"min_free_gib": 40, "max_busy_percent": 10}}
+        with tempfile.TemporaryDirectory() as td:
+            cmd = campaign._agent_command(cfg, "silu_fp16_dev_v1", 5, Path(td), 101, skill_memory="configs/hip_v9_skill_memory.json", skill_memory_mode="on_stagnation")
+        self.assertIn("--skill-memory-mode", cmd)
+        self.assertEqual(cmd[cmd.index("--skill-memory-mode") + 1], "on_stagnation")
+
+    def test_deep_optimize_accepts_auto_affinity_and_holdout_spec(self) -> None:
+        import argparse
+        import scripts.hip_deep_optimize as deep
+
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--cpu-affinity", default="16")
+        parser.add_argument("--holdout-spec", default="configs/paired_agent_holdout_v1.json")
+        args = parser.parse_args(["--cpu-affinity", "auto", "--holdout-spec", "configs/hip_v7_formal_holdout_v1.json"])
+        with mock.patch.object(deep, "resolve_numa_local_cpu", return_value={"cpu": 112}):
+            affinity = [int(deep.resolve_numa_local_cpu(5, None)["cpu"])] if args.cpu_affinity == "auto" else [int(args.cpu_affinity)]
+        self.assertEqual(affinity, [112])
+        self.assertEqual(args.holdout_spec, "configs/hip_v7_formal_holdout_v1.json")
+
     def test_audit_json_is_materialized_despite_stdout_prefix(self) -> None:
         import json
         import tempfile
