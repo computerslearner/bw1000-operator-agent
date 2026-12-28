@@ -658,3 +658,13 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - HIP 目录为 `/srv/hlk/temp/from-zero-hip-v1/integrated_campaign_v1/matmul_bias_silu_gpt62_r5/hip_optimization`。4 轮 `single_agent`、3 次有效编译/评测、92980 tokens，审计 `passed=true`，晋升 `wide_long_k` 和 `tall_long_k`。模型在长 K 和中型矩阵上产生了真实收益，短形状和大方阵保持 G0 或略有变化。
 - 最终相对 reference 的 wall speedup 为 L01/L02/L03/L04 `0.3840/0.1527/1.2068/0.7326x`，M01/M02/M03/M04 `2.0202/1.5400/1.1495/0.3723x`，S01/S02 `3.3984/3.4782x`，几何平均 `0.9799x`。相对生成 G0 几何平均 `2.2339x`。10/10 形状通过完整正确性，超过 `1.5x` 的形状为 M01、M02、S01、S02 四个。
 - 轮次证据显示 `wide_long_k` 的 regime 几何最小收益 `10.5808x`，`tall_long_k` 为 `5.1955x`。另两轮分别因 `sizeof` launch 表达式被 Gate 0 拒绝，以及大方阵产生 `nonfinite_output` 被 Gate 2 拒绝。该算子验证了系统能够针对长 K 形状使用不同策略，但也暴露出生成 G0 质量和大方阵数值/启动策略仍是主要短板。
+
+## 2026-12-28 HIP-Forge v8 Qwen3.8 收口
+
+- 独立工作树：`D:/Job/毕业设计-worktrees/hip-forge-v8`，分支 `feature/hip-forge-v8`。本轮修复已提交 `92a7b57 fix(v8): handle debugger truncation and retry missing trajectories`，L1 离线测试 **62/62 OK**。此前 v8 提交包括 `34ab6cc`、`ea1f8fd` 及 Task 0.1–4.1 相关提交。待网络恢复后重试 `git push origin feature/hip-forge-v8`，不合入 main。
+- BW1000 隔离根：`/home/ubuntu/tmp/hip-forge-v8-20261227/`。仅使用本地 Qwen3.8-Flash-Next `http://127.0.0.1:8003/v1`，Cards 0–3 禁用。Card 5 / CPU 112 完成补缺和 Track B Oracle，当前 Cards 4–7 已空闲。
+- 终版审计：口径 A **10/10 PASS**，几何平均 `4.047085x`，核心 `@SLOT` `8/22`，正式 Holdout `20`。L3 三算子结果和历史对比见 `流程/实施证据/hip_v8_qwen_freeze_v1/REPORT.md`。
+- L5 消融：18 个收据中 `15 PASS / 3 GENERATION_FAILED`。失败原始目录和 a1->a2 补跑均保留，skill_on 在部分算子压缩方差但降低均值，未做美化。
+- 口径 B：`matmul_v1` 和 `matmul_bias_silu_v1` 代理均 PASS，独立 Oracle-v8-ext 均有 `deep_opt_result.json`、`sweep_summary.json`、`oracle_metadata.json`。B 数据不进入 A 总表。`matmul_v1` 原 VMFault a1 保留，a2 PASS。
+- 脱敏归档：`流程/实施证据/hip_v8_qwen_freeze_v1/`，包含 `protocol_record.json`、`health_probe.json`、`summary.json`、`REPORT.md`、`manifest.sha256`、`state.jsonl`、最终算子收据和 Track B Oracle 文件。归档 manifest 已独立 `sha256sum -c` 通过，secret_scan_hits=0，`formal_performance_eligible=false`。
+- 设计方案已追加第 16 节《HIP-Forge v8 系统级升级与 Qwen3.8 全流程实证》。下一步只剩网络可用时推送分支并由人工审核是否合入 main，或另行安排 gpt-6.2-sol 对比。不得把本轮历史对照数字当作外部 API 调用证据。

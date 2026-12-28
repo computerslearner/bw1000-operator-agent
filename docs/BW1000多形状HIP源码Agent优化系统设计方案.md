@@ -665,3 +665,29 @@ python -m analysis.hip_multishape_audit temp/hip_run_01 --output temp/hip_run_01
 1. **分层门控与核心槽位彻底验证成功（G1/G2 均已兑现）**：全部 `24/24` 次运行 **`epilogue_slot_attempts = 0`**；双模型合计取得 **`8` 次真实 `core` `@SLOT` 净晋升**（横跨 4 大算子族），两模型总体均值双双刷新历史新高（**`Qwen3.8`: `4.1757x` / `95/100`**，**`gpt-6.2-sol`: `4.0371x` / `89/100`**），并分别在 **`softmax_v1`（`+21.0%`）** 与 **`reduce_sum_v1`（`+5.9%`）** 上正面超越无 LLM Oracle 上限（`gpt-6.2-sol` `matmul*` 与 `rmsnorm` 较 `v6.3` 分别暴涨 **`+27.1%` / `+29.6%` / `+23.3%`**）。
 2. **双模型一致证伪了“纯单组起步替代异构先验分族”的假设（G3 清晰边界）**：4 组 `single` 运行中 `0/4` 触发自主拆族，尤其在异构 `reduce_sum_v1` 上两模型均因 6/6 全形状抖动停滞在 `0.97x PT`（而同模型 `prior` 分别达 `1.83x` / `2.47x` 超 Oracle）；说明**结构化先验分族对异构归约/矩阵乘不可或缺**，后续应研究“粗先验起步 + 异常子集自动隔离重测”，而非完全放弃先验分族。
 3. **诚实保留的后续研究点**：① 全部结果仍属开发评测（`formal_performance_eligible=false`），未开展多窗正式冻结验收；② `silu_fp16_dev_v1` 核心槽位两模型均为 `0/8`（各 `4` 次 `gate1_compile`），需改进 `SILU_MAIN_LOOP` 变量/内置函数提示；③ `tall_narrow` 族在 `Qwen3.8` `rmsnorm_v1`（`9.02x → 7.61x` 跨种子波动）与 `reduce_sum_v1` 上仍受短核抖动影响。
+
+## 16. HIP-Forge v8 系统级升级与 Qwen3.8 全流程实证（2026-12-28）
+
+本节记录 HIP-Forge v8 在独立分支 `feature/hip-forge-v8`、BW1000 隔离目录 `/home/ubuntu/tmp/hip-forge-v8-20261227/` 上的 Qwen3.8-Flash-Next 全流程结果。模型端点固定为 `http://127.0.0.1:8003/v1`，Cards 0–3 全程禁用，补缺和 Track B Oracle 使用 Card 5、CPU 112，原生启动器门禁 `HLK_FORBID_CTYPE_FALLBACK=1` 保持开启。`formal_performance_eligible=false`。
+
+### 16.1 口径 A 主表
+
+口径 A 保持 v7 同骨架和 `configs/thesis_dev_v2_shapes.json`，不启用 extended catalog。十个算子全部完成最终审计，结果为 `10/10 PASS`，几何平均相对 PyTorch 为 **4.047085x**，核心 `@SLOT` 命中率为 `8/22=0.363636`，共记录 20 个正式 Holdout H01/H02 路由。各算子明细、unstable 轮次和 Holdout 数量见归档 `流程/实施证据/hip_v8_qwen_freeze_v1/REPORT.md` 与 `summary.json`。
+
+历史对照只作为结果解释，不代表本轮调用外部模型。v8 Qwen 4.047085x 相对 v2 Qwen3.8 3.7070x 提升 0.340085x，相对 v2 gpt-6.2-sol 4.0290x 提升 0.018085x，相对 v7 dev 4.1757x 低 0.128615x。该差异应结合本轮环境、轮次和收据独立解释，不能混合冻结口径。
+
+### 16.2 L3 靶向与 L5 消融
+
+L3 三个靶向算子均 PASS。SiLU 从 targeted 3.5678x 到最终 3.7116x，Softmax 从 3.0760x 到 3.1928x，SwiGLU 从 4.5337x 回落到 4.1032x，说明靶向阶段收益不会自动转化为全量最终均值。
+
+L5 使用 seed 101/102/103、skill_off/skill_on、t=4.303 的 N=3 统计。18 个收据中 15 个 PASS，3 个 `GENERATION_FAILED` 收据原样保留。skill_on 在 SiLU 和 Softmax 上压缩了方差，但均值低于 skill_off。ReduceSum 的补跑仍暴露生成失败，不能把缺失结果填成成功或美化均值。
+
+### 16.3 口径 B 矩阵乘专题
+
+口径 B 显式启用 `--enable-extended-catalog`，并为 `matmul_v1`、`matmul_bias_silu_v1` 分别生成独立 Oracle-v8-ext。两项代理实测均 PASS，独立 Oracle 均落盘 `deep_opt_result.json`、`sweep_summary.json` 和 `oracle_metadata.json`。Track B 不计入口径 A 总表。M04/L03/L04 的专项收益和代理/Oracle 对照见归档报告 Table 4。
+
+### 16.4 失败、补跑与安全收口
+
+Track A `reduce_sum_v1/seed2026-a1` 原始缺失以 `seed2027-a2` 补跑并 PASS，a1 保留。Track B `matmul_v1/seed2026-a1` 的实卡 VMFault 保留，`seed2027-a2` PASS。`matmul_bias_silu_v1` 首次目录因隔离工作目录缺少 shape spec 的基础设施错误保留，随后以 seed+1 在正确 repo 根目录补跑并 PASS。所有这些过程记录均未覆盖旧收据。
+
+独立密钥扫描为 0 hits，campaign/request 收据未发现 gpt-6.2-sol 或外部端点调用，`manifest.sha256` 可在归档目录独立复算并通过。BW1000 Cards 4–7 已回归空闲。分支尚未合入 main，等待人工审核。
