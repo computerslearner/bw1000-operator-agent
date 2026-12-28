@@ -134,6 +134,34 @@ class TestNumaAndRounds(unittest.TestCase):
 
 
 class TestV8ConfigAndSecretScan(unittest.TestCase):
+    def test_audit_json_is_materialized_despite_stdout_prefix(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+        import scripts.run_hip_v8_campaign as campaign
+
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            completed = mock.Mock(stdout="warning: local compiler note\n{\"verdict\": \"PASS\", \"receipts_verified\": 10}\n", stderr="")
+            with mock.patch.object(campaign.subprocess, "run", return_value=completed):
+                self.assertEqual(campaign._audit_run(run_dir, {}), "PASS")
+            receipt = json.loads((run_dir / "audit.json").read_text(encoding="utf-8"))
+            self.assertEqual(receipt["verdict"], "PASS")
+            self.assertFalse((run_dir / "audit.stdout.log").exists())
+
+    def test_audit_invalid_stdout_is_kept_as_diagnostic(self) -> None:
+        import tempfile
+        from pathlib import Path
+        import scripts.run_hip_v8_campaign as campaign
+
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            completed = mock.Mock(stdout="audit crashed before producing JSON\n", stderr="traceback\n")
+            with mock.patch.object(campaign.subprocess, "run", return_value=completed):
+                self.assertEqual(campaign._audit_run(run_dir, {}), "AUDIT_ERROR")
+            self.assertTrue((run_dir / "audit.stdout.log").is_file())
+            self.assertTrue((run_dir / "audit.stderr.log").is_file())
+
     def test_ablation_stats_keep_completion_and_observed_pass_values(self) -> None:
         from scripts.run_hip_v8_campaign import _stats
 

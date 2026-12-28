@@ -261,16 +261,38 @@ def _audit_pass(run_dir: Path) -> bool:
         return False
 
 
+def _decode_audit_json(stdout: str) -> dict[str, Any] | None:
+    """Extract the audit object even when the module emits harmless prefixes.
+
+    The audit CLI normally prints one JSON object.  A compiler/runtime warning
+    on stdout must not turn a valid audit into a false ``NO_AUDIT`` receipt, so
+    scan JSON object boundaries and accept the first object carrying a verdict.
+    Invalid output is retained separately by ``_audit_run`` for diagnosis.
+    """
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"\{", stdout):
+        try:
+            value, _ = decoder.raw_decode(stdout[match.start():])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict) and "verdict" in value:
+            return value
+    return None
+
+
 def _audit_run(run_dir: Path, env: Mapping[str, str]) -> str:
     proc = subprocess.run([sys.executable, "-m", "analysis.hip_skeleton_audit", str(run_dir)], cwd=ROOT, env=dict(env), capture_output=True, text=True, check=False)
-    if proc.stdout.strip():
-        (run_dir / "audit.json").write_text(proc.stdout, encoding="utf-8")
+    parsed = _decode_audit_json(proc.stdout)
+    if parsed is not None:
+        _write_json(run_dir / "audit.json", parsed)
+    elif proc.stdout.strip():
+        # Keep diagnostics without pretending that they are a machine-readable
+        # audit receipt.  This prevents a stale/invalid JSON file from being
+        # interpreted as a PASS or silently hiding the actual failure.
+        (run_dir / "audit.stdout.log").write_text(proc.stdout, encoding="utf-8")
     if proc.stderr.strip():
         (run_dir / "audit.stderr.log").write_text(proc.stderr, encoding="utf-8")
-    try:
-        return json.loads(proc.stdout).get("verdict", "AUDIT_ERROR")
-    except json.JSONDecodeError:
-        return "AUDIT_ERROR"
+    return str(parsed.get("verdict", "AUDIT_ERROR")) if parsed is not None else "AUDIT_ERROR"
 
 
 def _campaign_root(path: Path) -> Path:
