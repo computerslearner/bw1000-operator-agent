@@ -1,6 +1,7 @@
 import unittest
 
 from agent.hip_skeleton_agent import build_judge_payload
+from optimization.hip_v7_preflight import check_static_bounds_hazards
 
 
 class V9AgentRooflineTest(unittest.TestCase):
@@ -20,6 +21,12 @@ class V9AgentRooflineTest(unittest.TestCase):
         self.assertIn("wave_quantization:low_tail_util", row["optimization_headroom"]["reasons"])
         self.assertNotIn("roofline", wall["regimes"][0])
         self.assertNotIn("roofline", blind["regimes"][0])
+
+    def test_static_bounds_checker_is_conservative(self):
+        safe = "uint4* p; int idx=0; if (idx < n_vec) out[idx] = p[idx];"
+        self.assertEqual(check_static_bounds_hazards(safe)["errors"], [])
+        bad = "uint4* row_ptr; auto* q = reinterpret_cast<uint4*>(row_ptr); q[0] = q[1];"
+        self.assertTrue(check_static_bounds_hazards(bad)["errors"])
 
 
 if __name__ == "__main__":

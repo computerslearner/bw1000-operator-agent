@@ -21,6 +21,33 @@ _BLOCK_CONST_RE = re.compile(
 )
 
 
+def check_static_bounds_hazards(source: str) -> dict[str, list[dict[str, str]]]:
+    """Lightweight, conservative pointer-bound checks for generated HIP.
+
+    The checker intentionally reports only unmistakable hazards.  It does not
+    attempt to prove arbitrary C++ control flow and therefore avoids rejecting
+    existing v8 PASS kernels.  Callers may surface the result as Gate-0
+    warnings or errors according to their policy.
+    """
+    text = _strip_cpp_comments_and_strings(source)
+    warnings: list[dict[str, str]] = []
+    errors: list[dict[str, str]] = []
+    # A vector pointer indexed in a source with no visible element bound is a
+    # review warning.  Common full_mn/n_vec guards are accepted globally.
+    for match in re.finditer(r"\b(?:const\s+)?uint4\s*\*\s*(\w+)", text):
+        name = match.group(1)
+        if not re.search(rf"\b{re.escape(name)}\s*\[", text):
+            continue
+        if not re.search(r"\b(?:n_vec|idx|col|row|full_mn)\b", text):
+            warnings.append({"code": "VECTOR_POINTER_BOUND_REVIEW", "message": f"uint4 pointer {name} is indexed without an obvious n_vec/index guard"})
+    # Reinterpreting a row pointer as uint4 without either the project alignment
+    # helper or an explicit aligned-N condition is a concrete tail hazard.
+    for match in re.finditer(r"reinterpret_cast\s*<\s*uint4\s*\*>\s*\(\s*(row_ptr|row)\b", text):
+        if "hlk_is_aligned16" not in text and not re.search(r"HIP_DIM_N\s*%\s*8\s*==\s*0", text):
+            errors.append({"code": "UNGUARDED_UINT4_ROW_CAST", "message": "reinterpret_cast<uint4*> on row pointer lacks hlk_is_aligned16 or aligned-N guard"})
+    return {"warnings": warnings, "errors": errors}
+
+
 def _strip_launch_and_thread_constants(source: str) -> str:
     """Mask comments/strings via shared C++ lexer, `__launch_bounds__(...)`, and block-thread `constexpr int`."""
     stripped = _strip_cpp_comments_and_strings(source)
@@ -44,6 +71,14 @@ def preflight_hip_variant_v7(
         extra_probe_dims=extra_probe_dims,
         custom_splits=custom_splits,
     )
+    hazards = check_static_bounds_hazards(variant.hip_source)
+    if hazards["errors"] or hazards["warnings"]:
+        rep = HIPPreflightReport(
+            passed=rep.passed and not hazards["errors"],
+            errors=[*rep.errors, *hazards["errors"]],
+            warnings=[*rep.warnings, *hazards["warnings"]],
+            resolved_launches=dict(rep.resolved_launches),
+        )
     if rep.passed or not rep.errors:
         return rep
 

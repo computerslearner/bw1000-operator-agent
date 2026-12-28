@@ -1120,7 +1120,7 @@ SYSTEM_JUDGE = (
     "NEVER pick a regime with cooldown=true while any non-cooled regime exists. "
     "NEVER repeat a knob dict already listed in that regime's already_tried_knobs. "
     "Follow skeleton.hardware_notes and put concrete JSON knob overrides in target_knobs_json matching skeleton.allowed_knobs. "
-    "Never invent unmeasured counters. Output strictly valid JSON matching the schema."
+    "Never invent unmeasured counters. Keep internal reasoning concise and focused on the reported headroom. Output strictly valid JSON matching the schema."
 )
 
 SYSTEM_CODER = (
@@ -1231,6 +1231,7 @@ SYSTEM_GEN_DEBUGGER = (
     "Repair ONLY the failing Gate 0/1/2 error in `candidate_0` using `failure_diagnostic` so all 10 shapes pass strictly. "
     "Preserve the exact `extern \"C\" __global__ void <required_symbol>(...)` signature, use ONLY `//` and `ceildiv` in launch expressions "
     "(never `/` or `>>`), never hardcode literal shape dims, and never use CUDA `__shfl_*_sync` / `0xffffffff` or redefine `hlk_*`. "
+    "Keep internal reasoning concise and focused strictly on the reported error; do not enumerate unchanged shapes or emit dead alternatives. "
     "Output strictly valid JSON matching the schema."
 )
 
@@ -2037,6 +2038,7 @@ def run_skeleton_campaign(
         ledger["completion_tokens"] += res.completion_tokens
 
     gen_record: dict[str, Any] | None = None
+    judge_truncation_skips = 0
     c0_isa: dict[str, Any] | None = None
     if from_scratch:
         abi = build_task_abi_contract(task_key, shape_spec=shape_spec)
@@ -2094,7 +2096,7 @@ def run_skeleton_campaign(
             last_gen_err = {
                 "failed_stage": g_out.failed_stage,
                 "failure_diagnostic": g_out.diagnostic[:1800],
-                "failing_hip_source": cand_src[:6000],
+                "failing_hip_source": cand_src[:4200],
             }
             if g_idx < int(gen_max_repairs):
                 try:
@@ -2309,16 +2311,32 @@ def run_skeleton_campaign(
                 j_sys, j_schema = SYSTEM_JUDGE_SPLIT, JUDGE_SPLIT_SCHEMA
             else:
                 j_sys, j_schema = SYSTEM_JUDGE, JUDGE_SCHEMA
-            j_res = transport.invoke(
-                role="judge",
-                system_prompt=j_sys,
-                user_payload=j_payload,
-                schema=j_schema,
-                receipt_dir=rdir / "judge",
-                max_tokens=max_tokens,
-            )
-            _charge("judge", j_res)
-            j_dec = j_res.parsed
+            try:
+                j_res = transport.invoke(
+                    role="judge",
+                    system_prompt=j_sys,
+                    user_payload=j_payload,
+                    schema=j_schema,
+                    receipt_dir=rdir / "judge",
+                    max_tokens=max_tokens,
+                )
+                _charge("judge", j_res)
+                j_dec = j_res.parsed
+            except ValueError as exc:
+                if "model_output_truncated" not in str(exc) or judge_truncation_skips >= 2:
+                    raise
+                judge_truncation_skips += 1
+                rid_fallback = _pick_non_cooled_regime(grouped, regime_state, list(grouped))
+                j_dec = {
+                    "target_regime_id": rid_fallback,
+                    "hypothesis": "deterministic fallback after truncated judge response",
+                    "preferred_action": "instantiate_skeleton",
+                    "target_knobs_json": "{}",
+                    "stop_early": False,
+                }
+                if "split_rule_json" in j_schema.get("properties", {}):
+                    j_dec["split_rule_json"] = ""
+                rec["judge_truncation_fallback"] = {"skip": judge_truncation_skips, "error": str(exc)[:400]}
             rec["judge"] = j_dec
             if j_dec.get("stop_early"):
                 rec["stopped_early"] = True
