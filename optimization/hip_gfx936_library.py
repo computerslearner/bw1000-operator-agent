@@ -3363,7 +3363,7 @@ def make_mmac_gemm_kmaj_f16_hip(
     bk: int = 32,
     wm: int = 2,
     wn: int = 2,
-    pipeline: Literal["reg_prefetch", "double_buffer"] = "reg_prefetch",
+    pipeline: Literal["sync", "reg_prefetch", "double_buffer"] = "reg_prefetch",
     group_m: int = 8,
     split_k: int = 1,
 ) -> GeneratedHIPKernel:
@@ -3381,8 +3381,8 @@ def make_mmac_gemm_kmaj_f16_hip(
         raise ValueError("kmaj_f16_mmac supports bk in {32,64}")
     if split_k < 1 or split_k > 5:
         raise ValueError("split_k must be in [1,5]")
-    if bk == 64 and pipeline == "reg_prefetch":
-        raise ValueError("bk=64 requires double_buffer")
+    if bk == 64 and pipeline != "sync":
+        raise ValueError("bk=64 uses a single-buffer sync pipeline to stay within 64 KiB LDS")
 
     base = make_mmac_gemm_v2_hip(
         symbol=symbol,
@@ -3395,7 +3395,7 @@ def make_mmac_gemm_kmaj_f16_hip(
         pad_a=4,
         pad_b=4,
         b_layout="transposed_vec4",
-        pipeline="double_buffer" if pipeline == "double_buffer" else "reg_prefetch",
+        pipeline=pipeline,
         group_m=group_m,
         fused_epilogue="plain",
         vec_store=True,
@@ -3725,7 +3725,8 @@ def instantiate_skeleton(
             bk=int(merged.get("bk", 32)),
             wm=int(merged.get("wm", 2)),
             wn=int(merged.get("wn", 2)),
-            pipeline="double_buffer" if merged.get("pipeline") == "double_buffer" else "reg_prefetch",
+            pipeline=("double_buffer" if merged.get("pipeline") == "double_buffer" else
+                      "sync" if merged.get("pipeline") == "sync" else "reg_prefetch"),
             group_m=int(merged.get("group_m", 8)),
             split_k=int(merged.get("split_k", 1)),
         )

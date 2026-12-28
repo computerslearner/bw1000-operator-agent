@@ -207,11 +207,11 @@ def candidate_grid(
                     (32, "reg_prefetch", 3),
                     (32, "reg_prefetch", 4),
                     (32, "reg_prefetch", 5),
-                    (64, "double_buffer", 1),
-                    (64, "double_buffer", 2),
-                    (64, "double_buffer", 3),
-                    (64, "double_buffer", 4),
-                    (64, "double_buffer", 5),
+                    (64, "sync", 1),
+                    (64, "sync", 2),
+                    (64, "sync", 3),
+                    (64, "sync", 4),
+                    (64, "sync", 5),
                 ]
                 for idx, (bk, pipe, split_k) in enumerate(f16_specs):
                     try:
