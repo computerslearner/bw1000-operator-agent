@@ -1,0 +1,438 @@
+{
+  "catalog_track": "B_extended",
+  "device_index": 5,
+  "device_pci": "0000:b8:00.0",
+  "enable_extended_catalog": true,
+  "final_bundle_id": "0264a24cb04595dd82d9293f754d07a07f65ea9d4196fd6dbcd1a330420ea43e",
+  "formal_performance_eligible": false,
+  "g0_bundle_id": "93743339ca913a596829d9dc565904245f9b3a956aa91a02a75ca1a8906a1f9a",
+  "holdout": {
+    "g0_metrics": {
+      "H01": {
+        "g0_median_us": 41.094,
+        "pytorch_median_us": 48.769,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 1.1868
+      },
+      "H02": {
+        "g0_median_us": 225.427,
+        "pytorch_median_us": 118.832,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 0.5271
+      }
+    },
+    "g0_status": "provisional_pass",
+    "opt_metrics": {
+      "H01": {
+        "g0_median_us": 13.829,
+        "pytorch_median_us": 48.445,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 3.5031
+      },
+      "H02": {
+        "g0_median_us": 41.419,
+        "pytorch_median_us": 118.245,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 2.8548
+      }
+    },
+    "opt_status": "provisional_pass"
+  },
+  "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+  "pmc_diffs": {},
+  "promoted_regimes": [
+    "small_decode",
+    "wide_long_k",
+    "tall_long_k",
+    "medium_cu_fill",
+    "irregular_tail",
+    "large_square"
+  ],
+  "regime_confirmations": {
+    "irregular_tail": {
+      "geomean_min_vs_g0": 10.2597,
+      "kept": true,
+      "knobs": {
+        "b_layout": "transposed_vec4",
+        "bk": 64,
+        "bm": 64,
+        "bn": 64,
+        "fused_epilogue": "bias_silu_dual_round",
+        "group_m": 4,
+        "pad_a": 4,
+        "pad_b": 4,
+        "pipeline": "reg_prefetch",
+        "precision": "f16_mmac",
+        "static_lds_bytes": 17408,
+        "unaligned_vec2": false,
+        "vec_store": true,
+        "version": 2,
+        "wm": 4,
+        "wn": 4
+      },
+      "min_speedups_vs_g0": {
+        "M04": 10.2597
+      },
+      "rank": 0,
+      "statuses": {
+        "M04": "gain"
+      },
+      "symbol": "mm2_irregular_tail_c45",
+      "threshold": null
+    },
+    "large_square": {
+      "geomean_min_vs_g0": 6.8004,
+      "kept": true,
+      "knobs": {
+        "b_layout": "transposed_vec2",
+        "bk": 32,
+        "bm": 128,
+        "bn": 128,
+        "fused_epilogue": "bias_silu_dual_round",
+        "group_m": 8,
+        "pad_a": 2,
+        "pad_b": 2,
+        "pipeline": "reg_prefetch",
+        "precision": "f32_mmac",
+        "static_lds_bytes": 34816,
+        "unaligned_vec2": false,
+        "vec_store": true,
+        "version": 2,
+        "wm": 4,
+        "wn": 4
+      },
+      "min_speedups_vs_g0": {
+        "L02": 6.8004
+      },
+      "rank": 0,
+      "statuses": {
+        "L02": "gain"
+      },
+      "symbol": "mm2_large_square_c72",
+      "threshold": null
+    },
+    "medium_cu_fill": {
+      "geomean_min_vs_g0": 3.0869,
+      "kept": true,
+      "knobs": {
+        "b_layout": "transposed_vec2",
+        "bk": 32,
+        "bm": 64,
+        "bn": 32,
+        "fused_epilogue": "bias_silu_dual_round",
+        "group_m": 4,
+        "pad_a": 2,
+        "pad_b": 2,
+        "pipeline": "reg_prefetch",
+        "precision": "f32_mmac",
+        "static_lds_bytes": 13056,
+        "unaligned_vec2": false,
+        "vec_store": true,
+        "version": 2,
+        "wm": 4,
+        "wn": 2
+      },
+      "min_speedups_vs_g0": {
+        "L01": 3.8124,
+        "M03": 2.4994
+      },
+      "rank": 0,
+      "statuses": {
+        "L01": "gain",
+        "M03": "gain"
+      },
+      "symbol": "mm2_medium_cu_fill_c60",
+      "threshold": null
+    },
+    "small_decode": {
+      "geomean_min_vs_g0": 2.3722,
+      "kept": true,
+      "knobs": {
+        "b_layout": "transposed_vec4",
+        "bk": 32,
+        "bm": 64,
+        "bn": 32,
+        "fused_epilogue": "bias_silu_dual_round",
+        "group_m": 4,
+        "pad_a": 4,
+        "pad_b": 4,
+        "pipeline": "reg_prefetch",
+        "precision": "f16_mmac",
+        "static_lds_bytes": 6912,
+        "unaligned_vec2": false,
+        "vec_store": true,
+        "version": 2,
+        "wm": 4,
+        "wn": 2
+      },
+      "min_speedups_vs_g0": {
+        "S01": 2.4868,
+        "S02": 2.2628
+      },
+      "rank": 0,
+      "statuses": {
+        "S01": "gain",
+        "S02": "gain"
+      },
+      "symbol": "mm2_small_decode_c40",
+      "threshold": null
+    },
+    "tall_long_k": {
+      "geomean_min_vs_g0": 5.2116,
+      "kept": true,
+      "knobs": {
+        "b_layout": "transposed_vec2",
+        "bk": 32,
+        "bm": 64,
+        "bn": 64,
+        "fused_epilogue": "bias_silu_dual_round",
+        "group_m": 8,
+        "pad_a": 2,
+        "pad_b": 2,
+        "pipeline": "reg_prefetch",
+        "precision": "f32_mmac",
+        "static_lds_bytes": 17408,
+        "unaligned_vec2": false,
+        "vec_store": true,
+        "version": 2,
+        "wm": 4,
+        "wn": 4
+      },
+      "min_speedups_vs_g0": {
+        "L04": 6.9644,
+        "M02": 3.8999
+      },
+      "rank": 0,
+      "statuses": {
+        "L04": "gain",
+        "M02": "gain"
+      },
+      "symbol": "mm2_tall_long_k_c56",
+      "threshold": null
+    },
+    "wide_long_k": {
+      "geomean_min_vs_g0": 5.3246,
+      "kept": true,
+      "knobs": {
+        "b_layout": "transposed_vec2",
+        "bk": 32,
+        "bm": 64,
+        "bn": 64,
+        "fused_epilogue": "bias_silu_dual_round",
+        "group_m": 8,
+        "pad_a": 2,
+        "pad_b": 2,
+        "pipeline": "reg_prefetch",
+        "precision": "f32_mmac",
+        "static_lds_bytes": 17408,
+        "unaligned_vec2": false,
+        "vec_store": true,
+        "version": 2,
+        "wm": 4,
+        "wn": 4
+      },
+      "min_speedups_vs_g0": {
+        "L03": 6.9839,
+        "M01": 4.0596
+      },
+      "rank": 0,
+      "statuses": {
+        "L03": "gain",
+        "M01": "gain"
+      },
+      "symbol": "mm2_wide_long_k_c56",
+      "threshold": null
+    }
+  },
+  "schema_version": 1,
+  "summary": {
+    "geomean_g0_vs_pytorch": 0.7078,
+    "geomean_opt_vs_pytorch": 3.1176,
+    "geomean_vs_g0": 4.4101,
+    "pass_1_5x_g0": 3,
+    "pass_1_5x_opt": 8
+  },
+  "task_key": "matmul_bias_silu_v1",
+  "ten_shape_table": [
+    {
+      "dims": [
+        16,
+        16,
+        16
+      ],
+      "fp16_lib_screen_us": 18.224,
+      "g0_us": 12.924,
+      "g0_vs_pytorch": 3.3716,
+      "opt_us": 5.291,
+      "opt_vs_fp16_lib_est": 3.4443,
+      "opt_vs_g0": 2.4426,
+      "opt_vs_pytorch": 8.2344,
+      "promoted": true,
+      "pytorch_ref_us": 43.565,
+      "regime_id": "small_decode",
+      "shape_id": "S01"
+    },
+    {
+      "dims": [
+        64,
+        64,
+        64
+      ],
+      "fp16_lib_screen_us": 18.448,
+      "g0_us": 12.66,
+      "g0_vs_pytorch": 3.4358,
+      "opt_us": 5.655,
+      "opt_vs_fp16_lib_est": 3.2622,
+      "opt_vs_g0": 2.2387,
+      "opt_vs_pytorch": 7.7197,
+      "promoted": true,
+      "pytorch_ref_us": 43.655,
+      "regime_id": "small_decode",
+      "shape_id": "S02"
+    },
+    {
+      "dims": [
+        128,
+        2048,
+        512
+      ],
+      "fp16_lib_screen_us": 18.568,
+      "g0_us": 72.432,
+      "g0_vs_pytorch": 0.8803,
+      "opt_us": 17.875,
+      "opt_vs_fp16_lib_est": 1.0388,
+      "opt_vs_g0": 4.0521,
+      "opt_vs_pytorch": 3.5464,
+      "promoted": true,
+      "pytorch_ref_us": 63.393,
+      "regime_id": "wide_long_k",
+      "shape_id": "M01"
+    },
+    {
+      "dims": [
+        2048,
+        128,
+        512
+      ],
+      "fp16_lib_screen_us": 18.76,
+      "g0_us": 70.018,
+      "g0_vs_pytorch": 0.9008,
+      "opt_us": 17.966,
+      "opt_vs_fp16_lib_est": 1.0442,
+      "opt_vs_g0": 3.8973,
+      "opt_vs_pytorch": 3.5042,
+      "promoted": true,
+      "pytorch_ref_us": 62.956,
+      "regime_id": "tall_long_k",
+      "shape_id": "M02"
+    },
+    {
+      "dims": [
+        256,
+        512,
+        256
+      ],
+      "fp16_lib_screen_us": 16.8,
+      "g0_us": 23.755,
+      "g0_vs_pytorch": 1.8502,
+      "opt_us": 9.537,
+      "opt_vs_fp16_lib_est": 1.7616,
+      "opt_vs_g0": 2.4908,
+      "opt_vs_pytorch": 4.6381,
+      "promoted": true,
+      "pytorch_ref_us": 44.233,
+      "regime_id": "medium_cu_fill",
+      "shape_id": "M03"
+    },
+    {
+      "dims": [
+        257,
+        1025,
+        513
+      ],
+      "fp16_lib_screen_us": 29.728,
+      "g0_us": 302.001,
+      "g0_vs_pytorch": 0.2538,
+      "opt_us": 29.309,
+      "opt_vs_fp16_lib_est": 1.0143,
+      "opt_vs_g0": 10.304,
+      "opt_vs_pytorch": 2.5879,
+      "promoted": true,
+      "pytorch_ref_us": 75.847,
+      "regime_id": "irregular_tail",
+      "shape_id": "M04"
+    },
+    {
+      "dims": [
+        512,
+        512,
+        512
+      ],
+      "fp16_lib_screen_us": 17.224,
+      "g0_us": 70.244,
+      "g0_vs_pytorch": 0.8137,
+      "opt_us": 18.45,
+      "opt_vs_fp16_lib_est": 0.9336,
+      "opt_vs_g0": 3.8073,
+      "opt_vs_pytorch": 3.0976,
+      "promoted": true,
+      "pytorch_ref_us": 57.149,
+      "regime_id": "medium_cu_fill",
+      "shape_id": "L01"
+    },
+    {
+      "dims": [
+        1024,
+        1024,
+        1024
+      ],
+      "fp16_lib_screen_us": 34.624,
+      "g0_us": 518.561,
+      "g0_vs_pytorch": 0.2911,
+      "opt_us": 76.126,
+      "opt_vs_fp16_lib_est": 0.4548,
+      "opt_vs_g0": 6.8119,
+      "opt_vs_pytorch": 1.974,
+      "promoted": true,
+      "pytorch_ref_us": 150.274,
+      "regime_id": "large_square",
+      "shape_id": "L02"
+    },
+    {
+      "dims": [
+        512,
+        4096,
+        4096
+      ],
+      "fp16_lib_screen_us": 108.984,
+      "g0_us": 3901.74,
+      "g0_vs_pytorch": 0.1837,
+      "opt_us": 561.822,
+      "opt_vs_fp16_lib_est": 0.194,
+      "opt_vs_g0": 6.9448,
+      "opt_vs_pytorch": 1.279,
+      "promoted": true,
+      "pytorch_ref_us": 718.58,
+      "regime_id": "wide_long_k",
+      "shape_id": "L03"
+    },
+    {
+      "dims": [
+        4096,
+        512,
+        4096
+      ],
+      "fp16_lib_screen_us": 111.832,
+      "g0_us": 3919.706,
+      "g0_vs_pytorch": 0.1681,
+      "opt_us": 562.32,
+      "opt_vs_fp16_lib_est": 0.1989,
+      "opt_vs_g0": 6.9706,
+      "opt_vs_pytorch": 1.1695,
+      "promoted": true,
+      "pytorch_ref_us": 657.629,
+      "regime_id": "tall_long_k",
+      "shape_id": "L04"
+    }
+  ]
+}

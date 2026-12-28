@@ -1,0 +1,80 @@
+{
+  "verdict": "PASS",
+  "task_key": "silu_fp16_dev_v1",
+  "arm": "full_isa_pmc",
+  "regime_mode": "prior",
+  "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+  "receipts_verified": 21,
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 1,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 2.5322,
+    "geomean_g0_vs_pytorch": 2.5322,
+    "geomean_opt_vs_pytorch": 3.6264,
+    "geomean_vs_c0": 1.4268,
+    "geomean_vs_g0": 1.4268,
+    "pass_1_5x_g0": 10,
+    "pass_1_5x_opt": 10,
+    "promoted_regimes": [
+      "large_streaming",
+      "medium_aligned",
+      "medium_small",
+      "unaligned_tail"
+    ]
+  },
+  "cost_ledger": {
+    "coder_requests": 10,
+    "completion_tokens": 5407,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 1,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 1,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 1,
+    "epilogue_slot_promoted": 1,
+    "gate0_failures": 0,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 5,
+    "gate3_reconfirm_retries": 1,
+    "gate3_rejected": 5,
+    "gen_attempts": 1,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 0,
+    "jitter_spared_retries": 0,
+    "judge_requests": 10,
+    "pareto_conflicts": 1,
+    "prompt_tokens": 90025,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 8,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 2,
+    "slot_patch_promoted": 1,
+    "total_requests": 21
+  },
+  "holdout_routes": [
+    {
+      "shape_id": "H01",
+      "regime_id": "medium_aligned",
+      "routed_variant": true,
+      "grid": [
+        1024,
+        1,
+        1
+      ]
+    },
+    {
+      "shape_id": "H02",
+      "regime_id": "unaligned_tail",
+      "routed_variant": true,
+      "grid": [
+        367,
+        1,
+        1
+      ]
+    }
+  ]
+}

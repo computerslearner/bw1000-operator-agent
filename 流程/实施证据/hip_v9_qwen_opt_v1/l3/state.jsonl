@@ -1,0 +1,16 @@
+{"task":"silu_fp16_dev_v1","status":"start","ts":"2026-12-28T02:39:58Z"}
+{"task":"silu_fp16_dev_v1","status":"complete","rc":0,"verdict":"NO_AUDIT","ts":"2026-12-28T02:56:48Z"}
+{"task":"swiglu_fp16_v1","status":"start","ts":"2026-12-28T02:56:48Z"}
+{"task":"swiglu_fp16_v1","status":"complete","rc":0,"verdict":"NO_AUDIT","ts":"2026-12-28T03:17:35Z"}
+{"task":"softmax_v1","status":"start","ts":"2026-12-28T03:17:35Z"}
+{"task":"softmax_v1","status":"complete","rc":0,"verdict":"NO_AUDIT","ts":"2026-12-28T03:36:55Z"}
+{"task":"layernorm_compat_v1","status":"start","ts":"2026-12-28T03:36:55Z"}
+{"task":"layernorm_compat_v1","status":"complete","rc":0,"verdict":"NO_AUDIT","ts":"2026-12-28T03:57:14Z"}
+{"task":"matmul_bias_silu_v1","status":"start","ts":"2026-12-28T03:57:14Z"}
+{"task":"matmul_bias_silu_v1","status":"complete","rc":0,"verdict":"NO_AUDIT","ts":"2026-12-28T04:03:49Z"}
+{"status":"COMPLETE","ts":"2026-12-28T04:03:49Z"}
+{"task":"silu_fp16_dev_v1","status":"audit_reconciled","verdict":"PASS","source":"audit.stdout.json","ts":"2026-12-28T04:14:23.504575Z"}
+{"task":"swiglu_fp16_v1","status":"audit_reconciled","verdict":"PASS","source":"audit.stdout.json","ts":"2026-12-28T04:14:23.504651Z"}
+{"task":"softmax_v1","status":"audit_reconciled","verdict":"PASS","source":"audit.stdout.json","ts":"2026-12-28T04:14:23.504695Z"}
+{"task":"layernorm_compat_v1","status":"audit_reconciled","verdict":"PASS","source":"audit.stdout.json","ts":"2026-12-28T04:14:23.504734Z"}
+{"task":"matmul_bias_silu_v1","status":"audit_reconciled","verdict":"GENERATION_FAILED","source":"audit.stdout.json","ts":"2026-12-28T04:14:23.504769Z"}

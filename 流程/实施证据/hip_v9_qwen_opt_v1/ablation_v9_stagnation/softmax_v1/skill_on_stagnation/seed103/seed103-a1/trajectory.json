@@ -1,0 +1,164 @@
+{
+  "cost_ledger": {
+    "coder_requests": 0,
+    "completion_tokens": 5343,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 0,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 0,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 1,
+    "gate1_failures": 0,
+    "gate2_failures": 3,
+    "gate3_promoted": 0,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 0,
+    "gen_attempts": 4,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 3,
+    "jitter_spared_retries": 0,
+    "judge_requests": 0,
+    "pareto_conflicts": 0,
+    "prompt_tokens": 6498,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 0,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 0,
+    "slot_patch_promoted": 0,
+    "total_requests": 4
+  },
+  "final_eval": {
+    "final_eval_status": "generation_failed",
+    "final_metrics": {},
+    "holdout": {}
+  },
+  "g0_bundle_id": null,
+  "generation": {
+    "attempts": [
+      {
+        "diagnostic": "[{\"code\": \"SINGLE_SHAPE_HARDCODED_DIMENSION\", \"message\": \"Kernel hardcodes dimension literal 8192 which only belongs to a subset of shapes in regime '__default__'; use HIP_DIM_* macros for multi-shape generalization.\"}]",
+        "failed_stage": "gate0_preflight",
+        "isa": null,
+        "passed": false,
+        "tag": "g0"
+      },
+      {
+        "diagnostic": "S01/uniform-s2026: nonfinite_output",
+        "failed_stage": "gate2_correctness",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD"
+          ],
+          "lds_read_vec_ratio": 0.0,
+          "lds_total_bytes": 512,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 39,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 47
+        },
+        "passed": false,
+        "tag": "gd1"
+      },
+      {
+        "diagnostic": "S01/uniform-s2026: nonfinite_output",
+        "failed_stage": "gate2_correctness",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD"
+          ],
+          "lds_read_vec_ratio": 0.0,
+          "lds_total_bytes": 640,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 47,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 49
+        },
+        "passed": false,
+        "tag": "gd2"
+      },
+      {
+        "diagnostic": "S01/uniform-s2026: nonfinite_output",
+        "failed_stage": "gate2_correctness",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD"
+          ],
+          "lds_read_vec_ratio": 0.0,
+          "lds_total_bytes": 640,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 47,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 49
+        },
+        "passed": false,
+        "tag": "gd3"
+      }
+    ],
+    "passed_attempt": null,
+    "status": "failed",
+    "symbol": null
+  },
+  "plan": {
+    "adaptive_rounds": true,
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "card_numa_node": 1,
+    "catalog_track": "A_fair_v7",
+    "cooldown_failures": 2,
+    "core_slot_fail_cap": 2,
+    "cpu_affinity": [
+      112
+    ],
+    "cpu_affinity_local_numa": true,
+    "device_index": 5,
+    "device_pci": "0000:b8:00.0",
+    "enable_extended_catalog": false,
+    "enable_slot_patch": true,
+    "epilogue_slot_fail_cap": 1,
+    "formal_performance_eligible": false,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+    "max_custom_splits": 2,
+    "max_repairs": 1,
+    "regime_mode": "prior",
+    "rounds": 9,
+    "schema_version": 1,
+    "seed": 103,
+    "shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "skill_memory_mode": "on_stagnation",
+    "skill_memory_path": "/home/ubuntu/tmp/hip-forge-v9-20261228/repo/configs/hip_v9_skill_memory.json",
+    "skill_memory_sha256": "2cd34683c66388d2c3430661f4c710f2a38abcc313572099c5fb681215453a90",
+    "system": "hip_skeleton_agent_v6_unified",
+    "task_key": "softmax_v1",
+    "temperature": 0.2
+  },
+  "portfolio": null,
+  "rounds": [],
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_status": "failed",
+    "geomean_g0_vs_pytorch": 0.0,
+    "geomean_opt_vs_pytorch": 0.0,
+    "geomean_vs_g0": 1.0,
+    "pass_1_5x_g0": 0,
+    "pass_1_5x_opt": 0,
+    "promoted_regimes": []
+  }
+}

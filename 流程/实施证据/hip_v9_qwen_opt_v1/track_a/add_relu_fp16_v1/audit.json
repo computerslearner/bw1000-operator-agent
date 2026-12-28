@@ -1,0 +1,79 @@
+{
+  "verdict": "PASS",
+  "task_key": "add_relu_fp16_v1",
+  "arm": "full_isa_pmc",
+  "regime_mode": "prior",
+  "holdout_spec": "/home/ubuntu/tmp/hip-forge-v9-20261228/repo/configs/hip_v7_formal_holdout_v1.json",
+  "receipts_verified": 18,
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 2,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 3.0575,
+    "geomean_g0_vs_pytorch": 3.0575,
+    "geomean_opt_vs_pytorch": 5.0454,
+    "geomean_vs_c0": 1.6384,
+    "geomean_vs_g0": 1.6384,
+    "pass_1_5x_g0": 10,
+    "pass_1_5x_opt": 10,
+    "promoted_regimes": [
+      "large_streaming",
+      "medium_aligned",
+      "unaligned_tail"
+    ]
+  },
+  "cost_ledger": {
+    "coder_requests": 8,
+    "completion_tokens": 8743,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 2,
+    "core_slot_promoted": 1,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 0,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 1,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 5,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 3,
+    "gen_attempts": 2,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 1,
+    "jitter_spared_retries": 0,
+    "judge_requests": 8,
+    "pareto_conflicts": 0,
+    "prompt_tokens": 68775,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 6,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 2,
+    "slot_patch_promoted": 1,
+    "total_requests": 18
+  },
+  "holdout_routes": [
+    {
+      "shape_id": "H01",
+      "regime_id": "medium_aligned",
+      "routed_variant": true,
+      "grid": [
+        64,
+        1,
+        1
+      ]
+    },
+    {
+      "shape_id": "H02",
+      "regime_id": "unaligned_tail",
+      "routed_variant": true,
+      "grid": [
+        733,
+        1,
+        1
+      ]
+    }
+  ]
+}

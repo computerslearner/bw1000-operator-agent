@@ -1,0 +1,78 @@
+{
+  "arm": "full_isa_pmc",
+  "cost_ledger": {
+    "coder_requests": 12,
+    "completion_tokens": 8278,
+    "cooldown_redirects": 2,
+    "core_slot_attempts": 0,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 2,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 0,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 2,
+    "gate3_reconfirm_retries": 1,
+    "gate3_rejected": 10,
+    "gen_attempts": 1,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 0,
+    "jitter_spared_retries": 0,
+    "judge_requests": 12,
+    "pareto_conflicts": 2,
+    "prompt_tokens": 97818,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 12,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 0,
+    "slot_patch_promoted": 0,
+    "total_requests": 25
+  },
+  "holdout_routes": [
+    {
+      "grid": [
+        128,
+        1,
+        1
+      ],
+      "regime_id": "medium_aligned_large",
+      "routed_variant": true,
+      "shape_id": "H01"
+    },
+    {
+      "grid": [
+        1465,
+        1,
+        1
+      ],
+      "regime_id": "unaligned_tail_large",
+      "routed_variant": true,
+      "shape_id": "H02"
+    }
+  ],
+  "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+  "receipts_verified": 25,
+  "regime_mode": "prior",
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 1,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 3.5317,
+    "geomean_g0_vs_pytorch": 3.5317,
+    "geomean_opt_vs_pytorch": 3.7468,
+    "geomean_vs_c0": 1.0731,
+    "geomean_vs_g0": 1.0731,
+    "pass_1_5x_g0": 10,
+    "pass_1_5x_opt": 10,
+    "promoted_regimes": [
+      "medium_aligned_large",
+      "unaligned_tail"
+    ]
+  },
+  "task_key": "silu_fp16_dev_v1",
+  "verdict": "PASS"
+}

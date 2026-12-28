@@ -1,0 +1,83 @@
+{
+  "verdict": "PASS",
+  "task_key": "matmul_v1",
+  "arm": "full_isa_pmc",
+  "regime_mode": "prior",
+  "holdout_spec": "/home/ubuntu/tmp/hip-forge-v9-20261228/repo/configs/hip_v7_formal_holdout_v1.json",
+  "receipts_verified": 28,
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 2,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 0.3643,
+    "geomean_g0_vs_pytorch": 0.3643,
+    "geomean_opt_vs_pytorch": 2.1686,
+    "geomean_vs_c0": 5.977,
+    "geomean_vs_g0": 5.977,
+    "pass_1_5x_g0": 1,
+    "pass_1_5x_opt": 7,
+    "promoted_regimes": [
+      "irregular_tail",
+      "large_square",
+      "medium_cu_fill",
+      "small_decode",
+      "tall_long_k",
+      "wide_long_k",
+      "wide_long_k_large_k"
+    ]
+  },
+  "cost_ledger": {
+    "coder_requests": 12,
+    "completion_tokens": 16433,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 1,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 2,
+    "debugger_requests": 2,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 3,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 8,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 4,
+    "gen_attempts": 2,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 1,
+    "jitter_spared_retries": 0,
+    "judge_requests": 12,
+    "pareto_conflicts": 2,
+    "prompt_tokens": 161921,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 13,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 1,
+    "slot_patch_promoted": 0,
+    "total_requests": 28
+  },
+  "holdout_routes": [
+    {
+      "shape_id": "H01",
+      "regime_id": "medium_cu_fill",
+      "routed_variant": true,
+      "grid": [
+        15,
+        1,
+        1
+      ]
+    },
+    {
+      "shape_id": "H02",
+      "regime_id": "wide_long_k",
+      "routed_variant": true,
+      "grid": [
+        288,
+        1,
+        1
+      ]
+    }
+  ]
+}

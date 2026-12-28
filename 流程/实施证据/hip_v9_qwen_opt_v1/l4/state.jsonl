@@ -1,0 +1,16 @@
+{"task":"silu_fp16_dev_v1","status":"reuse_l3"}
+{"task":"swiglu_fp16_v1","status":"reuse_l3"}
+{"task":"softmax_v1","status":"reuse_l3"}
+{"task":"layernorm_compat_v1","status":"reuse_l3"}
+{"task":"add_relu_fp16_v1","status":"start"}
+{"task":"add_relu_fp16_v1","status":"complete","rc":0,"verdict":"PASS"}
+{"task":"reduce_sum_v1","status":"start"}
+{"task":"reduce_sum_v1","status":"complete","rc":0,"verdict":"PASS"}
+{"task":"rmsnorm_v1","status":"start"}
+{"task":"rmsnorm_v1","status":"complete","rc":0,"verdict":"PASS"}
+{"task":"residual_rmsnorm_v1","status":"start"}
+{"task":"residual_rmsnorm_v1","status":"complete","rc":0,"verdict":"PASS"}
+{"task":"matmul_v1","status":"start"}
+{"task":"matmul_v1","status":"complete","rc":0,"verdict":"GENERATION_FAILED"}
+{"task":"matmul_bias_silu_v1","status":"start"}
+{"task":"matmul_bias_silu_v1","status":"complete","rc":0,"verdict":"PASS"}

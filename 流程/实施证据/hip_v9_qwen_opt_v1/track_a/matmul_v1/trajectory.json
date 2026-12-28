@@ -1,0 +1,121 @@
+{
+  "cost_ledger": {
+    "coder_requests": 0,
+    "completion_tokens": 9533,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 0,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 0,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 0,
+    "gate1_failures": 4,
+    "gate2_failures": 0,
+    "gate3_promoted": 0,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 0,
+    "gen_attempts": 4,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 3,
+    "jitter_spared_retries": 0,
+    "judge_requests": 0,
+    "pareto_conflicts": 0,
+    "prompt_tokens": 9825,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 0,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 0,
+    "slot_patch_promoted": 0,
+    "total_requests": 4
+  },
+  "final_eval": {
+    "final_eval_status": "generation_failed",
+    "final_metrics": {},
+    "holdout": {}
+  },
+  "g0_bundle_id": null,
+  "generation": {
+    "attempts": [
+      {
+        "diagnostic": "S01: hipcc --genco failed (exit 1):\n/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/matmul_v1/round-0/g0/compile/matmul_v1_c0_hip_16x16x16.hip:65:1: warning: void function is missing a return statement [-Wreturn-type]\n}\n^\n/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/matmul_v1/round-0/g0/compile/matmul_v1_c0_hip_16x16x16.hip:203:1: warning: void function is missing a return statement [-W",
+        "failed_stage": "gate1_compile",
+        "isa": null,
+        "passed": false,
+        "tag": "g0"
+      },
+      {
+        "diagnostic": "S01: hipcc --genco failed (exit 1):\n/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/matmul_v1/round-0/gd1/compile/matmul_v1_c0_hip_16x16x16.hip:65:1: warning: void function is missing a return statement [-Wreturn-type]\n}\n^\n/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/matmul_v1/round-0/gd1/compile/matmul_v1_c0_hip_16x16x16.hip:203:1: warning: void function is missing a return statement [",
+        "failed_stage": "gate1_compile",
+        "isa": null,
+        "passed": false,
+        "tag": "gd1"
+      },
+      {
+        "diagnostic": "S01: hipcc --genco failed (exit 1):\n/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/matmul_v1/round-0/gd2/compile/matmul_v1_c0_hip_16x16x16.hip:65:1: warning: void function is missing a return statement [-Wreturn-type]\n}\n^\n/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/matmul_v1/round-0/gd2/compile/matmul_v1_c0_hip_16x16x16.hip:203:1: warning: void function is missing a return statement [",
+        "failed_stage": "gate1_compile",
+        "isa": null,
+        "passed": false,
+        "tag": "gd2"
+      },
+      {
+        "diagnostic": "S01: hipcc --genco failed (exit 1):\n/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/matmul_v1/round-0/gd3/compile/matmul_v1_c0_hip_16x16x16.hip:65:1: warning: void function is missing a return statement [-Wreturn-type]\n}\n^\n/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/matmul_v1/round-0/gd3/compile/matmul_v1_c0_hip_16x16x16.hip:203:1: warning: void function is missing a return statement [",
+        "failed_stage": "gate1_compile",
+        "isa": null,
+        "passed": false,
+        "tag": "gd3"
+      }
+    ],
+    "passed_attempt": null,
+    "status": "failed",
+    "symbol": null
+  },
+  "plan": {
+    "adaptive_rounds": true,
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "card_numa_node": 1,
+    "catalog_track": "A_fair_v7",
+    "cooldown_failures": 2,
+    "core_slot_fail_cap": 2,
+    "cpu_affinity": [
+      112
+    ],
+    "cpu_affinity_local_numa": true,
+    "device_index": 5,
+    "device_pci": "0000:b8:00.0",
+    "enable_extended_catalog": false,
+    "enable_slot_patch": true,
+    "epilogue_slot_fail_cap": 1,
+    "formal_performance_eligible": false,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "holdout_spec": "/home/ubuntu/tmp/hip-forge-v9-20261228/repo/configs/hip_v7_formal_holdout_v1.json",
+    "max_custom_splits": 2,
+    "max_repairs": 1,
+    "regime_mode": "prior",
+    "rounds": 10,
+    "schema_version": 1,
+    "shape_spec": "/home/ubuntu/tmp/hip-forge-v9-20261228/repo/configs/thesis_dev_v2_shapes.json",
+    "skill_memory_mode": "on_stagnation",
+    "skill_memory_path": "/home/ubuntu/tmp/hip-forge-v9-20261228/repo/configs/hip_v9_skill_memory.json",
+    "skill_memory_sha256": "2cd34683c66388d2c3430661f4c710f2a38abcc313572099c5fb681215453a90",
+    "system": "hip_skeleton_agent_v6_unified",
+    "task_key": "matmul_v1",
+    "temperature": 0.2
+  },
+  "portfolio": null,
+  "rounds": [],
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_status": "failed",
+    "geomean_g0_vs_pytorch": 0.0,
+    "geomean_opt_vs_pytorch": 0.0,
+    "geomean_vs_g0": 1.0,
+    "pass_1_5x_g0": 0,
+    "pass_1_5x_opt": 0,
+    "promoted_regimes": []
+  }
+}
