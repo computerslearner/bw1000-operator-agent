@@ -668,3 +668,12 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 口径 B：`matmul_v1` 和 `matmul_bias_silu_v1` 代理均 PASS，独立 Oracle-v8-ext 均有 `deep_opt_result.json`、`sweep_summary.json`、`oracle_metadata.json`。B 数据不进入 A 总表。`matmul_v1` 原 VMFault a1 保留，a2 PASS。
 - 脱敏归档：`流程/实施证据/hip_v8_qwen_freeze_v1/`，包含 `protocol_record.json`、`health_probe.json`、`summary.json`、`REPORT.md`、`manifest.sha256`、`state.jsonl`、最终算子收据和 Track B Oracle 文件。归档 manifest 已独立 `sha256sum -c` 通过，secret_scan_hits=0，`formal_performance_eligible=false`。
 - 设计方案已追加第 16 节《HIP-Forge v8 系统级升级与 Qwen3.8 全流程实证》。下一步只剩网络可用时推送分支并由人工审核是否合入 main，或另行安排 gpt-6.2-sol 对比。不得把本轮历史对照数字当作外部 API 调用证据。
+
+## 2026-12-28 HIP-Forge v9 深度优化与 Qwen3.8 Probe/L3 进度
+
+- 独立工作树：`D:/Job/毕业设计-worktrees/hip-forge-v9`，分支 `feature/hip-forge-v9`，当前提交 `a132840`，已推送 `origin/feature/hip-forge-v9`。未修改 main、v8 工作树或历史证据。
+- 统计修复提交 `29f2164` 已修正 Track B 的 `kmaj` 识别（precision 前缀或 `layout=kmaj_half_lds`）和 kept 口径，并支持 Agent trajectory 计数。定向 v8/v9 基础测试合计 `32/32 OK`。
+- Probe A/B/C 已在 BW1000 Card 5 / CPU 112 / `HLK_FORBID_CTYPE_FALLBACK=1` 完成。Probe A 继续采用 `kmaj_f32_mmac` 与受控 split-k，Probe B 保留 IEEE fallback，Probe C 选择 LayerNorm rpb=4、Softmax 不默认 rpb>1。详细证据见 `docs/superpowers/plans/2026-12-28-hip-forge-v9-probe-findings.md`。
+- L3 远端隔离目录 `/home/ubuntu/tmp/hip-forge-v9-20261228/runs/l3/` 已自然完成。SiLU、SwiGLU、Softmax、LayerNorm 审计均 PASS，几何均值分别为 `3.8086x`、`4.9221x`、`3.3860x`、`4.9695x` vs PyTorch。MatMul+Bias+SiLU 原始 Round-0 收据保留为 `GENERATION_FAILED`，失败在 Gate 2 正确性，未用 0.0 填充均值，也未伪装为 PASS。
+- 编排器原先把审计 stdout 写入 `audit.stdout.json` 并记录 `NO_AUDIT`。已在四个完成目录中无损补齐 `audit.json`，并在 `state.jsonl` 末尾追加 `audit_reconciled` 对账记录，原始状态和失败收据均保留。
+- L3 对比报告：`docs/superpowers/plans/2026-12-28-hip-forge-v9-l3-results.md`。正式性能资格仍为 `false`。BW1000 当前无 v9 进程，Cards 0–7 利用率均为 0%。
