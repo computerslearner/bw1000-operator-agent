@@ -134,6 +134,47 @@ class TestNumaAndRounds(unittest.TestCase):
 
 
 class TestV8ConfigAndSecretScan(unittest.TestCase):
+    def test_ablation_stats_keep_completion_and_observed_pass_values(self) -> None:
+        from scripts.run_hip_v8_campaign import _stats
+
+        stats = _stats([2.0, 4.0], total_expected=3)
+        self.assertEqual(stats["completion_rate"], 0.666667)
+        self.assertEqual(stats["observed_pass_values"], [2.0, 4.0])
+        self.assertEqual(stats["observed_pass_mean"], 3.0)
+        self.assertAlmostEqual(stats["observed_pass_std"], 1.414214, places=6)
+        self.assertAlmostEqual(stats["ci95_half_width"], 12.706, places=5)
+        self.assertIsNone(_stats([2.0], total_expected=3)["ci95_half_width"])
+
+    def test_unstable_is_counted_once_per_round(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+        from scripts.run_hip_v8_campaign import _unstable_round_count
+
+        with tempfile.TemporaryDirectory() as td:
+            run = Path(td)
+            (run / "trajectory.json").write_text(json.dumps({"rounds": [
+                {"round": 1, "attempts": [{"statuses": {"S01": "unstable", "S02": "unstable"}}]},
+                {"round": 2, "attempts": [{"statuses": {"S01": "gain"}}, {"statuses": {"S02": "loss"}}]},
+                {"round": 3, "attempts": [{"outcome": "reject_jitter_spared"}]},
+            ]}), encoding="utf-8")
+            self.assertEqual(_unstable_round_count(run), 2)
+
+    def test_track_b_reports_kmaj_and_split_k_counters(self) -> None:
+        from scripts.run_hip_v8_campaign import _track_b_catalog_counts
+
+        sweep = {
+            "wide_long_k": {"all_results": [
+                {"knobs": {"precision": "kmaj_f32_mmac", "split_k": 1}, "status": "pass"},
+                {"knobs": {"precision": "kmaj_f32_mmac", "split_k": 3}, "status": "pass"},
+                {"knobs": {"precision": "f16_mmac", "split_k": 2}, "status": "reject"},
+            ]}
+        }
+        self.assertEqual(_track_b_catalog_counts(sweep), {
+            "kmaj_tried": 2, "kmaj_kept": 2,
+            "split_k_tried": 2, "split_k_kept": 1,
+        })
+
     def test_secret_scan_does_not_flag_slot_names_but_flags_real_key(self) -> None:
         import tempfile
         from pathlib import Path

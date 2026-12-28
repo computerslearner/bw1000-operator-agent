@@ -445,20 +445,108 @@ def _metric_from_run(run: Path) -> dict[str, Any]:
         "pass_1_5x_opt": summary.get("pass_1_5x_opt"), "pass_1_5x_g0": summary.get("pass_1_5x_g0"),
         "core_slot_promoted": int(ledger.get("core_slot_promoted", 0) or 0),
         "core_slot_attempts": int(ledger.get("core_slot_attempts", 0) or 0),
-        "unstable": int(ledger.get("gate3_rejected", 0) or 0) + int(ledger.get("unstable", 0) or 0),
+        # Keep the legacy attempt counters for diagnostics.  The public
+        # summary uses ``unstable_rounds`` below so the denominator is the
+        # number of campaign rounds, rather than the number of shape attempts.
+        "unstable_attempts": int(ledger.get("gate3_rejected", 0) or 0) + int(ledger.get("unstable", 0) or 0),
+        "unstable": _unstable_round_count(run),
+        "unstable_rounds": _unstable_round_count(run),
         "holdout_count": max(len((holdout.get("opt_metrics") or {})), len(holdout_routes)),
         "summary": summary, "cost_ledger": ledger,
     }
 
 
-def _stats(values: Sequence[float]) -> dict[str, Any]:
+def _unstable_round_count(run: Path) -> int:
+    """Count rounds containing an unstable shape outcome.
+
+    A Gate-3 receipt can contain several shapes and retries.  Counting those
+    receipts directly inflated v8's unstable total.  The protocol denominator
+    is one per recorded round, so a round is counted at most once here.
+    """
+    traj = _load_json(run / "trajectory.json")
+    rounds = traj.get("rounds") or []
+    count = 0
+    for rec in rounds:
+        unstable = False
+        for att in rec.get("attempts") or []:
+            statuses = att.get("statuses") or {}
+            if any(str(status).lower() == "unstable" for status in statuses.values()):
+                unstable = True
+                break
+            outcome = str(att.get("outcome") or att.get("failed_stage") or "").lower()
+            if "unstable" in outcome or outcome == "reject_jitter_spared":
+                unstable = True
+                break
+        if unstable:
+            count += 1
+    return count
+
+
+def _find_any_run(root: Path) -> Path | None:
+    candidates = sorted((p for p in root.rglob("audit.json") if p.is_file()), key=lambda p: p.stat().st_mtime)
+    if candidates:
+        return candidates[-1].parent
+    candidates = sorted((p for p in root.rglob("trajectory.json") if p.is_file()), key=lambda p: p.stat().st_mtime)
+    return candidates[-1].parent if candidates else None
+
+
+def _stats(values: Sequence[float], *, total_expected: int | None = None) -> dict[str, Any]:
     vals = [float(value) for value in values if value is not None and math.isfinite(float(value))]
-    if not vals:
-        return {"n": 0, "mean": None, "std": None, "ci95": None, "t_critical": 4.303}
-    n, mean = len(vals), statistics.mean(vals)
-    std = statistics.stdev(vals) if n > 1 else 0.0
-    critical = 4.303 if n == 3 else (1.96 if n > 1 else 0.0)
-    return {"n": n, "mean": round(mean, 6), "std": round(std, 6), "ci95": round(critical * std / math.sqrt(n), 6) if n > 1 else 0.0, "t_critical": critical}
+    n = len(vals)
+    mean = statistics.mean(vals) if vals else None
+    std = statistics.stdev(vals) if n > 1 else None
+    # Small-sample t critical values are part of the protocol.  Do not use a
+    # normal approximation for N=2 or N=3.
+    critical = {2: 12.706, 3: 4.303, 4: 3.182}.get(n)
+    ci = critical * std / math.sqrt(n) if critical is not None and std is not None else None
+    expected = int(total_expected) if total_expected is not None else n
+    result = {
+        "n": n,
+        "mean": round(mean, 6) if mean is not None else None,
+        "std": round(std, 6) if std is not None else None,
+        "ci95": round(ci, 6) if ci is not None else None,
+        "t_critical": critical,
+        "completion_rate": round(n / expected, 6) if expected > 0 else None,
+        "observed_pass_values": [round(v, 6) for v in vals],
+        "observed_pass_mean": round(mean, 6) if mean is not None else None,
+        "observed_pass_std": round(std, 6) if std is not None else None,
+        "ci95_half_width": round(ci, 6) if ci is not None else None,
+        "total_expected": expected,
+    }
+    return result
+
+
+def _track_b_catalog_counts(sweep: Mapping[str, Any]) -> dict[str, int]:
+    """Count extended-catalog attempts and kept k-major/split-K candidates."""
+    counts = {"kmaj_tried": 0, "kmaj_kept": 0, "split_k_tried": 0, "split_k_kept": 0}
+    if not isinstance(sweep, Mapping):
+        return counts
+    for entry in sweep.values():
+        if not isinstance(entry, Mapping):
+            continue
+        results = entry.get("all_results") or []
+        for row in results:
+            knobs = row.get("knobs") or {}
+            precision = str(knobs.get("precision") or "")
+            split_k = int(knobs.get("split_k") or 1)
+            if precision.startswith("kmaj_"):
+                counts["kmaj_tried"] += 1
+                if str(row.get("status") or "").lower() in {"pass", "kept", "selected"}:
+                    counts["kmaj_kept"] += 1
+            if split_k > 1:
+                counts["split_k_tried"] += 1
+                if str(row.get("status") or "").lower() in {"pass", "kept", "selected"}:
+                    counts["split_k_kept"] += 1
+        selected = entry.get("selected_after_confirm") or entry.get("best") or {}
+        if isinstance(selected, Mapping):
+            knobs = selected.get("knobs") or {}
+            precision = str(knobs.get("precision") or "")
+            split_k = int(knobs.get("split_k") or 1)
+            if precision.startswith("kmaj_"):
+                counts["kmaj_kept"] = max(counts["kmaj_kept"], 1)
+            if split_k > 1:
+                counts["split_k_kept"] = max(counts["split_k_kept"], 1)
+    return counts
 
 
 def write_audit_summary(cfg: Mapping[str, Any], out_dir: Path) -> dict[str, Any]:
@@ -485,24 +573,41 @@ def write_audit_summary(cfg: Mapping[str, Any], out_dir: Path) -> dict[str, Any]
         ablation[op] = {}
         for arm in ("skill_off", "skill_on"):
             metrics = []
+            expected = len(cfg["multiseed_ablation"].get("seeds", ()))
+            observed_runs = []
             for path in sorted((out_dir / "ablation" / op).glob(f"seed*/{arm}")):
-                run = _find_pass_run(path)
-                if run:
+                run = _find_any_run(path)
+                if run and _audit_pass(run):
                     metrics.append(_metric_from_run(run))
+                    observed_runs.append({"run_dir": str(run), "verdict": "PASS"})
+                elif run:
+                    audit = _load_json(run / "audit.json")
+                    observed_runs.append({"run_dir": str(run), "verdict": audit.get("verdict", "FAILED")})
             ablation[op][arm] = {
                 "runs": metrics,
-                "geomean_vs_g0": _stats([m["geomean_vs_g0"] for m in metrics]),
-                "geomean_opt_vs_pytorch": _stats([m["geomean_opt_vs_pytorch"] for m in metrics]),
-                "pass_1_5x_opt": _stats([m["pass_1_5x_opt"] for m in metrics]),
+                "observed_runs": observed_runs,
+                "completion_rate": round(len(metrics) / expected, 6) if expected else None,
+                "geomean_vs_g0": _stats([m["geomean_vs_g0"] for m in metrics], total_expected=expected),
+                "geomean_opt_vs_pytorch": _stats([m["geomean_opt_vs_pytorch"] for m in metrics], total_expected=expected),
+                "pass_1_5x_opt": _stats([m["pass_1_5x_opt"] for m in metrics], total_expected=expected),
             }
     track_b = {}
     for op in cfg["track_b_matmul"]["operators"]:
         agent_run = _find_pass_run(out_dir / "track_b" / "agent" / op)
         oracle = _load_json(out_dir / "track_b" / "oracle_v8_ext" / op / "deep_opt_result.json")
         sweep = _load_json(out_dir / "track_b" / "oracle_v8_ext" / op / "sweep_summary.json")
-        track_b[op] = {"agent": _metric_from_run(agent_run) if agent_run else {"verdict": "MISSING"},
-                       "oracle_v8_ext": oracle.get("summary") or {}, "sweep_summary": sweep,
-                       "oracle_result_present": bool(oracle)}
+        catalog_counts = _track_b_catalog_counts(sweep)
+        oracle_summary = oracle.get("summary") or {}
+        track_b[op] = {
+            "agent": _metric_from_run(agent_run) if agent_run else {"verdict": "MISSING"},
+            "oracle_v8_ext": oracle_summary,
+            # Keep both denominators explicit.  opt_vs_g0 is diagnostic only.
+            "vs_pytorch": oracle_summary.get("geomean_opt_vs_pytorch"),
+            "opt_vs_g0": oracle_summary.get("geomean_vs_g0"),
+            **catalog_counts,
+            "sweep_summary": sweep,
+            "oracle_result_present": bool(oracle),
+        }
     leaks = scan_secrets(out_dir)
     summary = {"schema_version": "hip-v8-qwen-freeze-summary-v1", "created_at": _now_iso(),
                "model": cfg["model"]["name"], "formal_performance_eligible": False,
