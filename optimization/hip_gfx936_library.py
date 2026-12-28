@@ -932,6 +932,7 @@ def make_mmac_gemm_v2_hip(
     fused_epilogue: Literal["plain", "bias_silu_dual_round"] = "plain",
     split_k_note: bool = False,
     unaligned_vec2: bool = False,
+    vec_store: bool = True,
 ) -> GeneratedHIPKernel:
     """v2 BW1000 gfx936 v_mmac GEMM eliminating all 4 v1 silicon bottlenecks.
 
@@ -946,6 +947,8 @@ def make_mmac_gemm_v2_hip(
        branch-free unmasked interior `k_full_tiles` loop instead of falling into slow per-element masks.
     """
     del split_k_note
+    if not isinstance(vec_store, bool):
+        raise ValueError("vec_store must be bool")
     if bm % (wm * 16) != 0 or bn % (wn * 16) != 0:
         raise ValueError(f"tile ({bm},{bn}) must be divisible by wave grid ({wm}*16, {wn}*16)")
     tm = bm // (wm * 16)
@@ -1765,7 +1768,7 @@ def make_mmac_gemm_v2_hip(
     }}"""
 
     src = f"""// Silicon-verified v2 BW1000 gfx936 v_mmac GEMM (hoisted va/vb, vec transpose, reg-prefetch, unaligned interior fast path)
-// Knobs: v=2, prec={precision}, tile={bm}x{bn}x{bk}, waves={wm}x{wn}, T={tm}x{tn}, pad=({pad_a},{pad_b}), bLayout={b_layout}, pipe={pipeline}, gm={group_m}, epilogue={fused_epilogue}
+// Knobs: v=2, prec={precision}, tile={bm}x{bn}x{bk}, waves={wm}x{wn}, T={tm}x{tn}, pad=({pad_a},{pad_b}), bLayout={b_layout}, pipe={pipeline}, gm={group_m}, epilogue={fused_epilogue}, vec_store={vec_store}
 {epilogue_helper}extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     {params}
 ) {{
@@ -1861,6 +1864,7 @@ def make_mmac_gemm_v2_hip(
             "group_m": group_m,
             "fused_epilogue": fused_epilogue,
             "unaligned_vec2": unaligned_vec2,
+            "vec_store": vec_store,
             "static_lds_bytes": total_lds,
         },
     )
@@ -3474,6 +3478,7 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "b_layout": ["transposed_vec4", "transposed_vec2", "row_major"],
             "pipeline": ["sync", "reg_prefetch", "double_buffer"],
             "group_m": [1, 4, 8],
+            "vec_store": [False, True],
         },
         "defaults": {
             "precision": "f16_mmac",
@@ -3488,7 +3493,7 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "pipeline": "reg_prefetch",
             "group_m": 8,
         },
-        "hardware_notes": "80 CUs, Wave64, no AGPR. Prefer reg_prefetch + group_m=8; pad=4 for f16 transposed_vec4, pad=8 for row_major, pad=2 for f32 transposed_vec2. TM=1/TN=1 (64x64 w=4x4) excels on unaligned M04.",
+        "hardware_notes": "80 CUs, Wave64, no AGPR. Prefer reg_prefetch + group_m=8 and vec_store=True when N is 16B aligned; explore bm/bn=128 with wm=wn=4 (TM=4,TN=4) instead of the old TM=1/TN=1 anchor.",
     },
     "matmul_bias_silu_v1": {
         "skeleton_id": "mmac_v2_dual_round_gfx936",
@@ -3506,6 +3511,7 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "b_layout": ["transposed_vec4", "transposed_vec2", "row_major"],
             "pipeline": ["sync", "reg_prefetch", "double_buffer"],
             "group_m": [1, 4, 8],
+            "vec_store": [False, True],
         },
         "defaults": {
             "precision": "f32_mmac",
@@ -3520,7 +3526,7 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
             "pipeline": "reg_prefetch",
             "group_m": 8,
         },
-        "hardware_notes": "Dual FP16 rounding C/D witness (incl. D05-affine-rounding-s59007): f16_mmac may fail 1-4 elements on medium/large shapes; prefer f32_mmac + transposed_vec2 (pad=2, bk=32, w=4x4, reg_prefetch) for fastest inner loop (f32_mmac_lds_f16 + transposed_vec4 pad=4 is also available as a half-LDS exact option unlocking 128x128 double_buffer).",
+        "hardware_notes": "Dual FP16 rounding C/D witness (incl. D05-affine-rounding-s59007): f16_mmac may fail 1-4 elements on medium/large shapes; prefer f32_mmac + transposed_vec2 and vec_store=True when aligned. Track B is opt-in and must remain separate.",
     },
 }
 
@@ -3534,6 +3540,7 @@ def describe_skeleton_for_task(task_key: str, *, extended_catalog: bool = False)
     if extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1"):
         if "kmaj_f32_mmac" not in allowed["precision"]:
             allowed["precision"].append("kmaj_f32_mmac")
+        allowed["split_k"] = [1, 2, 3, 4, 5]
     return {
         "task_key": task_key,
         "skeleton_id": spec["skeleton_id"],
@@ -3559,6 +3566,7 @@ def instantiate_skeleton(
     }
     if extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1"):
         allowed["precision"].append("kmaj_f32_mmac")
+        allowed["split_k"] = [1, 2, 3, 4, 5]
     defaults: dict[str, object] = spec["defaults"]  # type: ignore[assignment]
     merged: dict[str, object] = dict(defaults)
     for key, val in knobs.items():
@@ -3579,10 +3587,12 @@ def instantiate_skeleton(
             pipeline="reg_double_buffer" if merged["pipeline"] == "double_buffer" else "reg_prefetch",
             kk_dbuf=True,
             group_m=int(merged["group_m"]),
-            split_k=1,
+            split_k=int(merged.get("split_k", 1)),
             fused_epilogue=str(fixed.get("fused_epilogue", "plain")),  # type: ignore[arg-type]
         )
     factory = spec["factory"]
+    if not (extended_catalog and task_key in ("matmul_v1", "matmul_bias_silu_v1") and merged.get("precision") == "kmaj_f32_mmac"):
+        merged.pop("split_k", None)
     return factory(symbol=symbol, **merged, **fixed)  # type: ignore[operator,return-value]
 
 

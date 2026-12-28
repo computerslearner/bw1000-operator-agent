@@ -1,7 +1,7 @@
 import unittest
 
 from agent.hip_skeleton_agent import build_judge_payload
-from optimization.hip_gfx936_library import instantiate_skeleton
+from optimization.hip_gfx936_library import describe_skeleton_for_task, instantiate_skeleton
 from optimization.hip_multishape import HIP_SHAPE_ABI_HEADER
 from optimization.hip_v7_preflight import check_static_bounds_hazards
 
@@ -35,6 +35,14 @@ class V9AgentRooflineTest(unittest.TestCase):
         self.assertEqual(k.knobs["math_mode"], "exp2f_fast")
         self.assertEqual(k.knobs["stream_mode"], "nt_u4")
         self.assertIn("hlk_fast_exp2f", HIP_SHAPE_ABI_HEADER)
+
+    def test_track_b_extended_catalog_is_explicit_and_splitk_aware(self):
+        spec = describe_skeleton_for_task("matmul_v1", extended_catalog=True)
+        self.assertIn("kmaj_f32_mmac", spec["allowed_knobs"]["precision"])
+        self.assertEqual(spec["allowed_knobs"]["split_k"], [1, 2, 3, 4, 5])
+        k = instantiate_skeleton("matmul_v1", "kmaj", {"precision": "kmaj_f32_mmac", "split_k": 3, "bm": 128, "bn": 128, "wm": 4, "wn": 4}, extended_catalog=True)
+        self.assertEqual(k.knobs["split_k"], 3)
+        self.assertEqual(k.knobs["layout"], "kmaj_half_lds")
 
 
 if __name__ == "__main__":
