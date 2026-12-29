@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from scripts.run_hip_v9_final_freeze import (
     DEFAULT_CONFIG, OPS, _model_command, build_protocol_record, holdout_rows,
-    _audit_run, load_json, scan_secrets, write_audit,
+    _audit_run, _has_pass_receipt, load_json, scan_secrets, write_audit,
 )
 
 
@@ -63,6 +63,14 @@ class HipV9FinalFreezeTests(unittest.TestCase):
             result = _audit_run(run)
             self.assertEqual(result, {"verdict": "NO_TRAJECTORY"})
             self.assertFalse((run / "audit.json").exists())
+
+    def test_has_pass_receipt_does_not_treat_no_audit_as_pass(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "audit.json").write_text(json.dumps({"verdict": "NO_AUDIT"}), encoding="utf-8")
+            self.assertFalse(_has_pass_receipt(root))
+            (root / "audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
+            self.assertTrue(_has_pass_receipt(root))
 
     def test_audit_summary_has_twenty_holdout_rows(self):
         cfg = load_json(DEFAULT_CONFIG)

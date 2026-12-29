@@ -132,6 +132,10 @@ def _audit_run(run_dir: Path) -> dict[str, Any]:
     return audit
 
 
+def _has_pass_receipt(root: Path) -> bool:
+    return any(load_json(path).get("verdict") == "PASS" for path in root.rglob("audit.json"))
+
+
 def _model_command(model_key: str, op: str, run_dir: Path, card: int, seed: int,
                    cfg: Mapping[str, Any], *, regime_mode: str = "prior") -> list[str]:
     flags = cfg["campaign_flags"]
@@ -166,7 +170,7 @@ def _model_command(model_key: str, op: str, run_dir: Path, card: int, seed: int,
 def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, Any],
              card: int, seed: int = 2026, regime_mode: str = "prior") -> Path:
     base = out / stage / op / f"seed{seed}-a1"
-    existing = _find_pass_run(base)
+    existing = _find_pass_run(base) if _has_pass_receipt(base) else None
     if existing:
         append_state(out, stage, op, "skip_pass")
         return existing
@@ -185,9 +189,9 @@ def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, A
     if leaks:
         raise RuntimeError(f"secret scan failed for {stage}/{op}")
     verdict = str(audit.get("verdict", "NO_AUDIT"))
-    if verdict in {"GENERATION_FAILED", "NO_TRAJECTORY", "NO_AUDIT"} and not _find_pass_run(out / stage / op):
+    if verdict in {"GENERATION_FAILED", "NO_TRAJECTORY", "NO_AUDIT"} and not _has_pass_receipt(out / stage / op):
         retry = out / stage / op / f"seed{seed + 1}-a2"
-        if not _find_pass_run(retry):
+        if not _has_pass_receipt(retry):
             retry.mkdir(parents=True, exist_ok=True)
             retry_cmd = _model_command(model_key, op, retry, card, seed + 1, cfg, regime_mode=regime_mode)
             with (retry / "run.log").open("w", encoding="utf-8") as log:
