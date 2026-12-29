@@ -1,5 +1,9 @@
 # 毕设工程证据与外部依赖索引
 
+## HIP-Forge v9 终版冻结审计
+
+[终版四表](hip_v9_final_freeze_20261229/REPORT.md)和[尝试索引](hip_v9_final_freeze_20261229/summary.json)覆盖 30 次尝试，主组 17/20 题通过。保留缺测与失败，尚未取得正式性能资格。[Qwen 预实验](hip_v9_qwen_opt_v1/REPORT.md)及[硅片探针](hip_v9_qwen_opt_v1/probe_v9_silicon.json)独立归档。
+
 ## HIP-Forge v7 双模型核心槽位实证
 
 [仓库内 v7 证据包](hip_v7_core_slots_20261226/README.md)保存了当前主线 24 组 BW1000 开发运行的脱敏原始摘要，包括每组的 `campaign_plan.json`、`trajectory.json`、`audit.json` 和 `device-selection.json`。覆盖 Qwen3.8 与 `gpt-6.2-sol` 的 10 组 `prior` 运行，以及两个算子的 4 组 `single` 对照。包内 `summary.json` 汇总运行身份、设备选择、收益、成本账本和 Holdout 路由，`manifest.sha256` 提供文件摘要。

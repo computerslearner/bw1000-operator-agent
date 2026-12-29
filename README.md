@@ -1,13 +1,19 @@
 # HLK BW1000 算子与 Agent 工程（`main` 主线：`HIP-Forge v7`）
 
-> **当前唯一实验主线：`HIP-Forge v7`**（已通过 PR #1 合入 `main`，`b016b35`）——全 10/10 算子纯原生 HIP 从零生成 + 多形状骨架/`core @SLOT` 分层门控优化闭环。**尚未执行正式多窗口冻结实验**（当前 24/24 `v7` 运行均为开发评测 `formal_performance_eligible=false`；[`configs/paired_agent_freeze_v1.json`](configs/paired_agent_freeze_v1.json) 仍为 `protocol_frozen_pending_execution`）。
+## feature/hip-forge-v9 · 2026-12-29 终版审计已归档，验收未通过
+
+Qwen prior 9/10，GPT prior 8/10，Holdout 34/40，single 2/4。补跑额度已用尽，十题几何均值留空，正式性能资格保持关闭。下文 v7 描述对应 main 的历史基线。
+
+[终版四表](流程/实施证据/hip_v9_final_freeze_20261229/REPORT.md) · [设计方案第 17 节](docs/BW1000多形状HIP源码Agent优化系统设计方案.md#17-hip-forge-v9-深度优化与终版双模型正式冻结实证)
+
+> **main 历史基线：`HIP-Forge v7`**（已通过 PR #1 合入 `main`，`b016b35`）——全 10/10 算子纯原生 HIP 从零生成 + 多形状骨架/`core @SLOT` 分层门控优化闭环。**尚未执行正式多窗口冻结实验**（当前 24/24 `v7` 运行均为开发评测 `formal_performance_eligible=false`；[`configs/paired_agent_freeze_v1.json`](configs/paired_agent_freeze_v1.json) 仍为 `protocol_frozen_pending_execution`）。
 
 ## 当前主线速览（从这里开始）
 
 | 目的 | 唯一入口 |
 |---|---|
 | 主线设计文档与 `v7` 完整结果 | [BW1000 多形状 HIP 设计方案（第 15 节为 `v7`）](docs/BW1000多形状HIP源码Agent优化系统设计方案.md) |
-| 交接档案（接手先读顶部 `2026-12-26`） | [codex-handoff.md](.agents/memory/codex-handoff.md) |
+| 交接档案（接手先读顶部 `2026-12-29`） | [codex-handoff.md](.agents/memory/codex-handoff.md) |
 | 协作约定与设备/安全规则 | [AGENTS.md](AGENTS.md)、[仓库协作说明](docs/仓库协作说明.md) |
 | 主线代码入口 | [`agent/hip_skeleton_agent.py`](agent/hip_skeleton_agent.py)、[`optimization/hip_gfx936_library.py`](optimization/hip_gfx936_library.py)、[`optimization/hip_v7_preflight.py`](optimization/hip_v7_preflight.py) |
 | 审计与汇总脚本 | [`analysis/hip_skeleton_audit.py`](analysis/hip_skeleton_audit.py)、[`analysis/hip_thesis_summary.py`](analysis/hip_thesis_summary.py) |

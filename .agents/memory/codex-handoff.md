@@ -1,5 +1,13 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 2026-12-29 HIP-Forge v9 终版审计归档，禁止自动重跑
+
+使用独立工作树 `D:/Job/毕业设计-worktrees/hip-forge-v9` 的 `feature/hip-forge-v9`。冻结标签 ed366d3，外围审计 7d6ae93，证据 e879857。未合入 main。[终版四表](../../流程/实施证据/hip_v9_final_freeze_20261229/REPORT.md) · [设计方案第 17 节](../../docs/BW1000多形状HIP源码Agent优化系统设计方案.md#17-hip-forge-v9-深度优化与终版双模型正式冻结实证)
+
+- Qwen prior 9/10，ReduceSum a2 生成失败。GPT prior 8/10，两矩阵题及 GPT single 两题均两次 503。Qwen single 2/2。共 34/40 条主组 Holdout，只有 Qwen Add+ReLU 可配对。十题均值缺测，预实验 4.1209× 独立保留。
+- 远端 `/home/ubuntu/tmp/hip-v9-final-freeze-20261229/runs/` 原 nohup 在 log(0) 退出。已仅执行外围 audit，保留 traceback、全部 a1/a2 及凭据文件。按 summary.json 的 attempts 和实际轨迹核验，state.jsonl 不覆盖全部重试。禁止再启动原编排、覆盖收据或将空缺填零。
+- L1 62 项通过。远端 13,289 项、本地 109 项清单复算通过，扫描 0 命中。协议 git_head 未识别，核心与配置哈希已对照标签。Card 5 的 IQR 超阈值，维持 formal_performance_eligible=false。若需完整对称结果，须另行批准新协议和独立运行，保留本批全部缺测。
+
 ## 2026-12-26 `HIP-Forge v7` 合入 `main` 主线：全 10/10 算子核心 `@SLOT`、分层门控与双模型 24/24 PASS
 
 在 `feature/hip-multishape-agent` 完成 `HIP-Forge v6 → v6.1 → v6.2 → v6.3 → v7`（代码/文档提交至 `d7be5b9`，随后本交接记录一并通过 PR #1 合入 `main` 作为后续研究主线；**未删除** `feature/hip-multishape-agent`，因为本地工作树上仍保留并行未提交改动，未 stash/reset/混提交）。
