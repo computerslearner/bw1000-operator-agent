@@ -114,12 +114,13 @@ def _audit_run(run_dir: Path) -> dict[str, Any]:
     proc = subprocess.run(cmd, cwd=ROOT, text=True, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, timeout=600)
     audit: dict[str, Any] = {}
-    for line in reversed(proc.stdout.splitlines()):
-        line = line.strip()
-        if not line:
-            continue
+    decoder = json.JSONDecoder()
+    # The audit CLI emits an indented JSON document.  Decode from each opening
+    # brace so harmless diagnostics before the document do not prevent receipt
+    # materialization.
+    for match in re.finditer(r"\{", proc.stdout):
         try:
-            candidate = json.loads(line)
+            candidate, _ = decoder.raw_decode(proc.stdout[match.start():])
         except json.JSONDecodeError:
             continue
         if isinstance(candidate, dict) and "verdict" in candidate:

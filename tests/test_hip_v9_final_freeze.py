@@ -51,7 +51,7 @@ class HipV9FinalFreezeTests(unittest.TestCase):
             (run / "trajectory.json").write_text("{}", encoding="utf-8")
             payload = {"verdict": "PASS", "summary": {"geomean_opt_vs_pytorch": 2.0}}
             with patch("scripts.run_hip_v9_final_freeze.subprocess.run") as mocked:
-                mocked.return_value.stdout = "diagnostic\n" + json.dumps(payload) + "\n"
+                mocked.return_value.stdout = "diagnostic\n" + json.dumps(payload, indent=2) + "\n"
                 mocked.return_value.returncode = 0
                 result = _audit_run(run)
             self.assertEqual(result["verdict"], "PASS")
