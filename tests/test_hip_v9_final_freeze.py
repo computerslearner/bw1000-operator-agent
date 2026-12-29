@@ -111,6 +111,14 @@ class HipV9FinalFreezeTests(unittest.TestCase):
             self.assertEqual(scan_secrets(root), [])
             self.assertNotIn("x-openai-actor-authorization", p.read_text(encoding="utf-8").lower())
 
+    def test_redact_token_like_receipt_value(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            p = root / "response.json"
+            p.write_text('{"value":"sk-ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"}', encoding="utf-8")
+            _redact_auth_headers(root)
+            self.assertEqual(scan_secrets(root), [])
+
     def test_audit_summary_has_twenty_holdout_rows(self):
         cfg = load_json(DEFAULT_CONFIG)
         with tempfile.TemporaryDirectory() as td:

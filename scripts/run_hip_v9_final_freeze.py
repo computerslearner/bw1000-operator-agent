@@ -154,6 +154,7 @@ def _redact_auth_headers(root: Path) -> None:
             text,
         )
         redacted = re.sub(r"(?i)x-openai-actor-authorization", "[REDACTED_EXTRA_HEADER]", redacted)
+        redacted = re.sub(r"sk-[A-Za-z0-9]{20,}", "[REDACTED_SECRET]", redacted)
         if redacted != text:
             path.write_text(redacted, encoding="utf-8")
 
