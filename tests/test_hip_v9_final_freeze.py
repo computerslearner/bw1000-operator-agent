@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from scripts.run_hip_v9_final_freeze import (
     DEFAULT_CONFIG, OPS, _model_command, build_protocol_record, holdout_rows,
-    load_json, scan_secrets, write_audit,
+    _audit_run, load_json, scan_secrets, write_audit,
 )
 
 
@@ -44,6 +44,25 @@ class HipV9FinalFreezeTests(unittest.TestCase):
             p = Path(td) / "receipt.json"
             p.write_text(json.dumps({"slot": "ELEMENTWISE_MAIN_LOOP", "mode": "on_stagnation"}), encoding="utf-8")
             self.assertEqual(scan_secrets(Path(td)), [])
+
+    def test_audit_run_materializes_json_stdout(self):
+        with tempfile.TemporaryDirectory() as td:
+            run = Path(td)
+            (run / "trajectory.json").write_text("{}", encoding="utf-8")
+            payload = {"verdict": "PASS", "summary": {"geomean_opt_vs_pytorch": 2.0}}
+            with patch("scripts.run_hip_v9_final_freeze.subprocess.run") as mocked:
+                mocked.return_value.stdout = "diagnostic\n" + json.dumps(payload) + "\n"
+                mocked.return_value.returncode = 0
+                result = _audit_run(run)
+            self.assertEqual(result["verdict"], "PASS")
+            self.assertEqual(json.loads((run / "audit.json").read_text())["verdict"], "PASS")
+
+    def test_audit_run_without_trajectory_is_no_trajectory_and_no_receipt(self):
+        with tempfile.TemporaryDirectory() as td:
+            run = Path(td)
+            result = _audit_run(run)
+            self.assertEqual(result, {"verdict": "NO_TRAJECTORY"})
+            self.assertFalse((run / "audit.json").exists())
 
     def test_audit_summary_has_twenty_holdout_rows(self):
         cfg = load_json(DEFAULT_CONFIG)

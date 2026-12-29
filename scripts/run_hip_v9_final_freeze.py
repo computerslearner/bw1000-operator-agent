@@ -105,13 +105,29 @@ def build_protocol_record(config_path: Path, out: Path) -> dict[str, Any]:
 
 
 def _audit_run(run_dir: Path) -> dict[str, Any]:
+    if not (run_dir / "trajectory.json").is_file():
+        return {"verdict": "NO_TRAJECTORY"}
+    existing = load_json(run_dir / "audit.json")
+    if existing:
+        return existing
     cmd = [sys.executable, "-m", "analysis.hip_skeleton_audit", str(run_dir)]
     proc = subprocess.run(cmd, cwd=ROOT, text=True, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, timeout=600)
-    audit = load_json(run_dir / "audit.json")
-    if not audit and proc.returncode != 0:
+    audit: dict[str, Any] = {}
+    for line in reversed(proc.stdout.splitlines()):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            candidate = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(candidate, dict) and "verdict" in candidate:
+            audit = candidate
+            break
+    if not audit:
         audit = {"verdict": "NO_AUDIT", "returncode": proc.returncode}
-        _write_json(run_dir / "audit.json", audit)
+    _write_json(run_dir / "audit.json", audit)
     return audit
 
 
@@ -168,7 +184,7 @@ def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, A
     if leaks:
         raise RuntimeError(f"secret scan failed for {stage}/{op}")
     verdict = str(audit.get("verdict", "NO_AUDIT"))
-    if verdict in {"GENERATION_FAILED", "NO_TRAJECTORY"}:
+    if verdict in {"GENERATION_FAILED", "NO_TRAJECTORY", "NO_AUDIT"} and not _find_pass_run(out / stage / op):
         retry = out / stage / op / f"seed{seed + 1}-a2"
         if not _find_pass_run(retry):
             retry.mkdir(parents=True, exist_ok=True)
