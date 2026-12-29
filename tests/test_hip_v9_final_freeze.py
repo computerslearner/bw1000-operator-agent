@@ -89,6 +89,19 @@ class HipV9FinalFreezeTests(unittest.TestCase):
             self.assertEqual(command.call_args.args[4], 2027)
             self.assertEqual(audit.call_count, 2)
 
+    def test_existing_failed_a2_is_not_run_again(self):
+        cfg = load_json(DEFAULT_CONFIG)
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            base = out / "qwen38_prior" / "reduce_sum_v1" / "seed2026-a1"
+            retry = out / "qwen38_prior" / "reduce_sum_v1" / "seed2027-a2"
+            base.mkdir(parents=True)
+            retry.mkdir(parents=True)
+            with patch("scripts.run_hip_v9_final_freeze._audit_run", return_value={"verdict": "NO_TRAJECTORY"}), patch("scripts.run_hip_v9_final_freeze.subprocess.run") as run, patch("scripts.run_hip_v9_final_freeze.scan_secrets", return_value=[]):
+                result = _run_one("qwen38", "reduce_sum_v1", "qwen38_prior", out, cfg, 5)
+            self.assertEqual(result, retry)
+            run.assert_not_called()
+
     def test_audit_summary_has_twenty_holdout_rows(self):
         cfg = load_json(DEFAULT_CONFIG)
         with tempfile.TemporaryDirectory() as td:

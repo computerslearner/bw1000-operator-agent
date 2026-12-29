@@ -195,7 +195,7 @@ def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, A
     verdict = str(audit.get("verdict", "NO_AUDIT"))
     if verdict in {"GENERATION_FAILED", "NO_TRAJECTORY", "NO_AUDIT"} and not _has_pass_receipt(out / stage / op):
         retry = out / stage / op / f"seed{seed + 1}-a2"
-        if not _has_pass_receipt(retry):
+        if not retry.exists():
             retry.mkdir(parents=True, exist_ok=True)
             retry_cmd = _model_command(model_key, op, retry, card, seed + 1, cfg, regime_mode=regime_mode)
             with (retry / "run.log").open("w", encoding="utf-8") as log:
@@ -203,7 +203,9 @@ def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, A
             _audit_run(retry)
             if scan_secrets(retry):
                 raise RuntimeError(f"secret scan failed for retry {stage}/{op}")
-            return retry
+        else:
+            append_state(out, stage, op, "skip_retry_existing")
+        return retry
     if proc is not None and proc.returncode != 0 and not (base / "trajectory.json").is_file():
         append_state(out, stage, op, "failed", verdict)
     else:
