@@ -821,3 +821,9 @@ Track A `reduce_sum_v1/seed2026-a1` 原始缺失以 `seed2027-a2` 补跑并 PASS
 |v9-final-freeze|—|—|
 
 secret_scan_hits = 0
+
+## Qwen3.8 稳定性开发验证 · 2026-12-29
+
+[实测报告](../流程/实施证据/hip_forge_qwen_stability_20261229/REPORT.md) · [方案](../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)。独立分支 `feature/hip-forge-qwen-stability`，未变更冻结主表。RMSNorm、Residual RMSNorm 和 MatMul 的六个变更形状全部通过独立确认，主集 ≥1.5× 仍为 27/30，Holdout 为 5/6。ReduceSum 分层补偿通过生成验证，仅为工程对照。模型修复首个请求超时，未重试。
+
+按冻结父版分族，仅替换通过同卡筛选且能唯一映射的历史实现。三次独立 A/B 的变更形状加速范围为 1.1975–2.2701×。相对 PyTorch，三题单次整题几何平均依次从 7.6341、8.8364、1.8772 提升至 8.2943、9.8770、1.9977。MatMul H01 仍为 0.8671×。保留原路由作对照，新增形状需独立验证。

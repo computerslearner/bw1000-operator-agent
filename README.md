@@ -1,5 +1,9 @@
 # HLK BW1000 算子与 Agent 工程（`main` 主线：`HIP-Forge v7`）
 
+## Qwen3.8 稳定性开发验证 · 2026-12-29
+
+[实测报告](流程/实施证据/hip_forge_qwen_stability_20261229/REPORT.md) · [方案](docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)。独立分支 `feature/hip-forge-qwen-stability`，未变更冻结主表。RMSNorm、Residual RMSNorm 和 MatMul 的六个变更形状全部通过独立确认，主集 ≥1.5× 仍为 27/30，Holdout 为 5/6。ReduceSum 分层补偿通过生成验证，仅为工程对照。模型修复首个请求超时，未重试。
+
 ## feature/hip-forge-v9 · 2026-12-29 终版审计已归档，验收未通过
 
 Qwen prior 9/10，GPT prior 8/10，Holdout 34/40，single 2/4。补跑额度已用尽，十题几何均值留空，正式性能资格保持关闭。下文 v7 描述对应 main 的历史基线。

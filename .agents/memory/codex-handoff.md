@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## Qwen3.8 稳定性开发验证 · 2026-12-29
+
+[实测报告](../../流程/实施证据/hip_forge_qwen_stability_20261229/REPORT.md) · [方案](../../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)。独立分支 `feature/hip-forge-qwen-stability`，未变更冻结主表。RMSNorm、Residual RMSNorm 和 MatMul 的六个变更形状全部通过独立确认，主集 ≥1.5× 仍为 27/30，Holdout 为 5/6。ReduceSum 分层补偿通过生成验证，仅为工程对照。模型修复首个请求超时，未重试。
+
+代码与脱敏证据在 D:/Job/毕业设计-worktrees/hip-forge-qwen-stability。用 python -m scripts.summarize_qwen_stability 离线复算。80 项定向回归通过。BW1000 隔离目录及原始失败收据保留。GPT 测试暂停。未合并、未删凭据、未签署正式性能。
+
 ## 2026-12-29 HIP-Forge v9 终版审计归档，禁止自动重跑
 
 使用独立工作树 `D:/Job/毕业设计-worktrees/hip-forge-v9` 的 `feature/hip-forge-v9`。冻结标签 ed366d3，外围审计 7d6ae93，证据 e879857。未合入 main。[终版四表](../../流程/实施证据/hip_v9_final_freeze_20261229/REPORT.md) · [设计方案第 17 节](../../docs/BW1000多形状HIP源码Agent优化系统设计方案.md#17-hip-forge-v9-深度优化与终版双模型正式冻结实证)

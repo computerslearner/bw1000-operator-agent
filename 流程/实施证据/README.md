@@ -1,5 +1,9 @@
 # 毕设工程证据与外部依赖索引
 
+## Qwen3.8 稳定性开发验证 · 2026-12-29
+
+[实测报告](../../流程/实施证据/hip_forge_qwen_stability_20261229/REPORT.md) · [方案](../../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)。独立分支 `feature/hip-forge-qwen-stability`，未变更冻结主表。RMSNorm、Residual RMSNorm 和 MatMul 的六个变更形状全部通过独立确认，主集 ≥1.5× 仍为 27/30，Holdout 为 5/6。ReduceSum 分层补偿通过生成验证，仅为工程对照。模型修复首个请求超时，未重试。
+
 ## HIP-Forge v9 终版冻结审计
 
 [终版四表](hip_v9_final_freeze_20261229/REPORT.md)和[尝试索引](hip_v9_final_freeze_20261229/summary.json)覆盖 30 次尝试，主组 17/20 题通过。保留缺测与失败，尚未取得正式性能资格。[Qwen 预实验](hip_v9_qwen_opt_v1/REPORT.md)及[硅片探针](hip_v9_qwen_opt_v1/probe_v9_silicon.json)独立归档。
