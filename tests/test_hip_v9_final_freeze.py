@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from scripts.run_hip_v9_final_freeze import (
     DEFAULT_CONFIG, OPS, _model_command, build_protocol_record, holdout_rows,
-    _audit_run, _has_pass_receipt, load_json, scan_secrets, write_audit,
+    _audit_run, _has_pass_receipt, _run_one, load_json, scan_secrets, write_audit,
 )
 
 
@@ -71,6 +71,23 @@ class HipV9FinalFreezeTests(unittest.TestCase):
             self.assertFalse(_has_pass_receipt(root))
             (root / "audit.json").write_text(json.dumps({"verdict": "PASS"}), encoding="utf-8")
             self.assertTrue(_has_pass_receipt(root))
+
+    def test_existing_failed_a1_is_preserved_and_only_a2_runs(self):
+        cfg = load_json(DEFAULT_CONFIG)
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            base = out / "qwen38_prior" / "reduce_sum_v1" / "seed2026-a1"
+            base.mkdir(parents=True)
+            with patch("scripts.run_hip_v9_final_freeze._audit_run", side_effect=[
+                {"verdict": "NO_TRAJECTORY"}, {"verdict": "PASS"}
+            ]) as audit, patch("scripts.run_hip_v9_final_freeze._model_command", return_value=["python", "-c", "pass"]) as command, patch("scripts.run_hip_v9_final_freeze.subprocess.run") as run, patch("scripts.run_hip_v9_final_freeze.scan_secrets", return_value=[]):
+                run.return_value.returncode = 0
+                result = _run_one("qwen38", "reduce_sum_v1", "qwen38_prior", out, cfg, 5)
+            self.assertEqual(result.name, "seed2027-a2")
+            self.assertTrue(base.is_dir())
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(command.call_args.args[4], 2027)
+            self.assertEqual(audit.call_count, 2)
 
     def test_audit_summary_has_twenty_holdout_rows(self):
         cfg = load_json(DEFAULT_CONFIG)

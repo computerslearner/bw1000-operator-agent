@@ -174,16 +174,20 @@ def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, A
     if existing:
         append_state(out, stage, op, "skip_pass")
         return existing
-    base.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env.update({"PYTHONPATH": str(ROOT), "HLK_FORBID_CTYPE_FALLBACK": "1",
                 "HIP_VISIBLE_DEVICES": str(card), "HLK_DEVICE_INDEX": str(card),
                 "HLK_DEVICE_PCI": PCI_BY_CARD[card], "TILELANG_DISABLE_CACHE": "1",
                 "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"})
-    cmd = _model_command(model_key, op, base, card, seed, cfg, regime_mode=regime_mode)
-    # Credentials are passed only to the child.  The command is never written to a receipt.
-    with (base / "run.log").open("w", encoding="utf-8") as log:
-        proc = subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+    preexisting = base.is_dir()
+    if not preexisting:
+        base.mkdir(parents=True, exist_ok=True)
+        cmd = _model_command(model_key, op, base, card, seed, cfg, regime_mode=regime_mode)
+        # Credentials are passed only to the child.  The command is never written to a receipt.
+        with (base / "run.log").open("w", encoding="utf-8") as log:
+            proc = subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+    else:
+        proc = None
     audit = _audit_run(base)
     leaks = scan_secrets(base)
     if leaks:
@@ -200,7 +204,7 @@ def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, A
             if scan_secrets(retry):
                 raise RuntimeError(f"secret scan failed for retry {stage}/{op}")
             return retry
-    if proc.returncode != 0 and not (base / "trajectory.json").is_file():
+    if proc is not None and proc.returncode != 0 and not (base / "trajectory.json").is_file():
         append_state(out, stage, op, "failed", verdict)
     else:
         append_state(out, stage, op, verdict.lower(), "")
