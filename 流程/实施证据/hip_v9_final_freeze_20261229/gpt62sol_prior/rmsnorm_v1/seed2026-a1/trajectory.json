@@ -1,0 +1,1209 @@
+{
+  "cost_ledger": {
+    "coder_requests": 9,
+    "completion_tokens": 11895,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 2,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 0,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 0,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 4,
+    "gate3_reconfirm_retries": 3,
+    "gate3_rejected": 5,
+    "gen_attempts": 1,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 0,
+    "jitter_spared_retries": 1,
+    "judge_requests": 9,
+    "pareto_conflicts": 0,
+    "prompt_tokens": 76521,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 7,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 2,
+    "slot_patch_promoted": 0,
+    "total_requests": 19
+  },
+  "final_eval": {
+    "final_bundle_id": "69424e8ecbebade6675e81b630dbfee9464454ecd60241b8b168eabe2d4ab2c7",
+    "final_eval_status": "provisional_pass",
+    "final_metrics": {
+      "L01": {
+        "g0_median_us": 9.017,
+        "pytorch_median_us": 139.532,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 15.474
+      },
+      "L02": {
+        "g0_median_us": 30.175,
+        "pytorch_median_us": 439.785,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 14.5745
+      },
+      "L03": {
+        "g0_median_us": 40.108,
+        "pytorch_median_us": 238.58,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 5.9484
+      },
+      "L04": {
+        "g0_median_us": 59.956,
+        "pytorch_median_us": 849.21,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 14.1638
+      },
+      "M01": {
+        "g0_median_us": 4.342,
+        "pytorch_median_us": 37.809,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 8.708
+      },
+      "M02": {
+        "g0_median_us": 4.426,
+        "pytorch_median_us": 54.299,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 12.2695
+      },
+      "M03": {
+        "g0_median_us": 13.8,
+        "pytorch_median_us": 41.417,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 3.0012
+      },
+      "M04": {
+        "g0_median_us": 4.532,
+        "pytorch_median_us": 44.434,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 9.8033
+      },
+      "S01": {
+        "g0_median_us": 4.335,
+        "pytorch_median_us": 35.373,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 8.1601
+      },
+      "S02": {
+        "g0_median_us": 4.321,
+        "pytorch_median_us": 35.232,
+        "vs_g0_speedup": 1.0,
+        "vs_pytorch_speedup": 8.1543
+      }
+    },
+    "g0_bundle_id": "a738c67c3cf319fd2c43707c4f809e5977b9eb20f295a153c898f554bd5bd71d",
+    "holdout": {
+      "g0_metrics": {
+        "H01": {
+          "g0_median_us": 42.539,
+          "pytorch_median_us": 154.905,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 3.6414
+        },
+        "H02": {
+          "g0_median_us": 53.751,
+          "pytorch_median_us": 237.697,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 4.4222
+        }
+      },
+      "g0_status": "provisional_pass",
+      "opt_metrics": {
+        "H01": {
+          "g0_median_us": 10.709,
+          "pytorch_median_us": 154.747,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 14.4505
+        },
+        "H02": {
+          "g0_median_us": 16.989,
+          "pytorch_median_us": 238.593,
+          "vs_g0_speedup": 1.0,
+          "vs_pytorch_speedup": 14.0441
+        }
+      },
+      "opt_status": "provisional_pass"
+    }
+  },
+  "g0_bundle_id": "a738c67c3cf319fd2c43707c4f809e5977b9eb20f295a153c898f554bd5bd71d",
+  "generation": {
+    "attempts": [
+      {
+        "diagnostic": "",
+        "failed_stage": "",
+        "isa": {
+          "global_store_dwordx4_ratio": 0.0,
+          "isa_flags": [
+            "UNVECTORIZED_GLOBAL_LOAD",
+            "UNVECTORIZED_GLOBAL_STORE"
+          ],
+          "lds_read_vec_ratio": 0.0,
+          "lds_total_bytes": 1024,
+          "scratch_spill_bytes": 0,
+          "sfu_op_count": 0,
+          "sgpr_count": 20,
+          "v_mmac_count": 0,
+          "v_mmac_f16_count": 0,
+          "v_mmac_f32_count": 0,
+          "vgpr_count": 38
+        },
+        "passed": true,
+        "tag": "g0"
+      }
+    ],
+    "passed_attempt": 1,
+    "status": "passed",
+    "symbol": "rmsnorm_v1_c0_hip"
+  },
+  "plan": {
+    "adaptive_rounds": true,
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "card_numa_node": 1,
+    "catalog_track": "A_fair_v7",
+    "cooldown_failures": 2,
+    "core_slot_fail_cap": 2,
+    "cpu_affinity": [
+      112
+    ],
+    "cpu_affinity_local_numa": true,
+    "device_index": 5,
+    "device_pci": "0000:b8:00.0",
+    "enable_extended_catalog": false,
+    "enable_slot_patch": true,
+    "epilogue_slot_fail_cap": 1,
+    "formal_performance_eligible": false,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+    "max_custom_splits": 2,
+    "max_repairs": 1,
+    "regime_mode": "prior",
+    "rounds": 9,
+    "schema_version": 1,
+    "seed": 2026,
+    "shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "skill_memory_mode": "off",
+    "skill_memory_path": "",
+    "skill_memory_sha256": null,
+    "system": "hip_skeleton_agent_v6_unified",
+    "task_key": "rmsnorm_v1",
+    "temperature": 0.2
+  },
+  "portfolio": {
+    "abi": {
+      "args": [
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "x",
+          "ndim": 2,
+          "role": "input"
+        },
+        {
+          "c_type": "const __half* __restrict__",
+          "dtype": "float16",
+          "is_const": true,
+          "name": "gamma",
+          "ndim": 1,
+          "role": "input"
+        },
+        {
+          "c_type": "__half* __restrict__",
+          "dtype": "float16",
+          "is_const": false,
+          "name": "output",
+          "ndim": 2,
+          "role": "output"
+        }
+      ],
+      "axes": [
+        "M",
+        "N"
+      ],
+      "numeric_profile": "FP16-dev-v1",
+      "precision_rules": [
+        "Accumulate mean(x^2) in FP32 with eps=1e-5, apply rsqrt in FP32, scale by weight in FP32, and round output to FP16.",
+        "Inputs x and weight are read-only."
+      ],
+      "task_hash": "abdbe65bb991b1b6d8654be4634bef9accfa86410a18180eb7dbcca3f497e818",
+      "task_key": "rmsnorm_v1"
+    },
+    "custom_splits": [],
+    "g0_candidate_id": "generated_c0_from_scratch",
+    "regime_mode": "prior",
+    "shape_spec_version": "thesis-dev-v2-shapes",
+    "task_hash": "abdbe65bb991b1b6d8654be4634bef9accfa86410a18180eb7dbcca3f497e818",
+    "task_key": "rmsnorm_v1",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "1024",
+          "symbol": "rmsnorm_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "62717030762becf986473e7cc5137bc37fb67bfcde81d9da0e268227b0560fb9"
+      },
+      "balanced_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_balanced_a_r7_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "balanced_aligned",
+        "round_index": 7,
+        "source_sha256": "d4f7eb9a1da57092805c6505a2c62b7623c328df28f15d4d5c035438d4cf8746"
+      },
+      "decode_short": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_decode_sho_r1_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "decode_short",
+        "round_index": 1,
+        "source_sha256": "c3065fcde347042a0a04a99601711425e732d98e96888e88121df44c7e5c0554"
+      },
+      "irregular_row_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_irregular__r6_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "irregular_row_tail",
+        "round_index": 6,
+        "source_sha256": "ab670679837dbea07bc115e4525c3c3c122666df469e70745948bc9dbe999725"
+      },
+      "wide_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_align_r2_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "wide_aligned",
+        "round_index": 2,
+        "source_sha256": "373960ca816feb7d56005c9d7659f839d3ffb1ac0459a359b49ffda99606d5ee"
+      }
+    }
+  },
+  "rounds": [
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.0019,
+          "aa_stable": true,
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.3333,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 21
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.3333,
+              "flags_added": [],
+              "flags_removed": [
+                "UNVECTORIZED_GLOBAL_LOAD",
+                "UNVECTORIZED_GLOBAL_STORE"
+              ],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": -1024,
+              "s_barrier_delta": -2,
+              "s_waitcnt_delta": 2,
+              "sfu_op_delta": 0,
+              "sgpr_delta": -12,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.3333,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": -17,
+              "waves_per_cu_delta": 16
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": 0.0,
+              "l1_stall_pct_delta": 0.003,
+              "l2_hit_pct_delta": 0.0,
+              "l2_read_amp_delta": -0.375,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "S01": 1.0619,
+            "S02": 1.2288
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 1.1423,
+          "regime_geomean_vs_parent": null,
+          "shape_max_rel_iqr": {
+            "S01": 0.0257,
+            "S02": 0.0797
+          },
+          "statuses": {
+            "S01": "gain",
+            "S02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "decode_short has the highest measured optimization headroom: unpromoted base, unvectorized global traffic, zero L2 hit rate, and 4.875x L2 read amplification. Use the hardware-noted half_regs single-pass configuration with wave64-friendly vectorization.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\":\"half_regs\",\"rows_per_block\":4,\"threads_per_row\":64,\"vec_width\":8}",
+        "target_regime_id": "decode_short"
+      },
+      "regime_id": "decode_short",
+      "round": 1
+    },
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.0264,
+          "aa_stable": true,
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 62
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.1111,
+              "flags_added": [],
+              "flags_removed": [
+                "UNVECTORIZED_GLOBAL_LOAD",
+                "UNVECTORIZED_GLOBAL_STORE"
+              ],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": -1024,
+              "s_barrier_delta": -2,
+              "s_waitcnt_delta": 65,
+              "sfu_op_delta": 0,
+              "sgpr_delta": -12,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.1111,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": 24,
+              "waves_per_cu_delta": -8
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": -6.0,
+              "l1_stall_pct_delta": 2.409,
+              "l2_hit_pct_delta": -3.842,
+              "l2_read_amp_delta": -0.002,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L01": 2.3014,
+            "L02": 2.2789,
+            "L04": 2.264,
+            "M02": 2.6254
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.3629,
+          "regime_geomean_vs_parent": null,
+          "shape_max_rel_iqr": {
+            "L01": 0.0081,
+            "L02": 0.059,
+            "L04": 0.0093,
+            "M02": 0.0274
+          },
+          "statuses": {
+            "L01": "gain",
+            "L02": "gain",
+            "L04": "gain",
+            "M02": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "wide_aligned has the highest headroom: it dominates time share, is unpromoted, and shows unvectorized global accesses with low L2 hit rate. The promoted half_regs/vectorized skeleton configuration is the best supported first probe.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\":\"half_regs\",\"rows_per_block\":4,\"threads_per_row\":64,\"vec_width\":8}",
+        "target_regime_id": "wide_aligned"
+      },
+      "regime_id": "wide_aligned",
+      "round": 2
+    },
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.0665,
+          "aa_stable": false,
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.2,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 21
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.2,
+              "flags_added": [],
+              "flags_removed": [
+                "UNVECTORIZED_GLOBAL_LOAD",
+                "UNVECTORIZED_GLOBAL_STORE"
+              ],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": -1024,
+              "s_barrier_delta": -2,
+              "s_waitcnt_delta": 5,
+              "sfu_op_delta": 0,
+              "sgpr_delta": -12,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.2,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": -17,
+              "waves_per_cu_delta": 16
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": -5.0,
+              "l1_stall_pct_delta": -0.483,
+              "l2_hit_pct_delta": 0.868,
+              "l2_read_amp_delta": -0.006,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": false,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L03": 1.4921,
+            "M03": 3.0834
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.1449,
+          "regime_geomean_vs_parent": null,
+          "shape_max_rel_iqr": {
+            "L03": 0.1262,
+            "M03": 0.2195
+          },
+          "statuses": {
+            "L03": "unstable",
+            "M03": "unstable"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "tall_narrow has the highest measured headroom: it is unpromoted, carries unvectorized global loads/stores, low L2 hit rate, and a substantial time share.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\":\"half_regs\",\"rows_per_block\":4,\"threads_per_row\":64,\"vec_width\":8}",
+        "target_regime_id": "tall_narrow"
+      },
+      "regime_id": "tall_narrow",
+      "round": 3
+    },
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.1285,
+          "aa_stable": false,
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.2,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 21
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.2,
+              "flags_added": [],
+              "flags_removed": [
+                "UNVECTORIZED_GLOBAL_LOAD",
+                "UNVECTORIZED_GLOBAL_STORE"
+              ],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": -1024,
+              "s_barrier_delta": -2,
+              "s_waitcnt_delta": 5,
+              "sfu_op_delta": 0,
+              "sgpr_delta": -12,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.2,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": -17,
+              "waves_per_cu_delta": 16
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": -4.0,
+              "l1_stall_pct_delta": -0.524,
+              "l2_hit_pct_delta": 1.155,
+              "l2_read_amp_delta": -0.006,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": false,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L03": 1.4498,
+            "M03": 3.0775
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.1123,
+          "regime_geomean_vs_parent": null,
+          "shape_max_rel_iqr": {
+            "L03": 0.2131,
+            "M03": 0.1962
+          },
+          "statuses": {
+            "L03": "unstable",
+            "M03": "unstable"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "tall_narrow has the highest actionable headroom: it is unpromoted, carries unvectorized global load/store defects, has only 9.7% L2 hit rate, and represents 28.6% of estimated runtime.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\":\"half_regs\",\"rows_per_block\":4,\"threads_per_row\":64,\"vec_width\":8}",
+        "target_regime_id": "tall_narrow"
+      },
+      "regime_id": "tall_narrow",
+      "round": 4
+    },
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.0576,
+          "aa_stable": false,
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.2,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 21
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.2,
+              "flags_added": [],
+              "flags_removed": [
+                "UNVECTORIZED_GLOBAL_LOAD",
+                "UNVECTORIZED_GLOBAL_STORE"
+              ],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": -1024,
+              "s_barrier_delta": -2,
+              "s_waitcnt_delta": 5,
+              "sfu_op_delta": 0,
+              "sgpr_delta": -12,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.2,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": -17,
+              "waves_per_cu_delta": 16
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": -4.0,
+              "l1_stall_pct_delta": -0.378,
+              "l2_hit_pct_delta": 1.079,
+              "l2_read_amp_delta": -0.006,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": false,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 2,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "L03": 2.5148,
+            "M03": 2.7454
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.6276,
+          "regime_geomean_vs_parent": null,
+          "shape_max_rel_iqr": {
+            "L03": 0.0487,
+            "M03": 0.2122
+          },
+          "statuses": {
+            "L03": "unstable",
+            "M03": "unstable"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "tall_narrow has the highest actionable headroom: it is unpromoted, carries unvectorized global load/store defects, low L2 hit rate, and substantial time share.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\":\"half_regs\",\"rows_per_block\":2,\"threads_per_row\":64,\"vec_width\":8}",
+        "target_regime_id": "tall_narrow"
+      },
+      "regime_id": "tall_narrow",
+      "round": 5
+    },
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.0069,
+          "aa_stable": true,
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 12,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 34
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.1081,
+              "flags_added": [],
+              "flags_removed": [
+                "UNVECTORIZED_GLOBAL_LOAD",
+                "UNVECTORIZED_GLOBAL_STORE"
+              ],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": -1024,
+              "s_barrier_delta": -2,
+              "s_waitcnt_delta": 30,
+              "sfu_op_delta": 0,
+              "sgpr_delta": -8,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.1111,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": -4,
+              "waves_per_cu_delta": 0
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": -5.0,
+              "l1_stall_pct_delta": 0.288,
+              "l2_hit_pct_delta": -4.211,
+              "l2_read_amp_delta": -0.004,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "M04": 2.4685
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.4685,
+          "regime_geomean_vs_parent": null,
+          "shape_max_rel_iqr": {
+            "M04": 0.0198
+          },
+          "statuses": {
+            "M04": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "irregular_row_tail has the highest actionable headroom among non-cooled regimes: it is unpromoted, retains both unvectorized global memory operations, has low L2 hit rate, elevated L1 stalls, and substantial roofline headroom on an irregular tail shape.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\":\"half_regs\",\"rows_per_block\":4,\"threads_per_row\":64,\"vec_width\":8}",
+        "target_regime_id": "irregular_row_tail"
+      },
+      "regime_id": "irregular_row_tail",
+      "round": 6
+    },
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.0162,
+          "aa_stable": true,
+          "action": "instantiate_skeleton",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.1111,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 53
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.1111,
+              "flags_added": [],
+              "flags_removed": [
+                "UNVECTORIZED_GLOBAL_LOAD",
+                "UNVECTORIZED_GLOBAL_STORE"
+              ],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": -1024,
+              "s_barrier_delta": -2,
+              "s_waitcnt_delta": 29,
+              "sfu_op_delta": 0,
+              "sgpr_delta": -12,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.1111,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": 15,
+              "waves_per_cu_delta": -8
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": -4.0,
+              "l1_stall_pct_delta": -0.091,
+              "l2_hit_pct_delta": -15.844,
+              "l2_read_amp_delta": -0.012,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": true,
+          "knobs": {
+            "cache_mode": "half_regs",
+            "rows_per_block": 4,
+            "threads_per_row": 64,
+            "vec_width": 8
+          },
+          "min_speedups_vs_g0": {
+            "M01": 2.1576
+          },
+          "min_speedups_vs_parent": {},
+          "parent_statuses": {},
+          "passed": true,
+          "regime_geomean_vs_g0": 2.1576,
+          "regime_geomean_vs_parent": null,
+          "shape_max_rel_iqr": {
+            "M01": 0.0262
+          },
+          "statuses": {
+            "M01": "gain"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "balanced_aligned has the highest actionable headroom: it is unpromoted, retains unvectorized global loads/stores, has low L2 hit rate, and is memory-bound with substantial roofline headroom.",
+        "preferred_action": "instantiate_skeleton",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{\"cache_mode\":\"half_regs\",\"rows_per_block\":4,\"threads_per_row\":64,\"vec_width\":8}",
+        "target_regime_id": "balanced_aligned"
+      },
+      "regime_id": "balanced_aligned",
+      "round": 7
+    },
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.0068,
+          "aa_stable": true,
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.3333,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 21
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.0,
+              "flags_added": [],
+              "flags_removed": [],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": 0,
+              "s_barrier_delta": 0,
+              "s_waitcnt_delta": 0,
+              "sfu_op_delta": 0,
+              "sgpr_delta": 0,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.0,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": 0,
+              "waves_per_cu_delta": 0
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": 0.0,
+              "l1_stall_pct_delta": -0.001,
+              "l2_hit_pct_delta": 0.0,
+              "l2_read_amp_delta": -0.25,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": false,
+          "knobs": {
+            "code_sha12": "46c85f8e4681",
+            "slot_id": "RMSNORM_STATS_REDUCE",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "S01": 1.0572,
+            "S02": 1.2241
+          },
+          "min_speedups_vs_parent": {
+            "S01": 0.9956,
+            "S02": 0.9962
+          },
+          "parent_statuses": {
+            "S01": "flat",
+            "S02": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.1376,
+          "regime_geomean_vs_parent": 0.9959,
+          "shape_max_rel_iqr": {
+            "S01": 0.0473,
+            "S02": 0.0283
+          },
+          "statuses": {
+            "S01": "flat",
+            "S02": "flat"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "Patch the core RMS statistics reduction to reduce severe L2 read amplification and zero L2 hit rate while preserving the promoted half_regs skeleton.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "decode_short"
+      },
+      "regime_id": "decode_short",
+      "round": 8
+    },
+    {
+      "attempts": [
+        {
+          "aa_noise_d": 0.0068,
+          "aa_stable": true,
+          "action": "slot_patch",
+          "conflict_signal": null,
+          "diagnostic": "",
+          "failed_stage": "",
+          "isa": {
+            "global_store_dwordx4_ratio": 0.3333,
+            "isa_flags": [],
+            "lds_read_vec_ratio": 0.0,
+            "lds_total_bytes": 0,
+            "scratch_spill_bytes": 0,
+            "sfu_op_count": 0,
+            "sgpr_count": 8,
+            "v_mmac_count": 0,
+            "v_mmac_f16_count": 0,
+            "v_mmac_f32_count": 0,
+            "vgpr_count": 21
+          },
+          "isa_diff": {
+            "isa_diff": {
+              "candidate_isa_flags": [],
+              "dwordx4_ratio_delta": 0.0,
+              "flags_added": [],
+              "flags_removed": [],
+              "lds_read_vec_ratio_delta": 0.0,
+              "lds_total_bytes_delta": 0,
+              "s_barrier_delta": 0,
+              "s_waitcnt_delta": 0,
+              "sfu_op_delta": 0,
+              "sgpr_delta": 0,
+              "spill_bytes_delta": 0,
+              "store_dwordx4_ratio_delta": 0.0,
+              "v_mmac_delta": 0,
+              "v_mmac_f16_delta": 0,
+              "v_mmac_f32_delta": 0,
+              "vgpr_delta": 0,
+              "waves_per_cu_delta": 0
+            },
+            "paired_speedups": {},
+            "pmc_diff": {
+              "kernel_time_us_delta": 0.0,
+              "l1_stall_pct_delta": 0.002,
+              "l2_hit_pct_delta": 0.0,
+              "l2_read_amp_delta": 0.0,
+              "l2_write_amp_delta": 0.0
+            }
+          },
+          "kept": false,
+          "knobs": {
+            "code_sha12": "dacb9904c0fd",
+            "slot_id": "RMSNORM_STATS_REDUCE",
+            "slot_patch": true
+          },
+          "min_speedups_vs_g0": {
+            "S01": 1.0617,
+            "S02": 1.2254
+          },
+          "min_speedups_vs_parent": {
+            "S01": 0.9998,
+            "S02": 0.9972
+          },
+          "parent_statuses": {
+            "S01": "flat",
+            "S02": "flat"
+          },
+          "passed": true,
+          "regime_geomean_vs_g0": 1.1406,
+          "regime_geomean_vs_parent": 0.9985,
+          "shape_max_rel_iqr": {
+            "S01": 0.0409,
+            "S02": 0.0346
+          },
+          "statuses": {
+            "S01": "flat",
+            "S02": "flat"
+          },
+          "tag": "a0"
+        }
+      ],
+      "judge": {
+        "hypothesis": "decode_short has the highest non-cooled headroom: severe L2 read amplification and zero L2 hit rate remain despite a recent gain, so an unlocked core reduction slot is the best next probe.",
+        "preferred_action": "slot_patch",
+        "split_rule_json": "",
+        "stop_early": false,
+        "target_knobs_json": "{}",
+        "target_regime_id": "decode_short"
+      },
+      "regime_id": "decode_short",
+      "round": 9
+    }
+  ],
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 1,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 5.3758,
+    "geomean_g0_vs_pytorch": 5.3758,
+    "geomean_opt_vs_pytorch": 9.1186,
+    "geomean_vs_c0": 1.6933,
+    "geomean_vs_g0": 1.6933,
+    "pass_1_5x_g0": 10,
+    "pass_1_5x_opt": 10,
+    "promoted_regimes": [
+      "balanced_aligned",
+      "decode_short",
+      "irregular_row_tail",
+      "wide_aligned"
+    ]
+  }
+}

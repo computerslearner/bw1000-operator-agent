@@ -1,0 +1,81 @@
+{
+  "arm": "full_isa_pmc",
+  "cost_ledger": {
+    "coder_requests": 12,
+    "completion_tokens": 6643,
+    "cooldown_redirects": 2,
+    "core_slot_attempts": 1,
+    "core_slot_promoted": 0,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 2,
+    "debugger_requests": 0,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 1,
+    "gate1_failures": 0,
+    "gate2_failures": 0,
+    "gate3_promoted": 4,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 8,
+    "gen_attempts": 2,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 1,
+    "jitter_spared_retries": 0,
+    "judge_requests": 12,
+    "pareto_conflicts": 3,
+    "prompt_tokens": 119801,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 11,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 1,
+    "slot_patch_promoted": 0,
+    "total_requests": 26
+  },
+  "holdout_routes": [
+    {
+      "grid": [
+        72,
+        1,
+        1
+      ],
+      "regime_id": "medium_aligned",
+      "routed_variant": true,
+      "shape_id": "H01"
+    },
+    {
+      "grid": [
+        2304,
+        1,
+        1
+      ],
+      "regime_id": "large_streaming_high_i",
+      "routed_variant": true,
+      "shape_id": "H02"
+    }
+  ],
+  "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+  "receipts_verified": 26,
+  "regime_mode": "prior",
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 2,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 2.9904,
+    "geomean_g0_vs_pytorch": 2.9904,
+    "geomean_opt_vs_pytorch": 4.7364,
+    "geomean_vs_c0": 1.5751,
+    "geomean_vs_g0": 1.5751,
+    "pass_1_5x_g0": 10,
+    "pass_1_5x_opt": 10,
+    "promoted_regimes": [
+      "large_streaming",
+      "large_streaming_high_i",
+      "large_streaming_low_i",
+      "medium_aligned",
+      "unaligned_tail"
+    ]
+  },
+  "task_key": "swiglu_fp16_v1",
+  "verdict": "PASS"
+}

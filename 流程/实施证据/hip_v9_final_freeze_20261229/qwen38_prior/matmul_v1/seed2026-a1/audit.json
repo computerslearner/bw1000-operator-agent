@@ -1,0 +1,82 @@
+{
+  "arm": "full_isa_pmc",
+  "cost_ledger": {
+    "coder_requests": 10,
+    "completion_tokens": 12105,
+    "cooldown_redirects": 0,
+    "core_slot_attempts": 4,
+    "core_slot_promoted": 1,
+    "custom_hip_attempts": 0,
+    "custom_hip_promoted": 0,
+    "custom_splits_applied": 0,
+    "debugger_requests": 1,
+    "epilogue_slot_attempts": 0,
+    "epilogue_slot_promoted": 0,
+    "gate0_failures": 1,
+    "gate1_failures": 0,
+    "gate2_failures": 1,
+    "gate3_promoted": 7,
+    "gate3_reconfirm_retries": 0,
+    "gate3_rejected": 3,
+    "gen_attempts": 2,
+    "gen_coder_requests": 1,
+    "gen_debugger_requests": 1,
+    "jitter_spared_retries": 0,
+    "judge_requests": 10,
+    "pareto_conflicts": 0,
+    "prompt_tokens": 125710,
+    "single_agent_requests": 0,
+    "skeleton_attempts": 7,
+    "slot_locked_rejections": 0,
+    "slot_patch_attempts": 4,
+    "slot_patch_promoted": 1,
+    "total_requests": 23
+  },
+  "holdout_routes": [
+    {
+      "grid": [
+        15,
+        1,
+        1
+      ],
+      "regime_id": "medium_cu_fill",
+      "routed_variant": true,
+      "shape_id": "H01"
+    },
+    {
+      "grid": [
+        72,
+        1,
+        1
+      ],
+      "regime_id": "wide_long_k",
+      "routed_variant": true,
+      "shape_id": "H02"
+    }
+  ],
+  "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+  "receipts_verified": 23,
+  "regime_mode": "prior",
+  "summary": {
+    "baseline_origin": "generated_c0_from_scratch",
+    "gen_passed_attempt": 2,
+    "gen_status": "passed",
+    "geomean_c0_vs_pytorch": 0.4255,
+    "geomean_g0_vs_pytorch": 0.4255,
+    "geomean_opt_vs_pytorch": 1.8688,
+    "geomean_vs_c0": 4.4085,
+    "geomean_vs_g0": 4.4085,
+    "pass_1_5x_g0": 1,
+    "pass_1_5x_opt": 7,
+    "promoted_regimes": [
+      "irregular_tail",
+      "large_square",
+      "medium_cu_fill",
+      "small_decode",
+      "tall_long_k",
+      "wide_long_k"
+    ]
+  },
+  "task_key": "matmul_v1",
+  "verdict": "PASS"
+}

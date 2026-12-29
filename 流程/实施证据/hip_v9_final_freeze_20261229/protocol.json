@@ -1,0 +1,95 @@
+{
+  "campaign_flags": {
+    "allow_custom_splits": true,
+    "arm": "full_isa_pmc",
+    "cooldown_failures": 2,
+    "enable_extended_catalog": false,
+    "enable_slot_patch": true,
+    "from_scratch": true,
+    "gen_max_repairs": 3,
+    "max_custom_splits": 2,
+    "max_repairs": 1,
+    "rounds": 0,
+    "seed": 2026,
+    "skill_memory_mode": "off"
+  },
+  "formal_performance_eligible": false,
+  "hardware_policy": {
+    "allowed_cards": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "forbid_ctype_fallback": true,
+    "forbidden_cards": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "max_busy_percent": 10,
+    "min_free_gib": 40,
+    "numa_local_cpu_map": {
+      "4": 104,
+      "5": 112,
+      "6": 120,
+      "7": 128
+    },
+    "preferred_probe_cards": [
+      5,
+      6
+    ],
+    "probe_aa_max_d": 0.04,
+    "probe_aa_max_iqr": 0.04,
+    "probe_s01_max_us": 6.0
+  },
+  "models": {
+    "gpt62sol": {
+      "api_key_env": "OPENAI_API_KEY",
+      "base_url": "http://49.51.197.206:8080/v1",
+      "extra_header_env": "HIP_V7_EXTRA_HEADER",
+      "gen_max_tokens": 12288,
+      "llm_retries": 2,
+      "max_tokens": 12288,
+      "name": "gpt-6.2-sol",
+      "reasoning_effort": "high",
+      "temperature": 0.2,
+      "timeout_s": 900,
+      "wire_api": "responses"
+    },
+    "qwen38": {
+      "base_url": "http://127.0.0.1:8003/v1",
+      "gen_max_tokens": 12288,
+      "llm_retries": 2,
+      "max_tokens": 12288,
+      "name": "Qwen3.8-Flash-Next",
+      "temperature": 0.2,
+      "timeout_s": 900,
+      "wire_api": "chat"
+    }
+  },
+  "operators": [
+    "add_relu_fp16_v1",
+    "silu_fp16_dev_v1",
+    "swiglu_fp16_v1",
+    "reduce_sum_v1",
+    "softmax_v1",
+    "rmsnorm_v1",
+    "layernorm_compat_v1",
+    "residual_rmsnorm_v1",
+    "matmul_v1",
+    "matmul_bias_silu_v1"
+  ],
+  "protocol_id": "hip_v9_final_freeze_v1",
+  "schema_version": "hip-v9-final-freeze-v1",
+  "single_negative_control_operators": [
+    "add_relu_fp16_v1",
+    "reduce_sum_v1"
+  ],
+  "source_scope": {
+    "holdout_spec": "configs/hip_v7_formal_holdout_v1.json",
+    "main_shape_spec": "configs/thesis_dev_v2_shapes.json",
+    "regime_config": "configs/hip_regime_partition_v1.json"
+  }
+}

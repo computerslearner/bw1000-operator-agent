@@ -1,0 +1,45 @@
+{"ts": "2026-12-28T21:39:04+00:00", "phase": "probe", "task": "all", "status": "passed", "detail": "s01=2.8383us iqr=0.0663 d=0.0637"}
+{"ts": "2026-12-28T21:40:02+00:00", "phase": "probe", "task": "all", "status": "passed", "detail": "s01=2.8229us iqr=0.0656 d=0.0628"}
+{"ts": "2026-12-28T21:59:38+00:00", "stage": "qwen38_prior", "task": "add_relu_fp16_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-28T22:22:29+00:00", "stage": "qwen38_prior", "task": "silu_fp16_dev_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-28T22:50:47+00:00", "stage": "qwen38_prior", "task": "swiglu_fp16_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-28T22:58:17+00:00", "stage": "qwen38_prior", "task": "reduce_sum_v1", "status": "failed", "detail": "NO_AUDIT"}
+{"ts": "2026-12-28T23:24:10+00:00", "stage": "qwen38_prior", "task": "softmax_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-28T23:49:32+00:00", "stage": "qwen38_prior", "task": "rmsnorm_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-29T00:17:01+00:00", "stage": "qwen38_prior", "task": "layernorm_compat_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-29T00:51:50+00:00", "stage": "qwen38_prior", "task": "residual_rmsnorm_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-29T01:36:15+00:00", "stage": "qwen38_prior", "task": "matmul_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-29T02:19:49+00:00", "stage": "qwen38_prior", "task": "matmul_bias_silu_v1", "status": "no_audit", "detail": ""}
+{"ts": "2026-12-29T03:39:37+00:00", "phase": "probe", "task": "all", "status": "passed", "detail": "s01=2.8501us iqr=0.0690 d=0.0656"}
+{"ts": "2026-12-29T03:39:37+00:00", "stage": "qwen38_prior", "task": "add_relu_fp16_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:37+00:00", "stage": "qwen38_prior", "task": "silu_fp16_dev_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:37+00:00", "stage": "qwen38_prior", "task": "swiglu_fp16_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:38+00:00", "stage": "qwen38_prior", "task": "reduce_sum_v1", "status": "skip_retry_existing", "detail": ""}
+{"ts": "2026-12-29T03:39:38+00:00", "stage": "qwen38_prior", "task": "softmax_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:38+00:00", "stage": "qwen38_prior", "task": "rmsnorm_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:38+00:00", "stage": "qwen38_prior", "task": "layernorm_compat_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:38+00:00", "stage": "qwen38_prior", "task": "residual_rmsnorm_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:38+00:00", "stage": "qwen38_prior", "task": "matmul_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:38+00:00", "stage": "qwen38_prior", "task": "matmul_bias_silu_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T03:39:38+00:00", "stage": "gpt62sol_prior", "task": "connectivity", "status": "env_present", "detail": ""}
+{"ts": "2026-12-29T04:37:07+00:00", "phase": "probe", "task": "all", "status": "passed", "detail": "s01=2.8171us iqr=0.0660 d=0.0628"}
+{"ts": "2026-12-29T04:37:07+00:00", "stage": "qwen38_prior", "task": "add_relu_fp16_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "silu_fp16_dev_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "swiglu_fp16_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "reduce_sum_v1", "status": "skip_retry_existing", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "softmax_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "rmsnorm_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "layernorm_compat_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "residual_rmsnorm_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "matmul_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "qwen38_prior", "task": "matmul_bias_silu_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "gpt62sol_prior", "task": "connectivity", "status": "env_present", "detail": ""}
+{"ts": "2026-12-29T04:37:08+00:00", "stage": "gpt62sol_prior", "task": "add_relu_fp16_v1", "status": "skip_pass", "detail": ""}
+{"ts": "2026-12-29T04:55:50+00:00", "stage": "gpt62sol_prior", "task": "silu_fp16_dev_v1", "status": "pass", "detail": ""}
+{"ts": "2026-12-29T05:15:21+00:00", "stage": "gpt62sol_prior", "task": "swiglu_fp16_v1", "status": "pass", "detail": ""}
+{"ts": "2026-12-29T05:39:11+00:00", "stage": "gpt62sol_prior", "task": "reduce_sum_v1", "status": "pass", "detail": ""}
+{"ts": "2026-12-29T05:58:00+00:00", "stage": "gpt62sol_prior", "task": "softmax_v1", "status": "pass", "detail": ""}
+{"ts": "2026-12-29T06:16:33+00:00", "stage": "gpt62sol_prior", "task": "rmsnorm_v1", "status": "pass", "detail": ""}
+{"ts": "2026-12-29T06:34:55+00:00", "stage": "gpt62sol_prior", "task": "layernorm_compat_v1", "status": "pass", "detail": ""}
+{"ts": "2026-12-29T06:53:23+00:00", "stage": "gpt62sol_prior", "task": "residual_rmsnorm_v1", "status": "pass", "detail": ""}
+{"ts": "2026-12-29T08:05:30+00:00", "stage": "single_control/qwen38", "task": "add_relu_fp16_v1", "status": "pass", "detail": ""}

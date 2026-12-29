@@ -1,0 +1,364 @@
+{
+  "raw_lines": [
+    "DEVICE {\"name\":\"BW1000_H\",\"gcnArchName\":\"gfx936:sramecc+:xnack-\"}",
+    "SFU 0 0.146080",
+    "SFU 1 0.145921",
+    "SFU 2 0.145760",
+    "SFU 3 0.146081",
+    "RELU 128 1 0.279362",
+    "RELU 128 2 0.132160",
+    "RELU 128 4 0.151041",
+    "RELU 256 1 0.132800",
+    "RELU 256 2 0.081440",
+    "RELU 256 4 0.160801",
+    "RELU 512 1 0.091841",
+    "RELU 512 2 0.085761",
+    "RELU 512 4 0.153280",
+    "LAYER 1 0.057280",
+    "SOFTMAX 1 0.075840",
+    "LAYER 2 0.056001",
+    "SOFTMAX 2 0.076320",
+    "LAYER 4 0.080320",
+    "SOFTMAX 4 0.087520",
+    "LAYER 8 0.080960",
+    "SOFTMAX 8 0.087361",
+    "GEMM 128 2048 512 0.258592 1.038067",
+    "GEMM 512 512 512 0.070496 3.807822",
+    "GEMM 1024 1024 1024 0.306944 6.996342",
+    "GEMM 4096 512 4096 1.956863 8.779291"
+  ],
+  "device": {
+    "name": "BW1000_H",
+    "gcnArchName": "gfx936:sramecc+:xnack-"
+  },
+  "sfu": [
+    {
+      "mode": 0,
+      "median_us": 146.07999999999998,
+      "gbps_float32_control": 547.6452902519169
+    },
+    {
+      "mode": 1,
+      "median_us": 145.921,
+      "gbps_float32_control": 548.2420213677264
+    },
+    {
+      "mode": 2,
+      "median_us": 145.76,
+      "gbps_float32_control": 548.8475850713502
+    },
+    {
+      "mode": 3,
+      "median_us": 146.081,
+      "gbps_float32_control": 547.6415413366557
+    }
+  ],
+  "relu": [
+    {
+      "block_threads": 128,
+      "items_per_thread": 1,
+      "median_us": 279.362,
+      "gbps_float32_control": 286.3668788167324
+    },
+    {
+      "block_threads": 128,
+      "items_per_thread": 2,
+      "median_us": 132.16,
+      "gbps_float32_control": 605.3270581113801
+    },
+    {
+      "block_threads": 128,
+      "items_per_thread": 4,
+      "median_us": 151.041,
+      "gbps_float32_control": 529.657669109712
+    },
+    {
+      "block_threads": 256,
+      "items_per_thread": 1,
+      "median_us": 132.8,
+      "gbps_float32_control": 602.4098192771085
+    },
+    {
+      "block_threads": 256,
+      "items_per_thread": 2,
+      "median_us": 81.44,
+      "gbps_float32_control": 982.3185658153242
+    },
+    {
+      "block_threads": 256,
+      "items_per_thread": 4,
+      "median_us": 160.801,
+      "gbps_float32_control": 497.5094931001673
+    },
+    {
+      "block_threads": 512,
+      "items_per_thread": 1,
+      "median_us": 91.84100000000001,
+      "gbps_float32_control": 871.0709160396772
+    },
+    {
+      "block_threads": 512,
+      "items_per_thread": 2,
+      "median_us": 85.76100000000001,
+      "gbps_float32_control": 932.8252235864785
+    },
+    {
+      "block_threads": 512,
+      "items_per_thread": 4,
+      "median_us": 153.28,
+      "gbps_float32_control": 521.9208246346556
+    }
+  ],
+  "layernorm": [
+    {
+      "rows_per_block": 1,
+      "median_us": 57.28
+    },
+    {
+      "rows_per_block": 2,
+      "median_us": 56.001000000000005
+    },
+    {
+      "rows_per_block": 4,
+      "median_us": 80.32000000000001
+    },
+    {
+      "rows_per_block": 8,
+      "median_us": 80.96000000000001
+    }
+  ],
+  "softmax": [
+    {
+      "rows_per_block": 1,
+      "median_us": 75.84
+    },
+    {
+      "rows_per_block": 2,
+      "median_us": 76.32
+    },
+    {
+      "rows_per_block": 4,
+      "median_us": 87.52
+    },
+    {
+      "rows_per_block": 8,
+      "median_us": 87.36099999999999
+    }
+  ],
+  "gemm": [
+    {
+      "M": 128,
+      "N": 2048,
+      "K": 512,
+      "median_us": 258.592,
+      "tflops": 1.038067
+    },
+    {
+      "M": 512,
+      "N": 512,
+      "K": 512,
+      "median_us": 70.49600000000001,
+      "tflops": 3.807822
+    },
+    {
+      "M": 1024,
+      "N": 1024,
+      "K": 1024,
+      "median_us": 306.944,
+      "tflops": 6.996342
+    },
+    {
+      "M": 4096,
+      "N": 512,
+      "K": 4096,
+      "median_us": 1956.863,
+      "tflops": 8.779291
+    }
+  ],
+  "protocol": {
+    "card": "5",
+    "cpu": "112",
+    "arch": "gfx936",
+    "ctype_fallback_forbidden": true,
+    "source": "/home/ubuntu/tmp/hip-forge-v9-20261228/probe/probe_v9_silicon.cpp",
+    "compile_command": [
+      "/opt/dtk/bin/hipcc",
+      "-O3",
+      "-std=c++17",
+      "--offload-arch=gfx936",
+      "/home/ubuntu/tmp/hip-forge-v9-20261228/probe/probe_v9_silicon.cpp",
+      "-lrocblas",
+      "-o",
+      "/home/ubuntu/tmp/hip-forge-v9-20261228/probe/probe_v9_silicon"
+    ],
+    "run_command": [
+      "taskset",
+      "-c",
+      "112",
+      "/home/ubuntu/tmp/hip-forge-v9-20261228/probe/probe_v9_silicon"
+    ],
+    "elapsed_s": 8.975,
+    "scope_note": "native HIP/rocBLAS physical controls; SFU/tail controls use float32 buffers and are not promotion receipts"
+  },
+  "probe_a": {
+    "precision_witness": "see v8 matrix_capability receipts for MMAC D05; this run adds same-card rocBLAS timings",
+    "d05": {
+      "status": "not_claimed",
+      "reason": "the standalone witness does not replace the task's dual-FP16 D05 contract"
+    },
+    "gemm": [
+      {
+        "M": 128,
+        "N": 2048,
+        "K": 512,
+        "median_us": 258.592,
+        "tflops": 1.038067
+      },
+      {
+        "M": 512,
+        "N": 512,
+        "K": 512,
+        "median_us": 70.49600000000001,
+        "tflops": 3.807822
+      },
+      {
+        "M": 1024,
+        "N": 1024,
+        "K": 1024,
+        "median_us": 306.944,
+        "tflops": 6.996342
+      },
+      {
+        "M": 4096,
+        "N": 512,
+        "K": 4096,
+        "median_us": 1956.863,
+        "tflops": 8.779291
+      }
+    ]
+  },
+  "probe_b": {
+    "modes": {
+      "0": "expf+ieee",
+      "1": "exp2f+ieee",
+      "2": "exp2f+rcp",
+      "3": "exp2f+rcp (same kernel control)"
+    },
+    "rows": [
+      {
+        "mode": 0,
+        "median_us": 146.07999999999998,
+        "gbps_float32_control": 547.6452902519169
+      },
+      {
+        "mode": 1,
+        "median_us": 145.921,
+        "gbps_float32_control": 548.2420213677264
+      },
+      {
+        "mode": 2,
+        "median_us": 145.76,
+        "gbps_float32_control": 548.8475850713502
+      },
+      {
+        "mode": 3,
+        "median_us": 146.081,
+        "gbps_float32_control": 547.6415413366557
+      }
+    ]
+  },
+  "probe_c": {
+    "add_relu_L04": [
+      {
+        "block_threads": 128,
+        "items_per_thread": 1,
+        "median_us": 279.362,
+        "gbps_float32_control": 286.3668788167324
+      },
+      {
+        "block_threads": 128,
+        "items_per_thread": 2,
+        "median_us": 132.16,
+        "gbps_float32_control": 605.3270581113801
+      },
+      {
+        "block_threads": 128,
+        "items_per_thread": 4,
+        "median_us": 151.041,
+        "gbps_float32_control": 529.657669109712
+      },
+      {
+        "block_threads": 256,
+        "items_per_thread": 1,
+        "median_us": 132.8,
+        "gbps_float32_control": 602.4098192771085
+      },
+      {
+        "block_threads": 256,
+        "items_per_thread": 2,
+        "median_us": 81.44,
+        "gbps_float32_control": 982.3185658153242
+      },
+      {
+        "block_threads": 256,
+        "items_per_thread": 4,
+        "median_us": 160.801,
+        "gbps_float32_control": 497.5094931001673
+      },
+      {
+        "block_threads": 512,
+        "items_per_thread": 1,
+        "median_us": 91.84100000000001,
+        "gbps_float32_control": 871.0709160396772
+      },
+      {
+        "block_threads": 512,
+        "items_per_thread": 2,
+        "median_us": 85.76100000000001,
+        "gbps_float32_control": 932.8252235864785
+      },
+      {
+        "block_threads": 512,
+        "items_per_thread": 4,
+        "median_us": 153.28,
+        "gbps_float32_control": 521.9208246346556
+      }
+    ],
+    "layernorm_L03": [
+      {
+        "rows_per_block": 1,
+        "median_us": 57.28
+      },
+      {
+        "rows_per_block": 2,
+        "median_us": 56.001000000000005
+      },
+      {
+        "rows_per_block": 4,
+        "median_us": 80.32000000000001
+      },
+      {
+        "rows_per_block": 8,
+        "median_us": 80.96000000000001
+      }
+    ],
+    "softmax_L03": [
+      {
+        "rows_per_block": 1,
+        "median_us": 75.84
+      },
+      {
+        "rows_per_block": 2,
+        "median_us": 76.32
+      },
+      {
+        "rows_per_block": 4,
+        "median_us": 87.52
+      },
+      {
+        "rows_per_block": 8,
+        "median_us": 87.36099999999999
+      }
+    ]
+  }
+}
