@@ -1,0 +1,71 @@
+{
+  "driver_sha256": "d1eed892e16591d8898fae130de4bf6309f3fc63523e93040b66d528b6b0281f",
+  "formal_performance_eligible": false,
+  "global_changed_shapes": {
+    "gates": [
+      {
+        "min_gain": 0.03,
+        "noise": 0.000703390341445953,
+        "stable": true
+      },
+      {
+        "min_gain": 0.03,
+        "noise": 0.001430041753190947,
+        "stable": true
+      }
+    ],
+    "shapes": {
+      "M04": {
+        "relative_iqrs": [
+          0.004238941103893618,
+          0.004195262089878873,
+          0.0059540908259996415
+        ],
+        "speedups": [
+          2.259811481656204,
+          2.2701338379808025,
+          2.2666317586795675
+        ],
+        "status": "gain"
+      }
+    }
+  },
+  "regimes": {
+    "irregular_row_tail": {
+      "aa_max_iqr": 0.0036385377519645213,
+      "aa_ok": true,
+      "gates": [
+        {
+          "min_gain": 0.03,
+          "noise": 0.000703390341445953,
+          "stable": true
+        },
+        {
+          "min_gain": 0.03,
+          "noise": 0.001430041753190947,
+          "stable": true
+        }
+      ],
+      "recommend_history": true,
+      "shapes": {
+        "M04": {
+          "qualified": true,
+          "relative_iqrs": [
+            0.004238941103893618,
+            0.004195262089878873,
+            0.0059540908259996415
+          ],
+          "speedups": [
+            2.259811481656204,
+            2.2701338379808025,
+            2.2666317586795675
+          ],
+          "status": "gain"
+        }
+      }
+    }
+  },
+  "status": "confirmed_changes",
+  "task": "rmsnorm_v1",
+  "verified_confirmation_receipts": 5
+}

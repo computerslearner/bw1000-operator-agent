@@ -1,0 +1,117 @@
+{
+  "driver_sha256": "d1eed892e16591d8898fae130de4bf6309f3fc63523e93040b66d528b6b0281f",
+  "formal_performance_eligible": false,
+  "global_changed_shapes": {
+    "gates": [
+      {
+        "min_gain": 0.061880578983869894,
+        "noise": 0.020626859661289965,
+        "stable": true
+      },
+      {
+        "min_gain": 0.03,
+        "noise": 0.004096826061100067,
+        "stable": true
+      }
+    ],
+    "shapes": {
+      "M01": {
+        "relative_iqrs": [
+          0.03400204650638822,
+          0.016230127233807307,
+          0.02019876159201869
+        ],
+        "speedups": [
+          2.135782882569962,
+          2.1879885513625323,
+          2.188789807690456
+        ],
+        "status": "gain"
+      },
+      "M04": {
+        "relative_iqrs": [
+          0.004989157468602469,
+          0.0051222857641942355,
+          0.004573221017024373
+        ],
+        "speedups": [
+          1.5125126873740673,
+          1.5140638289559498,
+          1.5102994934970295
+        ],
+        "status": "gain"
+      }
+    }
+  },
+  "regimes": {
+    "balanced_aligned": {
+      "aa_max_iqr": 0.03033736772634734,
+      "aa_ok": true,
+      "gates": [
+        {
+          "min_gain": 0.061880578983869894,
+          "noise": 0.020626859661289965,
+          "stable": true
+        },
+        {
+          "min_gain": 0.03,
+          "noise": 0.004096826061100067,
+          "stable": true
+        }
+      ],
+      "recommend_history": true,
+      "shapes": {
+        "M01": {
+          "qualified": true,
+          "relative_iqrs": [
+            0.03400204650638822,
+            0.016230127233807307,
+            0.02019876159201869
+          ],
+          "speedups": [
+            2.135782882569962,
+            2.1879885513625323,
+            2.188789807690456
+          ],
+          "status": "gain"
+        }
+      }
+    },
+    "irregular_row_tail": {
+      "aa_max_iqr": 0.0069402851873153785,
+      "aa_ok": true,
+      "gates": [
+        {
+          "min_gain": 0.03,
+          "noise": 0.003902283632309489,
+          "stable": true
+        },
+        {
+          "min_gain": 0.03,
+          "noise": 0.0013303108035553901,
+          "stable": true
+        }
+      ],
+      "recommend_history": true,
+      "shapes": {
+        "M04": {
+          "qualified": true,
+          "relative_iqrs": [
+            0.004989157468602469,
+            0.0051222857641942355,
+            0.004573221017024373
+          ],
+          "speedups": [
+            1.5125126873740673,
+            1.5140638289559498,
+            1.5102994934970295
+          ],
+          "status": "gain"
+        }
+      }
+    }
+  },
+  "status": "confirmed_changes",
+  "task": "residual_rmsnorm_v1",
+  "verified_confirmation_receipts": 10
+}

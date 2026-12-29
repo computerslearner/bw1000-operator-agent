@@ -1,0 +1,272 @@
+{
+  "history": {
+    "audit_sha256": "b351f76bc144e14f7e69c73a66ada9f6e56be73e6bb3dcf0eb84b65e67cd2a23",
+    "contract": "6a2e1339179a5bf660c32ad66bad6787c928e2e29ade3bc6a18047e4da279a8c",
+    "id": "189e0131014a6a53f1daef4158239ff3d1ce7d0150b025316110a536aab3fe78",
+    "source_run": "/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/residual_rmsnorm_v1",
+    "splits": [],
+    "trajectory_sha256": "7ef6c58ccd2bfcb87742cb524a8b693f5a17f247a215396d185e3023a727814b",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "HIP_DIM_N * 2 + 16 * 4",
+          "symbol": "residual_rmsnorm_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "d897eb7be3dd3a978821afed5fe1387df977f625ec10e814ab3c2f33a94f0ad9"
+      },
+      "balanced_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_balanced_a_r7_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "balanced_aligned",
+        "round_index": 7,
+        "source_sha256": "dcfde1e1f8cb21dd5b36a276a5af8b92b188df39910c333e7eb6ef15b2e56244"
+      },
+      "decode_short": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_decode_sho_r6_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "decode_short",
+        "round_index": 6,
+        "source_sha256": "9c49e6867f12b1a8803bbe292a17e7f694c95b300e0ec685d7a705f6e9132277"
+      },
+      "irregular_row_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_irregular__r8_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "irregular_row_tail",
+        "round_index": 8,
+        "source_sha256": "7e027f9a2448ae928383191078048c6f484e365cb5a7e1a6f657ba0be826d4b6"
+      },
+      "wide_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_align_r1_d1",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group+slot:RES_RMSNORM_STATS_REDUCE",
+        "regime_id": "wide_aligned",
+        "round_index": 5,
+        "source_sha256": "f6edfb130511397b259ad1d3449464d4999e93826ad013c1949db2608a65602c"
+      }
+    }
+  },
+  "parent": {
+    "audit_sha256": "f41f42f180957a9b6ade91354848f4ac502b0620e009c44f212da17faf67fee2",
+    "contract": "6a2e1339179a5bf660c32ad66bad6787c928e2e29ade3bc6a18047e4da279a8c",
+    "id": "e3117158dd4fe2d319141de71ae53daa45d2c8ba4570406d119a7d1cc85b5620",
+    "source_run": "/home/ubuntu/tmp/hip-v9-final-freeze-20261229/runs/qwen38_prior/residual_rmsnorm_v1/seed2026-a1",
+    "splits": [
+      {
+        "child_regime": "wide_large_k",
+        "expr": "N",
+        "op": ">",
+        "parent_regime": "wide_aligned",
+        "threshold": 4096
+      }
+    ],
+    "trajectory_sha256": "a5b1f4b6d211c00070099a4d2449ab667d280b1ddcccfe3fb684beaaede9bb90",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "HIP_DIM_N * 2",
+          "symbol": "residual_rmsnorm_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "3b100c97ca0613737d6e4a80560ac64912f4e3e6b52de2f38a959d796e2c75d9"
+      },
+      "balanced_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            128,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_balanced_a_r6_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "balanced_aligned",
+        "round_index": 6,
+        "source_sha256": "b0a9361fc7dfc06ef3fc1f2e515a89345931a18ac0862e3bc7371e9c01fb833e"
+      },
+      "decode_short": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_decode_sho_r5_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "decode_short",
+        "round_index": 5,
+        "source_sha256": "5c4c42eac5aa736a5367bb50f0e520be8126e5db3c9bb63e94866b10f7179e28"
+      },
+      "irregular_row_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_irregular__r7_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "irregular_row_tail",
+        "round_index": 7,
+        "source_sha256": "8e3cef2bc32384f896933c658a32e900b725d474e194f118432022a130bcd66c"
+      },
+      "wide_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_align_r1_d1",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "wide_aligned",
+        "round_index": 1,
+        "source_sha256": "3c44cc53b91ebe63e871a54c5813448a62b643c62553314e1b87da5465c5a184"
+      },
+      "wide_large_k": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            128,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_large_r10_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "wide_large_k",
+        "round_index": 10,
+        "source_sha256": "8c51bf2745b2c4cc4d4e22ee1c25f2739392467deb28b44941f4e5440ccb6b00"
+      }
+    }
+  }
+}

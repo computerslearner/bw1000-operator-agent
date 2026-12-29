@@ -1,0 +1,242 @@
+{
+  "history": {
+    "audit_sha256": "b2dd23e3e2842dd88a5f4bb994d8cea4031b6a1184f328143586a17c666380b6",
+    "contract": "abdbe65bb991b1b6d8654be4634bef9accfa86410a18180eb7dbcca3f497e818",
+    "id": "691a41dae89576f1e427eb1e64a6f448424723888ba894ea23f1c7e52646f9b9",
+    "source_run": "/home/ubuntu/tmp/hip-forge-v9-20261228/runs/track_a/rmsnorm_v1",
+    "splits": [],
+    "trajectory_sha256": "669ac6f007629e14f18f2a16ec53f22d73175e61f4c5d1f749e48eeb80bd4e8a",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "64",
+          "symbol": "rmsnorm_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "4801f5421929e255ec46c1e9c740650aa490398df9ba08a4d09a1edc5d15e039"
+      },
+      "balanced_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_balanced_a_r6_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "balanced_aligned",
+        "round_index": 6,
+        "source_sha256": "c1f1bdcbe6c8520de530cd757779459900e57d7e1a6e6d624d865d44beb60f24"
+      },
+      "decode_short": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_decode_sho_r5_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "decode_short",
+        "round_index": 5,
+        "source_sha256": "4e94db6c010a35ed5876e60816958f80f39c25852ed26a655405e26275b56e25"
+      },
+      "irregular_row_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_irregular__r8_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "irregular_row_tail",
+        "round_index": 8,
+        "source_sha256": "27055c80e9b243389910d5c343ff375b04d25b85daf50b0adb4de58fcfe974c6"
+      },
+      "wide_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 4)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_align_r7_a0",
+          "workspace": []
+        },
+        "primitive_id": "multi_row_wave_group",
+        "regime_id": "wide_aligned",
+        "round_index": 7,
+        "source_sha256": "9d999eddc1247dca5ed01cc7286c90699f8c3ff3092e35b6a0e2b8b45223ec0b"
+      }
+    }
+  },
+  "parent": {
+    "audit_sha256": "6eeb42e7d28d4824ca50e7ec3bcbe3b8563c5a8285716dcd5be64f0b4169a46c",
+    "contract": "abdbe65bb991b1b6d8654be4634bef9accfa86410a18180eb7dbcca3f497e818",
+    "id": "1004648433308217c2b9ce8a2558197ce666cdc4ce9c344184fde45454206e66",
+    "source_run": "/home/ubuntu/tmp/hip-v9-final-freeze-20261229/runs/qwen38_prior/rmsnorm_v1/seed2026-a1",
+    "splits": [],
+    "trajectory_sha256": "c50fed3873514d5c63fed1fc48bd913cf10aa97868819b52f24f2d90998b00a4",
+    "variants": {
+      "__default__": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            256,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "HIP_DIM_N * 2 + 64",
+          "symbol": "rmsnorm_v1_c0_hip",
+          "workspace": []
+        },
+        "primitive_id": "generated_c0_from_scratch",
+        "regime_id": "__default__",
+        "round_index": 0,
+        "source_sha256": "1aca23a0e35555c9841ea5707caca89e6ca3497c8e0519a1b0f00211b0e18440"
+      },
+      "balanced_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_balanced_a_r6_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "balanced_aligned",
+        "round_index": 6,
+        "source_sha256": "70879a9ad478844fee77ce85b8710382907df9d778ff8dbf7321345f59ecc5ef"
+      },
+      "decode_short": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_decode_sho_r5_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "decode_short",
+        "round_index": 5,
+        "source_sha256": "4e94db6c010a35ed5876e60816958f80f39c25852ed26a655405e26275b56e25"
+      },
+      "irregular_row_tail": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_irregular__r7_a0",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "irregular_row_tail",
+        "round_index": 7,
+        "source_sha256": "3d6be97fca57af6c1683adc2a4b9f1aa88f2b17659a35354b19b7be58dbffd94"
+      },
+      "wide_aligned": {
+        "launch_spec": {
+          "arg_indices": null,
+          "block": [
+            64,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "HIP_DIM_M",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "sk_wide_align_r1_d1",
+          "workspace": []
+        },
+        "primitive_id": "vec128_uint4_main_scalar_tail",
+        "regime_id": "wide_aligned",
+        "round_index": 1,
+        "source_sha256": "2845f12f9a94c452e71247b2346eb8165396c6264c8fcd973370e2a9006b848f"
+      }
+    }
+  }
+}

@@ -1,0 +1,562 @@
+{
+  "attribution": {
+    "correctly_rounded_fp32_bad_rows": 0,
+    "device_bad_rows": 1,
+    "different_rows_plain_vs_kahan": 7,
+    "failed_row_max_abs_error_vs_exact": {
+      "block": 8.940696716308594e-06,
+      "local": 0.0,
+      "reference": 2.5033950805664062e-06,
+      "wave": 8.940696716308594e-06
+    },
+    "formal_performance_eligible": false,
+    "max_error": 1.52587890625e-05,
+    "opposite_rounding_rows": 1,
+    "row_count": 2048,
+    "script_sha256": "d25babbc57d1310c858d9f2c76f3c5cda00f38eb7962b9aeaf0f5db2357c2359",
+    "simulation_matches_device": true,
+    "source_sha256": "963ed25e14a5b1c94584458916999924676ec744ccf9e4e2fd5619f441829efa"
+  },
+  "competition": {
+    "matmul_v1": {
+      "changed": {
+        "irregular_tail": [
+          "M04"
+        ],
+        "tall_long_k": [
+          "M02",
+          "L04"
+        ]
+      },
+      "holdout": {
+        "mixed": {
+          "below_1": 1,
+          "ge_1_5": 1,
+          "geomean_vs_pytorch": 1.5249794096970621
+        },
+        "parent": {
+          "below_1": 1,
+          "ge_1_5": 1,
+          "geomean_vs_pytorch": 1.519030941093696
+        }
+      },
+      "independent_ratios": {
+        "L04": [
+          1.1975163131174353,
+          1.197529281407172,
+          1.1978272797086271
+        ],
+        "M02": [
+          1.26755435334915,
+          1.2693265643880032,
+          1.2685522431317147
+        ],
+        "M04": [
+          1.3476771048449263,
+          1.3458516925360922,
+          1.3471774112028279
+        ]
+      },
+      "main": {
+        "mixed": {
+          "below_1": 0,
+          "ge_1_5": 7,
+          "geomean_vs_pytorch": 1.997672701669872
+        },
+        "parent": {
+          "below_1": 0,
+          "ge_1_5": 7,
+          "geomean_vs_pytorch": 1.8771759195786228
+        }
+      },
+      "screen": {
+        "irregular_tail": [
+          "M04"
+        ],
+        "tall_long_k": [
+          "M02",
+          "L04"
+        ],
+        "wide_long_k": [
+          "M01",
+          "L03"
+        ]
+      },
+      "status": "confirmed_changes"
+    },
+    "residual_rmsnorm_v1": {
+      "changed": {
+        "balanced_aligned": [
+          "M01"
+        ],
+        "irregular_row_tail": [
+          "M04"
+        ]
+      },
+      "holdout": {
+        "mixed": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean_vs_pytorch": 13.713198040573904
+        },
+        "parent": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean_vs_pytorch": 13.905772868848391
+        }
+      },
+      "independent_ratios": {
+        "M01": [
+          2.135782882569962,
+          2.1879885513625323,
+          2.188789807690456
+        ],
+        "M04": [
+          1.5125126873740673,
+          1.5140638289559498,
+          1.5102994934970295
+        ]
+      },
+      "main": {
+        "mixed": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean_vs_pytorch": 9.877023667239783
+        },
+        "parent": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean_vs_pytorch": 8.836357893862594
+        }
+      },
+      "screen": {
+        "balanced_aligned": [
+          "M01"
+        ],
+        "irregular_row_tail": [
+          "M04"
+        ]
+      },
+      "status": "confirmed_changes"
+    },
+    "rmsnorm_v1": {
+      "changed": {
+        "irregular_row_tail": [
+          "M04"
+        ]
+      },
+      "holdout": {
+        "mixed": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean_vs_pytorch": 11.891428894796453
+        },
+        "parent": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean_vs_pytorch": 11.607500267930215
+        }
+      },
+      "independent_ratios": {
+        "M04": [
+          2.259811481656204,
+          2.2701338379808025,
+          2.2666317586795675
+        ]
+      },
+      "main": {
+        "mixed": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean_vs_pytorch": 8.294255411892909
+        },
+        "parent": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean_vs_pytorch": 7.6340899798908595
+        }
+      },
+      "screen": {
+        "irregular_row_tail": [
+          "M04"
+        ]
+      },
+      "status": "confirmed_changes"
+    }
+  },
+  "engineering_control": "verified",
+  "formal_performance_eligible": false,
+  "pilot_reconciliation": {
+    "ablation": {
+      "silu_fp16_dev_v1": {
+        "off": {
+          "expected": 3,
+          "first_pass": 3,
+          "observed_mean": 3.619666666666667,
+          "pass_with_retry": 3,
+          "present": 3,
+          "records": [
+            {
+              "first": {
+                "actual_seed": 101,
+                "speedup": 3.5186,
+                "status": "PASS"
+              },
+              "planned_seed": 101,
+              "retry": {
+                "status": "missing"
+              }
+            },
+            {
+              "first": {
+                "actual_seed": 102,
+                "speedup": 3.714,
+                "status": "PASS"
+              },
+              "planned_seed": 102,
+              "retry": {
+                "status": "missing"
+              }
+            },
+            {
+              "first": {
+                "actual_seed": 103,
+                "speedup": 3.6264,
+                "status": "PASS"
+              },
+              "planned_seed": 103,
+              "retry": {
+                "status": "missing"
+              }
+            }
+          ],
+          "sample_std": 0.0978738644037994
+        },
+        "on_stagnation": {
+          "expected": 3,
+          "first_pass": 3,
+          "observed_mean": 3.8512,
+          "pass_with_retry": 3,
+          "present": 3,
+          "records": [
+            {
+              "first": {
+                "actual_seed": 101,
+                "speedup": 3.6555,
+                "status": "PASS"
+              },
+              "planned_seed": 101,
+              "retry": {
+                "status": "missing"
+              }
+            },
+            {
+              "first": {
+                "actual_seed": 102,
+                "speedup": 3.9881,
+                "status": "PASS"
+              },
+              "planned_seed": 102,
+              "retry": {
+                "status": "missing"
+              }
+            },
+            {
+              "first": {
+                "actual_seed": 103,
+                "speedup": 3.91,
+                "status": "PASS"
+              },
+              "planned_seed": 103,
+              "retry": {
+                "status": "missing"
+              }
+            }
+          ],
+          "sample_std": 0.17392173527193214
+        },
+        "paired_geomean": 1.0634915097543205,
+        "same_seed_pairs": [
+          {
+            "ratio": 1.038907520036378,
+            "seed": 101
+          },
+          {
+            "ratio": 1.07380183091007,
+            "seed": 102
+          },
+          {
+            "ratio": 1.0782042797264506,
+            "seed": 103
+          }
+        ]
+      },
+      "softmax_v1": {
+        "off": {
+          "expected": 3,
+          "first_pass": 0,
+          "observed_mean": null,
+          "pass_with_retry": 0,
+          "present": 0,
+          "records": [
+            {
+              "first": {
+                "status": "missing"
+              },
+              "planned_seed": 101,
+              "retry": {
+                "status": "missing"
+              }
+            },
+            {
+              "first": {
+                "status": "missing"
+              },
+              "planned_seed": 102,
+              "retry": {
+                "status": "missing"
+              }
+            },
+            {
+              "first": {
+                "status": "missing"
+              },
+              "planned_seed": 103,
+              "retry": {
+                "status": "missing"
+              }
+            }
+          ],
+          "sample_std": null
+        },
+        "on_stagnation": {
+          "expected": 3,
+          "first_pass": 2,
+          "observed_mean": 3.3486666666666665,
+          "pass_with_retry": 3,
+          "present": 3,
+          "records": [
+            {
+              "first": {
+                "actual_seed": 101,
+                "speedup": 3.1626,
+                "status": "PASS"
+              },
+              "planned_seed": 101,
+              "retry": {
+                "status": "missing"
+              }
+            },
+            {
+              "first": {
+                "actual_seed": 102,
+                "speedup": 3.4228,
+                "status": "PASS"
+              },
+              "planned_seed": 102,
+              "retry": {
+                "status": "missing"
+              }
+            },
+            {
+              "first": {
+                "actual_seed": 103,
+                "status": "GENERATION_FAILED"
+              },
+              "planned_seed": 103,
+              "retry": {
+                "actual_seed": 104,
+                "speedup": 3.4606,
+                "status": "PASS"
+              }
+            }
+          ],
+          "sample_std": 0.16224306867577842
+        },
+        "paired_geomean": null,
+        "same_seed_pairs": []
+      }
+    },
+    "excluded": {
+      "l3/matmul_bias_silu_v1/trajectory.json": "NO_AUDIT",
+      "track_a/matmul_v1/trajectory.json": "GENERATION_FAILED"
+    },
+    "formal_performance_eligible": false,
+    "replay": {
+      "add_relu_fp16_v1": {
+        "eligible": [],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "rounds": 8
+      },
+      "layernorm_compat_v1": {
+        "eligible": [
+          {
+            "regime": "tall_narrow",
+            "round": 4
+          }
+        ],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "rounds": 9
+      },
+      "matmul_bias_silu_v1": {
+        "eligible": [],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "rounds": 10
+      },
+      "matmul_v1": {
+        "eligible": [
+          {
+            "regime": "wide_long_k",
+            "round": 12
+          }
+        ],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "rounds": 12
+      },
+      "reduce_sum_v1": {
+        "eligible": [],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          9
+        ],
+        "rounds": 9
+      },
+      "residual_rmsnorm_v1": {
+        "eligible": [
+          {
+            "regime": "tall_narrow",
+            "round": 4
+          }
+        ],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "rounds": 9
+      },
+      "rmsnorm_v1": {
+        "eligible": [
+          {
+            "regime": "tall_narrow",
+            "round": 4
+          }
+        ],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "rounds": 9
+      },
+      "silu_fp16_dev_v1": {
+        "eligible": [
+          {
+            "regime": "large_streaming",
+            "round": 5
+          }
+        ],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "rounds": 10
+      },
+      "softmax_v1": {
+        "eligible": [],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "rounds": 9
+      },
+      "swiglu_fp16_v1": {
+        "eligible": [
+          {
+            "regime": "large_streaming",
+            "round": 6
+          }
+        ],
+        "original_injections": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "rounds": 10
+      }
+    }
+  },
+  "repair": {
+    "attempted": 1,
+    "completed": 0,
+    "planned": 6,
+    "status": "timeout"
+  },
+  "schema": "qwen-stability-v1"
+}

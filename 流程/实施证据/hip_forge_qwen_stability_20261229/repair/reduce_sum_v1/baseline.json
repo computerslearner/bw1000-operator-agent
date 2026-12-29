@@ -1,0 +1,31 @@
+{
+  "archived_response_sha256": "dce5f4c7024c2c9de89e29ba7bd370957f26513d536776a6c273ca705d210772",
+  "archived_trajectory_sha256": "9a2610c11faa55b01b51902b1ea65b70a3988f04dc1d9cdd59dcaf12447cb54a",
+  "expected": "L04/uniform-s2027: bad=1 max_err=1.52588e-05 (tol atol=1e-05, rtol=1e-06)",
+  "grid_y_change": [
+    "ceildiv(N, 1)",
+    "1"
+  ],
+  "replay": {
+    "diagnostic": "L04/uniform-s2027: bad=1 max_err=1.52588e-05 (tol atol=1e-05, rtol=1e-06)",
+    "launch": {
+      "arg_indices": null,
+      "block": [
+        256,
+        1,
+        1
+      ],
+      "grid_expr": [
+        "ceildiv(M, 1)",
+        "1",
+        "1"
+      ],
+      "shared_bytes_expr": "256 * 4",
+      "symbol": "reduce_sum_v1_c0_hip",
+      "workspace": []
+    },
+    "passed": false,
+    "source_sha256": "963ed25e14a5b1c94584458916999924676ec744ccf9e4e2fd5619f441829efa",
+    "stage": "gate2_correctness"
+  }
+}
