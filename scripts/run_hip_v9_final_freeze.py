@@ -17,7 +17,7 @@ from agent.hip_skeleton_agent import compute_adaptive_rounds
 from runner.task_registry import get_task_adapter
 from optimization.shape_registry import load_shape_spec, shape_set_digest
 from scripts.run_hip_v8_campaign import (
-    scan_secrets, _find_any_run, _find_pass_run, _metric_from_run,
+    scan_secrets, _find_pass_run, _metric_from_run,
     _stats, run_health_probe, _write_json, _sha256_file,
 )
 
@@ -261,43 +261,120 @@ def run_single_controls(out: Path, cfg: Mapping[str, Any]) -> None:
 def holdout_rows(run: Path | None, model: str, op: str) -> list[dict[str, Any]]:
     if not run:
         return []
-    traj = load_json(run / "trajectory.json")
-    metrics = ((traj.get("final_eval") or {}).get("holdout") or {}).get("opt_metrics") or {}
+    hold = (load_json(run / "trajectory.json").get("final_eval") or {}).get("holdout") or {}
     rows = []
-    for sid, value in sorted(metrics.items()):
+    for sid, value in sorted((hold.get("opt_metrics") or {}).items()):
+        # Each evaluation uses g0_median_us for the timed implementation.
+        opt = value.get("opt_median_us", value.get("g0_median_us"))
+        base = (hold.get("g0_metrics") or {}).get(sid, {}).get("g0_median_us")
+        if base is None and "opt_median_us" in value:
+            base = value.get("g0_median_us")
         rows.append({"model": model, "operator": op, "holdout": sid,
-                     "g0_median_us": value.get("g0_median_us"),
-                     "opt_median_us": value.get("opt_median_us"),
+                     "g0_median_us": base, "opt_median_us": opt,
                      "pytorch_median_us": value.get("pytorch_median_us"),
-                     "opt_vs_g0": value.get("vs_g0_speedup"),
+                     "opt_vs_g0": round(base / opt, 4) if base and opt else None,
                      "vs_pytorch": value.get("vs_pytorch_speedup")})
     return rows
 
 
-def _collect_model(out: Path, model_key: str, stage: str, cfg: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _result(root: Path) -> tuple[Path | None, dict[str, Any]]:
+    runs = sorted(root.glob("seed*-a*"))
+    run = _find_pass_run(root) or (runs[-1] if runs else None)
+    if not run:
+        return None, {"verdict": "MISSING"}
+    metric = _metric_from_run(run)
+    if metric["verdict"] != "PASS":
+        return None, {"verdict": metric["verdict"] if (run / "trajectory.json").exists()
+                      else "NO_TRAJECTORY", "attempt": run.name}
+    metric["run_dir"] = run.name
+    value = metric.get("geomean_opt_vs_pytorch")
+    if not value or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"Invalid PASS timing in {run}")
+    final = load_json(run / "trajectory.json")["final_eval"]
+    speeds = [m.get("vs_pytorch_speedup") for m in (final.get("final_metrics") or {}).values()]
+    metric["below_1x_shapes"] = sum(x < 1 for x in speeds if x is not None)
+    return run, metric
+
+
+def _collect_model(out: Path, model_key: str, stage: str, cfg: Mapping[str, Any]):
     label = cfg["models"][model_key]["name"]
-    ops = {}
-    holds: list[dict[str, Any]] = []
+    ops, holds = {}, []
     for op in cfg["operators"]:
-        root = out / stage / op
-        run = _find_pass_run(root) or _find_any_run(root)
-        metric = _metric_from_run(run) if run else {"verdict": "MISSING"}
-        ops[op] = metric
+        run, ops[op] = _result(out / stage / op)
         holds.extend(holdout_rows(run, label, op))
-    vals = [float(x["geomean_opt_vs_pytorch"]) for x in ops.values() if x.get("geomean_opt_vs_pytorch") is not None]
-    total_expected = len(cfg["operators"])
-    geo = math.exp(sum(math.log(v) for v in vals) / len(vals)) if len(vals) == total_expected else None
-    return ({"model": label, "operators": ops, "completion_rate": sum(x.get("verdict") == "PASS" for x in ops.values()) / total_expected,
-             "geomean_opt_vs_pytorch": geo,
-             "pass_ge_1_5x": sum(int(x.get("pass_1_5x_opt") or 0) for x in ops.values()),
-             "below_1x": sum(1 for x in ops.values() if x.get("geomean_opt_vs_pytorch") is not None and float(x["geomean_opt_vs_pytorch"]) < 1.0),
-             "core_slot_promoted": sum(int(x.get("core_slot_promoted") or 0) for x in ops.values()),
-             "core_slot_attempts": sum(int(x.get("core_slot_attempts") or 0) for x in ops.values()),
-             "epilogue_slot_promoted": sum(int(x.get("epilogue_slot_promoted") or 0) for x in ops.values()),
-             "epilogue_slot_attempts": sum(int(x.get("epilogue_slot_attempts") or 0) for x in ops.values()),
-             "unstable_rounds": sum(int(x.get("unstable_rounds") or x.get("unstable") or 0) for x in ops.values()),
-             "total_requests": sum(int(x.get("cost_ledger", {}).get("total_requests") or 0) for x in ops.values()),
-             "total_tokens": sum(int(x.get("cost_ledger", {}).get("prompt_tokens") or 0) + int(x.get("cost_ledger", {}).get("completion_tokens") or 0) for x in ops.values())}, holds)
+    passed = [m for m in ops.values() if m["verdict"] == "PASS"]
+    vals = [m["geomean_opt_vs_pytorch"] for m in passed]
+    totals = {key: sum(m["cost_ledger"].get(key, 0) for m in passed)
+              for key in ("core_slot_promoted", "core_slot_attempts", "epilogue_slot_promoted",
+                          "epilogue_slot_attempts", "total_requests", "prompt_tokens", "completion_tokens")}
+    return ({"model": label, "operators": ops, "completion_rate": len(vals) / len(ops),
+             "geomean_opt_vs_pytorch": statistics.geometric_mean(vals) if len(vals) == len(ops) else None,
+             "observed_pass_mean": statistics.mean(vals) if vals else None,
+             "observed_pass_std": statistics.stdev(vals) if len(vals) > 1 else None,
+             "pass_ge_1_5x": sum(m["pass_1_5x_opt"] for m in passed),
+             "below_1x": sum(m["below_1x_shapes"] for m in passed),
+             "unstable_rounds": sum(m["unstable_rounds"] for m in passed),
+             "total_tokens": totals["prompt_tokens"] + totals["completion_tokens"], **totals}, holds)
+
+
+def _report(summary: dict[str, Any], cfg: Mapping[str, Any]) -> str:
+    models = summary["models"]
+    lines = ["# HIP-Forge v9 终版冻结审计", "",
+             "仅统计 PASS。未完成十题的整组几何均值留空。Track B 单列，formal_performance_eligible=false。",
+             "请求与 Token 只覆盖 PASS 账本，未计入失败及中断开销。", "",
+             "## Table 1 · prior 主组", "",
+             "|模型|算子|状态|vs PyTorch|vs G0|≥1.5×|<1×|core 晋升/尝试|epilogue 晋升/尝试|抖动轮|请求|Token|",
+             "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for key, model in models.items():
+        for op, m in model["operators"].items():
+            if m["verdict"] != "PASS":
+                lines.append(f"|{key}|{op}|{m['verdict']}|" + "—|" * 9)
+                continue
+            c = m["cost_ledger"]
+            slots = [f"{c.get(s+'_slot_promoted', 0)}/{c.get(s+'_slot_attempts', 0)}"
+                     for s in ("core", "epilogue")]
+            lines.append(f"|{key}|{op}|PASS|{m['geomean_opt_vs_pytorch']}|{m['geomean_vs_g0']}|"
+                         f"{m['pass_1_5x_opt']}|{m['below_1x_shapes']}|{slots[0]}|{slots[1]}|"
+                         f"{m['unstable_rounds']}|{c.get('total_requests', 0)}|"
+                         f"{c.get('prompt_tokens', 0)+c.get('completion_tokens', 0)}|")
+    lines += ["", "|模型|完成率|算子加速比算术均值 ± 样本标准差|≥1.5× 形状|<1× 形状|抖动轮|请求|Token|",
+              "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for key, m in models.items():
+        mean, std = m["observed_pass_mean"], m["observed_pass_std"]
+        stat = " ± ".join("—" if x is None else f"{x:.4f}" for x in (mean, std))
+        lines.append(f"|{key}|{m['completion_rate']:.0%}|{stat}|{m['pass_ge_1_5x']}|"
+                     f"{m['below_1x']}|{m['unstable_rounds']}|{m['total_requests']}|{m['total_tokens']}|")
+    lines += ["", "## Table 2 · 正式 Holdout", "",
+              "各列按 G0 / Opt / PyTorch（μs） / vs G0 / vs PyTorch 排列。横线表示缺测。"
+              "G0 与 Opt 分别来自两次评测的 g0_median_us，vs G0 用两次中位数相除，vs PyTorch 取优化评测原值。", "",
+              "|算子|形状|Qwen|GPT|", "|---|---|---|---|"]
+    lookup = {(r["model"], r["operator"], r["holdout"]): r for r in summary["holdout_details"]}
+    for op in cfg["operators"]:
+        for sid in ("H01", "H02"):
+            cells = []
+            for m in models.values():
+                r = lookup.get((m["model"], op, sid))
+                cells.append(" / ".join(str(r[k]) if r[k] is not None else "—" for k in
+                                        ("g0_median_us", "opt_median_us", "pytorch_median_us",
+                                         "opt_vs_g0", "vs_pytorch")) if r else "—")
+            lines.append(f"|{op}|{sid}|{cells[0]}|{cells[1]}|")
+    lines += ["", "## Table 3 · 负对照", "",
+              "每格为 vs PyTorch 几何均值 / 达标形状 / 拆族次数 / 抖动轮。仅同题两臂均通过时可配对。", "",
+              "|模型|算子|prior|single|", "|---|---|---|---|"]
+    for key, model in models.items():
+        for op in cfg["single_negative_control_operators"]:
+            cells = []
+            for m in (model["operators"][op], summary["single_control"][model["model"]+":"+op]):
+                cells.append(f"{m['geomean_opt_vs_pytorch']} / {m['pass_1_5x_opt']} / "
+                             f"{m['cost_ledger'].get('custom_splits_applied', 0)} / {m['unstable_rounds']}"
+                             if m["verdict"] == "PASS" else m["verdict"])
+            lines.append(f"|{key}|{op}|{cells[0]}|{cells[1]}|")
+    lines += ["", "## Table 4 · 跨代十题几何均值（vs PyTorch）", "",
+              "|版本|Qwen|GPT|", "|---|---:|---:|", "|v2 冻结|3.7070|4.0290|",
+              "|v7 开发态|4.1757|4.0371|", "|v8 Qwen|4.047085|—|",
+              "|v9-final-freeze|" + "".join(str(m["geomean_opt_vs_pytorch"] or "—")+"|" for m in models.values()),
+              "", f"secret_scan_hits = {summary['secret_scan_hits']}"]
+    return "\n".join(lines) + "\n"
 
 
 def write_audit(cfg: Mapping[str, Any], out: Path) -> dict[str, Any]:
@@ -306,27 +383,25 @@ def write_audit(cfg: Mapping[str, Any], out: Path) -> dict[str, Any]:
     single = {}
     for model_key, label in (("qwen38", "Qwen3.8-Flash-Next"), ("gpt62sol", "gpt-6.2-sol")):
         for op in cfg["single_negative_control_operators"]:
-            run = _find_pass_run(out / "single_control" / model_key / op) or _find_any_run(out / "single_control" / model_key / op)
-            single[f"{label}:{op}"] = _metric_from_run(run) if run else {"verdict": "MISSING"}
+            _, single[f"{label}:{op}"] = _result(out / "single_control" / model_key / op)
+    attempts = {}
+    for plan in sorted(out.rglob("seed*-a*/campaign_plan.json")):
+        run = plan.parent
+        log = run / "run.log"
+        attempts[run.relative_to(out).as_posix()] = {
+            "audit": load_json(run / "audit.json").get("verdict"),
+            "trajectory": (run / "trajectory.json").is_file(),
+            "http_503": "HTTP Error 503" in log.read_text(errors="replace") if log.exists() else None,
+            "log_sha256": _sha256_file(log) if log.exists() else None,
+        }
     summary = {"schema_version": "hip-v9-final-freeze-summary-v1", "created_at": now_iso(),
                "formal_performance_eligible": False, "models": {"qwen38": qwen, "gpt62sol": gpt},
-               "holdout_details": q_hold + g_hold, "single_control": single,
-               "cross_generation": {"v2_qwen": 3.7070, "v2_gpt62sol": 4.0290, "v7_dev_qwen": 4.1757,
+               "holdout_details": q_hold + g_hold, "single_control": single, "attempts": attempts,
+               "cross_generation": {"v2_qwen": 3.7070, "v2_gpt62sol": 4.0290, "v7_dev_qwen": 4.1757, "v7_dev_gpt62sol": 4.0371,
                                     "v8_qwen": 4.047085, "v9_final_freeze": {"qwen38": qwen["geomean_opt_vs_pytorch"], "gpt62sol": gpt["geomean_opt_vs_pytorch"]}},
                "secret_scan_hits": len(scan_secrets(out))}
     _write_json(out / "summary.json", summary)
-    lines = ["# HIP-Forge v9 终版双模型正式冻结审计", "", "- formal_performance_eligible: false", "- 口径 A：v9-final-freeze 同一骨架，Track B 独立排除", "", "## Table 1 · 口径 A 双模型"]
-    lines += ["| 算子 | Qwen vs PT | GPT vs PT | Qwen >=1.5x | GPT >=1.5x | Qwen core | GPT core | Qwen unstable | GPT unstable |","|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
-    for op in cfg["operators"]:
-        qm=qwen["operators"].get(op,{}); gm=gpt["operators"].get(op,{})
-        lines.append(f"| {op} | {qm.get('geomean_opt_vs_pytorch','—')} | {gm.get('geomean_opt_vs_pytorch','—')} | {qm.get('pass_1_5x_opt','—')} | {gm.get('pass_1_5x_opt','—')} | {qm.get('core_slot_promoted',0)}/{qm.get('core_slot_attempts',0)} | {gm.get('core_slot_promoted',0)}/{gm.get('core_slot_attempts',0)} | {qm.get('unstable_rounds',qm.get('unstable',0))} | {gm.get('unstable_rounds',gm.get('unstable',0))} |")
-    lines += ["", f"Qwen 几何平均：{qwen['geomean_opt_vs_pytorch']}", f"GPT 几何平均：{gpt['geomean_opt_vs_pytorch']}", "", "## Table 2 · 20 个正式 Holdout H01/H02", "", "| 模型 | 算子 | Holdout | G0(us) | Opt(us) | PyTorch(us) | Opt/G0 | Opt/PyTorch |", "|---|---|---|---:|---:|---:|---:|---:|"]
-    for h in q_hold + g_hold:
-        lines.append(f"| {h['model']} | {h['operator']} | {h['holdout']} | {h['g0_median_us']} | {h['opt_median_us']} | {h['pytorch_median_us']} | {h['opt_vs_g0']} | {h['vs_pytorch']} |")
-    lines += ["", "## Table 3 · single 负对照", "", "| 模型/算子 | verdict | vs PT | vs G0 | unstable rounds |", "|---|---|---:|---:|---:|"]
-    for key,val in single.items(): lines.append(f"| {key} | {val.get('verdict','MISSING')} | {val.get('geomean_opt_vs_pytorch','—')} | {val.get('geomean_vs_g0','—')} | {val.get('unstable_rounds',val.get('unstable',0))} |")
-    lines += ["", "## Table 4 · 跨代演进", "", "| 版本 | Qwen 几何平均 | GPT 几何平均 | 说明 |", "|---|---:|---:|---|", "| v2 冻结 | 3.7070x | 4.0290x | 历史冻结 |", "| v7 开发态 | 4.1757x | 4.0371x | 核心槽位开发态 |", "| v8 Qwen | 4.047085x | — | Qwen 独立冻结 |", f"| v9-final-freeze | {qwen['geomean_opt_vs_pytorch']} | {gpt['geomean_opt_vs_pytorch']} | 双模型对称正式冻结 |", "", f"secret_scan_hits: {summary['secret_scan_hits']}"]
-    (out / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out / "REPORT.md").write_text(_report(summary, cfg), encoding="utf-8")
     rows = [f"{_sha256_file(p)}  {p.relative_to(out).as_posix()}" for p in sorted(out.rglob("*")) if p.is_file() and p.name != "manifest.sha256"]
     (out / "manifest.sha256").write_text("\n".join(rows) + "\n", encoding="utf-8")
     return summary

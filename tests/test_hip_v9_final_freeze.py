@@ -119,6 +119,31 @@ class HipV9FinalFreezeTests(unittest.TestCase):
             _redact_auth_headers(root)
             self.assertEqual(scan_secrets(root), [])
 
+    def test_failed_zero_and_missing_attempts_do_not_enter_statistics(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            run = out / "qwen38_prior" / OPS[0] / "seed2027-a2"
+            run.mkdir(parents=True)
+            (run / "trajectory.json").write_text('{"summary":{"geomean_opt_vs_pytorch":0}}')
+            (run / "audit.json").write_text('{"verdict":"GENERATION_FAILED"}')
+            (out / "gpt62sol_prior" / OPS[0] / "seed2027-a2").mkdir(parents=True)
+            result = write_audit(load_json(DEFAULT_CONFIG), out)
+            model = result["models"]["qwen38"]
+            self.assertIsNone(model["geomean_opt_vs_pytorch"])
+            self.assertIsNone(model["observed_pass_mean"])
+            self.assertEqual(model["below_1x"], 0)
+            self.assertEqual(result["models"]["gpt62sol"]["operators"][OPS[0]]["verdict"], "NO_TRAJECTORY")
+
+    def test_holdout_uses_independently_timed_candidates(self):
+        with tempfile.TemporaryDirectory() as td:
+            run = Path(td)
+            hold = {"g0_metrics": {"H01": {"g0_median_us": 12}},
+                    "opt_metrics": {"H01": {"g0_median_us": 4, "vs_g0_speedup": 1,
+                                             "pytorch_median_us": 20, "vs_pytorch_speedup": 5}}}
+            (run / "trajectory.json").write_text(json.dumps({"final_eval": {"holdout": hold}}))
+            row, = holdout_rows(run, "model", "task")
+            self.assertEqual((row["g0_median_us"], row["opt_median_us"], row["opt_vs_g0"]), (12, 4, 3))
+
     def test_audit_summary_has_twenty_holdout_rows(self):
         cfg = load_json(DEFAULT_CONFIG)
         with tempfile.TemporaryDirectory() as td:
