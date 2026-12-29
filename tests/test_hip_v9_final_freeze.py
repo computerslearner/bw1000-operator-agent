@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from scripts.run_hip_v9_final_freeze import (
     DEFAULT_CONFIG, OPS, _model_command, build_protocol_record, holdout_rows,
-    _audit_run, _has_pass_receipt, _run_one, load_json, scan_secrets, write_audit,
+    _audit_run, _has_pass_receipt, _redact_auth_headers, _run_one, load_json, scan_secrets, write_audit,
 )
 
 
@@ -101,6 +101,15 @@ class HipV9FinalFreezeTests(unittest.TestCase):
                 result = _run_one("qwen38", "reduce_sum_v1", "qwen38_prior", out, cfg, 5)
             self.assertEqual(result, retry)
             run.assert_not_called()
+
+    def test_redact_auth_header_before_scan(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            p = root / "response.json"
+            p.write_text('{"x-openai-actor-authorization":"local-image-extension"}', encoding="utf-8")
+            _redact_auth_headers(root)
+            self.assertEqual(scan_secrets(root), [])
+            self.assertNotIn("x-openai-actor-authorization", p.read_text(encoding="utf-8").lower())
 
     def test_audit_summary_has_twenty_holdout_rows(self):
         cfg = load_json(DEFAULT_CONFIG)

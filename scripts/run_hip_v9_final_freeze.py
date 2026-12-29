@@ -136,6 +136,28 @@ def _has_pass_receipt(root: Path) -> bool:
     return any(load_json(path).get("verdict") == "PASS" for path in root.rglob("audit.json"))
 
 
+def _redact_auth_headers(root: Path) -> None:
+    """Remove the routing header from textual receipts before secret scanning."""
+    exts = {".json", ".jsonl", ".log", ".txt", ".md", ".csv", ".py", ".sh", ".hip"}
+    if not root.exists():
+        return
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in exts:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        redacted = re.sub(
+            r"(?i)x-openai-actor-authorization(?:=|[\"']?\s*:\s*[\"']?)[^,\s\"'}\]]+",
+            "[REDACTED_EXTRA_HEADER]",
+            text,
+        )
+        redacted = re.sub(r"(?i)x-openai-actor-authorization", "[REDACTED_EXTRA_HEADER]", redacted)
+        if redacted != text:
+            path.write_text(redacted, encoding="utf-8")
+
+
 def _model_command(model_key: str, op: str, run_dir: Path, card: int, seed: int,
                    cfg: Mapping[str, Any], *, regime_mode: str = "prior") -> list[str]:
     flags = cfg["campaign_flags"]
@@ -170,6 +192,7 @@ def _model_command(model_key: str, op: str, run_dir: Path, card: int, seed: int,
 def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, Any],
              card: int, seed: int = 2026, regime_mode: str = "prior") -> Path:
     base = out / stage / op / f"seed{seed}-a1"
+    _redact_auth_headers(base)
     existing = _find_pass_run(base) if _has_pass_receipt(base) else None
     if existing:
         append_state(out, stage, op, "skip_pass")
@@ -189,6 +212,7 @@ def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, A
     else:
         proc = None
     audit = _audit_run(base)
+    _redact_auth_headers(base)
     leaks = scan_secrets(base)
     if leaks:
         raise RuntimeError(f"secret scan failed for {stage}/{op}")
@@ -201,6 +225,7 @@ def _run_one(model_key: str, op: str, stage: str, out: Path, cfg: Mapping[str, A
             with (retry / "run.log").open("w", encoding="utf-8") as log:
                 subprocess.run(retry_cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
             _audit_run(retry)
+            _redact_auth_headers(retry)
             if scan_secrets(retry):
                 raise RuntimeError(f"secret scan failed for retry {stage}/{op}")
         else:
