@@ -108,7 +108,7 @@ def _audit_run(run_dir: Path) -> dict[str, Any]:
     if not (run_dir / "trajectory.json").is_file():
         return {"verdict": "NO_TRAJECTORY"}
     existing = load_json(run_dir / "audit.json")
-    if existing:
+    if existing and existing.get("verdict") != "NO_AUDIT":
         return existing
     cmd = [sys.executable, "-m", "analysis.hip_skeleton_audit", str(run_dir)]
     proc = subprocess.run(cmd, cwd=ROOT, text=True, stdout=subprocess.PIPE,
