@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 精简版十算子端到端验证与公平 `S vs M` 对照 · 2026-12-30
+
+[实测报告](../../流程/实施证据/hip_forge_lean10_20261230/REPORT.md) · [机器摘要](../../流程/实施证据/hip_forge_lean10_20261230/summary.json)
+
+基于 `feature/hip-forge-agent-generalization` @ `87a600f`（已修 `__shared__ [1024]` 预检误报与 360s 超时 / 12288 token），在 BW1000 Cards 4–7（自动隔离 Card 3）完成无默认值能力目录十算子端到端多 Agent（`7/10 PASS`，PASS 均值 `3.6930×`、`55/70 ≥1.5×`、`secret_scan_hits=0`）与 3 题同卡公平 `S vs M` 对照。**亮点：`rmsnorm_v1` 同卡同种子公平对照中，`M` 以少 `7.9%` Token 取得 `7.4541×`（`9/10` 轮次通过），全面击败 `S` 的 `5.5457×`（`0/18` 轮次通过，`S` 陷入 `custom_hip_patch` 缺符号/缺 `const` 循环）。** 同时诚实保留 `reduce_sum (M)`、`softmax (M)`、`swiglu (coder 截断)`、`matmul (gen_coder 截断)` 失败收据；维持 `formal_performance_eligible=false`。下一步：① 给 `gen_coder`/`coder` 补齐统一截断恢复；② 对 `target_knobs_json` 增加合法域 schema 校验抑制 `items_per_thread=8` 越界复发；③ 按需启动阶段二多种子 + 新未见形状 + 跨模型矩阵。
+
 ## 阶段一 P1–P6 完成与 BW1000 四卡实测 · 2026-12-30
 
 [实测报告](../../流程/实施证据/hip_forge_p1_p6_validation/REPORT.md) · [总方案](../../docs/superpowers/plans/hip-forge-multi-agent-generalization.md)

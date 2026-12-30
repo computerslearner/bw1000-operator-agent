@@ -1,0 +1,945 @@
+{
+  "schema_version": "1.0",
+  "formal_performance_eligible": false,
+  "catalog_seed": 5107,
+  "batches": {
+    "lean10_multi_agent": [
+      {
+        "dir": "add_relu_fp16_v1__full_isa_pmc__card4",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_passed_attempt": 1,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 3.1234,
+          "geomean_g0_vs_pytorch": 3.1234,
+          "geomean_opt_vs_pytorch": 5.0001,
+          "geomean_vs_c0": 1.6003,
+          "geomean_vs_g0": 1.6003,
+          "pass_1_5x_g0": 10,
+          "pass_1_5x_opt": 10,
+          "promoted_regimes": [
+            "large_streaming",
+            "medium_aligned",
+            "unaligned_tail"
+          ]
+        },
+        "cost_ledger": {
+          "coder_requests": 8,
+          "completion_tokens": 18365,
+          "cooldown_redirects": 5,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 0,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 4,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 4,
+          "gate1_failures": 0,
+          "gate2_failures": 0,
+          "gate3_promoted": 4,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 4,
+          "gen_attempts": 1,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 0,
+          "jitter_spared_retries": 0,
+          "judge_requests": 8,
+          "pareto_conflicts": 1,
+          "prompt_tokens": 66816,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 12,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 21,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "add_relu_fp16_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 8,
+          "device_index": 4,
+          "device_pci": "0000:86:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 12,
+        "opt_attempts_passed": 8,
+        "gate0_materialize_errors": 4,
+        "escalation_hits": 1,
+        "lds_observed_attempts": 8,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      },
+      {
+        "dir": "layernorm_compat_v1__full_isa_pmc__card7",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_passed_attempt": 2,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 2.6186,
+          "geomean_g0_vs_pytorch": 2.6186,
+          "geomean_opt_vs_pytorch": 2.8354,
+          "geomean_vs_c0": 1.0873,
+          "geomean_vs_g0": 1.0873,
+          "pass_1_5x_g0": 9,
+          "pass_1_5x_opt": 9,
+          "promoted_regimes": [
+            "wide_aligned"
+          ]
+        },
+        "cost_ledger": {
+          "coder_requests": 9,
+          "completion_tokens": 22353,
+          "cooldown_redirects": 3,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 0,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 1,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 2,
+          "gate1_failures": 0,
+          "gate2_failures": 0,
+          "gate3_promoted": 1,
+          "gate3_reconfirm_retries": 2,
+          "gate3_rejected": 8,
+          "gen_attempts": 2,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 1,
+          "jitter_spared_retries": 0,
+          "judge_requests": 9,
+          "pareto_conflicts": 3,
+          "prompt_tokens": 70257,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 10,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 21,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "layernorm_compat_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 9,
+          "device_index": 7,
+          "device_pci": "0000:9e:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 10,
+        "opt_attempts_passed": 9,
+        "gate0_materialize_errors": 1,
+        "escalation_hits": 0,
+        "lds_observed_attempts": 9,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": false,
+            "failed_stage": "gate0_preflight"
+          },
+          {
+            "tag": "gd1",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      },
+      {
+        "dir": "matmul_bias_silu_v1__full_isa_pmc__card6",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "budget_stop_reason": "max_wall_s:2614.3/2400.0",
+          "gen_passed_attempt": 2,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 0.7725,
+          "geomean_g0_vs_pytorch": 0.7725,
+          "geomean_opt_vs_pytorch": 1.4429,
+          "geomean_vs_c0": 1.8689,
+          "geomean_vs_g0": 1.8689,
+          "pass_1_5x_g0": 3,
+          "pass_1_5x_opt": 3,
+          "promoted_regimes": [
+            "irregular_tail",
+            "large_square",
+            "tall_long_k",
+            "wide_long_k"
+          ]
+        },
+        "cost_ledger": {
+          "coder_requests": 8,
+          "completion_tokens": 40228,
+          "cooldown_redirects": 2,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 0,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 5,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 6,
+          "gate1_failures": 0,
+          "gate2_failures": 3,
+          "gate3_promoted": 4,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 1,
+          "gen_attempts": 2,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 1,
+          "jitter_spared_retries": 0,
+          "judge_requests": 8,
+          "pareto_conflicts": 1,
+          "prompt_tokens": 85853,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 13,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 23,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "matmul_bias_silu_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 10,
+          "device_index": 6,
+          "device_pci": "0000:bf:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 13,
+        "opt_attempts_passed": 5,
+        "gate0_materialize_errors": 5,
+        "escalation_hits": 1,
+        "lds_observed_attempts": 8,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": false,
+            "failed_stage": "gate0_preflight"
+          },
+          {
+            "tag": "gd1",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      },
+      {
+        "dir": "matmul_v1__full_isa_pmc__card4",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "budget_stop_reason": "max_wall_s:2441.2/2400.0",
+          "gen_passed_attempt": 2,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 0.4247,
+          "geomean_g0_vs_pytorch": 0.4247,
+          "geomean_opt_vs_pytorch": 1.5927,
+          "geomean_vs_c0": 3.7764,
+          "geomean_vs_g0": 3.7764,
+          "pass_1_5x_g0": 2,
+          "pass_1_5x_opt": 3,
+          "promoted_regimes": [
+            "irregular_tail",
+            "large_square",
+            "medium_cu_fill",
+            "tall_long_k",
+            "wide_long_k"
+          ]
+        },
+        "cost_ledger": {
+          "coder_requests": 8,
+          "completion_tokens": 33359,
+          "cooldown_redirects": 0,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 2,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 1,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 3,
+          "gate1_failures": 0,
+          "gate2_failures": 0,
+          "gate3_promoted": 5,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 2,
+          "gen_attempts": 2,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 1,
+          "jitter_spared_retries": 0,
+          "judge_requests": 8,
+          "pareto_conflicts": 1,
+          "prompt_tokens": 84009,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 7,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 19,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "matmul_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 10,
+          "device_index": 4,
+          "device_pci": "0000:86:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 9,
+        "opt_attempts_passed": 7,
+        "gate0_materialize_errors": 0,
+        "escalation_hits": 0,
+        "lds_observed_attempts": 7,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": false,
+            "failed_stage": "gate0_preflight"
+          },
+          {
+            "tag": "gd1",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      },
+      {
+        "dir": "reduce_sum_v1__full_isa_pmc__card7",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_status": "failed",
+          "geomean_g0_vs_pytorch": 0.0,
+          "geomean_opt_vs_pytorch": 0.0,
+          "geomean_vs_g0": 1.0,
+          "pass_1_5x_g0": 0,
+          "pass_1_5x_opt": 0,
+          "promoted_regimes": []
+        },
+        "cost_ledger": {
+          "coder_requests": 0,
+          "completion_tokens": 5430,
+          "cooldown_redirects": 0,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 0,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 0,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 2,
+          "gate1_failures": 0,
+          "gate2_failures": 2,
+          "gate3_promoted": 0,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 0,
+          "gen_attempts": 4,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 3,
+          "jitter_spared_retries": 0,
+          "judge_requests": 0,
+          "pareto_conflicts": 0,
+          "prompt_tokens": 8948,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 0,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 4,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "reduce_sum_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 9,
+          "device_index": 7,
+          "device_pci": "0000:9e:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 0,
+        "opt_attempts_passed": 0,
+        "gate0_materialize_errors": 0,
+        "escalation_hits": 0,
+        "lds_observed_attempts": 0,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": false,
+            "failed_stage": "gate0_preflight"
+          },
+          {
+            "tag": "gd1",
+            "passed": false,
+            "failed_stage": "gate0_preflight"
+          },
+          {
+            "tag": "gd2",
+            "passed": false,
+            "failed_stage": "gate2_correctness"
+          },
+          {
+            "tag": "gd3",
+            "passed": false,
+            "failed_stage": "gate2_correctness"
+          }
+        ]
+      },
+      {
+        "dir": "residual_rmsnorm_v1__full_isa_pmc__card5",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_passed_attempt": 1,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 7.0688,
+          "geomean_g0_vs_pytorch": 7.0688,
+          "geomean_opt_vs_pytorch": 10.576,
+          "geomean_vs_c0": 1.4947,
+          "geomean_vs_g0": 1.4947,
+          "pass_1_5x_g0": 10,
+          "pass_1_5x_opt": 10,
+          "promoted_regimes": [
+            "balanced_aligned",
+            "decode_short",
+            "wide_aligned"
+          ]
+        },
+        "cost_ledger": {
+          "coder_requests": 9,
+          "completion_tokens": 21339,
+          "cooldown_redirects": 1,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 0,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 1,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 1,
+          "gate1_failures": 0,
+          "gate2_failures": 0,
+          "gate3_promoted": 3,
+          "gate3_reconfirm_retries": 3,
+          "gate3_rejected": 6,
+          "gen_attempts": 1,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 0,
+          "jitter_spared_retries": 1,
+          "judge_requests": 9,
+          "pareto_conflicts": 2,
+          "prompt_tokens": 75378,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 10,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 20,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "residual_rmsnorm_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 9,
+          "device_index": 5,
+          "device_pci": "0000:b8:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 10,
+        "opt_attempts_passed": 9,
+        "gate0_materialize_errors": 1,
+        "escalation_hits": 0,
+        "lds_observed_attempts": 9,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      },
+      {
+        "dir": "rmsnorm_v1__full_isa_pmc__card6",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_passed_attempt": 1,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 4.9944,
+          "geomean_g0_vs_pytorch": 4.9944,
+          "geomean_opt_vs_pytorch": 7.4541,
+          "geomean_vs_c0": 1.4942,
+          "geomean_vs_g0": 1.4942,
+          "pass_1_5x_g0": 10,
+          "pass_1_5x_opt": 10,
+          "promoted_regimes": [
+            "balanced_aligned",
+            "irregular_row_tail",
+            "wide_aligned"
+          ]
+        },
+        "cost_ledger": {
+          "coder_requests": 9,
+          "completion_tokens": 16069,
+          "cooldown_redirects": 4,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 0,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 1,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 1,
+          "gate1_failures": 0,
+          "gate2_failures": 0,
+          "gate3_promoted": 4,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 5,
+          "gen_attempts": 1,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 0,
+          "jitter_spared_retries": 0,
+          "judge_requests": 9,
+          "pareto_conflicts": 2,
+          "prompt_tokens": 76161,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 10,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 20,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "rmsnorm_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 9,
+          "device_index": 6,
+          "device_pci": "0000:bf:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 10,
+        "opt_attempts_passed": 9,
+        "gate0_materialize_errors": 1,
+        "escalation_hits": 0,
+        "lds_observed_attempts": 9,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      },
+      {
+        "dir": "silu_fp16_dev_v1__full_isa_pmc__card5",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_passed_attempt": 1,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 2.553,
+          "geomean_g0_vs_pytorch": 2.553,
+          "geomean_opt_vs_pytorch": 3.6475,
+          "geomean_vs_c0": 1.4366,
+          "geomean_vs_g0": 1.4366,
+          "pass_1_5x_g0": 10,
+          "pass_1_5x_opt": 10,
+          "promoted_regimes": [
+            "large_streaming",
+            "medium_aligned",
+            "unaligned_tail"
+          ]
+        },
+        "cost_ledger": {
+          "coder_requests": 8,
+          "completion_tokens": 17489,
+          "cooldown_redirects": 1,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 0,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 5,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 5,
+          "gate1_failures": 0,
+          "gate2_failures": 0,
+          "gate3_promoted": 4,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 4,
+          "gen_attempts": 1,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 0,
+          "jitter_spared_retries": 0,
+          "judge_requests": 8,
+          "pareto_conflicts": 1,
+          "prompt_tokens": 66032,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 13,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 22,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "silu_fp16_dev_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 8,
+          "device_index": 5,
+          "device_pci": "0000:b8:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 13,
+        "opt_attempts_passed": 8,
+        "gate0_materialize_errors": 5,
+        "escalation_hits": 1,
+        "lds_observed_attempts": 8,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      },
+      {
+        "dir": "softmax_v1__full_isa_pmc__card7",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_status": "failed",
+          "geomean_g0_vs_pytorch": 0.0,
+          "geomean_opt_vs_pytorch": 0.0,
+          "geomean_vs_g0": 1.0,
+          "pass_1_5x_g0": 0,
+          "pass_1_5x_opt": 0,
+          "promoted_regimes": []
+        },
+        "cost_ledger": {
+          "coder_requests": 0,
+          "completion_tokens": 2994,
+          "cooldown_redirects": 0,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 0,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 0,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 3,
+          "gate1_failures": 0,
+          "gate2_failures": 1,
+          "gate3_promoted": 0,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 0,
+          "gen_attempts": 4,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 2,
+          "jitter_spared_retries": 0,
+          "judge_requests": 0,
+          "pareto_conflicts": 0,
+          "prompt_tokens": 5530,
+          "single_agent_requests": 0,
+          "skeleton_attempts": 0,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 3,
+          "truncated_responses": 1
+        },
+        "plan": {
+          "task_key": "softmax_v1",
+          "arm": "full_isa_pmc",
+          "rounds": 9,
+          "device_index": 7,
+          "device_pci": "0000:9e:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": false,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 2400.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 0,
+        "opt_attempts_passed": 0,
+        "gate0_materialize_errors": 0,
+        "escalation_hits": 0,
+        "lds_observed_attempts": 0,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": false,
+            "failed_stage": "gate0_preflight"
+          },
+          {
+            "tag": "gd1",
+            "passed": false,
+            "failed_stage": "gate2_correctness"
+          },
+          {
+            "tag": "gd2",
+            "passed": false,
+            "failed_stage": "gate0_preflight"
+          },
+          {
+            "tag": "gen-debugger-3",
+            "passed": false,
+            "failed_stage": "gen_debugger"
+          },
+          {
+            "tag": "gd3",
+            "passed": false,
+            "failed_stage": "gate0_materialize"
+          }
+        ]
+      },
+      {
+        "dir": "swiglu_fp16_v1__full_isa_pmc__card6",
+        "has_trajectory": false,
+        "error_tail": "ValueError: model_output_truncated for role=coder (12288 tokens)"
+      }
+    ],
+    "lean10_fair_single": [
+      {
+        "dir": "matmul_v1__single_agent__card4",
+        "has_trajectory": false,
+        "error_tail": "ValueError: model_output_truncated for role=gen_coder (12288 tokens)"
+      },
+      {
+        "dir": "reduce_sum_v1__single_agent__card7",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_passed_attempt": 4,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 1.107,
+          "geomean_g0_vs_pytorch": 1.107,
+          "geomean_opt_vs_pytorch": 1.3067,
+          "geomean_vs_c0": 1.1817,
+          "geomean_vs_g0": 1.1817,
+          "pass_1_5x_g0": 2,
+          "pass_1_5x_opt": 3,
+          "promoted_regimes": [
+            "wide_aligned"
+          ]
+        },
+        "cost_ledger": {
+          "coder_requests": 0,
+          "completion_tokens": 32598,
+          "cooldown_redirects": 0,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 17,
+          "custom_hip_promoted": 1,
+          "custom_splits_applied": 0,
+          "debugger_requests": 0,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 11,
+          "gate1_failures": 2,
+          "gate2_failures": 5,
+          "gate3_promoted": 1,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 1,
+          "gen_attempts": 4,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 3,
+          "jitter_spared_retries": 0,
+          "judge_requests": 0,
+          "pareto_conflicts": 1,
+          "prompt_tokens": 69361,
+          "single_agent_requests": 17,
+          "skeleton_attempts": 0,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 21,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "reduce_sum_v1",
+          "arm": "single_agent",
+          "rounds": 9,
+          "device_index": 7,
+          "device_pci": "0000:9e:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": true,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 1500.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 17,
+        "opt_attempts_passed": 2,
+        "gate0_materialize_errors": 0,
+        "escalation_hits": 7,
+        "lds_observed_attempts": 5,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": false,
+            "failed_stage": "gate1_compile"
+          },
+          {
+            "tag": "gd1",
+            "passed": false,
+            "failed_stage": "gate2_correctness"
+          },
+          {
+            "tag": "gd2",
+            "passed": false,
+            "failed_stage": "gate2_correctness"
+          },
+          {
+            "tag": "gd3",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      },
+      {
+        "dir": "rmsnorm_v1__single_agent__card6",
+        "has_trajectory": true,
+        "summary": {
+          "baseline_origin": "generated_c0_from_scratch",
+          "gen_passed_attempt": 1,
+          "gen_status": "passed",
+          "geomean_c0_vs_pytorch": 5.5827,
+          "geomean_g0_vs_pytorch": 5.5827,
+          "geomean_opt_vs_pytorch": 5.5457,
+          "geomean_vs_c0": 0.9939,
+          "geomean_vs_g0": 0.9939,
+          "pass_1_5x_g0": 10,
+          "pass_1_5x_opt": 10,
+          "promoted_regimes": []
+        },
+        "cost_ledger": {
+          "coder_requests": 0,
+          "completion_tokens": 34909,
+          "cooldown_redirects": 0,
+          "core_slot_attempts": 0,
+          "core_slot_promoted": 0,
+          "custom_hip_attempts": 18,
+          "custom_hip_promoted": 0,
+          "custom_splits_applied": 0,
+          "debugger_requests": 0,
+          "epilogue_slot_attempts": 0,
+          "epilogue_slot_promoted": 0,
+          "gate0_failures": 18,
+          "gate1_failures": 0,
+          "gate2_failures": 0,
+          "gate3_promoted": 0,
+          "gate3_reconfirm_retries": 0,
+          "gate3_rejected": 0,
+          "gen_attempts": 1,
+          "gen_coder_requests": 1,
+          "gen_debugger_requests": 0,
+          "jitter_spared_retries": 0,
+          "judge_requests": 0,
+          "pareto_conflicts": 0,
+          "prompt_tokens": 65203,
+          "single_agent_requests": 18,
+          "skeleton_attempts": 0,
+          "slot_locked_rejections": 0,
+          "slot_patch_attempts": 0,
+          "slot_patch_promoted": 0,
+          "total_requests": 19,
+          "truncated_responses": 0
+        },
+        "plan": {
+          "task_key": "rmsnorm_v1",
+          "arm": "single_agent",
+          "rounds": 9,
+          "device_index": 6,
+          "device_pci": "0000:bf:00.0",
+          "capability_catalog_seed": 5107,
+          "fair_single_agent": true,
+          "max_llm_calls": 40,
+          "max_total_tokens": 260000,
+          "max_wall_s": 1500.0,
+          "skill_memory_mode": "off"
+        },
+        "opt_attempts_total": 18,
+        "opt_attempts_passed": 0,
+        "gate0_materialize_errors": 0,
+        "escalation_hits": 14,
+        "lds_observed_attempts": 0,
+        "gen_attempts": [
+          {
+            "tag": "g0",
+            "passed": true,
+            "failed_stage": ""
+          }
+        ]
+      }
+    ]
+  },
+  "rmsnorm_single_agent_fail_reasons": {
+    "gate0_preflight:[{\"code\": \"MISSING_KERNEL_SYMBOL\", \"message\": \"Expected extern \\\"C\\\" _": 9,
+    "gate0_preflight:[{\"code\": \"ABI_ARITY_MISMATCH\", \"message\": \"Kernel expects 4 parameter": 1,
+    "gate0_preflight:[{\"code\": \"INPUT_MISSING_CONST\", \"message\": \"Read-only input parameter": 7,
+    "gate0_preflight:[{\"code\": \"SINGLE_SHAPE_HARDCODED_DIMENSION\", \"message\": \"Kernel hardc": 1
+  },
+  "secret_scan_hits": 0
+}

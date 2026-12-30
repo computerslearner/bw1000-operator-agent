@@ -261,6 +261,10 @@ E1–E5 中同任务、同臂、同种子的候选只搜索一次。每个种子
 
 已完成 `P1`（`84e4895`）、`P2`（`d801f15`）、`P3`（`0000de9`）、`P4`（`09c78e5`）、`P5–P6`（`1f64f28`、`9b18b3b`）及实测修复（`f446d8c`），详见 [实测报告](../../../流程/实施证据/hip_forge_p1_p6_validation/REPORT.md)。静态反作弊扫描零命中，锁定文件零修改，本地 `L1` 回归全过。BW1000 自动拒绝被本地 `Qwen3.8 vLLM` 占用的 `Card 3`（剩余 `2.5 GiB`）并准入 `Cards 4–7`：`reduce_sum_v1` 连续两轮由 `repeated_error_escalation` 触发自主修复通过（`gd3` 升级 `double + hlk_block_sum_f64`），`matmul_v1` 三轮零报错晋升 3 个分族（`2.6529×` vs G0），`lds_bytes`/`vgpr_spill_count` 真实落盘。待处理两个小问题（`__shared__ float s[1024]` 预检误报与 4 路并发 `180s` 超时）及阶段一完整 `D2–D5`；当前停靠在 **阶段一 → 阶段二决策门**，`formal_performance_eligible=false`。
 
+## 实施记录 · 精简版十算子端到端与同卡公平 `S vs M`（2026-12-30）
+
+已完成上述两项尾项修复（`87a600f`），在 BW1000 Cards 4–7 完成无默认值能力目录（`catalog_seed=5107`、`skill_memory=off`）十算子多 Agent 验证及 3 题同卡公平 `S vs M` 对照，详见 [实测报告](../../../流程/实施证据/hip_forge_lean10_20261230/REPORT.md)。多 Agent 完整通过 `7/10`（PASS 均值 `3.6930×`、`55/70 ≥1.5×`）；`rmsnorm_v1` 同卡公平对照中，`M`（`7.4541×`、`9/10` 轮次通过、`92k tok`）全面胜出 `S`（`5.5457×`、`0/18`、`100k tok`）。新暴露两项通用工程改进点：`gen_coder`/`coder` 统一截断恢复与 `items_per_thread=8` 越界抑制；维持 `formal_performance_eligible=false`。
+
 ## 实施记录 · 首条通用原语与反馈试验
 
 新增 ReduceSum 的通用行归约原语、几何观察和结构化失败反馈，接入已有评测器。Qwen3.8 的 Judge 与 Coder 在原开发集上完成一次参数选择，候选通过全部十形状，完整调用相对 PyTorch 观测为 1.9702×。在候选锁定后，三个独立开发验证形状中的长行数值超限，候选不晋升。该组形状全部归入开发数据。当前尚未完成其余原语族、通用路由、完整预算调度和公平单 Agent，阶段一继续开放。见 [试验报告](../../../流程/实施证据/hip_forge_agent_generalization_pilot/REPORT.md)。
