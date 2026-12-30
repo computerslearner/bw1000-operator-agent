@@ -1,0 +1,319 @@
+{
+  "aggregate": "geomean of ten equal-weight task geomeans; no partial substitution",
+  "bank_sha256": "ad227e7655f37adf4f0696d71c1f96a5e41ad95a421db5f424f85c42320270cd",
+  "blocking_observations": [
+    {
+      "below_1": 3,
+      "minimum": 0.5836,
+      "scope": "main",
+      "task": "reduce_sum_v1"
+    },
+    {
+      "below_1": 2,
+      "minimum": 0.638,
+      "scope": "holdout",
+      "task": "reduce_sum_v1"
+    }
+  ],
+  "device": {
+    "card": 5,
+    "cpu": 112,
+    "max_busy_percent": 10,
+    "min_free_gib": 40,
+    "native_required": true,
+    "observations": 5,
+    "pci": "0000:b8:00.0"
+  },
+  "formal_performance_eligible": false,
+  "gates": {
+    "allow_missing": false,
+    "automatic_retries": 0,
+    "blind_ge_1_5_required": 19,
+    "main_ge_1_5_required": 95,
+    "max_aa_drift": 0.04,
+    "max_relative_iqr": 0.04,
+    "min_gain": 0.03,
+    "minimum_vs_pytorch": 1.0,
+    "noise_multiplier": 3
+  },
+  "historic_holdout": {
+    "role": "known_regression",
+    "shapes_per_task": 2,
+    "tasks": 10
+  },
+  "main": {
+    "role": "known_regression",
+    "shapes_per_task": 10,
+    "tasks": 10
+  },
+  "model_origin": "Qwen3.8-Flash-Next",
+  "new_blind": {
+    "hash": null,
+    "role": "primary",
+    "shapes_per_task": 2,
+    "tasks": 10
+  },
+  "new_model_requests": 0,
+  "paired_controls": 2,
+  "paired_trials": 3,
+  "pending": [
+    "new_blind_registry",
+    "sealed_inputs_and_independent_review",
+    "signed_code_and_protocol",
+    "separate_execution_authorization"
+  ],
+  "schedule": [
+    {
+      "round": 1,
+      "tasks": [
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "add_relu_fp16_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "silu_fp16_dev_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "swiglu_fp16_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "reduce_sum_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "softmax_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "rmsnorm_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "layernorm_compat_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "residual_rmsnorm_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "matmul_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "matmul_bias_silu_v1"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "tasks": [
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "softmax_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "rmsnorm_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "layernorm_compat_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "residual_rmsnorm_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "matmul_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "matmul_bias_silu_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "add_relu_fp16_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "silu_fp16_dev_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "swiglu_fp16_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "reduce_sum_v1"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "tasks": [
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "matmul_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "matmul_bias_silu_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "add_relu_fp16_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "silu_fp16_dev_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "swiglu_fp16_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "reduce_sum_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "softmax_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "rmsnorm_v1"
+        },
+        {
+          "arm_order": [
+            "pilot",
+            "candidate"
+          ],
+          "task": "layernorm_compat_v1"
+        },
+        {
+          "arm_order": [
+            "candidate",
+            "pilot"
+          ],
+          "task": "residual_rmsnorm_v1"
+        }
+      ]
+    }
+  ],
+  "schema": "qwen-deep-freeze-design-v1",
+  "scripts": {
+    "audit_qwen_deep.py": "9e4832fa21dfef622f907e14355df9a27de40d925991cca6cf5579f25c36c7bb",
+    "audit_qwen_stability.py": "2981a0bd84249209da656fab29e9cbc92e8b62516f1a54dd5f9b232e9bd83ce5",
+    "check_qwen_reduce_control.py": "da677ea0ba62880c3b26e3e26b307085ec2a0c4720fc3be69a9d0cb355d32986",
+    "confirm_qwen_stability.py": "d1eed892e16591d8898fae130de4bf6309f3fc63523e93040b66d528b6b0281f",
+    "diagnose_qwen_reduce.py": "d25babbc57d1310c858d9f2c76f3c5cda00f38eb7962b9aeaf0f5db2357c2359",
+    "fetch_qwen_trace_model.py": "5c456e2135650282f5dcfa155d318164f3e9ebea57924f19d1760a0732c401dc",
+    "plan_qwen_freeze.py": "45e1c3b6d505291b0301e29c58dff11eb5e369aae8692f954bdd3af1e0cddd87",
+    "qwen_edge.py": "195852f5362f014fa093aa1b8ffba9335b5284c0d4154e6da2b2b903d08bab3b",
+    "qwen_fast_reduce.py": "9bb01c409cf0bf05868561edd50e65254e3071129df8f6f816607bab36ae0648",
+    "qwen_portfolios.py": "8370b9ee0b97c176676acb05e7e819c11c3205510258ac51284025ccf5846cef",
+    "qwen_wave.py": "9ae3b58fa89f0ae4dd14351da35c195d93349d80d5996d71b181e13e752590c4",
+    "read_qwen_measurements.py": "7c6dc627aa250772deecb67c326a1dc163034d508e654439ee562fe9f6cb61c6",
+    "run_qwen_edge.py": "319fae1312ad9f62ca181a272b7419a5b276cfb52a5d0a7541c7bc9e9fe33b71",
+    "run_qwen_families.py": "688fda17c9ac974d718b4763efddadf3c4d6eb7b8c858e2b647ed06e32bd9490",
+    "run_qwen_matrix.py": "0558b982555b8feb23f60d5a89e5bda3be97b2d434fee67d070b8a098e6f0c8f",
+    "run_qwen_reduction.py": "35f7786e8c596bec3344e8bc26e50e615201b1b49a1c67b91e0048db49ab4db6",
+    "run_qwen_repair.py": "3f90d4f855bd122b8115f238a1768d0cfc33dfd8e6bec25158ec3df906270450",
+    "run_qwen_spill.py": "ba958df48e4665f4ffae3035d4b237fd0db7d6ae75cb5f79541ca02750101ec8",
+    "run_qwen_stability.py": "61bef73221f06dbd31a1fe861aec551d4fce1d3af3b86bbdcd41fa93b10ee738",
+    "summarize_qwen_stability.py": "c6be02e01ac03b907ac77feac5c6aba7f61dc024c63d14329611932af83118d5"
+  },
+  "source_packages": 20,
+  "start_authorized": false,
+  "status": "design_only",
+  "summary_sha256": "082d5359e99b573fc64c4b194534140695d4f89462ef1ebaa46f198fa312365d"
+}

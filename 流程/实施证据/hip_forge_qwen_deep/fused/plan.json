@@ -1,0 +1,158 @@
+{
+  "builder_sha256": "688fda17c9ac974d718b4763efddadf3c4d6eb7b8c858e2b647ed06e32bd9490",
+  "formal_performance_eligible": false,
+  "groups": {
+    "tall_long_k_deep": [
+      "L04"
+    ],
+    "wide_long_k_deep": [
+      "L03"
+    ]
+  },
+  "options": [
+    "half128",
+    "half64",
+    "ping128"
+  ],
+  "parent": "32c5a95e0eeab6a466a8099a21ba5d5391142b9a209d48adda1b70f65f89af00",
+  "script_sha256": "688fda17c9ac974d718b4763efddadf3c4d6eb7b8c858e2b647ed06e32bd9490",
+  "splits": [
+    {
+      "child_regime": "wide_long_k_deep",
+      "expr": "K",
+      "op": ">",
+      "parent_regime": "wide_long_k",
+      "threshold": 1024
+    },
+    {
+      "child_regime": "tall_long_k_deep",
+      "expr": "K",
+      "op": ">",
+      "parent_regime": "tall_long_k",
+      "threshold": 1024
+    }
+  ],
+  "task": "matmul_bias_silu_v1",
+  "variants": {
+    "half128": {
+      "tall_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_tall_long_k_deep_half128",
+          "workspace": []
+        },
+        "source": "faad3a5894c26562749e5f4e4abe84334bba869d357ade51eecee4e496ef616e"
+      },
+      "wide_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_wide_long_k_deep_half128",
+          "workspace": []
+        },
+        "source": "b445f63b5adabf722e93fd397c2fe47da1bea33c4845bb25a9d768a2ee55fa30"
+      }
+    },
+    "half64": {
+      "tall_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 64) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_tall_long_k_deep_half64",
+          "workspace": []
+        },
+        "source": "9e2533336c6d182cc1bf739d1ccaaa58a8e0d383ae83b97bd8eb7862f858e239"
+      },
+      "wide_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 64) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_wide_long_k_deep_half64",
+          "workspace": []
+        },
+        "source": "0579cc27fce316e84b91348a477349353fc9def25dd3e3de2b8d84ae53d181fa"
+      }
+    },
+    "ping128": {
+      "tall_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_tall_long_k_deep_ping128",
+          "workspace": []
+        },
+        "source": "a330ba44dc4b9d5311ab75fec44fa5acce94a357893298ab9104989407df34eb"
+      },
+      "wide_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            1024,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_wide_long_k_deep_ping128",
+          "workspace": []
+        },
+        "source": "046c84dc07d084c2bad11dbc79eca949624e42d1414e922fadaec346c6f2a85c"
+      }
+    }
+  }
+}

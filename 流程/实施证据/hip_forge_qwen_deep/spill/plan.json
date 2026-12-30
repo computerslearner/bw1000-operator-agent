@@ -1,0 +1,101 @@
+{
+  "formal_performance_eligible": false,
+  "groups": {
+    "tall_long_k_deep": [
+      "L04"
+    ],
+    "wide_long_k_deep": [
+      "L03"
+    ]
+  },
+  "options": [
+    "waves24",
+    "waves42"
+  ],
+  "parent": "937f8906ee6f2fc725602135a68242441e1cdd02029e60a3253b87ad453efeea",
+  "profile_sha256": "1f99ebc3fc2d1ef3c8de295abdf16b6f128e485aa678ef5e3b65acf88e8a1cbb",
+  "script_sha256": "ba958df48e4665f4ffae3035d4b237fd0db7d6ae75cb5f79541ca02750101ec8",
+  "task": "matmul_bias_silu_v1",
+  "variants": {
+    "waves24": {
+      "tall_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            512,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_tall_long_k_deep_waves24",
+          "workspace": []
+        },
+        "source": "02d4beef292a59d5aeaa3a4d3530b09f746f46b0b9b418e4de5a30f0c1d21021"
+      },
+      "wide_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            512,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_wide_long_k_deep_waves24",
+          "workspace": []
+        },
+        "source": "69fd0208ecd3d143141a4dffecd990cf4f49811e0ca9a4c7234667e235e47a1d"
+      }
+    },
+    "waves42": {
+      "tall_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            512,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_tall_long_k_deep_waves42",
+          "workspace": []
+        },
+        "source": "4c10b47529475c8a3656e6430b61470e3dd97fe2f6023e0c2caae6286e640cc7"
+      },
+      "wide_long_k_deep": {
+        "launch": {
+          "arg_indices": null,
+          "block": [
+            512,
+            1,
+            1
+          ],
+          "grid_expr": [
+            "ceildiv(HIP_DIM_M, 128) * ceildiv(HIP_DIM_N, 128)",
+            "1",
+            "1"
+          ],
+          "shared_bytes_expr": "0",
+          "symbol": "qw_wide_long_k_deep_waves42",
+          "workspace": []
+        },
+        "source": "7608701ec1494e631a567ab49e0afd7b2e06138976f56040a2135521a465afe7"
+      }
+    }
+  }
+}

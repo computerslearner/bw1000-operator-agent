@@ -1,0 +1,67 @@
+{
+  "global_assessment": {
+    "gates": [
+      {
+        "min_gain": 0.03,
+        "noise": 8.651356732092275e-05,
+        "stable": true
+      },
+      {
+        "min_gain": 0.03,
+        "noise": 0.00021007640371983882,
+        "stable": true
+      }
+    ],
+    "shapes": {
+      "L04": {
+        "relative_iqrs": [
+          0.00014219255039201695,
+          0.00029186878968971946,
+          0.0002639504326324632
+        ],
+        "speedups": [
+          1.0854364747090404,
+          1.0855284957997458,
+          1.085570084757751
+        ],
+        "status": "gain"
+      }
+    }
+  },
+  "regimes": {
+    "tall_long_k_deep": {
+      "aa_max_iqr": 0.00038231772936817433,
+      "aa_ok": true,
+      "gates": [
+        {
+          "min_gain": 0.03,
+          "noise": 8.651356732092275e-05,
+          "stable": true
+        },
+        {
+          "min_gain": 0.03,
+          "noise": 0.00021007640371983882,
+          "stable": true
+        }
+      ],
+      "recommend_history": true,
+      "shapes": {
+        "L04": {
+          "qualified": true,
+          "relative_iqrs": [
+            0.00014219255039201695,
+            0.00029186878968971946,
+            0.0002639504326324632
+          ],
+          "speedups": [
+            1.0854364747090404,
+            1.0855284957997458,
+            1.085570084757751
+          ],
+          "status": "gain"
+        }
+      }
+    }
+  },
+  "whole_task_eligible": true
+}

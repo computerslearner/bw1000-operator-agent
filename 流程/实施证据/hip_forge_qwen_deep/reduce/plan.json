@@ -1,0 +1,51 @@
+{
+  "driver_sha256": "35f7786e8c596bec3344e8bc26e50e615201b1b49a1c67b91e0048db49ab4db6",
+  "evidence": {
+    "control/reduce_sum_v1/result.json": "4eb26517ba293498653915e72ff3402d55a1329c69a3a110ed5ba544884a087d",
+    "runs/attribution/reduce_sum_v1/result.json": "4853fd8211ca75b14f78c3e7f41b77a75a9c787034f2f2366b7f9a4e0b7dd50a",
+    "runs/repair/reduce_sum_v1/baseline.json": "f619d73ebd22f672b71617c098b27da32bcb258178c08a6064cab65d7b44133c"
+  },
+  "formal_performance_eligible": false,
+  "origin": "dce5f4c7024c2c9de89e29ba7bd370957f26513d536776a6c273ca705d210772",
+  "task": "reduce_sum_v1",
+  "variants": {
+    "shared_tree": {
+      "launch": {
+        "arg_indices": null,
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "grid_expr": [
+          "ceildiv(M, 1)",
+          "1",
+          "1"
+        ],
+        "shared_bytes_expr": "256 * 8",
+        "symbol": "reduce_sum_v1_c0_hip",
+        "workspace": []
+      },
+      "source": "cb2e2df692ab09941dd9f9f4c94e031f7a48a3f55de1e2bf7c2cbf9093238cbb"
+    },
+    "wave_pair": {
+      "launch": {
+        "arg_indices": null,
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "grid_expr": [
+          "ceildiv(M, 1)",
+          "1",
+          "1"
+        ],
+        "shared_bytes_expr": "8 * 4",
+        "symbol": "reduce_sum_v1_c0_hip",
+        "workspace": []
+      },
+      "source": "48cbf1ac602ad4d01841e516d87ed54d479ff83728ab34bb4c2351d5150d1eb9"
+    }
+  }
+}

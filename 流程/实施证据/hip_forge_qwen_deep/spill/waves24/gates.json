@@ -1,0 +1,100 @@
+{
+  "tall_long_k_deep": {
+    "diagnostic": "",
+    "isa": {
+      "agpr_count": 0,
+      "arch": "gfx936",
+      "estimated_max_waves_per_cu": 8,
+      "global_load_dwordx4_ratio": 0.0,
+      "global_load_mix": {
+        "b16": 48,
+        "dword": 0,
+        "dwordx2": 12,
+        "dwordx4": 0
+      },
+      "global_store_dwordx4_ratio": 0.0,
+      "global_store_mix": {
+        "dwordx4": 0,
+        "narrow": 32
+      },
+      "isa_flags": [
+        "UNVECTORIZED_GLOBAL_LOAD",
+        "UNVECTORIZED_GLOBAL_STORE"
+      ],
+      "lds_b128_ratio": 0.0,
+      "lds_read_mix": {
+        "b128": 0,
+        "b16": 0,
+        "b32": 0,
+        "b64": 0
+      },
+      "lds_read_vec_ratio": 0.0,
+      "lds_static_bytes": 18432,
+      "lds_total_bytes": 18432,
+      "occupancy_limiter": "vgpr_limited",
+      "s_barrier_count": 5,
+      "s_waitcnt_count": 86,
+      "scratch_spill_bytes": 0,
+      "sfu_op_count": 0,
+      "sgpr_count": 18,
+      "v_mmac_count": 64,
+      "v_mmac_f16_count": 0,
+      "v_mmac_f32_count": 64,
+      "vgpr_count": 114,
+      "vgpr_spill_count": 0,
+      "wave_shuffle_count": 0
+    },
+    "passed": true,
+    "source": "02d4beef292a59d5aeaa3a4d3530b09f746f46b0b9b418e4de5a30f0c1d21021",
+    "stage": "verified"
+  },
+  "wide_long_k_deep": {
+    "diagnostic": "",
+    "isa": {
+      "agpr_count": 0,
+      "arch": "gfx936",
+      "estimated_max_waves_per_cu": 8,
+      "global_load_dwordx4_ratio": 0.0,
+      "global_load_mix": {
+        "b16": 48,
+        "dword": 0,
+        "dwordx2": 12,
+        "dwordx4": 0
+      },
+      "global_store_dwordx4_ratio": 0.0,
+      "global_store_mix": {
+        "dwordx4": 0,
+        "narrow": 32
+      },
+      "isa_flags": [
+        "UNVECTORIZED_GLOBAL_LOAD",
+        "UNVECTORIZED_GLOBAL_STORE"
+      ],
+      "lds_b128_ratio": 0.0,
+      "lds_read_mix": {
+        "b128": 0,
+        "b16": 0,
+        "b32": 0,
+        "b64": 0
+      },
+      "lds_read_vec_ratio": 0.0,
+      "lds_static_bytes": 18432,
+      "lds_total_bytes": 18432,
+      "occupancy_limiter": "vgpr_limited",
+      "s_barrier_count": 5,
+      "s_waitcnt_count": 86,
+      "scratch_spill_bytes": 0,
+      "sfu_op_count": 0,
+      "sgpr_count": 19,
+      "v_mmac_count": 64,
+      "v_mmac_f16_count": 0,
+      "v_mmac_f32_count": 64,
+      "vgpr_count": 114,
+      "vgpr_spill_count": 0,
+      "wave_shuffle_count": 0
+    },
+    "passed": true,
+    "source": "69fd0208ecd3d143141a4dffecd990cf4f49811e0ca9a4c7234667e235e47a1d",
+    "stage": "verified"
+  }
+}
