@@ -3668,8 +3668,214 @@ SKELETON_CATALOG: dict[str, dict[str, object]] = {
 }
 
 
-def describe_skeleton_for_task(task_key: str, *, extended_catalog: bool = False) -> dict[str, object]:
+def _make_clamped_outer_tail_mmac_hip(
+    *,
+    symbol: str,
+    bm: int,
+    bn: int,
+    bk: int,
+    wm: int,
+    wn: int,
+    precision: str,
+) -> GeneratedHIPKernel:
+    """Generic double-buffered Wave64 MMAC tile with out-of-loop clamped edges and FP32 short-K tail."""
+    import re
+
+    if precision != "f16_mmac" or bm != bn or (bm, bk) not in ((32, 32), (64, 16)) or wm != 2 or wn != 2:
+        raise ValueError(
+            "edge_mode='clamped_outer_tail' requires precision='f16_mmac', wm=2, wn=2, and (bm, bn, bk) in {(32, 32, 32), (64, 64, 16)}"
+        )
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", symbol):
+        raise ValueError(f"invalid HIP symbol: {symbol!r}")
+    size, depth = int(bm), int(bk)
+    src = f"""
+extern "C" __global__ void {symbol}(
+    const __half* __restrict__ a,
+    const __half* __restrict__ b,
+    __half* __restrict__ output
+) {{
+    constexpr int M = HIP_DIM_M, N = HIP_DIM_N, K = HIP_DIM_K;
+    constexpr int T = {size}, BK = {depth}, V = BK / 4, S = T / 32;
+    static_assert(T * V == 256, "one packed load per thread");
+    constexpr int REST = K % BK;
+    constexpr int STAGES = K / BK + (REST > 4);
+    const int m0 = blockIdx.x * T, n0 = blockIdx.y * T;
+    const int tid = threadIdx.x, lane = tid % 64;
+    const int wm_id = tid / 128, wn_id = tid / 64 % 2;
+    const int r = lane % 16, g = lane / 16;
+    const int am = m0 + tid / V, bn_col = n0 + tid % T;
+    const int ai = am < M ? am : M - 1;
+    const int bj = bn_col < N ? bn_col : N - 1;
+    const int ak = 4 * (tid % V), bk_off = 4 * (tid / T);
+    __shared__ hlk_f16x4 tile_a[2][T][V + 1];
+    __shared__ hlk_f16x4 tile_b[2][T][V + 1];
+    hlk_f32x4 acc[S][S] = {{}};
+
+    #pragma unroll 2
+    for (int stage = 0; stage < STAGES; ++stage) {{
+        const int k0 = stage * BK;
+        const int buf = stage & 1;
+        hlk_f16x4 x = {{}}, y = {{}};
+        if (REST <= 4 || stage < K / BK) {{
+            __builtin_memcpy(&x, a + (size_t)ai * K + k0 + ak, 8);
+            #pragma unroll
+            for (int l = 0; l < 4; ++l)
+                y[l] = (_Float16)hlk_f16_to_f32(b[(size_t)(k0 + bk_off + l) * N + bj]);
+        }} else {{
+            #pragma unroll
+            for (int l = 0; l < 4; ++l) {{
+                if (k0 + ak + l < K)
+                    x[l] = (_Float16)hlk_f16_to_f32(a[(size_t)ai * K + k0 + ak + l]);
+                if (k0 + bk_off + l < K)
+                    y[l] = (_Float16)hlk_f16_to_f32(b[(size_t)(k0 + bk_off + l) * N + bj]);
+            }}
+        }}
+        tile_a[buf][tid / V][tid % V] = x;
+        tile_b[buf][tid % T][tid / T] = y;
+        __syncthreads();
+        #pragma unroll
+        for (int h = 0; h < V; h += 4) {{
+            hlk_f16x4 va[S], vb[S];
+            #pragma unroll
+            for (int i = 0; i < S; ++i) {{
+                va[i] = tile_a[buf][(wm_id * S + i) * 16 + r][h + g];
+                vb[i] = tile_b[buf][(wn_id * S + i) * 16 + r][h + g];
+            }}
+            #pragma unroll
+            for (int i = 0; i < S; ++i) {{
+                #pragma unroll
+                for (int j = 0; j < S; ++j)
+                    acc[i][j] = hlk_mmac_f32_16x16x16_f16(va[i], vb[j], acc[i][j]);
+            }}
+        }}
+    }}
+    #pragma unroll
+    for (int i = 0; i < S; ++i) {{
+        #pragma unroll
+        for (int j = 0; j < S; ++j) {{
+            const int col = n0 + (wn_id * S + j) * 16 + hlk_mmac_c_col(lane);
+            #pragma unroll
+            for (int z = 0; z < 4; ++z) {{
+                const int row = m0 + (wm_id * S + i) * 16 + hlk_mmac_c_row(lane, z);
+                if (row < M && col < N) {{
+                    float v = acc[i][j][z];
+                    if (REST <= 4) {{
+                        #pragma unroll
+                        for (int k = K - REST; k < K; ++k)
+                            v += hlk_f16_to_f32(a[(size_t)row * K + k])
+                                 * hlk_f16_to_f32(b[(size_t)k * N + col]);
+                    }}
+                    output[(size_t)row * N + col] = hlk_f32_to_f16_rn(v);
+                }}
+            }}
+        }}
+    }}
+}}
+"""
+    lds_bytes = 2 * 2 * size * (depth // 4 + 1) * 8
+    launch = HIPLaunchSpec(symbol, (256, 1, 1), (f"ceildiv(HIP_DIM_M, {size})", f"ceildiv(HIP_DIM_N, {size})", "1"))
+    return GeneratedHIPKernel(
+        symbol,
+        src,
+        launch,
+        "mmac_clamped_outer_tail",
+        {"precision": precision, "bm": bm, "bn": bn, "bk": bk, "wm": wm, "wn": wn, "edge_mode": "clamped_outer_tail", "static_lds_bytes": lds_bytes},
+    )
+
+
+def describe_capability_catalog(task_key: str, seed: int) -> dict[str, object]:
+    """Expose choices and invariants without historical defaults or tuning hints."""
+    import random
+
+    if task_key == "reduce_sum_v1":
+        from optimization.hip_row_reduction import row_sum_description
+
+        desc = row_sum_description()
+        allowed = desc["parameters"]
+        constraints = desc["constraints"]
+        skeleton = "row_sum_f16_f32"
+    else:
+        original = SKELETON_CATALOG[task_key]
+        allowed = {key: list(values) for key, values in original["allowed_knobs"].items()}
+        skeleton = original["skeleton_id"]
+        constraints = ["All declared parameters must be supplied. The factory validates the launch and resources."]
+        if "threads_per_row" in allowed:
+            constraints.append("More than one row per block requires a single Wave64 per row. "
+                               "threads_per_row * rows_per_block must be at most 1024.")
+        if "bm" in allowed:
+            constraints.extend([
+                "bm is divisible by wm*16 and bn by wn*16. wm*wn*64 is at most 1024.",
+                "bk must be a multiple of the instruction K step: 16 for f16_mmac and 8 otherwise.",
+                "transposed_vec4 requires FP16 LDS with bk, bn and pad_b divisible by 4. "
+                "transposed_vec2 requires FP32 LDS with those fields divisible by 2.",
+                "FP16 LDS row_major requires bn and pad_b divisible by 8. "
+                "A stride bk+pad_a must be divisible by 4 with FP16 LDS or 2 with FP32 LDS.",
+                "Static LDS including buffering must fit 65536 bytes. Register-prefetch tiles "
+                "must fit the factory's per-thread load constraints.",
+            ])
+            if task_key == "matmul_v1":
+                allowed["edge_mode"] = ["standard", "clamped_outer_tail"]
+                constraints.append(
+                    "edge_mode='clamped_outer_tail' requires precision='f16_mmac', wm=2, wn=2, and "
+                    "(bm, bn, bk) in {(32, 32, 32), (64, 64, 16)}; other layout/pipeline/group_m/vec_store "
+                    "parameters are ignored by that specialized boundary-clamped path."
+                )
+    rng = random.Random(f"{seed}:{task_key}")
+    keys = sorted(allowed)
+    rng.shuffle(keys)
+    shuffled = {}
+    for key in keys:
+        shuffled[key] = sorted(allowed[key])
+        rng.shuffle(shuffled[key])
+    return {"skeleton_id": skeleton, "allowed_knobs": shuffled, "required_knobs": keys,
+            "constraints": list(constraints), "hardware_notes": "Use the declared constraints. "
+            "The task contract fixes the output and rounding semantics."}
+
+
+def writable_skeleton_knobs(task_key, values, *, extended_catalog=False, catalog_seed=None):
+    if not isinstance(values, dict):
+        return {}
+    description = describe_skeleton_for_task(task_key, extended_catalog=extended_catalog,
+                                             catalog_seed=catalog_seed)
+    return {key: value for key, value in values.items() if key in description["allowed_knobs"]}
+
+
+def instantiate_capability(task_key, symbol, knobs, seed):
+    description = describe_capability_catalog(task_key, seed)
+    allowed = description["allowed_knobs"]
+    extra = set(knobs) - allowed.keys()
+    missing = allowed.keys() - knobs.keys()
+    if extra or missing:
+        raise ValueError(f"choice requires explicit writable parameters; missing={sorted(missing)}, "
+                         f"unexpected={sorted(extra)}")
+    for key, value in knobs.items():
+        if not any(type(value) is type(option) and value == option for option in allowed[key]):
+            raise ValueError(f"{key}={value!r} outside the declared domain")
+    if task_key == "reduce_sum_v1":
+        from optimization.hip_row_reduction import make_row_sum
+
+        return make_row_sum(symbol, knobs)
+    edge_mode = knobs.get("edge_mode")
+    factory_knobs = {k: v for k, v in knobs.items() if k != "edge_mode"}
+    if task_key == "matmul_v1" and edge_mode == "clamped_outer_tail":
+        return _make_clamped_outer_tail_mmac_hip(
+            symbol=symbol,
+            bm=int(factory_knobs["bm"]),
+            bn=int(factory_knobs["bn"]),
+            bk=int(factory_knobs["bk"]),
+            wm=int(factory_knobs["wm"]),
+            wn=int(factory_knobs["wn"]),
+            precision=str(factory_knobs["precision"]),
+        )
+    spec = SKELETON_CATALOG[task_key]
+    return spec["factory"](symbol=symbol, **factory_knobs, **spec.get("fixed_kwargs", {}))
+
+
+def describe_skeleton_for_task(task_key: str, *, extended_catalog: bool = False,
+                               catalog_seed: int | None = None) -> dict[str, object]:
     """Return a JSON-serializable knob specification for an agent prompt."""
+    if catalog_seed is not None:
+        return describe_capability_catalog(task_key, catalog_seed)
     spec = SKELETON_CATALOG.get(task_key)
     if spec is None:
         raise KeyError(f"no gfx936 skeleton registered for task {task_key!r}")
@@ -3695,8 +3901,11 @@ def instantiate_skeleton(
     knobs: dict[str, object],
     *,
     extended_catalog: bool = False,
+    catalog_seed: int | None = None,
 ) -> GeneratedHIPKernel:
     """Validate knob dictionary and instantiate a macro-parametric `gfx936` kernel."""
+    if catalog_seed is not None:
+        return instantiate_capability(task_key, symbol, knobs, catalog_seed)
     spec = SKELETON_CATALOG.get(task_key)
     if spec is None:
         raise KeyError(f"no gfx936 skeleton registered for task {task_key!r}")
