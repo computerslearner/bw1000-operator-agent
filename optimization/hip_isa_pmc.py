@@ -123,14 +123,14 @@ def analyze_gfx936_assembly(
             r";\s*ScratchSize:\s*(\d+)",
         ),
     )
-    lds_static = _match_int_patterns(
-        asm_text,
-        (
-            r"\.amdhsa_group_segment_fixed_size\s+(\d+)",
-            r"\.group_segment_fixed_size:\s*(\d+)",
-            r";\s*LDSByteSize:\s*(\d+)",
-        ),
+    lds_patterns = (
+        r"\.amdhsa_group_segment_fixed_size\s+(\d+)",
+        r"\.group_segment_fixed_size:\s*(\d+)",
+        r";\s*LDSByteSize:\s*(\d+)",
     )
+    observed_static_lds = next((int(match.group(1)) for pattern in lds_patterns
+                                if (match := re.search(pattern, asm_text))), None)
+    lds_static = observed_static_lds if observed_static_lds is not None else 0
     vgpr_spill_cnt = _match_int_patterns(asm_text, (r"\.vgpr_spill_count:\s*(\d+)",))
 
     gload_x4 = len(re.findall(r"\b(?:global|buffer|flat)_load_dwordx4\b", asm_text))
@@ -195,6 +195,7 @@ def analyze_gfx936_assembly(
         "vgpr_spill_count": vgpr_spill_cnt,
         "lds_static_bytes": lds_static,
         "lds_total_bytes": total_lds,
+        "lds_bytes": total_lds if observed_static_lds is not None else None,
         "estimated_max_waves_per_cu": occ["estimated_max_waves_per_cu"],
         "occupancy_limiter": occ["occupancy_limiter"],
         "global_load_mix": {"dwordx4": gload_x4, "dwordx2": gload_x2, "dword": gload_x1, "b16": gload_16},

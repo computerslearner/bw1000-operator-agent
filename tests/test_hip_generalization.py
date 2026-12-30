@@ -1,7 +1,9 @@
 import json
 import unittest
 
-from optimization.hip_row_reduction import DOMAINS, make_row_sum, validate_row_sum
+from optimization.hip_isa_pmc import analyze_gfx936_assembly
+
+from optimization.hip_row_reduction import DOMAINS, make_row_sum, row_sum_description, validate_row_sum
 from optimization.shape_registry import load_shape_spec, task_shapes
 from scripts.run_qwen_generalization import HOLDOUT, SPEC, TASK, TRANSFER, failure_feedback, geometry
 
@@ -9,6 +11,20 @@ from scripts.run_qwen_generalization import HOLDOUT, SPEC, TASK, TRANSFER, failu
 class RowReductionTest(unittest.TestCase):
     def setUp(self):
         self.params = {key: domain[0] for key, domain in DOMAINS.items()}
+
+    def test_lds_resource_keeps_missing_and_measured_zero_distinct(self):
+        self.assertIsNone(analyze_gfx936_assembly("s_endpgm", dynamic_lds_bytes=32)["lds_bytes"])
+        zero = analyze_gfx936_assembly(".amdhsa_group_segment_fixed_size 0")
+        self.assertEqual(zero["lds_bytes"], 0)
+        observed = analyze_gfx936_assembly(".group_segment_fixed_size: 128", dynamic_lds_bytes=32)
+        self.assertEqual(observed["lds_bytes"], 160)
+
+    def test_zero_shuffle_compensation_retains_local_residuals(self):
+        params = {**self.params, "local_compensation": True}
+        kernel = make_row_sum("test_reduction", params)
+        self.assertIn("local compensation residuals still sum linearly", str(row_sum_description()))
+        self.assertIn("low += __shfl_xor(low", kernel.hip_source)
+        self.assertIn("LEVELS = 0", kernel.hip_source)
 
     def test_cross_wave_reduction_requires_one_row(self):
         with self.assertRaisesRegex(ValueError, "one row"):

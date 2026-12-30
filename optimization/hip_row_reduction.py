@@ -22,7 +22,7 @@ def row_sum_description():
         "parameters": {key: list(values) for key, values in DOMAINS.items()},
         "constraints": ["More than one wave per row requires one row per block.",
                         "Rows use packed loads only when the row address is aligned to load_width * 2 bytes.",
-                        "Compensated levels count final Wave64 shuffle stages. Zero disables error propagation.",
+                        "Compensated levels count final Wave64 stages that capture new shuffle rounding error. With zero levels, local compensation residuals still sum linearly when enabled.",
                         "Local compensation applies to each independent per-lane sum before cross-lane reduction."],
     }
 
