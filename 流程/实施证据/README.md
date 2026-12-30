@@ -1,5 +1,9 @@
 # 毕设工程证据与外部依赖索引
 
+## ReduceSum 长归约开发验证
+
+复算 140 份配对与 21 份全量评测。独立归档保留几何门禁、数值错误和未提速方案。 [实测报告](../../流程/实施证据/hip_forge_qwen_long_reduce/REPORT.md)
+
 ## Qwen3.8 深入优化与冻结设计 · 2026-12-30
 
 [实测报告](../../流程/实施证据/hip_forge_qwen_deep/REPORT.md) · [冻结实验方案](../../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)

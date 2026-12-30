@@ -1,5 +1,9 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## ReduceSum 长归约开发验证
+
+Qwen3.8 选择八路累加，实测无稳定增益。L03 延后三级补偿获益 6.2%–8.1%，向量组合 H01/H02 为约 2.8×/2.32×。L04 为 1.4876×，几何与展开尝试未改善。旧父版最大自对照 IQR 11.35%，整题候选不升级。保留远端 `/home/ubuntu/tmp/hip-forge-qwen-stability-20261229/long_reduce` 的收据与清单。下一步先在原卡核实长行实际读流量、缓存状态和调度开销，再考虑进一步变更。 [实测报告](../../流程/实施证据/hip_forge_qwen_long_reduce/REPORT.md)
+
 ## Qwen3.8 深入优化与冻结设计 · 2026-12-30
 
 [实测报告](../../流程/实施证据/hip_forge_qwen_deep/REPORT.md) · [冻结实验方案](../../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)
