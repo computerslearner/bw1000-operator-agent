@@ -1,5 +1,9 @@
 # 毕设工程证据与外部依赖索引
 
+## 十题已知形状冻结前验收 · 2026-12-30
+
+[实测报告](hip_forge_qwen_freeze_admission/REPORT.md) · [审计复算](hip_forge_qwen_freeze_admission/summary.json) · [方案](../../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)。Card 5 / CPU 112 零模型请求完成 40 份全量评测与 24 份哨兵 A/A，脱敏归档 176 项（`manifest.sha256` 校验通过，凭据扫描 0 命中；远端完整清单 2,640 项）。初筛通过（主集 **97/100 ≥1.5×**、0 个 `<1×`、已知留出 **20/20 ≥1.5×**，十题几何平均 **4.3224×** vs `v9-opt` **4.0986×**），但 `silu_fp16_dev_v1` `L04` 哨兵相对 IQR 为 4.16% 超限，阻断全量五窗口确认与正式冻结，保持 `formal_performance_eligible=false`。
+
 ## ReduceSum 长归约开发验证
 
 复算 140 份配对与 21 份全量评测。独立归档保留几何门禁、数值错误和未提速方案。 [实测报告](../../流程/实施证据/hip_forge_qwen_long_reduce/REPORT.md)

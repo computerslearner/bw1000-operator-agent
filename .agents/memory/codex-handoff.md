@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 十题已知形状冻结前验收 · 2026-12-30
+
+[实测报告](../../流程/实施证据/hip_forge_qwen_freeze_admission/REPORT.md) · [预登记方案](../../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)
+
+在 `feature/hip-forge-qwen-stability` 完成 BW1000 Card 5 / CPU 112 已知形状十算子双臂验收（`model_requests=0`，40 次全量评测 + 24 份哨兵 A/A），脱敏归档于 `流程/实施证据/hip_forge_qwen_freeze_admission/`（`manifest.sha256` 176/176 OK，凭据扫描 0 命中；远端 `/home/ubuntu/tmp/hip-forge-qwen-stability-20261229/freeze_admission` 2,640 项）。锁定组合主集达标 **97/100 ≥1.5×**、0 个 `<1×`、已知留出 **20/20 ≥1.5×**，十题等权几何平均 **4.3224×**（同卡 `v9-opt` 对照 **4.0986×**、89/100）。因 `silu_fp16_dev_v1` `L04` 哨兵相对 IQR 为 4.16%（略超 4% 上限，漂移 0.72%），按不择优补跑规则保留原收据并阻断 `confirm_freeze_admission.py` 全量五窗口确认，`full_known_confirmation_ready=false`、`formal_performance_eligible=false`。离线运行 `python -m scripts.audit_freeze_admission` 复算通过，单元测试 48/48 通过。下一步进入正式盲测前，须在全新独立目录复验全量已知集稳定性，并由独立数据保管人与审核人完成 20 形状新盲集注册与签署。
+
 ## ReduceSum 长归约开发验证
 
 Qwen3.8 选择八路累加，实测无稳定增益。L03 延后三级补偿获益 6.2%–8.1%，向量组合 H01/H02 为约 2.8×/2.32×。L04 为 1.4876×，几何与展开尝试未改善。旧父版最大自对照 IQR 11.35%，整题候选不升级。保留远端 `/home/ubuntu/tmp/hip-forge-qwen-stability-20261229/long_reduce` 的收据与清单。下一步先在原卡核实长行实际读流量、缓存状态和调度开销，再考虑进一步变更。 [实测报告](../../流程/实施证据/hip_forge_qwen_long_reduce/REPORT.md)

@@ -1,0 +1,376 @@
+{
+  "equal_weight_task_geomean": {
+    "main": {
+      "candidate": 4.322416360028505,
+      "pilot": 4.0985916795808714
+    },
+    "regression": {
+      "candidate": 5.227842832575068,
+      "pilot": 4.53317534088627
+    }
+  },
+  "full_evaluations": 40,
+  "locked_index_sha256": "45f23de8a4cacbf932f93d893272cba5e5e028260b58b7c8bd5e85dc5903c6bd",
+  "paired_controls": 24,
+  "tasks": {
+    "main": {
+      "candidate": {
+        "add_relu_fp16_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 4.869705533505313,
+          "id": "a6d78c755afc2ff09666b71dee3b073549f71c1709ac6c50b817c718ac091b48",
+          "minimum": 3.9797,
+          "n": 10
+        },
+        "layernorm_compat_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 6.200124200871127,
+          "id": "ca371242530f7d77b479ffa890c9621ea69ffe657dcc1ac15f6b591115c0baf9",
+          "minimum": 4.9288,
+          "n": 10
+        },
+        "matmul_bias_silu_v1": {
+          "below_1": 0,
+          "ge_1_5": 8,
+          "geomean": 2.57781507679805,
+          "id": "937f8906ee6f2fc725602135a68242441e1cdd02029e60a3253b87ad453efeea",
+          "minimum": 1.2703,
+          "n": 10
+        },
+        "matmul_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 2.3652236376899154,
+          "id": "46487d7d9bd1af3722a1ec13ec245d10eef14cef2e6deb0a716827e6ed0f3062",
+          "minimum": 1.6691,
+          "n": 10
+        },
+        "reduce_sum_v1": {
+          "below_1": 0,
+          "ge_1_5": 9,
+          "geomean": 2.1705970092863858,
+          "id": "48be1d0a78cc5d953cca20d56809f0a3c4454ea463fdb715b279f40bdea2b3f4",
+          "minimum": 1.4895,
+          "n": 10
+        },
+        "residual_rmsnorm_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 9.883196795028084,
+          "id": "f4d1c8ea932898f6e7dc7be781cc9b5170ba1c35e2b520cfedc374cc54289567",
+          "minimum": 2.8127,
+          "n": 10
+        },
+        "rmsnorm_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 8.309607751614564,
+          "id": "61b7917f1324ed8e29e0ed19b9c76733f94bf43344115da937b6784672304377",
+          "minimum": 2.7585,
+          "n": 10
+        },
+        "silu_fp16_dev_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 3.711539652429896,
+          "id": "057ec68b46fe76d7568fb5d456b02a896f241149d607da2b1015cd90493d6214",
+          "minimum": 2.2714,
+          "n": 10
+        },
+        "softmax_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 3.9415653519662177,
+          "id": "7c38f80c4be728f84f93503f44e1e3aa1b2ac3eadba53dbaa685731800409ff3",
+          "minimum": 1.5549,
+          "n": 10
+        },
+        "swiglu_fp16_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 4.741971281625856,
+          "id": "e8ed847fd1fc78bb84bde95d24112b2f23059a8cee624a791b00365515024940",
+          "minimum": 3.8583,
+          "n": 10
+        }
+      },
+      "pilot": {
+        "add_relu_fp16_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 5.114630340516228,
+          "id": "5cea33dbd962a66e60d30becfafa86b3c439847b3ac2df0b58d09b67f3fe9ebd",
+          "minimum": 4.2163,
+          "n": 10
+        },
+        "layernorm_compat_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 4.9921993742301645,
+          "id": "5008f37dac3c7a19d09f28e6826f4f38cadbcf471fadbfe73b9f7ff4df4b1e15",
+          "minimum": 1.657,
+          "n": 10
+        },
+        "matmul_bias_silu_v1": {
+          "below_1": 1,
+          "ge_1_5": 3,
+          "geomean": 1.8983752407586987,
+          "id": "4b0d14ee6c611c872271d81dc79355e48aab668f982d9dba73eb7da6f07a65fc",
+          "minimum": 0.912,
+          "n": 10
+        },
+        "matmul_v1": {
+          "below_1": 0,
+          "ge_1_5": 7,
+          "geomean": 2.1721592439093955,
+          "id": "a1fc7513c1f2dacbe124cbe5101bbe0b070890259226b27fcadaa795e9d0939b",
+          "minimum": 1.3631,
+          "n": 10
+        },
+        "reduce_sum_v1": {
+          "below_1": 0,
+          "ge_1_5": 9,
+          "geomean": 2.0955080006178517,
+          "id": "1d004b023a50e84cdec6fea8773f3c27aa23bd101a5defc1137865c979144982",
+          "minimum": 1.4589,
+          "n": 10
+        },
+        "residual_rmsnorm_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 11.013480268895881,
+          "id": "189e0131014a6a53f1daef4158239ff3d1ce7d0150b025316110a536aab3fe78",
+          "minimum": 4.3069,
+          "n": 10
+        },
+        "rmsnorm_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 9.146105594276587,
+          "id": "691a41dae89576f1e427eb1e64a6f448424723888ba894ea23f1c7e52646f9b9",
+          "minimum": 3.1472,
+          "n": 10
+        },
+        "silu_fp16_dev_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 3.8170290229053037,
+          "id": "81f3d28164716f3a356d52845a153a71ff75fb6216ec35b175439e0be081ae9d",
+          "minimum": 3.1142,
+          "n": 10
+        },
+        "softmax_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 3.202295737586479,
+          "id": "e9f1dcee14d56b4da2f1705f9532d9849a1bbcc8eb05b602411d77595386abda",
+          "minimum": 1.5511,
+          "n": 10
+        },
+        "swiglu_fp16_v1": {
+          "below_1": 0,
+          "ge_1_5": 10,
+          "geomean": 4.924131415392719,
+          "id": "bf5931cda67a7ae79fce897adefddceecde1ce8879a22252a437757c4a0f3798",
+          "minimum": 3.7397,
+          "n": 10
+        }
+      }
+    },
+    "regression": {
+      "candidate": {
+        "add_relu_fp16_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 6.470311912883335,
+          "id": "f900a9dc18ee9434f2bc2d130e427c4368a1de9ca485dd1ca4dab7bf40a580c9",
+          "minimum": 6.3475,
+          "n": 2
+        },
+        "layernorm_compat_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 7.298662207555574,
+          "id": "8541bdba7056748b5c74009d42bad36d764946546c34beae5f9aa27bb806e4a8",
+          "minimum": 6.8106,
+          "n": 2
+        },
+        "matmul_bias_silu_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 2.623587802990401,
+          "id": "8941efee0992efc3614a92b7f7bffa8e0d6f916179f65d32cf3fa1cd637c6527",
+          "minimum": 2.1629,
+          "n": 2
+        },
+        "matmul_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 2.470472981030151,
+          "id": "351512bd6e05242aa5a9cd16b2bd540d6e5d5edaac9091a81b40fa43742c20c9",
+          "minimum": 2.3025,
+          "n": 2
+        },
+        "reduce_sum_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 2.5560053834059113,
+          "id": "720d4c058c296414105ddf525df239f5601b7b168f06cc43b835f7d24589369c",
+          "minimum": 2.3413,
+          "n": 2
+        },
+        "residual_rmsnorm_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 14.148366376723502,
+          "id": "986622a677d1e066c99f0ba5bd175d6805332d409a36a303798ff9bc87a68e41",
+          "minimum": 13.7001,
+          "n": 2
+        },
+        "rmsnorm_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 11.612128931423385,
+          "id": "c7a5291ed7ed41a4a51ed4773c6a07246a59fe7d14816d6921aac6bf58010562",
+          "minimum": 11.3612,
+          "n": 2
+        },
+        "silu_fp16_dev_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 4.452165135077538,
+          "id": "ec1940fb43e7b84daf945a2c4da4464e8fe0d6eb35fee309d00e8d44427c970f",
+          "minimum": 3.8951,
+          "n": 2
+        },
+        "softmax_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 5.675609751383545,
+          "id": "a2729155b2b730ed94d35089c0af8f7f1c4cf81466835256ae55ee04c732fb99",
+          "minimum": 5.6185,
+          "n": 2
+        },
+        "swiglu_fp16_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 4.694802553888715,
+          "id": "630f2435b4a51dce1eb537ab9fb727f653cec072e1dca69adeaf035a5b661b28",
+          "minimum": 4.1374,
+          "n": 2
+        }
+      },
+      "pilot": {
+        "add_relu_fp16_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 5.266618444504974,
+          "id": "48796a666774f2f5668932ea7df7ef1d66e913b959b705493c9c8c9c01e9af14",
+          "minimum": 4.3519,
+          "n": 2
+        },
+        "layernorm_compat_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 7.364009223242458,
+          "id": "ab8e5a80a73d9a8747a8af137161ad839d508e09963fbc306f420fde07f46761",
+          "minimum": 6.9016,
+          "n": 2
+        },
+        "matmul_bias_silu_v1": {
+          "below_1": 0,
+          "ge_1_5": 1,
+          "geomean": 1.9246765962103867,
+          "id": "ce3e3063062260292359a2797a5cb433a24be8f3dbd84edaefa4a91ba18316c5",
+          "minimum": 1.15,
+          "n": 2
+        },
+        "matmul_v1": {
+          "below_1": 1,
+          "ge_1_5": 1,
+          "geomean": 1.2420574624388359,
+          "id": "41a59b9ee1615eb9650ebafbc7e60d9077778f2dcda1ad1f74c8ee9f7f5e2fe6",
+          "minimum": 0.8334,
+          "n": 2
+        },
+        "reduce_sum_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 2.454859637535311,
+          "id": "5cfce6584ce35636bb7f2aed028864c109d8294a872e805d59747e850befee7f",
+          "minimum": 2.4088,
+          "n": 2
+        },
+        "residual_rmsnorm_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 16.01525939409037,
+          "id": "c4280b294ac84abaa0c8c0c0082c7bd24d0a3b60fa3aca92bbb0835295f52818",
+          "minimum": 14.7746,
+          "n": 2
+        },
+        "rmsnorm_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 14.213906605152575,
+          "id": "415ba43a16d39c8bb4437015232544c8716dcb0015c263d0002d5811d38c4ef0",
+          "minimum": 13.9994,
+          "n": 2
+        },
+        "silu_fp16_dev_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 4.4229021275628515,
+          "id": "2e25fcfefe4a91f59026852608f3619fb9cac7d0846bd2ae50f8bb9b296209a3",
+          "minimum": 3.9271,
+          "n": 2
+        },
+        "softmax_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 3.046961240317966,
+          "id": "95d1a7c7ebbf40d722cbfa81360496639e8f2691306033b5204b16f4c893d0ff",
+          "minimum": 2.454,
+          "n": 2
+        },
+        "swiglu_fp16_v1": {
+          "below_1": 0,
+          "ge_1_5": 2,
+          "geomean": 5.24845145257151,
+          "id": "205b4adeb4192ab6f33c033e2bb3773b472c91c04e36d73a60167cdecdcba153",
+          "minimum": 4.1339,
+          "n": 2
+        }
+      }
+    }
+  },
+  "verdict": {
+    "candidate": {
+      "main": {
+        "below_1": [],
+        "ge_1_5": 97,
+        "measured": 100,
+        "planned": 100
+      },
+      "regression": {
+        "below_1": [],
+        "ge_1_5": 20,
+        "measured": 20,
+        "planned": 20
+      }
+    },
+    "failed_evaluations": [],
+    "formal_performance_eligible": false,
+    "full_known_confirmation_ready": false,
+    "model_requests": 0,
+    "screening_pass": true,
+    "unstable_or_missing_controls": [
+      [
+        "silu_fp16_dev_v1",
+        "L04"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,6071 @@
+{
+  "driver_sha256": "272e692f999830a993bcaa7a920863056c242859e64437731a00cdfa7c3684b3",
+  "formal_performance_eligible": false,
+  "main_spec": "5e892896eff0bcd3197138ced68e407d055052d5f0af994e3a520e410ab30d38",
+  "model": "Qwen3.8-Flash-Next",
+  "performance_measured": false,
+  "prior_bank_sha256": "ad227e7655f37adf4f0696d71c1f96a5e41ad95a421db5f424f85c42320270cd",
+  "protocol": "known-shape-admission-v1",
+  "regression_spec": "b5ab5d170925e1ede5b44c51ab7797c1383b5836ac1b9d94fffaed55f7c1b821",
+  "schema": "qwen-source-bank-v1",
+  "tasks": {
+    "add_relu_fp16_v1": {
+      "candidate": {
+        "id": "a6d78c755afc2ff09666b71dee3b073549f71c1709ac6c50b817c718ac091b48",
+        "manifest": "a818cdcf3a62b6ad23addaa8653312449fd7cb57253ca937e0c8088ff0660b23",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                512,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r5_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "41037ab88f1b8f3cdb7073b62caacc3a6b8b9cf09e9da50ae6763bc249b717e8"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1465,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r8_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "ce6ec5069113f3b24edbe13133950172c606120c28ba77b4e1e084a75774c99e"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                512,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r5_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "41037ab88f1b8f3cdb7073b62caacc3a6b8b9cf09e9da50ae6763bc249b717e8"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r1_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "de6c1654609e75d40083a779c3cf20a8f799004d223fd16adb6cee59e6a05ff0"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r1_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "de6c1654609e75d40083a779c3cf20a8f799004d223fd16adb6cee59e6a05ff0"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                4883,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r8_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "ce6ec5069113f3b24edbe13133950172c606120c28ba77b4e1e084a75774c99e"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "add_relu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "12c430f8a4dabfd6ff0980d04c8daa52a414241dfef1e50eec737270900cbff3"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                512,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r5_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "41037ab88f1b8f3cdb7073b62caacc3a6b8b9cf09e9da50ae6763bc249b717e8"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                512,
+                1,
+                1
+              ],
+              "grid": [
+                4,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r5_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "41037ab88f1b8f3cdb7073b62caacc3a6b8b9cf09e9da50ae6763bc249b717e8"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                129,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r8_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "ce6ec5069113f3b24edbe13133950172c606120c28ba77b4e1e084a75774c99e"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "add_relu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "12c430f8a4dabfd6ff0980d04c8daa52a414241dfef1e50eec737270900cbff3"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "add_relu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "12c430f8a4dabfd6ff0980d04c8daa52a414241dfef1e50eec737270900cbff3"
+          }
+        },
+        "splits": [],
+        "task_hash": "d066cdacfbb378f45b5904abf0ca2b2c402d51b36b600eb6c417a87ab63c2b75",
+        "variants": 4
+      },
+      "origin": "v9_final_pass",
+      "pilot": {
+        "id": "5cea33dbd962a66e60d30becfafa86b3c439847b3ac2df0b58d09b67f3fe9ebd",
+        "manifest": "820f5b85c9409008459465fc2358bf224f4c989064e1eeca85e3e28b3ccd1789",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r8_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "8980ae7f7da3d41cab607297c4c42aedb582c69c69d500982784f8821a3c0c6f"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                733,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r2_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "9848212e669b8591f3616e7dfa9e68dfb3e9dab1822e652f198f60bee90bd64f"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r8_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "8980ae7f7da3d41cab607297c4c42aedb582c69c69d500982784f8821a3c0c6f"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r1_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "ac5d856845f14ca81be31bacdfbb0af8be820a2f944c863e737cb5355a136d30"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r1_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "ac5d856845f14ca81be31bacdfbb0af8be820a2f944c863e737cb5355a136d30"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                2442,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r2_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "9848212e669b8591f3616e7dfa9e68dfb3e9dab1822e652f198f60bee90bd64f"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "add_relu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "daa4de4f2adc707928d9687720f5937ec353650f0de6c79011fa6edb06d6fee7"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                2,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r8_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "8980ae7f7da3d41cab607297c4c42aedb582c69c69d500982784f8821a3c0c6f"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                8,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r8_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "8980ae7f7da3d41cab607297c4c42aedb582c69c69d500982784f8821a3c0c6f"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r2_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "9848212e669b8591f3616e7dfa9e68dfb3e9dab1822e652f198f60bee90bd64f"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "add_relu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "daa4de4f2adc707928d9687720f5937ec353650f0de6c79011fa6edb06d6fee7"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "add_relu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "daa4de4f2adc707928d9687720f5937ec353650f0de6c79011fa6edb06d6fee7"
+          }
+        },
+        "splits": [],
+        "task_hash": "d066cdacfbb378f45b5904abf0ca2b2c402d51b36b600eb6c417a87ab63c2b75",
+        "variants": 4
+      },
+      "pilot_trajectory": "cdb5f60cbf2b082b767787bdd8508e677184c7bce3c3f4dea3791f2171a46e8b"
+    },
+    "layernorm_compat_v1": {
+      "candidate": {
+        "id": "ca371242530f7d77b479ffa890c9621ea69ffe657dcc1ac15f6b591115c0baf9",
+        "manifest": "6e06b907e7c4078d3ebaaeb2e74f05f54d5848af137261bff642f2ebe7c7cae2",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                192,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "5675de636e5c97bc3904221b9baca40caf53082620fd2a302364ec18658ab872"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "5675de636e5c97bc3904221b9baca40caf53082620fd2a302364ec18658ab872"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "5675de636e5c97bc3904221b9baca40caf53082620fd2a302364ec18658ab872"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "5675de636e5c97bc3904221b9baca40caf53082620fd2a302364ec18658ab872"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_narro_r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "83e4b4f84817fd52dc1e8cfbe4354540406bada89619a742aac4a1f1a85a1e60"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "5675de636e5c97bc3904221b9baca40caf53082620fd2a302364ec18658ab872"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r4_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "8b4015adc557b0ffd5e5f10880219c130eaf207c0bff6ccfd33328b4b2d6d02d"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "5675de636e5c97bc3904221b9baca40caf53082620fd2a302364ec18658ab872"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_narro_r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "83e4b4f84817fd52dc1e8cfbe4354540406bada89619a742aac4a1f1a85a1e60"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r5_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "2270d31515af95ffeaa9828d60da89e441110a527a384be7529a91d02337726d"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "92a4b947c611a2463229a6aff14c434b37f6ad4099946432169c3cdb646e1fa8"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "92a4b947c611a2463229a6aff14c434b37f6ad4099946432169c3cdb646e1fa8"
+          }
+        },
+        "splits": [],
+        "task_hash": "52f4007665101fbe267f47b35659ae289ba88fafa09bc549bd7ebc899621bf3c",
+        "variants": 6
+      },
+      "origin": "v9_final_pass",
+      "pilot": {
+        "id": "5008f37dac3c7a19d09f28e6826f4f38cadbcf471fadbfe73b9f7ff4df4b1e15",
+        "manifest": "7adef219bb9f7ada0350d0e1a9025b98ce6fb18b1c50a40a1c3c4851a83f7505",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                192,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "60e8e20209eed52c4ba251e0bd153846510a2c1715370326ca11b5f697961ed5"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "60e8e20209eed52c4ba251e0bd153846510a2c1715370326ca11b5f697961ed5"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "60e8e20209eed52c4ba251e0bd153846510a2c1715370326ca11b5f697961ed5"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "60e8e20209eed52c4ba251e0bd153846510a2c1715370326ca11b5f697961ed5"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "layernorm_compat_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "88eced7f6cc75761c2f2e32ff46eb0b33348e3eac137b45eada338e574e336e1"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "60e8e20209eed52c4ba251e0bd153846510a2c1715370326ca11b5f697961ed5"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r6_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "ab1c261a28c0f9084a61fe4fbef33f11c17703bf6c250d90544eed949cb3270a"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "60e8e20209eed52c4ba251e0bd153846510a2c1715370326ca11b5f697961ed5"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "layernorm_compat_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "88eced7f6cc75761c2f2e32ff46eb0b33348e3eac137b45eada338e574e336e1"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r7_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "284bc73097b6bb6963af3e518cde3222dd4ebe1f6e3f129f447ac1ea2b2ec9ce"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r5_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "1bbb717ea7d3594d19beac17f18bf3ccb6c59f83fde0c5a7caaebf21076c056b"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r5_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "1bbb717ea7d3594d19beac17f18bf3ccb6c59f83fde0c5a7caaebf21076c056b"
+          }
+        },
+        "splits": [],
+        "task_hash": "52f4007665101fbe267f47b35659ae289ba88fafa09bc549bd7ebc899621bf3c",
+        "variants": 5
+      },
+      "pilot_trajectory": "2ba55732bb9a1b35a1accd0e672e4a9d39709545cf1834c5d8bfca07f5f8ae89"
+    },
+    "matmul_bias_silu_v1": {
+      "candidate": {
+        "id": "937f8906ee6f2fc725602135a68242441e1cdd02029e60a3253b87ad453efeea",
+        "manifest": "c4fe58dd0ef30c79ae52856d882b35abe12088aab90535af4a4030bf9fffb0ac",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                25,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "2601d4007c0c277098df7c71e68488ed072cc22dcbb486a7c256b203683137cf"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                144,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "adfde5c548d44a5d1c390255e1f89f1dbc6970ef09fa9045945c3e82c813396b"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "2601d4007c0c277098df7c71e68488ed072cc22dcbb486a7c256b203683137cf"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_squa_r3_a0",
+              "workspace": []
+            },
+            "regime": "large_square",
+            "source": "e731101f11c86bce693325a14a45fe72d9e86defbde6927e661278d962e60695"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "adfde5c548d44a5d1c390255e1f89f1dbc6970ef09fa9045945c3e82c813396b"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_tall_long_k_deep_half128",
+              "workspace": []
+            },
+            "regime": "tall_long_k_deep",
+            "source": "faad3a5894c26562749e5f4e4abe84334bba869d357ade51eecee4e496ef616e"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "adfde5c548d44a5d1c390255e1f89f1dbc6970ef09fa9045945c3e82c813396b"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_long__r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_long_k",
+            "source": "c449282845871bfbf811a43cea4eedde142acae4098cadf23ea5d8f2bc4a71be"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "2601d4007c0c277098df7c71e68488ed072cc22dcbb486a7c256b203683137cf"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                45,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r5_a0",
+              "workspace": []
+            },
+            "regime": "irregular_tail",
+            "source": "01a2d46d196ac6dd3bb940da0e5e1b13c4cbe3d86c6cbe13f81b89850286290b"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                16,
+                16,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "matmul_bias_silu_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "78534334176c26b6c01a150880ad85e6989574834bd2514b770d606ad6669555"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                16,
+                16,
+                1
+              ],
+              "grid": [
+                4,
+                4,
+                1
+              ],
+              "shared": 0,
+              "symbol": "matmul_bias_silu_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "78534334176c26b6c01a150880ad85e6989574834bd2514b770d606ad6669555"
+          }
+        },
+        "splits": [
+          {
+            "child_regime": "tall_long_k_deep",
+            "expr": "K",
+            "op": ">",
+            "parent_regime": "tall_long_k",
+            "threshold": 1024
+          }
+        ],
+        "task_hash": "fd2200a83370e31beea7c5c1f92a2b8902bfcd30c89e22fc4e26aa9149e4d6c8",
+        "variants": 7
+      },
+      "origin": "fused",
+      "pilot": {
+        "id": "4b0d14ee6c611c872271d81dc79355e48aab668f982d9dba73eb7da6f07a65fc",
+        "manifest": "61ac7951a95cc437fec20e579da0b83ca6f79b519f685298ae439ca571662a85",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                15,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "cc145a9135892adaffdc41ee5c5716c537c04fbd733d5e2196a041597e9f91ff"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                72,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r2_a0",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "44282b3153d38792228fb5784119cd0e76aaef86abc8ad99efc4e3597300c94a"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "cc145a9135892adaffdc41ee5c5716c537c04fbd733d5e2196a041597e9f91ff"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_squa_r1_a0",
+              "workspace": []
+            },
+            "regime": "large_square",
+            "source": "1fc6249ce3a2f2896dbc36e474efb0450beb209873f8a8b0954b0c55a073a86f"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r2_a0",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "44282b3153d38792228fb5784119cd0e76aaef86abc8ad99efc4e3597300c94a"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_long__r3_a0",
+              "workspace": []
+            },
+            "regime": "tall_long_k",
+            "source": "3e7436e10ca55b8aa26dac4dc24302e5ef281d5a865863aa0c762b4ad178d366"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r2_a0",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "44282b3153d38792228fb5784119cd0e76aaef86abc8ad99efc4e3597300c94a"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_long__r3_a0",
+              "workspace": []
+            },
+            "regime": "tall_long_k",
+            "source": "3e7436e10ca55b8aa26dac4dc24302e5ef281d5a865863aa0c762b4ad178d366"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                8,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "cc145a9135892adaffdc41ee5c5716c537c04fbd733d5e2196a041597e9f91ff"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                27,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r5_a0",
+              "workspace": []
+            },
+            "regime": "irregular_tail",
+            "source": "5549111051abf332d3e57e0d00413fbed6b2714a95bc561996fce26431762d40"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_small_deco_r9_d1",
+              "workspace": []
+            },
+            "regime": "small_decode",
+            "source": "66c0a2f40cd4e58f9aab2972e0a16781740da4b538900481650e39f00ff4edd0"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_small_deco_r9_d1",
+              "workspace": []
+            },
+            "regime": "small_decode",
+            "source": "66c0a2f40cd4e58f9aab2972e0a16781740da4b538900481650e39f00ff4edd0"
+          }
+        },
+        "splits": [],
+        "task_hash": "fd2200a83370e31beea7c5c1f92a2b8902bfcd30c89e22fc4e26aa9149e4d6c8",
+        "variants": 7
+      },
+      "pilot_trajectory": "a63778cb8ea59f7e8431bec4a33224cada5f2f36b3c456783259461c0991adad"
+    },
+    "matmul_v1": {
+      "candidate": {
+        "id": "46487d7d9bd1af3722a1ec13ec245d10eef14cef2e6deb0a716827e6ed0f3062",
+        "manifest": "68e984e04b3d64607ad41c4cc9f2abc32ee970f7672657d11908e07032106eb0",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                200,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_medium_cu_fill_lds32",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "f44b04619b60cb3a9ca0e120cc68664ec745cef3894e6e72423696e9dcc1fdc4"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                72,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "b4a68133edb1e7b9d7e335b0f8a8a3f03429579606c9f23eb947ef72dcaf5f44"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_medium_cu_fill_lds32",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "f44b04619b60cb3a9ca0e120cc68664ec745cef3894e6e72423696e9dcc1fdc4"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_squa_r3_a0",
+              "workspace": []
+            },
+            "regime": "large_square",
+            "source": "beb1d499878cd036b24576acfcd48d5be2f4ae228fbb8111d9731127106c9ed4"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "b4a68133edb1e7b9d7e335b0f8a8a3f03429579606c9f23eb947ef72dcaf5f44"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_long__r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_long_k",
+            "source": "c8e7944915f1d74a44b109f648141d3fa63f14c2b11d11aff3aea66e8d38aeaf"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "b4a68133edb1e7b9d7e335b0f8a8a3f03429579606c9f23eb947ef72dcaf5f44"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_long__r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_long_k",
+            "source": "c8e7944915f1d74a44b109f648141d3fa63f14c2b11d11aff3aea66e8d38aeaf"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_medium_cu_fill_lds32",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "f44b04619b60cb3a9ca0e120cc68664ec745cef3894e6e72423696e9dcc1fdc4"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                9,
+                33,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_ragged_edge32",
+              "workspace": []
+            },
+            "regime": "irregular_tail",
+            "source": "490a1977cfd29b5b23e8198690810438fb46b4f196ce5fac0a7829a00fda0370"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_small_deco_r6_d1",
+              "workspace": []
+            },
+            "regime": "small_decode",
+            "source": "fd1005376dc0ac609a9c86af6549b07749a1392ba5aa13f9d8c657aec7127488"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_small_deco_r6_d1",
+              "workspace": []
+            },
+            "regime": "small_decode",
+            "source": "fd1005376dc0ac609a9c86af6549b07749a1392ba5aa13f9d8c657aec7127488"
+          }
+        },
+        "splits": [],
+        "task_hash": "549309f6e902c603b3d8d96555345d8ff3e1ef38879d89a993637fdf6c5e8425",
+        "variants": 7
+      },
+      "origin": "edge",
+      "pilot": {
+        "id": "a1fc7513c1f2dacbe124cbe5101bbe0b070890259226b27fcadaa795e9d0939b",
+        "manifest": "f865603755ba84c28435ba9b39150026281260eec0bbc7a0ece2c7d0019ffcd0",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                15,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "7f9010eb70dc2724e9894b27633b35ad32b34f0903906d64f80ca0d1ba7279e2"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                288,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r12_d1",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "2dc1f823f64a8b386b2b816edac993399df30521b99bcdd0a893bfc922916a04"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "7f9010eb70dc2724e9894b27633b35ad32b34f0903906d64f80ca0d1ba7279e2"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_squa_r3_a0",
+              "workspace": []
+            },
+            "regime": "large_square",
+            "source": "94bda27ad05d8b1556027224446cd6074b4477135efd37e068e7709d13362f8c"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r1_a0",
+              "workspace": []
+            },
+            "regime": "wide_long_k_large_k",
+            "source": "5d091674d935fc1a4f1a1841a0a3387cb0ef9b307d9ab3c493bdd2388ed7a9ed"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_long__r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_long_k",
+            "source": "c8e7944915f1d74a44b109f648141d3fa63f14c2b11d11aff3aea66e8d38aeaf"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_long__r12_d1",
+              "workspace": []
+            },
+            "regime": "wide_long_k",
+            "source": "2dc1f823f64a8b386b2b816edac993399df30521b99bcdd0a893bfc922916a04"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_long__r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_long_k",
+            "source": "c8e7944915f1d74a44b109f648141d3fa63f14c2b11d11aff3aea66e8d38aeaf"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                8,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_cu__r4_a0",
+              "workspace": []
+            },
+            "regime": "medium_cu_fill",
+            "source": "7f9010eb70dc2724e9894b27633b35ad32b34f0903906d64f80ca0d1ba7279e2"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                1024,
+                1,
+                1
+              ],
+              "grid": [
+                85,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r10_d1",
+              "workspace": []
+            },
+            "regime": "irregular_tail",
+            "source": "f5116b3e08a63ee388440bc12957ecf468a4b83effb6275fc7ce89ea6bb0ae25"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 2048,
+              "symbol": "matmul_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "7dccc8e994597602de301235a75d9bbb353e1bcc9320131e95eae838001e8f87"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                4,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_small_deco_r7_a0",
+              "workspace": []
+            },
+            "regime": "small_decode",
+            "source": "1bbf03f9c17a5371a87cee5dc3beb8af120c1a8af9439c8b0ade77d02639e616"
+          }
+        },
+        "splits": [
+          {
+            "child_regime": "small_decode_tiny",
+            "expr": "K",
+            "op": "<",
+            "parent_regime": "small_decode",
+            "threshold": 32
+          },
+          {
+            "child_regime": "wide_long_k_large_k",
+            "expr": "K",
+            "op": ">",
+            "parent_regime": "wide_long_k",
+            "threshold": 1024
+          }
+        ],
+        "task_hash": "549309f6e902c603b3d8d96555345d8ff3e1ef38879d89a993637fdf6c5e8425",
+        "variants": 8
+      },
+      "pilot_trajectory": "04e8a26e82463eff095b1f94712b4cda4f0b14fc24dabc04989a0be6278dc5f0"
+    },
+    "reduce_sum_v1": {
+      "candidate": {
+        "id": "48be1d0a78cc5d953cca20d56809f0a3c4454ea463fdb715b279f40bdea2b3f4",
+        "manifest": "5f895a102fdc74d21e149fa9c9f47c924886fb91e68d7432f136f7de6ef3d7ec",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                192,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_wide_aligned",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "35cb86ed0386d61df20624c95c41b7a576fceebd280e7ae647348fd2e6fba1a7"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_wide_aligned",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "35cb86ed0386d61df20624c95c41b7a576fceebd280e7ae647348fd2e6fba1a7"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_wide_aligned",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "35cb86ed0386d61df20624c95c41b7a576fceebd280e7ae647348fd2e6fba1a7"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_wide_aligned",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "35cb86ed0386d61df20624c95c41b7a576fceebd280e7ae647348fd2e6fba1a7"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "axis_late_tall_narrow",
+              "workspace": []
+            },
+            "regime": "tall_1k_row",
+            "source": "73ccd73e89df160e835bb80a0cfaa73088fda0312443d93c1298022094e309c2"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_wide_aligned",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "35cb86ed0386d61df20624c95c41b7a576fceebd280e7ae647348fd2e6fba1a7"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_balanced_aligned",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "ce6dd004bbfc9c228d7cd5a4fb5d0a57915e6be6296ba545db1ec22665b2902b"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_wide_aligned",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "35cb86ed0386d61df20624c95c41b7a576fceebd280e7ae647348fd2e6fba1a7"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_tall_narrow",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "d98106c142c23b1bcb1153c321bfe0e58150c416fbeac66ccb254b233958ebbc"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "qw_vec64_irregular_row_tail",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "c770399f0b17232c71c410198b165ea970d24c48526d82f27f3b8fff2d2ee0cb"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 32,
+              "symbol": "reduce_sum_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "48cbf1ac602ad4d01841e516d87ed54d479ff83728ab34bb4c2351d5150d1eb9"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 32,
+              "symbol": "reduce_sum_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "48cbf1ac602ad4d01841e516d87ed54d479ff83728ab34bb4c2351d5150d1eb9"
+          }
+        },
+        "splits": [
+          {
+            "child_regime": "tall_1k_row",
+            "expr": "N",
+            "op": ">=",
+            "parent_regime": "tall_narrow",
+            "threshold": 1024
+          }
+        ],
+        "task_hash": "dd76d523b0e3ed683fa67989b3bdaafce8de183a032447460976d74f127fc668",
+        "variants": 6
+      },
+      "origin": "long_reduce_layout_confirmation",
+      "pilot": {
+        "id": "1d004b023a50e84cdec6fea8773f3c27aa23bd101a5defc1137865c979144982",
+        "manifest": "21a8386276b96cffd86e1d1bd29275e1dd2fb73ea53fbf65f647381252100e67",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                768,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9017cb2491f2baff9b1d343cec57a8688a50b0e4a2de699d8ee432d26613e174"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9017cb2491f2baff9b1d343cec57a8688a50b0e4a2de699d8ee432d26613e174"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9017cb2491f2baff9b1d343cec57a8688a50b0e4a2de699d8ee432d26613e174"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9017cb2491f2baff9b1d343cec57a8688a50b0e4a2de699d8ee432d26613e174"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_narro_r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "1d8c0e8c5eea3bb235d43a942ed4665be3543fde46a5fa46fb4dcdb1835ca668"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9017cb2491f2baff9b1d343cec57a8688a50b0e4a2de699d8ee432d26613e174"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r4_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "e54b292ef673f39ce1e292fc6da3885c102d897a36220b69b7021bbd604f01ce"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9017cb2491f2baff9b1d343cec57a8688a50b0e4a2de699d8ee432d26613e174"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_narro_r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "1d8c0e8c5eea3bb235d43a942ed4665be3543fde46a5fa46fb4dcdb1835ca668"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r5_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "f16d22afe488913649024c878a4db892f9a21e2f71f14f6342c1ae0f6f60ed56"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "0b61bad4be0a1c4218bc458b1e198bbb8528f937e791c75b8ba261cef2d9f2f2"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "0b61bad4be0a1c4218bc458b1e198bbb8528f937e791c75b8ba261cef2d9f2f2"
+          }
+        },
+        "splits": [],
+        "task_hash": "dd76d523b0e3ed683fa67989b3bdaafce8de183a032447460976d74f127fc668",
+        "variants": 6
+      },
+      "pilot_trajectory": "e2fbaddcc4e6726092c2a6d71002776b6064ffaa33a294e5db70b7b0ebe77560"
+    },
+    "residual_rmsnorm_v1": {
+      "candidate": {
+        "id": "f4d1c8ea932898f6e7dc7be781cc9b5170ba1c35e2b520cfedc374cc54289567",
+        "manifest": "059b9c7230011825b53751ef7026dcf43f4a1b4868b115435e3192a7e50cba23",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                768,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "3c44cc53b91ebe63e871a54c5813448a62b643c62553314e1b87da5465c5a184"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "3c44cc53b91ebe63e871a54c5813448a62b643c62553314e1b87da5465c5a184"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "3c44cc53b91ebe63e871a54c5813448a62b643c62553314e1b87da5465c5a184"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "3c44cc53b91ebe63e871a54c5813448a62b643c62553314e1b87da5465c5a184"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 2048,
+              "symbol": "residual_rmsnorm_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "3b100c97ca0613737d6e4a80560ac64912f4e3e6b52de2f38a959d796e2c75d9"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                128,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_large_r10_a0",
+              "workspace": []
+            },
+            "regime": "wide_large_k",
+            "source": "8c51bf2745b2c4cc4d4e22ee1c25f2739392467deb28b44941f4e5440ccb6b00"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r7_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "dcfde1e1f8cb21dd5b36a276a5af8b92b188df39910c333e7eb6ef15b2e56244"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "3c44cc53b91ebe63e871a54c5813448a62b643c62553314e1b87da5465c5a184"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 512,
+              "symbol": "residual_rmsnorm_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "3b100c97ca0613737d6e4a80560ac64912f4e3e6b52de2f38a959d796e2c75d9"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r8_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "7e027f9a2448ae928383191078048c6f484e365cb5a7e1a6f657ba0be826d4b6"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r5_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "5c4c42eac5aa736a5367bb50f0e520be8126e5db3c9bb63e94866b10f7179e28"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r5_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "5c4c42eac5aa736a5367bb50f0e520be8126e5db3c9bb63e94866b10f7179e28"
+          }
+        },
+        "splits": [
+          {
+            "child_regime": "wide_large_k",
+            "expr": "N",
+            "op": ">",
+            "parent_regime": "wide_aligned",
+            "threshold": 4096
+          }
+        ],
+        "task_hash": "6a2e1339179a5bf660c32ad66bad6787c928e2e29ade3bc6a18047e4da279a8c",
+        "variants": 6
+      },
+      "origin": "previous_confirmation",
+      "pilot": {
+        "id": "189e0131014a6a53f1daef4158239ff3d1ce7d0150b025316110a536aab3fe78",
+        "manifest": "99ce8ece7ddd43710ecbd379fd9683b359eee095e7c51a9b8fd151fa1d7b923b",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                192,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "f6edfb130511397b259ad1d3449464d4999e93826ad013c1949db2608a65602c"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "f6edfb130511397b259ad1d3449464d4999e93826ad013c1949db2608a65602c"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "f6edfb130511397b259ad1d3449464d4999e93826ad013c1949db2608a65602c"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "f6edfb130511397b259ad1d3449464d4999e93826ad013c1949db2608a65602c"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 2112,
+              "symbol": "residual_rmsnorm_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "3075dbd5436829a6ec47a631b0a499a98957eb4db6ea780aa845ffdf74e1006f"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "f6edfb130511397b259ad1d3449464d4999e93826ad013c1949db2608a65602c"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r7_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "dcfde1e1f8cb21dd5b36a276a5af8b92b188df39910c333e7eb6ef15b2e56244"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "f6edfb130511397b259ad1d3449464d4999e93826ad013c1949db2608a65602c"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 576,
+              "symbol": "residual_rmsnorm_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "3075dbd5436829a6ec47a631b0a499a98957eb4db6ea780aa845ffdf74e1006f"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r8_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "7e027f9a2448ae928383191078048c6f484e365cb5a7e1a6f657ba0be826d4b6"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r6_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "9c49e6867f12b1a8803bbe292a17e7f694c95b300e0ec685d7a705f6e9132277"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r6_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "9c49e6867f12b1a8803bbe292a17e7f694c95b300e0ec685d7a705f6e9132277"
+          }
+        },
+        "splits": [],
+        "task_hash": "6a2e1339179a5bf660c32ad66bad6787c928e2e29ade3bc6a18047e4da279a8c",
+        "variants": 5
+      },
+      "pilot_trajectory": "7ef6c58ccd2bfcb87742cb524a8b693f5a17f247a215396d185e3023a727814b"
+    },
+    "rmsnorm_v1": {
+      "candidate": {
+        "id": "61b7917f1324ed8e29e0ed19b9c76733f94bf43344115da937b6784672304377",
+        "manifest": "852f0f1f775f4af225f5a8a30d37f1da011f9a6a56d884eb17a7f51b9bea1d6e",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                768,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "2845f12f9a94c452e71247b2346eb8165396c6264c8fcd973370e2a9006b848f"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "2845f12f9a94c452e71247b2346eb8165396c6264c8fcd973370e2a9006b848f"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "2845f12f9a94c452e71247b2346eb8165396c6264c8fcd973370e2a9006b848f"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "2845f12f9a94c452e71247b2346eb8165396c6264c8fcd973370e2a9006b848f"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 2112,
+              "symbol": "rmsnorm_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "1aca23a0e35555c9841ea5707caca89e6ca3497c8e0519a1b0f00211b0e18440"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "2845f12f9a94c452e71247b2346eb8165396c6264c8fcd973370e2a9006b848f"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r6_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "70879a9ad478844fee77ce85b8710382907df9d778ff8dbf7321345f59ecc5ef"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "2845f12f9a94c452e71247b2346eb8165396c6264c8fcd973370e2a9006b848f"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 576,
+              "symbol": "rmsnorm_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "1aca23a0e35555c9841ea5707caca89e6ca3497c8e0519a1b0f00211b0e18440"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r8_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "27055c80e9b243389910d5c343ff375b04d25b85daf50b0adb4de58fcfe974c6"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r5_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "4e94db6c010a35ed5876e60816958f80f39c25852ed26a655405e26275b56e25"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r5_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "4e94db6c010a35ed5876e60816958f80f39c25852ed26a655405e26275b56e25"
+          }
+        },
+        "splits": [],
+        "task_hash": "abdbe65bb991b1b6d8654be4634bef9accfa86410a18180eb7dbcca3f497e818",
+        "variants": 5
+      },
+      "origin": "previous_confirmation",
+      "pilot": {
+        "id": "691a41dae89576f1e427eb1e64a6f448424723888ba894ea23f1c7e52646f9b9",
+        "manifest": "16be51dd4025d6f4edf80f7f930344a4b4212d2638bf65e789664518547ee18b",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                192,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9d999eddc1247dca5ed01cc7286c90699f8c3ff3092e35b6a0e2b8b45223ec0b"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9d999eddc1247dca5ed01cc7286c90699f8c3ff3092e35b6a0e2b8b45223ec0b"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9d999eddc1247dca5ed01cc7286c90699f8c3ff3092e35b6a0e2b8b45223ec0b"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9d999eddc1247dca5ed01cc7286c90699f8c3ff3092e35b6a0e2b8b45223ec0b"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 64,
+              "symbol": "rmsnorm_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "4801f5421929e255ec46c1e9c740650aa490398df9ba08a4d09a1edc5d15e039"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9d999eddc1247dca5ed01cc7286c90699f8c3ff3092e35b6a0e2b8b45223ec0b"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r6_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "c1f1bdcbe6c8520de530cd757779459900e57d7e1a6e6d624d865d44beb60f24"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r7_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "9d999eddc1247dca5ed01cc7286c90699f8c3ff3092e35b6a0e2b8b45223ec0b"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 64,
+              "symbol": "rmsnorm_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "4801f5421929e255ec46c1e9c740650aa490398df9ba08a4d09a1edc5d15e039"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r8_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "27055c80e9b243389910d5c343ff375b04d25b85daf50b0adb4de58fcfe974c6"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r5_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "4e94db6c010a35ed5876e60816958f80f39c25852ed26a655405e26275b56e25"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r5_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "4e94db6c010a35ed5876e60816958f80f39c25852ed26a655405e26275b56e25"
+          }
+        },
+        "splits": [],
+        "task_hash": "abdbe65bb991b1b6d8654be4634bef9accfa86410a18180eb7dbcca3f497e818",
+        "variants": 5
+      },
+      "pilot_trajectory": "669ac6f007629e14f18f2a16ec53f22d73175e61f4c5d1f749e48eeb80bd4e8a"
+    },
+    "silu_fp16_dev_v1": {
+      "candidate": {
+        "id": "057ec68b46fe76d7568fb5d456b02a896f241149d607da2b1015cd90493d6214",
+        "manifest": "97b5f9ccd73071273b42cbee861d53c7d3ae4c62e20763296aed6f8f01c7af89",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                512,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r6_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned_large",
+            "source": "bbe6b3a9b6a1c37e00dd615a4fc143118ed1e40f02883048dd5d4d30b0b5a143"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                367,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r2_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "1415db0c9e82640937742a0a61494f3c1cc11e5c099e051267d4737a8f7e9bb0"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                512,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r6_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned_large",
+            "source": "bbe6b3a9b6a1c37e00dd615a4fc143118ed1e40f02883048dd5d4d30b0b5a143"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                512,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r7_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "83c520b769e774bea47b086077f6e27b9320b4905c566af371d85d1652bb7dee"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                512,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r7_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "83c520b769e774bea47b086077f6e27b9320b4905c566af371d85d1652bb7dee"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1221,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r2_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "1415db0c9e82640937742a0a61494f3c1cc11e5c099e051267d4737a8f7e9bb0"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                8,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_tin_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_tiny",
+            "source": "d08e39d35b2b07eefcc50de3874611019c8b0e0d25d2b55700001c6393399dcf"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                8,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "silu_fp16_dev_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "84f7bad19c51fbc7ef25a721d6e8342b3137a8890255035ff6d27130bed20bf8"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "silu_fp16_dev_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "84f7bad19c51fbc7ef25a721d6e8342b3137a8890255035ff6d27130bed20bf8"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                33,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r2_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "1415db0c9e82640937742a0a61494f3c1cc11e5c099e051267d4737a8f7e9bb0"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_tin_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_tiny",
+            "source": "d08e39d35b2b07eefcc50de3874611019c8b0e0d25d2b55700001c6393399dcf"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                2,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_tin_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_tiny",
+            "source": "d08e39d35b2b07eefcc50de3874611019c8b0e0d25d2b55700001c6393399dcf"
+          }
+        },
+        "splits": [
+          {
+            "child_regime": "medium_aligned_large",
+            "expr": "NUMEL",
+            "op": ">",
+            "parent_regime": "medium_aligned",
+            "threshold": 65536
+          }
+        ],
+        "task_hash": "ea6ebf5146511c785e7df3af0b60ab4e486ea5293b0e05efe7c2cd21b43b4a03",
+        "variants": 5
+      },
+      "origin": "v9_final_pass",
+      "pilot": {
+        "id": "81f3d28164716f3a356d52845a153a71ff75fb6216ec35b175439e0be081ae9d",
+        "manifest": "0574f61a51a7cc2bd2f457266edf52780f7117eafddcfde0fc576045f6ee86ed",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r7_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "b1a8a0d625c24bbc15dcf824345a12c1fb99b350f706b7453e9423eec674b6ea"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                733,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r4_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "f8596b4f79a6306a4935ce6e1439173ec855846f6d553a8933cfc59b28a93eba"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r7_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "b1a8a0d625c24bbc15dcf824345a12c1fb99b350f706b7453e9423eec674b6ea"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r5_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "4526bf315c06162d83c38d5f91989cefff8af2bb203e3ef6068807c6d71747b1"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r3_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming_xl",
+            "source": "082f154bf1e991541cecf21764a3745933698ba17bffde60fe0560f9e8f3e717"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                2442,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r4_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "f8596b4f79a6306a4935ce6e1439173ec855846f6d553a8933cfc59b28a93eba"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "silu_fp16_dev_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "a6d36355c180baf05962ef638cb78b9e7676e06e99023bc6d4ef3e436f87d89b"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r7_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "b1a8a0d625c24bbc15dcf824345a12c1fb99b350f706b7453e9423eec674b6ea"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r7_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "b1a8a0d625c24bbc15dcf824345a12c1fb99b350f706b7453e9423eec674b6ea"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                65,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r4_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "f8596b4f79a6306a4935ce6e1439173ec855846f6d553a8933cfc59b28a93eba"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "silu_fp16_dev_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "a6d36355c180baf05962ef638cb78b9e7676e06e99023bc6d4ef3e436f87d89b"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "silu_fp16_dev_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "a6d36355c180baf05962ef638cb78b9e7676e06e99023bc6d4ef3e436f87d89b"
+          }
+        },
+        "splits": [
+          {
+            "child_regime": "large_streaming_xl",
+            "expr": "NUMEL",
+            "op": ">",
+            "parent_regime": "large_streaming",
+            "threshold": 8000000
+          }
+        ],
+        "task_hash": "ea6ebf5146511c785e7df3af0b60ab4e486ea5293b0e05efe7c2cd21b43b4a03",
+        "variants": 5
+      },
+      "pilot_trajectory": "91b78b2f7bb239e923b51ec0dbfa6b4fc40b7d8ced43e6798ef752dc6781f8a8"
+    },
+    "softmax_v1": {
+      "candidate": {
+        "id": "7c38f80c4be728f84f93503f44e1e3aa1b2ac3eadba53dbaa685731800409ff3",
+        "manifest": "ab2c0dba984f8687c2417bf35815d46488a4ac2428dd00b6cad78f845320be08",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                192,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r6_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "eca018c362ad4042bdb4dc2c45e784a397a311d3c78e7eb5319fb5dfca2e9d22"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r6_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "eca018c362ad4042bdb4dc2c45e784a397a311d3c78e7eb5319fb5dfca2e9d22"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r6_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "eca018c362ad4042bdb4dc2c45e784a397a311d3c78e7eb5319fb5dfca2e9d22"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r6_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "eca018c362ad4042bdb4dc2c45e784a397a311d3c78e7eb5319fb5dfca2e9d22"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_narro_r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "796546e20d5387bf24c33a801cd095bdefa4cfb3e8594f11e5544adc858200af"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r6_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "eca018c362ad4042bdb4dc2c45e784a397a311d3c78e7eb5319fb5dfca2e9d22"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r4_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "0ed4dbb04acfc4da01d43e50e80b91e403cf35cf1c87e7f939e3c82fcbccd205"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r6_a0",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "eca018c362ad4042bdb4dc2c45e784a397a311d3c78e7eb5319fb5dfca2e9d22"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_narro_r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "796546e20d5387bf24c33a801cd095bdefa4cfb3e8594f11e5544adc858200af"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                257,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r9_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "4c618c2dae54cd44375289f1549d01f72e91ad4527e95af64f610c158d8ebf94"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "9698df4559306a2e2debf3cdc19094b663aeb1c77edecf634189b7c143dea09a"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "9698df4559306a2e2debf3cdc19094b663aeb1c77edecf634189b7c143dea09a"
+          }
+        },
+        "splits": [],
+        "task_hash": "2d28ab1940aa60695b8b677811761442337e9c320312dd7eb605e4a54510967f",
+        "variants": 6
+      },
+      "origin": "v9_final_pass",
+      "pilot": {
+        "id": "e9f1dcee14d56b4da2f1705f9532d9849a1bbcc8eb05b602411d77595386abda",
+        "manifest": "acc6415e53b224d30df385aa2b646daffb4f8ae4988935881401228f08909592",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                768,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "81dfdcdb2f8999ac28b4e3c9ef133a7cba7ab664be1d48789119a3cf10a86a20"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "81dfdcdb2f8999ac28b4e3c9ef133a7cba7ab664be1d48789119a3cf10a86a20"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "81dfdcdb2f8999ac28b4e3c9ef133a7cba7ab664be1d48789119a3cf10a86a20"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "81dfdcdb2f8999ac28b4e3c9ef133a7cba7ab664be1d48789119a3cf10a86a20"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_narro_r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "796546e20d5387bf24c33a801cd095bdefa4cfb3e8594f11e5544adc858200af"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "81dfdcdb2f8999ac28b4e3c9ef133a7cba7ab664be1d48789119a3cf10a86a20"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_balanced_a_r4_a0",
+              "workspace": []
+            },
+            "regime": "balanced_aligned",
+            "source": "0ed4dbb04acfc4da01d43e50e80b91e403cf35cf1c87e7f939e3c82fcbccd205"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                256,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_wide_align_r1_d1",
+              "workspace": []
+            },
+            "regime": "wide_aligned",
+            "source": "81dfdcdb2f8999ac28b4e3c9ef133a7cba7ab664be1d48789119a3cf10a86a20"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_tall_narro_r2_a0",
+              "workspace": []
+            },
+            "regime": "tall_narrow",
+            "source": "796546e20d5387bf24c33a801cd095bdefa4cfb3e8594f11e5544adc858200af"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                257,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_irregular__r5_a0",
+              "workspace": []
+            },
+            "regime": "irregular_row_tail",
+            "source": "86132a8d83f54c23120148e06ff4b60148429d3b8895176721210e0a6411640a"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "9698df4559306a2e2debf3cdc19094b663aeb1c77edecf634189b7c143dea09a"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1
+              ],
+              "block": [
+                64,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_decode_sho_r3_a0",
+              "workspace": []
+            },
+            "regime": "decode_short",
+            "source": "9698df4559306a2e2debf3cdc19094b663aeb1c77edecf634189b7c143dea09a"
+          }
+        },
+        "splits": [],
+        "task_hash": "2d28ab1940aa60695b8b677811761442337e9c320312dd7eb605e4a54510967f",
+        "variants": 6
+      },
+      "pilot_trajectory": "ddc3fb56e76b9ba164e87936710faa26fdf46e86298c459d2c2f24a40efba9e1"
+    },
+    "swiglu_fp16_v1": {
+      "candidate": {
+        "id": "e8ed847fd1fc78bb84bde95d24112b2f23059a8cee624a791b00365515024940",
+        "manifest": "38b4b86bd0e349cd6598600607970f208402a5c5773b8293848f56471c060806",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                72,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r3_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "eeb41aa69e1ab0a2c68838e6b671ab873871abbc05625737d01cedc18cdc5405"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                2304,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r10_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming_high_i",
+            "source": "fb41090f2d6b101fc7bfdaf5c6d00170ec2a9e99f5e61ef1ae558b752c69a08b"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r1_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "5d5ce8f8be81dfe04ceeeb791e18196bcbaf0376ee3c095fc044e795de80137c"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r1_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "5d5ce8f8be81dfe04ceeeb791e18196bcbaf0376ee3c095fc044e795de80137c"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r1_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming_low_i",
+            "source": "5d5ce8f8be81dfe04ceeeb791e18196bcbaf0376ee3c095fc044e795de80137c"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r10_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming_high_i",
+            "source": "fb41090f2d6b101fc7bfdaf5c6d00170ec2a9e99f5e61ef1ae558b752c69a08b"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r3_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "eeb41aa69e1ab0a2c68838e6b671ab873871abbc05625737d01cedc18cdc5405"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r3_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "eeb41aa69e1ab0a2c68838e6b671ab873871abbc05625737d01cedc18cdc5405"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r3_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "eeb41aa69e1ab0a2c68838e6b671ab873871abbc05625737d01cedc18cdc5405"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                63,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r11_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "ff5060c55b0257696d21b105ee3b8ebccfa0a060dbc975aacbaf99ca71aedbb7"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "swiglu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "0b6393dfaff79d6c8d3be342a4ddef8613aeae884de113157eb5eec6fe912eb8"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "swiglu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "0b6393dfaff79d6c8d3be342a4ddef8613aeae884de113157eb5eec6fe912eb8"
+          }
+        },
+        "splits": [
+          {
+            "child_regime": "large_streaming_high_i",
+            "expr": "I",
+            "op": ">",
+            "parent_regime": "large_streaming",
+            "threshold": 4096
+          },
+          {
+            "child_regime": "large_streaming_low_i",
+            "expr": "I",
+            "op": "<",
+            "parent_regime": "large_streaming",
+            "threshold": 2048
+          }
+        ],
+        "task_hash": "3b3691f7a61f24535677cf319561fca2ecc43292beea4a698070c17f677cc7b4",
+        "variants": 6
+      },
+      "origin": "v9_final_pass",
+      "pilot": {
+        "id": "bf5931cda67a7ae79fce897adefddceecde1ce8879a22252a437757c4a0f3798",
+        "manifest": "c2be518098ae233bf5ccbfe4e566f3f23dbccd10f7bfee46df02edb3990171b7",
+        "routes": {
+          "H01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                72,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r2_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "c71ab1b121cb2ac23e9e03024475a425e4d53c92ecc977ffbe3b2deada0e7481"
+          },
+          "H02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                128,
+                1,
+                1
+              ],
+              "grid": [
+                2304,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r6_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "2a65d7379abb00cfbf7f896f3dc4f7daf95d1a16bc2bfdf7a662bbe323665ab9"
+          },
+          "L01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                128,
+                1,
+                1
+              ],
+              "grid": [
+                512,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r6_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "2a65d7379abb00cfbf7f896f3dc4f7daf95d1a16bc2bfdf7a662bbe323665ab9"
+          },
+          "L02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                128,
+                1,
+                1
+              ],
+              "grid": [
+                2048,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r6_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "2a65d7379abb00cfbf7f896f3dc4f7daf95d1a16bc2bfdf7a662bbe323665ab9"
+          },
+          "L03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                128,
+                1,
+                1
+              ],
+              "grid": [
+                1024,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r7_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming_small_I",
+            "source": "26fda746fb0ebf816166e58e18ac0960afb83c49dc4d3671b2645b7a7bf5ca59"
+          },
+          "L04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                128,
+                1,
+                1
+              ],
+              "grid": [
+                4096,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_large_stre_r6_a0",
+              "workspace": []
+            },
+            "regime": "large_streaming",
+            "source": "2a65d7379abb00cfbf7f896f3dc4f7daf95d1a16bc2bfdf7a662bbe323665ab9"
+          },
+          "M01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                32,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r2_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "c71ab1b121cb2ac23e9e03024475a425e4d53c92ecc977ffbe3b2deada0e7481"
+          },
+          "M02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                128,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r2_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "c71ab1b121cb2ac23e9e03024475a425e4d53c92ecc977ffbe3b2deada0e7481"
+          },
+          "M03": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                64,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_medium_ali_r2_a0",
+              "workspace": []
+            },
+            "regime": "medium_aligned",
+            "source": "c71ab1b121cb2ac23e9e03024475a425e4d53c92ecc977ffbe3b2deada0e7481"
+          },
+          "M04": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                63,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "sk_unaligned__r10_a0",
+              "workspace": []
+            },
+            "regime": "unaligned_tail",
+            "source": "5cf2856ce03f176be2f9fc16c17599bee2fe0280f3fde66f6e52b4c9c6fd1c52"
+          },
+          "S01": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                1,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "swiglu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "50745db4da2ac22ff462f41ac2c72f974d7aafdc27cfbbce2021f2b80c1a863b"
+          },
+          "S02": {
+            "launch": {
+              "args": [
+                0,
+                1,
+                2
+              ],
+              "block": [
+                256,
+                1,
+                1
+              ],
+              "grid": [
+                16,
+                1,
+                1
+              ],
+              "shared": 0,
+              "symbol": "swiglu_fp16_v1_c0_hip",
+              "workspace": []
+            },
+            "regime": "__default__",
+            "source": "50745db4da2ac22ff462f41ac2c72f974d7aafdc27cfbbce2021f2b80c1a863b"
+          }
+        },
+        "splits": [
+          {
+            "child_regime": "large_streaming_small_I",
+            "expr": "I",
+            "op": "<",
+            "parent_regime": "large_streaming",
+            "threshold": 2048
+          }
+        ],
+        "task_hash": "3b3691f7a61f24535677cf319561fca2ecc43292beea4a698070c17f677cc7b4",
+        "variants": 5
+      },
+      "pilot_trajectory": "609ee6940b04558d8a9b13d683f55ddf46c2d8bb0734d027ff3450b3e96e7dea"
+    }
+  }
+}

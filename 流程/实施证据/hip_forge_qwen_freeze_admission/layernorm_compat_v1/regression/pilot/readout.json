@@ -1,0 +1,107 @@
+{
+  "candidate_id": "ab8e5a80a73d9a8747a8af137161ad839d508e09963fbc306f420fde07f46761",
+  "environment": "fc9ddf1c0cc293990901c10507118b7149fed7962026471a25df3a4a4e8bda36",
+  "formal_performance_eligible": false,
+  "report_sha256": "7ac3868d0a7e09c83a30ce9bbf4090a0e5dc8c3998d50fa2d0dc086db3baae2f",
+  "runner": "b23917845510e8565acaa9ae3cc83aea02759e59c2e29ed09c642218103f1e2d",
+  "shapes": {
+    "H01": {
+      "candidate_event_single_us": {
+        "median": 20.320000126957893,
+        "n": 150,
+        "p90": 21.43999934196472
+      },
+      "candidate_wall_group_mean_us": {
+        "median": 11.86334,
+        "n": 15,
+        "p90": 11.97314
+      },
+      "cases": 4,
+      "generated_sha256": "872e3f1ab7f2ac4335999605e83b7ccba70c8eff788d6a6fa3268a816bfdb23f",
+      "kernel_sha256": "60e8e20209eed52c4ba251e0bd153846510a2c1715370326ca11b5f697961ed5",
+      "launch": {
+        "args": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "grid": [
+          192,
+          1,
+          1
+        ],
+        "shared": 0,
+        "symbol": "sk_wide_align_r1_a0",
+        "workspace": []
+      },
+      "reference_event_single_us": {
+        "median": 81.03999868035316,
+        "n": 150,
+        "p90": 112.96000331640244
+      },
+      "reference_wall_group_mean_us": {
+        "median": 81.87646,
+        "n": 15,
+        "p90": 84.20258
+      },
+      "regime": "wide_aligned"
+    },
+    "H02": {
+      "candidate_event_single_us": {
+        "median": 25.280000641942024,
+        "n": 150,
+        "p90": 26.399999856948853
+      },
+      "candidate_wall_group_mean_us": {
+        "median": 18.3748,
+        "n": 15,
+        "p90": 18.453599999999998
+      },
+      "cases": 3,
+      "generated_sha256": "69fd771f7d13aebfa9d47e5b606829fecd9e5717eac8b68c38cfdd41f658d7e7",
+      "kernel_sha256": "60e8e20209eed52c4ba251e0bd153846510a2c1715370326ca11b5f697961ed5",
+      "launch": {
+        "args": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "grid": [
+          256,
+          1,
+          1
+        ],
+        "shared": 0,
+        "symbol": "sk_wide_align_r1_a0",
+        "workspace": []
+      },
+      "reference_event_single_us": {
+        "median": 155.20000457763672,
+        "n": 150,
+        "p90": 156.47999942302704
+      },
+      "reference_wall_group_mean_us": {
+        "median": 144.3779,
+        "n": 15,
+        "p90": 145.84908
+      },
+      "regime": "wide_aligned"
+    }
+  },
+  "spec": "configs/hip_v7_formal_holdout_v1.json",
+  "spec_sha256": "b5ab5d170925e1ede5b44c51ab7797c1383b5836ac1b9d94fffaed55f7c1b821",
+  "task": "layernorm_compat_v1",
+  "timing_protocol": "weekly-v2.0-event-wall-3r-50e-5x50w-seed17"
+}

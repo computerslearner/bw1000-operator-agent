@@ -1,7 +1,12 @@
 """Regression tests for planned denominators and the formal start barrier."""
 from copy import deepcopy
+import json
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 
+from scripts.audit_freeze_admission import ARCHIVE, audit
 from scripts.stage_freeze_admission import SCOPES, adjudicate, control_result, sentinels
 from scripts.qwen_portfolios import ARMS, task_list
 
@@ -47,6 +52,24 @@ class AdmissionTests(unittest.TestCase):
         leaf = {"speedup": 1.0, "reference": {"relative_iqr": 0.039}, "candidate": {"relative_iqr": 0.041}}
         windows = [{"label": f"control-{i}", "summary": {"shapes": {"L04": leaf}}} for i in (1, 2)]
         self.assertFalse(control_result(windows, ("L04",))["L04"]["passes"])
+
+    def test_archived_admission_audit_and_tamper_guard(self):
+        actual = audit(ARCHIVE)
+        self.assertEqual(actual["full_evaluations"], 40)
+        self.assertEqual(actual["paired_controls"], 24)
+        self.assertTrue(actual["verdict"]["screening_pass"])
+        self.assertFalse(actual["verdict"]["full_known_confirmation_ready"])
+        self.assertFalse(actual["verdict"]["formal_performance_eligible"])
+        self.assertEqual(actual["verdict"]["unstable_or_missing_controls"], [["silu_fp16_dev_v1", "L04"]])
+        with tempfile.TemporaryDirectory() as tmp:
+            copy_dir = Path(tmp) / "archive"
+            shutil.copytree(ARCHIVE, copy_dir)
+            sample_path = copy_dir / "silu_fp16_dev_v1" / "controls" / "samples.json"
+            payload = json.loads(sample_path.read_text(encoding="utf-8"))
+            payload["control-2"]["L04"]["reference"]["wall_group_mean_us"][0] += 1.0
+            sample_path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                audit(copy_dir)
 
 
 if __name__ == "__main__":
