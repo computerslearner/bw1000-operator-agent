@@ -1933,6 +1933,50 @@ class LiveBW1000EvaluationEngine:
 # Campaign runner & 4-arm ablation driver
 # ---------------------------------------------------------------------------
 
+def evaluate_stagnation_triggers(
+    regime_state: Mapping[str, Mapping[str, Any]],
+    grouped: Mapping[str, Sequence[Mapping[str, Any]]],
+) -> dict[str, list[str]]:
+    """Return per-regime real stagnation reasons (never low roofline alone)."""
+    triggers: dict[str, list[str]] = {}
+    for rid in grouped:
+        st = regime_state.get(rid) or {}
+        reasons: list[str] = []
+        if st.get("flat_stagnation_signal") or int(st.get("consecutive_all_flat", 0)) >= 2:
+            reasons.append("consecutive_all_flat>=2")
+        if int(st.get("consecutive_failures", 0)) >= 2:
+            reasons.append("consecutive_failures>=2")
+        sigs = st.get("error_signatures") or []
+        counts: dict[tuple[str, str], int] = {}
+        for sig in sigs:
+            key = (str(sig.get("stage") or ""), str(sig.get("kind") or ""))
+            counts[key] = counts.get(key, 0) + 1
+        if any(v >= 2 for v in counts.values()):
+            reasons.append("repeated_error_signature>=2")
+        if reasons:
+            triggers[rid] = reasons
+    return triggers
+
+
+def check_external_budget(
+    ledger: Mapping[str, Any],
+    *,
+    elapsed_s: float,
+    max_llm_calls: int | None = None,
+    max_total_tokens: int | None = None,
+    max_wall_s: float | None = None,
+) -> str | None:
+    """Return stop reason string when any strict external budget cap is reached."""
+    if max_llm_calls is not None and int(ledger.get("total_requests", 0)) >= int(max_llm_calls):
+        return f"max_llm_calls:{ledger.get('total_requests')}/{max_llm_calls}"
+    total_tok = int(ledger.get("prompt_tokens", 0)) + int(ledger.get("completion_tokens", 0))
+    if max_total_tokens is not None and total_tok >= int(max_total_tokens):
+        return f"max_total_tokens:{total_tok}/{max_total_tokens}"
+    if max_wall_s is not None and float(elapsed_s) >= float(max_wall_s):
+        return f"max_wall_s:{elapsed_s:.1f}/{max_wall_s}"
+    return None
+
+
 def run_skeleton_campaign(
     *,
     task_key: str,
@@ -1964,6 +2008,10 @@ def run_skeleton_campaign(
     skill_memory_mode: str = "off",
     enable_extended_catalog: bool = False,
     catalog_seed: int | None = None,
+    fair_single_agent: bool = False,
+    max_llm_calls: int | None = None,
+    max_total_tokens: int | None = None,
+    max_wall_s: float | None = None,
 ) -> dict[str, Any]:
     """Execute one auditable `(task, arm)` multi-shape campaign."""
     if arm not in ABLATION_ARMS:
@@ -2025,6 +2073,10 @@ def run_skeleton_campaign(
         "card_numa_node": (device_info or {}).get("card_numa_node"),
         "cpu_affinity_local_numa": (device_info or {}).get("cpu_affinity_local_numa"),
         "formal_performance_eligible": False,
+        "fair_single_agent": bool(fair_single_agent),
+        "max_llm_calls": max_llm_calls,
+        "max_total_tokens": max_total_tokens,
+        "max_wall_s": max_wall_s,
         "capability_catalog_seed": catalog_seed,
         "catalog_track": ("composable" if catalog_seed is not None else
                           "B_extended" if enable_extended_catalog else "A_fair_v7"),
@@ -2084,7 +2136,9 @@ def run_skeleton_campaign(
         "jitter_spared_retries": 0,
         "pareto_conflicts": 0,
         "cooldown_redirects": 0,
+        "truncated_responses": 0,
     }
+    campaign_start_monotonic = time.monotonic()
 
     def _charge(role: str, res: LLMCallResult) -> None:
         ledger["total_requests"] += 1
@@ -2178,6 +2232,7 @@ def run_skeleton_campaign(
                     # iteration (or the final failure path) write trajectory.json.
                     if "model_output_truncated" not in str(exc):
                         raise
+                    ledger["truncated_responses"] += 1
                     gen_attempts_log.append({
                         "tag": f"gen-debugger-{g_idx + 1}",
                         "passed": False,
@@ -2267,7 +2322,17 @@ def run_skeleton_campaign(
     parent_bundle_id = g0_bundle_id
 
     r_idx = 0
+    budget_stop_reason: str | None = None
     while r_idx < rounds:
+        budget_stop_reason = check_external_budget(
+            ledger,
+            elapsed_s=time.monotonic() - campaign_start_monotonic,
+            max_llm_calls=max_llm_calls,
+            max_total_tokens=max_total_tokens,
+            max_wall_s=max_wall_s,
+        )
+        if budget_stop_reason:
+            break
         r_idx += 1
         rdir = out_dir / f"round-{r_idx}"
         rdir.mkdir(parents=True, exist_ok=True)
@@ -2278,25 +2343,9 @@ def run_skeleton_campaign(
             if skill_memory_mode == "always":
                 round_skill_memory = [dict(v) for v in skill_memory]
             elif skill_memory_mode == "on_stagnation":
-                trigger = False
-                for rid0, rows0 in grouped.items():
-                    st0 = regime_state.get(rid0) or {}
-                    if st0.get("flat_stagnation_signal"):
-                        trigger = True
-                        break
-                    if r_idx >= 2 and int(st0.get("promoted_count", 0)) < 1:
-                        for rr0 in rows0:
-                            sid0 = str(rr0["shape_id"])
-                            tm0 = (st0.get("shape_timings") or {}).get(sid0) or {}
-                            med0 = tm0.get("g0_median_us") if isinstance(tm0, Mapping) else None
-                            if med0 is not None:
-                                roof0 = compute_shape_roofline(task_key, rr0["values"], float(med0), grid_blocks=tm0.get("grid_blocks"), precision=str((st0.get("current_knobs") or {}).get("precision") or ""))
-                                if roof0.get("roof_util") is not None and float(roof0["roof_util"]) < 0.65:
-                                    trigger = True
-                                    break
-                        if trigger:
-                            break
-                if trigger:
+                stag_triggers = evaluate_stagnation_triggers(regime_state, grouped)
+                if stag_triggers:
+                    rec["stagnation_triggers"] = stag_triggers
                     round_skill_memory = [dict(skill_memory[0])]
         if round_skill_memory:
             rec["skill_memory_injected"] = [str(v.get("id") or "") for v in round_skill_memory]
@@ -2564,7 +2613,7 @@ def run_skeleton_campaign(
         last_geo_parent: float | None = None
         last_isa_diff: dict[str, Any] | None = None
 
-        max_tries = 1 if arm == "single_agent" else (1 + max_repairs)
+        max_tries = 1 if (arm == "single_agent" and not fair_single_agent) else (1 + max_repairs)
         cur_parent_var = portfolio.variants.get(rid)
         round_unlocked_slots = (
             _unlocked_slot_ids_for_regime(
@@ -2605,8 +2654,10 @@ def run_skeleton_campaign(
                 att = {"tag": tag, "action": act, "passed": False, "failed_stage": "gate0_slot_locked", "diagnostic": diag_msg}
                 rec["attempts"].append(att)
                 last_hint = diag_msg[:300]
-                if arm != "single_agent" and attempt_idx + 1 < max_tries:
+                if (arm != "single_agent" or fair_single_agent) and attempt_idx + 1 < max_tries:
                     is_slot_err = bool(parent_slots)
+                    repair_role = "single_agent" if arm == "single_agent" else "debugger"
+                    repair_dir = rdir / (f"single-repair-{attempt_idx + 1}" if arm == "single_agent" else f"debugger-{attempt_idx + 1}")
                     d_payload = build_debugger_payload(
                         task_key=task_key,
                         regime_id=rid,
@@ -2623,14 +2674,14 @@ def run_skeleton_campaign(
                         catalog_seed=catalog_seed,
                     )
                     d_res = transport.invoke(
-                        role="debugger",
+                        role=repair_role,
                         system_prompt=_role_prompt("debugger", SYSTEM_DEBUGGER_SLOT if is_slot_err else SYSTEM_DEBUGGER, catalog_seed),
                         user_payload=d_payload,
                         schema=DEBUGGER_SLOT_SCHEMA if is_slot_err else DEBUGGER_SCHEMA,
-                        receipt_dir=rdir / f"debugger-{attempt_idx + 1}",
+                        receipt_dir=repair_dir,
                         max_tokens=max_tokens,
                     )
-                    _charge("debugger", d_res)
+                    _charge(repair_role, d_res)
                     resp = d_res.parsed
                     continue
                 break
@@ -2675,8 +2726,10 @@ def run_skeleton_campaign(
                     att["repeated_error_escalation"] = escalation
                 rec["attempts"].append(att)
                 last_hint = str(exc)[:300]
-                if arm != "single_agent" and attempt_idx + 1 < max_tries:
+                if (arm != "single_agent" or fair_single_agent) and attempt_idx + 1 < max_tries:
                     is_slot_err = act == "slot_patch" and bool(parent_slots)
+                    repair_role = "single_agent" if arm == "single_agent" else "debugger"
+                    repair_dir = rdir / (f"single-repair-{attempt_idx + 1}" if arm == "single_agent" else f"debugger-{attempt_idx + 1}")
                     d_payload = build_debugger_payload(
                         task_key=task_key,
                         regime_id=rid,
@@ -2694,14 +2747,14 @@ def run_skeleton_campaign(
                         repeated_error_escalation=escalation,
                     )
                     d_res = transport.invoke(
-                        role="debugger",
+                        role=repair_role,
                         system_prompt=_role_prompt("debugger", SYSTEM_DEBUGGER_SLOT if is_slot_err else SYSTEM_DEBUGGER, catalog_seed),
                         user_payload=d_payload,
                         schema=DEBUGGER_SLOT_SCHEMA if is_slot_err else DEBUGGER_SCHEMA,
-                        receipt_dir=rdir / f"debugger-{attempt_idx + 1}",
+                        receipt_dir=repair_dir,
                         max_tokens=max_tokens,
                     )
-                    _charge("debugger", d_res)
+                    _charge(repair_role, d_res)
                     resp = d_res.parsed
                     continue
                 break
@@ -2783,8 +2836,10 @@ def run_skeleton_campaign(
                 escalation = build_repeated_error_escalation(r_sigs, err_sig)
                 if escalation:
                     att["repeated_error_escalation"] = escalation
-                if arm != "single_agent" and attempt_idx + 1 < max_tries:
+                if (arm != "single_agent" or fair_single_agent) and attempt_idx + 1 < max_tries:
                     is_slot_err = act == "slot_patch" and bool(parent_slots)
+                    repair_role = "single_agent" if arm == "single_agent" else "debugger"
+                    repair_dir = rdir / (f"single-repair-{attempt_idx + 1}" if arm == "single_agent" else f"debugger-{attempt_idx + 1}")
                     d_payload = build_debugger_payload(
                         task_key=task_key,
                         regime_id=rid,
@@ -2803,14 +2858,14 @@ def run_skeleton_campaign(
                         resource_feedback=build_structured_resource_feedback(out.isa, out.pmc),
                     )
                     d_res = transport.invoke(
-                        role="debugger",
+                        role=repair_role,
                         system_prompt=_role_prompt("debugger", SYSTEM_DEBUGGER_SLOT if is_slot_err else SYSTEM_DEBUGGER, catalog_seed),
                         user_payload=d_payload,
                         schema=DEBUGGER_SLOT_SCHEMA if is_slot_err else DEBUGGER_SCHEMA,
-                        receipt_dir=rdir / f"debugger-{attempt_idx + 1}",
+                        receipt_dir=repair_dir,
                         max_tokens=max_tokens,
                     )
-                    _charge("debugger", d_res)
+                    _charge(repair_role, d_res)
                     resp = d_res.parsed
                     continue
                 break
@@ -2867,6 +2922,9 @@ def run_skeleton_campaign(
                     parent_bundle_id = out.new_bundle_id
                 regime_state[rid]["promoted_count"] += 1
                 regime_state[rid]["consecutive_failures"] = 0
+                regime_state[rid]["consecutive_all_flat"] = 0
+                regime_state[rid]["flat_stagnation_signal"] = None
+                regime_state[rid]["error_signatures"] = []
                 regime_state[rid]["jitter_strikes"] = 0
                 regime_state[rid]["conflict_signal"] = None
                 regime_state[rid]["current_knobs"] = knobs
@@ -2981,6 +3039,8 @@ def run_skeleton_campaign(
         "geomean_opt_vs_pytorch": round(_geomean(vs_pt_f_list) or 1.0, 4),
         "promoted_regimes": sorted(k for k in portfolio.variants.keys() if k != "__default__"),
     }
+    if budget_stop_reason:
+        summary_dict["budget_stop_reason"] = budget_stop_reason
     if from_scratch and gen_record is not None:
         summary_dict["gen_status"] = gen_record["status"]
         summary_dict["gen_passed_attempt"] = gen_record["passed_attempt"]
@@ -3110,6 +3170,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--skill-memory", default="", help="Optional read-only verified skill memory JSON")
         p.add_argument("--skill-memory-mode", default="off", choices=("off", "always", "on_stagnation"))
         p.add_argument("--capability-catalog-seed", type=int, help="Enable the default-free capability catalog with this ordering seed.")
+        p.add_argument("--fair-single-agent", action="store_true", help="Grant single_agent equal self-repair allowance and feedback as multi-agent.")
+        p.add_argument("--max-llm-calls", type=int, default=None)
+        p.add_argument("--max-total-tokens", type=int, default=None)
+        p.add_argument("--max-wall-s", type=float, default=None)
         p.add_argument("--enable-extended-catalog", action="store_true", help="Opt into Track B kmaj_f32_mmac catalog for matmul tasks.")
         p.add_argument("--out", required=True)
         if name == "run":
@@ -3212,6 +3276,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             skill_memory_mode=args.skill_memory_mode,
             enable_extended_catalog=args.enable_extended_catalog,
             catalog_seed=args.capability_catalog_seed,
+            fair_single_agent=args.fair_single_agent,
+            max_llm_calls=args.max_llm_calls,
+            max_total_tokens=args.max_total_tokens,
+            max_wall_s=args.max_wall_s,
         )
         print(json.dumps(traj["summary"], indent=2), flush=True)
     else:
@@ -3237,6 +3305,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             temperature=args.temperature,
             enable_extended_catalog=args.enable_extended_catalog,
             catalog_seed=args.capability_catalog_seed,
+            fair_single_agent=args.fair_single_agent,
+            max_llm_calls=args.max_llm_calls,
+            max_total_tokens=args.max_total_tokens,
+            max_wall_s=args.max_wall_s,
         )
         print(json.dumps(suite["arms"], indent=2), flush=True)
     return 0
