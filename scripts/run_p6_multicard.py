@@ -81,9 +81,14 @@ def probe_idle_cards(
         for cid in candidates:
             info = data.get(f"card{cid}") or {}
             busy = float(info.get("GPU use (%)", info.get("HCU use (%)", 100.0)))
-            tot_b = float(info.get("VRAM Total Memory (B)", 0.0))
-            used_b = float(info.get("VRAM Total Used Memory (B)", tot_b))
-            free_gib = max(0.0, (tot_b - used_b) / (1024 ** 3))
+            if "vram Total Memory (MiB)" in info:
+                tot_mib = float(info.get("vram Total Memory (MiB)", 0.0))
+                used_mib = float(info.get("vram Total Used Memory (MiB)", tot_mib))
+                free_gib = max(0.0, (tot_mib - used_mib) / 1024.0)
+            else:
+                tot_b = float(info.get("VRAM Total Memory (B)", 0.0))
+                used_b = float(info.get("VRAM Total Used Memory (B)", tot_b))
+                free_gib = max(0.0, (tot_b - used_b) / (1024 ** 3))
             snap[cid] = {"busy_pct": busy, "free_gib": round(free_gib, 2)}
         records.append(snap)
         if s_idx + 1 < samples:
