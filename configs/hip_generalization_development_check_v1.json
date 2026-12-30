@@ -1,0 +1,61 @@
+{
+  "spec_version": "hip-generalization-development-check-v1",
+  "tasks": [
+    {
+      "task_key": "reduce_sum_v1",
+      "shapes": [
+        {
+          "shape_id": "T01",
+          "bucket": "small",
+          "family": "reduce-sum",
+          "source": "synthetic development transfer probe",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "decode",
+          "axes": [
+            "M",
+            "N"
+          ],
+          "values": [
+            7,
+            173
+          ]
+        },
+        {
+          "shape_id": "T02",
+          "bucket": "medium",
+          "family": "reduce-sum",
+          "source": "synthetic development transfer probe",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "prefill",
+          "axes": [
+            "M",
+            "N"
+          ],
+          "values": [
+            193,
+            1537
+          ]
+        },
+        {
+          "shape_id": "T03",
+          "bucket": "large",
+          "family": "reduce-sum",
+          "source": "synthetic development transfer probe",
+          "dtype": "float16",
+          "layout": "contiguous",
+          "stage": "throughput",
+          "axes": [
+            "M",
+            "N"
+          ],
+          "values": [
+            1536,
+            10007
+          ]
+        }
+      ]
+    }
+  ]
+}

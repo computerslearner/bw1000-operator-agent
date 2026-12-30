@@ -20,7 +20,9 @@ SHAPE_SPEC_VERSION = "thesis-dev-v2-shapes"
 PAIRED_AGENT_SHAPE_SPEC_VERSION = "paired-agent-holdout-v1"
 HIP_V7_PILOT_HOLDOUT_SPEC_VERSION = "hip-v7-pilot-holdout-v1"
 HIP_V7_FORMAL_HOLDOUT_SPEC_VERSION = "hip-v7-formal-holdout-v1"
+HIP_GENERALIZATION_CHECK = "hip-generalization-development-check-v1"
 SUPPORTED_SHAPE_SPEC_VERSIONS = {
+    HIP_GENERALIZATION_CHECK,
     SHAPE_SPEC_VERSION,
     PAIRED_AGENT_SHAPE_SPEC_VERSION,
     HIP_V7_PILOT_HOLDOUT_SPEC_VERSION,
@@ -57,6 +59,11 @@ def validate_shape_set(spec: Mapping[str, Any], *, task_key: str | None = None) 
     if version not in SUPPORTED_SHAPE_SPEC_VERSIONS:
         raise ValueError("unsupported shape specification version")
     rules = {
+        HIP_GENERALIZATION_CHECK: {
+            "task_count": 1,
+            "shape_count": 3,
+            "bucket_counts": {"small": 1, "medium": 1, "large": 1},
+        },
         SHAPE_SPEC_VERSION: {
             "task_count": 10,
             "shape_count": 10,
