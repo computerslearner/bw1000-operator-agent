@@ -35,6 +35,11 @@ from optimization.hip_gfx936_library import (
     instantiate_skeleton,
     writable_skeleton_knobs,
 )
+from optimization.hip_feedback import (
+    build_repeated_error_escalation,
+    build_structured_resource_feedback,
+    extract_error_signature,
+)
 from optimization.hip_isa_pmc import analyze_gfx936_assembly, build_parent_candidate_diff
 from optimization.hip_live_runner import (
     LiveBW1000EvaluatorBackend,
@@ -1102,6 +1107,8 @@ def build_debugger_payload(
     editable_slots: Sequence[Mapping[str, str]] | None = None,
     enable_extended_catalog: bool = False,
     catalog_seed: int | None = None,
+    repeated_error_escalation: Mapping[str, Any] | None = None,
+    resource_feedback: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Isolated Debugger sees exact compiler/numeric/witness error without polluting Judge/Coder."""
     payload: dict[str, Any] = {
@@ -1123,6 +1130,10 @@ def build_debugger_payload(
         payload["failing_slot_id"] = failing_slot_id
         payload["failing_replacement_code"] = failing_replacement_code[:2000]
         payload["editable_slots"] = list(editable_slots or ())
+    if repeated_error_escalation:
+        payload["repeated_error_escalation"] = dict(repeated_error_escalation)
+    if resource_feedback:
+        payload["resource_feedback"] = dict(resource_feedback)
     return payload
 
 
@@ -2091,6 +2102,7 @@ def run_skeleton_campaign(
         r0_dir.mkdir(parents=True, exist_ok=True)
         gen_payload = build_gen_coder_payload(task_key=task_key, required_symbol=req_sym, abi=abi, shapes=shapes)
         gen_attempts_log: list[dict[str, Any]] = []
+        gen_error_sigs: list[dict[str, Any]] = []
         c0_variant: HIPRegimeVariant | None = None
         last_gen_err: dict[str, Any] | None = None
         g_res = transport.invoke(
@@ -2137,11 +2149,19 @@ def run_skeleton_campaign(
                 ledger["gate1_failures"] += 1
             else:
                 ledger["gate2_failures"] += 1
+            err_sig = extract_error_signature(g_out.failed_stage, g_out.diagnostic)
+            gen_error_sigs.append(err_sig)
+            gen_escalation = build_repeated_error_escalation(gen_error_sigs, err_sig)
+            res_fb = build_structured_resource_feedback(g_out.isa, pmc=None)
             last_gen_err = {
                 "failed_stage": g_out.failed_stage,
                 "failure_diagnostic": g_out.diagnostic[:1800],
                 "failing_hip_source": cand_src[:4200],
+                "error_signature": err_sig,
+                "resource_feedback": res_fb,
             }
+            if gen_escalation:
+                last_gen_err["repeated_error_escalation"] = gen_escalation
             if g_idx < int(gen_max_repairs):
                 try:
                     gd_res = transport.invoke(
@@ -2646,6 +2666,13 @@ def run_skeleton_campaign(
             except Exception as exc:
                 ledger["gate0_failures"] += 1
                 att = {"tag": tag, "action": act, "passed": False, "failed_stage": "gate0_materialize", "diagnostic": str(exc)}
+                err_sig = extract_error_signature("gate0_materialize", str(exc))
+                r_sigs = regime_state[rid].setdefault("error_signatures", [])
+                r_sigs.append(err_sig)
+                att["error_signature"] = err_sig
+                escalation = build_repeated_error_escalation(r_sigs, err_sig)
+                if escalation:
+                    att["repeated_error_escalation"] = escalation
                 rec["attempts"].append(att)
                 last_hint = str(exc)[:300]
                 if arm != "single_agent" and attempt_idx + 1 < max_tries:
@@ -2664,6 +2691,7 @@ def run_skeleton_campaign(
                         editable_slots=parent_slots if is_slot_err else None,
                         enable_extended_catalog=enable_extended_catalog,
                         catalog_seed=catalog_seed,
+                        repeated_error_escalation=escalation,
                     )
                     d_res = transport.invoke(
                         role="debugger",
@@ -2748,6 +2776,13 @@ def run_skeleton_campaign(
                 elif out.failed_stage == "gate2_correctness":
                     ledger["gate2_failures"] += 1
                 last_hint = out.numeric_precision_hint or out.diagnostic[:300]
+                err_sig = extract_error_signature(out.failed_stage, out.diagnostic)
+                r_sigs = regime_state[rid].setdefault("error_signatures", [])
+                r_sigs.append(err_sig)
+                att["error_signature"] = err_sig
+                escalation = build_repeated_error_escalation(r_sigs, err_sig)
+                if escalation:
+                    att["repeated_error_escalation"] = escalation
                 if arm != "single_agent" and attempt_idx + 1 < max_tries:
                     is_slot_err = act == "slot_patch" and bool(parent_slots)
                     d_payload = build_debugger_payload(
@@ -2764,6 +2799,8 @@ def run_skeleton_campaign(
                         editable_slots=parent_slots if is_slot_err else None,
                         enable_extended_catalog=enable_extended_catalog,
                         catalog_seed=catalog_seed,
+                        repeated_error_escalation=escalation,
+                        resource_feedback=build_structured_resource_feedback(out.isa, out.pmc),
                     )
                     d_res = transport.invoke(
                         role="debugger",
