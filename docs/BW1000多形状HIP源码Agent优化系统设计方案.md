@@ -827,3 +827,11 @@ secret_scan_hits = 0
 [实测报告](../流程/实施证据/hip_forge_qwen_stability_20261229/REPORT.md) · [方案](../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)。独立分支 `feature/hip-forge-qwen-stability`，未变更冻结主表。RMSNorm、Residual RMSNorm 和 MatMul 的六个变更形状全部通过独立确认，主集 ≥1.5× 仍为 27/30，Holdout 为 5/6。ReduceSum 分层补偿通过生成验证，仅为工程对照。模型修复首个请求超时，未重试。
 
 按冻结父版分族，仅替换通过同卡筛选且能唯一映射的历史实现。三次独立 A/B 的变更形状加速范围为 1.1975–2.2701×。相对 PyTorch，三题单次整题几何平均依次从 7.6341、8.8364、1.8772 提升至 8.2943、9.8770、1.9977。MatMul H01 仍为 0.8671×。保留原路由作对照，新增形状需独立验证。
+
+## Qwen3.8 深入优化与冻结设计 · 2026-12-30
+
+[实测报告](../流程/实施证据/hip_forge_qwen_deep/REPORT.md) · [冻结实验方案](../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)
+
+本轮通过非整除尾块分派将 MatMul 主集几何平均从 2.0086× 提升至 2.3699×，已知 H01 从本轮对照的 0.8635× 提升至 2.3042×。上节的 0.8671× 属于上一轮观测。融合长 K 只在 L04 确认收益，归约向量化只在 M04 通过独立确认。
+
+三题主集共 21/30 达到 1.5×。ReduceSum 主集三形状及两个已知留出均低于 1×。冻结设计以新盲集完整调用的配对比率为主终点，单列已知形状回归和模型能力。新盲集尚未签署，当前不报告十题新均值。

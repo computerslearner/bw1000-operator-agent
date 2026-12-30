@@ -1,5 +1,11 @@
 # HLK BW1000 算子与 Agent 工程（`main` 主线：`HIP-Forge v7`）
 
+## Qwen3.8 深入优化与冻结设计 · 2026-12-30
+
+[实测报告](流程/实施证据/hip_forge_qwen_deep/REPORT.md) · [冻结实验方案](docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)
+
+MatMul 主集达到 10/10 个形状 ≥1.5×，融合算子为 8/10，ReduceSum 为 3/10。归约仍有五个已知形状慢于 PyTorch。新冻结暂缓，v9 终版 Qwen 的 9/10 算子完成率保持不变。
+
 ## Qwen3.8 稳定性开发验证 · 2026-12-29
 
 [实测报告](流程/实施证据/hip_forge_qwen_stability_20261229/REPORT.md) · [方案](docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)。独立分支 `feature/hip-forge-qwen-stability`，未变更冻结主表。RMSNorm、Residual RMSNorm 和 MatMul 的六个变更形状全部通过独立确认，主集 ≥1.5× 仍为 27/30，Holdout 为 5/6。ReduceSum 分层补偿通过生成验证，仅为工程对照。模型修复首个请求超时，未重试。
