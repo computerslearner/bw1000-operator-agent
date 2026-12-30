@@ -10,6 +10,7 @@ from agent.hip_campaign import SimulatedEvaluatorBackend, run_hip_multishape_cam
 from agent.hip_roles import ScriptedModelDispatcher
 from analysis.hip_multishape_audit import audit_hip_campaign
 from optimization.hip_compiler import MockHipccBackend
+from optimization.hip_multishape import classify_operator_shape
 
 VALID_MBS_TALL_HIP = """#include "hip_shape_abi.h"
 extern "C" __global__ void mbs_tall_opt(
@@ -199,8 +200,20 @@ class TestHipCampaignAndAudit(unittest.TestCase):
             self.assertEqual(turn["gate_outcome"], "split_candidate")
             self.assertIsNotNone(turn["suggested_split"])
             self.assertIn(turn["suggested_split"]["op"], (">=", "<="))
-            # Portfolio must NOT promote a regressing regime
-            self.assertEqual(traj["portfolio"]["variants"], {})
+            # A monotonic child may retain gains, but no regressing shape may
+            # route to it. Check the persisted dispatch rather than just the proposal.
+            applied = turn["split_applied"]
+            self.assertEqual(applied["gain_shapes"], ["L04"])
+            self.assertEqual(applied["loss_shapes"], ["M02"])
+            self.assertEqual(applied["bundle_id"], traj["final_candidate_id"])
+            self.assertNotEqual(applied["bundle_id"], applied["inherited_gate2_candidate_id"])
+            child = applied["child_regime"]
+            self.assertEqual(set(traj["portfolio"]["variants"]), {child})
+            splits = traj["portfolio"]["custom_splits"]
+            self.assertEqual(len(splits), 1)
+            for dims, expected in [([2048, 128, 512], "tall_long_k"), ([4096, 512, 4096], child)]:
+                route = classify_operator_shape("matmul_bias_silu_v1", dims, custom_splits=splits)
+                self.assertEqual(route["regime_id"], expected)
 
     def test_blind_and_wall_only_ablation_anti_leakage_audit(self):
         for arm in ("blind_hip", "wall_only"):
