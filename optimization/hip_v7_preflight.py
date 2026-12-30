@@ -19,6 +19,9 @@ _LAUNCH_BOUNDS_RE = re.compile(r"__launch_bounds__\s*\([^)]*\)")
 _BLOCK_CONST_RE = re.compile(
     r"\bconstexpr\s+int\s+(?:TPR|BT|BLOCK_THREADS|THREADS|NUM_WAVES)\s*=\s*\d+\s*;"
 )
+_SHARED_CAPACITY_RE = re.compile(
+    r"\b__shared__\s+(?:[A-Za-z_][A-Za-z_0-9]*\s+)+[A-Za-z_][A-Za-z_0-9]*\s*\[\s*(?:64|128|256|512|1024)\s*\]\s*;"
+)
 
 
 def check_static_bounds_hazards(source: str) -> dict[str, list[dict[str, str]]]:
@@ -49,10 +52,11 @@ def check_static_bounds_hazards(source: str) -> dict[str, list[dict[str, str]]]:
 
 
 def _strip_launch_and_thread_constants(source: str) -> str:
-    """Mask comments/strings via shared C++ lexer, `__launch_bounds__(...)`, and block-thread `constexpr int`."""
+    """Mask comments/strings via shared C++ lexer, `__launch_bounds__(...)`, block-thread `constexpr`, and `__shared__` max-block arrays."""
     stripped = _strip_cpp_comments_and_strings(source)
     no_lb = _LAUNCH_BOUNDS_RE.sub(" ", stripped)
-    return _BLOCK_CONST_RE.sub(" ", no_lb)
+    no_bc = _BLOCK_CONST_RE.sub(" ", no_lb)
+    return _SHARED_CAPACITY_RE.sub(" ", no_bc)
 
 
 def preflight_hip_variant_v7(

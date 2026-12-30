@@ -98,3 +98,13 @@ class CapabilityCatalogTest(unittest.TestCase):
                 {**base, "edge_mode": "clamped_outer_tail", "precision": "f16_mmac", "bm": 128, "bn": 128, "bk": 32, "wm": 2, "wn": 2},
                 catalog_seed=19,
             )
+
+    def test_preflight_exempts_shared_max_block_capacity_but_rejects_hardcoded_dim(self):
+        from optimization.hip_v7_preflight import _strip_launch_and_thread_constants
+
+        ok_src = "__shared__ float s_sum[1024];\nfor (int i = threadIdx.x; i < HIP_DIM_N; i += blockDim.x) {}"
+        bad_src = "__shared__ float s_sum[1024];\nfor (int i = 0; i < 1024; ++i) {}"
+        dim_src = "__shared__ float row_cache[4096];"
+        self.assertNotIn("1024", _strip_launch_and_thread_constants(ok_src))
+        self.assertIn("1024", _strip_launch_and_thread_constants(bad_src))
+        self.assertIn("4096", _strip_launch_and_thread_constants(dim_src))

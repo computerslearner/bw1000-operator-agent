@@ -151,9 +151,9 @@ def _run_job(
         "--temperature", str(temperature),
         "--seed", str(seed),
         "--timeout-s", str(timeout_s),
-        "--llm-retries", "1",
-        "--max-tokens", "8192",
-        "--gen-max-tokens", "8192",
+        "--llm-retries", "2",
+        "--max-tokens", "12288",
+        "--gen-max-tokens", "12288",
         "--out", str(run_dir),
     ]
     if job["arm"] == "single_agent":
