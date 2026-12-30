@@ -1,0 +1,47 @@
+{
+  "attempts": [
+    {
+      "passed": true,
+      "resources": {
+        "lds_bytes": null,
+        "scratch_spill_bytes": 0,
+        "sgpr_count": 16,
+        "vgpr_count": 18,
+        "vgpr_spill_count": 0
+      },
+      "stage": "verified"
+    }
+  ],
+  "formal_performance_eligible": false,
+  "main_vs_pytorch_geomean": 1.9702008003415452,
+  "status": "transfer_rejected",
+  "transfer": {
+    "candidate": {
+      "failures": [
+        {
+          "bad_element_count": 1,
+          "candidate_at_worst": -168.12393188476562,
+          "max_abs_error": 3.0517578125e-05,
+          "pattern": "uniform",
+          "reference_at_worst": -168.1239013671875,
+          "shape_id": "T03",
+          "values": [
+            1536,
+            10007
+          ]
+        }
+      ],
+      "report_sha256": "2369efaa4919d8832d19679404efc99e27ed0250aa95b4784a4c9fcebf264363",
+      "status": "numeric_fail"
+    },
+    "reference": {
+      "report_sha256": "64105723dbe8e0b8c1a64ce3e0ece835b84768dbf3dab1bd974e350f951fcbfb",
+      "status": "provisional_pass",
+      "vs_pytorch": {
+        "T01": 2.2105,
+        "T02": 1.3143,
+        "T03": 0.5218
+      }
+    }
+  }
+}
