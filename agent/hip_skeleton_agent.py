@@ -704,6 +704,8 @@ def _sanitize_isa(isa: Mapping[str, Any] | None) -> dict[str, Any] | None:
         "vgpr_count",
         "sgpr_count",
         "scratch_spill_bytes",
+        "vgpr_spill_count",
+        "lds_bytes",
         "lds_total_bytes",
         "v_mmac_count",
         "v_mmac_f16_count",
@@ -1227,6 +1229,9 @@ SYSTEM_SINGLE = (
 _CAPABILITY_COMMON = (
     "Preserve the task ABI and its numerical and launch contracts. Use current evidence only. "
     "Never specialize source or launch to a shape label or exact shape tuple. "
+    "Target is BW1000 (gfx936, Wave64): use __shfl_xor(val, offset, 64) starting at offset 32 (never CUDA __shfl_*_sync). "
+    "Reference HIP_DIM_* macros instead of hardcoded dimension constants; launch expressions must use plain integer "
+    "arithmetic and ceildiv (no sizeof, no attribute access). Do not redefine built-in vector typedefs or pre-included hlk_* helpers. "
     "For a catalog action, provide every required knob and only writable values. "
     "Treat unavailable observations as missing. Return JSON matching the schema."
 )
@@ -1243,7 +1248,10 @@ _CAPABILITY_PROMPTS = {
 def _role_prompt(role: str, legacy: str, catalog_seed: int | None) -> str:
     if catalog_seed is None:
         return legacy
-    return _CAPABILITY_PROMPTS[role] + " " + _CAPABILITY_COMMON
+    prompt = _CAPABILITY_PROMPTS[role] + " " + _CAPABILITY_COMMON
+    if role in ("gen_coder", "gen_debugger"):
+        prompt += " " + _GEN_HLK_HELPERS_DOC
+    return prompt
 
 
 _GEN_HLK_HELPERS_DOC = (
