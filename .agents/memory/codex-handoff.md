@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 阶段一 P1–P6 完成与 BW1000 四卡实测 · 2026-12-30
+
+[实测报告](../../流程/实施证据/hip_forge_p1_p6_validation/REPORT.md) · [总方案](../../docs/superpowers/plans/hip-forge-multi-agent-generalization.md)
+
+分支 `feature/hip-forge-agent-generalization`（`84e4895..f446d8c`）。已排查并修复 `vllm-dcu` DTK-26 段错误（回滚 9 个 DTK-26 改动，锁定项目 `.venv` DTK 25.04.2 / `torch 2.5.1`），依次完成并提交 P1（无默认值能力目录 + `matmul_v1` 中性尾块 `edge_mode`）、P2（纯几何路由规则树）、P3（统一资源反馈 + 重复误差升级提示）、P4（`--fair-single-agent` + 硬预算上限 + 真实停滞触发）、P5–P6（评测边界校验 + 3–7 卡动态探测 `run_p6_multicard.py`）与纯中立 ABI 契约修复。静态反作弊零命中，锁定文件零改动，本地 86+ 项测试全过。BW1000 实测自动排除 `Card 3`（2.5 GiB）并四卡并行：`reduce_sum_v1` 两轮均在 `gd3` 经 `repeated_error_escalation` 自主修复通过、`matmul_v1` 三轮 3/3 一次通过并晋升 3 分族（`2.6529×` vs G0）；同时捕获 `__shared__ float s_sum[1024]` 预检误报与 4 并发 `180s` 超时两项待修尾项。原始收据位于 `/home/ubuntu/tmp/hip-forge-p1-p6-20261230/`，Cards 4–7 已清空空闲。当前停靠在阶段一 → 阶段二决策门，`formal_performance_eligible=false`。
+
 ## 十题已知形状冻结前验收 · 2026-12-30
 
 [实测报告](../../流程/实施证据/hip_forge_qwen_freeze_admission/REPORT.md) · [预登记方案](../../docs/superpowers/plans/2026-12-29-hip-forge-qwen-stability.md)
