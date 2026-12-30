@@ -1,0 +1,38 @@
+{
+  "control": "854664a633f6dcfffd91b71c1ae2de6d7df9c0ff13d22c243d0f6aa31920d4d9",
+  "driver": "bf265626878b6a7d0fd9e27c6f768c4829f52c479c1cb7aa3a1e7943fd216c2c",
+  "formal_performance_eligible": false,
+  "groups": {
+    "tall_1k_row": [
+      "L03"
+    ],
+    "wide_long_row": [
+      "L01",
+      "L02",
+      "L04"
+    ]
+  },
+  "options": [
+    "wave2",
+    "wave8",
+    "two_per_row",
+    "late_tall"
+  ],
+  "splits": [
+    {
+      "child_regime": "wide_long_row",
+      "expr": "N",
+      "op": ">=",
+      "parent_regime": "wide_aligned",
+      "threshold": 4096
+    },
+    {
+      "child_regime": "tall_1k_row",
+      "expr": "N",
+      "op": ">=",
+      "parent_regime": "tall_narrow",
+      "threshold": 1024
+    }
+  ],
+  "task": "reduce_sum_v1"
+}

@@ -1,0 +1,24 @@
+{
+  "control": "854664a633f6dcfffd91b71c1ae2de6d7df9c0ff13d22c243d0f6aa31920d4d9",
+  "driver": "604ed4f0aa280ad4d2f6c3b5bd66f7d0f367e24d86a5f4b20ada58d8d1296a26",
+  "formal_performance_eligible": false,
+  "groups": {
+    "wide_prioritize_bandwidth": [
+      "L04"
+    ]
+  },
+  "options": [
+    "eight_rows",
+    "one_row_two_waves"
+  ],
+  "splits": [
+    {
+      "child_regime": "wide_prioritize_bandwidth",
+      "expr": "N",
+      "op": ">=",
+      "parent_regime": "wide_aligned",
+      "threshold": 8192
+    }
+  ],
+  "task": "reduce_sum_v1"
+}

@@ -1,0 +1,46 @@
+{
+  "diagnostic": "L01/uniform-s2026: bad=386 max_err=155.499 (tol atol=1e-05, rtol=1e-06)",
+  "isa": {
+    "agpr_count": 0,
+    "arch": "gfx936",
+    "estimated_max_waves_per_cu": 24,
+    "global_load_dwordx4_ratio": 0.5,
+    "global_load_mix": {
+      "b16": 4,
+      "dword": 0,
+      "dwordx2": 0,
+      "dwordx4": 4
+    },
+    "global_store_dwordx4_ratio": 0.0,
+    "global_store_mix": {
+      "dwordx4": 0,
+      "narrow": 1
+    },
+    "isa_flags": [],
+    "lds_b128_ratio": 0.5,
+    "lds_read_mix": {
+      "b128": 1,
+      "b16": 0,
+      "b32": 0,
+      "b64": 0
+    },
+    "lds_read_vec_ratio": 1.0,
+    "lds_static_bytes": 16,
+    "lds_total_bytes": 16,
+    "occupancy_limiter": "vgpr_limited",
+    "s_barrier_count": 1,
+    "s_waitcnt_count": 24,
+    "scratch_spill_bytes": 0,
+    "sfu_op_count": 0,
+    "sgpr_count": 9,
+    "v_mmac_count": 0,
+    "v_mmac_f16_count": 0,
+    "v_mmac_f32_count": 0,
+    "vgpr_count": 37,
+    "vgpr_spill_count": 0,
+    "wave_shuffle_count": 12
+  },
+  "passed": false,
+  "source": "6e979a469bdc032147b67179f53bfeb329a9afbff7f125860910c599a4413f3b",
+  "stage": "gate2_correctness"
+}
