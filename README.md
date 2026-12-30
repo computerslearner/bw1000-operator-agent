@@ -1,5 +1,9 @@
 # HLK BW1000 算子与 Agent 工程（`main` 主线：`HIP-Forge v7`）
 
+## 十题冻结前验收
+
+已知主集 97/100、既有留出 20/20 达到 1.5×，40 次全量评测均通过。SiLU L04 自对照波动超过预登记上限，停在冻结前验收。该批证据用于评估已锁定的源码组合。 [实测报告](流程/实施证据/hip_forge_qwen_freeze_admission/REPORT.md)
+
 ## ReduceSum 长归约开发验证
 
 ReduceSum 主集向量版观察为 9/10 达到 1.5×，L03 的延后补偿通过独立确认。L04 及旧组合整题稳定性仍是冻结阻塞。 [实测报告](流程/实施证据/hip_forge_qwen_long_reduce/REPORT.md)
