@@ -14,6 +14,7 @@ from agent.hip_skeleton_agent import (
 from optimization.hip_gfx936_library import _strip_cpp_comments_and_strings
 from optimization.hip_multishape import initialize_portfolio_from_generated_hip
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
+from runner.task_registry import get_task_adapter
 
 
 def digest(data) -> str:
@@ -41,7 +42,7 @@ def schema_for(mode, repair=False):
 
 _BODY_PROMPT = (
     "The host supplies the exact immutable signature and outer braces. Write only kernel_body "
-    "and optional device_helpers, no global entry point or preprocessing directives. "
+    "and optional device_helpers, no global entry point. Only #pragma unroll is allowed. "
     "The body uses pointer names from required_signature and shape macros directly. "
     "Provide block dimensions and all launch expressions. Use '1' on unused grid axes, "
     "'0' for dynamic shared memory when using static storage. "
@@ -51,16 +52,45 @@ _RULES = (
     "per thread and a shared scratch array of 16 values, returns the result to all threads, "
     "and requires a 1D block of complete 64-lane waves participating uniformly. "
     "Do not return early from a subset of threads before a barrier. Keep explanations concise. "
-    "Treat dimension names as compile-time HIP_DIM_* macros in C++, not kernel parameters."
+    "Treat dimension names as compile-time HIP_DIM_* macros in C++, not kernel parameters. "
+    "Only launch fields support ceildiv. In C++ use integer arithmetic. A block must contain "
+    "a positive multiple of 64 threads (maximum 1024). Start with a simple, complete reference "
+    "implementation. State the work assigned to a thread and bound it on the last tile. "
+    "All listed hlk_* functions already exist. Do not emit declarations, definitions, includes "
+    "or fallback implementations for them. Only call them. No inline assembly."
 )
+
+
+def numerical_contract(abi, shape_spec):
+    """Expose only public arithmetic constraints and generic numerical primitives."""
+    _, policy = get_task_adapter(abi.task_key).load_contract("all", shape_spec=shape_spec)
+    data = {"tolerance": {k: policy["tolerance"][k] for k in ("atol", "rtol")},
+            "check": "abs(candidate-reference) <= atol + rtol*abs(reference)"}
+    if abi.task_key == "reduce_sum_v1":
+        data["reduction"] = (
+            "For long rows and cancellation, rounding error can enter at every level of a reduction. "
+            "Kahan per thread alone followed by an uncompensated wave or block sum may lose low bits. "
+            "Do not drop residuals at thread, wave or block boundaries. Preserve FP32 throughout. "
+            "Generic FP32 TwoSum semantics for a,b: s=a+b; z=s-a; e=(a-(s-z))+(b-z). "
+            "Then s+e represents the exact sum. No built-in compensated block primitive is provided."
+        )
+    if "K" in abi.axes:
+        data["layout"] = (
+            "Row-major A[M,K], B[K,N], output[M,N]. Prefer simple independent scalar outputs "
+            "for this correctness stage. If using shared tiles, out-of-range threads must still "
+            "participate in cooperative loads and barriers. Guard loads and final stores separately. "
+            "Never return a partial block before synchronization. FP32 accumulation in increasing K."
+        )
+    return data
 
 
 def _fragment(text, *, helpers=False):
     if not isinstance(text, str) or (not helpers and not text.strip()):
         raise ValueError("kernel body must be nonempty text")
     code = _strip_cpp_comments_and_strings(text)
+    code = re.sub(r"(?m)^[ \t]*#[ \t]*pragma[ \t]+unroll(?:[ \t]+[1-9]\d*)?[ \t]*$", "", code)
     if re.search(r"#|\b(?:extern|__global__|asm|__asm__)\b", code) or re.search(r"\\\s*\n", text):
-        raise ValueError("unsupported directive, literal or entry in ABI fragment")
+        raise ValueError("unsupported preprocessing or entry in ABI fragment; only #pragma unroll is allowed")
     level = 0
     for ch in code:
         level += int(ch == "{") - int(ch == "}")
@@ -83,6 +113,17 @@ def materialize(abi, response, mode, symbol):
     if mode == "raw":
         if response.get("symbol") != symbol:
             raise ValueError("wrong entry symbol")
+        source = response.get("hip_source", "")
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", " ", source, flags=re.S)
+        signature = re.search(r'extern\s+"C"\s+__global__\s+void\s+' + re.escape(symbol)
+                              + r'\s*\(([^()]*)\)\s*\{', code)
+        expected = abi.expected_signature(symbol).split("(", 1)[1][:-1]
+        def params(s):
+            return re.findall(r"\w+|[*,&]", re.sub(r"\b__restrict__\b", "", s))
+        if signature is None or params(signature.group(1)) != params(expected):
+            raise ValueError("use the exact pointer names, types and order in required_signature")
+        if re.search(r"(?m)^\s*#\s*(?:define|undef)\s+(?:HIP_|hlk_|__)", code):
+            raise ValueError("immutable preamble redefinition")
         return materialize_generated_c0(required_symbol=symbol, response=response)[0]
     if mode != "body" or "symbol" in response or "hip_source" in response:
         raise ValueError("invalid scaffold response")
@@ -132,6 +173,7 @@ def generate(*, engine, transport, rows, out: Path, mode="body", full_check, max
     common = build_gen_coder_payload(task_key=abi.task_key, abi=abi, shapes=rows, required_symbol=symbol)
     common["task_hash"] = abi.task_hash
     common["generation_mode"] = mode
+    common["numerics"] = numerical_contract(abi, engine.shape_spec)
     schema_for(mode)
     out.mkdir(parents=True, exist_ok=False)
     record = {"mode": mode, "task_key": abi.task_key, "task_hash": abi.task_hash,

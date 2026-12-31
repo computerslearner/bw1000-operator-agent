@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from agent.hip_forge_generation import generate, materialize, schema_for
+from agent.hip_forge_generation import generate, materialize, numerical_contract, schema_for
 from agent.hip_forge_runtime import read, restore, sha, snapshot
 from agent.hip_skeleton_agent import GateOutcome, LLMCallResult, validate_xgrammar_schema
 from optimization.candidates import CandidateStore
@@ -72,6 +72,26 @@ class GenerationContractTests(unittest.TestCase):
                         ("shared_bytes_expr", ""), ("grid_x_expr", "  ")):
             with self.assertRaises(ValueError):
                 materialize(self.abi, {**self.reply, k: text}, "body", "demo")
+
+    def test_public_precision_constraints_and_safe_pragma(self):
+        abi = build_task_abi_contract("reduce_sum_v1")
+        data = numerical_contract(abi, SPEC)
+        self.assertEqual(data["tolerance"], {"atol": 1e-5, "rtol": 1e-6})
+        self.assertIn("TwoSum", data["reduction"])
+        self.assertNotIn("__global__", str(data))
+        source = {**self.reply, "kernel_body": "#pragma unroll 2\nfor(int i=0;i<2;++i) {}"}
+        self.assertIn("#pragma unroll", materialize(self.abi, source, "body", "demo").hip_source)
+        for bad in ("#pragma unroll\n#undef HIP_DIM_N", "#pragma other", "#pragma unroll 1;"):
+            with self.assertRaises(ValueError):
+                materialize(self.abi, {**self.reply, "kernel_body": bad}, "body", "demo")
+
+    def test_full_source_uses_exact_types(self):
+        raw = {k: v for k,v in self.reply.items() if k not in ("kernel_body", "device_helpers")}
+        raw.update(symbol="demo", hip_source=self.abi.expected_signature("demo") + " {}")
+        self.assertEqual(materialize(self.abi, raw, "raw", "demo").hip_source, raw["hip_source"])
+        raw["hip_source"] = raw["hip_source"].replace("__half", "float")
+        with self.assertRaisesRegex(ValueError, "pointer"):
+            materialize(self.abi, raw, "raw", "demo")
 
     def run_chain(self, outcomes, *, fault=None, publish=True):
         transport, engine = Mock(), Mock(abi=self.abi, shape_spec=SPEC)
