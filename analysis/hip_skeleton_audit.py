@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any, Sequence
@@ -111,8 +112,10 @@ def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path
     if regime_mode not in ("prior", "single"):
         raise ValueError(f"invalid regime_mode in campaign_plan: {regime_mode!r}")
     receipts: list[dict[str, Any]] = []
-    for sp in sorted(root.rglob("request-state.json")):
-        rec = _verify_receipt_dir(sp.parent)
+    folders = {p.parent for name in ("request-state.json", "request.json", "response.json")
+               for p in root.rglob(name)}
+    for folder in sorted(folders):
+        rec = _verify_receipt_dir(folder)
         receipts.append(rec)
         role = rec["role"]
         user_text = rec["user_text"]
@@ -152,9 +155,10 @@ def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path
             specs = [ROOT / "configs/paired_agent_holdout_v1.json"]
     holdout_routes: list[dict[str, Any]] = []
     portfolio = traj.get("portfolio")
-    if portfolio is None:
+    final = traj.get("final_eval") or {}
+    if portfolio is None or final.get("final_eval_status") != "provisional_pass":
         return {
-            "verdict": "GENERATION_FAILED",
+            "verdict": "GENERATION_FAILED" if portfolio is None else "FINAL_EVAL_FAILED",
             "task_key": task_key,
             "arm": arm,
             "regime_mode": regime_mode,
@@ -164,6 +168,16 @@ def audit_skeleton_campaign(run_dir: Path | str, *, holdout_specs: Sequence[Path
             "cost_ledger": ledger,
             "holdout_routes": holdout_routes,
         }
+    spec_path = Path(plan["shape_spec"])
+    spec = load_shape_spec(spec_path if spec_path.is_absolute() else ROOT / spec_path)
+    expected = {row["shape_id"] for row in task_shapes(task_key, spec=spec)}
+    metrics = final.get("final_metrics") or {}
+    if not expected or set(metrics) != expected:
+        raise ValueError("final metrics do not cover exactly the registered shapes")
+    for sid, row in metrics.items():
+        speed = row.get("vs_pytorch_speedup")
+        if type(speed) not in (int, float) or not math.isfinite(speed) or speed <= 0:
+            raise ValueError(f"invalid final speedup for {sid}")
     variants = portfolio.get("variants", {})
     axes = tuple(portfolio["abi"]["axes"])
     arity = len(portfolio["abi"]["args"])
@@ -208,9 +222,16 @@ def audit_ablation_suite(suite_dir: Path | str) -> dict[str, Any]:
         "| Arm | Audit | `>=1.5x vs PT` | Geomean `vs G0` | Geomean `vs PT` | Promoted Regimes | Reqs (Dbg) | Tokens | Skel/Custom |",
         "|---|---|---:|---:|---:|---|---:|---:|---:|",
     ]
+    if not suite["arms"] or len(set(suite["arms"])) != len(suite["arms"]):
+        raise ValueError("empty or duplicate ablation arms")
     for arm in suite["arms"]:
         aud = audit_skeleton_campaign(root / arm)
+        if aud["task_key"] != suite["task_key"] or aud["arm"] != arm:
+            raise ValueError("ablation task or arm mismatch")
         results[arm] = aud
+        if aud["verdict"] != "PASS":
+            lines.append(f"| `{arm}` | **{aud['verdict']}** | — | — | — | — | — | — | — |")
+            continue
         sm = aud["summary"]
         ld = aud["cost_ledger"]
         lines.append(
@@ -221,7 +242,8 @@ def audit_ablation_suite(suite_dir: Path | str) -> dict[str, Any]:
         )
     md = "\n".join(lines) + "\n"
     (root / "ablation_audit.md").write_text(md, encoding="utf-8")
-    out = {"verdict": "PASS", "task_key": suite["task_key"], "arms": results, "markdown": md}
+    verdict = "PASS" if all(a["verdict"] == "PASS" for a in results.values()) else "FAIL"
+    out = {"verdict": verdict, "task_key": suite["task_key"], "arms": results, "markdown": md}
     (root / "ablation_audit.json").write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return out
 
@@ -233,7 +255,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = p.parse_args(argv)
     res = audit_ablation_suite(args.path) if args.suite else audit_skeleton_campaign(args.path)
     print(res["markdown"] if args.suite else json.dumps(res, indent=2, ensure_ascii=False))
-    return 0
+    return 0 if res["verdict"] == "PASS" else 1
 
 
 if __name__ == "__main__":

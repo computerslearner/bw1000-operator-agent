@@ -150,6 +150,30 @@ class _FakeEngine:
 
 
 class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
+    def test_failed_final_or_missing_receipts_cannot_pass_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            arm = "full_isa_pmc"
+            folder = root / arm
+            folder.mkdir()
+            task = "rmsnorm_v1"
+            plan = {"task_key": task, "arm": arm, "shape_spec": "configs/thesis_dev_v2_shapes.json"}
+            traj = {"plan": plan, "portfolio": {}, "summary": {},
+                    "cost_ledger": {"total_requests": 0, "prompt_tokens": 0, "completion_tokens": 0},
+                    "final_eval": {"final_eval_status": "numeric_fail", "final_metrics": {}}}
+            _write_json(root / "ablation_suite.json", {"task_key": task, "arms": [arm]})
+            _write_json(folder / "campaign_plan.json", plan)
+            _write_json(folder / "trajectory.json", traj)
+            self.assertEqual(audit_skeleton_campaign(folder)["verdict"], "FINAL_EVAL_FAILED")
+            self.assertEqual(audit_ablation_suite(root)["verdict"], "FAIL")
+            traj["final_eval"]["final_eval_status"] = "provisional_pass"
+            _write_json(folder / "trajectory.json", traj)
+            with self.assertRaisesRegex(ValueError, "registered shapes"):
+                audit_skeleton_campaign(folder)
+            _write_json(folder / "request.json", {})
+            with self.assertRaisesRegex(ValueError, "incomplete receipt"):
+                audit_skeleton_campaign(folder)
+
     def test_all_ten_operators_skeleton_defaults_pass_gate0(self) -> None:
         spec = load_shape_spec("configs/thesis_dev_v2_shapes.json")
         self.assertEqual(len(SKELETON_CATALOG), 10)
