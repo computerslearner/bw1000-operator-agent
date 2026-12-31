@@ -13,7 +13,7 @@ from agent.hip_forge_generation import digest, save, check_body_precision
 from agent.hip_forge_schedule import Ledger, Limits
 from agent.hip_forge_roles import ModelFailure, invoke, prior_summary
 from runner.compiler import _metadata
-from agent.hip_forge_roles import binding, repair_binding, verify_binding
+from agent.hip_forge_roles import binding, judge_payload, repair_binding, verify_binding
 from optimization.hip_geometry_routing import variant_for
 from optimization.hip_gfx936_library import SKELETON_CATALOG, extract_slots
 from agent.hip_forge_search import implement, pilot_actions
@@ -86,7 +86,7 @@ class BindingTests(unittest.TestCase):
             with self.subTest(sub=sub), self.assertRaises(ValueError):
                 verify_binding(self.lock, **x)
 
-    def replay_repairs(self, mechanism, responses, arm):
+    def replay_repairs(self, mechanism, responses, arm, history=()):
         launch = dict(block_x=64, block_y=1, block_z=1, grid_x_expr="HIP_DIM_M",
                       grid_y_expr="1", grid_z_expr="1", shared_bytes_expr="0")
         args = deepcopy(self.args)
@@ -96,15 +96,18 @@ class BindingTests(unittest.TestCase):
         group = args["offer"]["groups"][self.rid]
         group.update(weakest=1.0, visits=0, mechanisms=[mechanism])
         args["decision"]["choice"] = self.rid + "::" + mechanism
-        lock = binding(turn=1, **args)
-        record = dict(promote=False)
+        lock = binding(turn=len(history)+1, **args)
+        record = dict(round=len(history)+1, promote=False)
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         folder = Path(temporary.name)
         save(folder / "binding.json", lock)
         replies = []
+        judge = judge_payload(args["context"], self.p, args["receipt"], args["offer"], history)
+        self.payloads = [judge]
 
         def invoke(*args, **kwargs):
+            self.payloads.append(kwargs["payload"])
             n = len(replies)
             props = kwargs["spec"]["properties"]
             msg = dict(responses[n], steps=str(n), risk="", ticket=kwargs["payload"]["ticket"])
@@ -118,14 +121,73 @@ class BindingTests(unittest.TestCase):
             return msg
 
         with patch("agent.hip_forge_search.invoke", side_effect=invoke), \
+             patch("agent.hip_forge_promotion.evaluate", side_effect=AssertionError("unexpected build")), \
              patch("agent.hip_forge_search.run_challenge", return_value=(None, None)) as challenge:
-            implement(**args, engine=None, transport=None, budget=None, history=[], folder=folder, locked=lock,
+            implement(**args, engine=None, transport=None, budget=None, history=history, folder=folder, locked=lock,
                       record=record, anchor=args["receipt"])
         def audit():
             with patch("analysis.hip_forge_search_audit.model_request", side_effect=[(r, None, {}) for r in replies]):
                 return verify_code(folder, args["context"], self.p, lock, group, args["decision"], record,
-                                   [], digest(lock), [])
+                                   judge["groups"][self.rid]["prior_attempts"], digest(lock), [], history=history)
         return folder, challenge.call_count, record, audit
+
+    def test_cross_turn_duplicate_knobs_blocked_before_materialization_once(self):
+        base = dict(action="instantiate_skeleton", cache_mode="two_pass")
+        a = dict(base, threads_per_row=256, rows_per_block=1, vec_width=8)
+        b = dict(a, threads_per_row=128)
+        h = []
+        for cur in (a, b):
+            _, calls, row, _ = self.replay_repairs(self.mech, [cur], "K", h)
+            self.assertEqual(calls, 1)
+            h.append(dict(row, reasons=["duplicate_device_code"], graph_key="same"))
+        with patch("agent.hip_forge_search.materialize_action", side_effect=AssertionError("duplicate built")):
+            folder, calls, row, audit = self.replay_repairs(
+                self.mech, [a, dict(base, launch_tuple="128/1/8")], "K", h)
+        self.assertEqual(calls, 0)
+        self.assertEqual(row["reasons"], ["precheck_duplicate_knobs"])
+        self.assertEqual([a["stage"] for a in row["attempts"]], ["precheck_duplicate_knobs"]*2)
+        self.assertIsNone(audit())
+        for data in self.payloads:
+            tried = data["tried_knobs_by_target"][self.rid]
+            self.assertEqual([v["knobs"]["threads_per_row"] for v in tried], [256, 128])
+            self.assertEqual(data["last_stall_reason"][self.rid], "repeat_stall")
+        (folder / "code-0/challenge").mkdir()
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            audit()
+
+    def test_corrected_choice_is_evaluated_and_fixed_plan_only_skips(self):
+        base = dict(action="instantiate_skeleton", cache_mode="two_pass")
+        a = dict(base, threads_per_row=256, rows_per_block=1, vec_width=8)
+        for arm in ("K", "M", "F"):
+            _, _, first, _ = self.replay_repairs(self.mech, [a], arm)
+            history = [dict(first, promote=True, graph_key="win")]
+            folder, calls, row, audit = self.replay_repairs(
+                self.mech, [a, dict(base, launch_tuple="64/2/1")], arm, history)
+            self.assertFalse((folder / "code-0/variant.json").exists())
+            self.assertEqual(row["attempts"][0]["stage"], "precheck_duplicate_knobs")
+            if arm == "F":
+                self.assertEqual(calls, 0)
+                self.assertEqual(len(row["attempts"]), 1)
+                self.assertIn("scheduled_skip", row["reasons"])
+                self.assertIsNone(audit())
+            else:
+                self.assertEqual(calls, 1)
+                self.assertEqual(variant_for(audit(), self.rid).launch_spec.block, (128, 1, 1))
+                row["attempts"][0]["stage"] = "gate0_materialize"
+                with self.assertRaises(ValueError):
+                    audit()
+
+    def test_source_identity_uses_body_and_launch_not_an_empty_knob_map(self):
+        body = variant_for(self.p, self.rid).hip_source.split("{", 1)[1].rsplit("}", 1)[0]
+        body = body.replace("256", "64").replace("128", "32")
+        a = dict(action="custom_hip_patch", device_helpers="", kernel_body=body)
+        b = dict(a, kernel_body=body.replace("if (v > local_max) local_max = v;",
+                                            "local_max = fmaxf(v, local_max);"))
+        _, _, row, _ = self.replay_repairs(a["action"], [a], "M")
+        _, calls, row, audit = self.replay_repairs(a["action"], [a, b], "M", [row])
+        self.assertEqual(row["attempts"][0]["stage"], "precheck_duplicate_knobs")
+        self.assertEqual(calls, 1)
+        self.assertIn("fmaxf(", variant_for(audit(), self.rid).hip_source)
 
     def test_stop_repeated_failed_custom_repair_before_compiling(self):
         reply = dict(action="custom_hip_patch", device_helpers="", kernel_body="double x0 = 0;")
@@ -154,6 +216,14 @@ class BindingTests(unittest.TestCase):
                          self.p.with_variant(replace(variant_for(self.p, self.rid), regime_id=self.rid))):
             with self.assertRaises(ValueError):
                 verify_binding(self.lock, **{**self.args, "current": modified})
+
+    def test_audit_rejects_an_invented_stall_on_a_fresh_implementation(self):
+        choice = dict(action="instantiate_skeleton", cache_mode="two_pass", threads_per_row=256,
+                      rows_per_block=1, vec_width=8)
+        _, _, row, audit = self.replay_repairs(self.mech, [choice], "K")
+        row["reasons"] = ["precheck_duplicate_knobs"]
+        with self.assertRaisesRegex(ValueError, "stall|duplicate"):
+            audit()
 
     def test_debugger_has_no_performance_retry(self):
         failure = {"binding": digest(self.lock), "stage": "gate1_compile", "response": "draft",

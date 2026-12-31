@@ -48,6 +48,8 @@ def remove_observation(payload, kind, rid):
         # the known attempted action and its cost-independent identity, never the verdict.
         g["prior_attempts"][-1] = {k: recent[k] for k in ("round", "mechanism", "knobs", "parent_id")
                                    if k in recent}
+        if "last_stall_reason" in other:
+            other["last_stall_reason"][rid] = None
     elif kind == "pmc":
         require(other["round"] == 1 and hardware_signal(g), "unobserved hardware signal")
         del g["same_graph_initial_pmc"]

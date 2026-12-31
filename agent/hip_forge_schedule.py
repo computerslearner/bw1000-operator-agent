@@ -93,54 +93,109 @@ def lineage(portfolio):
     return roots
 
 
+STALLS = {"duplicate_device_code": "repeat_stall", "precheck_duplicate_knobs": "repeat_stall",
+          "repeated_repair": "repair_stall", "repair_exhausted": "repair_stall",
+          "unchanged_route": "unchanged_stall"}
+STALLED_STOP = "all_groups_stalled_or_exhausted"
+
+
+def stop_reason(blocked):
+    cooled = {"cooldown", "algorithm_exhausted", "stall_cooldown", "target_stall_cooldown"}
+    return STALLED_STOP if blocked and set(blocked.values()) <= cooled else "no_eligible_group"
+
+
+def stall_reason(record):
+    if record.get("promote"):
+        return None
+    for reason in record.get("reasons", ()):
+        if reason in STALLS:
+            return STALLS[reason]
+    statuses = record.get("statuses", {}).values()
+    return next((s for s in ("loss", "unstable", "flat") if s in statuses), None)
+
+
 def trend(history, rid, weakest):
-    """Only two distinct, stable non-winners can exhaust a mechanism."""
+    """Count consecutive visits, not code hashes, for stalls. Only stable graphs refute performance."""
     failures = defaultdict(set)
     exhausted = set()
+    consecutive = Counter()
+    stalled = {}
+    streak = []
     thaw = None
-    cooled = False
     for record in history:
         if record.get("target") != rid:
-            if cooled and thaw is None and weakest < 1 and record.get("promote") and record.get("graph_key"):
-                thaw = record["graph_key"]
-                exhausted.clear()
-                failures.clear()
-                cooled = False
+            if not ((len(exhausted) >= 2 or stalled or len(streak) >= 3) and thaw is None
+                    and weakest < 1 and record.get("target") and record.get("promote") and record.get("graph_key")):
+                continue
+            thaw = record["graph_key"]
+        if record.get("promote"):
+            failures.clear()
+            exhausted.clear()
+            consecutive.clear()
+            stalled.clear()
+            streak.clear()
             continue
         mechanism = record.get("mechanism")
         if not mechanism:
             continue
-        if record.get("promote"):
-            failures.clear()
-            exhausted.clear()
-            cooled = False
+        reason = stall_reason(record)
+        if reason:
+            streak.append(reason)
+        else:
+            streak.clear()
+        if reason in STALLS.values():
+            consecutive[mechanism] += 1
+            if consecutive[mechanism] == 2:
+                stalled[mechanism] = reason
             continue
+        consecutive[mechanism] = 0
         statuses = set(record.get("statuses", {}).values())
         if not statuses or not statuses <= {"flat", "loss"} or not record.get("graph_key"):
             continue
         failures[mechanism].add(record["graph_key"])
         if len(failures[mechanism]) >= 2:
             exhausted.add(mechanism)
-        if len(exhausted) >= 2:
-            cooled = True
-    return {"cooldown": cooled, "thaw": thaw, "exhausted": sorted(exhausted)}
+    return {"cooldown": len(exhausted) >= 2, "thaw": thaw, "exhausted": sorted(exhausted),
+            "algorithm_exhausted": sorted(exhausted), "stall_cooldown": bool(stalled),
+            "stall_exhausted": sorted(stalled), "stall_reasons": stalled,
+            "last_stall_reason": streak[-1] if streak else None,
+            "target_stall_cooldown": len(streak) >= 3, "failure_streak": streak[-3:]}
 
 
-def eligible(groups, roots, history, remaining):
+def eligible(groups, roots, history, remaining, *, cooldowns=None):
     """Coverage counts the initial lineage once, including both sides of a split."""
     require(all(rid in roots for rid in groups), "unbound group")
     seen = [roots[r["target"]] for r in history if r.get("target") in roots]
     visited = Counter(seen)
-    available, blocked = {}, {}
+    available, blocked, yielding = {}, {}, {}
     for rid, g in groups.items():
         state = trend(history, rid, g["weakest"])
-        options = [m for m in g["mechanisms"] if m not in state["exhausted"]]
+        if cooldowns is not None and state["stall_exhausted"]:
+            cooldowns[rid] = dict(state["stall_reasons"])
+        options = [m for m in g["mechanisms"] if m not in state["algorithm_exhausted"]
+                   and m not in state["stall_exhausted"]]
         cause = ("round_cap" if remaining <= 0 else "budget" if not g["affordable"]
-                 else "cooldown" if state["cooldown"] else "no_legal_mechanism" if not options else "")
+                 else "cooldown" if state["cooldown"] else "no_legal_mechanism" if not g["mechanisms"]
+                 else "stall_cooldown" if not options and state["stall_cooldown"]
+                 else "algorithm_exhausted" if not options else "")
         if cause:
             blocked[rid] = cause
             continue
-        available[rid] = {**g, **state, "visits": visited[roots[rid]], "mechanisms": options}
+        if state["target_stall_cooldown"]:
+            yielding[rid] = state["failure_streak"]
+        public = {k: state[k] for k in ("cooldown", "exhausted", "thaw", "stall_exhausted")}
+        available[rid] = {**g, **public, "visits": visited[roots[rid]], "mechanisms": options}
+    # A sole remaining group can try another mechanism if it never had a legal
+    # alternative. Once another group actually took over, its failure cannot thaw us.
+    last = next((r["target"] for r in reversed(history) if r.get("target") in groups), None)
+    sole = len(available) == 1
+    for rid, causes in yielding.items():
+        if sole and last == rid:
+            continue
+        blocked[rid] = "target_stall_cooldown"
+        if cooldowns is not None:
+            cooldowns.setdefault(rid, {})["target_stall_cooldown"] = causes
+        del available[rid]
     waiting = {roots[k] for k in available if not visited[roots[k]]}
     for rid in list(available):
         if remaining <= len(waiting) and roots[rid] not in waiting:
@@ -211,6 +266,7 @@ def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_
             except StopBudget:
                 info["mechanisms"] = [m for m in info["mechanisms"] if not m.startswith("split/")]
     remaining = budget.limits.rounds - len(history)
-    allowed, blocked = eligible(groups, lineage(portfolio), history, remaining)
-    return {"groups": allowed, "blocked": blocked, "remaining": max(0, remaining),
+    cooldowns = {}
+    allowed, blocked = eligible(groups, lineage(portfolio), history, remaining, cooldowns=cooldowns)
+    return {"groups": allowed, "blocked": blocked, "stall_cooldowns": cooldowns, "remaining": max(0, remaining),
             "budget": budget.snapshot(), "route": digest(portfolio.to_summary_dict())}

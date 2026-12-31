@@ -19,12 +19,15 @@ class PairedReplay(unittest.TestCase):
                         "slow_shapes": 1, "excess_us": 50., "worst": 0.5, "split_evidence": False}]}
 
     def test_preserves_action_context_removes_measured_effects(self):
+        self.payload.update(last_stall_reason={"g": "loss"}, tried_knobs_by_target={"g": [{"fingerprint": "a"}]})
         prior = deepcopy(self.payload)
         shadow = remove_observation(self.payload, "mixed", "g")
         self.assertEqual(prior, self.payload)
         self.assertEqual(shadow["groups"]["g"]["prior_attempts"], [
             {"round": 1, "mechanism": "catalog/example", "parent_id": "parent"}])
         self.assertEqual(shadow["budget"], prior["budget"])
+        self.assertIsNone(shadow["last_stall_reason"]["g"])
+        self.assertEqual(shadow["tried_knobs_by_target"], prior["tried_knobs_by_target"])
         self.payload["groups"]["g"]["split_options"] = {"branch": {"source": "old"}}
         with self.assertRaisesRegex(ValueError, "eligible"):
             remove_observation(self.payload, "mixed", "g")

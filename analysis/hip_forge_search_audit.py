@@ -5,15 +5,17 @@ from pathlib import Path
 from statistics import geometric_mean
 
 from agent.hip_forge_actions import (
-    actions, code_payload, decode_proposal, implementation, materialize_action, proposal_prompt, proposal_request,
+    action_of, actions, code_payload, decode_proposal, implementation, materialize_action, proposal_prompt, proposal_request,
 )
 from agent.hip_forge_arms import build_split, fixed_prompt, planned_steps, read_step, split_pool
 from agent.hip_forge_generation import digest
 from agent.hip_forge_promotion import activity, inspect_unchanged, preserved
 from agent.hip_forge_protocol import cohort, stem
-from agent.hip_forge_roles import JUDGE, choices, judge_payload, judge_schema, repair_binding, verify_binding
+from agent.hip_forge_roles import (
+    JUDGE, choices, duplicate_rejection, judge_payload, judge_schema, proposal_identity, repair_binding, verify_binding,
+)
 from agent.hip_forge_runtime import read, require, restore, sha
-from agent.hip_forge_schedule import Ledger, Limits, selection
+from agent.hip_forge_schedule import STALLED_STOP, Ledger, Limits, selection, stop_reason
 from agent.hip_forge_search import protection, summarize
 from analysis.hip_forge_evidence import (
     call_times, device, environment, execution, model_request, origin, raw_timings, receipt, verify_measurement,
@@ -103,10 +105,11 @@ def verify_schedule(out, run, initial, offer, payload, states):
     return stamp
 
 
-def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, states):
+def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, states, *, history=()):
     attempt_log = record.get("attempts", [])
     previous = trial = None
     rejected = []
+    corrected_duplicate = False
     known = 0
     files = sorted(step.glob("code-*/request-state.json"))
     require(len(files) <= 3, "repair cap exceeded")
@@ -116,7 +119,8 @@ def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, s
         token = repair_binding(locked, previous, i)[:20] if i else tag[:20]
         action = record["action"]
         spec, options = proposal_request(ctx["task_key"], locked["mechanism"], token, rejected)
-        body = code_payload(port, locked, group, decision, recent, failure=previous, options=options)
+        body = code_payload(port, locked, group, decision, recent, failure=previous, options=options,
+                            history=history)
         body.update(ticket=token, repairs_remaining=2-i)
         role = "debugger" if i else "coder"
         response, _, state = model_request(
@@ -132,6 +136,25 @@ def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, s
                 and response["action"] == action and a["role"] == role, "stale code response")
         decoded = decode_proposal(response, options)
         actual = implementation(decoded)
+        proposal = proposal_identity(locked, actual)
+        require(a["proposal"] == proposal, "wrong proposal fingerprint")
+        duplicate = duplicate_rejection(locked, response, proposal, body["tried_knobs_by_target"][record["target"]])
+        if duplicate:
+            require(a.get("stage") == duplicate["stage"] and "source" not in a and "knobs" not in a
+                    and not (folder / "variant.json").exists() and not (folder / "challenge").exists()
+                    and read(folder / "rejection.json") == duplicate, "duplicate reached compilation or drifted")
+            if ctx["arm"] == "F" or corrected_duplicate or i == 2:
+                reasons = [duplicate["stage"]] + (["scheduled_skip"] if ctx["arm"] == "F" else [])
+                require(i == len(files)-1 and not record["promote"] and record["reasons"] == reasons,
+                        "duplicate correction exceeded or fixed step substituted")
+            else:
+                require(i < len(files)-1 or any(x.startswith(("model:", "budget:")) for x in record.get("reasons", [])),
+                        "duplicate correction missing")
+                corrected_duplicate = True
+                previous = duplicate
+                rejected.append(actual)
+            continue
+        require(a.get("stage") != "precheck_duplicate_knobs", "false duplicate")
         if actual in rejected:
             stage = "gate0_repeated_failure"
             require(i == len(files)-1 and a["stage"] == stage and not record["promote"] and
@@ -174,6 +197,14 @@ def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, s
             require(i == len(files)-1 and v is not None, "unjustified repair")
             trial = port.with_variant(v)
     require(known == len(attempt_log), "extra or missing repair")
+    reasons = record.get("reasons", [])
+    if "precheck_duplicate_knobs" in reasons:
+        require(known and attempt_log[-1].get("stage") == "precheck_duplicate_knobs", "invented duplicate stall")
+    if "repeated_repair" in reasons:
+        require(known and attempt_log[-1].get("stage") == "gate0_repeated_failure", "invented repair stall")
+    if "repair_exhausted" in record.get("reasons", []):
+        require(known == 3 and trial is None and previous and record["reasons"] == [
+            "repair_exhausted", previous["stage"]], "unverified exhaustion")
     return trial
 
 
@@ -300,11 +331,16 @@ def audit_turn(out, ctx, budget, port, b, anchor, history, profile, states, prev
     trial = None
     marker = None
     if not (step / "binding.json").exists():
-        require(decision is None and not record["promote"] and not list(step.glob("code-*")),
+        require(decision is None and not record["promote"] and not list(step.glob("code-*"))
+                and not {"target", "mechanism", "attempts", "challenge"}.intersection(record),
                 "unbound decision entered compilation")
+        if arm == "F" and stamp:
+            require(record["reasons"] == ["scheduled_skip"] and "target" not in record,
+                    "unrecorded fixed skip")
     else:
         lock = read(step / "binding.json")
-        require(read(step / "decision.json") == decision and record["mechanism"] == lock["mechanism"],
+        require(read(step / "decision.json") == decision and record["mechanism"] == lock["mechanism"]
+                and record["action"] == action_of(lock["mechanism"]),
                 "decision substitution")
         tag = verify_binding(lock, context=ctx, current=port, receipt=b, offer=offer, decision=decision,
                              turn=index, target=record["target"])
@@ -315,7 +351,7 @@ def audit_turn(out, ctx, budget, port, b, anchor, history, profile, states, prev
         else:
             rid = record["target"]
             trial = verify_code(step, ctx, port, lock, offer["groups"][rid], decision, record,
-                                payload["groups"][rid]["prior_attempts"], tag, states)
+                                payload["groups"][rid]["prior_attempts"], tag, states, history=history)
             challenge = step / ("code-" + str(len(record["attempts"])-1)) / "challenge"
         if "challenge" in record:
             require(trial and str(challenge) == record["challenge"], "wrong candidate location")
@@ -323,7 +359,9 @@ def audit_turn(out, ctx, budget, port, b, anchor, history, profile, states, prev
             if record["promote"]:
                 marker = challenge / "confirmed.json"
         else:
-            require(not record["promote"], "promotion without validation")
+            require(not record["promote"] and not record.get("statuses") and not record.get("graph_key")
+                    and not {"duplicate_device_code", "unchanged_route"}.intersection(record.get("reasons", [])),
+                    "promotion or graph verdict without validation")
     if index == 8 and (out / "prefix-08/eval_receipt.json").exists():
         previous["builds"] += 10
     updated = charge_step(step, record["budget"], budget, previous)
@@ -356,6 +394,18 @@ def trial_evidence(step, task, pci, fact):
     require(correct == ([fact["child"]] if fact else []), "unaccounted trial")
     return {"submitted": len(trials), "compiled_trials": compiled, "compiled": bool(compiled),
             "correct": bool(correct)}
+
+
+def stall_counts(offers, history, stop):
+    """Count new restrictions once, including the unused terminal offer. Count every charged precheck hit."""
+    last = set()
+    activations = 0
+    for offer in offers:
+        active = {(rid, item) for rid, reasons in offer["stall_cooldowns"].items() for item in reasons}
+        activations += len(active - last)
+        last = active
+    hits = sum(a.get("stage") == "precheck_duplicate_knobs" for r in history for a in r.get("attempts", []))
+    return {"stall_cooldowns": activations, "precheck_duplicate_knobs": hits, "early_stop_stalled": stop == STALLED_STOP}
 
 
 def trajectory(out, *, partial=False):
@@ -392,7 +442,7 @@ def trajectory(out, *, partial=False):
                 and final["arm"] == arm and final["baseline"] == b and run["usage"] == final["ledger"],
                 "altered panel identity")
     anchor = b
-    history, states, facts, seen = [], [], [], set()
+    history, states, facts, seen, offers = [], [], [], set(), []
     paid = {k: 0 for k in ("requests", "tokens", "shape_windows", "builds")}
     count = len(list(out.glob("round-*/settled.json")))
     require(count <= limits["rounds"], "excess rounds")
@@ -406,6 +456,7 @@ def trajectory(out, *, partial=False):
         require(b["candidate_id"] == item["selected"] and item["promote"] == (item["selected"] != item["parent_id"]),
                 "non-atomic change or missing rollback")
         history.append(item)
+        offers.append(read(out / f"round-{n:02d}/offer.json"))
         facts.append(change)
         if n == 8 and (out / "prefix-08/verified.json").is_file():
             prefix = read(out / "prefix-08/verified.json")
@@ -414,7 +465,18 @@ def trajectory(out, *, partial=False):
                     "eighth round selection changed")
     if not complete:
         return dict(partial=True, arm=arm, task=task, index=ctx["index"], settled=count,
-                    promotions=sum(r["promote"] for r in history), windows=len(seen), paid=paid)
+                    promotions=sum(r["promote"] for r in history), windows=len(seen), paid=paid,
+                    **stall_counts(offers, history, None))
+    if final["stop"] in (STALLED_STOP, "no_eligible_group"):
+        step = out / f"round-{count+1:02d}"
+        device(step / "device-selection.json", placement)
+        empty = expected_offer(port, b, history, read(step / "offer.json"), limits, paid,
+                               common["profile"], arm, anchor)
+        require(count < limits["rounds"] and not empty["groups"] and stop_reason(empty["blocked"]) == final["stop"]
+                and not list(step.rglob("request-state.json")) and not (step / "binding.json").exists(),
+                "incorrect early stop or extra attempt")
+        offers.append(empty)
+    require(len(offers) == len(list(out.glob("round-*/offer.json"))), "unexpected stop evidence")
     require(final["selected"] == str(marker) and final["rounds"] == history and final["prefix"] == prefix
             and final["plan_hash"] == stamp and final["final"] == read(out / "final/verified.json")
             and (final["stop"] != "round_limit" or count == limits["rounds"]), "final trajectory drift")
@@ -447,6 +509,8 @@ def trajectory(out, *, partial=False):
                                       "statuses", "local_gains", "elapsed", "graph_key", "selected", "rechecks",
                                       "parent_id") if k in item}
         row["attempts"] = len(item.get("attempts", []))
+        row["precheck_duplicate_knobs"] = sum(a.get("stage") == "precheck_duplicate_knobs"
+                                               for a in item.get("attempts", []))
         step = out / f"round-{item['round']:02d}"
         row.update(trial_evidence(step, task, ctx["pci"], fact))
         row["retained"] = []
@@ -457,7 +521,8 @@ def trajectory(out, *, partial=False):
                 row["retained"] = sorted(k for k, v in fact["changes"].items()
                                           if graphs[k]["graph_sha256"] == v["after"])
         rows.append(row)
-    return {**receipt(out, run, states), "eligible": True, "origin": "C0", "plan": stamp,
+    return {**receipt(out, run, states), **stall_counts(offers, history, final["stop"]),
+            "eligible": True, "origin": "C0", "plan": stamp,
             "anchor": anchor["candidate_id"], "initial": anchor["report_sha256"],
             "candidate": last["candidate_id"], "report": last["report_sha256"],
             "profile_hash": initial["profile_hash"], "prefix": prefix["wall"] if prefix else None,

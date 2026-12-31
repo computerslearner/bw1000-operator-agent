@@ -6,6 +6,19 @@ from analysis.hip_forge_safety import gate
 
 
 class Postflight(TestCase):
+    def test_precheck_is_counted_even_when_the_same_turn_recovers(self):
+        rows = [dict(round=1, promote=False, reasons=["precheck_duplicate_knobs"], retained=[]),
+                dict(round=2, promote=True, reasons=[], retained=["A"])]
+        guard = dict(stall_cooldowns=1, precheck_duplicate_knobs=3, early_stop_stalled=True)
+        result = explain(rows, guard=guard)
+        for k, v in guard.items():
+            self.assertEqual(result["counts"][k], v)
+        self.assertEqual(result["rejections"], {"precheck_duplicate_knobs": 1})
+        self.assertEqual(result["counts"]["promoted"], 1)
+        rows[0]["precheck_duplicate_knobs"] = 2
+        rows[1]["precheck_duplicate_knobs"] = 1
+        self.assertEqual(explain(rows)["counts"]["precheck_duplicate_knobs"], 3)
+
     def test_safety_exclusion_preserves_observations(self):
         keys = {f"task-d0-{arm}": arm for arm in ("origin", "M", "F", "K")}
         pair = dict(task="task", index=0, status="measured", final=1.3, eight=1.1)

@@ -57,6 +57,77 @@ class Eligibility(unittest.TestCase):
         g = {k: {**v, "mechanisms": []} for k, v in self.groups.items()}
         self.assertFalse(eligible(g, self.roots, [], 5)[0])
 
+    def test_stalled_pair_is_not_an_algorithm_result(self):
+        for first, second, reason in (
+            ("duplicate_device_code", "duplicate_device_code", "repeat_stall"),
+            ("repair_exhausted", "repair_exhausted", "repair_stall"),
+            ("unchanged_route", "unchanged_route", "unchanged_stall"),
+            ("unchanged_route", "precheck_duplicate_knobs", "repeat_stall"),
+            ("duplicate_device_code", "repair_exhausted", "repair_stall"),
+        ):
+            with self.subTest(first=first, second=second):
+                h = [dict(event("A"), statuses={}, reasons=[k]) for k in (first, second)]
+                h.insert(1, event("B"))
+                state = trend(h, "A", .9)
+                self.assertTrue(state["stall_cooldown"])
+                self.assertEqual(state["stall_exhausted"], ["a"])
+                self.assertEqual(state["last_stall_reason"], reason)
+                self.assertEqual(state["algorithm_exhausted"], [])
+                self.assertFalse(state["cooldown"])
+                self.assertEqual(eligible(self.groups, self.roots, h, 8)[0]["A"]["mechanisms"], ["b", "c"])
+
+    def test_distinct_stable_graphs_only_and_one_thaw_for_slow_groups(self):
+        loss = event("A")
+        unstable = event("A", status="unstable", graph="2")
+        dup = dict(loss, statuses={}, reasons=["duplicate_device_code"])
+        self.assertEqual(trend([loss, loss, unstable], "A", .9)["algorithm_exhausted"], [])
+        state = trend([loss, event("A", graph="2", status="flat")], "A", .9)
+        self.assertEqual(state["algorithm_exhausted"], ["a"])
+        self.assertFalse(state["stall_cooldown"])
+        self.assertFalse(trend([dup, unstable, dup], "A", .9)["stall_cooldown"])
+        self.assertFalse(trend([dup, event("A", win=True), dup], "A", .9)["stall_cooldown"])
+        unlock = event("B", "b", "new", "gain", True)
+        h = [dup, dup]
+        self.assertTrue(trend(h + [dict(unlock, graph_key=None)], "A", .9)["stall_cooldown"])
+        self.assertTrue(trend(h + [unlock], "A", 1.)["stall_cooldown"])
+        self.assertFalse(trend(h + [unlock], "A", .9)["stall_cooldown"])
+        self.assertTrue(trend(h + [unlock] + h + [unlock], "A", .9)["stall_cooldown"])
+
+    def test_three_group_failures_yield_without_using_up_an_algorithm(self):
+        h = [event("A", "a", status="unstable"), event("B"), event("A", "b", status="flat"),
+             dict(event("A", "c"), statuses={}, reasons=["unchanged_route"])]
+        allowed, blocked = eligible(self.groups, self.roots, h, 6)
+        self.assertEqual(blocked["A"], "target_stall_cooldown")
+        self.assertEqual(set(allowed), {"B", "C"})
+        self.assertFalse(trend(h, "A", .9)["algorithm_exhausted"])
+        self.assertIn("A", eligible({"A": self.groups["A"]}, {"A": "A"}, h, 6)[0])
+        self.assertIn("A", eligible(self.groups, self.roots, h + [event("B", win=True)], 6)[0])
+
+    def test_early_stop_requires_all_groups_stalled_or_exhausted(self):
+        from agent import hip_forge_schedule as scheduler
+        groups = {k: dict(v, mechanisms=["a"]) for k, v in self.groups.items()}
+        h = [dict(event(k), statuses={}, reasons=["duplicate_device_code"]) for k in groups for _ in range(2)]
+        offered, blocked = eligible(groups, self.roots, h, 5)
+        self.assertFalse(offered)
+        self.assertEqual(set(blocked.values()), {"stall_cooldown"})
+        self.assertEqual(scheduler.stop_reason(blocked), "all_groups_stalled_or_exhausted")
+        self.assertEqual(scheduler.stop_reason({**blocked, "A": "budget"}), "no_eligible_group")
+        self.assertEqual(scheduler.stop_reason({}), "no_eligible_group")
+
+    def test_last_mechanism_stall_does_not_resurrect_a_yielded_target(self):
+        from agent.hip_forge_schedule import stop_reason
+        groups = {"A": self.groups["A"], "B": dict(self.groups["B"], mechanisms=["a"])}
+        h = [event("A", m, status="unstable") for m in "abc"]
+        failures = [dict(event("B"), statuses={}, reasons=["repair_exhausted"])] * 2
+        trace = {}
+        allowed, blocked = eligible(groups, self.roots, h + failures, 6, cooldowns=trace)
+        self.assertEqual(allowed, {})
+        self.assertEqual(stop_reason(blocked), "all_groups_stalled_or_exhausted")
+        self.assertEqual(trace["A"]["target_stall_cooldown"], ["unstable"] * 3)
+        self.assertEqual(trace["B"]["a"], "repair_stall")
+        # If B had already cooled before A's third miss, A never had a legal alternative.
+        self.assertIn("A", eligible(groups, self.roots, failures + h, 6)[0])
+
 
 class CrossDeployment(unittest.TestCase):
     def test_only_directory_prefix_may_differ(self):

@@ -7,7 +7,7 @@ import time
 
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, sha
-from agent.hip_forge_schedule import StopBudget
+from agent.hip_forge_schedule import StopBudget, stall_reason
 from agent.hip_skeleton_agent import validate_xgrammar_schema
 from optimization.hip_geometry_routing import group_shapes, variant_for
 
@@ -21,7 +21,9 @@ JUDGE = (
     "PyTorch. Target untried slow groups first, especially large positive excess_us. Do not spend "
     "early rounds on fast shapes when slow calls dominate. Where prior attempts failed, distinguish "
     "numerical failures, device-equivalent proposals and timing variability. Adapt the mechanism "
-    "to the failure; avoid repeating the same configuration. Then consider unexplored groups and "
+    "to the failure. Do not repeat any tried_knobs_by_target entry. Use last_stall_reason to "
+    "change the hypothesis without treating a duplicate or failed repair as timing evidence. "
+    "Then consider unexplored groups and "
     "actionable bottlenecks. Explain one alternative and why it waits. Propose a falsifiable "
     "implementation hypothesis, its scope and a stopping test. Do not assume a fixed schedule. "
     "Logical bandwidth and compute estimates are not measured hardware counters. Never invent "
@@ -103,6 +105,56 @@ def judge_schema(groups):
                    "scope": STRING, "falsifier": STRING, "alternative": STRING})
 
 
+def proposal_identity(locked, actual):
+    """Use decoded knobs, exact body and launch, or a replacement on its actual slot parent."""
+    scope = {"task": locked["context"]["task_key"], "target": locked["regime"],
+             "version": locked["regime_version"], "mechanism": locked["mechanism"]}
+    if actual["action"] == "slot_patch":
+        scope["slot_parent"] = locked["source"]
+    item = {"fingerprint": digest([scope, actual]), "version": scope["version"]}
+    if actual["action"] == "instantiate_skeleton":
+        item["knobs"] = {k: v for k, v in actual.items() if k != "action"}
+    if "slot_parent" in scope:
+        item["slot_parent"] = scope["slot_parent"]
+    return item
+
+
+def proposal_memory(current, history, targets):
+    """One arm only. Record the first charged attempt, never expose historical kernel text."""
+    rows = group_shapes(current)
+    tried, last = {}, {}
+    for rid in targets:
+        version = digest({"rows": rows[rid], "splits": current.custom_splits})
+        entries = {}
+        last[rid] = None
+        for r in history:
+            if r.get("target") != rid:
+                continue
+            last[rid] = stall_reason(r)
+            for i, attempt in enumerate(r.get("attempts", [])):
+                item = attempt.get("proposal")
+                if not item or item["version"] != version:
+                    continue
+                if "slot_parent" in item and item["slot_parent"] != variant_for(current, rid).source_sha256:
+                    continue
+                key = item["fingerprint"]
+                entries.setdefault(key, {"round": r["round"], "attempt": i, "mechanism": r["mechanism"],
+                                         **{k: item[k] for k in ("fingerprint", "knobs") if k in item}})
+        tried[rid] = list(entries.values())
+    return {"tried_knobs_by_target": tried, "last_stall_reason": last}
+
+
+def duplicate_rejection(locked, reply, proposal, tried):
+    prior = next((r for r in tried if r["fingerprint"] == proposal["fingerprint"]), None)
+    if prior is None:
+        return None
+    return {"stage": "precheck_duplicate_knobs", "binding": digest(locked), "response": reply,
+            "previous_round": prior["round"], "previous_attempt": prior["attempt"],
+            "fingerprint": prior["fingerprint"],
+            "diagnostic": "Already submitted for this group. Choose an untried implementation "
+                          "within the locked mechanism. Another duplicate ends this turn."}
+
+
 def judge_payload(context, current, receipt, selection, history):
     option_groups = {}
     for rid, group in selection["groups"].items():
@@ -118,7 +170,8 @@ def judge_payload(context, current, receipt, selection, history):
                           "attempts": group["visits"], "split_evidence": bool(group.get("split_options"))})
     attention.sort(key=lambda r: (not bool(r["slow_shapes"]), bool(r["attempts"]),
                                   not r["split_evidence"], -r["excess_us"], r["worst"]))
-    return {"attention": attention, "context": context, "round": len(history) + 1, "remaining": selection["remaining"],
+    return {**proposal_memory(current, history, option_groups),
+            "attention": attention, "context": context, "round": len(history) + 1, "remaining": selection["remaining"],
             "portfolio": receipt["candidate_id"], "route": selection["route"],
             "contract": {"axes": list(current.abi.axes), "precision": list(current.abi.precision_rules)},
             "device": {"arch": "gfx936", "wave": 64, "CUs": 80, "LDS_bytes": 65536},
@@ -178,7 +231,8 @@ def verify_binding(locked, **kwargs):
 
 
 def repair_binding(locked, failure, count):
-    require(1 <= count <= 2 and failure["stage"].startswith(("gate0", "gate1", "gate2"))
+    require(1 <= count <= 2 and (failure["stage"].startswith(("gate0", "gate1", "gate2"))
+            or failure["stage"] == "precheck_duplicate_knobs")
             and failure["binding"] == digest(locked) and failure["response"] and failure["diagnostic"],
             "unauthorized repair")
     return digest({"round_binding": locked, "failure": failure, "repair_count": count})

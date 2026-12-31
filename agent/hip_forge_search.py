@@ -13,10 +13,11 @@ from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
 from analysis.hip_forge_mechanism import difference
 from agent.hip_forge_promotion import challenge, inspect_unchanged, preserved
 from agent.hip_forge_roles import (
-    JUDGE, ModelFailure, binding, choices, invoke, judge_payload, judge_schema, repair_binding, verify_binding,
+    JUDGE, ModelFailure, binding, choices, duplicate_rejection, invoke, judge_payload, judge_schema,
+    proposal_identity, repair_binding, verify_binding,
 )
 from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
-from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection
+from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection, stop_reason
 from agent.hip_skeleton_agent import GateOutcome, materialize_candidate_variant
 from optimization.hip_forge_gates import admit, measure, replay
 from optimization.hip_forge_profile import attach
@@ -146,6 +147,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
             record["reasons"] = ["split_validation_failed", error.failed_stage]
         return installed
     rejected = []
+    corrected_duplicate = False
     for attempt in range(3):
         tag = verify_binding(locked, **check)
         if attempt:
@@ -153,7 +155,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         tag = tag[:20]
         step = folder / f"code-{attempt}"
         spec, options = proposal_request(current.task_key, mechanism, tag, rejected)
-        payload = code_payload(current, locked, group, decision, recent, failure=failure, options=options)
+        payload = code_payload(current, locked, group, decision, recent, failure=failure, options=options,
+                               history=history)
         payload.update(ticket=tag, repairs_remaining=2-attempt)
         role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
         reply = invoke(transport, budget, role=role,
@@ -166,6 +169,19 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         record["attempts"].append(log)
         decoded = decode_proposal(reply, options)
         actual = implementation(decoded)
+        log["proposal"] = proposal_identity(locked, actual)
+        duplicate = duplicate_rejection(locked, reply, log["proposal"], payload["tried_knobs_by_target"][target])
+        if duplicate:
+            log["stage"] = duplicate["stage"]
+            save(step / "rejection.json", duplicate)
+            if arm == "F" or corrected_duplicate or attempt == 2:
+                record["reasons"] = [log["stage"]] + (["scheduled_skip"] if arm == "F" else [])
+                return None
+            # The correction spends one of the original two repairs. No extra call or build allowance.
+            corrected_duplicate = True
+            failure = duplicate
+            rejected.append(actual)
+            continue
         if actual in rejected:
             log["stage"] = "gate0_repeated_failure"
             save(step / "rejection.json", {"stage": log["stage"], "binding": check_id,
@@ -263,7 +279,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
                 offer["groups"][rid]["split_options"] = options
         save(folder / "offer.json", offer)
         if not offer["groups"]:
-            stop = "no_eligible_group"
+            stop = stop_reason(offer["blocked"])
             break
         item = {"round": turn, "parent_id": receipt["candidate_id"], "promote": False}
         installed = None

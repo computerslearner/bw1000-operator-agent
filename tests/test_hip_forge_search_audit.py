@@ -10,6 +10,17 @@ from agent.hip_forge_runtime import sha
 
 
 class SearchReplay(unittest.TestCase):
+    def test_stall_counts_are_transitions_and_charge_recovered_proposals(self):
+        from analysis import hip_forge_search_audit as audit
+        h = [{"attempts": [{"stage": "precheck_duplicate_knobs"}, {}]}, {},
+             {"attempts": [{"stage": "precheck_duplicate_knobs"}, {"stage": "precheck_duplicate_knobs"}]}]
+        offered = [{"stall_cooldowns": info} for info in (
+            {}, {"A": {"m": "repeat_stall"}}, {"A": {"m": "repeat_stall"}},
+            {"A": {"m": "repeat_stall"}, "B": {"target_stall_cooldown": ["loss", "flat", "unstable"]}})]
+        self.assertEqual(audit.stall_counts(offered, h, "all_groups_stalled_or_exhausted"),
+                         dict(stall_cooldowns=2, precheck_duplicate_knobs=3, early_stop_stalled=True))
+        self.assertFalse(audit.stall_counts(offered[:3], h, "round_limit")["early_stop_stalled"])
+
     def test_failed_build_and_each_side_of_each_window_are_charged(self):
         with TemporaryDirectory() as d:
             root = Path(d)

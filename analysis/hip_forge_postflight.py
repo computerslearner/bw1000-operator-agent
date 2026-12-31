@@ -14,9 +14,14 @@ from analysis.hip_forge_search_audit import trajectory
 from runner.contract import ROOT
 
 
-def explain(steps):
+GUARD_FIELDS = ("stall_cooldowns", "precheck_duplicate_knobs", "early_stop_stalled")
+
+
+def explain(steps, *, guard=None):
     """Count actual trial outcomes. Groups can lose several gains on a single rejected trial."""
-    counts = Counter()
+    counts = Counter({key: (guard or {}).get(key, 0) for key in GUARD_FIELDS})
+    if guard is None:
+        counts["precheck_duplicate_knobs"] = sum(r.get("precheck_duplicate_knobs", 0) for r in steps)
     failures = Counter()
     uninstalled = []
     changes = []
@@ -33,7 +38,9 @@ def explain(steps):
             continue
         reasons = set(step.get("reasons", []))
         statuses = step.get("statuses", {})
-        if "unchanged_route" in reasons:
+        if "precheck_duplicate_knobs" in reasons:
+            category = "precheck_duplicate_knobs"
+        elif "unchanged_route" in reasons:
             category = "unchanged_route"
         elif "repeated_repair" in reasons:
             category = "repeated_repair"
@@ -92,7 +99,8 @@ def audit_member(task, index, arm, original, *, root=ROOT):
     data = {"reference": baseline["source"], "entry": item, "formal_performance_eligible": False}
     if arm != "origin":
         start = origin(block / "q07" / (stem(task, index) + "origin"))
-        data.update(metrics=task_metrics(task, item, baseline, start), diagnostics=explain(item.get("rounds", [])),
+        data.update(metrics=task_metrics(task, item, baseline, start),
+                    diagnostics=explain(item.get("rounds", []), guard=item),
                     start=start["source"])
     receipt = audit_path(block, arm, name)
     require(receipt.resolve() == audit_path(block.resolve(), arm, name) and not receipt.is_symlink(),
@@ -171,6 +179,7 @@ def assemble(original, hashes, *, core_only, precision=None, root=ROOT):
                     trials.append(item)
     require(set(hashes) == expected, "unregistered observation")
     data = panel(sources, trials, list(references.values()), core_only=core_only)
+    data["stall_totals"] = {key: sum(t.get(key, 0) for t in trials) for key in GUARD_FIELDS}
     data.update(receipts=hashes, measured_pairs=pair_summary(data["paired"]))
     if precision is not None:
         raw = precision["items"]["final"]

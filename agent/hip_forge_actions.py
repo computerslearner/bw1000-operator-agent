@@ -7,7 +7,7 @@ import json
 import re
 
 from agent.hip_forge_generation import _fragment, _RULES, materialize, numerical_contract, public_helpers, schema_for
-from agent.hip_forge_roles import STRING, enum, schema, validate
+from agent.hip_forge_roles import STRING, enum, proposal_memory, schema, validate
 from agent.hip_forge_runtime import require
 from agent.hip_skeleton_agent import build_gen_coder_payload, materialize_candidate_variant
 from optimization.hip_geometry_routing import group_shapes, variant_for
@@ -131,6 +131,8 @@ def proposal_prompt(action, repair=False, single=False):
     role = "one autonomous engineer" if single else ("Debugger" if repair else "Coder")
     instruction = (
         f"You are {role}. Follow the locked target, mechanism and current parent. "
+        "Never resubmit a tried_knobs_by_target entry. Check last_stall_reason. Changing only the "
+        "explanation is not a new proposal. For source edits change the executable implementation. "
         "Preserve the mathematical and precision contract. No test-specific behavior, hidden data, "
         "shape IDs, exact geometry matching, external memory or new kernels. "
         "Keep steps under 30 words and risk under 15 words. No analysis in these fields. JSON only. "
@@ -178,7 +180,7 @@ def constraints(task, mechanism=""):
             "Items per thread multiply vector width and reduce the number of blocks."]
 
 
-def code_payload(current, locked, group, decision, recent, *, failure=None, options=None):
+def code_payload(current, locked, group, decision, recent, *, failure=None, options=None, history=()):
     rid = locked["regime"]
     parent = variant_for(current, rid)
     action = action_of(locked["mechanism"])
@@ -193,7 +195,8 @@ def code_payload(current, locked, group, decision, recent, *, failure=None, opti
                               "cooperative tile loads and barriers. Guard loads and stores separately.")
     if action == "instantiate_skeleton":
         contract.pop("helpers")
-    data = {"binding": locked, "intent": decision, "contract": contract, "numerics": numerics,
+    data = {**proposal_memory(current, history, [rid]),
+            "binding": locked, "intent": decision, "contract": contract, "numerics": numerics,
             "parent": {"source": parent.hip_source, "launch": parent.launch_spec.to_dict()},
             "evidence": group, "earlier_same_group": recent[-2:]}
     if action == "instantiate_skeleton":
