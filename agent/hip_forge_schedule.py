@@ -186,6 +186,12 @@ def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_
     groups = observations(portfolio, receipt)
     for rid, info in groups.items():
         info["mechanisms"] = list(actions[rid])
+        if portfolio.task_key == "reduce_sum_v1":
+            info["arithmetic"] = (
+                "Signed FP16 input, FP32 output and accumulation. Cancellation can dominate long rows. "
+                "fp32 discards local and cross-lane rounding residuals; compensated_fp32 carries both "
+                "through merges at additional instruction cost."
+            )
         info["affordable"] = True
         try:
             budget.check_round(len(info["details"]), dual=dual, requests=challenger_requests)

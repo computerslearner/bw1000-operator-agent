@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from agent.hip_forge_actions import actions, catalog, materialize_action, proposal_schema
 from agent.hip_forge_generation import digest, save, check_body_precision
 from agent.hip_forge_schedule import Ledger, Limits
-from agent.hip_forge_roles import ModelFailure, invoke
+from agent.hip_forge_roles import ModelFailure, invoke, prior_summary
 from runner.compiler import _metadata
 from agent.hip_forge_roles import binding, repair_binding, verify_binding
 from optimization.hip_geometry_routing import variant_for
@@ -19,6 +19,12 @@ from optimization.hip_safe_baseline import build_safe_portfolio
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_failed_choices_expose_stage_and_knobs_only(self):
+        attempt = dict(stage="gate2_published", knobs={"vec_width": 2}, source="text", ticket="old")
+        record = dict(attempts=[attempt, {"role": "debugger"}], parent_id="parent", decision="old")
+        self.assertEqual(prior_summary(record), {"parent_id": "parent", "rejected_configurations": [
+            {"stage": "gate2_published", "knobs": {"vec_width": 2}}]})
+
     def test_charged_truncation_and_unavailable_service(self):
         with TemporaryDirectory() as directory:
             b = Ledger(Limits(1, 5, 20000, 600, 60, 120, 100, 260))

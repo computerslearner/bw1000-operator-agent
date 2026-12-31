@@ -66,7 +66,16 @@ def generation_prompt(mode, repair, task):
             "block sum helpers lose rounding residuals. Avoid collapsing to a single float before "
             "the final store. Choose the parallel organization yourself. No FP64."
         )
+    if task in ("softmax_v1", "layernorm_compat_v1", "rmsnorm_v1", "residual_rmsnorm_v1"):
+        prompt += (
+            " For row statistics, assess synchronization cost across row widths. Prefer wave-local "
+            "ownership when it avoids redundant barriers and stays within register limits. A wave64 "
+            "collective broadcasts to all its lanes. If multiple independent rows share a block, "
+            "a block-wide reduction mixes their data. Handle inactive lanes with neutral values."
+        )
     return prompt
+
+
 _RULES = (
     "Use the declared precision, shapes and ABI. A block reduction helper takes one scalar "
     "per thread and a shared scratch array of 16 values, returns the result to all threads, "

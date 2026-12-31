@@ -93,6 +93,10 @@ class GenerationContractTests(unittest.TestCase):
             self.assertIn("rounding residuals", msg)
             self.assertNotIn("rounding residuals", generation_prompt("body", repair, "silu_fp16_dev_v1"))
             self.assertIn("<required_symbol>", generation_prompt("raw", repair, "reduce_sum_v1"))
+            row = generation_prompt("body", repair, "softmax_v1")
+            self.assertIn("independent rows", row)
+            self.assertNotIn("threads_per_row", row)
+            self.assertNotIn("independent rows", generation_prompt("body", repair, "matmul_v1"))
         failure = GateOutcome(False, "gate2_correctness", "L04/uniform-s12345: bad=1 max_err=2e-5")
         self.assertEqual(_public(failure)["diagnostic"], "L04/uniform: bad=1 max_err=2e-5")
 

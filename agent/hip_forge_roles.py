@@ -19,7 +19,9 @@ JUDGE = (
     "Use measured full-call wall time, worst shape, coverage, recent mixed results, cost and "
     "hardware facts. Inspect the attention list before deciding. A ratio below 1 means slower than "
     "PyTorch. Target untried slow groups first, especially large positive excess_us. Do not spend "
-    "early rounds on fast shapes when slow calls dominate. Then consider unexplored groups and "
+    "early rounds on fast shapes when slow calls dominate. Where prior attempts failed, distinguish "
+    "numerical failures, device-equivalent proposals and timing variability. Adapt the mechanism "
+    "to the failure; avoid repeating the same configuration. Then consider unexplored groups and "
     "actionable bottlenecks. Explain one alternative and why it waits. Propose a falsifiable "
     "implementation hypothesis, its scope and a stopping test. Do not assume a fixed schedule. "
     "Logical bandwidth and compute estimates are not measured hardware counters. Never invent "
@@ -105,9 +107,7 @@ def judge_payload(context, current, receipt, selection, history):
     option_groups = {}
     for rid, group in selection["groups"].items():
         previous = [e for e in history if e.get("target") == rid][-3:]
-        recent = [{k: e[k] for k in ("round", "mechanism", "statuses", "timing", "knobs", "reasons",
-                                      "promote", "isa_delta", "parent_id", "graph_key") if k in e}
-                  for e in previous]
+        recent = [prior_summary(e) for e in previous]
         option_groups[rid] = {**group, "prior_attempts": recent}
     attention = []
     for name, group in option_groups.items():
@@ -125,6 +125,18 @@ def judge_payload(context, current, receipt, selection, history):
             "groups": option_groups, "budget": selection["budget"],
             "units": "us=full call median; vs_torch=PyTorch time / HIP time; "
                      "logical_GB_s=minimum tensor bytes / us / 1000; prior attempts carry original parents."}
+
+
+def prior_summary(entry):
+    """Surface the failed legal choices, without transferring code or the old hypothesis."""
+    fields = ("round", "mechanism", "statuses", "timing", "knobs", "reasons", "promote",
+              "isa_delta", "parent_id", "graph_key")
+    info = {k: entry[k] for k in fields if k in entry}
+    failures = [{k: log[k] for k in ("stage", "knobs") if k in log}
+                for log in entry.get("attempts", []) if "stage" in log]
+    if failures:
+        info["rejected_configurations"] = failures
+    return info
 
 
 def target_of(choice):
