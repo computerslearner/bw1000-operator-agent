@@ -307,7 +307,10 @@ def worker(args):
             context["test_channel"] = args["experiment"]
     save(out / "context.json", context)
     begin = time.monotonic()
-    if args["experiment"] == "windows":
+    if args["experiment"] == "reference":
+        from analysis.hip_forge_reference import remeasure
+        summary = remeasure(engine, Path(os.environ["BASE"]), out)
+    elif args["experiment"] == "windows":
         summary = check_windows(engine, out, safety)
     elif args["experiment"] == "routing":
         summary = check_routing(engine, out, safety, context)
@@ -333,7 +336,7 @@ def worker(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
-    parser.add_argument("--experiment", choices=["generation", "windows", "routing", *START_PROBES], default="generation")
+    parser.add_argument("--experiment", choices=["generation", "reference", "windows", "routing", *START_PROBES], default="generation")
     parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
