@@ -1,5 +1,6 @@
 """Cross-branch guards are primary controls, never evidence for promoting the edited group."""
 from contextlib import ExitStack
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -11,8 +12,56 @@ from agent.hip_forge_schedule import Ledger, Limits, StopBudget
 from agent.hip_forge_search import summarize
 
 
+class SeparationTests(TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.raw = {"shapes": {"stable": {"status": "gain"}, "noisy": {
+            "status": "unstable", "speedups": [3., 3., 3.], "max_iqr": .15, "aa_drift": .02}}}
+
+    def windows(self, name, *, spike=4., variation=.012):
+        path = self.root / name
+        path.mkdir()
+        runs = []
+        for i in range(5):
+            report = path / f"{i}.json"
+            def side(us):
+                return {"wall_group_mean_us": {"samples_us": us}}
+            row = {"shape_id": "noisy", "reference": side([12.] * 15),
+                   "candidate": side([11.8] * 15 if i < 2 else [4.] * 14 + [spike if i == 4 else 4.])}
+            report.write_text(json.dumps({"timing": {"shapes": [row]}}))
+            runs.append({"report": {"path": str(report)}, "summary": {"shapes": {
+                "noisy": {"candidate": {"relative_iqr": .15 if i < 2 else variation}}}}})
+        (path / "five_windows.json").write_text(json.dumps(runs))
+
+    def decision(self, *, repeat=False, c0=("noisy",)):
+        return gate.separate_c0(self.root, "vs-parent", self.raw, set(self.raw["shapes"]), set(c0),
+                                first=self.raw if repeat else None)
+
+    def test_mixed_gain_with_noisy_c0_retains_raw_status_and_both_complete_passes(self):
+        self.windows("vs-parent")
+        self.windows("vs-parent-repeat")
+        proof = self.decision(repeat=True)
+        self.assertEqual(set(proof), {"noisy"})
+        self.assertEqual(proof["noisy"]["samples"], [210, 90])
+        self.assertAlmostEqual(proof["noisy"]["lower_ratio"], 11.8/4)
+        self.assertEqual(self.raw["shapes"]["noisy"]["status"], "unstable")
+        self.assertFalse(self.decision(c0=()))
+        self.raw["shapes"]["stable"]["status"] = "loss"
+        self.assertFalse(self.decision())
+
+    def test_repeat_cannot_erase_a_slow_group_or_unstable_challenger(self):
+        self.windows("vs-parent", spike=11.9)
+        self.windows("vs-parent-repeat")
+        self.assertFalse(self.decision(repeat=True))
+        self.windows("vs-anchor", variation=.041)
+        self.assertFalse(gate.separate_c0(self.root, "vs-anchor", self.raw, set(self.raw["shapes"]), {"noisy"}))
+
+
 class GuardTests(TestCase):
-    def play(self, *, a="gain", b="flat", c="flat", later=False, rechecks=0, dual=True, split=False, watch=()):
+    def play(self, *, a="gain", b="flat", c="flat", later=False, rechecks=0, dual=True, split=False,
+             watch=(), mixed=False, separation=False):
         def measured(key, one, two, three):
             return dict(candidate_id=key, pci="card", input_hash="inp", environment_id="E",
                         report=key, report_sha256="h", wall={"A": one, "B": two, "C": three})
@@ -22,21 +71,24 @@ class GuardTests(TestCase):
         anchor = measured("base", 1., 2., 3.) if dual else parent
         if split:
             first["wall"]["B"] = reload["wall"]["B"] = 1.4
+        if mixed:
+            first["wall"]["B"] = reload["wall"]["B"] = 4.
         called = []
         results = {}
         def pair(engine, left, trial, targets, path, **kw):
             called.append((path.name, sorted(targets)))
             status = {"A": a, "B": b, "C": c}
-            results[path] = {"shapes": {s: {"status": status[s], "speedups": [{
+            results[path] = {"shapes": {s: {"status": status[s], "gate": .03, "speedups": [{
                 "gain": 1.2, "loss": .85, "flat": 1., "unstable": 1.05}[status[s]]] * 3} for s in targets}}
             return results[path]
         def graphs(_, key):
-            return {k: dict(graph_sha256=(key if k == "A" else k),
+            return {k: dict(graph_sha256=(key if k == "A" or (mixed and k == "B" and key == "x") else k),
                             code_and_launch_sha256=(key if k == "A" else k)) for k in "ABC"}
         with ExitStack() as stack:
             d = Path(stack.enter_context(TemporaryDirectory()))
             ok = SimpleNamespace(passed=True)
-            for name, opts in dict(affected=dict(return_value=set("ABC" if split else "A")), task_shapes=dict(return_value=[]),
+            edited = "ABC" if split else ("AB" if mixed else "A")
+            for name, opts in dict(affected=dict(return_value=set(edited)), task_shapes=dict(return_value=[]),
                                    verify_routes=dict(side_effect=graphs), graph_map=dict(side_effect=lambda key: graphs(None,key)),
                                    read=dict(side_effect=lambda v: v),
                                    evaluate=dict(side_effect=[(first, ok), (reload, ok)]),
@@ -48,9 +100,20 @@ class GuardTests(TestCase):
                                   parent=SimpleNamespace(task_key="demo", custom_splits=()),
                                   parent_eval=parent, anchor_eval=anchor, trial=SimpleNamespace(custom_splits=(1,)),
                                   rechecks=rechecks, folder=d / "case", watch=watch,
-                                  context={"arm":"M2"} if split or watch else {})
+                                  context={"arm":"M2", "c0_separation": separation} if split or watch or mixed else {})
             self.assertTrue((d / "case/targets.json").is_file())
         return data, called
+
+    def test_mixed_proof_applies_to_both_pairs_without_changing_durable_classification(self):
+        self.assertFalse(self.play(mixed=True, b="unstable")[0]["promote"])
+        with patch.object(gate, "separate_c0", return_value={"B": {"lower_ratio": 2.}}) as check:
+            result, calls = self.play(mixed=True, b="unstable", separation=True)
+        self.assertTrue(result["promote"])
+        self.assertEqual([call.args[4] for call in check.call_args_list], [{"B"}, {"A", "B"}])
+        self.assertEqual(calls, [("vs-parent", ["A", "B"]), ("vs-anchor", ["A", "B"])])
+        self.assertEqual(summarize(result)["statuses"]["B"], "unstable")
+        self.assertEqual(set(summarize(result)["c0_separation"]), {"vs-parent", "vs-anchor"})
+        self.assertTrue(result["reload_verdict"]["promote"])
 
     def test_split_checks_whole_domain_but_rewards_only_changed_device_paths(self):
         data, calls = self.play(split=True)

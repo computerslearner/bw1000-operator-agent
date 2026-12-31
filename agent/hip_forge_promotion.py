@@ -6,7 +6,7 @@ from statistics import median
 
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import evaluate, read, require, restore, snapshot
-from optimization.hip_forge_gates import measure, replay
+from optimization.hip_forge_gates import NOISE, measure, replay
 from optimization.hip_geometry_routing import affected, decide, graph_map, verify_routes
 from optimization.shape_registry import task_shapes
 
@@ -64,6 +64,40 @@ def inherited_preserved(pair, inherited, observers):
     return (checked_subset(pair, inherited - observers)
             and all(pair["shapes"][s]["status"] == "unstable" or checked_subset(pair, {s})
                     for s in observers))
+
+
+def separate_c0(folder, name, pair, ids, c0_ids, *, first=None):
+    """Optional M2 comparison on a mixed group. Never change the raw five-window decision."""
+    rows = pair["shapes"]
+    statuses = {rows[s]["status"] for s in ids}
+    if not {"gain", "unstable"} <= statuses <= {"gain", "flat", "unstable"}:
+        return {}
+    passes = [(name, pair)] if first is None else [(name, first), (name + "-repeat", pair)]
+    proof = {}
+    for sid in sorted(ids & c0_ids):
+        row = rows[sid]
+        if row["status"] != "unstable" or max(row["max_iqr"], row["aa_drift"]) <= NOISE:
+            continue
+        baseline, challenger, spread = [], [], []
+        for path, _ in passes:
+            # measure() and replay() have already bound each full window to its two reports.
+            windows = read(folder / path / "five_windows.json")
+            for i, window in enumerate(windows):
+                report = read(window["report"]["path"])
+                timing = next(x for x in report["timing"]["shapes"] if x["shape_id"] == sid)
+                baseline.extend(timing["reference"]["wall_group_mean_us"]["samples_us"])
+                peer = timing["candidate"]["wall_group_mean_us"]["samples_us"]
+                if i < 2:
+                    baseline.extend(peer)
+                else:
+                    challenger.extend(peer)
+                    spread.append(window["summary"]["shapes"][sid]["candidate"]["relative_iqr"])
+        bound = max(.03, 3 * max(p["shapes"][sid]["aa_drift"] for _, p in passes))
+        lower = min(baseline) / max(challenger)
+        if max(spread) <= NOISE and lower > 1 + bound:
+            proof[sid] = {"samples": [len(baseline), len(challenger)], "lower_ratio": lower,
+                          "max_challenger_iqr": max(spread), "gate": bound}
+    return proof
 
 
 def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, context,
@@ -150,6 +184,25 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
     if not inherited_preserved(parent_pair, set(early) | inherited, observers):
         observation["local_gains"] = sorted(sid for sid in ids if parent_pair["shapes"][sid]["status"] == "gain")
         return finish("early_cross_branch_not_preserved")
+    def scoring_view(raw, name):
+        if context.get("arm") != "M2" or not context.get("c0_separation"):
+            return raw
+        at_origin = ids
+        if name == "vs-parent":
+            c0 = graph_map(read(anchor_eval["report"]))
+            at_origin = {s for s in ids if c0[s]["graph_sha256"] == parent_graphs[s]["graph_sha256"]}
+        proof = separate_c0(folder, name, raw, ids, at_origin, first=observation.get(name + "_first"))
+        if not proof:
+            return raw
+        observation.setdefault("c0_separation", {})[name] = proof
+        # This view is used only by the changed-branch decision and its reload.
+        # The original statuses remain in parent_pair, anchor_pair and search history.
+        scores = dict(raw["shapes"])
+        for sid in proof:
+            scores[sid] = {**scores[sid], "status": "gain", "basis": "c0_separation"}
+        return {**raw, "shapes": scores}
+
+    parent_pair = scoring_view(parent_pair, "vs-parent")
     other = parent_eval["candidate_id"] != anchor_eval["candidate_id"]
     statuses = [parent_pair["shapes"][sid]["status"] for sid in ids]
     anchor_pair = None
@@ -158,6 +211,7 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
         observation["anchor_pair"] = anchor_pair
         if not inherited_preserved(anchor_pair, inherited, observers):
             return finish("inherited_anchor_not_preserved")
+        anchor_pair = scoring_view(anchor_pair, "vs-anchor")
     verdict = decide(affected_ids=ids, parent=parent_eval, trial=trial_eval, anchor=anchor_eval,
                      protected=protected, versus_parent=parent_pair, versus_anchor=anchor_pair)
     observation.update(local_gains=verdict["local_gains"], verdict=verdict)

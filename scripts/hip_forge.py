@@ -308,6 +308,8 @@ def worker(args):
         context.update(cohort=args["cohort"], index=args["index"])
         if args["experiment"] == "search":
             context["arm"] = args["arm"]
+            if args.get("c0_separation"):
+                context["c0_separation"] = True
     elif args["experiment"] == "calibrate":
         context["arm"] = "M"
     elif args["experiment"] == "fixed":
@@ -387,6 +389,8 @@ def main(argv=None):
     sampling.add_argument("--seed", type=int)
     sampling.add_argument("--index", type=int, choices=(0, 1, 2))
     parser.add_argument("--arm", choices=("M", "K", "F", "M2"))
+    parser.add_argument("--c0-separation", action="store_true",
+                        help="M2 experimental full-sample comparison against a noisy original graph")
     parser.add_argument("--safety", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--profile-initial", action="store_true")

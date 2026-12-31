@@ -32,7 +32,8 @@ def summarize(outcome):
     return {"graph_key": outcome.get("graph_key"), "statuses": {s: r["status"] for s, r in rows.items()},
             "timing": {s: {k: round(r[k], 5) for k in ("median", "max_iqr", "aa_drift") if k in r}
                        for s, r in rows.items()}, "promote": outcome["promote"], "reasons": outcome["reasons"],
-            "local_gains": outcome["local_gains"], "rechecks": outcome["rechecks"]}
+            "local_gains": outcome["local_gains"], "rechecks": outcome["rechecks"],
+            **({"c0_separation": outcome["c0_separation"]} if "c0_separation" in outcome else {})}
 
 
 def protection(anchor, history):
