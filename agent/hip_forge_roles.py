@@ -140,11 +140,17 @@ def m2_order(groups):
     return sorted(groups, key=priority)
 
 
+def m2_choices(group):
+    """Put actionable evidence first. Keep all legal alternatives for the Judge."""
+    return sorted(group["mechanisms"], key=lambda m: (
+        0 if m.startswith("split/") else 1 if m in (MASKED_B_SLOT, MASKED_PIPELINE) else 2))
+
+
 def m2_schema(groups):
     fields = {}
     for i, rid in enumerate(m2_order(groups)):
         fields[f"rank_{i}"] = {"type": "integer", "enum": list(range(1, len(groups)+1))}
-        fields[f"choice_{i}"] = enum(groups[rid]["mechanisms"])
+        fields[f"choice_{i}"] = enum(m2_choices(groups[rid]))
         fields[f"idea_{i}"] = STRING
     return schema(fields)
 
@@ -241,17 +247,21 @@ def m2_costs(task):
         "packing independent waves per block to amortize dispatch. Check active lanes and grid fill.")
 
 
-def m2_recent(history, rid):
+def m2_recent(history, rid, group):
+    """Use the same order as the visible geometry even after a split or JSON key sort."""
     rows = []
+    keys = [d["shape"] for d in group["details"]]
     for r in history:
         if r.get("target") == rid:
             issue = stall_reason(r)
             if not issue and not r.get("promote") and r.get("reasons"):
                 issue = r["reasons"][0].split(":")[-1]
+            timing = r.get("timing", {})
+            direct = [[timing[s].get("median"), r["statuses"][s]] if s in timing else None for s in keys]
             rows.append({"round": r["round"], "mechanism": r["mechanism"], "promoted": r["promote"],
                          "outcome": issue, "knobs": r.get("knobs", {}),
-                         "max_iqr": max((d.get("max_iqr",0) for d in r.get("timing", {}).values()), default=None),
-                         "direct": [d.get("median") for d in r.get("timing", {}).values()]})
+                         "max_iqr": max((d.get("max_iqr",0) for d in timing.values()), default=None),
+                         "direct": direct if timing else []})
     return rows[-3:]
 
 
@@ -263,8 +273,8 @@ def m2_plan_payload(current, groups, history, stage, remaining):
         gap = sum(d["us"] * max(0, 1 - d["vs_torch"] / 1.5) for d in item["details"])
         rows.append({"i": i, "group": rid, "implementation": item["implementation"],
                      "contrast_layout": item.get("contrast"), "gap_us_to_1_5": round(gap, 3),
-                     "choices": item["mechanisms"], "events": item["events"], "pending": item["pending"],
-                     "details": m2_geometry(item), "recent": m2_recent(history, rid),
+                     "choices": m2_choices(item), "events": item["events"], "pending": item["pending"],
+                     "details": m2_geometry(item), "recent": m2_recent(history, rid, item),
                      "pmc": item.get("same_graph_initial_pmc", {}).get("metrics")})
         if item.get("unblocks"):
             rows[-1]["unblocks"] = item["unblocks"]
@@ -279,7 +289,8 @@ def m2_plan_payload(current, groups, history, stage, remaining):
                 "only the first with two barriers per tile. Consider pipelining masked loads and MMAC.")
     return {"task": current.task_key, "axes": list(current.abi.axes), "stage": stage, "remaining": remaining,
             "tradeoffs": m2_costs(current.task_key),
-            "units": "vs_torch=PyTorch/HIP, us=median wall, direct=parent/trial. Logical rates are estimates.",
+            "units": "vs_torch=PyTorch/HIP, us=median wall, direct=[parent/trial,raw verdict] in details order. "
+                     "Logical rates are estimates.",
             "groups": rows, "same_run_promotions": m2_experience(history, None),
             "last_stall_reason": memory["last_stall_reason"],
             "tried_knobs_by_target": {rid: [v.get("knobs", v["fingerprint"]) for v in entries]
@@ -302,9 +313,11 @@ def m2_coder_payload(data, history, group):
         data["current_failure"] = failure
     if group["weakest"] < 1.5:
         data["same_run_hints"] = m2_experience(history, rid)
-    data["earlier_same_group"] = m2_recent(history, rid)
+    data["earlier_same_group"] = m2_recent(history, rid, group)
     data["evidence"] = {"geometry": m2_geometry(group), "parent": group["implementation"],
                         "pmc": group.get("same_graph_initial_pmc", {}).get("metrics")}
+    if data["earlier_same_group"]:
+        data["evidence"]["direct"] = "[parent/trial, raw verdict] in geometry order."
     mechanism = data["binding"]["mechanism"]
     if mechanism in (MASKED_B_SLOT, MASKED_PIPELINE) or "knobs" in data:
         data["parent"].pop("source")
@@ -340,7 +353,7 @@ def m2_coder_payload(data, history, group):
         if "bm" in data["knobs"]:
             data["tile_cost"] = m2_tiles(group, data["knobs"])
         data["contract"] = {"task": task,
-                            "units": "vs_torch=PyTorch/HIP, us=full call, direct=parent/trial",
+                            "units": "vs_torch=PyTorch/HIP, us=full call",
                             "device": "gfx936, 80 CUs, 64 lanes/wave, 65536 B LDS"}
     return data
 

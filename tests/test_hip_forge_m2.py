@@ -113,6 +113,25 @@ class MultiStage(unittest.TestCase):
         self.assertNotIn("below_target",rows[-1]["events"])
         self.assertNotIn("decode_short",sched.m2_groups(self.groups,[],stage=2))
 
+    def test_replanning_aligns_direct_outcomes_to_geometry_and_surfaces_the_legal_split(self):
+        group = self.groups[self.rid]
+        group["details"] = [dict(shape=k,dims=[m,32],vs_torch=.8,us=12.)
+                            for k,m in [("hidden_z",32),("hidden_a",64)]]
+        split = "split/M>=64-r1"
+        group.update(split_options={"M>=64-r1":{}}, mechanisms=[self.cat,"custom_hip_patch",split])
+        hist = [self.sample(timing={"hidden_a":{"median":1.6},"hidden_z":{"median":.81}},
+                            statuses={"hidden_a":"gain","hidden_z":"loss"})]
+        groups = sched.m2_groups({self.rid:group},hist,stage=2)
+        payload = roles.m2_plan_payload(self.parent,groups,hist,2,6)
+        item = payload["groups"][0]
+        self.assertEqual(item["recent"][0]["direct"], [[.81,"loss"],[1.6,"gain"]])
+        self.assertNotIn("hidden_",str(payload))
+        self.assertEqual(item["choices"],[split,self.cat,"custom_hip_patch"])
+        self.assertEqual(roles.m2_schema(groups)["properties"]["choice_0"]["enum"],item["choices"])
+        data = dict(binding={"regime":self.rid,"mechanism":"custom_hip_patch",
+                             "context":{"task_key":"softmax_v1"}},contract={})
+        self.assertEqual(roles.m2_coder_payload(data,hist,group)["earlier_same_group"],item["recent"])
+
     def test_paid_control_watch_survives_change_of_target_until_the_control_changes(self):
         from agent.hip_forge_search import control_watch
         history = [self.sample("decode_short", control_alerts=["a", "b"]),
