@@ -31,6 +31,11 @@
 | Q06 M/K/F 权限 | `locked-a0bad6671/observations/permissions` | `permissions-a0bad6671.json` · `e1eba4353397bb3767fb809b20ab407d2a9075107331175f5566d7a31a648483` |
 | Q06 构件验收 | `layout-d95a42e06/observations/layout` | `catalog-d95a42e06.json` · `5c5eb4ecdeab3ffe5c0e6f70c803707a194acabf3debd5366216354f8232c272` |
 | Q07 同卡复测 v7(v2) | `reference-0d0fb78fc/observations/v7-{first,next}` | `v7-0d0fb78fc.json` · `58f63be41eae56a7cb649f05b32a6bc769534293da0d3ff3517d75618d45caea` |
+| Q07 首轮计费试点 | `pilot-904989286/observations/cal-{first,cost,matrix}` | `cal-904989286.json` · `9bf72fced620927e7e9d10df2a85a2098b1e26c9c155cfa2b9bf43a17ef8d6c2` |
+| Q07 ReduceSum 数值复测 | `calnum-2af3a25e4/observations/cal-cost` | `calnum-2af3a25e4.json` · `281ca368904ccce6ec35826b09d5439a7fb5472e1f0fd85d99b83b6dbdfd17e5` |
+| Q07 同图漂移单独复核 | `pilot-904989286/observations/recheck-add` | `guard-5c1ed17b1.json` · `1e8bd77241404617c68af5ecba3847d777cb4c6d57882127f657028962dec11a` |
+| Q07 行归约与截断 | `calrow-f3251a74c/observations/cal-row` | `calrow-f3251a74c.json` · `0995d9ee1192a5969f70ba546b50adcea0088025c8435b1e1dfb6e213d2736c4` |
+| Q07 已知用量截断重启 | `calbound-3e498fce5/observations/cal-bound` | `calbound-3e498fce5.json` · `afa2002e328a52e0581c3c979bfc86d5efd0ddafb08dcf41a15bd7d9add96e15` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
