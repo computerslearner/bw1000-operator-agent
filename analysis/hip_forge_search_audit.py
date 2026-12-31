@@ -7,7 +7,7 @@ from statistics import geometric_mean
 from agent.hip_forge_actions import (
     actions, code_payload, materialize_action, proposal_prompt, proposal_schema,
 )
-from agent.hip_forge_arms import FIXED, build_split, planned_steps, read_step, split_pool
+from agent.hip_forge_arms import build_split, fixed_prompt, planned_steps, read_step, split_pool
 from agent.hip_forge_generation import digest
 from agent.hip_forge_promotion import activity, inspect_unchanged, preserved
 from agent.hip_forge_protocol import cohort, stem
@@ -82,8 +82,9 @@ def expected_offer(port, b, history, offered, limits, prior, profile, arm, ancho
 def verify_schedule(out, run, initial, offer, payload, states):
     ctx = run["context"]
     planned = out / "fixed-plan.json"
-    raw, _, state = model_request(out / "planner", ctx, "fixed_judge", FIXED,
-                                  planned_steps(offer["groups"], run["limits"]["rounds"]), 4096, payload)
+    limit = run["limits"]["rounds"]
+    raw, _, state = model_request(out / "planner", ctx, "fixed_judge", fixed_prompt(limit),
+                                  planned_steps(offer["groups"], limit), 4096, payload)
     states.append(state)
     if raw is None:
         require(not planned.exists(), "truncated plan was installed")

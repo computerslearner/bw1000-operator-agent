@@ -3,13 +3,26 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from agent.hip_forge_arms import planned_steps, read_step, split_pool
+from agent.hip_forge_arms import fixed_prompt, planned_steps, read_step, split_pool
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_roles import choices
 from optimization.hip_safe_baseline import build_safe_portfolio
 
 
 class Arms(unittest.TestCase):
+    def test_explicit_plan_length_and_schema_agree(self):
+        groups = {"a": {"details": [0], "mechanisms": ["custom_hip_patch"]}}
+        for length in (2, 12, 14, 16):
+            fields = planned_steps(groups, length)["required"]
+            prompt = fixed_prompt(length)
+            self.assertIn(f"exactly {length} steps", prompt)
+            self.assertEqual(len(fields), 2*length)
+            self.assertTrue(all(key in prompt for key in fields[-2:]))
+            self.assertNotIn("custom_hip_patch", prompt)
+        for length in (0, True, 17):
+            with self.assertRaises(ValueError):
+                fixed_prompt(length)
+
     def test_sealed_sequence_and_skips(self):
         groups = {"wide": {"details": [0]*4, "mechanisms": ["custom_hip_patch", "catalog/vec_width=8"]},
                   "tail": {"details": [0], "mechanisms": ["catalog/vec_width=1"]}}

@@ -40,6 +40,18 @@ FIXED = (
 )
 
 
+def fixed_prompt(rounds):
+    """Expose the actual required length. The decoder schema alone cannot tell the model when to stop."""
+    require(type(rounds) is int and 1 <= rounds <= 16, "invalid plan length")
+    return (
+        f"Return one compact JSON object of exactly {rounds} steps ({2 * rounds} fields). "
+        f"Start with step_01 and hypothesis_01. Continue the numbered pairs through step_{rounds:02d} "
+        f"and hypothesis_{rounds:02d}, then close the object. Use every number without gaps. "
+        "Group coverage is a minimum. After covering all groups, revisit them with new hypotheses "
+        "until the final step. Use a comma between fields and no line breaks or padding. " + FIXED
+    )
+
+
 def freeze_plan(transport, budget, context, current, receipt, offer, out):
     require(context["arm"] == "F" and receipt["candidate_id"] and not current.custom_splits,
             "F requires intact common start")
@@ -47,7 +59,7 @@ def freeze_plan(transport, budget, context, current, receipt, offer, out):
     require(not path.exists() and not list(out.glob("round-*/code-*")), "late planning")
     payload = judge_payload(context, current, receipt, offer, [])
     limit = budget.limits.rounds
-    raw = invoke(transport, budget, role="fixed_judge", prompt=FIXED, payload=payload,
+    raw = invoke(transport, budget, role="fixed_judge", prompt=fixed_prompt(limit), payload=payload,
                  spec=planned_steps(offer["groups"], limit), folder=out / "planner",
                  limit=4096, model=context["model"])
     steps = [{"choice": raw[f"step_{n:02d}"], "hypothesis": raw[f"hypothesis_{n:02d}"],
