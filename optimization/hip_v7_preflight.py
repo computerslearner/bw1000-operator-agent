@@ -131,13 +131,32 @@ def row_alignment_hazards(abi, source, rows):
         if row_stride(base, index):
             pointers.add(name)
     hazards = []
+    # An indexed packet pointer advances by sizeof(packet), not by the divisor
+    # used for the row count. A uint4* with N/4 packets read a second row.
+    packets = {}
+    for match in cast.finditer(addresses):
+        kind, base, offset = match.groups()
+        alias = re.search(r"\b(\w+)\s*=\s*$", addresses[:match.start()])
+        if alias and base in pointers and not offset and kind in widths:
+            packets[alias[1]] = kind
+    counts = {name: int(divisor) for name, length, divisor in
+              re.findall(r"\b(\w+)\s*=\s*(\w+)\s*/\s*(\d{1,5})\s*;", addresses) if length in strides}
     # Row-base alignment does not protect a lane loading a wider packet than
     # its scalar starting distance and loop bound. Match direct loads only.
     lane = {"threadIdx.x", *re.findall(r"\b(\w+)\s*=\s*threadIdx\.x\s*;", addresses)}
     for loop in re.finditer(r"\bfor\s*\([^;{}]*;\s*(\w+)\s*(?:\+\s*(\d{1,5}))?\s*<\s*(\w+)\s*;"
                             r"[^){}]*\)\s*\{([^{}]*)\}", addresses):
         index, extra, bound, body = loop.groups()
-        if bound not in strides or re.search(r"\b(?:if|break|continue|return)\b|\?", body):
+        if re.search(r"\b(?:if|break|continue|return)\b|\?", body):
+            continue
+        if bound in counts and not extra:
+            for ptr, kind in packets.items():
+                if (0 < counts[bound] < widths[kind] and
+                        re.search(rf"\b{re.escape(ptr)}\s*\[\s*{re.escape(index)}\s*\]", body)):
+                    hazards.append({"code": "ROW_VECTOR_SPAN", "message":
+                        f"{kind} loads {widths[kind]} FP16 at a time, but {bound} counts packets of "
+                        f"{counts[bound]} FP16. Match count and tail to packet width."})
+        if bound not in strides:
             continue
         starts = re.findall(rf"\b{re.escape(index)}\s*=\s*([\w.]+)\s*\*\s*(\d{{1,5}})\s*;",
                             addresses[:loop.start()] + loop.group().split(";", 1)[0] + ";")

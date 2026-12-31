@@ -167,6 +167,21 @@ class GenerationContractTests(unittest.TestCase):
                       body.replace("i + 3 < N", "i + 3 < limit")):
             self.assertFalse(row_alignment_hazards(abi, other, rows))
 
+    def test_packet_count_must_use_the_actual_width_on_aligned_rows(self):
+        abi = build_task_abi_contract("reduce_sum_v1")
+        body = """
+        const __half* row_ptr = x + (long long)row * HIP_DIM_N;
+        if (hlk_is_aligned16(row_ptr)) {
+            const int vec_count = HIP_DIM_N / 4;
+            const uint4* vec_ptr = reinterpret_cast<const uint4*>(row_ptr);
+            for (int i = tid; i < vec_count; i += block_size) {
+                uint4 v = vec_ptr[i];
+            }
+        }"""
+        rows = [{"shape_id": "wide", "values": [1024, 256]}]
+        self.assertEqual([h["code"] for h in row_alignment_hazards(abi, body, rows)], ["ROW_VECTOR_SPAN"])
+        self.assertFalse(row_alignment_hazards(abi, body.replace("/ 4", "/ 8"), rows))
+
     def test_odd_stride_vector_base_and_tail_are_independent(self):
         abi = build_task_abi_contract("softmax_v1")
         rows = [{"shape_id": "tail", "values": [257, 1003]}]
