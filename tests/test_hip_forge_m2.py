@@ -341,3 +341,14 @@ class MultiStage(unittest.TestCase):
                 for line in words:
                     self.assertEqual(line.count("sA[buf]"), line.count("a_column("))
                 self.assertIn("GEMM_MASKED_A_ROTATION", k.hip_source)
+
+    def test_rotation_coder_receives_offset_scope_separate_from_the_callers_address(self):
+        data = dict(binding={"regime":"irregular_tail","mechanism":sched.MASKED_A_SLOT,
+                             "context":{"task_key":"matmul_v1"}}, parent={"source":"caller"},
+                    contract={}, only_editable_body="return 0u;")
+        group = dict(details=[], weakest=1.1, implementation="packed")
+        result = roles.m2_coder_payload(data, [], group)
+        self.assertEqual(result["contract"]["arguments"], ["k_pair", "rows", "pairs"])
+        self.assertIn("offset", result["contract"]["mapping"])
+        self.assertNotIn("row +", result["contract"]["mapping"])
+        self.assertNotIn("source", result["parent"])

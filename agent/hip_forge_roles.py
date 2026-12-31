@@ -286,11 +286,13 @@ def m2_coder_payload(data, history, group):
     if mechanism == MASKED_A_SLOT:
         data["contract"] = {
             "task": task, "slot": "Body only of [](unsigned k_pair, unsigned rows, unsigned pairs) -> unsigned",
-            "mapping": "Derive a row rotation for each K plane, using integer arithmetic on these arguments. "
-                       "The address of one word is k_pair*rows + (row + rotation)%rows on writes AND reads.",
-            "memory": "Consider 32 word banks as a hypothesis. Consecutive lanes write row=linear/pairs, "
-                      "k_pair=linear%pairs. MMAC reads use consecutive rows for a fixed plane. "
-                      "Spread stores across banks while keeping low address cost and contiguous reads."
+            "arguments": ["k_pair", "rows", "pairs"],
+            "mapping": "Return only the cyclic offset in words for plane k_pair. The caller adds the "
+                       "offset and wraps the address. Only the three listed arguments are in scope. "
+                       "Use a single unsigned integer return expression that varies across planes.",
+            "memory": "Consider 32 word banks as a hypothesis. Consecutive lanes store into successive "
+                      "planes 0 through pairs-1, initially spaced rows words apart. MMAC reads are "
+                      "contiguous within each plane. Spread stores while keeping address cost low."
         }
     if mechanism == MASKED_B_SLOT:
         data["contract"] = {
