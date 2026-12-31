@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 2026-12-31 HIP-Forge 从 v7(v2) 出发的 Qwen3.8 方案更新
+
+[实施方案](../../tasks/plan.md#hip-forge-qwen-v7v2) · [清单](../../tasks/todo.md#hip-forge-qwen-v7v2) · [机制验证](../../tasks/plan.md#hip-forge-mechanism-evidence)。本次仅更新设计。开发限 Qwen3.8，保留 v7 几何分组，按初始组数分配轮次，先筛可选组再锁定角色上下文。v7(v2) 历史 86 轮中 11 次换组沿用了旧假设，作为回放用例。逐形状保存证据，组合完整调用复核后才能晋升。
+
+冻结目录搜索只作离线参照。M/K 检验开放源码改写，M/F 检验根据反馈改计划，冻结后的 M/S 检验角色分工。不能由动作名或速度比推断算法贡献。尚未实施、批跑或冻结。历史记录、P7/P8 状态不变。
+
 ## 2026-12-26 `HIP-Forge v7` 合入 `main` 主线：全 10/10 算子核心 `@SLOT`、分层门控与双模型 24/24 PASS
 
 在 `feature/hip-multishape-agent` 完成 `HIP-Forge v6 → v6.1 → v6.2 → v6.3 → v7`（代码/文档提交至 `d7be5b9`，随后本交接记录一并通过 PR #1 合入 `main` 作为后续研究主线；**未删除** `feature/hip-multishape-agent`，因为本地工作树上仍保留并行未提交改动，未 stash/reset/混提交）。
