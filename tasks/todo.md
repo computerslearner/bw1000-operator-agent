@@ -1,5 +1,22 @@
 # 完整工程任务清单
 
+<a id="hip-forge-qwen-v7v2"></a>
+## HIP-Forge 从 v7(v2) 出发的 Qwen3.8 收口清单
+
+[方案与晋升判定](plan.md#hip-forge-qwen-v7v2) · P2、P4–P6 的后续建议。仅规划，未执行。以下文件名包括拟从已有分支选择性迁入的模块。保留其余历史待办。
+
+- [ ] **Q01 重建基准（小，无依赖）**。对照 `configs/hip_v7_formal_freeze_v2.json`、`agent/hip_skeleton_agent.py` 与服务器运行清单。逐项比对启动器、输入、模型快照和源码差异；只读复算十份 Qwen prior 轨迹应得 3.7070×、90/100。复算与同卡新对照分开。
+- [ ] **Q02 验收十题安全源码（中，依赖 Q01）**。从 `optimization/hip_safe_baseline.py` 复用朴素实现，接入 `optimization/hip_verifier.py` 和既有正确性入口。十题全部登记形状和数值专项通过，重载验证；构造错误源码必须拒绝。
+- [ ] **Q03 锁定自主初版（中，依赖 Q02）**。在 `agent/hip_skeleton_agent.py`、`optimization/hip_multishape.py` 和 `tests/test_hip_gen_scaffold.py` 验证外壳、重启及失败分账。模拟截断、重复错误和超时，验证 B 永不泄露给自主生成且合格 C0 不丢失。
+- [ ] **检查点 A**。先验收安全包和自主生成两条路径。正确性缺口未闭合时不推进性能结论。
+- [ ] **Q04 逐形状复算（中，依赖 Q01）**。在新协议适配层复用 `optimization/shape_gates.py`，用 `tests/test_hip_skeleton_agent.py` 覆盖单个形状高噪声、混合收益、缺窗、重复报告、全持平。历史整组判定保持可重放。
+- [ ] **Q05 组合晋升（中，依赖 Q03、Q04）**。在 `optimization/hip_multishape.py`、`optimization/hip_geometry_routing.py`、`agent/hip_skeleton_agent.py` 和相关单测验证继承与撤销。回放 Softmax 一赢两输一平，检查单点拒绝、合法拆分、跨分支退化、引入分派开销后失去收益四类情形。
+- [ ] **检查点 B**。置换形状编号、顺序与阈值邻域，路径选择符合预期。任何退化、未确认或合同失败均无法覆盖原路径。开发池与已交付组合独立。
+- [ ] **Q06 搜索换向（中，依赖 Q05）**。联调 `agent/hip_skeleton_agent.py`、`optimization/hip_gfx936_library.py` 与 `optimization/hip_feedback.py`。既有失败轨迹回放应区分抖动、冲突和真正停滞。验证重复设备图被识别、不同机制可执行、预算耗尽返回 P。
+- [ ] **Q07 固定成本开发验证（中，依赖 Q06）**。用 `scripts/run_p6_multicard.py` 与 `analysis/hip_skeleton_audit.py` 先覆盖 Softmax、ReduceSum、MatMul 和融合 MatMul，再检验全部十题三个种子。对齐同卡原版与独立可行参照，逐项核验实际路由、原始收据和预算。仅在用户明确要求对应实验时派发。
+- [ ] **Q08 冻结前审查（中，依赖 Q07）**。在新协议配置、审计入口与 `tests/test_hip_skeleton_agent.py` 做离线模拟。验证 S/M 权限及故障处理对称，除角色外不变；模拟读取盲集和修改锁定项应失败。按方案第 6 节审查，未达标如实保留。
+- [ ] **检查点 C**。仅在符合准入条件时锁定系统和评价协议，保存哈希与回放说明。正式阶段每场另锁候选和分派，依次开展未见形状、多模型与公平 S/M 消融，禁止按正式成绩返工本轮系统。
+
 ## 算法探索实施清单
 
 2026-12-22 [paired-agent-01 同卡对照](../docs/BW1000硬件感知多轮Agent优化v2实施方案.md#双-g0-和连续继承的同卡对照)及后续冻结协议完成。MatMul D08 单双起点同解，LayerNorm D04 严格限制阶段后错失两次结构恢复。新形状失败重选对照的协议已冻结，尚未派发。开发候选清单已封存，但正式 P7/P8 仍受发布门禁阻塞。
