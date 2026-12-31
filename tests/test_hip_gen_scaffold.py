@@ -166,6 +166,26 @@ class GenerationContractTests(unittest.TestCase):
                 self.assertEqual(len(calls), 1)
                 self.assertIsNone(record["attempts"][0]["completion_tokens"])
 
+    def test_charged_truncation_uses_only_the_existing_restart(self):
+        engine = Mock(abi=self.abi, shape_spec=SPEC)
+        def truncate(**kwargs):
+            folder = kwargs["receipt_dir"]
+            folder.mkdir(parents=True)
+            state = dict(status="model_output_truncated", prompt_tokens=10,
+                         completion_tokens=4096, finish_reason="length")
+            (folder / "request-state.json").write_text(json.dumps(state))
+            raise ValueError("model_output_truncated")
+        transport = Mock()
+        transport.invoke.side_effect = truncate
+        portfolio, record = generate(engine=engine, transport=transport, rows=self.shapes,
+                                     out=self.folder / "run", full_check=Mock())
+        self.assertIsNone(portfolio)
+        self.assertEqual([a["kind"] for a in record["attempts"]], ["seed", "restart"])
+        self.assertEqual(record["attempts"][0]["chain_stop"], "charged_truncation")
+        self.assertEqual(sum(a["completion_tokens"] for a in record["attempts"]), 8192)
+        self.assertNotIn("failing_source", transport.invoke.call_args_list[-1].kwargs["user_payload"])
+        engine.validate_generated_c0.assert_not_called()
+
     def test_snapshot_read_only_and_context_bound(self):
         store = CandidateStore(self.folder / "bundles")
         v = materialize(self.abi, self.reply, "body", "demo")

@@ -64,7 +64,10 @@ def generation_prompt(mode, repair, task):
             " Precision-critical signed sum: read numerics.reduction. Explain the invariant of your "
             "partial sum representation and how it survives every merge. The stock scalar wave and "
             "block sum helpers lose rounding residuals. Avoid collapsing to a single float before "
-            "the final store. Choose the parallel organization yourself. No FP64."
+            "the final store. Keep a bounded state: one high and one low FP32 component suffice. "
+            "A low component may be rounded to FP32. Do not recursively compensate the residual, "
+            "unroll merges by hand or generate numbered chains. Choose the parallel organization "
+            "yourself. No FP64."
         )
     if task in ("softmax_v1", "layernorm_compat_v1", "rmsnorm_v1", "residual_rmsnorm_v1"):
         prompt += (
@@ -271,6 +274,14 @@ def generate(*, engine, transport, rows, out: Path, mode="body", full_check, max
                           "malformed_response" if isinstance(exc, ValueError) else "service_error")
                 attempt.update(status=reason, prompt_tokens=status.get("prompt_tokens"),
                                completion_tokens=status.get("completion_tokens"))
+                if (reason == "truncated" and chain == 0 and status.get("status") == "model_output_truncated"
+                        and status.get("finish_reason") == "length"
+                        and all(type(attempt[k]) is int and attempt[k] > 0
+                                for k in ("prompt_tokens", "completion_tokens"))):
+                    # Spend the one pre-existing clean restart. Never repair partial text and
+                    # never retry if transport or usage is uncertain.
+                    attempt["chain_stop"] = "charged_truncation"
+                    break
                 record["status"] = reason
                 save(out / "generation.json", record)
                 return None, record
