@@ -89,8 +89,10 @@ def _fragment(text, *, helpers=False):
         raise ValueError("kernel body must be nonempty text")
     code = _strip_cpp_comments_and_strings(text)
     code = re.sub(r"(?m)^[ \t]*#[ \t]*pragma[ \t]+unroll(?:[ \t]+[1-9]\d*)?[ \t]*$", "", code)
+    if not helpers:
+        code = re.sub(r"\bextern\s+__shared__\s+(\w+\s+\w+\s*\[\s*\]\s*;)", r"__shared__ \1", code)
     if re.search(r"#|\b(?:extern|__global__|asm|__asm__)\b", code) or re.search(r"\\\s*\n", text):
-        raise ValueError("unsupported preprocessing or entry in ABI fragment; only #pragma unroll is allowed")
+        raise ValueError("disallowed directive or kernel entry in ABI fragment; only #pragma unroll is allowed")
     level = 0
     for ch in code:
         level += int(ch == "{") - int(ch == "}")

@@ -11,7 +11,7 @@ import re
 from typing import Any, Mapping, Sequence
 
 from optimization.hip_gfx936_library import _strip_cpp_comments_and_strings
-from optimization.hip_multishape import ABIContract, HIPRegimeVariant, shape_symbol_map
+from optimization.hip_multishape import ABIContract, HIPRegimeVariant, eval_nonneg_int, shape_symbol_map
 from optimization.hip_verifier import HIPPreflightReport, preflight_hip_variant
 
 _HARDCODE_MSG_RE = re.compile(r"hardcodes dimension literal\s+(\d+)\b")
@@ -74,6 +74,37 @@ def _direct_shared_overrun(code: str, axes: Sequence[str], rows: Sequence[Mappin
                     }
 
 
+def _check_shared_capacity(code, abi, rows, resolved):
+    """Lower bound for simple static declarations in one kernel plus dynamic LDS."""
+    if code.count("__global__") != 1:
+        return
+    code = code.split("__global__", 1)[1]
+    static = re.findall(r"\b__shared__\s+(\w+)\s+\w+\s*((?:\[\s*[\w+*() -]+\s*\]\s*)+);", code)
+    dynamic = re.search(r"\bextern\s+__shared__\s+(\w+)\s+\w+\s*\[\s*\]", code)
+    widths = {"float": 4, "int": 4, "unsigned": 4, "__half": 2, "half": 2, "double": 8}
+    for row in rows:
+        sid = str(row.get("shape_id", "x".join(map(str, row["values"]))))
+        if sid not in resolved:
+            continue
+        symbols = shape_symbol_map(abi.axes, list(row["values"]))
+        total = 0
+        for kind, declaration in static:
+            size = widths.get(kind, 0)
+            try:
+                for axis in re.findall(r"\[([^\]]+)\]", declaration):
+                    size *= eval_nonneg_int(axis.strip(), symbols)
+            except ValueError:
+                continue
+            total += size
+        extra = resolved[sid]["shared"]
+        if dynamic and not extra:
+            return {"code": "EMPTY_DYNAMIC_SHARED", "message": f"{sid}: extern shared has zero launch bytes"}
+        if total + extra > 65536:
+            return {"code": "SHARED_CAPACITY", "message":
+                    f"{sid}: static {total} + dynamic {extra} exceeds 65536 bytes. "
+                    "Do not charge static arrays again in shared_bytes_expr."}
+
+
 def preflight_hip_variant_v7(
     abi: ABIContract,
     variant: HIPRegimeVariant,
@@ -90,7 +121,9 @@ def preflight_hip_variant_v7(
         extra_probe_dims=extra_probe_dims,
         custom_splits=custom_splits,
     )
-    hazard = _direct_shared_overrun(_strip_cpp_comments_and_strings(variant.hip_source), abi.axes, regime_shapes)
+    code = _strip_cpp_comments_and_strings(variant.hip_source)
+    hazard = (_direct_shared_overrun(code, abi.axes, regime_shapes)
+              or _check_shared_capacity(code, abi, regime_shapes, rep.resolved_launches))
     if hazard:
         rep.errors.insert(0, hazard)
         rep.passed = False

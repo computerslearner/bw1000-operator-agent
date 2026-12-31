@@ -85,6 +85,18 @@ class GenerationContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 materialize(self.abi, {**self.reply, "kernel_body": bad}, "body", "demo")
 
+    def test_static_and_dynamic_lds_are_additive(self):
+        body = "__shared__ float smem_data[HIP_DIM_N]; __shared__ float smem_scratch[16];"
+        rows = [{"shape_id": "L04", "values": [2048, 8192]}]
+        for code, size, expected in ((body, "HIP_DIM_N*4+16*4", "SHARED_CAPACITY"),
+                                     (body, "0", None),
+                                     ("extern __shared__ float a[]; int n=HIP_DIM_N;", "0", "EMPTY_DYNAMIC_SHARED"),
+                                     ("extern __shared__ float a[]; int n=HIP_DIM_N;", "HIP_DIM_N*4", None)):
+            variant = materialize(self.abi, {**self.reply, "kernel_body": code, "shared_bytes_expr": size},
+                                  "body", "demo")
+            gate = preflight_hip_variant_v7(self.abi, variant, rows)
+            self.assertEqual(gate.errors[0]["code"] if gate.errors else None, expected)
+
     def test_full_source_uses_exact_types(self):
         raw = {k: v for k,v in self.reply.items() if k not in ("kernel_body", "device_helpers")}
         raw.update(symbol="demo", hip_source=self.abi.expected_signature("demo") + " {}")
