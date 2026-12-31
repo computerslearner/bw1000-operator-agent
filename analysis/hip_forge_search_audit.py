@@ -300,6 +300,34 @@ def audit_turn(out, ctx, budget, port, b, anchor, history, profile, states, prev
     return record, updated, stamp, marker, facts
 
 
+def trial_evidence(step, task, pci, fact):
+    """A submitted proposal may be a no-op, and a split can require a build without asking Coder."""
+    trials = list(step.glob("code-*/challenge/trial/eval_receipt.json"))
+    split = step / "split/trial/eval_receipt.json"
+    if split.exists():
+        require(not trials, "split also submitted code")
+        trials = [split]
+    compiled, correct = 0, []
+    for path in trials:
+        ticket = read(path)
+        raw = read(ticket["report_path"])
+        require(sha(ticket["report_path"]) == ticket["report_sha256"]
+                and raw["task_key"] == task and raw["device"]["pci_bus_id"] == pci
+                and raw["source_candidate_id"] == ticket["candidate_id"] and raw["status"] == ticket["status"],
+                "unbound trial evaluation")
+        if raw["compile"]["status"] == "passed":
+            builds = raw["compile"]["shapes"]
+            require(len(builds) == 10 and all(b["status"] == "passed" and b["launch_backend"] == "prepared"
+                                              for b in builds), "partial trial build")
+            compiled += 1
+        if raw["status"] == "provisional_pass":
+            require(raw["compile"]["status"] == "passed", "pass without build")
+            correct.append(ticket["candidate_id"])
+    require(correct == ([fact["child"]] if fact else []), "unaccounted trial")
+    return {"submitted": len(trials), "compiled_trials": compiled, "compiled": bool(compiled),
+            "correct": bool(correct)}
+
+
 def trajectory(out, *, partial=False):
     """Allow a settled prefix for engineering diagnostics, never count it in the final panel."""
     complete = not partial and (out / "result.json").is_file()
@@ -389,9 +417,8 @@ def trajectory(out, *, partial=False):
                                       "statuses", "local_gains", "elapsed", "graph_key", "selected", "rechecks",
                                       "parent_id") if k in item}
         row["attempts"] = len(item.get("attempts", []))
-        row["compiled"] = any("source" in a and a.get("stage") not in ("gate0_preflight", "gate1_compile")
-                              for a in item.get("attempts", []))
-        row["correct"] = bool(fact)
+        step = out / f"round-{item['round']:02d}"
+        row.update(trial_evidence(step, task, ctx["pci"], fact))
         row["retained"] = []
         if fact:
             row.update(diff=fact["source_diff"], executed=fact["executed_shapes"],

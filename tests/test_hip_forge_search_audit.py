@@ -5,7 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from agent.hip_forge_generation import digest, save
-from analysis.hip_forge_search_audit import charge_step, verify_schedule
+from analysis.hip_forge_search_audit import charge_step, trial_evidence, verify_schedule
+from agent.hip_forge_runtime import sha
 
 
 class SearchReplay(unittest.TestCase):
@@ -27,6 +28,29 @@ class SearchReplay(unittest.TestCase):
                 with self.subTest(field=metric), self.assertRaisesRegex(ValueError, metric):
                     charge_step(root, {**counts, metric: counts[metric]-1}, counts, empty)
             self.assertEqual(sum(empty.values()), 0)
+
+    def test_build_counts_come_from_real_trials_including_repair_and_split(self):
+        with TemporaryDirectory() as d:
+            def record(leaf, status, key):
+                path = leaf / "report.json"
+                save(path, {"task_key": "t", "device": {"pci_bus_id": "card"}, "source_candidate_id": key,
+                            "status": status, "compile": {"status": "passed", "shapes": [
+                                {"status": "passed", "launch_backend": "prepared"}] * 10}})
+                save(leaf / "eval_receipt.json", {"candidate_id": key, "report_path": str(path),
+                                                 "status": status, "report_sha256": sha(path)})
+            root = Path(d)
+            self.assertFalse(trial_evidence(root, "t", "card", None)["compiled"])
+            record(root / "split/trial", "provisional_pass", "c")
+            value = trial_evidence(root, "t", "card", {"child": "c"})
+            self.assertEqual(value, dict(compiled=True, compiled_trials=1, submitted=1, correct=True))
+            with self.assertRaisesRegex(ValueError, "unaccounted"):
+                trial_evidence(root, "t", "card", None)
+            repair = root / "case"
+            record(repair / "code-0/challenge/trial", "numeric_fail", "b")
+            record(repair / "code-1/challenge/trial", "provisional_pass", "c")
+            self.assertEqual(trial_evidence(repair, "t", "card", {"child": "c"})["compiled_trials"], 2)
+            with self.assertRaisesRegex(ValueError, "unbound"):
+                trial_evidence(repair, "t", "other", {"child": "c"})
 
     def test_reject_rewritten_fixed_plan_even_if_choices_are_legal(self):
         with TemporaryDirectory() as d:

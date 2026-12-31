@@ -33,7 +33,9 @@ def explain(steps):
             continue
         reasons = set(step.get("reasons", []))
         statuses = step.get("statuses", {})
-        if "duplicate_device_code" in reasons:
+        if "unchanged_route" in reasons:
+            category = "unchanged_route"
+        elif "duplicate_device_code" in reasons:
             category = "equivalent_to_parent" if not step.get("executed") else "already_seen"
         elif "repair_exhausted" in reasons or "split_validation_failed" in reasons:
             category = "implementation_failed"
@@ -61,6 +63,13 @@ def explain(steps):
             "reversal_review": changes}
 
 
+def audit_path(block, arm, name):
+    path = block / "q07-audit"
+    if arm != "origin":
+        path = path / "arms"
+    return path / (name + ".json")
+
+
 def audit_member(task, index, arm, original, *, root=ROOT):
     """Rebuild a receipt from raw records. Cache only public fields, never requests, inputs, or seeds."""
     cfg = cohort()
@@ -82,8 +91,8 @@ def audit_member(task, index, arm, original, *, root=ROOT):
         start = origin(block / "q07" / (stem(task, index) + "origin"))
         data.update(metrics=task_metrics(task, item, baseline, start), diagnostics=explain(item.get("rounds", [])),
                     start=start["source"])
-    receipt = block / "q07-audit" / (name + ".json")
-    require(receipt.parent.resolve() == block.resolve() / "q07-audit" and not receipt.is_symlink(),
+    receipt = audit_path(block, arm, name)
+    require(receipt.resolve() == audit_path(block.resolve(), arm, name) and not receipt.is_symlink(),
             "invalid audit path")
     if not receipt.exists():
         save(receipt, data)
@@ -143,7 +152,7 @@ def assemble(original, hashes, *, core_only, precision=None, root=ROOT):
             for arm in ["origin", *arms(cfg, key, index)]:
                 name = stem(key, index) + arm
                 expected.add(name)
-                path = block / "q07-audit" / (name + ".json")
+                path = audit_path(block, arm, name)
                 require(sha(path) == hashes.get(name), "stale audit")
                 file = read(path)
                 item = file["entry"]

@@ -135,6 +135,8 @@ def mechanism_counts(searches):
             stat = kinds.setdefault(key, Counter())
             stat["rounds"] += 1
             stat["generations"] += r["attempts"]
+            stat["trials"] += r["submitted"]
+            stat["compiled_trials"] += r["compiled_trials"]
             stat["compiled"] += r["compiled"]
             stat["correct"] += r["correct"]
             stat["executed_change"] += bool(r.get("executed"))
@@ -142,6 +144,7 @@ def mechanism_counts(searches):
             stat["promote"] += r["promote"]
             stat["retained"] += bool(r["retained"])
             stat["retained_shapes"] += len(r["retained"])
+            stat["unchanged_route"] += "unchanged_route" in r.get("reasons", [])
             stat["duplicates"] += "duplicate_device_code" in r.get("reasons", [])
             stat["compiler_or_numeric_failure"] += "repair_exhausted" in r.get("reasons", [])
     return {k: dict(v) for k, v in sorted(kinds.items())}
