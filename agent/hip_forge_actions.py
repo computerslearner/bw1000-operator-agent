@@ -138,7 +138,7 @@ def code_payload(current, locked, group, decision, recent, *, failure=None):
     abi = current.abi
     contract = build_gen_coder_payload(task_key=task, required_symbol="forge_custom",
                                        abi=abi, shapes=group_shapes(current)[rid])
-    contract["helpers"] = public_helpers(contract["helpers"])
+    contract["helpers"] = public_helpers(contract["helpers"], task)
     numerics = numerical_contract(abi, SPEC)
     if "layout" in numerics:
         numerics["layout"] = ("Row-major A[M,K], B[K,N], output[M,N]. All threads must participate in "

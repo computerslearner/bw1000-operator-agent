@@ -5,7 +5,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from agent.hip_forge_generation import _public, generate, generation_prompt, materialize, numerical_contract, schema_for
+from agent.hip_forge_generation import (
+    _public, generate, generation_prompt, materialize, numerical_contract, public_helpers, schema_for,
+)
 from agent.hip_forge_runtime import read, restore, sha, snapshot
 from agent.hip_skeleton_agent import GateOutcome, LLMCallResult, validate_xgrammar_schema
 from optimization.candidates import CandidateStore
@@ -78,6 +80,10 @@ class GenerationContractTests(unittest.TestCase):
         data = numerical_contract(abi, SPEC)
         self.assertEqual(data["tolerance"], {"atol": 1e-5, "rtol": 1e-6})
         self.assertIn("TwoSum", data["reduction"])
+        self.assertNotIn("Kahan", data["reduction"])
+        self.assertNotIn("kahan", public_helpers(self.payload["helpers"], abi.task_key))
+        self.assertIn("kahan", public_helpers(self.payload["helpers"], self.abi.task_key))
+        self.assertIn("no comments", generation_prompt("body", False, abi.task_key))
         self.assertNotIn("__global__", str(data))
         source = {**self.reply, "kernel_body": "#pragma unroll 2\nfor(int i=0;i<2;++i) {}"}
         self.assertIn("#pragma unroll", materialize(self.abi, source, "body", "demo").hip_source)

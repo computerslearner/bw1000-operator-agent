@@ -57,12 +57,13 @@ def generation_prompt(mode, repair, task):
                                 'pointer-only parameter list verbatim.', "Use the supplied ABI.")
         prompt = prompt.replace('Preserve the exact `extern "C" __global__ void <required_symbol>(...)` signature',
                                 'Preserve the supplied ABI')
-        prompt += " " + _BODY_PROMPT
+        prompt += (" " + _BODY_PROMPT + "Keep hypothesis or diagnosis under 40 words. "
+                   "Write executable statements only in code fields, no comments or discussion. ")
     prompt += " " + _RULES
     if task == "reduce_sum_v1":
         prompt += (
-            " Precision-critical signed sum: read numerics.reduction. Explain the invariant of your "
-            "partial sum representation and how it survives every merge. The stock scalar wave and "
+            " Precision-critical signed sum: read numerics.reduction. Use a consistent additive "
+            "residual representation at every merge. The stock scalar wave and "
             "block sum helpers lose rounding residuals. Avoid collapsing to a single float before "
             "the final store. Keep a bounded state: one high and one low FP32 component suffice. "
             "A low component may be rounded to FP32. Do not recursively compensate the residual, "
@@ -109,12 +110,12 @@ def numerical_contract(abi, shape_spec):
     if abi.task_key == "reduce_sum_v1":
         data["reduction"] = (
             "For long rows and cancellation, rounding error can enter at every level of a reduction. "
-            "Kahan per thread alone followed by an uncompensated wave or block sum may lose low bits. "
+            "Thread-local compensation alone followed by an uncompensated wave or block sum can lose low bits. "
             "Do not drop residuals at thread, wave or block boundaries. Preserve FP32 throughout. "
             "Generic FP32 TwoSum semantics for a,b: s=a+b; z=s-a; e=(a-(s-z))+(b-z). "
             "Then s+e represents the exact sum. At a merge account for the residual of both inputs "
-            "as well as the rounding of the merge itself. The Kahan helper uses y=val-comp, "
-            "t=sum+y, comp=(t-sum)-y, sum=t. Its correction is subtractive, unlike TwoSum's e. "
+            "as well as the rounding of the merge itself. Use an additive residual convention for "
+            "the entire tree. Quantities are represented by high + low, not high - low. "
             "No built-in compensated block primitive is provided."
         )
     if "K" in abi.axes:
@@ -161,7 +162,11 @@ def check_body_precision(source):
         seen[scratch] = match.end()
 
 
-def public_helpers(text):
+def public_helpers(text, task=None):
+    if task == "reduce_sum_v1":
+        return ("Pre-included HIP helpers: float hlk_f16_to_f32(__half), bool hlk_is_aligned16(const void*). "
+                "Native Wave64 shuffles use __shfl_down(float, offset, 64) or __shfl_xor(float, mask, 64). "
+                "A scalar collective cannot propagate a two-component value automatically.")
     return text.replace("hlk_wave64_sum_f64(double), hlk_block_sum_f64(double, double* smem16), ", "")
 
 
@@ -236,7 +241,7 @@ def generate(*, engine, transport, rows, out: Path, mode="body", full_check, max
     abi = engine.abi
     symbol = abi.task_key + "_c0_hip"
     common = build_gen_coder_payload(task_key=abi.task_key, abi=abi, shapes=rows, required_symbol=symbol)
-    common["helpers"] = public_helpers(common["helpers"])
+    common["helpers"] = public_helpers(common["helpers"], abi.task_key)
     common["task_hash"] = abi.task_hash
     common["generation_mode"] = mode
     common["numerics"] = numerical_contract(abi, engine.shape_spec)
