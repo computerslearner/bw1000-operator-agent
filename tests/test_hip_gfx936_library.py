@@ -19,6 +19,27 @@ from optimization.shape_registry import load_shape_spec, task_shapes
 
 
 class TestHipGfx936Library(unittest.TestCase):
+    def test_packed_four_half_fragments_double_k_step_without_changing_launch(self):
+        from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip
+        from optimization.hip_geometry_routing import group_shapes
+        from optimization.hip_safe_baseline import build_safe_portfolio
+        from optimization.hip_v7_preflight import preflight_hip_variant_v7
+        portfolio = build_safe_portfolio("matmul_v1")
+        for db in (True, False):
+            kw = dict(bm=64, bn=64, bk=32, wm=2, wn=2, kk_dbuf=db, fused_epilogue="plain",
+                      pipeline="reg_double_buffer" if db else "reg_prefetch")
+            old = make_mmac_gemm_kmaj_hip(**kw)
+            trial = make_mmac_gemm_kmaj_hip(**kw, precision="f16_mmac")
+            self.assertEqual(old.launch_spec, trial.launch_spec)
+            self.assertEqual(old.knobs["static_lds_bytes"], trial.knobs["static_lds_bytes"])
+            self.assertIn("KK_STEPS = BK / 16", trial.hip_source)
+            self.assertIn("hlk_mmac_f32_16x16x16_f16", trial.hip_source)
+            self.assertNotIn("hlk_mmac_f32_16x16x8_f32", trial.hip_source)
+            self.assertIn("hlk_mmac_f32_16x16x8_f32", old.hip_source)
+            for rid, members in group_shapes(portfolio).items():
+                v = HIPRegimeVariant(rid, trial.hip_source, trial.launch_spec, trial.primitive_id, "C0", 1)
+                self.assertTrue(preflight_hip_variant_v7(portfolio.abi, v, members).passed)
+
     def test_all_reduce_sum_regimes_pass_gate0_preflight(self) -> None:
         abi = build_task_abi_contract("reduce_sum_v1")
         shapes = task_shapes("reduce_sum_v1", spec=load_shape_spec("configs/thesis_dev_v2_shapes.json"))

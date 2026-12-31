@@ -2714,6 +2714,42 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     )
 
 
+def _kmajor_f16_body(kk_dbuf: bool) -> str:
+    # Wave quarters consume four consecutive K values. LDS already holds each
+    # adjacent pair as a dword. Join two planes without promoting to float.
+    return f"""        constexpr int SLOTS = {2 if kk_dbuf else 1};
+        hlk_f16x4 va[SLOTS][TM], vb[SLOTS][TN];
+        auto read_fragments = [&](int step, int slot) {{
+            const int kp = step * 8 + 2 * g;
+            #pragma unroll
+            for (int i = 0; i < TM; ++i) {{
+                const int m = (wave_m * TM + i) * 16 + r;
+                const uint2 x = make_uint2(sA[buf][kp][m], sA[buf][kp + 1][m]);
+                va[slot][i] = __builtin_bit_cast(hlk_f16x4, x);
+            }}
+            #pragma unroll
+            for (int j = 0; j < TN; ++j) {{
+                const int n = (wave_n * TN + j) * 16 + r;
+                const uint2 y = make_uint2(sB[buf][kp][n], sB[buf][kp + 1][n]);
+                vb[slot][j] = __builtin_bit_cast(hlk_f16x4, y);
+            }}
+        }};
+        if constexpr (SLOTS == 2) read_fragments(0, 0);
+        #pragma unroll
+        for (int step = 0; step < KK_STEPS; ++step) {{
+            const int slot = step % SLOTS;
+            if constexpr (SLOTS == 1) read_fragments(step, slot);
+            else if (step + 1 < KK_STEPS) read_fragments(step + 1, slot ^ 1);
+            #pragma unroll
+            for (int i = 0; i < TM; ++i) {{
+                #pragma unroll
+                for (int j = 0; j < TN; ++j) {{
+                    acc[i][j] = hlk_mmac_f32_16x16x16_f16(va[slot][i], vb[slot][j], acc[i][j]);
+                }}
+            }}
+        }}"""
+
+
 def make_mmac_gemm_kmaj_hip(
     *,
     symbol: str = "mmac_kmaj_f32_gfx936_gemm_hip",
@@ -2724,11 +2760,12 @@ def make_mmac_gemm_kmaj_hip(
     wn: int = 2,
     pipeline: Literal["reg_prefetch", "reg_double_buffer"] = "reg_prefetch",
     kk_dbuf: bool = True,
+    precision: Literal["f32_mmac", "f16_mmac"] = "f32_mmac",
     group_m: int = 8,
     split_k: int = 1,
     fused_epilogue: Literal["plain", "bias_silu_dual_round"] = "bias_silu_dual_round",
 ) -> GeneratedHIPKernel:
-    """Silicon-discovered K-major Half-LDS exact-promote FP32 MMAC with deterministic Split-K.
+    """K-major half LDS with FP32 accumulation. Plain GEMM can consume packed FP16 directly.
 
     On Hygon BW1000 (`gfx936`, 80 CUs, Wave64, no AGPR):
     - Stores packed FP16 pairs (`unsigned int`, 2 halfs/dword) in K-major LDS:
@@ -2751,6 +2788,10 @@ def make_mmac_gemm_kmaj_hip(
         raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
     if bk <= 0 or bk % 8 != 0 or bn % 8 != 0:
         raise ValueError(f"kmaj requires bk and bn positive multiples of 8 (got bk={bk}, bn={bn})")
+    direct = precision == "f16_mmac"
+    if precision not in ("f32_mmac", "f16_mmac") or (direct and (
+            bk % 16 or fused_epilogue != "plain" or split_k != 1)):
+        raise ValueError("K-major FP16 MMAC needs plain GEMM, BK divisible by 16 and no split-K")
     if pipeline not in ("reg_prefetch", "reg_double_buffer"):
         raise ValueError(f"unsupported kmaj pipeline: {pipeline!r}")
     if split_k < 1 or split_k > 16:
@@ -2921,7 +2962,9 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
         }}
     }}"""
 
-    if kk_dbuf:
+    if direct:
+        compute_body = _kmajor_f16_body(kk_dbuf)
+    elif kk_dbuf:
         compute_body = """        unsigned int ah[2][TM], bh[2][TN];
         const int base_m = wave_m * TM * 16 + r;
         const int base_n = wave_n * TN * 16 + r;
@@ -3022,7 +3065,9 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
     const int tile_n = blockIdx.x % num_pid_n;"""
     )
 
-    src = f"""// Silicon-discovered K-major Half-LDS exact-promote FP32 MMAC (zero LDS pad, 0 bank conflicts, deterministic Split-K)
+    title = ("K-major packed FP16 fragments, 16-deep MMAC with FP32 accumulation" if direct else
+             "Silicon-discovered K-major Half-LDS exact-promote FP32 MMAC (zero LDS pad, 0 bank conflicts, deterministic Split-K)")
+    src = f"""// {title}
 // Knobs: v=3-kmaj, tile={bm}x{bn}x{bk}, waves={wm}x{wn}, T={tm}x{tn}, pipe={pipeline}, kk_dbuf={int(kk_dbuf)}, gm={group_m}, sk={split_k}, epilogue={fused_epilogue}
 extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     {primary_params}
@@ -3038,7 +3083,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     constexpr int SPLIT_K = {split_k};
     constexpr int BLOCK_THREADS = WM * WN * 64;
     constexpr int STAGES = {stages};
-    constexpr int KK_STEPS = BK / 8;
+    constexpr int KK_STEPS = BK / {16 if direct else 8};
     constexpr int A_VECS = (BM * BK) / 8;
     constexpr int A_ITERS = {a_iters};
     constexpr int B_NG = BN / 8;
@@ -3241,9 +3286,10 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
         symbol=symbol,
         hip_source=src,
         launch_spec=launch,
-        primitive_id="mmac_kmaj_half_lds_f32_splitk" if split_k > 1 else "mmac_kmaj_half_lds_f32",
+        primitive_id=("mmac_kmaj_half_lds_f16" if direct else
+                      "mmac_kmaj_half_lds_f32_splitk" if split_k > 1 else "mmac_kmaj_half_lds_f32"),
         knobs={
-            "precision": "f32_mmac",
+            "precision": precision,
             "layout": "kmaj_half_lds",
             "bm": bm,
             "bn": bn,
