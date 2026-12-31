@@ -44,6 +44,7 @@
 | Q07a 独立计划生成小试，无算子测量 | `cohort-015d34298/observations/q07-checks/plan-*` | `plans-e27be6729.json` · `2230b95b6c4c6144b546786c386c1fd3fc35fbf4dd4e861c027ab924b41b0f21` |
 | ReduceSum 分位累加离线检查与两次 DTK 编译，未计时 | `numeric-b34e8ab38/observations/checks/bounded-compiler/` | `bounded-compiler-b34e8ab38.json` · `a8a4070fa1ca9f90a0cdc20c49b3fae2868a079fa1831851a4a982eb0c81ec47` |
 | 前 11 条完整搜索记录的重复提案与实付成本 | `cohort-015d34298/observations/q07-repetition/initial-eleven.json` | `repeat-initial-015d34298.json` · `64c4358225584944fe053a0ae736912174517116f6beb2a7f9d38bbc1d7d3eff` |
+| 两道矩阵题第一次 M/K 的 70 份物化源码静态回放 | `cohort-015d34298/observations/q07-repetition/coverage-matrices.json` | `coverage-check-015d34298.json` · `2c6d03e6536fbe2b374f2779aeef9db3370e94a955a3b7be52246d7e569b3c11` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡

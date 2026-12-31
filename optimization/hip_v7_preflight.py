@@ -7,6 +7,7 @@ explicit block/wavefront thread-count `constexpr` declarations.
 """
 from __future__ import annotations
 
+from math import prod
 import re
 from typing import Any, Mapping, Sequence
 
@@ -105,6 +106,46 @@ def _check_shared_capacity(code, abi, rows, resolved):
                     "Do not charge static arrays again in shared_bytes_expr."}
 
 
+def _matrix_store_bound(code, abi, rows, resolved):
+    """Prove undercoverage only for a single non-looping scalar output store."""
+    if (abi.task_key not in ("matmul_v1", "matmul_bias_silu_v1") or code.count("__global__") != 1
+            or abi.args[-1].name != "output" or re.search(r"#\s*(?!pragma\b)\w", code)):
+        return
+    kernel = code.split("__global__", 1)[1].partition("{")[2]
+    # Any alias, vector access, lambda, alternate write or unrecognized loop leaves
+    # coverage to the device checks. The bound need not prove the indices are unique.
+    if (len(re.findall(r"\boutput\b", kernel)) != 1 or
+            re.search(r"\b(?:do|while|goto|asm|__asm__)\b|\[\s*[&=]", kernel)):
+        return
+    store = re.search(r"\boutput\s*\[[^;\[\]]+\]\s*=(?!=)", kernel)
+    if store is None:
+        return
+    before = kernel[:store.start()]
+    for loop in re.finditer(r"\bfor\b", before):
+        body = re.match(r"for\s*\([^()]*\)\s*\{", before[loop.start():])
+        if body is None:
+            return
+        level = 1
+        for char in before[loop.start() + body.end():]:
+            level += int(char == "{") - int(char == "}")
+            if not level:
+                break
+        if level:
+            return
+    for row in rows:
+        sid = str(row.get("shape_id", "x".join(map(str, row["values"]))))
+        launch = resolved.get(sid)
+        if not launch or launch.get("extra_calls"):
+            continue
+        dims = dict(zip(abi.axes, row["values"]))
+        slots = prod(launch["block"]) * prod(launch["grid"])
+        required = dims["M"] * dims["N"]
+        if slots < required:
+            return {"code": "INSUFFICIENT_OUTPUT_STORES", "message":
+                    f"{sid}: one scalar store per thread can write at most {slots} of {required} outputs. "
+                    "Check block and grid coverage, per-thread stores and edge guards."}
+
+
 def preflight_hip_variant_v7(
     abi: ABIContract,
     variant: HIPRegimeVariant,
@@ -123,7 +164,8 @@ def preflight_hip_variant_v7(
     )
     code = _strip_cpp_comments_and_strings(variant.hip_source)
     hazard = (_direct_shared_overrun(code, abi.axes, regime_shapes)
-              or _check_shared_capacity(code, abi, regime_shapes, rep.resolved_launches))
+              or _check_shared_capacity(code, abi, regime_shapes, rep.resolved_launches)
+              or _matrix_store_bound(code, abi, regime_shapes, rep.resolved_launches))
     if hazard:
         rep.errors.insert(0, hazard)
         rep.passed = False

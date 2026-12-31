@@ -118,6 +118,30 @@ class GenerationContractTests(unittest.TestCase):
             gate = preflight_hip_variant_v7(self.abi, variant, rows)
             self.assertEqual(gate.errors[0]["code"] if gate.errors else None, expected)
 
+    def test_scalar_matmul_store_capacity_is_an_upper_bound(self):
+        for key in ("matmul_v1", "matmul_bias_silu_v1"):
+            abi = build_task_abi_contract(key)
+            shapes = [{"shape_id": "small", "values": [64, 64, 64]}]
+            def check(body, x=64):
+                reply = dict(self.reply, kernel_body=body, block_x=x, grid_x_expr="ceildiv(HIP_DIM_M, 16)",
+                             grid_y_expr="ceildiv(HIP_DIM_N, 16)")
+                variant = materialize(abi, reply, "body", "coverage")
+                return preflight_hip_variant_v7(abi, variant, shapes)
+
+            store = "output[threadIdx.x] = a[threadIdx.x];"
+            body = ("float s = 0.f; for(int k=0; k<HIP_DIM_K; ++k) { s += 1.f; }\n"
+                    "if(threadIdx.x < HIP_DIM_M) { " + store + " }")
+            gate = check(body)
+            self.assertFalse(gate.passed)
+            self.assertEqual(gate.errors[0]["code"], "INSUFFICIENT_OUTPUT_STORES")
+            self.assertIn("1024 of 4096", gate.errors[0]["message"])
+            # A loose bound is not a correctness verdict. Keep these for full validation.
+            for candidate in (check(body, 256), check("for(int i=0;i<4;++i) { " + store + " }"),
+                              check("for(int i=0;i<4;++i) " + store),
+                              check("auto f = [&]() { " + store + " }; f();"),
+                              check(store * 4)):
+                self.assertNotIn("INSUFFICIENT_OUTPUT_STORES", {err["code"] for err in candidate.errors})
+
     def test_full_source_uses_exact_types(self):
         raw = {k: v for k,v in self.reply.items() if k not in ("kernel_body", "device_helpers")}
         raw.update(symbol="demo", hip_source=self.abi.expected_signature("demo") + " {}")
