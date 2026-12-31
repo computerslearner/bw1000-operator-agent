@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from statistics import median
 
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import evaluate, read, require, restore, snapshot
@@ -12,6 +13,31 @@ from optimization.shape_registry import task_shapes
 
 def activity(graphs, ids):
     return digest({sid: graphs[sid]["code_and_launch_sha256"] for sid in sorted(ids)})
+
+
+def inspect_unchanged(parent, confirmed, unchanged, *, protected=None):
+    """A single sequential full-call measurement can flag drift but cannot settle it."""
+    flags = {}
+    for sid in sorted(unchanged):
+        old = parent["wall"][sid]
+        new = confirmed["wall"][sid]
+        best = max(old, (protected or {}).get(sid, 0))
+        crossed = [line for line in (1.0, 1.5) if best >= line > new]
+        if new < old / 1.04 or crossed:
+            flags[sid] = {"parent": old, "reload": new, "crossed": crossed}
+    return flags
+
+
+def preserved(pair, flags):
+    """Require independent direct non-regression on every suspicious unchanged branch."""
+    if not flags or set(pair.get("shapes", {})) != set(flags):
+        return False
+    for row in pair["shapes"].values():
+        speeds = row.get("speedups", [])
+        if (row.get("status") not in ("gain", "flat") or len(speeds) != 3
+                or not median(speeds) >= 1 / 1.01):
+            return False
+    return True
 
 
 def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, context,
@@ -92,11 +118,20 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
     observation["reload_verdict"] = replayed
     if not replayed["promote"]:
         return finish("independent_reload_rejected", *replayed["reasons"])
-    # A branch left byte-identical must also be stable under the complete dispatcher.
-    # A single suspicious reload is sufficient to withhold a promotion, never to claim loss.
-    for sid in sorted(set(graphs) - ids):
-        if confirmed["wall"][sid] < parent_eval["wall"][sid] / 1.04:
-            return finish("unresolved_cross_branch_slowdown:" + sid)
+    # One noisy PyTorch comparison on an unchanged branch must trigger a real, charged
+    # same-card comparison. No retries of confirmed losses or of this extra comparison.
+    flags = inspect_unchanged(parent_eval, confirmed, set(graphs) - ids, protected=protected)
+    if flags:
+        observation["unchanged_flags"] = flags
+        if observation["rechecks"] >= rechecks:
+            return finish("unresolved_cross_branch_slowdown")
+        observation["rechecks"] += 1
+        path = folder / "vs-unchanged"
+        check = measure(engine, parent_eval, confirmed, sorted(flags), path, before_window=before_window)
+        require(check == replay(path), "changed cross-branch confirmation")
+        observation["unchanged_pair"] = check
+        if not preserved(check, flags):
+            return finish("cross_branch_not_preserved")
     snapshot_id = snapshot(reloaded, engine.store, folder / "confirmed.json",
                            receipt=confirmed, context=context)["snapshot_id"]
     observation.update(promote=True, snapshot_id=snapshot_id)
