@@ -199,6 +199,12 @@ class TestHipCampaignAndAudit(unittest.TestCase):
             self.assertEqual(turn["gate_outcome"], "split_candidate")
             self.assertIsNotNone(turn["suggested_split"])
             self.assertIn(turn["suggested_split"]["op"], (">=", "<="))
+            self.assertIsNone(turn["split_applied"])
+            self.assertEqual(turn["split_review"]["status"], "requires_combined_evaluation")
+            self.assertEqual(turn["split_review"]["gain_shapes"], ["L04"])
+            self.assertEqual(turn["split_review"]["loss_shapes"], ["M02"])
+            self.assertNotEqual(traj["final_candidate_id"], turn["candidate_id"])
+            self.assertFalse(traj["portfolio"]["custom_splits"])
             # Portfolio must NOT promote a regressing regime
             self.assertEqual(traj["portfolio"]["variants"], {})
 

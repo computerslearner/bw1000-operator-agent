@@ -96,6 +96,22 @@ CODER_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+# Legacy hip_campaign accepts a unified diff anchored to one parent.
+CODER_PATCH_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "symbol": {"type": "string"},
+        "patch": {"type": "array", "items": {"type": "string", "maxLength": 16384}, "minItems": 4, "maxItems": 20000},
+        "base_source_sha256": {"type": "string"},
+        "launch_spec": LAUNCH_SPEC_SCHEMA,
+        "change_summary": {"type": "string"},
+        "changed_regions": {"type": "array", "items": {"type": "string"}},
+        "locked_regions_preserved": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["symbol", "patch", "base_source_sha256", "launch_spec", "change_summary"],
+    "additionalProperties": False,
+}
+
 DEBUGGER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -195,6 +211,20 @@ def filter_feedback_for_arm(
     }
 
 
+def _controller_context(locked_target_regime: str | None,
+                        measurement_policy: Mapping[str, Any] | None) -> dict[str, Any]:
+    context: dict[str, Any] = {}
+    if locked_target_regime is not None:
+        context["controller_lock"] = {
+            "target_regime_id": locked_target_regime,
+            "target_is_controller_selected": True,
+            "model_must_not_change_target": True,
+        }
+    if measurement_policy is not None:
+        context["measurement_policy"] = dict(measurement_policy)
+    return context
+
+
 def build_judge_payload(
     *,
     arm: str,
@@ -207,6 +237,8 @@ def build_judge_payload(
     round_index: int,
     max_rounds: int,
     config: Mapping[str, Any] | None = None,
+    locked_target_regime: str | None = None,
+    measurement_policy: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     cfg = config if config is not None else load_hip_regime_config()
     family = cfg["task_family_map"][task_key]
@@ -222,6 +254,7 @@ def build_judge_payload(
         "abi_precision_rules": list(abi.precision_rules),
         "available_primitives": primitives,
         **filtered,
+        **_controller_context(locked_target_regime, measurement_policy),
     }
 
 
@@ -300,8 +333,11 @@ def build_coder_payload(
     regime_shapes: Sequence[Mapping[str, Any]],
     current_hip_source: str,
     prescription: Mapping[str, Any],
+    current_source_sha256: str | None = None,
+    target_shape_ids: Sequence[str] = (),
+    patch_first: bool = False,
 ) -> dict[str, Any]:
-    return {
+    payload = {
         "role": "coder",
         "task_key": task_key,
         "regime_id": regime_id,
@@ -354,6 +390,13 @@ def build_coder_payload(
             ),
         },
     }
+    if current_source_sha256 is not None:
+        payload["current_source_sha256"] = str(current_source_sha256)
+    if target_shape_ids:
+        payload["target_shape_ids"] = [str(v) for v in target_shape_ids]
+    if patch_first:
+        payload["response_mode"] = "unified_diff_lines"
+    return payload
 
 
 def build_debugger_payload(
@@ -366,6 +409,10 @@ def build_debugger_payload(
     failing_hip_source: str,
     failing_launch_spec: Mapping[str, Any],
     repair_attempt: int,
+    optimization_hypothesis: str = "",
+    primitive_id: str = "",
+    target_shape_ids: Sequence[str] = (),
+    parent_source_sha256: str | None = None,
 ) -> dict[str, Any]:
     return {
         "role": "debugger",
@@ -377,6 +424,14 @@ def build_debugger_payload(
         "abi": abi.to_dict(),
         "failing_hip_source": failing_hip_source,
         "failing_launch_spec": dict(failing_launch_spec),
+        "preservation_contract": {
+            "optimization_hypothesis": str(optimization_hypothesis),
+            "primitive_id": str(primitive_id),
+            "target_shape_ids": [str(v) for v in target_shape_ids],
+            "parent_source_sha256": parent_source_sha256,
+            "must_preserve_mechanism": True,
+            "must_not_introduce_new_optimization_axis": True,
+        },
     }
 
 
@@ -392,6 +447,8 @@ def build_single_agent_payload(
     round_index: int,
     max_rounds: int,
     config: Mapping[str, Any] | None = None,
+    locked_target_regime: str | None = None,
+    measurement_policy: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     cfg = config if config is not None else load_hip_regime_config()
     filtered = filter_feedback_for_arm("single_agent", scoreboard, isa_report, pmc_diff, history)
@@ -405,6 +462,7 @@ def build_single_agent_payload(
         "abi": abi.to_dict(),
         "current_hip_by_regime": dict(current_hip_by_regime),
         **filtered,
+        **_controller_context(locked_target_regime, measurement_policy),
     }
 
 

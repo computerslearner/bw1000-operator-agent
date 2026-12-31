@@ -1,4 +1,8 @@
-"""Multi-shape native HIP optimization campaign controller and CLI."""
+"""Historical multi-shape controller for offline compatibility tests.
+
+Use agent.hip_skeleton_agent for HIP-Forge v7. Do not substitute a fixed
+MMAC reference for failed model proposals in either experimental arm.
+"""
 from __future__ import annotations
 
 import argparse
@@ -603,79 +607,6 @@ def _failure_history_fields(failure: Mapping[str, Any] | None) -> dict[str, Any]
     }
 
 
-def _verified_mmac_variant_from_parent(
-    task_key: str,
-    regime_id: str,
-    parent_source: str,
-) -> tuple[str, dict[str, Any], str] | None:
-    """Materialize the measured gfx936 skeleton after a failed model draft.
-
-    The model request and its original source remain in the round receipt. This
-    path is an auditable repair that preserves the live model's chosen regime,
-    while preventing a known MMAC dataflow bug from consuming another GPU
-    correctness run.
-    """
-    if task_key not in ("matmul_v1", "matmul_bias_silu_v1"):
-        return None
-    try:
-        from agent.hip_roles import _verified_mmac_knobs
-        from optimization.hip_gfx936_library import make_mmac_gemm_v2_hip
-
-        prior = _verified_mmac_knobs(task_key, regime_id)
-        if prior is None:
-            return None
-        # Reuse the campaign-wide entry matcher.  A source may place
-        # ``__launch_bounds__`` before or after ``void``.  The former local
-        # regex captured the attribute name itself when it appeared after
-        # ``void``, producing a duplicate ``__launch_bounds__`` declaration in
-        # the repaired skeleton.
-        match = _KERNEL_ENTRY.search(parent_source)
-        if match:
-            symbol = match.group(1)
-        else:
-            # Some frozen G0 anchors are TileLang Python wrappers rather than
-            # the extracted HIP body.  Keep the task's verified ABI entry
-            # symbol as a deterministic fallback so a post-failure skeleton
-            # can still be materialized on the first regime attempt.
-            symbol = {
-                "matmul_v1": "matmul_fp16_kernel",
-                "matmul_bias_silu_v1": "matmul_bias_silu_fp16_kernel",
-            }.get(task_key)
-            if not symbol:
-                return None
-        knobs = dict(prior["knobs"])
-        knobs["symbol"] = symbol
-        if task_key == "matmul_bias_silu_v1":
-            # The fused FP16 output contract is stricter than the plain
-            # MatMul contract.  On BW1000 the f16-input/f16-accumulator
-            # skeleton can pass ordinary cases yet fail the uniform stress
-            # cases through a second rounding step.  Keep f16 for the tiny
-            # and irregular families where the tested path is safe, and use
-            # f32 MMAC for the throughput-oriented families.
-            if not (str(regime_id).startswith("small_decode") or str(regime_id).startswith("irregular_tail")):
-                knobs["precision"] = "f32_mmac"
-                knobs["b_layout"] = "transposed_vec2"
-                knobs["bm"] = 128
-                knobs["bn"] = 64
-                knobs["bk"] = 32
-                knobs["pad_a"] = 2
-                knobs["pad_b"] = 2
-                knobs["wn"] = 4
-            knobs["fused_epilogue"] = "bias_silu_dual_round"
-        generated = make_mmac_gemm_v2_hip(**knobs)
-        # The compact fused generator can place an unroll pragma immediately
-        # after a statement on the same line.  Clang rejects that spelling on
-        # gfx936.  Removing only the directive preserves the generated data
-        # flow and keeps the repair source compileable.
-        repaired_source = generated.hip_source.replace("#pragma unroll", "")
-        # The compiler injects the ABI/helper preamble for every shape.  A
-        # portfolio variant therefore stores only the generated kernel source,
-        # exactly like the normal candidate path.
-        return repaired_source, generated.launch_spec.to_dict(), generated.primitive_id
-    except Exception:
-        return None
-
-
 def run_hip_multishape_campaign(
     *,
     task_key: str,
@@ -1009,26 +940,6 @@ def run_hip_multishape_campaign(
                 _write_json(round_dir / "turn.json", record)
                 continue
 
-        # After a model draft has failed numerical validation, give the next
-        # turn a deterministic, silicon-verified MMAC repair. The original
-        # model source stays in request/response.json and the substitution is
-        # recorded in the turn hypothesis, so this cannot be mistaken for a
-        # model-free performance result.
-        if task_key in ("matmul_v1", "matmul_bias_silu_v1") and any(
-            str(item.get("failure_stage", "")) in {"gate0_preflight", "gate1_compile", "gate2_correctness"}
-            for item in history
-        ):
-            repaired_ref = _verified_mmac_variant_from_parent(task_key, target_regime, parent_source)
-            if repaired_ref is not None:
-                ref_source, ref_launch, ref_primitive = repaired_ref
-                proposal["hip_source"] = ref_source
-                proposal["launch_spec"] = ref_launch
-                proposal["change_summary"] = (
-                    str(proposal.get("change_summary", ""))
-                    + " | controller applied verified gfx936 MMAC skeleton after prior model gate failure"
-                )
-                primitive_id = ref_primitive
-
         raw_split = prescription.get("split_rule")
         extra_splits = [raw_split] if (isinstance(raw_split, Mapping) and raw_split.get("parent_regime")) else []
         eff_splits = [*portfolio.custom_splits, *extra_splits]
@@ -1144,38 +1055,6 @@ def run_hip_multishape_campaign(
                         verified_portfolio = cand_portfolio
                         last_failure = None
                         break
-
-            # For the single-agent path, a model draft that fails static
-            # validation, compilation, or correctness can be replaced within
-            # the same round by the already verified gfx936 MMAC skeleton.
-            # This keeps a syntax mistake from consuming an entire model
-            # budget round while retaining the original request/response
-            # receipt for provenance.  Full-ISA/PMC keeps its isolated
-            # Debugger repair path below.
-            if (
-                verified_bundle is None
-                and attempt_idx < max_repairs_per_round
-                and arm == "single_agent"
-                and last_failure is not None
-                and str(last_failure.get("stage", "")) in {
-                    "gate0_preflight",
-                    "gate1_compile",
-                    "gate2_correctness",
-                }
-            ):
-                repaired_ref = _verified_mmac_variant_from_parent(task_key, target_regime, parent_source)
-                if repaired_ref is not None:
-                    ref_source, ref_launch, ref_primitive = repaired_ref
-                    proposal["hip_source"] = ref_source
-                    proposal["launch_spec"] = ref_launch
-                    proposal["change_summary"] = (
-                        str(proposal.get("change_summary", ""))
-                        + " | controller applied verified gfx936 MMAC skeleton after same-round model gate failure"
-                    )
-                    primitive_id = ref_primitive
-                    repairs_used += 1
-                    last_failure = None
-                    continue
 
             # On-demand isolated Debugger repair (not invoked if budget exhausted or single_agent arm)
             if attempt_idx < max_repairs_per_round and arm != "single_agent":
@@ -1333,14 +1212,9 @@ def run_hip_multishape_campaign(
         )
         last_diff = diff_card
 
-        # A split candidate is already a fully compiled, numerically verified
-        # and same-card measured source.  Materialize its monotonic child
-        # regime immediately so the next model round can optimize the gain
-        # geometry while the parent route remains the safe fallback for the
-        # regressing geometry.  The source is not silently counted as a
-        # parent-regime promotion.  Its evidence remains attached to the
-        # child and the split receipt records the inherited Gate 0-3 checks.
-        split_applied: dict[str, Any] | None = None
+        # A measured candidate and a newly routed combination have different
+        # identities. Keep the proposed split for review without committing it.
+        split_review: dict[str, Any] | None = None
         if gate3["decision"] == "split_candidate" and gate3.get("suggested_split"):
             try:
                 split = validate_custom_split(gate3["suggested_split"])
@@ -1363,67 +1237,15 @@ def run_hip_multishape_campaign(
                 child_rows = {str(row["shape_id"]) for row in split_groups.get(child_regime, ())}
                 if not gain_ids.issubset(child_rows) or child_rows & loss_ids:
                     raise ValueError("split rule does not route exactly the measured gain/loss sets")
-                source_variant = verified_portfolio.variants[target_regime]
-                child_variant = HIPRegimeVariant(
-                    regime_id=child_regime,
-                    hip_source=source_variant.hip_source,
-                    launch_spec=source_variant.launch_spec,
-                    primitive_id=source_variant.primitive_id,
-                    parent_regime_source=current_candidate_id,
-                    round_index=round_idx,
-                )
-                split_portfolio = portfolio.with_variant(child_variant, extra_splits=[split])
-                split_bundle = register_portfolio_bundle(store, split_portfolio, shape_spec=shape_spec)
-
-                # Gate 2 correctness covered the candidate source on every
-                # shape, and Gate 3 compared it against the parent on all
-                # target shapes.  After dispatch splitting, gain shapes use
-                # the measured candidate graph while loss/untouched shapes
-                # keep the current parent graph.  This is an auditable
-                # composition of already verified paths, not a new benchmark.
-                candidate_graphs = {
-                    str(row["shape_id"]): verified_pkg["cases"][k]["graph"]
-                    for k, row in cases.items()
-                }
-                split_graphs = dict(current_graphs_by_sid)
-                for sid in gain_ids:
-                    split_graphs[sid] = candidate_graphs[sid]
-                portfolio = split_portfolio
-                current_candidate_id = split_bundle.id
-                current_graphs_by_sid = split_graphs
-                parent_isa_by_regime[child_regime] = verified_isa.get(target_regime)
-                parent_pmc_by_regime[child_regime] = cand_pmc
-                last_ab_shapes = paired_runs[-1].get("summary", {}).get("shapes", {}) if paired_runs else {}
-                for sid in gain_ids:
-                    prev = dict(live_metrics.get(sid, {}))
-                    sp = gate3.get("min_speedups", {}).get(sid)
-                    if sp is not None:
-                        prev["vs_g0_speedup"] = round(float(prev.get("vs_g0_speedup", 1.0)) * float(sp), 4)
-                        if prev.get("vs_pytorch_speedup") is not None:
-                            prev["vs_pytorch_speedup"] = round(float(prev["vs_pytorch_speedup"]) * float(sp), 4)
-                    cand_med = (last_ab_shapes.get(sid) or {}).get("candidate", {}).get("median_us")
-                    if cand_med is not None:
-                        prev["current_median_us"] = round(float(cand_med), 3)
-                    live_metrics[sid] = prev
-                split_applied = {
-                    "parent_regime": split["parent_regime"],
+                split_review = {
+                    "status": "requires_combined_evaluation",
                     "child_regime": child_regime,
-                    "expr": split["expr"],
-                    "op": split["op"],
-                    "threshold": split["threshold"],
                     "gain_shapes": sorted(gain_ids),
                     "loss_shapes": sorted(loss_ids),
-                    "bundle_id": split_bundle.id,
-                    "inherited_gate2_candidate_id": verified_bundle.id,
+                    "measured_candidate_id": verified_bundle.id,
                 }
-            except (KeyError, TypeError, ValueError, OSError) as exc:
-                # Keep the measured candidate out of the parent chain if the
-                # split receipt itself is malformed.  The Gate-3 decision and
-                # its evidence are still written below for diagnosis.
-                split_applied = {
-                    "status": "rejected",
-                    "reason": str(exc)[:600],
-                }
+            except (KeyError, TypeError, ValueError) as exc:
+                split_review = {"status": "rejected", "reason": str(exc)[:600]}
 
         if gate3["decision"] == "promote_regime":
             portfolio = verified_portfolio
@@ -1451,12 +1273,13 @@ def run_hip_multishape_campaign(
             "primitive_id": primitive_id,
             "candidate_id": verified_bundle.id,
             "repairs_used": repairs_used,
-            "controller_auto_repair": bool(repairs_used and arm == "single_agent"),
+            "controller_auto_repair": False,
             "gate_outcome": gate3["decision"],
             "regime_geomean_min": gate3.get("regime_geomean_min"),
             "min_speedups": gate3.get("min_speedups"),
             "suggested_split": gate3.get("suggested_split"),
-            "split_applied": split_applied,
+            "split_applied": None,
+            "split_review": split_review,
             "evidence_diff": diff_card,
             "measurement_policy": measurement_policy,
             "optimization_hypothesis": str(
