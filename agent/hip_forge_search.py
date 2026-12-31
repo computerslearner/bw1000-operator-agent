@@ -24,7 +24,8 @@ from optimization.hip_v7_preflight import preflight_hip_variant_v7
 
 
 def summarize(outcome):
-    rows = outcome.get("parent_pair", {}).get("shapes", {})
+    rows = {sid: row for sid, row in outcome.get("parent_pair", {}).get("shapes", {}).items()
+            if sid in outcome["affected"]}
     return {"graph_key": outcome.get("graph_key"), "statuses": {s: r["status"] for s, r in rows.items()},
             "timing": {s: {k: round(r[k], 5) for k in ("median", "max_iqr", "aa_drift") if k in r}
                        for s, r in rows.items()}, "promote": outcome["promote"], "reasons": outcome["reasons"],
@@ -135,7 +136,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     if action == "split":
         verify()
         proposal, key, option = build_split(current, receipt, locked, history, arm=arm)
-        budget.check_round(10, dual=receipt["candidate_id"] != anchor["candidate_id"], requests=0)
+        budget.check_round(10, dual=receipt["candidate_id"] != anchor["candidate_id"], requests=0, domain_size=10)
         record.update(split_key=key, split_evidence=option)
         installed, error = run_challenge(
             engine=engine, current=current, receipt=receipt, anchor=anchor, trial=proposal, context=context,
@@ -247,7 +248,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
                           dual=receipt["candidate_id"] != anchor["candidate_id"])
         attach(offer, initial_profile, receipt)
         for rid, options in pool.items():
-            if rid in offer["groups"]:
+            if rid in offer["groups"] and any(m.startswith("split/") for m in offer["groups"][rid]["mechanisms"]):
                 offer["groups"][rid]["split_options"] = options
         save(folder / "offer.json", offer)
         if not offer["groups"]:

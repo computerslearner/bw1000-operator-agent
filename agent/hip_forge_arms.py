@@ -125,8 +125,9 @@ def build_split(current, receipt, locked, history, *, arm):
     require(result["parent_id"] == receipt["candidate_id"] and not result["promote"]
             and result["graph_key"] == option["graph"], "inactive split evidence")
     pair = replay(root / ("vs-parent-repeat" if "vs-parent_first" in result else "vs-parent"))
-    require(pair == result["parent_pair"] and
-            {k: r["status"] for k, r in pair["shapes"].items()} == option["statuses"], "changed split evidence")
+    require(pair == result["parent_pair"] and set(result["affected"]) == set(option["statuses"]) and
+            {k: pair["shapes"][k]["status"] for k in result["affected"]} == option["statuses"],
+            "changed split evidence")
     rule = option["rule"]
     parent = split_portfolio(current, rule, conflict=option["statuses"])
     raw = read(root.parent / "variant.json")

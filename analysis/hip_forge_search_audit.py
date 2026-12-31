@@ -73,7 +73,7 @@ def expected_offer(port, b, history, offered, limits, prior, profile, arm, ancho
     calculated = selection(port, b, history, ledger, permitted, dual=b["candidate_id"] != anchor["candidate_id"])
     attach(calculated, profile, b)
     for rid, options in pool.items():
-        if rid in calculated["groups"]:
+        if rid in calculated["groups"] and any(m.startswith("split/") for m in calculated["groups"][rid]["mechanisms"]):
             calculated["groups"][rid]["split_options"] = options
     require(digest(calculated) == digest(offered), "foreign eligibility or stale profile")
     return calculated
@@ -191,20 +191,34 @@ def verify_challenge(folder, port, b, trial, history, item, anchor, placement, s
     if any(graphs[s]["graph_sha256"] != parent[s]["graph_sha256"] for s in set(graphs)-ids):
         require(record["reasons"] == ["cross_branch_graph_drift"] and not item["promote"], "unintended change")
         return facts
-    def pair(name, reference):
-        initial = verify_pair(folder / name, reference, c, ids, placement, seen)
+    blocked = protection(anchor, history)
+    early = inspect_unchanged(b, c, set(graphs)-ids, protected=blocked)
+    target = folder / "targets.json"
+    require(record["early_flags"] == early and read(target) == {
+                "changed": sorted(ids), "early_flags": early, "source": c["report_sha256"]}
+            and target.stat().st_mtime_ns <= (folder / "vs-parent/pair.json").stat().st_mtime_ns,
+            "changed or late primary targets")
+
+    def pair(name, reference, targets):
+        initial = verify_pair(folder / name, reference, c, targets, placement, seen)
         if name + "_first" in record:
             statuses = {x["status"] for x in initial["shapes"].values()}
             require(record[name + "_first"] == initial and "unstable" in statuses
                     and not statuses.intersection({"loss", "unconfirmed"}), "invalid recheck")
-            return verify_pair(folder / (name + "-repeat"), reference, c, ids, placement, seen)
+            return verify_pair(folder / (name + "-repeat"), reference, c, targets, placement, seen)
         return initial
-    left = pair("vs-parent", b)
-    statuses = {x["status"] for x in left["shapes"].values()}
+    left = pair("vs-parent", b, ids | set(early))
+    require(left == record["parent_pair"], "changed primary measurement")
+    if early and not preserved({"shapes": {sid: left["shapes"][sid] for sid in early}}, early):
+        require(not item["promote"] and record["reasons"] == ["early_cross_branch_not_preserved"]
+                and record["rechecks"] == int("vs-parent_first" in record)
+                and record["local_gains"] == sorted(s for s in ids if left["shapes"][s]["status"] == "gain")
+                and "reload" not in record and "anchor_pair" not in record, "unconfirmed branch accepted")
+        return facts
+    statuses = {left["shapes"][sid]["status"] for sid in ids}
     direct = b["candidate_id"] != anchor["candidate_id"] and "gain" in statuses and statuses <= {"gain", "flat"}
-    right = pair("vs-anchor", anchor) if direct else None
-    require(left == record["parent_pair"] and right == record.get("anchor_pair"), "missing direct gate")
-    blocked = protection(anchor, history)
+    right = pair("vs-anchor", anchor, ids) if direct else None
+    require(right == record.get("anchor_pair"), "missing direct gate")
     def check(r):
         return decide(affected_ids=ids, parent=b, trial=r, anchor=anchor, protected=blocked,
                       versus_parent=left, versus_anchor=right)
@@ -224,11 +238,12 @@ def verify_challenge(folder, port, b, trial, history, item, anchor, placement, s
     require(record["reload_verdict"] == eligible, "reload veto changed")
     flags = inspect_unchanged(b, again, set(graphs)-ids, protected=blocked) if eligible["promote"] else {}
     require(record.get("unchanged_flags", {}) == flags, "missing unchanged-branch alert")
-    traced = not flags
+    pending = set(flags) - set(early)
+    traced = not pending
     if "unchanged_pair" in record:
-        pair_data = verify_pair(folder / "vs-unchanged", b, again, flags, placement, seen)
-        require(pair_data == record["unchanged_pair"] and flags, "unbound extra comparison")
-        traced = preserved(pair_data, flags)
+        pair_data = verify_pair(folder / "vs-unchanged", b, again, pending, placement, seen)
+        require(pair_data == record["unchanged_pair"] and pending, "unbound extra comparison")
+        traced = preserved(pair_data, pending)
     require(record["rechecks"] == sum(k in record for k in
             ("vs-parent_first", "vs-anchor_first", "unchanged_pair")), "incorrect recheck cost")
     require(item["promote"] == bool(eligible["promote"] and traced), "unjustified selection")

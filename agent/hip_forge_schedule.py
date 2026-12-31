@@ -64,9 +64,16 @@ class Ledger:
             if used > limit:
                 raise StopBudget(metric)
 
-    def check_round(self, shape_count, *, dual=False, requests=2):
-        windows = (10 if dual else 5) * shape_count
-        self.ensure(requests=requests, tokens=2048 * requests, builds=20 + 2 * windows,
+    def check_round(self, shape_count, *, dual=False, requests=2, domain_size=None):
+        # The first direct pair may include already flagged paths outside the edited group.
+        # Reserve the full union before dispatch. Failed attempts and guard windows still charge individually.
+        total = shape_count if domain_size is None else domain_size
+        require(0 < shape_count <= total, "invalid comparison domain")
+        windows = 5 * (total + (shape_count if dual else 0))
+        if domain_size is not None and self.rechecks < 2:
+            windows += 5 * total
+        runs = 4 if domain_size is not None else 2
+        self.ensure(requests=requests, tokens=2048 * requests, builds=10 * runs + 2 * windows,
                     seconds=self.limits.challenge_seconds, windows=windows)
 
     def window(self, size, *, final=False):
@@ -184,6 +191,7 @@ def observations(portfolio, receipt):
 
 def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_requests=2):
     groups = observations(portfolio, receipt)
+    total = sum(len(g["details"]) for g in groups.values())
     for rid, info in groups.items():
         info["mechanisms"] = list(actions[rid])
         if portfolio.task_key == "reduce_sum_v1":
@@ -194,9 +202,14 @@ def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_
             )
         info["affordable"] = True
         try:
-            budget.check_round(len(info["details"]), dual=dual, requests=challenger_requests)
+            budget.check_round(len(info["details"]), dual=dual, requests=challenger_requests, domain_size=total)
         except StopBudget:
             info["affordable"] = False
+        if info["affordable"] and any(m.startswith("split/") for m in info["mechanisms"]):
+            try:
+                budget.check_round(total, dual=dual, requests=challenger_requests, domain_size=total)
+            except StopBudget:
+                info["mechanisms"] = [m for m in info["mechanisms"] if not m.startswith("split/")]
     remaining = budget.limits.rounds - len(history)
     allowed, blocked = eligible(groups, lineage(portfolio), history, remaining)
     return {"groups": allowed, "blocked": blocked, "remaining": max(0, remaining),

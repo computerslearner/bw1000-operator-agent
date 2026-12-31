@@ -40,6 +40,13 @@ def preserved(pair, flags):
     return True
 
 
+def checked_subset(pair, flags):
+    """All early alerts must have independent direct windows, even if a reload no longer flags them."""
+    rows = pair.get("shapes", {})
+    return not flags or (set(flags) <= rows.keys() and
+                         preserved({"shapes": {key: rows[key] for key in flags}}, flags))
+
+
 def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, context,
               protected=None, seen=(), rechecks=0, before_window=None, before_build=None):
     """Return an observation. The caller alone can install the validated immutable snapshot."""
@@ -74,9 +81,15 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
            for sid in set(graphs) - ids):
         return finish("cross_branch_graph_drift")
 
-    def pair(ref, name):
+    # Fix the primary target set before any pair. Alerts cannot supply a gain or a split.
+    early = inspect_unchanged(parent_eval, trial_eval, set(graphs) - ids, protected=protected)
+    observation["early_flags"] = early
+    save(folder / "targets.json", {"changed": sorted(ids), "early_flags": early,
+                                    "source": trial_eval["report_sha256"]})
+
+    def pair(ref, name, targets):
         def run(path):
-            d = measure(engine, ref, trial_eval, ids, path, before_window=before_window)
+            d = measure(engine, ref, trial_eval, targets, path, before_window=before_window)
             require(replay(path) == d, "inconsistent raw windows")
             return d
         first = run(folder / name)
@@ -88,13 +101,16 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
             return run(folder / (name + "-repeat"))
         return first
 
-    parent_pair = pair(parent_eval, "vs-parent")
+    parent_pair = pair(parent_eval, "vs-parent", ids | set(early))
     observation["parent_pair"] = parent_pair
+    if not checked_subset(parent_pair, early):
+        observation["local_gains"] = sorted(sid for sid in ids if parent_pair["shapes"][sid]["status"] == "gain")
+        return finish("early_cross_branch_not_preserved")
     other = parent_eval["candidate_id"] != anchor_eval["candidate_id"]
-    statuses = [r["status"] for r in parent_pair["shapes"].values()]
+    statuses = [parent_pair["shapes"][sid]["status"] for sid in ids]
     anchor_pair = None
     if other and "gain" in statuses and all(s in ("gain", "flat") for s in statuses):
-        anchor_pair = pair(anchor_eval, "vs-anchor")
+        anchor_pair = pair(anchor_eval, "vs-anchor", ids)
         observation["anchor_pair"] = anchor_pair
     verdict = decide(affected_ids=ids, parent=parent_eval, trial=trial_eval, anchor=anchor_eval,
                      protected=protected, versus_parent=parent_pair, versus_anchor=anchor_pair)
@@ -123,14 +139,16 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
     flags = inspect_unchanged(parent_eval, confirmed, set(graphs) - ids, protected=protected)
     if flags:
         observation["unchanged_flags"] = flags
+    pending = {k: v for k, v in flags.items() if k not in early}
+    if pending:
         if observation["rechecks"] >= rechecks:
             return finish("unresolved_cross_branch_slowdown")
         observation["rechecks"] += 1
         path = folder / "vs-unchanged"
-        check = measure(engine, parent_eval, confirmed, sorted(flags), path, before_window=before_window)
+        check = measure(engine, parent_eval, confirmed, sorted(pending), path, before_window=before_window)
         require(check == replay(path), "changed cross-branch confirmation")
         observation["unchanged_pair"] = check
-        if not preserved(check, flags):
+        if not preserved(check, pending):
             return finish("cross_branch_not_preserved")
     snapshot_id = snapshot(reloaded, engine.store, folder / "confirmed.json",
                            receipt=confirmed, context=context)["snapshot_id"]

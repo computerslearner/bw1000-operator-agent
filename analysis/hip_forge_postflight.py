@@ -39,7 +39,8 @@ def explain(steps):
             category = "equivalent_to_parent" if not step.get("executed") else "already_seen"
         elif "repair_exhausted" in reasons or "split_validation_failed" in reasons:
             category = "implementation_failed"
-        elif any(x.startswith(("unresolved_cross_branch", "cross_branch_not_preserved")) for x in reasons):
+        elif any(x.startswith(("unresolved_cross_branch", "cross_branch_not_preserved",
+                                "early_cross_branch_not_preserved")) for x in reasons):
             category = "unchanged_branch"
         elif "loss" in statuses.values():
             category = "direct_loss"
