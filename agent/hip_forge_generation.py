@@ -66,6 +66,14 @@ def numerical_contract(abi, shape_spec):
     _, policy = get_task_adapter(abi.task_key).load_contract("all", shape_spec=shape_spec)
     data = {"tolerance": {k: policy["tolerance"][k] for k in ("atol", "rtol")},
             "check": "abs(candidate-reference) <= atol + rtol*abs(reference)"}
+    if abi.task_key in ("layernorm_compat_v1", "softmax_v1"):
+        data["synchronization"] = (
+            "Treat each independent row as a unit of work. Minimize cross-wave barriers and redundant "
+            "global reads, keeping enough rows in flight on both short and long inputs. If using two "
+            "block collectives, give them separate scratch arrays or synchronize all threads after "
+            "reading the first result and before reusing its scratch. A wave-only collective needs no "
+            "block scratch. Each scratch is 16 floats. Static storage needs zero dynamic launch bytes."
+        )
     if abi.task_key == "reduce_sum_v1":
         data["reduction"] = (
             "For long rows and cancellation, rounding error can enter at every level of a reduction. "
@@ -105,6 +113,23 @@ def _fragment(text, *, helpers=False):
     return text.strip()
 
 
+def check_body_precision(source):
+    """Check explicit type escapes and unprotected reuse of a directly named block scratch."""
+    code = _strip_cpp_comments_and_strings(source)
+    if re.search(r"\b(?:double|float64_t|hlk_\w*_f64)\b", code):
+        raise ValueError("FP32 contract forbids FP64 helpers and double accumulators")
+    seen = {}
+    for match in re.finditer(r"\bhlk_block_(?:sum|max)_f32\s*\([^;]*?,\s*(\w+)\s*\)", code):
+        scratch = match[1]
+        if scratch in seen and not re.search(r"\b__syncthreads\s*\(\s*\)", code[seen[scratch]:match.start()]):
+            raise ValueError("use a separate shared array or synchronize after the first block collective")
+        seen[scratch] = match.end()
+
+
+def public_helpers(text):
+    return text.replace("hlk_wave64_sum_f64(double), hlk_block_sum_f64(double, double* smem16), ", "")
+
+
 def materialize(abi, response, mode, symbol):
     """No algorithm, launch or shape constant is inserted by the shell."""
     if any(not isinstance(response.get(k), str) or not response[k].strip()
@@ -132,6 +157,7 @@ def materialize(abi, response, mode, symbol):
     helpers = _fragment(response.get("device_helpers", ""), helpers=True)
     body = _fragment(response.get("kernel_body"))
     source = helpers + "\n" + abi.expected_signature(symbol) + " {\n" + body + "\n}\n"
+    check_body_precision(source)
     variant, _ = materialize_generated_c0(
         required_symbol=symbol, response={**response, "symbol": symbol, "hip_source": source})
     return replace(variant, primitive_id="generated_c0_body_scaffold")
@@ -173,6 +199,7 @@ def generate(*, engine, transport, rows, out: Path, mode="body", full_check, max
     abi = engine.abi
     symbol = abi.task_key + "_c0_hip"
     common = build_gen_coder_payload(task_key=abi.task_key, abi=abi, shapes=rows, required_symbol=symbol)
+    common["helpers"] = public_helpers(common["helpers"])
     common["task_hash"] = abi.task_hash
     common["generation_mode"] = mode
     common["numerics"] = numerical_contract(abi, engine.shape_spec)

@@ -5,7 +5,7 @@ from dataclasses import replace
 import json
 import re
 
-from agent.hip_forge_generation import _fragment, _RULES, materialize, numerical_contract, schema_for
+from agent.hip_forge_generation import _fragment, _RULES, materialize, numerical_contract, public_helpers, schema_for
 from agent.hip_forge_roles import STRING, enum, schema, validate
 from agent.hip_forge_runtime import require
 from agent.hip_skeleton_agent import build_gen_coder_payload, materialize_candidate_variant
@@ -17,10 +17,21 @@ from optimization.hip_safe_baseline import SPEC
 def catalog(task):
     # No defaults, hardware notes, examples or task-specific winners.
     knobs = dict(describe_skeleton_for_task(task)["allowed_knobs"])
+    if "pipeline" in knobs:
+        knobs["pipeline"] = [*knobs["pipeline"], "kmajor_prefetch", "kmajor_double_buffer"]
     if task == "reduce_sum_v1":
         # The old kahan_f32 factory reduces lanes in f64. This contract requires FP32.
         knobs["accum_mode"] = ["fp32", "compensated_fp32"]
     return knobs
+
+
+def knobs_for(task, mechanism):
+    menu = catalog(task)
+    if mechanism.startswith("catalog/pipeline=kmajor_"):
+        require("pipeline" in menu, "K-major requires GEMM")
+        menu = {k: domain for k, domain in menu.items() if k not in ("precision", "pad_a", "pad_b", "b_layout")}
+        menu["kk_dbuf"] = [0, 1]
+    return menu
 
 
 def knob_family(task):
@@ -55,7 +66,7 @@ def proposal_schema(task, mechanism, tag):
     action = action_of(mechanism)
     fields = {"ticket": enum([tag]), "action": enum([action])}
     if action == "instantiate_skeleton":
-        for k, options in catalog(task).items():
+        for k, options in knobs_for(task, mechanism).items():
             domain = [x for x in options if k != knob_family(task) or mechanism == f"catalog/{k}={x}"]
             require(domain, "unlisted mechanism")
             fields[k] = {"type": "integer" if type(options[0]) is int else "string", "enum": domain}
@@ -96,8 +107,13 @@ def proposal_prompt(action, repair=False, single=False):
                               "Start with a simple, complete reference implementation. ", "")
 
 
-def constraints(task):
-    keys = catalog(task)
+def constraints(task, mechanism=""):
+    keys = knobs_for(task, mechanism)
+    if "kk_dbuf" in keys:
+        return ["K-major pairs in FP16 LDS promoted to FP32 MMAC, no split-K or padding.",
+                "bm divisible by 16*wm and bn by 16*wn. threads = 64*wm*wn <= 1024.",
+                "bm*bk <= 32*threads and bn*bk <= 64*threads. kk_dbuf=1 overlaps two K fragments.",
+                "LDS = 2*bk*(bm+bn) bytes doubled for kmajor_double_buffer, limit 65536."]
     if "wm" in keys:
         return [
             "bm divisible by 16*wm; bn divisible by 16*wn; block=64*wm*wn <= 1024.",
@@ -122,6 +138,7 @@ def code_payload(current, locked, group, decision, recent, *, failure=None):
     abi = current.abi
     contract = build_gen_coder_payload(task_key=task, required_symbol="forge_custom",
                                        abi=abi, shapes=group_shapes(current)[rid])
+    contract["helpers"] = public_helpers(contract["helpers"])
     numerics = numerical_contract(abi, SPEC)
     if "layout" in numerics:
         numerics["layout"] = ("Row-major A[M,K], B[K,N], output[M,N]. All threads must participate in "
@@ -132,7 +149,7 @@ def code_payload(current, locked, group, decision, recent, *, failure=None):
             "parent": {"source": parent.hip_source, "launch": parent.launch_spec.to_dict()},
             "evidence": group, "earlier_same_group": recent[-2:]}
     if action == "instantiate_skeleton":
-        data.update(knobs=catalog(task), legality=constraints(task))
+        data.update(knobs=knobs_for(task, locked["mechanism"]), legality=constraints(task, locked["mechanism"]))
     if action == "slot_patch":
         slot = locked["mechanism"].split("/", 1)[1]
         original = extract_slots(parent.hip_source)[slot]["body"]
@@ -141,6 +158,21 @@ def code_payload(current, locked, group, decision, recent, *, failure=None):
     if failure:
         data["current_failure"] = failure
     return data
+
+
+def kmajor(task, rid, locked, attempt, knobs):
+    from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip
+    from optimization.hip_multishape import HIPRegimeVariant
+    params = dict(knobs)
+    params["pipeline"] = {"kmajor_prefetch": "reg_prefetch",
+                          "kmajor_double_buffer": "reg_double_buffer"}[knobs["pipeline"]]
+    params["kk_dbuf"] = bool(knobs["kk_dbuf"])
+    params["fused_epilogue"] = "plain" if task == "matmul_v1" else "bias_silu_dual_round"
+    generated = make_mmac_gemm_kmaj_hip(symbol=f"km_r{locked['round']}_a{attempt}", split_k=1, **params)
+    variant = HIPRegimeVariant(rid, generated.hip_source, generated.launch_spec, generated.primitive_id,
+                               locked["parent_bundle"], locked["round"])
+    require(not variant.launch_spec.workspace and not variant.launch_spec.extra_calls, "single kernel only")
+    return variant, {**generated.knobs, "menu_pipeline": knobs["pipeline"]}
 
 
 def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True):
@@ -163,7 +195,9 @@ def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True)
         require(not re.search(r"\b(?:double|hlk_\w*_f64)\b", reply["replacement_code"]), "FP64 patch")
         response = reply
     else:
-        knobs = {k: reply[k] for k in catalog(task)}
+        knobs = {k: reply[k] for k in knobs_for(task, mechanism)}
+        if "kk_dbuf" in knobs:
+            return kmajor(task, rid, locked, attempt, knobs)
         if task == "reduce_sum_v1" and knobs["accum_mode"] == "compensated_fp32":
             from optimization.hip_forge_reduction import wave_sum
             return wave_sum(rid=rid, turn=locked["round"], attempt=attempt,

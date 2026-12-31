@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from agent.hip_forge_actions import actions, catalog, materialize_action, proposal_schema
-from agent.hip_forge_generation import digest, save
+from agent.hip_forge_generation import digest, save, check_body_precision
 from agent.hip_forge_schedule import Ledger, Limits
 from agent.hip_forge_roles import ModelFailure, invoke
 from runner.compiler import _metadata
@@ -108,6 +108,32 @@ class BindingTests(unittest.TestCase):
                     self.assertTrue(mechanism.startswith("catalog/"))
                     self.assertNotIn("kernel_body", proposal_schema(name, mechanism, "tag")["properties"])
         self.assertEqual(catalog("reduce_sum_v1")["accum_mode"], ["fp32", "compensated_fp32"])
+
+    def test_shared_scratch_and_precision_contract(self):
+        first = "float m = hlk_block_max_f32(x, scratch);"
+        second = "float s = hlk_block_sum_f32(y, scratch);"
+        check_body_precision(first + "__syncthreads();" + second)
+        check_body_precision(first + second.replace("scratch", "tmp"))
+        for code in (first + second, first + "/* __syncthreads(); */" + second, "double x;",
+                     "float x = hlk_wave64_sum_f64(y);"):
+            with self.assertRaises(ValueError):
+                check_body_precision(code)
+
+    def test_k_major_is_a_catalog_action(self):
+        for key in ("matmul_v1", "matmul_bias_silu_v1"):
+            current = build_safe_portfolio(key)
+            for pipe in ("kmajor_prefetch", "kmajor_double_buffer"):
+                mech = "catalog/pipeline=" + pipe
+                reply = dict(action="instantiate_skeleton", pipeline=pipe, bm=64, bn=64, bk=32,
+                             wm=2, wn=2, group_m=4, kk_dbuf=1)
+                rid = "wide_long_k"
+                lock = {**self.lock, "mechanism": mech, "regime": rid,
+                        "source": variant_for(current, rid).source_sha256}
+                v, _ = materialize_action(current, lock, dict(ticket="t", steps="", risk="", **reply),
+                                          arm="K", tag="t", attempt=1)
+                self.assertFalse(v.launch_spec.workspace or v.launch_spec.extra_calls)
+                self.assertIn("kmaj", v.primitive_id)
+                self.assertNotIn("pad_a", proposal_schema(key, mech, "t")["properties"])
 
     def test_compensated_catalog_keeps_fp32(self):
         from optimization.hip_geometry_routing import group_shapes

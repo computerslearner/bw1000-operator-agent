@@ -22,7 +22,7 @@ from scripts.hip_v7_qwen_baseline import CPU, MODEL, URL, contracts, PROTOCOL_SH
 
 
 ROLE_PROBES = ("roles", "rewrite", "slot", "live", "fixed")
-START_PROBES = ("schedule", "reduction", "reversal", *ROLE_PROBES)
+START_PROBES = ("schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
 
 
 def deployment(root):
@@ -243,6 +243,42 @@ def check_reduction(engine, out, args, context):
     return {"controlled": True, "model_requests": 0, "tests": tests, "formal_performance_eligible": False}
 
 
+def check_catalog(engine, out, args, context):
+    """Two launch variants, full coverage, no timings or model-visible winners."""
+    from agent.hip_forge_actions import materialize_action
+    from agent.hip_forge_runtime import shared_start
+    from optimization.hip_geometry_routing import group_shapes, variant_for, verify_routes
+    from optimization.hip_v7_preflight import preflight_hip_variant_v7
+    key = engine.task_key
+    require(key in ("matmul_v1", "matmul_bias_silu_v1", "softmax_v1", "layernorm_compat_v1"), "pilot scope")
+    parent, receipt = shared_start(engine, context, args["start"], out, pilot=True)
+    tests = []
+    for i in range(2):
+        trial = parent
+        if "K" in parent.abi.axes:
+            pipeline = ("kmajor_prefetch", "kmajor_double_buffer")[i]
+            mechanism = "catalog/pipeline=" + pipeline
+            cfg = dict(pipeline=pipeline, bm=64, bn=64, bk=32, wm=2, wn=2, group_m=4, kk_dbuf=i)
+        else:
+            mode = ("half_regs", "two_pass")[i]
+            mechanism = "catalog/cache_mode=" + mode
+            cfg = dict(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode=mode)
+        for rid, members in group_shapes(parent).items():
+            locked = {"regime": rid, "mechanism": mechanism, "source": variant_for(parent, rid).source_sha256,
+                      "round": 1, "parent_bundle": receipt["candidate_id"]}
+            reply = dict(ticket="test", action="instantiate_skeleton", steps="controlled", risk="correctness", **cfg)
+            v, _ = materialize_action(parent, locked, reply, tag="test", arm="K", attempt=i)
+            gate = preflight_hip_variant_v7(parent.abi, v, members)
+            require(gate.passed, str(gate.errors))
+            trial = trial.with_variant(v)
+        result, status = evaluate(engine, trial, out / f"variant-{i}", timed=False,
+                                  reference=read(receipt["report"]))
+        require(status.passed, str(status.diagnostic))
+        verify_routes(trial, read(result["report"]))
+        tests.append({"knobs": cfg, "receipt": result})
+    return {"controlled": True, "model_requests": 0, "tests": tests, "formal_performance_eligible": False}
+
+
 def worker(args):
     from runner.device import verify_assigned_device
     out = Path(args["out"])
@@ -275,6 +311,8 @@ def worker(args):
         summary = check_windows(engine, out, safety)
     elif args["experiment"] == "routing":
         summary = check_routing(engine, out, safety, context)
+    elif args["experiment"] == "catalog":
+        summary = check_catalog(engine, out, args, context)
     elif args["experiment"] == "reduction":
         summary = check_reduction(engine, out, args, context)
     elif args["experiment"] == "reversal":

@@ -228,9 +228,10 @@ def make_layernorm_hip(
     reduce_var_block = (
         "float inv_std = rsqrtf(hlk_wave64_sum_f32(local_var) * inv_n + 1e-5f);"
         if threads_per_row == 64
-        else "float inv_std = rsqrtf(hlk_block_sum_f32(local_var, smem_w) * inv_n + 1e-5f);"
+        else "float inv_std = rsqrtf(hlk_block_sum_f32(local_var, smem_var) * inv_n + 1e-5f);"
     )
-    smem_decl = "" if threads_per_row == 64 else "    __shared__ float smem_w[16];\n"
+    smem_decl = "" if threads_per_row == 64 else (
+        "    __shared__ float smem_w[16];\n    __shared__ float smem_var[16];\n")
     lds_decl = (
         "    __shared__ __half srow[HIP_DIM_N];\n"
         if cache_mode == "lds"
@@ -2494,14 +2495,15 @@ def make_softmax_hip(
     reduce_max = (
         "float row_max = hlk_wave64_max_f32(local_max);"
         if threads_per_row == 64
-        else "float row_max = hlk_block_max_f32(local_max, smem_w);"
+        else "float row_max = hlk_block_max_f32(local_max, smem_max);"
     )
     reduce_sum = (
         "float inv_sum = 1.0f / hlk_wave64_sum_f32(local_sum);"
         if threads_per_row == 64
         else "float inv_sum = 1.0f / hlk_block_sum_f32(local_sum, smem_w);"
     )
-    smem_decl = "" if threads_per_row == 64 else "    __shared__ float smem_w[16];\n"
+    smem_decl = "" if threads_per_row == 64 else (
+        "    __shared__ float smem_max[16];\n    __shared__ float smem_w[16];\n")
 
     if cache_mode == "half_regs" and vec_width == 8:
         body = f"""    constexpr int MAX_VECS = (HIP_DIM_N + (TPR * 8) - 1) / (TPR * 8);
