@@ -3,7 +3,7 @@
 <a id="hip-forge-qwen-v7v2"></a>
 ## HIP-Forge 从 v7(v2) 出发的 Qwen3.8 收口清单
 
-[方案与晋升判定](plan.md#hip-forge-qwen-v7v2) · [逐项实卡门槛](plan.md#hip-forge-silicon-steps) · [Q01 实卡分析](plan.md#hip-forge-rmsnorm-card) · [Q02 安全源码](plan.md#hip-forge-q02-safe)。Q01 复测通过，Q02 安全包双次验收通过 10/10。开发期已授权逐阶段批跑和空闲卡并行。
+[方案与晋升判定](plan.md#hip-forge-qwen-v7v2) · [逐项实卡门槛](plan.md#hip-forge-silicon-steps) · [Q01 实卡分析](plan.md#hip-forge-rmsnorm-card) · [Q02 安全源码](plan.md#hip-forge-q02-safe)。[Q03–Q06 实测](plan.md#hip-forge-q03-q06)记录生成与回滚，完整十题三种子仍按 Q07 验收。开发期已授权逐阶段批跑和空闲卡并行。
 
 - [x] **Q01 重建基准（小，无依赖）**。核验冻结协议、代码与主集合同，分开登记历史、复原和当次新测。
   - [x] 对照运行目录、原生启动器与源码清单，独立复算 Qwen prior 十题及 86 轮。确认 3.7070×、90/100 和 11 次冷却换组沿用原假设。历史复算与新测分开。
@@ -16,12 +16,13 @@
   - [x] 接入单题双次正确性检查、尾部与融合专项。已用模拟数据验证设备忙时记录并停止。CPU 辅助数值检查 95 项通过，独立错误 SiLU 用例被拒绝。
   - [x] 独立验证 RMSNorm 的 B。修复 HIP 加载与绑卡顺序后，7 号卡两轮各 22/22 通过，额外尾部与生命周期通过。未计入自主初版。
   - [x] 第一批 9/10 通过。修复 ReduceSum FP32 舍入误差后，统一版本双次重测 10/10，每轮 228 项检查通过。参见[证据索引](../流程/实施证据/README.md#hip-forge-qwen-acceptance)。
-- [ ] **Q03 锁定自主初版（中，依赖 Q02）**。在 `agent/hip_skeleton_agent.py`、`optimization/hip_multishape.py` 和 `tests/test_hip_gen_scaffold.py` 验证外壳、重启及失败分账。模拟截断、重复错误和超时，验证 B 永不泄露给自主生成且合格 C0 不丢失。
-- [ ] **检查点 A**。先验收安全包和自主生成两条路径。正确性缺口未闭合时不推进性能结论。
-- [ ] **Q04 逐形状复算（中，依赖 Q01）**。在新协议适配层复用 `optimization/shape_gates.py`，用 `tests/test_hip_skeleton_agent.py` 覆盖单个形状高噪声、混合收益、缺窗、重复报告、全持平。历史整组判定保持可重放。
+- [x] **Q03 锁定自主初版（中，依赖 Q02）**。在 `agent/hip_skeleton_agent.py`、`optimization/hip_multishape.py` 和 `tests/test_hip_gen_scaffold.py` 验证外壳、重启及失败分账。模拟截断、重复错误和超时，验证 B 永不泄露给自主生成且合格 C0 不丢失。
+- [x] **检查点 A**。先验收安全包和自主生成两条路径。正确性缺口未闭合时不推进性能结论。
+- [x] **Q04 逐形状复算（中，依赖 Q01）**。在新协议适配层复用 `optimization/shape_gates.py`，用 `tests/test_hip_skeleton_agent.py` 覆盖单个形状高噪声、混合收益、缺窗、重复报告、全持平。历史整组判定保持可重放。
 - [ ] **Q05 组合晋升（中，依赖 Q03、Q04）**。在 `optimization/hip_multishape.py`、`optimization/hip_geometry_routing.py`、`agent/hip_skeleton_agent.py` 和相关单测验证继承与撤销。回放 Softmax 一赢两输一平，检查单点拒绝、合法拆分、跨分支退化、引入分派开销后失去收益四类情形。
+  - [x] 受控拆分完成两套五窗口。两处收益与两处不稳并存，触发拒绝，重载确认原始包。保留待核查的正向晋升路径。
 - [ ] **检查点 B**。置换形状编号、顺序与阈值邻域，路径选择符合预期。任何退化、未确认或合同失败均无法覆盖原路径。开发池与已交付组合独立。
-- [ ] **Q06 选组与预算（中，依赖 Q05）**。在 `agent/hip_skeleton_agent.py` 与 `tests/test_hip_skeleton_agent.py` 重放初始分组、合法组预筛、覆盖保护、冷却与解冻。验证 G=3、4、5、6 对应 10、12、14、16 轮，拆分不追加，低预算能提前返回。历史 86 轮与共同八轮前缀分开核算。
+- [x] **Q06 选组与预算（中，依赖 Q05）**。在 `agent/hip_skeleton_agent.py` 与 `tests/test_hip_skeleton_agent.py` 重放初始分组、合法组预筛、覆盖保护、冷却与解冻。验证 G=3、4、5、6 对应 10、12、14、16 轮，拆分不追加，低预算能提前返回。历史 86 轮与共同八轮前缀分开核算。
 - [ ] **Q06a 角色与上下文（中，依赖 Q06）**。联调 Judge、Coder、Debugger 的请求构造和 `analysis/hip_skeleton_audit.py`。重放 v7(v2) 11 次冷却换组，要求 11/11 旧假设均被拦截。覆盖父版变更、跨题证据、拆分迟到响应、修复换目标和断点恢复，确认零错绑候选进入编译。
 - [ ] **Q06b 真实改写通道（中，依赖 Q06a）**。联调 `agent/hip_skeleton_agent.py` 的 schema、提示及 `materialize_candidate_variant`，以及 `optimization/hip_gfx936_library.py`、`optimization/hip_feedback.py`。分别从 C0、已有槽位、槽位锁定、拆分开启的状态验证完整 HIP 提案可抵达门禁。S/M 均覆盖，禁止自动改成调参。
 - [ ] **Q06c 机制审计（中，依赖 Q06b）**。在 `analysis/hip_skeleton_audit.py` 和对应测试中分别回放参数变化、模板切换、真实源码结构变化、算法步骤变化和编译等价改写。校验父子归属、已执行路径和撤销对照。缺证据禁止标记算法贡献。

@@ -13,10 +13,11 @@
 
 | 工作 | 维护入口 |
 |---|---|
-| 模型调用、生成与迭代 | [HIP-Forge 主入口](agent/hip_skeleton_agent.py) |
+| 模型调用、生成与迭代 | [当前入口](scripts/hip_forge.py) · [自主生成](agent/hip_forge_generation.py) · [决策与优化](agent/hip_forge_search.py) · [v7 主入口](agent/hip_skeleton_agent.py) |
 | 安全基线 B | [十题通用 HIP](optimization/hip_safe_baseline.py) · [单题封装与验收](scripts/hip_safe_baseline.py) · [离线测试](tests/test_hip_safe_baseline.py) |
 | 任务契约与主集 | [任务注册](runner/task_registry.py) · [十题形状](configs/thesis_dev_v2_shapes.json) · [分组先验](configs/hip_multishape_regimes_v1.json) |
 | 机制与源码验证 | [原生 HIP 实现](optimization/hip_gfx936_library.py) · [静态预检](optimization/hip_v7_preflight.py) · [编译](optimization/hip_compiler.py) |
+| 逐形状保护 | [五窗口计时](optimization/hip_forge_gates.py) · [几何分派](optimization/hip_geometry_routing.py) · [组合晋升](agent/hip_forge_promotion.py) |
 | 分派与评测 | [多形状组合](optimization/hip_multishape.py) · [设备选择](optimization/hip_live_runner.py) · [正确性与计时](runner/evaluate.py) |
 | 结果复核 | [独立审计](analysis/hip_skeleton_audit.py) · [实验汇总](analysis/hip_thesis_summary.py) · [证据索引](流程/实施证据/README.md) |
 | 长期设计 | [v6 工程说明](流程/md/pro/韩灵康_BW1000毕业设计完整工程_v6/韩灵康_BW1000毕业设计完整工程_v6/README_完整工程说明_v6.md) · [多形状 HIP 设计](docs/BW1000多形状HIP源码Agent优化系统设计方案.md) · [实施记录](流程/md/韩灵康_BW1000毕业设计_实施记录.md) |

@@ -10,6 +10,12 @@
 | Q01 修复后审计通过 | `q01check-cbf074942/observations/q01/` | `q01-cbf074942.json` · `55909db545bb79c7a7b8c6096825a39789b81c5b5588b215a4f40b23f7eb1e92` |
 | Q02 首批含 ReduceSum 失败 | `safe-04309171e/observations/q02/`，MatMul 另见同级 `q02_matmul/` | 以各题 `verification.json` 和 `initial/eval_receipt.json` 回溯 |
 | Q02 十题同版双次通过 | `safe2-a1d9108eb/observations/q02/` | `q02-a1d9108eb.json` · `f7dacaa3f7213c175c1d9baf77e0abe10eefa82af73d36e935a4fbe88b5a87f6` |
+| Q03 首次生成配对 | `start-b57e9b3a1/observations/q03*` | `q03-b57e9b3a1.json` · `9bec41ddaf4c1f9c87c2c5d2f78fe2a203fcad3fdb27bd243bd9fd77a7b5494f` |
+| Q03 修订后十题配对 | `gen2-61ad273ae/observations/q03-modes/` | `q03-61ad273ae.json` · `bb7d59aaeb50419a468ed146e299d2f80168ac5509823fe0c9f523bd75b59565` |
+| Q04 五窗口受控对照 | `windows-b25fbe6dc/observations/q04/softmax/` | `q04-b25fbe6dc.json` · `34df9e0d02ace3b0220ca512984d2570c573d8df11bb50ab0bcbae9ee8151dbf` |
+| Q05 受控拆分并回滚 | `route-308e44211/observations/q05/softmax/` | `q05-308e44211.json` · `e8d20204dc546b83dbccc93756fa7c18a4fd44851b500a2345d140b3de00c491` |
+| Q06 选组与预算保护 | `sched2-a6c80b963/observations/q06/softmax/` | `q06-a6c80b963.json` · `8486c5824bde5ea9d85f81096b47a0e7a439c694f816102c698dd0743b497873` |
+| Q06a 历史请求重放 | `roles-0ac726e2d/repo/agent/hip_forge_roles.py` | `q06a-replay-0ac726e2d.json` · `667605ca4941543b3a61898d864b95c42c5d52a859400861a43d9686430c02be` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
