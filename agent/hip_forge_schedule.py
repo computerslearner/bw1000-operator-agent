@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 import math
+import statistics
 import time
 
 from agent.hip_forge_generation import digest
@@ -325,7 +326,7 @@ def eligible(groups, roots, history, remaining, *, cooldowns=None):
     return available, blocked
 
 
-def observations(portfolio, receipt):
+def observations(portfolio, receipt, *, include_spread=False):
     report = read(receipt["report"])
     graphs = verify_routes(portfolio, report)
     rows = {r["shape_id"]: r for r in report["timing"]["shapes"]}
@@ -345,6 +346,10 @@ def observations(portfolio, receipt):
                       "logical_GB_s": round(logical / us / 1000, 2),
                       "grid": call["grid"], "threads": math.prod(call["block"]),
                       "dynamic_lds_bytes": call["shared"]}
+            if include_spread:
+                samples = rows[sid]["candidate"]["wall_group_mean_us"]["samples_us"]
+                q1, _, q3 = statistics.quantiles(samples, n=4, method="inclusive")
+                detail["wall_iqr"] = round((q3 - q1) / statistics.median(samples), 5)
             resources = graphs[sid].get("resources") or {}
             detail["static"] = {k: resources.get(k) for k in (
                 "vgpr_count", "sgpr_count", "group_segment_fixed_size", "private_segment_fixed_size",
@@ -361,8 +366,8 @@ def observations(portfolio, receipt):
     return result
 
 
-def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_requests=2):
-    groups = observations(portfolio, receipt)
+def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_requests=2, include_spread=False):
+    groups = observations(portfolio, receipt, include_spread=include_spread)
     total = sum(len(g["details"]) for g in groups.values())
     for rid, info in groups.items():
         info["mechanisms"] = list(actions[rid])

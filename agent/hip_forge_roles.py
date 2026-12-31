@@ -13,6 +13,7 @@ from agent.hip_forge_schedule import (
     MASKED_A_SLOT, MASKED_B_SLOT, MASKED_PIPELINE, StopBudget, m2_experience, stall_reason,
 )
 from agent.hip_skeleton_agent import validate_xgrammar_schema
+from optimization.hip_forge_gates import NOISE
 from optimization.hip_geometry_routing import group_shapes, variant_for
 
 STRING = {"type": "string"}
@@ -113,7 +114,9 @@ M2_PLAN = (
     "You are the planning Judge on gfx936 (80 CUs, wave64, 64 KiB LDS). One batch, one choice per "
     "numbered group, rank 1 first. Return rank_i, choice_i, idea_i for every index i starting at 0. "
     "Indices are presentation order only. Rank independently. Use distinct ranks and a testable "
-    "hypothesis under 18 words. Resolve controls blocking other real gains. Compare different approaches "
+    "hypothesis under 18 words. Resolve controls blocking other real gains. A slow incumbent with "
+    "high relative wall_iqr can stall unrelated promotions. Prioritize stabilizing it early with "
+    "a different execution strategy. Spread alone never proves a win. Compare different approaches "
     "where row widths or grid sizes differ. Prefer slow broad groups, then high "
     "full-call gap_us_to_1_5. Stage 1 covers the catalog once per group. Stage 2 responds to fresh evidence. "
     "Prefer a supported split when a real local gain conflicts with other shapes. Explore untried "
@@ -130,7 +133,10 @@ def m2_order(groups):
         focused = {"split_available", "masked_b_stride", "masked_a_layout", "masked_pipeline"}.intersection(
             group.get("events", ()))
         deficit = sum(max(0., math.log(1.5 / max(1e-9, row["vs_torch"]))) for row in group["details"])
-        return (-len(group.get("unblocks", ())), -bool(focused), -deficit, group["weakest"], rid)
+        risk = max((row.get("wall_iqr", 0.) for row in group["details"] if row["vs_torch"] < 1.5),
+                   default=0.)
+        return (-len(group.get("unblocks", ())), -bool(focused), -max(0., risk - NOISE),
+                -deficit, group["weakest"], rid)
     return sorted(groups, key=priority)
 
 
@@ -159,7 +165,7 @@ def m2_steps(groups, raw, *, stage):
 def m2_geometry(group):
     rows = []
     for r in group["details"]:
-        row = {k: r[k] for k in ("dims", "us", "vs_torch", "grid", "threads", "logical_GB_s",
+        row = {k: r[k] for k in ("dims", "us", "wall_iqr", "vs_torch", "grid", "threads", "logical_GB_s",
                                   "logical_TF_s") if k in r}
         resources = r.get("static", {})
         row.update(vgpr=resources.get("vgpr_count"), spills=resources.get("vgpr_spill_count"),

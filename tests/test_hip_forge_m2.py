@@ -100,6 +100,19 @@ class MultiStage(unittest.TestCase):
         self.assertEqual(blocking_groups(self.parent, failure), ["tall_narrow"])
         self.assertFalse(blocking_groups(self.parent, dict(failure, local_gains=[])))
 
+    def test_measured_noisy_slow_group_is_visible_before_the_first_challenge(self):
+        for rid, speed, spread in [(self.rid,.45,.007), ("tall_narrow",.91,.08), ("decode_short",2.,.1)]:
+            g = self.groups[rid]
+            g["weakest"] = speed
+            g["details"] = [dict(shape="internal",dims=[16,32],vs_torch=speed,us=8.,wall_iqr=spread)]
+        groups = sched.m2_groups(self.groups, [], stage=1)
+        rows = roles.m2_plan_payload(self.parent,groups,[],1,14)["groups"]
+        self.assertEqual([r["group"] for r in rows], ["tall_narrow",self.rid,"decode_short"])
+        self.assertEqual(rows[0]["details"][0]["wall_iqr"],.08)
+        self.assertNotIn("internal",str(rows))
+        self.assertNotIn("below_target",rows[-1]["events"])
+        self.assertNotIn("decode_short",sched.m2_groups(self.groups,[],stage=2))
+
     def test_paid_control_watch_survives_change_of_target_until_the_control_changes(self):
         from agent.hip_forge_search import control_watch
         history = [self.sample("decode_short", control_alerts=["a", "b"]),

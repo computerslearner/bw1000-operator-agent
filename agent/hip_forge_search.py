@@ -380,7 +380,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         pool = split_pool(current, receipt, history, rebase=m2)
         permissions = pilot_actions(actions(current, context["arm"], splits=pool), channel)
         offer = selection(current, receipt, history, budget, permissions,
-                          dual=receipt["candidate_id"] != anchor["candidate_id"])
+                          dual=receipt["candidate_id"] != anchor["candidate_id"], include_spread=m2)
         attach(offer, initial_profile, receipt)
         for rid, options in pool.items():
             if rid in offer["groups"] and any(m.startswith("split/") for m in offer["groups"][rid]["mechanisms"]):
