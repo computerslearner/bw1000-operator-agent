@@ -36,6 +36,10 @@
 | Q07 同图漂移单独复核 | `pilot-904989286/observations/recheck-add` | `guard-5c1ed17b1.json` · `1e8bd77241404617c68af5ecba3847d777cb4c6d57882127f657028962dec11a` |
 | Q07 行归约与截断 | `calrow-f3251a74c/observations/cal-row` | `calrow-f3251a74c.json` · `0995d9ee1192a5969f70ba546b50adcea0088025c8435b1e1dfb6e213d2736c4` |
 | Q07 已知用量截断重启 | `calbound-3e498fce5/observations/cal-bound` | `calbound-3e498fce5.json` · `afa2002e328a52e0581c3c979bfc86d5efd0ddafb08dcf41a15bd7d9add96e15` |
+| Q07 限制无关说明后复测 | `cohort-015d34298/observations/cal-last` | `cal-015d34298.json` · `7261ce15c14f59cd9d588a75887d447f35e17f6bb8f16a40674091db84200929` |
+| Q07 配对部署 v7(v2) 重载 | `cohort-015d34298/observations/v7-{retest,other}` | `v7-015d34298.json` · `217c4379cbbb09245e5374023f227765c22256080374abb34ed15da4cc4e9975` |
+| Q07 逐样本复算含绝对微秒 | `cohort-015d34298/observations/v7-{retest,other}` | `times-v7-015d34298.json` · `742d881b27f07ce43621ac26fd48af85fbee33723ebafa577bbff7a3923c28da` |
+| Q07a 四题三次抽样初版 | `cohort-015d34298/observations/q07/*-origin` | `orig4-015d34298.json` · `d46a7663eb14ad22c39906a74396b35c9cb2b3aa2ce4704e92f14abf3f258211` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
