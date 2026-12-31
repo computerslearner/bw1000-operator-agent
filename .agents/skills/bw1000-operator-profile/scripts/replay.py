@@ -1,6 +1,7 @@
 """Replay a reviewed BW1000 source-bundle comparison on a registered shape."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -8,8 +9,7 @@ import subprocess
 import sys
 
 from agent.backend import comparison_summary
-from agent.source_scoring import noise_gate
-from optimization.jobs import device_slot
+from optimization.hip_live_runner import validate_compute_card_selection
 from runner.contract import ROOT, report_run_id
 from runner.device_pool import MASKS, binding_environment, choose, scan
 from runner.observation import digest, observation_task
@@ -23,13 +23,27 @@ def read(path):
 
 
 def verified(ref):
-    path = ROOT / ref["path"]
+    path = (ROOT / ref["path"]).resolve()
+    if not path.is_relative_to(ROOT.resolve()):
+        raise ValueError("Profile evidence must belong to the current project")
     if digest(path) != ref["sha256"]:
         raise ValueError(f"Input evidence changed: {path}")
     return path
 
 
+def select_registered_device(rows, pci):
+    """A replay must use its recorded compute PCI, never a substitute."""
+    if len(rows) != 8 or any(len(row["samples"]) != 5 for row in rows):
+        raise ValueError("Expected five observations for each of eight devices")
+    eligible = [row if row["pci_bus_id"] == pci else {**row, "samples": []} for row in rows]
+    selected = choose(eligible, min_free_bytes=40 * 2**30, max_busy=10)
+    validate_compute_card_selection(selected["runtime_index"], selected["pci_bus_id"])
+    return selected
+
+
 def run_stage(out, tag, module, args, config, inventory):
+    from optimization.jobs import device_slot
+
     stage = out / tag
     stage.mkdir()
     pci = config["pci"]
@@ -37,8 +51,7 @@ def run_stage(out, tag, module, args, config, inventory):
     with device_slot(lock, wait_seconds=30):
         rows = scan(inventory, samples=5, interval=0.3)
         save(stage / "window.json", rows)
-        eligible = [r if r["pci_bus_id"] == pci else {**r, "samples": []} for r in rows]
-        selected = choose(eligible, min_free_bytes=8 * 2**30, max_busy=10)
+        selected = select_registered_device(rows, pci)
         run = report_run_id()
         command = [sys.executable, "-m", module, *args, "--run-id", run]
         save(stage / "command.json", {"command": command, "pci": pci, "runtime_index": selected["runtime_index"]})
@@ -62,6 +75,10 @@ def run_stage(out, tag, module, args, config, inventory):
 
 
 def classify(speed, margin, spread, upper):
+    if not all(math.isfinite(v) for v in (speed, margin, spread, upper)):
+        raise ValueError("Non-finite timing or threshold")
+    if speed <= 0 or margin <= 0 or spread < 0 or upper < 0:
+        raise ValueError("Invalid timing or threshold")
     if spread > upper:
         return "unstable"
     if speed >= 1 + margin:
@@ -72,6 +89,8 @@ def classify(speed, margin, spread, upper):
 
 
 def run(config, out):
+    from agent.source_scoring import noise_gate
+
     if config["version"] != VERSION:
         raise ValueError("Skill and config versions differ")
     paths = {k: verified(v) for k, v in config["evidence"].items()}

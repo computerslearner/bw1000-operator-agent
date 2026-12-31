@@ -6,6 +6,10 @@
 
 已通过 126 项相关离线测试及 22 个子测试。修复归档和平台兼容性、旧角色接口与拆分误晋升、原生启动及审计误报。服务器隔离副本供原版对照，开发分支代码尚未部署或实卡验证。用户已要求暂停上卡，不轮询、不自动派发。后续先核对修复版部署清单和执行证据，再恢复 Q01 的 RMSNorm 单题一轮。尚未开始 Q02。
 
+## 2026-12-31 工作区只保留毕业设计主线
+
+后续开发使用 `feature/hip-forge-qwen-v7v2`。从 [根入口](../../README.md) 进入 Q01，实卡仍暂停。已退出的实训与教学包装不再参与开发、测试或部署。仍被报告和回放引用的 25 项 BW1000 记录见 [证据索引](../../流程/实施证据/README.md)。清理前已入库的材料可从 `15eb441` 追溯。本机独有材料独立保存在工程外，部署无需该目录。
+
 ## 2026-12-31 HIP-Forge 从 v7(v2) 出发的 Qwen3.8 方案更新
 
 [实施方案](../../tasks/plan.md#hip-forge-qwen-v7v2) · [清单](../../tasks/todo.md#hip-forge-qwen-v7v2) · [机制验证](../../tasks/plan.md#hip-forge-mechanism-evidence)。本次仅更新设计。开发限 Qwen3.8，保留 v7 几何分组，按初始组数分配轮次，先筛可选组再锁定角色上下文。v7(v2) 历史 86 轮中 11 次换组沿用了旧假设，作为回放用例。逐形状保存证据，组合完整调用复核后才能晋升。
@@ -30,7 +34,7 @@
     - 2 算子 `--regime-mode single` 双模型对照（`4/4 PASS`）：`0/4` 触发自主拆族，`reduce_sum_v1` 两模型均因 6/6 全形状抖动停滞在 `0.97x`（vs `prior 1.83x / 2.47x`），证伪纯单组起步替代异构先验分族。
   - 失败重试已透明留档（BW1000 `.seed101_gen_failed` / `.pre_topup_*`）：`qwen38` `seed=101` 的 `reduce_sum` 1-ULP 误差、`add_relu` `6144` token 截断、`residual_rmsnorm` 首轮生成失败均已以 `seed=102` / `12288` token 重跑通过；`gpt-6.2-sol` 前期余额不足中断后全部重跑 `12/12 PASS`。
 - **冻结实验状态（截至 2026-12-26）**：**尚未执行正式冻结实验**。全部 24/24 `v7` 运行 `formal_performance_eligible=false`（开发单窗口，仅附带试点未见形状 `hip_v7_pilot_holdout_v1.json` 零调参检查）；`configs/paired_agent_freeze_v1.json` 状态仍为 `protocol_frozen_pending_execution`。
-- **并行未提交改动保护清单**：本地工作树保留 21 个未提交修改文件（如 `optimization/hip_verifier.py`、`agent/hip_roles.py`、`agent/integrated_campaign.py` 等）及未跟踪目录 `学习/第六周任务/`、`projects/`、`agent/hip_ten_operator_campaign.py`、`configs/source_optimization_openai_responses.json`、`tests/test_hip_patch_first_contract.py` 等，**未合入 `main`**，切勿 stash/reset/覆盖。
+- **并行未提交改动保护清单**：本地工作树保留 21 个未提交修改文件（如 `optimization/hip_verifier.py`、`agent/hip_roles.py`、`agent/integrated_campaign.py` 等）及未跟踪目录 `projects/`、`agent/hip_ten_operator_campaign.py`、`configs/source_optimization_openai_responses.json`、`tests/test_hip_patch_first_contract.py` 等，**未合入 `main`**，切勿 stash/reset/覆盖。
 - **下一步候选**：① 改进 `SILU_MAIN_LOOP` 变量/内置函数提示（双模型均 `0/8`，各 4 次 `gate1_compile`）；② 用“粗粒度先验 + 异常形状隔离/逐形状复核”替代纯 `single` 模式，缓解 `reduce_sum`/`rmsnorm`/`layernorm` 的 `tall_narrow` 抖动；③ 对 `v7` 胜出算子补多种子重复或按冻结协议开展正式多窗口冻结评估；④ 如需把并行未提交改动切到主线，先核对与 `main` 的差异再另行分支处理。
 
 ## 2026-12-22 多形状原生 HIP 系统升级、LayerNorm 28x 突破与四臂消融实测（feature/hip-multishape-agent）
@@ -284,38 +288,13 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - 新增 `optimization.dispatch_policy.audit_matmul_source_dispatch`，并接入 `agent.source_preflight.validate_sources`。它会在模型候选进入编译前检查 `_pick_tile` 的形状分支是否位于线程默认分支之后，防止形状参数被后续通用条件覆盖。新增测试后相关 v2 测试为 23 个用例通过，资源与协议回归合计 20 个用例通过。
 - 继续完善其余算子方案。`resource_model` 新增行算子的 `row_shape_family`、`row_dispatch_plan` 和尾部填充浪费预测，`dispatch_policy` 新增 `build_row_dispatch_table`，硬件指导会把这些分派计划注入 ReduceSum、Softmax、RMSNorm、LayerNorm 和 Residual+RMSNorm 的 Agent 上下文。方案文档补充了按算子、形状族、机制、参数轴和回退路径的首轮执行顺序。相关回归为 48 个测试通过、22 个子测试通过，`compileall` 通过。
 
-## 当前交接增量：2026-12-12 汇报三项主线重组（当前阅读入口）
+## 2026-12-10 GitHub 工程导入记录
 
-- 用户要求先暂停实验并整理分享报告；当前原位维护的唯一成果是 [`学习/第四周任务/韩灵康_第四周学习与任务汇报.md`](../../学习/第四周任务/韩灵康_第四周学习与任务汇报.md)。本轮没有启动模型/GPU任务、没有提交或推送；用户明确表示需要推送时会另行通知。
-- 报告现在按三项核心工作及两项扩展重组，每项都使用“方案→实验→问题与处理→结论”：Harness 三轮自主工具实验、算子生成系统、生成与优化联动；八算子大形状父版/优化版扩展；MMAC 矩阵乘扩展。第一人称只描述已核对的系统操作和证据，不把助手运行通过写成本人已掌握。
-- 本轮报告核验：5个一级章节、11张表、28个本地链接和3张正文图片；文档底部保留六项后续改进方案，并补充实际优化路线及五个真实案例。报告 SHA-256：`349186a28432797a9aa1b7d4081574c847943e08d8f3dc76f5aecaa6962ac4a4`。来源集合核验 SHA-256：`0168a2aeeca5a2fa5a067e705c6d5702410c90fcd600f440e605f2d9a7404d9d`。
-- 数据口径：Harness 39请求/54工具/5候选/2正确/0晋升/469272 tokens；生成八题首稿与预算内交付表，固定源码复验666次数值+666次生命周期全部通过、4个负例拒绝；联动两题各小中大三档，最终大形状对G0 ReduceSum 1.6374–1.6565×、Softmax 2.1374–2.1399×，小中持平；八算子大形状17获益/1持平/9退化；MMAC 27项正确性检查无超差、PyTorch直接配对范围已列入正文。
-- 八算子大形状性能表明确是父版/优化版计时，PyTorch只作正确性参考，完整PyTorch大形状计时缺口已在报告中说明；MMAC/PyTorch范围由既有原始配对倒数得到，无新增实验。原报告备份、脚本、图片和证据均保留于既有任务/temp及证据目录。
-- 2026-12-13 已按用户指定名称生成教师分享包：[`韩灵康_第四周学习训练与核心证据.zip`](../../学习/第四周任务/韩灵康_第四周学习训练与核心证据.zip)。包内328个清单文件，展开约81.9 MB，ZIP约3.8 MB，报告链接已在包内验证，SHA-256：`e99f56c30b82d1e7878f2f483975ad4878d7fa3a8f57a0a21b60c593a5ab9c3d`。未带出缓存、隐藏评价数据、真值或密钥，未提交或推送。
-
-
-## 当前交接增量：2026-12-10 GitHub 仓库建设
-
-- 2026-12-12 用户最新要求**暂停继续推进，先整理已完成内容并同步原分享报告**。已停止独立学习根`learning/harness-improvement/`控制器及试次进程（原进程组3523490，已退出），`batch-state.json`为`paused_by_user`，禁止自动继续或重发未知请求。预登记六次A/B/C，仅ReduceSum A实际启动：7请求、6响应、8工具、0新候选，第7请求结果未知；B/C和Softmax未启动。已完成计时契约/首轮证据/C臂预检与实际变化反馈、5次提交统一预算、搜索结束恢复保护；14项CPU回归及整链19项、留出30数值+30生命周期自检通过。固定旧G0/采用版各三窗显示prepared路径下ReduceSum小形状1.743–1.804×、Softmax小1.736–1.747×/中1.553–1.556×，原ctypes路径均持平；属于宿主调用路径诊断，非新模型优化或生产发布。Softmax C3/C4各三次核Profile约13/53µs，ELF未报告spill，具体因果未定。已同步[原分享报告扩展五](../../学习/第四周任务/韩灵康_第四周学习与任务汇报.md#week4-generation-optimization-three-scales)、[学习实施计划10.1](../../学习/第四周任务/韩灵康_第四周学习与托管实施计划.md#learning-harness-improvement-plan)和[实验入口](../../学习/第四周任务/生成与优化实验/README.md#harness-improvement)，原章节/三档数据保留。公开[改进对照证据](../../学习/第四周任务/生成与优化实验/改进对照证据/manifest-sha256.json)50项＋清单，含冻结方法10文件；隐藏最终输入/种子/真值留远端，生产321项摘要未变。旧8个学习维护文件冻结于`历史实现/三档测试/`，旧三档终态不重开；未提交推送，报告需要推送时用户另行通知。
-
-- 2026-12-12 重新授权的生成→第四周Harness三档测试已全部完成，纯学习线、未提交推送。ReduceSum/Softmax统一测D07 7×1003、D03 128×1024、D04 512×4096，FP16开发契约，完整八形状19项及专项检查，最终G0/PyTorch双基线三窗。ReduceSum生成ID `20261212_183621_552677_3d90b1`两请求交付G0 `df91cf577793…`，优化25请求/25工具/2源码，C1 `e825c8768835…`最终采用；C2仅改Python包装、设备图重复，不能计作独立有效内核优化。Softmax生成ID `20261212_200230_603609_8b4edf`首请求交付G0 `9eeb77f0bfc5…`，优化20请求/29工具/4源码；C1占位函数编译失败，C2缓存FP32整行/指数获益，C3线程128→256继续获益并最终采用 `a2c11eaff216…`，C4改512线程大形状对C3仅0.2551×而淘汰。最终两题小中对G0均持平；大形状ReduceSum对G0 1.6374–1.6565×、对PyTorch 1.0943–1.1125×，Softmax对G0 2.1374–2.1399×、对PyTorch 5.2124–5.2383×。最终12次A/A每次三形状均通过，门槛3%；Softmax独立行和396次通过。可信ctypes调用含正常分配、PyTorch Softmax含FP32/FP16转换，不等同工程prepared路径。已恢复证据切片、Profile分析和分类成本，7项CPU回归/GPU整链自检通过，按阶段取卡锁、模型等待不持卡锁。PCI 0000:86:00.0，独立运行根本批 `learning/three-scales/`终态completed，无在跑控制器；旧未知请求未重发，上轮38项证据保留。公开90项文件+清单导入[三档测试证据](../../学习/第四周任务/生成与优化实验/三档测试证据/summary.json)，摘要逐项核对，无最终隐藏种子/输入/真值。生产清单321项一致；原Harness和两个EGG文件未改。原汇报新增精简扩展五，原任务/图表保留；详见[当前入口](../../学习/第四周任务/生成与优化实验/README.md)。以后先读终态，不重复启动本批。
-
-- 2026-12-12 用户要求撤回本次生成→第四周Harness→双基线学习扩展，之后再新增。已移除报告扩展五及相关当前待办，停用独立实验入口；原第四周Harness、报告三项任务/四项扩展、既有算子生成项目、共享Skill及毕设主线保留。原设计、五份候选、提示/账本/计时留在[已撤回实验目录](../../学习/第四周任务/生成与优化实验/README.md)供历史追溯，不自动继续、重发超时请求或新增实验；用户再次安排后重新设计。独立运行根为 `/srv/shaowenjie-storage/hlk-learning/week4-generation-harness-20261212`，本轮只停用其新增入口，未改写原证据。未暂存、提交、推送；EGG两个既有文件未动。
-
-- 汇报全篇精简（2026-12-11，当前阅读版）：用户要求所有任务减少实验描述，现报告保留六章/四扩展、八图和核心结果表，正文描述按排除表格/链接的中文计数8491→1975字，约减77%。五张原始实验表逐字保留，生成八题成绩回查JSON，39链接通过。旧长稿仅在已有temp目录保留恢复快照，现维护文件不分叉；来源与当前摘要见原实施计划第9节。无新实验、未暂存/提交/推送，其他EGG文件未动。下列新增扩展说明按历史改稿过程理解。
-
-- 汇报新增扩展（2026-12-11）：按用户要求，在现有第四周汇报第五章新增“扩展四：搭建简单的算子生成项目，接入模型并验证生成结果”，原三项扩展和任务次序保留。回查generation_parallel_writes14原归档、模型后端与配置，讲清生成/实机验对/反馈修复/交付流程。八题表区分七题原批次14/28首稿、25/28预算内与OP07最终4/4；固定源码16进程、666数值+666生命周期通过及4负例拒绝另列，不冒充生成成功率。并行写入12/16→16/16、LayerNorm尾列17/20→20/20与融合矩阵源码/协议问题分别解释。历史12月4日前实验不改标本周实测，无新模型/GPU/服务器实验；24个新增表值和60链接已核对。来源摘要和报告摘要记于原实施计划第8节。仅本地修改，无暂存/提交/推送；只读fetch因TLS握手失败。用户“任务报告需要推送时再通知”继续有效，其他任务的EGG文件未动。
-
-- 汇报修订增量（2026-12-11）：用户指定WorkBuddy工作树的学习/第四周任务/gemini作为参考，已完整读取code_artifact.md与五图，复制至本地同任务gemini/并逐文件SHA-256核验；原位改写既有第四周汇报，保留“学习→任务一/二/三→三项扩展→收获”结构，每项内部讲实现、测试、数据、问题处理与结论。采用三层架构/工具/轨迹叙事，校正模块职责、A/A依赖、R08调用顺序、成本因果和速度比/延迟百分比。新增09/10两张核对后的PNG，取代Mermaid，原六图沿用；七形状MMAC完整表保留。43项数字、54工具事件及51链接核验，两新图已查看。来源与六个输入哈希在原实施计划第7节，过程文件复用既有temp目录。用户要求任务报告仅本地修改，需要推送会明确通知；本轮未提交/推送、无设备或模型实验。其他任务的EGG文档修改和egg_icml2026.md均未动。
-
-- 用户确认：毕设工程是主线，也是后续研究本方向的起点；学习是配套过程，允许工程先行、本人逐步追赶，不设两条同等优先级主线。
 - 私有仓库已建立并首次同步：<https://github.com/computerslearner/bw1000-operator-agent>，默认分支 `main`，导入检查点标签 `bootstrap/github-2026-12-10`。项目入口为根目录 `README.md`，日常同步规则见 `docs/仓库协作说明.md`。正式源码沿用根目录模块布局。
 - 只读采集服务器 `/srv/shaowenjie-storage/hlk` 当前 448 项核心源码与配置，采集时 HEAD 为 `1deb7f63c0d1a948bea990a620f4de89386114f8`，有未提交改动，状态采集前后稳定。本地 14 项重叠源码与远端相同。原始文件哈希见 `docs/repository-source-manifest.json`。
 - 毕设和学习的原 Git 历史都保留为合并祖先，导入前标签为 `archive/bw1000-before-github` 与 `archive/learning-before-github`。学习练习与记录正文保持字节不变，仅调整 `.gitattributes` 禁止自动换行；原 Git 元数据和 bundle 保存在忽略的 `tmp/2026-12-10-GitHub仓库搭建/`。
 - 本轮不运行 GPU 或模型实验，未改写服务器工作树、Git 历史、依赖或在跑任务。旧摘要中的 `28/64` 等断点未在本轮重新确认，不作为当前运行事实。
-- 第四周已有任务/汇报和 `.superpowers` 的本地执行记录，保留原身份；助手实验完成不代表本人掌握。当前本人学习状态仍需教学时根据实际操作确认。
 - 下一项工程工作：先核对工程 `tasks/todo.md`、相关原始证据和 Antigravity 尚未落盘的决定，再选择一个工程任务；服务器切换 GitHub 版本前先只读比较，不直接 pull 覆盖。
-- 下一条学习动作：沿用第四周块内 ReduceSum 任务，根据本人实际进度确定一条动作，不代填已掌握。
 - 验证增量：原 Linux 软件基线 518 项/5 项错误，根因是工程上下文测试的契约根目录未一起替换。修正测试初始化后在服务器内存加载，518 项通过，原部署文件未修改。独立 Git 归档检出仍出现冻结投影配置原部署路径/派生哈希绑定及缺少空 `temp/` 的问题，单列到工程待办；不取消校验或重写旧实验来取得通过。
 - 入库核验：1,992 个文件与本地字节一致；221 个原学习文件中仅 `.gitattributes` 作迁移配置调整，练习与记录正文不变；23 个维护入口链接可在仓库定位。450 项服务器采集源码的哈希、原 HEAD 和 Git 状态摘要复核一致。两份原 Git 历史与候选文件的凭据扫描未检出实际凭据。
 - 2026-12-10 相关工作增量：已检索并阅读 EGG（arXiv:2606.26758v1）的阶段策略、三角色交接、消融及附录提示，见 `方向/EGG与BW1000毕设工程对照分析.md`。当前建议优先完善既有控制器的阶段约束、上下文交接与条件化专家先验；未实现这些增量、未跑新模型/GPU 实验。未定位可核验的作者官方代码仓库。保留既有数值、证据与确认协议，EGG 的 NVIDIA 指标/阈值和 top-k 展望不直接当作 BW1000 事实或本项目新颖性。
@@ -333,11 +312,10 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 
 ## 一、当前最新进度总览（做到哪一步了）
 
-截至 `2026-12-06`，本项目已在 **“学习实训（第 1–3 周）+ BW1000/DCU 工程评测与优化平台（v6）”** 两条线上取得实质性阶段成果：
+截至 2026-12-06，BW1000/DCU 工程评测与优化平台（v6）已有以下阶段结果。
 
-1. **第三周任务（`11/30 – 12/06`）已收口打包**：
+1. **算子优化与 Profile 工具**
    - 完成 Benchmark 原始样本、BW1000 选卡与设备上限测量（FP32 FMA 计算吞吐 + 跨缓存大数组复制持续带宽）、六组 Profile 与 Roofline、ReduceSum 两轮真实模型请求/响应/补丁与复测、R04 回放以及八算子扩展实验摘要。
-   - 核心生产轨迹与 Skill 已打包并校验：`D:\Job\毕业设计\学习\第三周任务\韩灵康_第三周核心生产轨迹与Skill.zip`（约 5.6 MiB，解压后从 `README.md` 开始看）。
    - 项目内置两套自研 Skill 已落地于 `.agents/skills/`：
      - `bw1000-operator-profile`（当前 `v1.0.1`，R04 实测用的 `v1.0.0` 快照已随包保存）
      - `bw1000-operator-optimization`（含 elementwise / layernorm / matmul / matmul-bias-silu / qwen2-rmsnorm-bf16 / reduce-sum / residual-rmsnorm / rmsnorm / softmax 参考与校验脚本）
@@ -387,11 +365,6 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 - **项目约定**：`D:\Job\毕业设计\AGENTS.md`
 - **长期工程主线 (v6)**：`D:\Job\毕业设计\流程\md\pro\韩灵康_BW1000毕业设计完整工程_v6\韩灵康_BW1000毕业设计完整工程_v6\README_完整工程说明_v6.md`
 - **统一算子规范 v2.0**：`D:\Job\毕业设计\流程\share\本周共享算子统一任务规范_v2.0.md`
-- **第三周主计划 / 任务单 / 汇报 / 打包成果**：
-  - `D:\Job\毕业设计\学习\第三周任务\韩灵康_第三周学习与前期查验补收计划.md`
-  - `D:\Job\毕业设计\学习\第三周任务\韩灵康_第三周任务单.md`
-  - `D:\Job\毕业设计\学习\第三周任务\韩灵康_第三周学习与任务汇报.md`
-  - `D:\Job\毕业设计\学习\第三周任务\韩灵康_第三周核心生产轨迹与Skill.zip`
 - **盲评 `bw1000-project-blind01` 证据目录**：
   - `D:\Job\毕业设计\流程\实施证据\多算子优化平台\engineering_workflow\operator_skills\v6_evaluation01eport.md`
   - `...\v6_evaluation01\delivery.md`、`opaque-evaluation-cases.csv`、`recompute_m2.py`、`evidence.zip`
@@ -532,8 +505,7 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 
 - 在第六周 HIP 源码反馈 Agent 试点中，首个修复候选仍保持拒绝状态。它通过 L04 编译与正确性，但设备包和静态 ISA 与 G0 相同，三次配对变化为 `-0.026%`，没有性能收益。没有再次调用模型或上卡。
 - 新增 `optimization/hip_portfolio.py`，为形状特化 HIP 建立 `hip-shape-portfolio-v1` 路由清单。新候选通过 `provenance.shape_scope` 绑定一个 shape ID。历史 v1 G0 只能作为显式 `legacy_frozen` 控制形状回退，不能被静默跨形状复用。新增 `optimization/hip_patch_normalizer.py`，保留原始补丁哈希并记录规范化哈希与原因，仅修复传输层的换行、Markdown fence 和 hunk 计数问题。
-- `学习/第六周任务/hip_agent/controller.py` 已支持形状参数和 portfolio 创建，README 与 `experiment_plan.json` 已记录当前状态。定向 HIP 相关测试 28 项通过，组合和规范化测试 8 项通过。当前尚未生成新的真实三形状 portfolio，G0 仍是唯一有效父版。
-- 本轮未提交的既有工作树修改仍包括 `agent/hip_campaign.py`、`agent/hip_roles.py`、`agent/source_campaign.py`、`optimization/continuous_inheritance.py`、`optimization/hip_multishape.py`、`optimization/hip_seed_extractor.py`、`optimization/hip_live_runner.py`、`tests/test_hip_live_runner.py`、`学习/第六周任务/three_round_agent/` 及第六周学习计划文件。提交时只选择本次 HIP 形状契约相关文件。
+- 本轮未提交的既有工作树修改仍包括 `agent/hip_campaign.py`、`agent/hip_roles.py`、`agent/source_campaign.py`、`optimization/continuous_inheritance.py`、`optimization/hip_multishape.py`、`optimization/hip_seed_extractor.py`、`optimization/hip_live_runner.py`、`tests/test_hip_live_runner.py`。提交时只选择本次 HIP 形状契约相关文件。
 - 下一工程动作是用 L04 候选、L03 G0 和 M04 G0 组成并审计真实 portfolio manifest，然后才允许下一次单反馈模型请求。仍需遵守正确性先于性能、同一物理 PCI 和动态未知字段不推断的约束。
 - 已完成源码路由预审。只读导入服务器已有 L03/M04 G0 HIP 后，三形状 portfolio ID 为 `1486814cd24438d45d9d8474d5670c4b241e9a834a32ad1659c2f2fd7cdee8d5`，清单位于第六周过程目录的 `shape-g0-portfolio-preflight.json`。清单复用了既有 G0 捕获的设备包哈希，但没有触发新编译、正确性或性能验证，不能作为候选发布或冻结依据。
 - 随后修正 `optimization/hip_candidates.py`，使 shape-scoped G0 打补丁后自动把 `shape_scope.role` 从 `fallback` 记录为 `candidate`，回归测试已通过并提交为 `df26c14`。下一次真实模型请求仍未执行。
@@ -564,7 +536,7 @@ study-01 全部完成，continue-search.log 为 completed search。`analysis.stu
 
 ## 2026-12-23 多形状 HIP 微核模板库 v2/v2.1 与四算子全量实卡突破（`feature/hip-multishape-agent`）
 
-- 在不触碰并行会话未提交文件（`agent/hip_campaign.py`、`agent/hip_prompt_cards.py`、`agent/hip_roles.py`、`agent/hip_shape_feedback.py`、`agent/source_campaign.py`、`agent/hip_ten_operator_campaign.py`、`optimization/continuous_inheritance.py`、`optimization/hip_metric_router.py`、`tests/test_hip_campaign_and_audit.py`、`tests/test_hip_live_runner.py`、`学习/第六周任务/*`）的前提下，完善了 `optimization/hip_multishape.py`、`optimization/hip_isa_pmc.py`、`optimization/hip_verifier.py`、`optimization/hip_live_runner.py`，并新增 `optimization/hip_gfx936_library.py`、`scripts/hip_deep_optimize.py`、`tests/test_hip_gfx936_library.py`。
+- 在不触碰并行会话未提交文件（`agent/hip_campaign.py`、`agent/hip_prompt_cards.py`、`agent/hip_roles.py`、`agent/hip_shape_feedback.py`、`agent/source_campaign.py`、`agent/hip_ten_operator_campaign.py`、`optimization/continuous_inheritance.py`、`optimization/hip_metric_router.py`、`tests/test_hip_campaign_and_audit.py`、`tests/test_hip_live_runner.py`）的前提下，完善了 `optimization/hip_multishape.py`、`optimization/hip_isa_pmc.py`、`optimization/hip_verifier.py`、`optimization/hip_live_runner.py`，并新增 `optimization/hip_gfx936_library.py`、`scripts/hip_deep_optimize.py`、`tests/test_hip_gfx936_library.py`。
 - 实卡严守隔离（避开 `0–3` 号卡 Qwen3.8 与 `6` 号卡 Codex 并行任务，仅使用 `4/5/7` 号卡及服务器 `/home/ubuntu/tmp/hip-multishape-agent-20261222/`）。通过官方 `runner.evaluate` + 同卡 `2 A/A + 3 A/B` `runner.compare` + 三路 `hipprof` PMC + 零调参 `paired_agent_holdout_v1.json` 评测（全部 `formal_performance_eligible=false`）：
   - `layernorm_compat_v1`（Card 4）：`1/10 → 10/10`，`24.8616x vs G0`（`0.2734x → 6.7097x vs PT`），holdout `H01=8.365x PT`、`H02=7.901x PT`。
   - `reduce_sum_v1`（Card 7）：`1/10 → 10/10`，`2.1015x vs G0`（`1.1194x → 2.3319x vs PT`），`kahan_f32` 全族 `lds=0`，holdout `H01=3.341x PT`、`H02=2.826x PT`。
