@@ -1,22 +1,55 @@
-"""A precision-compliant catalog alternative with lane, wave and inter-wave residuals."""
+"""FP32 row reductions. The bounded variant is isolated from the active model menu."""
 from __future__ import annotations
 
 from optimization.hip_multishape import HIPLaunchSpec, HIPRegimeVariant
 
 
+_TWO_SUM = """        float sum = high + b;
+        float z = sum - high;
+        low += (high - (sum - z)) + (b - z);
+        high = sum;"""
+
+
+def _operators(bounded):
+    if not bounded:
+        return _TWO_SUM, "add(other_high);"
+    # The FP16 contract bounds ordinary inputs by 1. Around 6144 a binary32
+    # ulp is 2^-11. At most 8192 high parts sum to <= 2^24 such units.
+    # Residuals are multiples of 2^-24, with magnitude <= 2^-12. They can
+    # round in large subtrees. Never split a partial sum as if it were an input.
+    # This requires round-to-nearest FP32 arithmetic without reassociation.
+    add = """        if constexpr (bounded_row) {
+            const float bucket = (b + offset) - offset;
+            high += bucket;
+            low += b - bucket;
+            return;
+        }
+""" + _TWO_SUM
+    merge = "if constexpr (bounded_row) high += other_high; else add(other_high);"
+    return add, merge
+
+
 def wave_sum(*, rid, turn, attempt, parent, knobs):
     tpr, rows, vec = (knobs[k] for k in ("threads_per_row", "rows_per_block", "vec_width"))
+    mode = knobs["accum_mode"]
     if (tpr not in (64, 128, 256, 512, 1024) or rows not in (1, 2, 4, 8) or vec not in (1, 2, 8)
-            or (rows != 1 and tpr != 64) or knobs["accum_mode"] != "compensated_fp32"):
+            or (rows != 1 and tpr != 64) or mode not in ("compensated_fp32", "bounded_split_fp32")):
         raise ValueError("invalid FP32 reduction: multiple rows require a single wave per row")
-    symbol = f"sum_pair_r{turn}_a{attempt}"
+    bounded = mode == "bounded_split_fp32"
+    add, merge = _operators(bounded)
+    bounds = """
+    constexpr int fp32_bits = 24;
+    constexpr int bucket_bits = 11;
+    constexpr float offset = 1.5f * (1 << (fp32_bits - 1 - bucket_bits));
+    constexpr bool bounded_row = HIP_DIM_N <= (1 << (fp32_bits - bucket_bits));""" if bounded else ""
+    symbol = f"sum_{'split' if bounded else 'pair'}_r{turn}_a{attempt}"
     src = f"""
 extern "C" __global__ void __launch_bounds__({tpr * rows}) {symbol}(
     const __half* __restrict__ x, float* __restrict__ output
 ) {{
     constexpr int TPR = {tpr};
     constexpr int RPB = {rows};
-    constexpr int VEC = {vec};
+    constexpr int VEC = {vec};{bounds}
     const int lane = threadIdx.x % TPR;
     const size_t row = static_cast<size_t>(blockIdx.x) * RPB + threadIdx.x / TPR;
     if (row >= HIP_DIM_M) return;
@@ -24,10 +57,7 @@ extern "C" __global__ void __launch_bounds__({tpr * rows}) {symbol}(
     float high = 0.0f;
     float low = 0.0f;
     auto add = [&](float b) {{
-        float sum = high + b;
-        float z = sum - high;
-        low += (high - (sum - z)) + (b - z);
-        high = sum;
+{add}
     }};
     int tail = 0;
     if constexpr (VEC == 8) {{
@@ -65,7 +95,7 @@ extern "C" __global__ void __launch_bounds__({tpr * rows}) {symbol}(
         for (int delta = 32; delta > 0; delta >>= 1) {{
             float other_high = __shfl_down(high, delta, 64);
             float other_low = __shfl_down(low, delta, 64);
-            add(other_high);
+            {merge}
             low += other_low;
         }}
     }};
@@ -85,4 +115,4 @@ extern "C" __global__ void __launch_bounds__({tpr * rows}) {symbol}(
 }}
 """
     launch = HIPLaunchSpec(symbol, (tpr * rows, 1, 1), (f"ceildiv(HIP_DIM_M, {rows})", "1", "1"), "0")
-    return HIPRegimeVariant(rid, src, launch, "compensated_wave_fp32", parent, turn)
+    return HIPRegimeVariant(rid, src, launch, mode if bounded else "compensated_wave_fp32", parent, turn)
