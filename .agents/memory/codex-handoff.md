@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 2026-12-31 Q02 十题安全源码已离线封装，Q01 和 Q02 实卡均待测
+
+[Q02 方案和核验边界](../../tasks/plan.md#hip-forge-q02-safe) · [清单](../../tasks/todo.md#hip-forge-qwen-v7v2) · [单题入口](../../scripts/hip_safe_baseline.py)。已从 `4fb7e50` 迁入独立的 B，按现有契约修正 FP32 归约和默认分派。十题已封装重载，100 个形状的编译输入与模拟编译路径快照一致，C++ 主机模拟的 95 例通过，错误 SiLU 被拒绝。主线 Windows 离线回归 142 项与 32 个子测试通过。所有封装保持 `ready=false`，不计入 C0。
+
+本轮未连接设备、部署或调用模型。暂停查卡和派发，不做自动重试。恢复实卡先补 Q01，再以 RMSNorm 做 Q02 独立验收。未启动 Q03。以下早期交接按当时状态留存。
+
 ## 2026-12-31 HIP-Forge Q01 基线离线复核，实卡暂停
 
 当前工作树 `D:/Job/毕业设计-worktrees/hip-forge-qwen-v7v2`，分支 `feature/hip-forge-qwen-v7v2`。保留原工作树修改与 v7(v2) 冻结目录。见 [复核记录与证据位置](../../tasks/plan.md#hip-forge-q01-review)、[清单](../../tasks/todo.md#hip-forge-qwen-v7v2) 和 [复核入口](../../scripts/hip_v7_qwen_baseline.py)。Qwen 十题 200 份请求、86 轮、3.7070×、90/100 均为已核对的旧结果。三题拆分各加两轮，11 次重定向沿用旧假设的问题仍归 Q06a。

@@ -7,13 +7,14 @@
 - [实施方案](tasks/plan.md#hip-forge-qwen-v7v2) 和 [任务清单](tasks/todo.md#hip-forge-qwen-v7v2) 记录当前阶段、验收条件和未完成项。
 - [交接记录](.agents/memory/codex-handoff.md)、[工程约定](AGENTS.md) 和 [协作说明](docs/仓库协作说明.md) 说明工作树、部署和证据边界。
 - 新开发使用 [feature/hip-forge-qwen-v7v2](https://github.com/computerslearner/bw1000-operator-agent/tree/feature/hip-forge-qwen-v7v2)。在工作树中先核对 `git status --short --branch` 和 `git worktree list`。其他分支可能保留不同的控制器与未合并修改。
-- 当前停在 Q01 离线复核。实卡测试暂停。恢复后先核对部署清单、八卡采样和 PCI，再做 RMSNorm 一题一轮。尚未启动后续批量实验。
+- 已搭建 [Q02 十题安全源码与离线封装](tasks/plan.md#hip-forge-q02-safe)。Q01、Q02 实卡验收均待测，当前不查卡、不派发。恢复后先核对部署清单、八卡采样和 PCI，完成 Q01 的 RMSNorm 一题一轮，再独立验证 Q02。
 
 ## 主线代码与证据
 
 | 工作 | 维护入口 |
 |---|---|
 | 模型调用、生成与迭代 | [HIP-Forge 主入口](agent/hip_skeleton_agent.py) |
+| 安全基线 B | [十题通用 HIP](optimization/hip_safe_baseline.py) · [单题封装与验收](scripts/hip_safe_baseline.py) · [离线测试](tests/test_hip_safe_baseline.py) |
 | 任务契约与主集 | [任务注册](runner/task_registry.py) · [十题形状](configs/thesis_dev_v2_shapes.json) · [分组先验](configs/hip_multishape_regimes_v1.json) |
 | 机制与源码验证 | [原生 HIP 实现](optimization/hip_gfx936_library.py) · [静态预检](optimization/hip_v7_preflight.py) · [编译](optimization/hip_compiler.py) |
 | 分派与评测 | [多形状组合](optimization/hip_multishape.py) · [设备选择](optimization/hip_live_runner.py) · [正确性与计时](runner/evaluate.py) |

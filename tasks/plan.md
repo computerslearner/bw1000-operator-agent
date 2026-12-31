@@ -8,7 +8,7 @@
 <a id="hip-forge-silicon-steps"></a>
 ### 分步实施与实卡验收
 
-**当前停在 Q01 的离线复核。** 按 2026-12-31 的安排暂停上卡，先修复工程可重复性、启动器和审计问题。保留后续实卡门槛。恢复实卡时仅跑 RMSNorm 一题一轮，重新采样，核对实际执行代码和回执，再决定是否进入 Q02。
+**当前已搭建 Q02 的离线部分。** 按用户安排，在设备占用期间提前实现安全源码及封装。Q01、Q02 实卡验收仍分别待测，暂停查卡、排队与派发。恢复时先验证 Q01 的 RMSNorm 一题一轮，重新采样，核对实际执行代码和回执，再独立做 Q02 单题验收。
 
 每次只改一项可检验的行为。先做软件回归，再在 BW1000 验证该项的真实路径，核对回执后才进入下一项。每次保留代码身份、模型身份、五次八卡观察、绑定 PCI、设备包、输入和计时证据、失败与回滚记录。设备不满足准入时记为待测，禁止降门槛、换到 0–3 卡、用历史回放或 CPU 测试替代实卡通过。下一次观察另建记录。每题先做一个小样，样例只证明该路径，不替代整题或十题验收。批量实验仍须另行明确安排。
 
@@ -43,6 +43,23 @@ cd /srv/hlk-learning/hip-forge-qwen-v7v2/q01/repo
 PYTHONPATH="$PWD" TMPDIR="$PWD/../temp" python -B -m scripts.hip_v7_qwen_baseline audit \
   --base /home/ubuntu/tmp/hip-v7-formal-freeze-v2-20261227-main
 ```
+
+<a id="hip-forge-q02-safe"></a>
+#### Q02 安全源码 B 与验收边界
+
+[十题实现](../optimization/hip_safe_baseline.py) 从 `4fb7e50` 选择性迁入。逐元素覆盖 Add+ReLU、SiLU、SwiGLU。行算子覆盖 ReduceSum、Softmax、RMSNorm、LayerNorm、Residual+RMSNorm。矩阵覆盖 MatMul 及 MatMul+Bias+SiLU。每题仅一个默认 HIP 实现，显式绑定任务哈希、指针顺序、输入输出类型、主集布局和启动表达式。行算子按当前契约用 FP32 归约。保留 U、C、D 的 FP16 舍入，SwiGLU 乘法前不做额外 FP16 舍入。
+
+[单题入口](../scripts/hip_safe_baseline.py) 默认只做静态预检、封装和重新读取。示例从开发工作树根目录运行，输出须使用空闲的新路径。已有封存包只读核验。
+
+```powershell
+python -B -m scripts.hip_safe_baseline --task rmsnorm_v1 --out results/engineering/hip-forge-qwen-v7v2/q02/rmsnorm_v1
+```
+
+本地十份封装在 `results/engineering/hip-forge-qwen-v7v2/q02/<task_key>/`，按产物规则不入库。每份含 `baseline.json` 和独立的 `bundles/`。跨环境使用前核对源文件、编译后端、ABI、形状与容差。基线包中始终保留 `ready=false`。B 没有模型调用，不写入自主生成 C0、提示或成功率统计，尚未接入 Q03。
+
+**已做的离线验证。** 10 份封装通过重新读取。对 100 个登记形状，使用模拟编译器走实际分派和源码快照路径，逐一核对完整编译输入的 SHA-256。另以本机 C++/OpenMP 模拟线程块、同步、共享内存与半精度转换，在每题 S01 和一个非整除形状运行 95 个数值用例，均通过。SiLU 指数符号故意反写后，首个随机用例 256 个元素全部被检出。模拟只用于排查公式与边界，尚无 DTK 编译、设备正确性或收益证据。
+
+**恢复实卡后的流程。** Q01 通过后从一题开始。单独传入 `--verify-on-card <已封装目录>`，另给 `--out` 指定新的验收目录。五次八卡采样后只选合格计算卡，锁定 PCI。分别从同一封存包启动两次 `runner.evaluate --scope all --check-only`，检查每个形状的原生启动、源码摘要、完整输入集、数值及生命周期。补测非整除尾部与融合舍入。独立运行编号、同卡同环境、输入一致且两轮均通过，才允许本次 `verification.json` 标记 `ready=true`。换卡、换合同或实现变化需要重新验收。十题合计预登记 228 项检查（每轮，含生命周期，另加补充专项），目前尚未执行。禁止以开发回执替代性能冻结。
 
 **阅读顺序。** 第 2 节保障正确，第 3 节规定每轮如何决策，第 4 节解决组内相互拖累，[第 5 节](#hip-forge-mechanism-evidence)检验是否超出固定调参，第 6、7 节规定何时停止开发以及冻结后允许改变什么。
 
