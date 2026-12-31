@@ -230,7 +230,7 @@ def _bound_verification(request: dict) -> None:
     _verify_twice(folder, out, record, evaluator)
 
 
-def verify_on_card(key: str, folder: Path, out: Path) -> None:
+def verify_on_card(key: str, folder: Path, out: Path, *, card_index: int | None = None) -> None:
     """Explicit CLI path only. No timing, model invocation, retries or automatic dispatch."""
     from optimization.hip_live_runner import admit_bw1000_compute_card
     from optimization.jobs import device_slot
@@ -243,7 +243,9 @@ def verify_on_card(key: str, folder: Path, out: Path) -> None:
         result["candidate_id"] = record["candidate_id"]
         result["baseline_sha256"] = sha256((folder / "baseline.json").read_bytes())
         selection = out / "device-selection.json"
-        card, env = admit_bw1000_compute_card(selection, preferred_card=None, samples=5)
+        card, env = admit_bw1000_compute_card(selection, preferred_card=card_index, samples=5)
+        _require(card_index is None or card["runtime_index"] == card_index,
+                 "requested card unavailable; refusing to move to another lane")
         pci = card["pci_bus_id"]
         result["device_pci"] = pci
         lock = ROOT / "results/source_optimization" / (".card-" + pci.replace(":", "_") + ".lock")
@@ -274,12 +276,16 @@ def main(argv=None) -> None:
     parser.add_argument("--out", type=Path, required=True, help="new, unused output directory")
     parser.add_argument("--verify-on-card", type=Path, metavar="SEALED_FOLDER",
                         help="explicitly use BW1000 for a previously prepared source package")
+    parser.add_argument("--card", type=int, choices=range(4, 8),
+                        help="require this exact card after admission (no fallback)")
     args = parser.parse_args(argv)
     if args.verify_on_card is None:
+        if args.card is not None:
+            parser.error("--card requires --verify-on-card")
         record = prepare(args.task, args.out)
         print(f"{args.task}: {record['candidate_id']} Gate 0 only, device verification pending")
     else:
-        verify_on_card(args.task, args.verify_on_card, args.out)
+        verify_on_card(args.task, args.verify_on_card, args.out, card_index=args.card)
         print(f"{args.task}: device checks passed, see {args.out / 'verification.json'}")
 
 

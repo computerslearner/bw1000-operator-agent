@@ -271,6 +271,17 @@ class SafetyTests(unittest.TestCase):
                 self.assertRaisesRegex(RuntimeError, "exited"):
             backend.run_evaluate_cli("test", self.root)
 
+    def test_unavailable_requested_card_never_falls_back_to_a_busy_lane(self):
+        record = q02.prepare("rmsnorm_v1", self.folder)
+        out = self.root / "blocked"
+        with patch("optimization.hip_live_runner.admit_bw1000_compute_card",
+                   return_value=({"runtime_index": 7, "pci_bus_id": PCI}, {})) as admit, \
+                patch("subprocess.run") as run, self.assertRaisesRegex(ValueError, "unavailable"):
+            q02.verify_on_card(record["task_key"], self.folder, out, card_index=4)
+        self.assertEqual(admit.call_args.kwargs["preferred_card"], 4)
+        run.assert_not_called()
+        self.assertFalse(json.loads((out / "verification.json").read_bytes())["ready"])
+
     def test_q02_sets_card_before_import_and_keeps_parent_mask(self):
         from optimization.hip_live_runner import build_bound_card_env
         key = "rmsnorm_v1"
