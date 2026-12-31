@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 2026-12-31 HIP-Forge Q01 基线离线复核，实卡暂停
+
+当前工作树 `D:/Job/毕业设计-worktrees/hip-forge-qwen-v7v2`，分支 `feature/hip-forge-qwen-v7v2`。保留原工作树修改与 v7(v2) 冻结目录。见 [复核记录与证据位置](../../tasks/plan.md#hip-forge-q01-review)、[清单](../../tasks/todo.md#hip-forge-qwen-v7v2) 和 [复核入口](../../scripts/hip_v7_qwen_baseline.py)。Qwen 十题 200 份请求、86 轮、3.7070×、90/100 均为已核对的旧结果。三题拆分各加两轮，11 次重定向沿用旧假设的问题仍归 Q06a。
+
+已通过 126 项相关离线测试及 22 个子测试。修复归档和平台兼容性、旧角色接口与拆分误晋升、原生启动及审计误报。服务器隔离副本供原版对照，开发分支代码尚未部署或实卡验证。用户已要求暂停上卡，不轮询、不自动派发。后续先核对修复版部署清单和执行证据，再恢复 Q01 的 RMSNorm 单题一轮。尚未开始 Q02。
+
 ## 2026-12-31 HIP-Forge 从 v7(v2) 出发的 Qwen3.8 方案更新
 
 [实施方案](../../tasks/plan.md#hip-forge-qwen-v7v2) · [清单](../../tasks/todo.md#hip-forge-qwen-v7v2) · [机制验证](../../tasks/plan.md#hip-forge-mechanism-evidence)。本次仅更新设计。开发限 Qwen3.8，保留 v7 几何分组，按初始组数分配轮次，先筛可选组再锁定角色上下文。v7(v2) 历史 86 轮中 11 次换组沿用了旧假设，作为回放用例。逐形状保存证据，组合完整调用复核后才能晋升。
