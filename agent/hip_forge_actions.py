@@ -20,6 +20,8 @@ def catalog(task, *, m2=False):
     knobs = dict(describe_skeleton_for_task(task)["allowed_knobs"])
     if "pipeline" in knobs:
         knobs["pipeline"] = [*knobs["pipeline"], "kmajor_prefetch", "kmajor_double_buffer"]
+        if m2 and task == "matmul_v1":
+            knobs["pipeline"].extend(["kmajor_f16_prefetch", "kmajor_f16_double_buffer"])
     if task == "reduce_sum_v1":
         # The old kahan_f32 factory reduces lanes in f64. This contract requires FP32.
         knobs["accum_mode"] = ["fp32", "compensated_fp32"]
@@ -29,7 +31,8 @@ def catalog(task, *, m2=False):
 
 
 def knobs_for(task, mechanism):
-    menu = catalog(task, m2=mechanism == "catalog/accum_mode=bounded_split_fp32")
+    menu = catalog(task, m2=(mechanism == "catalog/accum_mode=bounded_split_fp32"
+                             or mechanism.startswith("catalog/pipeline=kmajor_f16_")))
     if mechanism.startswith("catalog/pipeline=kmajor_"):
         require("pipeline" in menu, "K-major requires GEMM")
         menu = {k: domain for k, domain in menu.items() if k not in ("precision", "pad_a", "pad_b", "b_layout")}
@@ -169,10 +172,14 @@ def proposal_prompt(action, repair=False, single=False):
 def constraints(task, mechanism=""):
     keys = knobs_for(task, mechanism)
     if "kk_dbuf" in keys:
-        return ["K-major pairs in FP16 LDS promoted to FP32 MMAC, no split-K or padding.",
+        direct = "=kmajor_f16_" in mechanism
+        operand = ("K-major four-half fragments, MMAC K step 16, FP32 accumulation"
+                   if direct else "K-major pairs in FP16 LDS promoted to FP32 MMAC")
+        double = "kmajor_f16_double_buffer" if direct else "kmajor_double_buffer"
+        return [operand + ", no split-K or padding.",
                 "bm divisible by 16*wm and bn by 16*wn. threads = 64*wm*wn <= 1024.",
                 "bm*bk <= 32*threads and bn*bk <= 64*threads. kk_dbuf=1 overlaps two K fragments.",
-                "LDS = 2*bk*(bm+bn) bytes doubled for kmajor_double_buffer, limit 65536."]
+                f"LDS = 2*bk*(bm+bn) bytes doubled for {double}, limit 65536."]
     if "wm" in keys:
         return [
             "bm divisible by 16*wm; bn divisible by 16*wn; block=64*wm*wn <= 1024.",
@@ -228,8 +235,11 @@ def kmajor(task, rid, locked, attempt, knobs):
     from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip
     from optimization.hip_multishape import HIPRegimeVariant
     params = dict(knobs)
-    params["pipeline"] = {"kmajor_prefetch": "reg_prefetch",
-                          "kmajor_double_buffer": "reg_double_buffer"}[knobs["pipeline"]]
+    pipeline = knobs["pipeline"]
+    if pipeline.startswith("kmajor_f16_"):
+        params["precision"] = "f16_mmac"
+        pipeline = pipeline.replace("kmajor_f16_", "kmajor_", 1)
+    params["pipeline"] = {"kmajor_prefetch": "reg_prefetch", "kmajor_double_buffer": "reg_double_buffer"}[pipeline]
     params["kk_dbuf"] = bool(knobs["kk_dbuf"])
     params["fused_epilogue"] = "plain" if task == "matmul_v1" else "bias_silu_dual_round"
     generated = make_mmac_gemm_kmaj_hip(symbol=f"km_r{locked['round']}_a{attempt}", split_k=1, **params)

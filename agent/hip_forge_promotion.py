@@ -7,7 +7,7 @@ from statistics import median
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import evaluate, read, require, restore, snapshot
 from optimization.hip_forge_gates import measure, replay
-from optimization.hip_geometry_routing import affected, decide, verify_routes
+from optimization.hip_geometry_routing import affected, decide, graph_map, verify_routes
 from optimization.shape_registry import task_shapes
 
 
@@ -59,8 +59,15 @@ def promising(rows, affected_ids):
     return False
 
 
+def inherited_preserved(pair, inherited, observers):
+    """Unalerted, bit-identical C0 controls report noise but cannot earn a gain or hide a loss."""
+    return (checked_subset(pair, inherited - observers)
+            and all(pair["shapes"][s]["status"] == "unstable" or checked_subset(pair, {s})
+                    for s in observers))
+
+
 def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, context,
-              protected=None, seen=(), rechecks=0, before_window=None, before_build=None):
+              protected=None, seen=(), watch=(), rechecks=0, before_window=None, before_build=None):
     """Return an observation. The caller alone can install the validated immutable snapshot."""
     folder.mkdir(parents=True, exist_ok=False)
     shapes = task_shapes(parent.task_key)
@@ -93,11 +100,33 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
            for sid in set(graphs) - ids):
         return finish("cross_branch_graph_drift")
 
+    # A split must time the entire domain. Freeze which executions actually changed
+    # before the first pair. Identical paths cannot supply gains or new thresholds.
+    domain = ids
+    inherited = set()
+    if context.get("arm") == "M2" and parent.custom_splits != trial.custom_splits:
+        inherited = {s for s in domain if graphs[s]["graph_sha256"] == parent_graphs[s]["graph_sha256"]}
+        ids = domain - inherited
+        if not ids:
+            return finish("unchanged_route")
+        observation.update(affected=sorted(ids), inherited=sorted(inherited))
+
     # Fix the primary target set before any pair. Alerts cannot supply a gain or a split.
     early = inspect_unchanged(parent_eval, trial_eval, set(graphs) - ids, protected=protected)
+    watch = (set(watch) & graphs.keys()) - domain - early.keys()
+    observers = set()
+    if inherited:
+        # These paths keep the C0 graph, launch and implementation. Monitor all
+        # windows, and require strict direct proof on any trial or reload alarm.
+        initial = graph_map(read(anchor_eval["report"]))
+        observers = {s for s in inherited - early.keys()
+                     if graphs[s]["graph_sha256"] == initial[s]["graph_sha256"]}
     observation["early_flags"] = early
     save(folder / "targets.json", {"changed": sorted(ids), "early_flags": early,
-                                    "source": trial_eval["report_sha256"]})
+                                    "source": trial_eval["report_sha256"],
+                                    **({"reload_watch": sorted(watch)} if watch else {}),
+                                    **({"inherited": sorted(inherited), "observers": sorted(observers)}
+                                       if inherited else {})})
 
     def pair(ref, name, targets):
         def run(path):
@@ -106,7 +135,9 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
             return d
         first = run(folder / name)
         classes = {v["status"] for v in first["shapes"].values()}
-        if ("unstable" in classes and not classes.intersection(("loss", "unconfirmed"))
+        needs_check = any(v["status"] == "unstable" and s not in observers
+                          for s, v in first["shapes"].items())
+        if (needs_check and not classes.intersection(("loss", "unconfirmed"))
                 and (context.get("arm") != "M2" or promising(first["shapes"], ids))
                 and observation["rechecks"] < rechecks):
             observation["rechecks"] += 1
@@ -114,17 +145,19 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
             return run(folder / (name + "-repeat"))
         return first
 
-    parent_pair = pair(parent_eval, "vs-parent", ids | set(early))
+    parent_pair = pair(parent_eval, "vs-parent", domain | set(early) | watch)
     observation["parent_pair"] = parent_pair
-    if not checked_subset(parent_pair, early):
+    if not inherited_preserved(parent_pair, set(early) | inherited, observers):
         observation["local_gains"] = sorted(sid for sid in ids if parent_pair["shapes"][sid]["status"] == "gain")
         return finish("early_cross_branch_not_preserved")
     other = parent_eval["candidate_id"] != anchor_eval["candidate_id"]
     statuses = [parent_pair["shapes"][sid]["status"] for sid in ids]
     anchor_pair = None
     if other and "gain" in statuses and all(s in ("gain", "flat") for s in statuses):
-        anchor_pair = pair(anchor_eval, "vs-anchor", ids)
+        anchor_pair = pair(anchor_eval, "vs-anchor", domain)
         observation["anchor_pair"] = anchor_pair
+        if not inherited_preserved(anchor_pair, inherited, observers):
+            return finish("inherited_anchor_not_preserved")
     verdict = decide(affected_ids=ids, parent=parent_eval, trial=trial_eval, anchor=anchor_eval,
                      protected=protected, versus_parent=parent_pair, versus_anchor=anchor_pair)
     observation.update(local_gains=verdict["local_gains"], verdict=verdict)
@@ -152,7 +185,19 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
     flags = inspect_unchanged(parent_eval, confirmed, set(graphs) - ids, protected=protected)
     if flags:
         observation["unchanged_flags"] = flags
-    pending = {k: v for k, v in flags.items() if k not in early}
+    alarms = flags.keys() & observers
+    if alarms and (not checked_subset(parent_pair, alarms) or
+                   (anchor_pair and not checked_subset(anchor_pair, alarms))):
+        return finish("cross_branch_not_preserved")
+    pending = {k: v for k, v in flags.items() if k not in early and k not in inherited}
+    # Only a real reload alert uses these predeclared controls. The measurements are
+    # fresh, charged and tied to the exact graph validated again by the reload.
+    covered = watch & pending.keys()
+    if covered:
+        observation["reload_watch"] = sorted(covered)
+        if not checked_subset(parent_pair, covered):
+            return finish("cross_branch_not_preserved")
+        pending = {k: v for k, v in pending.items() if k not in covered}
     if pending:
         if observation["rechecks"] >= rechecks:
             return finish("unresolved_cross_branch_slowdown")

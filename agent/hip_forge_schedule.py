@@ -132,6 +132,14 @@ def m2_experience(history, rid):
     return list(notes.values())
 
 
+def layout_class(mechanism):
+    if mechanism.startswith("catalog/pipeline=kmajor_f16_"):
+        return "packed_f16"
+    if mechanism.startswith("catalog/pipeline="):
+        return "packed" if "=kmajor_" in mechanism else "tiled"
+    return None
+
+
 def m2_groups(groups, history, *, stage):
     """Apply stage permissions after ordinary eligibility, including cooldown and coverage."""
     require(stage in (1, 2), "unknown planning stage")
@@ -151,11 +159,23 @@ def m2_groups(groups, history, *, stage):
         if stage == 2 and not events:
             continue
         swept = any(r.get("target") == rid and r.get("action") == "instantiate_skeleton"
-                    and r.get("challenge") for r in history)
+                    and r.get("challenge") and r.get("graph_key") for r in history)
         menu = [m for m in group["mechanisms"] if m.startswith("catalog/")
                 or stage == 2 and (m.startswith("split/") or slow and swept)]
+        # On underperforming GEMM groups compare operand layouts before
+        # tuning the same pipeline again. The Judge still chooses the implementation.
+        contrast = None
+        if stage == 2 and slow and any(layout_class(m) for m in menu):
+            tested = {layout_class(r["mechanism"]) for r in history
+                      if r.get("target") == rid and r.get("statuses")
+                      and set(r["statuses"].values()) <= {"gain", "loss", "flat"}}
+            unseen = {layout_class(m) for m in menu} - tested - {None}
+            if unseen and tested - {None}:
+                contrast = sorted(unseen)
+                menu = [m for m in menu if layout_class(m) in unseen or layout_class(m) is None]
         if menu:
-            result[rid] = {**group, "mechanisms": menu, "events": events, "pending": pending}
+            result[rid] = {**group, "mechanisms": menu, "events": events, "pending": pending,
+                           "contrast": contrast}
     return result
 
 

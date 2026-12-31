@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 import re
 import time
@@ -110,7 +111,7 @@ M2_PLAN = (
     "You are the planning Judge on gfx936 (80 CUs, wave64, 64 KiB LDS). One batch, one choice per "
     "numbered group, rank 1 first. Return rank_i, choice_i, idea_i for every index i starting at 0. "
     "Use distinct ranks and a testable hypothesis under 18 words. Prefer slow broad groups, then high "
-    "full-call excess. Stage 1 covers the catalog once per group. Stage 2 responds to fresh evidence. "
+    "full-call gap_us_to_1_5. Stage 1 covers the catalog once per group. Stage 2 responds to fresh evidence. "
     "Prefer a supported split when a real local gain conflicts with other shapes. Explore untried "
     "catalog organizations before costly full rewrites. Use a slot or custom HIP only to address an "
     "identified limitation. Never repeat a failed implementation or claim a gain before measurement. "
@@ -141,22 +142,52 @@ def m2_steps(groups, raw, *, stage):
 
 
 def m2_geometry(group):
-    return [{k: r[k] for k in ("dims", "us", "vs_torch", "grid", "threads", "logical_GB_s",
-            "logical_TF_s") if k in r} for r in group["details"]]
+    rows = []
+    for r in group["details"]:
+        row = {k: r[k] for k in ("dims", "us", "vs_torch", "grid", "threads", "logical_GB_s",
+                                  "logical_TF_s") if k in r}
+        resources = r.get("static", {})
+        row.update(vgpr=resources.get("vgpr_count"), spills=resources.get("vgpr_spill_count"),
+                   static_lds=resources.get("group_segment_fixed_size"))
+        rows.append(row)
+    return rows
+
+
+def m2_tiles(group, knobs):
+    """Show geometric costs for every legal tile extent, without a ranking or historical times."""
+    table = []
+    for bm in knobs["bm"]:
+        for bn in knobs["bn"]:
+            blocks, useful = [], []
+            for row in group["details"]:
+                m, n, _ = row["dims"]
+                count = math.ceil(m / bm) * math.ceil(n / bn)
+                blocks.append(count)
+                useful.append(100 * m * n / (count * bm * bn))
+            table.append([bm, bn, min(blocks), round(min(useful), 1)])
+    return {"columns": ["bm", "bn", "min_blocks", "min_useful_output_pct"], "rows": table}
 
 
 def m2_costs(task):
     """Executable semantics and tradeoffs only, independent of all historical runs."""
     if task.startswith("matmul"):
+        direct = (" kmajor_f16 loads two adjacent packed planes and avoids FP32 operand conversion "
+                  "for a 16-deep MMAC. Compare extra fragment reads against fewer instructions."
+                  if task == "matmul_v1" else "")
         return (
             "GEMM: grid=ceil(M/bm)*ceil(N/bn). Balance 80-CU fill and tile reuse. Each lane holds "
             "bm*bn/(64*wm*wn) accumulators. f16_mmac steps 16 K values into FP32 vs 8 for f32_mmac. "
-            "K-major uses packed FP16 LDS and promotes pairs for FP32 MMAC. Prefetch costs VGPRs. "
-            "Double buffering doubles LDS. Minimize padding work on tails."
+            "kmajor_prefetch and kmajor_double_buffer use 8-deep FP32 MMAC with packed FP16 LDS. "
+            "Conventional tiles also allow "
+            "16-deep f16_mmac. Prefetch costs VGPRs. Double buffering doubles LDS. "
+            "Compare per-wave reuse (bm/(16*wm) by bn/(16*wn)) against grid coverage and wasted work. "
+            "A block with many waves reduces scheduling flexibility."
+            + direct
             + (" Fused bias and SiLU need two FP16 rounding points. Accumulation order matters."
                if task == "matmul_bias_silu_v1" else ""))
     rows = ("One wave per row avoids inter-wave barriers. More waves reduce work per lane on wide rows. "
-            "Grid=ceil(M/rows_per_block). Preserve CU fill. A uint4 holds eight FP16 elements. ")
+            "Grid=ceil(M/rows_per_block). Preserve CU fill. A uint4 holds eight FP16 elements. "
+            "Check measured resource fields before claiming spills. ")
     if task == "softmax_v1":
         return rows + (
             "half_regs caches the row. Its aligned vector path also retains exp values when "
@@ -173,8 +204,12 @@ def m2_recent(history, rid):
     rows = []
     for r in history:
         if r.get("target") == rid:
+            issue = stall_reason(r)
+            if not issue and not r.get("promote") and r.get("reasons"):
+                issue = r["reasons"][0].split(":")[-1]
             rows.append({"round": r["round"], "mechanism": r["mechanism"], "promoted": r["promote"],
-                         "outcome": stall_reason(r), "knobs": r.get("knobs", {}),
+                         "outcome": issue, "knobs": r.get("knobs", {}),
+                         "max_iqr": max((d.get("max_iqr",0) for d in r.get("timing", {}).values()), default=None),
                          "direct": [d.get("median") for d in r.get("timing", {}).values()]})
     return rows[-3:]
 
@@ -184,7 +219,9 @@ def m2_plan_payload(current, groups, history, stage, remaining):
     memory = proposal_memory(current, history, groups)
     for i, rid in enumerate(sorted(groups)):
         item = groups[rid]
+        gap = sum(d["us"] * max(0, 1 - d["vs_torch"] / 1.5) for d in item["details"])
         rows.append({"i": i, "group": rid, "implementation": item["implementation"],
+                     "contrast_layout": item.get("contrast"), "gap_us_to_1_5": round(gap, 3),
                      "choices": item["mechanisms"], "events": item["events"], "pending": item["pending"],
                      "details": m2_geometry(item), "recent": m2_recent(history, rid),
                      "pmc": item.get("same_graph_initial_pmc", {}).get("metrics")})
@@ -218,6 +255,11 @@ def m2_coder_payload(data, history, group):
                         "pmc": group.get("same_graph_initial_pmc", {}).get("metrics")}
     if "knobs" in data:
         data["parent"].pop("source")
+        family, choice = data["binding"]["mechanism"].split("/", 1)[1].split("=", 1)
+        if family in data["knobs"]:
+            data["knobs"][family] = [choice]
+        if "bm" in data["knobs"]:
+            data["tile_cost"] = m2_tiles(group, data["knobs"])
         data["contract"] = {"task": task,
                             "units": "vs_torch=PyTorch/HIP, us=full call, direct=parent/trial",
                             "device": "gfx936, 80 CUs, 64 lanes/wave, 65536 B LDS"}

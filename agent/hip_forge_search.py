@@ -102,10 +102,11 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
         return None
     # A split opportunity or a new cooldown warrants an immediate look. Otherwise finish
     # the current batch, omitting resolved or no-longer-legal steps before requesting another.
-    events = digest([offer["stall_cooldowns"], {r: sorted(g["split_options"]) for r,g in groups.items()
-                                               if g.get("split_options")}])
-    if stage == 2 and state.get("events") != events:
+    events = {(rid, m) for rid, items in offer["stall_cooldowns"].items() for m in items}
+    events.update((rid, "split/" + key) for rid, g in groups.items() for key in g.get("split_options", {}))
+    if stage == 2 and events - state.get("events", set()):
         state["pending"].clear()
+    state["events"] = events
     state["pending"] = [s for s in state["pending"] if s["choice"] in legal]
     if not state["pending"]:
         # A persistent deficit alone is not a new observation. A failed compile
@@ -125,7 +126,7 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
         batch = {"stage": stage, "turn": len(history)+1, "evidence": digest(payload),
                  "last_observation": last_change, "steps": steps}
         save(folder / "batch.json", batch)
-        state.update(plans=state["plans"]+1, events=events, pending=steps[:], batch=digest(batch), signal=signal)
+        state.update(plans=state["plans"]+1, pending=steps[:], batch=digest(batch), signal=signal)
     selected = state["pending"].pop(0)
     rid, _ = target_of(selected["choice"])
     return {**selected, "batch": state["batch"], "events": groups[rid]["events"],
@@ -148,15 +149,21 @@ def pending_evidence(result):
 def run_challenge(*, engine, current, receipt, anchor, trial, context, history, budget, record, path,
                   verify, knobs):
     verify()
+    watch = ()
+    if context["arm"] == "M2" and budget.rechecks >= 2:
+        watch = next((r.get("late_alerts", ()) for r in reversed(history)
+                      if r.get("target") == record["target"] and r.get("challenge")), ())
     result = challenge(
         engine=engine, parent=current, parent_eval=receipt, anchor_eval=anchor, trial=trial, folder=path,
         context=context, protected=protection(anchor, history),
-        seen={r["graph_key"] for r in history if r.get("graph_key")},
+        seen={r["graph_key"] for r in history if r.get("graph_key")}, watch=watch,
         rechecks=int(budget.rechecks < 2), before_window=budget.window, before_build=budget.build)
     budget.rechecks += result["rechecks"]
     if "diagnostic" in result:
         return None, GateOutcome(False, result["reasons"][0], result["diagnostic"])
     record.update(**summarize(result), knobs=knobs, challenge=str(path))
+    if context["arm"] == "M2" and "unresolved_cross_branch_slowdown" in result["reasons"]:
+        record["late_alerts"] = sorted(result["unchanged_flags"].keys() - result["early_flags"].keys())
     if context["arm"] == "M2" and (partial := pending_evidence(result)):
         record["partial"] = partial
         save(path / "pending-gain.json", {"parent": result["parent_id"], "source": record["source_group"],

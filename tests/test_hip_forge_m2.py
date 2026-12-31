@@ -206,3 +206,53 @@ class MultiStage(unittest.TestCase):
         v, _ = materialize_action(p, lock, proposal, tag="row", arm="M2", attempt=0)
         self.assertIn("bounded_row",v.hip_source)
         self.assertNotIn("double",v.hip_source)
+
+    def test_refine_measured_gemm_with_an_unseen_operand_layout_then_reopen_both(self):
+        packed = "catalog/pipeline=kmajor_double_buffer"
+        standard = "catalog/pipeline=reg_prefetch"
+        menu = [packed, "catalog/pipeline=kmajor_prefetch", standard, "custom_hip_patch"]
+        groups = {self.rid: dict(self.groups[self.rid], mechanisms=menu)}
+        h = [self.sample(mechanism=packed, promote=True, statuses={"a":"gain"})]
+        active = sched.m2_groups(groups, h, stage=2)[self.rid]
+        self.assertEqual(active["mechanisms"], [standard, "custom_hip_patch"])
+        self.assertEqual(active["contrast"], ["tiled"])
+        h.append(self.sample(mechanism=standard, round=2))
+        self.assertEqual(sched.m2_groups(groups,h,stage=2)[self.rid]["mechanisms"], menu)
+
+    def test_m2_coder_sees_real_tile_waste_and_resource_pressure(self):
+        row = {"dims":[16,16,16], "grid":[1,1,1], "static":{"vgpr_count":34,"vgpr_spill_count":0}}
+        group = dict(details=[row])
+        self.assertEqual(roles.m2_geometry(group)[0]["spills"],0)
+        hints = roles.m2_tiles(group,{"bm":[32,64],"bn":[32]})
+        self.assertEqual(hints["rows"],[[32,32,1,25.0],[64,32,1,12.5]])
+
+    def test_packed_operand_selection_is_bound_to_the_judges_pipeline(self):
+        from agent.hip_forge_actions import materialize_action, proposal_request
+        parent = build_safe_portfolio("matmul_v1")
+        rid = "large_square"
+        for pipe in ("kmajor_f16_prefetch", "kmajor_f16_double_buffer"):
+            mech = "catalog/pipeline=" + pipe
+            self.assertNotIn(mech,actions(parent,"K")[rid])
+            self.assertIn(mech,actions(parent,"M2")[rid])
+            self.assertNotIn(mech,actions(build_safe_portfolio("matmul_bias_silu_v1"),"M2")[rid])
+            spec, _ = proposal_request(parent.task_key,mech,"test",[])
+            self.assertEqual(spec["properties"]["pipeline"]["enum"],[pipe])
+            self.assertNotIn("precision",spec["properties"])
+            lock = dict(regime=rid,mechanism=mech,source=variant_for(parent,rid).source_sha256,
+                        round=1,parent_bundle="C0")
+            proposal = dict(ticket="test", action="instantiate_skeleton",steps="pack four",risk="tail",
+                            pipeline=pipe,bm=64,bn=64,bk=16,wm=2,wn=2,group_m=1,kk_dbuf=0)
+            variant, knobs = materialize_action(parent,lock,proposal,tag="test",arm="M2",attempt=0)
+            self.assertEqual(knobs["precision"],"f16_mmac")
+            self.assertIn("hlk_mmac_f32_16x16x16_f16",variant.hip_source)
+
+    def test_consumed_split_does_not_discard_other_valid_steps(self):
+        from agent.hip_forge_search import m2_decision
+        choice = "tall_narrow::" + self.cat
+        remaining = {"choice":choice,"stage":2,"rank":2,"hypothesis":"retry","falsifier":"loss"}
+        state = {"pending":[remaining],"stage":2,"plans":2,"batch":"x","events":{"split-last-round"}}
+        offer = dict(groups=self.groups,blocked={},stall_cooldowns={},remaining=11)
+        with patch("agent.hip_forge_search.invoke", side_effect=AssertionError("unnecessary Judge")):
+            got = m2_decision(None,None,{"arm":"M2","model":"test"},self.parent,offer,
+                              [self.sample(action="split")],None,state)
+        self.assertEqual(got["choice"], choice)
