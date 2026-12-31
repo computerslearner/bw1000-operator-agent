@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ from unittest.mock import patch
 
 import torch
 
-from runner.contract import ROOT, evaluation_task, hash_files
+from runner.contract import ROOT, evaluation_task
 from runner.task_registry import get_task_adapter, registered_task_keys
 from runner.weekly import check_call, make_timed_calls
 
@@ -53,8 +54,18 @@ class TaskRegistryTests(unittest.TestCase):
     def test_request_is_bound_to_task_hash_before_worker_execution(self):
         add = get_task_adapter('op01_f32_weekly_v2')
         reduce = get_task_adapter('op02_f32_weekly_v2')
-        add_hash = hash_files([p for p in add.directory.iterdir() if p.is_file()])
-        reduce_hash = hash_files([p for p in reduce.directory.iterdir() if p.is_file()])
+        # The worker consumes portable task identities, while the historical
+        # hash_files helper intentionally preserves OS-specific separators.
+        def weekly_hash(adapter):
+            digest = hashlib.sha256()
+            for name in ("cases.json", "eval_config.json", "reference.py", "tolerance_record.json"):
+                digest.update(f"tasks/{adapter.key}/{name}".encode("utf-8"))
+                digest.update((adapter.directory / name).read_bytes())
+            return digest.hexdigest()
+
+        add_hash = weekly_hash(add)
+        reduce_hash = weekly_hash(reduce)
+        self.assertEqual(reduce_hash, reduce.contract_hash())
         add.validate_request({'task_key': add.key, 'scope': 'all', 'task_hash': add_hash})
         for request in ({'task_key': reduce.key, 'scope': 'all', 'task_hash': add_hash},
                         {'task_key': add.key, 'scope': 'all', 'task_hash': reduce_hash},

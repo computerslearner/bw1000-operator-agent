@@ -35,7 +35,7 @@ class DevicePoolTests(unittest.TestCase):
                 choose(rows, min_free_bytes=8*2**30, max_busy=10)
 
     def test_selection_environment_is_child_local_and_replaces_all_masks(self):
-        with patch.dict(os.environ, {"ROCR_VISIBLE_DEVICES":"0", "CUDA_VISIBLE_DEVICES":"1"}):
+        with patch.object(os, "environ", {"ROCR_VISIBLE_DEVICES":"0", "CUDA_VISIBLE_DEVICES":"1"}):
             env = binding_environment({"runtime_index":6,"pci_bus_id":"0000:06:00.0"})
         self.assertEqual(env["HIP_VISIBLE_DEVICES"], "6")
         self.assertNotIn("ROCR_VISIBLE_DEVICES", env)
@@ -48,7 +48,7 @@ class DevicePoolTests(unittest.TestCase):
             (root/"env/device_mapping.json").write_text(json.dumps({
                 "assigned_runtime_index":5,"assigned_pci_bus_id":"0000:b8:00.0",
                 "devices":[{"runtime_index":6,"pci_bus_id":"0000:bf:00.0"}]}))
-            with patch.object(device,"ROOT",root), patch.dict(os.environ,{
+            with patch.object(device,"ROOT",root), patch.object(os,"environ",{
                     "HLK_DEVICE_PCI":"0000:bf:00.0","HLK_DEVICE_INDEX":"6"}):
                 self.assertEqual(device.assigned_pci_bus_id(),"0000:bf:00.0")
                 os.environ["HLK_DEVICE_INDEX"]="5"
@@ -57,7 +57,9 @@ class DevicePoolTests(unittest.TestCase):
 
     def test_sysfs_collection_preserves_unavailable_and_mem_busy(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path=Path(tmp)/"0000:bf:00.0"
+            # scan() only uses this fixture name as a sysfs directory component.
+            # A real PCI address contains colons, which Windows cannot create.
+            path=Path(tmp)/"fake-pci-6"
             path.mkdir()
             (path/"gpu_busy_percent").write_text("0")
             (path/"mem_busy_percent").write_text("100")

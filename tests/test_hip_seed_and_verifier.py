@@ -1,8 +1,12 @@
 """Tests for frozen 2b1d4ef G0 seed extraction and Gate 0 BW1000 gfx936 static verifier."""
 from __future__ import annotations
 
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
+from optimization import hip_seed_extractor as seeds
 from optimization.hip_multishape import HIPLaunchSpec, HIPRegimeVariant, partition_task_shapes
 from optimization.hip_seed_extractor import (
     build_task_abi_contract,
@@ -14,6 +18,27 @@ from optimization.shape_registry import task_shapes
 
 
 class TestHipSeedAndVerifier(unittest.TestCase):
+    def test_shared_archive_requires_digest_even_when_default_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main = Path(tmp).resolve()
+            linked = main / "linked"
+            linked.mkdir()
+            gitdir = main / ".git/worktrees/linked"
+            gitdir.mkdir(parents=True)
+            (gitdir / "commondir").write_text("../..")
+            (linked / ".git").write_text("gitdir: ../.git/worktrees/linked")
+            default = linked / "archive.tar.gz"
+            (main / default.name).write_bytes(b"wrong contents")
+            with patch.object(seeds, "ROOT", linked), patch.object(seeds, "DEFAULT_FREEZE_ARCHIVE", default):
+                with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                    seeds.load_frozen_release(default, verify_digest=False)
+                explicit = linked / "explicit.tar.gz"
+                with self.assertRaises(FileNotFoundError):
+                    seeds.load_frozen_release(explicit)
+                default.write_bytes(b"bad local archive")
+                with self.assertRaisesRegex(ValueError, "frozen archive SHA-256 mismatch"):
+                    seeds.load_frozen_release(default)
+
     def test_load_all_ten_frozen_2b1d4ef_g0_seeds_and_abis(self):
         release = load_frozen_release(verify_digest=True)
         self.assertEqual(len(release["tasks"]), 10)

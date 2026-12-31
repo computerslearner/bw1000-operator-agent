@@ -83,12 +83,37 @@ def _file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _resolve_archive(path: Path) -> Path:
+    """Only linked Git worktrees may share the untracked default G0 archive."""
+    if path != DEFAULT_FREEZE_ARCHIVE or path.exists() or not (ROOT / ".git").is_file():
+        return path
+    # Read only this checkout's Git metadata. A copied deployment without .git
+    # must provide its own archive. Never search neighbouring checkouts.
+    try:
+        marker = (ROOT / ".git").read_text(encoding="utf-8").strip()
+        if not marker.startswith("gitdir: "):
+            return path
+        gitdir = ROOT / marker.removeprefix("gitdir: ")
+        common = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
+    except (OSError, UnicodeError):
+        return path
+    if common.name != ".git" or gitdir.resolve().parent != common / "worktrees":
+        return path
+    shared = common.parent / path.relative_to(ROOT)
+    if not shared.is_file():
+        return path
+    # Never trust a different checkout merely because it has the same filename.
+    if _file_sha256(shared) != EXPECTED_ARCHIVE_SHA256:
+        raise ValueError("shared frozen archive SHA-256 mismatch")
+    return shared
+
+
 def load_frozen_release(
     archive_path: Path | str = DEFAULT_FREEZE_ARCHIVE,
     *,
     verify_digest: bool = True,
 ) -> dict[str, Any]:
-    path = Path(archive_path)
+    path = _resolve_archive(Path(archive_path))
     if not path.is_file():
         raise FileNotFoundError(f"frozen 2b1d4ef archive not found: {path}")
     if verify_digest:
@@ -111,7 +136,7 @@ def load_frozen_g0_bundle(
     verify_digest: bool = True,
 ) -> dict[str, Any]:
     """Extract a verified frozen 2b1d4ef G0 candidate bundle from acceptance-evidence.tar.gz."""
-    path = Path(archive_path)
+    path = _resolve_archive(Path(archive_path))
     release = load_frozen_release(path, verify_digest=verify_digest)
     tasks = release.get("tasks") or {}
     if task_key not in tasks:

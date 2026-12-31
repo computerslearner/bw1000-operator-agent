@@ -1,5 +1,4 @@
 """Exclusive reviewed HCU jobs with durable operation receipts."""
-import fcntl
 import json
 import subprocess
 from contextlib import contextmanager
@@ -26,6 +25,12 @@ def publish_report(source, target):
 
 @contextmanager
 def device_slot(path=LOCK, *, wait_seconds=0):
+    # Offline report validation is also used on Windows. Only the Linux worker
+    # can acquire this lock. Never substitute an unlocked device session.
+    try:
+        import fcntl
+    except ImportError as exc:
+        raise RuntimeError("HCU device slots require a Linux worker with fcntl") from exc
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as stream:

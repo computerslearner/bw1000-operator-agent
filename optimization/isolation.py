@@ -43,7 +43,14 @@ def selected_devices():
     return ("/dev/kfd","/dev/dri/"+renders[0],"/dev/dri/"+cards[0])
 
 
-DEVICES = selected_devices()
+def __getattr__(name):
+    # Older callers import DEVICES explicitly. Resolve the binding only on
+    # demand, as container_base does, so offline imports never probe sysfs.
+    if name == "DEVICES":
+        return selected_devices()
+    raise AttributeError(name)
+
+
 ENTRYPOINT = """set -e
 source env/activate.sh
 export HIP_VISIBLE_DEVICES=0
