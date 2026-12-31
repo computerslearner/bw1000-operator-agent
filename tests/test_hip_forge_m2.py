@@ -268,6 +268,21 @@ class MultiStage(unittest.TestCase):
         self.assertIn("bounded_row",v.hip_source)
         self.assertNotIn("double",v.hip_source)
 
+    def test_bounded_vector_reduction_uses_the_measured_two_independent_sums(self):
+        from optimization.hip_forge_reduction import wave_sum
+        from optimization.hip_gfx936_library import extract_slots
+        params = dict(threads_per_row=128, rows_per_block=1, vec_width=8)
+        def materialize(mode):
+            return wave_sum(rid=self.rid, turn=1, attempt=0, parent="C0", knobs=dict(params,accum_mode=mode))
+        new, old = materialize("bounded_split_fp32"), materialize("compensated_fp32")
+        self.assertEqual(new.launch_spec.block,old.launch_spec.block)
+        loop = extract_slots(new.hip_source)["REDUCE_MAIN_LOOP"]["body"]
+        for term in ("hx + x.x", "hy + x.y", "x.x - (nx - hx)", "x.y - (ny - hy)", "add(pair.x);"):
+            self.assertIn(term,loop)
+        self.assertIn("merge_wave(TPR / 64)",new.hip_source)
+        self.assertNotIn("hx + x.x",old.hip_source)
+        self.assertNotIn("double",new.hip_source)
+
     def test_refine_measured_gemm_with_an_unseen_operand_layout_then_reopen_both(self):
         packed = "catalog/pipeline=kmajor_double_buffer"
         standard = "catalog/pipeline=reg_prefetch"

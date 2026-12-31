@@ -9,6 +9,40 @@ _TWO_SUM = """        float sum = high + b;
         low += (high - (sum - z)) + (b - z);
         high = sum;"""
 
+_PACKETS = """            for (int j = lane; j < count; j += TPR) {
+                uint4 packet = packets[j];
+                const __half2* halves = reinterpret_cast<const __half2*>(&packet);
+                #pragma unroll
+                for (int k = 0; k < 4; ++k) {
+                    const float2 pair = __half22float2(halves[k]);
+                    add(pair.x);
+                    add(pair.y);
+                }
+            }"""
+
+# Each stream adds at most 64 bounded inputs to 6144. The partial stays
+# in [4096, 8192), so one FP32 step is 2^-11 and FastTwoSum applies.
+_PAIRED_PACKETS = """
+            if constexpr (bounded_row) {
+                // Accumulate the two halves on independent, biased FP32 grids.
+                float hx = offset, hy = offset, lx = 0.0f, ly = 0.0f;
+                for (int j = lane; j < count; j += TPR) {
+                    uint4 packet = packets[j];
+                    const __half2* halves = reinterpret_cast<const __half2*>(&packet);
+                    #pragma unroll
+                    for (int k = 0; k < 4; ++k) {
+                        const float2 x = __half22float2(halves[k]);
+                        const float nx = hx + x.x, ny = hy + x.y;
+                        lx += x.x - (nx - hx);
+                        ly += x.y - (ny - hy);
+                        hx = nx;
+                        hy = ny;
+                    }
+                }
+                high = (hx - offset) + (hy - offset);
+                low = lx + ly;
+            } else""" + " " + _PACKETS.lstrip()
+
 
 def _operators(bounded):
     if not bounded:
@@ -37,6 +71,7 @@ def wave_sum(*, rid, turn, attempt, parent, knobs):
         raise ValueError("invalid FP32 reduction: multiple rows require a single wave per row")
     bounded = mode == "bounded_split_fp32"
     add, merge = _operators(bounded)
+    packets = _PAIRED_PACKETS.lstrip("\n") if bounded else _PACKETS
     bounds = """
     constexpr int fp32_bits = 24;
     constexpr int bucket_bits = 11;
@@ -65,16 +100,7 @@ extern "C" __global__ void __launch_bounds__({tpr * rows}) {symbol}(
             const int count = HIP_DIM_N / 8;
             const uint4* packets = reinterpret_cast<const uint4*>(ptr);
             // @SLOT:REDUCE_MAIN_LOOP
-            for (int j = lane; j < count; j += TPR) {{
-                uint4 packet = packets[j];
-                const __half2* halves = reinterpret_cast<const __half2*>(&packet);
-                #pragma unroll
-                for (int k = 0; k < 4; ++k) {{
-                    const float2 pair = __half22float2(halves[k]);
-                    add(pair.x);
-                    add(pair.y);
-                }}
-            }}
+{packets}
             // @END_SLOT:REDUCE_MAIN_LOOP
             tail = count * 8;
         }}
@@ -90,16 +116,16 @@ extern "C" __global__ void __launch_bounds__({tpr * rows}) {symbol}(
         }}
     }}
     for (int j = tail + lane; j < HIP_DIM_N; j += TPR) add(hlk_f16_to_f32(ptr[j]));
-    auto merge_wave = [&]() {{
+    auto merge_wave = [&]({"int active" if bounded else ""}) {{
         #pragma unroll
-        for (int delta = 32; delta > 0; delta >>= 1) {{
+        for (int delta = {"active / 2" if bounded else "32"}; delta > 0; delta >>= 1) {{
             float other_high = __shfl_down(high, delta, 64);
             float other_low = __shfl_down(low, delta, 64);
             {merge}
             low += other_low;
         }}
     }};
-    merge_wave();
+    merge_wave({"64" if bounded else ""});
     if constexpr (TPR > 64) {{
         __shared__ float2 partial[16];
         if ((lane & 63) == 0) partial[lane >> 6] = make_float2(high, low);
@@ -108,7 +134,7 @@ extern "C" __global__ void __launch_bounds__({tpr * rows}) {symbol}(
             float2 part = lane < TPR / 64 ? partial[lane] : make_float2(0.0f, 0.0f);
             high = part.x;
             low = part.y;
-            merge_wave();
+            merge_wave({"TPR / 64" if bounded else ""});
         }}
     }}
     if (lane == 0) output[row] = high + low;

@@ -236,9 +236,9 @@ def m2_costs(task):
         "lane zero write. Compare communication and active lanes, not just FLOPs. "
         "compensated_fp32 keeps residuals during accumulation and merging, at higher instruction cost. "
         "bounded_split_fp32 separates high and residual parts of bounded half inputs before independent "
-        "FP32 reductions. It avoids repeated compensation through 8192 elements, then uses compensation. "
-        "For many short rows consider multiple independent rows per block when there is ample grid. "
-        "Check vector utilization before increasing threads per row.")
+        "FP32 reductions. Its aligned vec8 loop interleaves two independent streams and reduces only "
+        "live wave partials. Rows above 8192 use compensation. When there are many rows, consider "
+        "packing independent waves per block to amortize dispatch. Check active lanes and grid fill.")
 
 
 def m2_recent(history, rid):
