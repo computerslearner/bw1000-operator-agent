@@ -180,6 +180,20 @@ def m2_tiles(group, knobs):
     return {"columns": ["bm", "bn", "min_blocks", "min_useful_output_pct"], "rows": table}
 
 
+def m2_row_costs(group, knobs):
+    """Expose the grid vs load-parallelism tradeoff without choosing a launch."""
+    dims = [r["dims"] for r in group["details"]]
+    counts = [n // 8 for _, n in dims if n % 8 == 0]
+    packets = []
+    if counts:
+        for t in knobs["threads_per_row"]:
+            active = min(n / (t * math.ceil(n / t)) for n in counts)
+            packets.append([t, round(100 * active, 1), math.ceil(max(counts) / t)])
+    return {"grid_min": [[r, math.ceil(min(m for m, _ in dims) / r)] for r in knobs["rows_per_block"]],
+            "packet_cost": packets,
+            "units": "rows_per_block,min_blocks | aligned vec8 only: threads_per_row,min_active_pct,max_loads_per_lane"}
+
+
 def m2_costs(task):
     """Executable semantics and tradeoffs only, independent of all historical runs."""
     if task.startswith("matmul"):
@@ -206,12 +220,16 @@ def m2_costs(task):
             "ceil(N/(threads_per_row*vec_width))<=4. Watch spills. two_pass rereads scalar data "
             "for max, sum and output. Changing its vec_width alone has no effect.")
     return rows + (
-        "Signed cancellation: fp32 drops residuals and can fail correctness. With multiple waves it "
+        "For long signed rows prefer a residual-preserving mode on the first pass. Cancellation "
+        "can invalidate an entire group even when only its widest rows fail. fp32 drops residuals. "
+        "With multiple waves it "
         "broadcasts the result using two block barriers. The other modes use one barrier and let only "
         "lane zero write. Compare communication and active lanes, not just FLOPs. "
         "compensated_fp32 keeps residuals during accumulation and merging, at higher instruction cost. "
         "bounded_split_fp32 separates high and residual parts of bounded half inputs before independent "
-        "FP32 reductions. It avoids repeated compensation in merges and falls back for long rows.")
+        "FP32 reductions. It avoids repeated compensation through 8192 elements, then uses compensation. "
+        "For many short rows consider multiple independent rows per block when there is ample grid. "
+        "Check vector utilization before increasing threads per row.")
 
 
 def m2_recent(history, rid):
@@ -309,6 +327,8 @@ def m2_coder_payload(data, history, group):
             data["knobs"][family] = [choice]
         if "bm" in data["knobs"]:
             data["tile_cost"] = m2_tiles(group, data["knobs"])
+        if task == "reduce_sum_v1" and "threads_per_row" in data["knobs"]:
+            data["row_cost"] = m2_row_costs(group, data["knobs"])
         data["contract"] = {"task": task,
                             "units": "vs_torch=PyTorch/HIP, us=full call, direct=parent/trial",
                             "device": "gfx936, 80 CUs, 64 lanes/wave, 65536 B LDS"}

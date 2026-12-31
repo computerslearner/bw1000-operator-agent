@@ -100,6 +100,24 @@ class MultiStage(unittest.TestCase):
         self.assertEqual(blocking_groups(self.parent, failure), ["tall_narrow"])
         self.assertFalse(blocking_groups(self.parent, dict(failure, local_gains=[])))
 
+    def test_paid_control_watch_survives_change_of_target_until_the_control_changes(self):
+        from agent.hip_forge_search import control_watch
+        history = [self.sample("decode_short", control_alerts=["a", "b"]),
+                   self.sample(round=2, promote=True, confirmed_speed={"a":2.}, control_alerts=["c"]),
+                   self.sample("tall_narrow", round=3, control_alerts=["b"])]
+        self.assertEqual(control_watch(history), ["b", "c"])
+        self.assertEqual(control_watch([]), [])
+        self.assertEqual(control_watch(history+[self.sample(round=4, promote=True,
+                                                              confirmed_speed={"b":1.9,"c":2.1})]), [])
+
+    def test_reduction_coder_sees_cost_of_inactive_lanes_and_competing_rows(self):
+        group = dict(details=[{"dims":[128,256]}, {"dims":[480,2048]}])
+        knobs = {"threads_per_row":[64,128], "rows_per_block":[1,2,4], "vec_width":[1,2,8]}
+        costs = roles.m2_row_costs(group, knobs)
+        self.assertEqual(costs["grid_min"], [[1,128], [2,64], [4,32]])
+        self.assertEqual(costs["packet_cost"], [[64,50.,4], [128,25.,2]])
+        self.assertNotIn("shape", str(costs))
+
     def test_unstable_gains_survive_unrelated_promotions_but_not_a_changed_parent(self):
         parent = variant_for(self.parent, self.rid)
         statuses = {"L01":"gain", "L02":"unstable", "M02":"gain", "L04":"flat"}

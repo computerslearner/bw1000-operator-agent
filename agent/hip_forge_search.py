@@ -162,13 +162,22 @@ def blocking_groups(current, result):
     return sorted(k for k, rows in group_shapes(current).items() if any(r["shape_id"] in blocked for r in rows))
 
 
+def control_watch(history):
+    """An unchanged path may raise the same late alarm on a different target."""
+    controls = set()
+    for row in history:
+        controls.update(row.get("control_alerts", ()))
+        if row.get("promote"):
+            controls.difference_update(row["confirmed_speed"])
+    return sorted(controls)
+
+
 def run_challenge(*, engine, current, receipt, anchor, trial, context, history, budget, record, path,
                   verify, knobs):
     verify()
-    watch = ()
-    if context["arm"] == "M2" and budget.rechecks >= 2:
-        watch = next((r.get("late_alerts", ()) for r in reversed(history)
-                      if r.get("target") == record["target"] and r.get("challenge")), ())
+    # When the recheck allowance is spent, prepay any known risky controls in
+    # the next direct pair. Only a fresh reload alert can use that evidence.
+    watch = control_watch(history) if context["arm"] == "M2" and budget.rechecks >= 2 else ()
     result = challenge(
         engine=engine, parent=current, parent_eval=receipt, anchor_eval=anchor, trial=trial, folder=path,
         context=context, protected=protection(anchor, history),
@@ -180,8 +189,8 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
     record.update(**summarize(result), knobs=knobs, challenge=str(path))
     if context["arm"] == "M2" and (blocked := blocking_groups(current, result)):
         record["blocked_by"] = blocked
-    if context["arm"] == "M2" and "unresolved_cross_branch_slowdown" in result["reasons"]:
-        record["late_alerts"] = sorted(result["unchanged_flags"].keys() - result["early_flags"].keys())
+    if context["arm"] == "M2" and (result.get("early_flags") or result.get("unchanged_flags")):
+        record["control_alerts"] = sorted(set(result["early_flags"]) | set(result.get("unchanged_flags", {})))
     if context["arm"] == "M2" and (partial := pending_evidence(result)):
         record["partial"] = partial
         save(path / "pending-gain.json", {"parent": result["parent_id"], "source": record["source_group"],
