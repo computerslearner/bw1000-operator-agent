@@ -1,5 +1,16 @@
 # 毕设工程证据与外部依赖索引
 
+<a id="hip-forge-qwen-acceptance"></a>
+## HIP-Forge Qwen3.8 连续开发验收
+
+[实施方案](../../tasks/plan.md#hip-forge-silicon-steps)。服务器目录相对 `/srv/hlk-learning/hip-forge-qwen-v7v2/`，本地复核 JSON 相对 `results/engineering/hip-forge-qwen-v7v2/verification/`。每次以各自的部署清单和实际 PCI 为准。完整请求、源码包和输入留在运行端。
+
+| 阶段 | 运行端证据 | 本地核验摘要及 SHA-256 |
+|---|---|---|
+| Q01 修复后审计通过 | `q01check-cbf074942/observations/q01/` | `q01-cbf074942.json` · `55909db545bb79c7a7b8c6096825a39789b81c5b5588b215a4f40b23f7eb1e92` |
+| Q02 首批含 ReduceSum 失败 | `safe-04309171e/observations/q02/`，MatMul 另见同级 `q02_matmul/` | 以各题 `verification.json` 和 `initial/eval_receipt.json` 回溯 |
+| Q02 十题同版双次通过 | `safe2-a1d9108eb/observations/q02/` | `q02-a1d9108eb.json` · `f7dacaa3f7213c175c1d9baf77e0abe10eefa82af73d36e935a4fbe88b5a87f6` |
+
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
 
