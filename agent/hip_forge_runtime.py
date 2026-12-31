@@ -79,6 +79,22 @@ def restore(path, store, *, context, allow_assisted=False):
     return portfolio, receipt
 
 
+def portable_inputs(inputs):
+    """Validate a complete manifest locally, then compare all fields except the deployment prefix."""
+    manifest = Path(inputs["manifest"])
+    require(sha(manifest) == inputs["manifest_sha256"], "changed manifest")
+    doc = read(manifest)
+    require(doc["cases"] and doc["cases"] == inputs["cases"]
+            and doc["generator_sha256"] == inputs["generator_sha256"]
+            and doc["torch"] == inputs["generator_torch"], "incomplete input record")
+    for name, row in doc["cases"].items():
+        file = Path(row["file"])
+        require(file == manifest.parent / (name + ".pt") and row["input_sha256"]
+                and sha(file) == row["file_sha256"], "invalid input bytes")
+        row["file"] = file.name
+    return digest(doc)
+
+
 def shared_start(engine, context, folder, out, *, pilot=False):
     """Reopen only a validated Q03 origin, never another arm's final candidate."""
     from runner.contract import ROOT
@@ -117,7 +133,8 @@ def shared_start(engine, context, folder, out, *, pilot=False):
         # These observations exercise integration only, never a paired experimental arm.
         receipt, status = evaluate(engine, portfolio, out / "pilot-baseline")
         require(status.passed and receipt["candidate_id"] == origin["candidate_id"]
-                and receipt["input_hash"] == origin["initial_receipt"]["input_hash"], "unmatched pilot")
+                and portable_inputs(read(receipt["report"])["inputs"]) == portable_inputs(previous["inputs"]),
+                "unmatched pilot")
     else:
         record = evaluation_record(portfolio, engine.store.load(receipt["candidate_id"]))
         for side in (receipt, reload):

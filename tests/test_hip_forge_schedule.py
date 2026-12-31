@@ -1,6 +1,11 @@
 """Coverage, cooldown, feedback, budget, and immutable round limits."""
 from dataclasses import replace
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from agent.hip_forge_generation import save
+from agent.hip_forge_runtime import portable_inputs, sha
 
 from agent.hip_forge_schedule import Ledger, Limits, StopBudget, eligible, round_limit, trend
 from optimization.hip_geometry_routing import group_shapes
@@ -51,6 +56,29 @@ class Eligibility(unittest.TestCase):
         self.assertEqual(eligible(g, self.roots, [], 5), ({}, {k: "budget" for k in g}))
         g = {k: {**v, "mechanisms": []} for k, v in self.groups.items()}
         self.assertFalse(eligible(g, self.roots, [], 5)[0])
+
+
+class CrossDeployment(unittest.TestCase):
+    def test_only_directory_prefix_may_differ(self):
+        def create(root, data):
+            root.mkdir()
+            f = root / "sample.pt"
+            f.write_bytes(data)
+            doc = {"generator_sha256": "gen", "torch": "2.5.1", "cases": {
+                "sample": {"input_sha256": "value", "file": str(f), "file_sha256": sha(f)}}}
+            save(root / "manifest.json", doc)
+            return {"generator_torch": doc["torch"], "generator_sha256": "gen", "cases": doc["cases"],
+                    "manifest": str(root / "manifest.json"), "manifest_sha256": sha(root / "manifest.json")}
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            a, b = create(root / "one", b"x"), create(root / "two", b"x")
+            self.assertNotEqual(a["manifest_sha256"], b["manifest_sha256"])
+            self.assertEqual(portable_inputs(a), portable_inputs(b))
+            self.assertNotEqual(portable_inputs(a), portable_inputs(create(root / "other", b"y")))
+            (root / "one/sample.pt").write_bytes(b"replacement")
+            with self.assertRaises(ValueError):
+                portable_inputs(a)
 
 
 class Budget(unittest.TestCase):
