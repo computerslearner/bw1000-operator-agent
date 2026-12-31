@@ -1,0 +1,129 @@
+"""Qwen HIP-Forge development entry point. One admitted task, seed and physical card per run."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.request import build_opener, ProxyHandler
+
+from agent.hip_forge_generation import generate, save
+from agent.hip_forge_runtime import evaluate, read, require, restore, sha, snapshot, verify_safety
+from agent.hip_skeleton_agent import LiveBW1000EvaluationEngine, OpenAICompatTransport
+from optimization.hip_live_runner import admit_bw1000_compute_card
+from optimization.hip_safe_baseline import SPEC
+from optimization.jobs import device_slot
+from optimization.shape_registry import task_shapes
+from runner.contract import ROOT
+from scripts.hip_v7_qwen_baseline import CPU, MODEL, URL, contracts, PROTOCOL_SHA
+
+
+def deployment(root):
+    manifest = root.parent / "deployment.json"
+    require(os.environ.get("HIP_FORGE_MANIFEST_SHA256") == sha(manifest), "unverified deployment")
+    info = read(manifest)
+    for group, directory in (("source", root), ("server", root), ("bundles", root.parent / "sealed")):
+        for name, digest in info[group].items():
+            path = directory / name
+            require(path.is_file() and not path.is_symlink() and sha(path) == digest, f"file drift: {name}")
+    record = Path(os.environ["BASE"]) / "protocol_record.json"
+    require(sha(record) == PROTOCOL_SHA, "frozen contract drift")
+    return info["commit"], contracts(read(record))
+
+
+def model_check():
+    with build_opener(ProxyHandler({})).open(URL + "/models", timeout=10) as resp:
+        require([v["id"] for v in json.load(resp)["data"]] == [MODEL], "unexpected model")
+
+
+def run_generation(engine, args, out, context, transport, safety):
+    key = args["task"]
+    rows = task_shapes(key)
+    begin = time.monotonic()
+    # The generator has no safety argument. B is looked up by the supervisor only.
+    portfolio, generation = generate(
+        engine=engine, transport=transport, rows=rows, mode=args["mode"], out=out / "generation",
+        full_check=lambda p, d: evaluate(engine, p, d), max_tokens=args["max_tokens"])
+    assisted = portfolio is None
+    if assisted:
+        portfolio = safety
+        receipt, result = evaluate(engine, portfolio, out / "assisted")
+        require(result.passed, "verified safety path unavailable on reload")
+    else:
+        receipt = generation["attempts"][-1]["receipt"]
+    marker = out / ("B.json" if assisted else "C0.json")
+    identity = snapshot(portfolio, engine.store, marker, receipt=receipt, context=context)
+    locked, receipt = restore(marker, engine.store, context=context, allow_assisted=assisted)
+    second, result = evaluate(engine, locked, out / "reload", timed=False, reference=read(receipt["report"]))
+    require(result.passed and second["candidate_id"] == receipt["candidate_id"], "initial reload failed")
+    summary = {"origin": "B" if assisted else "C0", "generation": generation["status"],
+               "attempts": len(generation["attempts"]), "autonomous": not assisted,
+               "candidate_id": receipt["candidate_id"], "snapshot_id": identity["snapshot_id"],
+               "initial_receipt": receipt, "reload": second, "elapsed": time.monotonic() - begin}
+    save(out / "origin.json", summary)
+    return summary
+
+
+def worker(args):
+    from runner.device import verify_assigned_device
+    out = Path(args["out"])
+    card = read(out / "device-selection.json")["selected"]
+    key, pci = args["task"], card["pci_bus_id"]
+    require(card["runtime_index"] == args["card"] and os.environ["HLK_FORBID_CTYPE_FALLBACK"] == "1"
+            and os.environ["HIP_VISIBLE_DEVICES"] == str(args["card"])
+            and verify_assigned_device()["pci_bus_id"] == pci, "incorrect worker binding")
+    verification = Path(args["safety"]) / key / "verification.json"
+    safety, safety_id, _ = verify_safety(ROOT.parent / "sealed" / key, verification, key, pci)
+    engine = LiveBW1000EvaluationEngine(task_key=key, selected_card=card, bound_env=dict(os.environ),
+                                       shape_spec=SPEC, cpu_affinity=[CPU[args["card"]]],
+                                       holdout_spec=out / "no-holdout")
+    transport = OpenAICompatTransport(base_url=URL, model=MODEL, seed=args["seed"], temperature=0.2,
+                                      timeout_s=900, max_retries=0)
+    context = {"run_id": out.name, "task_key": key, "task_hash": engine.abi.task_hash,
+               "pci": pci, "model": MODEL, "seed": args["seed"], "mode": args["mode"],
+               "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
+    save(out / "context.json", context)
+    begin = time.monotonic()
+    summary = run_generation(engine, args, out, context, transport, safety)
+    save(out / "result.json", {"context": context, "initial": summary, "safety_id": safety_id,
+                               "safety_verification": sha(verification),
+                               "elapsed": time.monotonic() - begin, "formal_performance_eligible": False})
+    print(key, summary["generation"], summary["origin"], summary["attempts"], flush=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--task", required=True)
+    parser.add_argument("--mode", choices=["raw", "body"], default="body")
+    parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
+    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--safety", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--max-tokens", type=int, default=4096)
+    args = parser.parse_args(argv)
+    commit, tasks = deployment(ROOT)
+    require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    request = {**vars(args), "out": str(out), "safety": str(args.safety.resolve()),
+               "commit": commit, "shape_hash": tasks[args.task][1]}
+    save(out / "request-plan.json", request)
+    selected, env = admit_bw1000_compute_card(out / "device-selection.json",
+                                              preferred_card=args.card, samples=5)
+    require(selected["runtime_index"] == args.card, "requested card unavailable")
+    model_check()
+    pci = selected["pci_bus_id"]
+    lock = ROOT.parent.parent / (".card-" + pci.replace(":", "_") + ".lock")
+    env["HLK_FORBID_CTYPE_FALLBACK"] = "1"
+    with device_slot(lock) as slot:
+        cmd = ["taskset", "-c", str(CPU[args.card]), sys.executable, "-B", "-c",
+               "import json,sys; from scripts.hip_forge import worker; worker(json.load(sys.stdin))"]
+        subprocess.run(cmd, cwd=ROOT, input=json.dumps(request), text=True,
+                       env=env, pass_fds=(slot,), check=True)
+
+
+if __name__ == "__main__":
+    main()

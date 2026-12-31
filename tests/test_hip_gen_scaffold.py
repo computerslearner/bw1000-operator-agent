@@ -1,5 +1,16 @@
 """Regression cases from the RMSNorm device trial, without loading HIP."""
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock
+
+from agent.hip_forge_generation import generate, materialize, schema_for
+from agent.hip_forge_runtime import read, restore, sha, snapshot
+from agent.hip_skeleton_agent import GateOutcome, LLMCallResult, validate_xgrammar_schema
+from optimization.candidates import CandidateStore
+from optimization.hip_multishape import initialize_portfolio_from_generated_hip, register_portfolio_bundle
+from optimization.hip_safe_baseline import SPEC
 
 from agent.hip_skeleton_agent import build_gen_coder_payload, materialize_generated_c0
 from optimization.hip_seed_extractor import build_task_abi_contract
@@ -13,6 +24,12 @@ class GenerationContractTests(unittest.TestCase):
                        (("S01", [1, 128]), ("S02", [16, 256]), ("M01", [128, 1024]))]
         self.payload = build_gen_coder_payload(
             task_key=self.abi.task_key, required_symbol="demo", abi=self.abi, shapes=self.shapes)
+        self.reply = dict(device_helpers="", kernel_body="if (threadIdx.x < HIP_DIM_N) output[0] = x[0];",
+                          block_x=256, block_y=1, block_z=1, grid_x_expr="HIP_DIM_M",
+                          grid_y_expr="1", grid_z_expr="1", shared_bytes_expr="0")
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
 
     def check(self, body, shapes=None):
         src = "#define BLOCK_SIZE 256\n" + self.abi.expected_signature("demo") + "{\n" + body + "\n}"
@@ -43,3 +60,84 @@ class GenerationContractTests(unittest.TestCase):
         for invalid in ({"block_x": 0}, {"block_z": False}, {"symbol": "changed"}):
             with self.assertRaises(ValueError):
                 materialize_generated_c0(required_symbol="demo", response={"hip_source": "{}", **invalid})
+
+    def test_body_boundary_and_schema(self):
+        for mode in ("body", "raw"):
+            for repair in (True, False):
+                self.assertEqual(validate_xgrammar_schema(schema_for(mode, repair)), [])
+        source = materialize(self.abi, self.reply, "body", "demo").hip_source
+        self.assertEqual(source.count(self.abi.expected_signature("demo")), 1)
+        for k, text in (("kernel_body", "} void other() {"), ("device_helpers", "__global__ void f(){}"),
+                        ("device_helpers", "#define x output"), ("kernel_body", "/* } */ }{"),
+                        ("shared_bytes_expr", ""), ("grid_x_expr", "  ")):
+            with self.assertRaises(ValueError):
+                materialize(self.abi, {**self.reply, k: text}, "body", "demo")
+
+    def run_chain(self, outcomes, *, fault=None, publish=True):
+        transport, engine = Mock(), Mock(abi=self.abi, shape_spec=SPEC)
+        engine.validate_generated_c0.side_effect = outcomes
+        transport.invoke.side_effect = fault
+        transport.invoke.return_value = LLMCallResult(self.reply, 3, 5, 1., "{}")
+        full = Mock(return_value=({"candidate_id": "generated"}, GateOutcome(publish, "gate2_published", "invalid")))
+        portfolio, record = generate(engine=engine, transport=transport, rows=self.shapes,
+                                     out=self.folder / "run", full_check=full)
+        self.assertEqual(record, read(self.folder / "run/generation.json"))
+        for call in transport.invoke.call_args_list:
+            self.assertNotIn("safe_baseline", json.dumps(call.kwargs["user_payload"]))
+        return portfolio, record, transport.invoke.call_args_list
+
+    def test_clean_restart_and_first_accepted_lock(self):
+        err = GateOutcome(False, "gate1_compile", "/tmp/a.hip:1: error: broken")
+        port, record, calls = self.run_chain([err, err, GateOutcome(True)])
+        self.assertIsNotNone(port)
+        self.assertTrue(record["autonomous"])
+        self.assertEqual([x["kind"] for x in record["attempts"]], ["seed", "repair", "restart"])
+        self.assertEqual(record["attempts"][1]["chain_stop"], "repeated_defect")
+        self.assertIn("failing_launch", calls[1].kwargs["user_payload"])
+        self.assertNotIn("failing_source", calls[2].kwargs["user_payload"])
+        self.assertNotIn("broken", json.dumps(calls[2].kwargs["user_payload"]))
+
+    def test_exhaustion_never_promotes_best_failed_draft(self):
+        port, record, _ = self.run_chain([GateOutcome(False, "gate1_compile", str(i)) for i in range(5)])
+        self.assertIsNone(port)
+        self.assertFalse(record["autonomous"])
+        self.assertEqual([x["kind"] for x in record["attempts"]], ["seed", "repair", "repair", "restart", "repair"])
+        self.assertNotIn("candidate_id", record)
+
+    def test_published_evaluation_is_required(self):
+        port, record, _ = self.run_chain([GateOutcome(True)] * 5, publish=False)
+        self.assertIsNone(port)
+        self.assertEqual(record["attempts"][0]["stage"], "gate2_published")
+
+    def test_service_error_and_truncation_are_not_code_failures(self):
+        for fault, status in [(TimeoutError(), "service_error"), (ValueError("model_output_truncated"), "truncated")]:
+            with self.subTest(status=status), TemporaryDirectory() as tmp:
+                self.folder = Path(tmp)
+                port, record, calls = self.run_chain([], fault=fault)
+                self.assertIsNone(port)
+                self.assertEqual(record["status"], status)
+                self.assertEqual(len(calls), 1)
+                self.assertIsNone(record["attempts"][0]["completion_tokens"])
+
+    def test_snapshot_read_only_and_context_bound(self):
+        store = CandidateStore(self.folder / "bundles")
+        v = materialize(self.abi, self.reply, "body", "demo")
+        port = initialize_portfolio_from_generated_hip(self.abi.task_key, self.abi, v)
+        bundle = register_portfolio_bundle(store, port, shape_spec=SPEC)
+        path = self.folder / "C0.json"
+        context = {"task_key": port.task_key, "pci": "device", "seed": 3}
+        report = self.folder / "report.json"
+        report.write_text("{}")
+        receipt = {"report": str(report), "report_sha256": sha(report), "candidate_id": bundle.id,
+                   "status": "provisional_pass", "pci": "device"}
+        snapshot(port, store, path, receipt=receipt, context=context)
+        saved = sha(path)
+        self.assertEqual(restore(path, store, context=context)[0], port)
+        with self.assertRaises(FileExistsError):
+            snapshot(port, store, path, receipt=receipt, context=context)
+        self.assertEqual(sha(path), saved)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            restore(path, store, context={**context, "seed": 10})
+        report.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            restore(path, store, context=context)

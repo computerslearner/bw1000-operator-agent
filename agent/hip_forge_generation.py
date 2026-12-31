@@ -1,0 +1,217 @@
+"""Q03. Model-only C0 proposals, bounded repair chains, and an immutable first success."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from dataclasses import replace
+from pathlib import Path
+
+from agent.hip_skeleton_agent import (
+    GEN_CODER_SCHEMA, GEN_DEBUGGER_SCHEMA, SYSTEM_GEN_CODER, SYSTEM_GEN_DEBUGGER,
+    GateOutcome, build_gen_coder_payload, materialize_generated_c0,
+)
+from optimization.hip_gfx936_library import _strip_cpp_comments_and_strings
+from optimization.hip_multishape import initialize_portfolio_from_generated_hip
+from optimization.hip_v7_preflight import preflight_hip_variant_v7
+
+
+def digest(data) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":"),
+                                     ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+
+
+def save(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
+    with path.open("x", encoding="utf8", newline="\n") as stream:
+        stream.write(raw + "\n")
+
+
+def schema_for(mode, repair=False):
+    base = GEN_DEBUGGER_SCHEMA if repair else GEN_CODER_SCHEMA
+    if mode == "raw":
+        return base
+    if mode != "body":
+        raise ValueError("unsupported generation mode")
+    props = {k: v for k, v in base["properties"].items() if k not in ("symbol", "hip_source")}
+    props.update(device_helpers={"type": "string"}, kernel_body={"type": "string"})
+    return {**base, "properties": props, "required": list(props)}
+
+
+_BODY_PROMPT = (
+    "The host supplies the exact immutable signature and outer braces. Write only kernel_body "
+    "and optional device_helpers, no global entry point or preprocessing directives. "
+    "The body uses pointer names from required_signature and shape macros directly. "
+    "Provide block dimensions and all launch expressions. Use '1' on unused grid axes, "
+    "'0' for dynamic shared memory when using static storage. "
+)
+_RULES = (
+    "Use the declared precision, shapes and ABI. A block reduction helper takes one scalar "
+    "per thread and a shared scratch array of 16 values, returns the result to all threads, "
+    "and requires a 1D block of complete 64-lane waves participating uniformly. "
+    "Do not return early from a subset of threads before a barrier. Keep explanations concise. "
+    "Treat dimension names as compile-time HIP_DIM_* macros in C++, not kernel parameters."
+)
+
+
+def _fragment(text, *, helpers=False):
+    if not isinstance(text, str) or (not helpers and not text.strip()):
+        raise ValueError("kernel body must be nonempty text")
+    code = _strip_cpp_comments_and_strings(text)
+    if re.search(r"#|\b(?:extern|__global__|asm|__asm__)\b", code) or re.search(r"\\\s*\n", text):
+        raise ValueError("unsupported directive, literal or entry in ABI fragment")
+    level = 0
+    for ch in code:
+        level += int(ch == "{") - int(ch == "}")
+        if level < 0:
+            raise ValueError("attempt to close immutable ABI shell")
+    if level:
+        raise ValueError("unbalanced fragment")
+    if helpers and code.strip() and not re.search(r"\b__device__\b", code):
+        raise ValueError("helpers must be device functions")
+    return text.strip()
+
+
+def materialize(abi, response, mode, symbol):
+    """No algorithm, launch or shape constant is inserted by the shell."""
+    if any(not isinstance(response.get(k), str) or not response[k].strip()
+           for k in ("grid_x_expr", "grid_y_expr", "grid_z_expr", "shared_bytes_expr")):
+        raise ValueError("all launch expressions must be nonempty")
+    if any(k not in response for k in ("block_x", "block_y", "block_z")):
+        raise ValueError("all block dimensions must be supplied")
+    if mode == "raw":
+        if response.get("symbol") != symbol:
+            raise ValueError("wrong entry symbol")
+        return materialize_generated_c0(required_symbol=symbol, response=response)[0]
+    if mode != "body" or "symbol" in response or "hip_source" in response:
+        raise ValueError("invalid scaffold response")
+    helpers = _fragment(response.get("device_helpers", ""), helpers=True)
+    body = _fragment(response.get("kernel_body"))
+    source = helpers + "\n" + abi.expected_signature(symbol) + " {\n" + body + "\n}\n"
+    variant, _ = materialize_generated_c0(
+        required_symbol=symbol, response={**response, "symbol": symbol, "hip_source": source})
+    return replace(variant, primitive_id="generated_c0_body_scaffold")
+
+
+def _reason(outcome):
+    """Identify a repeated defect while excluding paths, line numbers and numeric drift."""
+    msg = outcome.diagnostic
+    if outcome.failed_stage == "gate0_preflight":
+        try:
+            return tuple(sorted({e["code"] for e in json.loads(msg)}))
+        except (ValueError, KeyError, TypeError):
+            pass
+    if outcome.failed_stage.startswith("gate2"):
+        return (msg.split(":", 1)[0], "nonfinite" if "nonfinite" in msg else "mismatch")
+    return (re.split(r"(?:fatal )?error: ", msg, 1)[-1].strip().split("\n")[0][:180],)
+
+
+def _public(outcome):
+    diagnostic = outcome.diagnostic
+    if outcome.failed_stage == "gate0_preflight":
+        try:
+            raw = json.loads(diagnostic)
+            unique = {e["code"]: e for e in reversed(raw)}
+            diagnostic = json.dumps(list(unique.values())[:8])
+        except (TypeError, KeyError, ValueError):
+            pass
+    if outcome.failed_stage.startswith("gate1"):
+        diagnostic = re.sub(r"/[^\s:]+/([^/\s:]+\.hip)", r"\1", diagnostic)
+    return {"stage": outcome.failed_stage, "diagnostic": diagnostic[:1800]}
+
+
+def generate(*, engine, transport, rows, out: Path, mode="body", full_check, max_tokens=4096):
+    """Run at most (seed + 2 repairs) + (clean seed + 1 repair). No access to B.
+
+    full_check validates the published bundle on the registered domain, then returns
+    its receipt. An infrastructure exception stops the chain instead of buying a retry.
+    """
+    abi = engine.abi
+    symbol = abi.task_key + "_c0_hip"
+    common = build_gen_coder_payload(task_key=abi.task_key, abi=abi, shapes=rows, required_symbol=symbol)
+    common["task_hash"] = abi.task_hash
+    common["generation_mode"] = mode
+    schema_for(mode)
+    out.mkdir(parents=True, exist_ok=False)
+    record = {"mode": mode, "task_key": abi.task_key, "task_hash": abi.task_hash,
+              "status": "failed", "autonomous": False, "attempts": [], "best_draft": None}
+    best = -1
+    for chain, count in enumerate((3, 2)):
+        failed = None
+        reasons = set()
+        for step in range(count):
+            repair = step > 0
+            label = f"chain-{chain}/proposal-{step}"
+            folder = out / label
+            role = "gen_debugger" if repair else "gen_coder"
+            prompt = SYSTEM_GEN_DEBUGGER if repair else SYSTEM_GEN_CODER
+            if mode == "body":
+                prompt = prompt.replace('Use the EXACT `extern "C" __global__ void <required_symbol>(...)` '
+                                        'pointer-only parameter list verbatim.', "Use the supplied ABI.")
+                prompt += " " + _BODY_PROMPT
+            payload = {**common, "chain": chain, "step": step}
+            if repair:
+                payload.update(failed)
+            elif chain:
+                payload["instruction"] = "Start independently from the unchanged mathematical contract."
+            attempt = {"path": label, "kind": "repair" if repair else ("restart" if chain else "seed"),
+                       "payload_hash": digest(payload)}
+            record["attempts"].append(attempt)
+            try:
+                reply = transport.invoke(role=role, system_prompt=prompt + " " + _RULES,
+                                         user_payload=payload, schema=schema_for(mode, repair),
+                                         receipt_dir=folder, max_tokens=max_tokens)
+            except (TimeoutError, RuntimeError, OSError, ValueError) as exc:
+                state = folder / "request-state.json"
+                status = json.loads(state.read_bytes()) if state.is_file() else {}
+                reason = ("truncated" if "truncated" in str(exc) else
+                          "budget" if getattr(exc, "budget", False) else
+                          "malformed_response" if isinstance(exc, ValueError) else "service_error")
+                attempt.update(status=reason, prompt_tokens=status.get("prompt_tokens"),
+                               completion_tokens=status.get("completion_tokens"))
+                record["status"] = reason
+                save(out / "generation.json", record)
+                return None, record
+            response = reply.parsed
+            attempt.update(response_hash=digest(response), prompt_tokens=reply.prompt_tokens,
+                           completion_tokens=reply.completion_tokens)
+            try:
+                variant = materialize(abi, response, mode, symbol)
+            except (TypeError, ValueError) as exc:
+                outcome = GateOutcome(False, "gate0_materialize", str(exc))
+            else:
+                attempt["source_hash"] = variant.source_sha256
+                gate = preflight_hip_variant_v7(abi, variant, rows)
+                if gate.passed:
+                    outcome = engine.validate_generated_c0(task_key=abi.task_key, rows=rows,
+                                                           variant=variant, work_dir=folder / "validation")
+                else:
+                    outcome = GateOutcome(False, "gate0_preflight", json.dumps(gate.errors))
+                if outcome.passed:
+                    portfolio = initialize_portfolio_from_generated_hip(
+                        abi.task_key, abi, variant, shape_spec=engine.shape_spec)
+                    receipt, outcome = full_check(portfolio, folder / "published")
+                    if outcome.passed:
+                        attempt.update(status="accepted", receipt=receipt)
+                        record.update(status="passed", autonomous=True, accepted=label,
+                                      candidate_id=receipt["candidate_id"])
+                        save(out / "generation.json", record)
+                        return portfolio, record
+            attempt.update(status="rejected", **_public(outcome))
+            rank = {"gate0_materialize": 0, "gate0_preflight": 1, "gate1_compile": 2,
+                    "gate2_correctness": 3, "gate2_published": 4}.get(outcome.failed_stage, 0)
+            if rank > best:
+                best, record["best_draft"] = rank, label
+            reason = (outcome.failed_stage, _reason(outcome))
+            if reason in reasons:
+                attempt["chain_stop"] = "repeated_defect"
+                break
+            reasons.add(reason)
+            failed = {"failed_stage": outcome.failed_stage, "failure_diagnostic": attempt["diagnostic"],
+                      "failing_launch": {k: v for k, v in response.items() if k.startswith(("grid_", "block_", "shared_"))},
+                      "failing_source": {k: response[k] for k in ("hip_source", "kernel_body", "device_helpers")
+                                         if k in response}, "failure_id": attempt["response_hash"],
+                      "repairs_left": count - step - 1}
+    save(out / "generation.json", record)
+    return None, record
