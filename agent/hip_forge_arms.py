@@ -89,7 +89,7 @@ def read_step(path, stamp, context, number, allowed):
     return {**intent, "choice": choice, "fixed_step": number, "plan_hash": stamp}
 
 
-def split_pool(current, receipt, history):
+def split_pool(current, receipt, history, *, rebase=False):
     """A prior partial success can only propose a new whole challenge, never install a result."""
     pool = {}
     groups = group_shapes(current)
@@ -97,9 +97,14 @@ def split_pool(current, receipt, history):
     for item in history:
         rid = item.get("target")
         if (not item.get("challenge") or item.get("promote") or item.get("action") == "split"
-                or rid not in groups or item["parent_id"] != receipt["candidate_id"]
+                or rid not in groups
                 or len(item.get("local_gains", [])) < 2):
             continue
+        if item["parent_id"] != receipt["candidate_id"]:
+            active = variant_for(current, rid)
+            if (not rebase or item.get("source_group") != active.source_sha256
+                    or item.get("group_launch") != digest(active.launch_spec.to_dict())):
+                continue
         conflicts = item["statuses"]
         if set(conflicts) != {s["shape_id"] for s in groups[rid]}:
             continue
@@ -118,11 +123,11 @@ def build_split(current, receipt, locked, history, *, arm):
     from optimization.hip_forge_gates import replay
     rid = locked["regime"]
     key = locked["mechanism"].split("/", 1)[1]
-    option = split_pool(current, receipt, history)[rid][key]
+    option = split_pool(current, receipt, history, rebase=arm == "M2")[rid][key]
     original = history[option["round"] - 1]
     root = Path(original["challenge"])
     result = read(root / "outcome.json")
-    require(result["parent_id"] == receipt["candidate_id"] and not result["promote"]
+    require(result["parent_id"] == original["parent_id"] and not result["promote"]
             and result["graph_key"] == option["graph"], "inactive split evidence")
     pair = replay(root / ("vs-parent-repeat" if "vs-parent_first" in result else "vs-parent"))
     require(pair == result["parent_pair"] and set(result["affected"]) == set(option["statuses"]) and
@@ -136,9 +141,11 @@ def build_split(current, receipt, locked, history, *, arm):
     variant = HIPRegimeVariant(raw["regime_id"], raw["hip_source"], HIPLaunchSpec.from_dict(raw["launch_spec"]),
                                raw["primitive_id"], raw["parent_regime_source"], raw["round_index"])
     require(variant.source_sha256 == option["source"] and variant.regime_id == rid
-            and variant.parent_regime_source == locked["parent_bundle"], "foreign split source")
+            and variant.parent_regime_source == original["parent_id"]
+            and receipt["candidate_id"] == locked["parent_bundle"], "foreign split source")
     child = rule["child_regime"]
-    proposal = replace(variant, regime_id=child, round_index=locked["round"])
+    proposal = replace(variant, regime_id=child, round_index=locked["round"],
+                       parent_regime_source=locked["parent_bundle"])
     gate = preflight_hip_variant_v7(parent.abi, proposal, group_shapes(parent)[child],
                                    custom_splits=parent.custom_splits)
     require(gate.passed and variant_for(parent, child).source_sha256 == locked["source"], "bad child scope")

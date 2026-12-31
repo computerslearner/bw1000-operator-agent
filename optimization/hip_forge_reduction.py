@@ -1,4 +1,4 @@
-"""FP32 row reductions. The bounded variant is isolated from the active model menu."""
+"""FP32 row reductions. The bounded decomposition is an optional M2 catalog primitive."""
 from __future__ import annotations
 
 from optimization.hip_multishape import HIPLaunchSpec, HIPRegimeVariant

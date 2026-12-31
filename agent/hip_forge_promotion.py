@@ -47,6 +47,18 @@ def checked_subset(pair, flags):
                          preserved({"shapes": {key: rows[key] for key in flags}}, flags))
 
 
+def promising(rows, affected_ids):
+    """Spend scarce repeat windows only where the edited branch shows a credible gain."""
+    for sid in affected_ids:
+        row = rows[sid]
+        if row["status"] == "gain":
+            return True
+        if (row["status"] == "unstable" and len(row["speedups"]) == 3
+                and min(row["speedups"]) > 1 + row["gate"]):
+            return True
+    return False
+
+
 def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, context,
               protected=None, seen=(), rechecks=0, before_window=None, before_build=None):
     """Return an observation. The caller alone can install the validated immutable snapshot."""
@@ -95,6 +107,7 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
         first = run(folder / name)
         classes = {v["status"] for v in first["shapes"].values()}
         if ("unstable" in classes and not classes.intersection(("loss", "unconfirmed"))
+                and (context.get("arm") != "M2" or promising(first["shapes"], ids))
                 and observation["rechecks"] < rechecks):
             observation["rechecks"] += 1
             observation[name + "_first"] = first

@@ -15,7 +15,7 @@ from optimization.hip_gfx936_library import describe_skeleton_for_task, extract_
 from optimization.hip_safe_baseline import SPEC
 
 
-def catalog(task):
+def catalog(task, *, m2=False):
     # No defaults, hardware notes, examples or task-specific winners.
     knobs = dict(describe_skeleton_for_task(task)["allowed_knobs"])
     if "pipeline" in knobs:
@@ -23,11 +23,13 @@ def catalog(task):
     if task == "reduce_sum_v1":
         # The old kahan_f32 factory reduces lanes in f64. This contract requires FP32.
         knobs["accum_mode"] = ["fp32", "compensated_fp32"]
+        if m2:
+            knobs["accum_mode"].append("bounded_split_fp32")
     return knobs
 
 
 def knobs_for(task, mechanism):
-    menu = catalog(task)
+    menu = catalog(task, m2=mechanism == "catalog/accum_mode=bounded_split_fp32")
     if mechanism.startswith("catalog/pipeline=kmajor_"):
         require("pipeline" in menu, "K-major requires GEMM")
         menu = {k: domain for k, domain in menu.items() if k not in ("precision", "pad_a", "pad_b", "b_layout")}
@@ -41,12 +43,12 @@ def knob_family(task):
 
 
 def actions(portfolio, arm, *, slots=True, splits=None):
-    require(arm in ("M", "K", "F", "S"), "unsupported arm")
+    require(arm in ("M", "M2", "K", "F", "S"), "unsupported arm")
     task = portfolio.task_key
     family = knob_family(task)
     available = {}
     for rid in group_shapes(portfolio):
-        menu = [f"catalog/{family}={value}" for value in catalog(task)[family]]
+        menu = [f"catalog/{family}={value}" for value in catalog(task, m2=arm == "M2")[family]]
         if arm != "K":
             menu += ["custom_hip_patch"]
             parent = variant_for(portfolio, rid)
@@ -86,13 +88,14 @@ def implementation(reply):
     return {k: v for k, v in reply.items() if k not in ("ticket", "steps", "risk")}
 
 
-def proposal_request(task, mechanism, tag, rejected):
+def proposal_request(task, mechanism, tag, rejected, *, tried=()):
     """Compact row/element domains have an exact correlated grammar for repairs.
 
     The family stays fixed by Judge. Include every remaining legal tuple, without
     performance ranking. Larger GEMM domains retain independent fields.
     """
     spec = proposal_schema(task, mechanism, tag)
+    rejected = [*rejected, *(r["knobs"] for r in tried if r["mechanism"] == mechanism and "knobs" in r)]
     if not rejected or action_of(mechanism) != "instantiate_skeleton":
         return spec, {}
     keys = knobs_for(task, mechanism)
@@ -100,14 +103,20 @@ def proposal_request(task, mechanism, tag, rejected):
         return spec, {}
     family = knob_family(task)
     fields = [k for k in keys if k != family]
+    compared = fields
+    if tried and task == "softmax_v1" and mechanism == "catalog/cache_mode=two_pass":
+        # This factory emits three scalar loops regardless of vec_width.
+        compared = [k for k in fields if k != "vec_width"]
     allowed = []
     for values in product(*(keys[k] for k in fields)):
         params = dict(zip(fields, values))
         if params.get("rows_per_block", 1) > 1 and params["threads_per_row"] != 64:
             continue
-        if any(all(r[k] == v for k, v in params.items()) for r in rejected):
+        if any(all(r[k] == params[k] for k in compared) for r in rejected):
             continue
         allowed.append("/".join(map(str, values)))
+    if not allowed:
+        return spec, {}  # The regular precheck still handles a depleted domain.
     props = {k: v for k, v in spec["properties"].items() if k not in fields + ["steps", "risk"]}
     props.update(launch_tuple=enum(allowed), steps=STRING, risk=STRING)
     return schema(props), {"launch_order": fields, "launch_tuple": allowed}
@@ -253,7 +262,7 @@ def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True)
         knobs = {k: reply[k] for k in knobs_for(task, mechanism)}
         if "kk_dbuf" in knobs:
             return kmajor(task, rid, locked, attempt, knobs)
-        if task == "reduce_sum_v1" and knobs["accum_mode"] == "compensated_fp32":
+        if task == "reduce_sum_v1" and knobs["accum_mode"] in ("compensated_fp32", "bounded_split_fp32"):
             from optimization.hip_forge_reduction import wave_sum
             return wave_sum(rid=rid, turn=locked["round"], attempt=attempt,
                             parent=locked["parent_bundle"], knobs=knobs), knobs

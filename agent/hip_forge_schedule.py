@@ -93,6 +93,72 @@ def lineage(portfolio):
     return roots
 
 
+def m2_pending(history, rid):
+    """Keep a partial gain as a lead. Nothing in this pool selects the deployed kernel."""
+    for row in reversed(history):
+        if row.get("target") != rid:
+            continue
+        if row.get("promote"):
+            break
+        gains = row.get("local_gains")
+        states = Counter(row.get("statuses", {}).values())
+        if row.get("partial"):
+            return {"round": row["round"], "mechanism": row["mechanism"], "knobs": row.get("knobs", {}),
+                    "passes": {k: {s: len(v) for s, v in rows.items() if v}
+                               for k, rows in row["partial"].items()}}
+        if gains and (states["unstable"] or states["loss"]):
+            return {"round": row["round"], "mechanism": row["mechanism"], "confirmed": len(gains),
+                    "unstable": states["unstable"], "loss": states["loss"], "knobs": row.get("knobs", {})}
+    return None
+
+
+def m2_experience(history, rid):
+    """Recent measured promotions on other groups of this run, with their original scope."""
+    notes = {}
+    for row in reversed(history):
+        origin = row.get("target")
+        if (not origin or origin == rid or origin in notes or not row.get("promote")
+                or not row.get("graph_key")):
+            continue
+        wins = [v["median"] for k, v in row.get("timing", {}).items()
+                if row["statuses"].get(k) == "gain" and "median" in v]
+        if not wins:
+            continue
+        notes[origin] = {"from_group": origin, "round": row["round"], "mechanism": row["mechanism"],
+                         "hypothesis": row.get("intent", "")[:160], "knobs": row.get("knobs", {}),
+                         "gains": len(wins), "minimum_paired_gain": round(min(wins), 3)}
+        if len(notes) == 3:
+            break
+    return list(notes.values())
+
+
+def m2_groups(groups, history, *, stage):
+    """Apply stage permissions after ordinary eligibility, including cooldown and coverage."""
+    require(stage in (1, 2), "unknown planning stage")
+    result = {}
+    for rid, group in groups.items():
+        pending = m2_pending(history, rid)
+        events = []
+        slow = group["weakest"] < 1.5
+        if slow:
+            events.append("below_reference" if group["weakest"] < 1 else "below_target")
+        if group.get("split_options"):
+            events.append("split_available")
+        elif pending:
+            events.append("partial_gain")
+        if group.get("stall_exhausted") and slow:
+            events.append("mechanism_stalled")
+        if stage == 2 and not events:
+            continue
+        swept = any(r.get("target") == rid and r.get("action") == "instantiate_skeleton"
+                    and r.get("challenge") for r in history)
+        menu = [m for m in group["mechanisms"] if m.startswith("catalog/")
+                or stage == 2 and (m.startswith("split/") or slow and swept)]
+        if menu:
+            result[rid] = {**group, "mechanisms": menu, "events": events, "pending": pending}
+    return result
+
+
 STALLS = {"duplicate_device_code": "repeat_stall", "precheck_duplicate_knobs": "repeat_stall",
           "repeated_repair": "repair_stall", "repair_exhausted": "repair_stall",
           "unchanged_route": "unchanged_stall"}

@@ -386,7 +386,7 @@ def main(argv=None):
     sampling = parser.add_mutually_exclusive_group(required=True)
     sampling.add_argument("--seed", type=int)
     sampling.add_argument("--index", type=int, choices=(0, 1, 2))
-    parser.add_argument("--arm", choices=("M", "K", "F"))
+    parser.add_argument("--arm", choices=("M", "K", "F", "M2"))
     parser.add_argument("--safety", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--profile-initial", action="store_true")

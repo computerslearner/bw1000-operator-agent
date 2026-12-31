@@ -44,7 +44,7 @@ def snapshot(portfolio, store, path, *, receipt, context):
     return data
 
 
-def restore(path, store, *, context, allow_assisted=False):
+def restore(path, store, *, context, allow_assisted=False, read_only=False):
     data = read(path)
     stamp = data.pop("snapshot_id")
     require(stamp == digest(data) and data["context"] == context, "snapshot identity mismatch")
@@ -74,8 +74,12 @@ def restore(path, store, *, context, allow_assisted=False):
         require(base.variants["__default__"] == variants["__default__"], "safety anchor changed")
     portfolio = replace(base, variants=variants, custom_splits=tuple(meta["custom_splits"]))
     require(portfolio.to_summary_dict() == meta, "changed portfolio metadata")
-    require(register_portfolio_bundle(store, portfolio, shape_spec=SPEC).id == bundle.id,
-            "cannot reproduce portfolio")
+    if read_only:
+        from optimization.hip_multishape import synthesize_candidate_files
+        require(synthesize_candidate_files(portfolio) == bundle.files, "foreign origin content changed")
+    else:
+        require(register_portfolio_bundle(store, portfolio, shape_spec=SPEC).id == bundle.id,
+                "cannot reproduce portfolio")
     return portfolio, receipt
 
 
@@ -114,13 +118,14 @@ def shared_start(engine, context, folder, out, *, pilot=False):
     require(path.parents[1].name == "observations" and depot.parent == ROOT.parent.parent,
             "unrecognized evidence root")
     same = old["commit"] == context["commit"] and depot == ROOT.parent
-    require(same or pilot, "shared C0 must come from this deployment")
+    matched = context.get("arm") == "M2" and not pilot
+    require(same or pilot or matched, "shared C0 must come from this deployment")
     assisted = not origin["autonomous"]
     require(origin["origin"] == ("B" if assisted else "C0"), "ambiguous start")
     marker = path / (origin["origin"] + ".json")
     require(read(marker)["snapshot_id"] == origin["snapshot_id"], "unbound origin")
     portfolio, receipt = restore(marker, CandidateStore(depot / "repo/results/source_candidates"),
-                                 context=old, allow_assisted=assisted)
+                                 context=old, allow_assisted=assisted, read_only=not same)
     require(not portfolio.custom_splits and set(portfolio.variants) == {"__default__"}
             and receipt == origin["initial_receipt"] and origin["candidate_id"] == receipt["candidate_id"],
             "unexpected optimized start")
@@ -130,11 +135,13 @@ def shared_start(engine, context, folder, out, *, pilot=False):
     previous = read(receipt["report"])
     check_repeat(previous, read(reload["report"]))
     if not same:
-        # These observations exercise integration only, never a paired experimental arm.
-        receipt, status = evaluate(engine, portfolio, out / "pilot-baseline")
+        receipt, status = evaluate(engine, portfolio, out / ("matched-c0" if matched else "pilot-baseline"))
         require(status.passed and receipt["candidate_id"] == origin["candidate_id"]
                 and portable_inputs(read(receipt["report"])["inputs"]) == portable_inputs(previous["inputs"]),
-                "unmatched pilot")
+                "unmatched starting point")
+        if matched:
+            require(verify_routes(portfolio, previous) == verify_routes(portfolio, read(receipt["report"])),
+                    "changed C0 code or launch")
     else:
         record = evaluation_record(portfolio, engine.store.load(receipt["candidate_id"]))
         for side in (receipt, reload):

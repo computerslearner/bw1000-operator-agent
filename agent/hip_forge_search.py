@@ -14,14 +14,15 @@ from analysis.hip_forge_mechanism import difference
 from agent.hip_forge_promotion import challenge, inspect_unchanged, preserved
 from agent.hip_forge_roles import (
     JUDGE, ModelFailure, binding, choices, duplicate_rejection, invoke, judge_payload, judge_schema,
-    proposal_identity, repair_binding, verify_binding,
+    M2_PLAN, m2_coder_payload, m2_plan_payload, m2_schema, m2_steps, proposal_identity, proposal_memory, repair_binding,
+    target_of, verify_binding,
 )
 from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
-from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection, stop_reason
+from agent.hip_forge_schedule import Ledger, Limits, StopBudget, m2_groups, selection, stop_reason
 from agent.hip_skeleton_agent import GateOutcome, materialize_candidate_variant
 from optimization.hip_forge_gates import admit, measure, replay
 from optimization.hip_forge_profile import attach
-from optimization.hip_geometry_routing import group_shapes, verify_routes
+from optimization.hip_geometry_routing import group_shapes, variant_for, verify_routes
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
 
 
@@ -90,6 +91,60 @@ def request_decision(*, transport, budget, context, current, receipt, offer, his
     return None, None
 
 
+def m2_decision(transport, budget, context, current, offer, history, folder, state):
+    """Consume the plan until evidence invalidates it. Never redirect a pending hypothesis."""
+    if state["stage"] == 1 and state["plans"] and not state["pending"]:
+        state["stage"] = 2
+    stage = state["stage"]
+    groups = m2_groups(offer["groups"], history, stage=stage)
+    legal = set(choices(groups))
+    if not legal:
+        return None
+    # A split opportunity or a new cooldown warrants an immediate look. Otherwise finish
+    # the current batch, omitting resolved or no-longer-legal steps before requesting another.
+    events = digest([offer["stall_cooldowns"], {r: sorted(g["split_options"]) for r,g in groups.items()
+                                               if g.get("split_options")}])
+    if stage == 2 and state.get("events") != events:
+        state["pending"].clear()
+    state["pending"] = [s for s in state["pending"] if s["choice"] in legal]
+    if not state["pending"]:
+        # A persistent deficit alone is not a new observation. A failed compile
+        # can motivate a different algorithm, a repeated graph cannot.
+        last_change = next((r["round"] for r in reversed(history)
+                            if r.get("statuses") or "repair_exhausted" in r.get("reasons", [])), 0)
+        signal = (stage, events, last_change)
+        if state.get("signal") == signal:
+            return None
+        payload = m2_plan_payload(current, groups, history, stage, offer["remaining"])
+        raw = invoke(transport, budget, role="judge", prompt=M2_PLAN, payload=payload,
+                     spec=m2_schema(groups), folder=folder / "judge-0", limit=1536, model=context["model"])
+        try:
+            steps = m2_steps(groups, raw, stage=stage)
+        except ValueError as exc:
+            raise ModelFailure("invalid_group_plan") from exc
+        batch = {"stage": stage, "turn": len(history)+1, "evidence": digest(payload),
+                 "last_observation": last_change, "steps": steps}
+        save(folder / "batch.json", batch)
+        state.update(plans=state["plans"]+1, events=events, pending=steps[:], batch=digest(batch), signal=signal)
+    selected = state["pending"].pop(0)
+    rid, _ = target_of(selected["choice"])
+    return {**selected, "batch": state["batch"], "events": groups[rid]["events"],
+            "pending_gain": groups[rid]["pending"]}
+
+
+def pending_evidence(result):
+    """Retain whole passes separately. Only the ordinary final verdict may promote or split."""
+    if result["promote"]:
+        return {}
+    pairs = {}
+    for key in ("vs-parent_first", "parent_pair", "vs-anchor_first", "anchor_pair"):
+        if key in result:
+            rows = result[key]["shapes"]
+            pairs[key] = {s: sorted(i for i in result["affected"] if rows[i]["status"] == s)
+                          for s in ("gain", "flat", "unstable", "loss", "unconfirmed")}
+    return pairs if any(v["gain"] for v in pairs.values()) else {}
+
+
 def run_challenge(*, engine, current, receipt, anchor, trial, context, history, budget, record, path,
                   verify, knobs):
     verify()
@@ -102,6 +157,11 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
     if "diagnostic" in result:
         return None, GateOutcome(False, result["reasons"][0], result["diagnostic"])
     record.update(**summarize(result), knobs=knobs, challenge=str(path))
+    if context["arm"] == "M2" and (partial := pending_evidence(result)):
+        record["partial"] = partial
+        save(path / "pending-gain.json", {"parent": result["parent_id"], "source": record["source_group"],
+             "candidate": result["candidate"]["candidate_id"], "graph": result["graph_key"],
+             "local_gains": result["local_gains"], "passes": partial, "deployed": False})
     if "candidate" in result:
         rid = record["target"] if record["action"] != "split" else record["split_evidence"]["rule"]["child_regime"]
         previous = next((r.get("knobs") for r in reversed(history) if r.get("target") == rid
@@ -129,10 +189,14 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     check = dict(context=context, current=current, receipt=receipt, offer=offer,
                  decision=decision, turn=len(history) + 1, target=target)
     group = offer["groups"][target]
-    recent = judge_payload(context, current, receipt, offer, history)["groups"][target]["prior_attempts"]
+    recent = [] if arm == "M2" else judge_payload(context, current, receipt, offer, history)["groups"][target]["prior_attempts"]
     rows = group_shapes(current)[target]
     failure = None
     record.update(target=target, mechanism=mechanism, action=action, attempts=[])
+    if arm == "M2":
+        record.update(stage=decision["stage"], intent=decision["hypothesis"], batch=decision["batch"],
+                      source_group=locked["source"],
+                      group_launch=digest(variant_for(current, target).launch_spec.to_dict()))
     def verify():
         return verify_binding(locked, **check)
     if action == "split":
@@ -148,15 +212,19 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         return installed
     rejected = []
     corrected_duplicate = False
+    tried = (proposal_memory(current, history, [target])["tried_knobs_by_target"][target]
+             if arm == "M2" and action == "instantiate_skeleton" else ())
     for attempt in range(3):
         tag = verify_binding(locked, **check)
         if attempt:
             tag = repair_binding(locked, failure, attempt)
         tag = tag[:20]
         step = folder / f"code-{attempt}"
-        spec, options = proposal_request(current.task_key, mechanism, tag, rejected)
+        spec, options = proposal_request(current.task_key, mechanism, tag, rejected, tried=tried)
         payload = code_payload(current, locked, group, decision, recent, failure=failure, options=options,
                                history=history)
+        if arm == "M2":
+            payload = m2_coder_payload(payload, history, group)
         payload.update(ticket=tag, repairs_remaining=2-attempt)
         role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
         reply = invoke(transport, budget, role=role,
@@ -240,15 +308,17 @@ def pilot_actions(permissions, channel):
 
 
 def run_search(engine, transport, args, context, out, limits, *, pilot=False, start_time=None):
+    m2 = context["arm"] == "M2"
     current, anchor = shared_start(engine, context, args["start"], out, pilot=pilot and not args.get("calibrate"))
     initial_profile = None
     if not pilot or args.get("calibrate"):
         from pathlib import Path
         origin = Path(args["start"])
         initial_profile = read(origin / "profile/profile.json")
-        require(initial_profile == read(origin / "origin.json")["profile"]
+        shared = read(origin / "origin.json")
+        require(initial_profile == shared["profile"]
                 and initial_profile["candidate_id"] == anchor["candidate_id"]
-                and initial_profile["report"] == anchor["report_sha256"]
+                and initial_profile["report"] == (shared["initial_receipt"] if m2 else anchor)["report_sha256"]
                 and initial_profile["pci"] == context["pci"], "incorrect shared profile")
     require(read(out / "provenance.json")["origin"] == "C0", "B cannot enter the autonomous optimizer")
     channel = context.get("test_channel")
@@ -258,18 +328,21 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         current, anchor = pilot_slot_start(engine, current, anchor, out, context)
         marker = out / "slot-start.json"
     budget = Ledger(limits, start_time=start_time)
+    if m2:
+        budget.build()  # Fresh C0 timing belongs to this arm's existing budget.
     history = []
     receipt = anchor
     stop = "round_limit"
     plan_hash = None
     prefix = None
+    planning = {"stage": 1, "plans": 0, "pending": []}
     for turn in range(1, limits.rounds + 1):
         begin = time.monotonic()
         folder = out / f"round-{turn:02d}"
         card = admit(folder, engine.selected_card["runtime_index"])
         require(card["pci_bus_id"] == context["pci"], "changed physical card")
         current, receipt = restore(marker, engine.store, context=context)
-        pool = split_pool(current, receipt, history)
+        pool = split_pool(current, receipt, history, rebase=m2)
         permissions = pilot_actions(actions(current, context["arm"], splits=pool), channel)
         offer = selection(current, receipt, history, budget, permissions,
                           dual=receipt["candidate_id"] != anchor["candidate_id"])
@@ -284,7 +357,13 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         item = {"round": turn, "parent_id": receipt["candidate_id"], "promote": False}
         installed = None
         try:
-            if context["arm"] == "F":
+            if m2:
+                decision = m2_decision(transport, budget, context, current, offer, history, folder, planning)
+                if decision is None:
+                    stop = "no_refinement_event"
+                    break
+                locked = binding(context, current, receipt, offer, decision, turn=turn)
+            elif context["arm"] == "F":
                 if turn == 1:
                     plan_hash = freeze_plan(transport, budget, context, current, receipt, offer, out)
                 decision = read_step(out / "fixed-plan.json", plan_hash, context, turn, choices(offer["groups"]))
@@ -305,7 +384,8 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
                     locked=locked, decision=decision, record=item)
         except ModelFailure as exc:
             item["reasons"] = ["model:" + str(exc)]
-            if budget.unknown or str(exc) == "service_error" or (context["arm"] == "F" and not plan_hash):
+            if (budget.unknown or str(exc) == "service_error" or (context["arm"] == "F" and not plan_hash)
+                    or (m2 and "target" not in item)):
                 stop = "model_failure"
         except StopBudget as exc:
             stop = "budget:" + str(exc)

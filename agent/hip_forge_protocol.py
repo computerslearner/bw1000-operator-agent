@@ -87,6 +87,19 @@ def plan(args, root=ROOT):
     if mode == "generation":
         require(not arm and not args.get("start") and args["profile_initial"], "invalid generation")
         expected = origin
+    elif arm == "M2":
+        # Only the original body-scaffold draw is shared. No previous search arm is opened.
+        source = run.parent / "cohort-015d34298/observations/q07" / (prefix + "origin")
+        require(key in config["core"] and not args["profile_initial"] and args.get("start")
+                and Path(args["start"]).resolve() == source and source != origin,
+                "M2 requires an independent panel and the corresponding original draw")
+        result = read(source / "result.json")
+        ctx = result["context"]
+        require(ctx["task_key"] == key and ctx["index"] == index and ctx["seed"] == samples[index]
+                and ctx["pci"] == placement["pci"] and ctx["cohort"] == digest(config) and "arm" not in ctx
+                and result["within_budget"] and result["initial"]["autonomous"]
+                and result["initial"]["origin"] == "C0", "incompatible M2 draw")
+        expected = panel / (prefix + arm)
     else:
         require(arm in order and not args["profile_initial"] and args.get("start")
                 and Path(args["start"]).resolve() == origin, "unregistered arm or baseline")

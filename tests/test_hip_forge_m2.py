@@ -1,0 +1,208 @@
+"""Policy-level tests for coverage, event-driven replanning and local retention."""
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from agent import hip_forge_roles as roles
+from agent import hip_forge_schedule as sched
+from agent.hip_forge_actions import actions
+from agent.hip_forge_arms import split_pool
+from agent.hip_forge_generation import digest, save
+from agent.hip_forge_protocol import cohort, plan
+from optimization.hip_geometry_routing import variant_for
+from optimization.hip_safe_baseline import build_safe_portfolio
+
+
+class MultiStage(unittest.TestCase):
+    def setUp(self):
+        self.parent = build_safe_portfolio("softmax_v1")
+        self.rid = "wide_aligned"
+        self.cat = "catalog/cache_mode=two_pass"
+        self.menu = [self.cat, "catalog/cache_mode=half_regs", "custom_hip_patch", "slot_patch/core"]
+        self.groups = {rid: {"weakest": v, "mechanisms": self.menu[:], "details": [],
+                             "implementation": "generated", "visits": 0}
+                       for rid, v in [(self.rid, .65), ("decode_short", 2.0), ("tall_narrow", 1.4)]}
+
+    def sample(self, rid=None, **kw):
+        return dict(dict(round=1, target=rid or self.rid, parent_id="A", promote=False,
+                         action="instantiate_skeleton", mechanism=self.cat, challenge="q",
+                         knobs={"vec_width": 8}, graph_key="graph", reasons=["direct_loss"],
+                         statuses={"a": "loss"}, source_group="source", attempts=[{"source": "child"}]), **kw)
+
+    def test_one_initial_plan_covers_every_group_once_with_no_patch(self):
+        self.assertIn("custom_hip_patch", actions(self.parent, "M2")[self.rid])
+        self.assertNotIn("custom_hip_patch", actions(self.parent, "K")[self.rid])
+        offered = sched.m2_groups(self.groups, [], stage=1)
+        self.assertEqual(set(offered), set(self.groups))
+        self.assertTrue(all(all(m.startswith("catalog/") for m in v["mechanisms"]) for v in offered.values()))
+        raw = {}
+        for i,rid in enumerate(sorted(offered)):
+            raw.update({f"rank_{i}": 1, f"choice_{i}": self.cat, f"idea_{i}": "cooperative reads"})
+        roles.validate(raw, roles.m2_schema(offered))
+        ordered = roles.m2_steps(offered, raw, stage=1)
+        self.assertEqual(len(ordered), 3)
+        self.assertEqual(ordered[0]["choice"], self.rid + "::" + self.cat)
+        self.assertEqual(len({d["choice"].split("::")[0] for d in ordered}), 3)
+        self.assertEqual(self.groups[self.rid]["mechanisms"], self.menu)
+
+    def test_gate_expensive_actions_on_events_and_actual_sweep(self):
+        h = [self.sample(), self.sample("decode_short", round=2)]
+        active = sched.m2_groups(self.groups, h, stage=2)
+        self.assertNotIn("decode_short", active)
+        self.assertIn("custom_hip_patch", active[self.rid]["mechanisms"])
+        self.assertIn("slot_patch/core", active[self.rid]["mechanisms"])
+        self.assertTrue(all(x.startswith("catalog/") for x in active["tall_narrow"]["mechanisms"]))
+        self.assertEqual(sched.m2_groups({k:dict(v,weakest=2.) for k,v in self.groups.items()}, h, stage=2), {})
+        self.assertEqual(active[self.rid]["events"], ["below_reference"])
+        self.assertEqual(active["tall_narrow"]["events"], ["below_target"])
+
+    def test_only_actual_promotions_transfer_inside_run(self):
+        h = [self.sample("tall_narrow", promote=True, reasons=[], intent="reuse loads",
+                         statuses={"a":"gain"}, timing={"a":{"median":1.7}}),
+             self.sample(self.rid, round=2, promote=True),
+             self.sample("decode_short", round=3, promote=False)]
+        notes = sched.m2_experience(h, self.rid)
+        self.assertEqual(len(notes),1)
+        self.assertEqual(notes[0]["from_group"],"tall_narrow")
+        self.assertEqual(notes[0]["hypothesis"],"reuse loads")
+        self.assertNotIn("source", str(notes))
+        self.assertEqual(sched.m2_experience([],self.rid),[])
+
+    def test_unstable_gains_survive_unrelated_promotions_but_not_a_changed_parent(self):
+        parent = variant_for(self.parent, self.rid)
+        statuses = {"L01":"gain", "L02":"unstable", "M02":"gain", "L04":"flat"}
+        h = [self.sample(local_gains=["L01","M02"], statuses=statuses, source_group=parent.source_sha256,
+                         group_launch=digest(parent.launch_spec.to_dict())), self.sample("decode_short",round=2,promote=True)]
+        note = sched.m2_pending(h,self.rid)
+        self.assertEqual(note["round"],1)
+        self.assertEqual(note["confirmed"],2)
+        self.assertEqual(note["unstable"],1)
+        self.assertFalse(split_pool(self.parent, {"candidate_id":"next"}, h))
+        self.assertTrue(split_pool(self.parent, {"candidate_id":"next"}, h, rebase=True)[self.rid])
+        h[0]["source_group"]="stale"
+        self.assertFalse(split_pool(self.parent, {"candidate_id":"next"}, h, rebase=True))
+        self.assertIsNone(sched.m2_pending(h+[self.sample(promote=True)],self.rid))
+
+    def test_replanning_uses_one_call_per_batch_and_skips_satisfied_groups(self):
+        from agent.hip_forge_search import m2_decision
+        ctx = {"model":"test", "arm":"M2"}
+        state = {"pending":[], "stage":1, "plans":0}
+        offer = dict(groups=self.groups,blocked={},stall_cooldowns={},remaining=14,budget={})
+        def planner(*args, **kw):
+            out={}
+            for i in range(len(kw["spec"]["required"])//3):
+                out.update({f"choice_{i}":self.cat, f"idea_{i}":"reduce reads", f"rank_{i}":1})
+            return out
+        with TemporaryDirectory() as d, patch("agent.hip_forge_search.invoke",side_effect=planner) as invoke:
+            history=[]
+            for n in range(3):
+                dec = m2_decision(None,None,ctx,self.parent,offer,history,Path(d)/str(n),state)
+                history.append(self.sample(dec["choice"].split("::")[0],round=n+1))
+            self.assertEqual(invoke.call_count,1)
+            self.assertEqual(len({r["target"] for r in history}),3)
+            response = m2_decision(None,None,ctx,self.parent,offer,history,Path(d)/"next",state)
+            self.assertEqual(invoke.call_count,2)
+            self.assertEqual(response["stage"],2)
+            solved=deepcopy(offer)
+            for group in solved["groups"].values():
+                group["weakest"]=1.6
+            self.assertIsNone(m2_decision(None,None,ctx,self.parent,solved,history,Path(d)/"done",state))
+            self.assertEqual(invoke.call_count,2)
+
+    def test_new_panel_matches_frozen_origin_and_budget_without_old_arm_dependencies(self):
+        from agent.hip_forge_protocol import allowances
+        config = cohort()
+        task = config["core"][0]
+        placement = config["tasks"][task]
+        with TemporaryDirectory() as d, patch("agent.hip_forge_protocol.private_draws", return_value=[1, 2, 3]):
+            root = Path(d).resolve() / "independent/repo"
+            start = root.parent.parent / "cohort-015d34298/observations/q07" / (task + "-d1-origin")
+            ctx = dict(task_key=task, seed=2, index=1, pci=placement["pci"], cohort=digest(config))
+            save(start / "result.json", {"context": ctx, "within_budget": True,
+                                         "initial": {"origin":"C0", "autonomous":True}})
+            output = root.parent / "observations/q07" / (task + "-d1-M2")
+            args = dict(index=1, task=task, seed=None, card=placement["card"], mode="body", max_tokens=4096,
+                        experiment="search", profile_initial=False, arm="M2", commit="new", start=str(start),
+                        safety=str(root.parent.parent / placement["safety"]), out=str(output))
+            request = plan(args, root)
+            self.assertEqual(request["seed"], 2)
+            self.assertEqual(request["allowances"], allowances(config, task))
+            for change in ({"arm":"M"}, {"out":str(start.parent / output.name)},
+                           {"start":str(start.parent / (task+"-d1-F"))}, {"index":0}):
+                with self.assertRaises(ValueError):
+                    plan({**args, **change}, root)
+
+    def test_prioritize_full_recheck_for_mixed_gain_or_consistently_fast_unstable(self):
+        from agent.hip_forge_promotion import promising
+        noisy = {"status":"unstable","gate":.03,"speedups":[1.3,1.4,1.15]}
+        rows = {"a":noisy,"b":{"status":"flat"},"other":{"status":"gain"}}
+        self.assertTrue(promising(rows, {"a","b"}))
+        noisy["speedups"][1] = .97
+        self.assertFalse(promising(rows, {"a","b"}))
+        rows["b"]["status"] = "gain"
+        self.assertTrue(promising(rows, {"a","b"}))
+
+    def test_no_judge_repetition_without_new_measurements_or_cooldown(self):
+        from agent.hip_forge_search import m2_decision
+        ctx = {"model":"test", "arm":"M2"}
+        state = {"pending":[], "stage":2, "plans":1}
+        offer = dict(groups={self.rid:self.groups[self.rid]}, blocked={}, stall_cooldowns={}, remaining=10)
+        raw = {"choice_0":self.cat, "idea_0":"reduce reads", "rank_0":1}
+        history = [self.sample()]
+        with TemporaryDirectory() as d, patch("agent.hip_forge_search.invoke", return_value=raw) as invoke:
+            m2_decision(None,None,ctx,self.parent,offer,history,Path(d)/"first",state)
+            history.append(self.sample(round=2, reasons=["duplicate_device_code"], statuses={}))
+            self.assertIsNone(m2_decision(None,None,ctx,self.parent,offer,history,Path(d)/"next",state))
+            self.assertEqual(invoke.call_count,1)
+            offer["stall_cooldowns"]={self.rid:{"other_mechanism":"repeat_stall"}}
+            self.assertIsNotNone(m2_decision(None,None,ctx,self.parent,offer,history,Path(d)/"retry",state))
+            self.assertEqual(invoke.call_count,2)
+
+    def test_m2_row_domains_skip_only_attempts_on_current_family(self):
+        from agent.hip_forge_actions import proposal_request
+        knobs = dict(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode="two_pass")
+        entry = {"round":1,"attempt":0,"knobs":knobs,"mechanism":self.cat}
+        _, options = proposal_request("softmax_v1", self.cat, "next", [], tried=[entry])
+        self.assertNotIn("256/1/8",options["launch_tuple"])
+        self.assertIn("128/1/8", options["launch_tuple"])
+        _, other = proposal_request("softmax_v1", self.menu[1], "next", [], tried=[entry])
+        self.assertFalse(other)
+
+    def test_prior_gain_is_a_lead_not_a_replacement_for_the_final_pair(self):
+        from agent.hip_forge_search import pending_evidence
+        primary = {"a":{"status":"gain"}, "b":{"status":"unstable"}, "c":{"status":"gain"}}
+        follow = {"a":{"status":"unstable"}, "b":{"status":"flat"}, "c":{"status":"gain"}}
+        result = {"affected":["a","b"], "local_gains":[], "promote":False,
+                  "vs-parent_first":{"shapes":primary}, "parent_pair":{"shapes":follow}}
+        partial = pending_evidence(result)
+        self.assertEqual(partial["vs-parent_first"]["gain"],["a"])
+        self.assertEqual(partial["parent_pair"]["gain"],[])
+        row = self.sample(local_gains=[], statuses={"a":"unstable","b":"flat"}, partial=partial)
+        self.assertEqual(sched.m2_pending([row],self.rid)["round"],1)
+        self.assertEqual(row["local_gains"],[])
+        self.assertFalse(split_pool(self.parent,{"candidate_id":"A"},[row],rebase=True))
+        self.assertFalse(pending_evidence(dict(result,promote=True)))
+
+    def test_scalar_streaming_softmax_cannot_retry_by_changing_only_unused_width(self):
+        from agent.hip_forge_actions import proposal_request
+        knobs = dict(threads_per_row=256, rows_per_block=1, vec_width=8, cache_mode="two_pass")
+        entry = {"round":1,"attempt":0,"knobs":knobs,"mechanism":self.cat}
+        _, options = proposal_request("softmax_v1", self.cat, "next", [], tried=[entry])
+        self.assertNotIn("256/1/1",options["launch_tuple"])
+
+    def test_reduction_planner_can_choose_measured_fp32_decomposition(self):
+        from agent.hip_forge_actions import materialize_action
+        p = build_safe_portfolio("reduce_sum_v1")
+        mechanism = "catalog/accum_mode=bounded_split_fp32"
+        self.assertIn(mechanism,actions(p,"M2")[self.rid])
+        for arm in ("M","K","F"):
+            self.assertNotIn(mechanism,actions(p,arm)[self.rid])
+        lock = dict(regime=self.rid, mechanism=mechanism, source=variant_for(p,self.rid).source_sha256,
+                    round=1, parent_bundle="initial")
+        proposal = dict(action="instantiate_skeleton", accum_mode="bounded_split_fp32", threads_per_row=128,
+                        rows_per_block=1, vec_width=2, steps="two components",risk="rounding",ticket="row")
+        v, _ = materialize_action(p, lock, proposal, tag="row", arm="M2", attempt=0)
+        self.assertIn("bounded_row",v.hip_source)
+        self.assertNotIn("double",v.hip_source)

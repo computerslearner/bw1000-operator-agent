@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import time
 
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, sha
-from agent.hip_forge_schedule import StopBudget, stall_reason
+from agent.hip_forge_schedule import StopBudget, m2_experience, stall_reason
 from agent.hip_skeleton_agent import validate_xgrammar_schema
 from optimization.hip_geometry_routing import group_shapes, variant_for
 
@@ -103,6 +104,126 @@ def choices(groups):
 def judge_schema(groups):
     return schema({"choice": enum(choices(groups)), "hypothesis": STRING, "evidence_used": STRING,
                    "scope": STRING, "falsifier": STRING, "alternative": STRING})
+
+
+M2_PLAN = (
+    "You are the planning Judge on gfx936 (80 CUs, wave64, 64 KiB LDS). One batch, one choice per "
+    "numbered group, rank 1 first. Return rank_i, choice_i, idea_i for every index i starting at 0. "
+    "Use distinct ranks and a testable hypothesis under 18 words. Prefer slow broad groups, then high "
+    "full-call excess. Stage 1 covers the catalog once per group. Stage 2 responds to fresh evidence. "
+    "Prefer a supported split when a real local gain conflicts with other shapes. Explore untried "
+    "catalog organizations before costly full rewrites. Use a slot or custom HIP only to address an "
+    "identified limitation. Never repeat a failed implementation or claim a gain before measurement. "
+    "Other groups' wins are within-run hints only. No shape IDs or exact-size routing."
+)
+
+
+def m2_schema(groups):
+    fields = {}
+    for i, rid in enumerate(sorted(groups)):
+        fields[f"rank_{i}"] = {"type": "integer", "enum": list(range(1, len(groups)+1))}
+        fields[f"choice_{i}"] = enum(groups[rid]["mechanisms"])
+        fields[f"idea_{i}"] = STRING
+    return schema(fields)
+
+
+def m2_steps(groups, raw, *, stage):
+    """Ranks order groups, never substitute a different target for a hypothesis."""
+    validate(raw, m2_schema(groups))
+    steps = []
+    for i, rid in enumerate(sorted(groups)):
+        hypothesis = raw[f"idea_{i}"].strip()
+        require(hypothesis, "missing group hypothesis")
+        steps.append({"choice": rid + "::" + raw[f"choice_{i}"], "hypothesis": hypothesis,
+                      "rank": raw[f"rank_{i}"], "stage": stage,
+                      "falsifier": "No direct full-call gain while preserving all affected branches."})
+    return sorted(steps, key=lambda r: (r["rank"], groups[target_of(r["choice"])[0]]["weakest"]))
+
+
+def m2_geometry(group):
+    return [{k: r[k] for k in ("dims", "us", "vs_torch", "grid", "threads", "logical_GB_s",
+            "logical_TF_s") if k in r} for r in group["details"]]
+
+
+def m2_costs(task):
+    """Executable semantics and tradeoffs only, independent of all historical runs."""
+    if task.startswith("matmul"):
+        return (
+            "GEMM: grid=ceil(M/bm)*ceil(N/bn). Balance 80-CU fill and tile reuse. Each lane holds "
+            "bm*bn/(64*wm*wn) accumulators. f16_mmac steps 16 K values into FP32 vs 8 for f32_mmac. "
+            "K-major uses packed FP16 LDS and promotes pairs for FP32 MMAC. Prefetch costs VGPRs. "
+            "Double buffering doubles LDS. Minimize padding work on tails."
+            + (" Fused bias and SiLU need two FP16 rounding points. Accumulation order matters."
+               if task == "matmul_bias_silu_v1" else ""))
+    rows = ("One wave per row avoids inter-wave barriers. More waves reduce work per lane on wide rows. "
+            "Grid=ceil(M/rows_per_block). Preserve CU fill. A uint4 holds eight FP16 elements. ")
+    if task == "softmax_v1":
+        return rows + (
+            "half_regs caches the row. Its aligned vector path also retains exp values when "
+            "ceil(N/(threads_per_row*vec_width))<=4. Watch spills. two_pass rereads scalar data "
+            "for max, sum and output. Changing its vec_width alone has no effect.")
+    return rows + (
+        "Signed cancellation: fp32 drops residuals during accumulation and lane reduction. "
+        "compensated_fp32 keeps residuals across both, at higher instruction cost. "
+        "bounded_split_fp32 separates high and residual parts of bounded half inputs before independent "
+        "FP32 reductions. It avoids repeated compensation in merges and falls back for long rows.")
+
+
+def m2_recent(history, rid):
+    rows = []
+    for r in history:
+        if r.get("target") == rid:
+            rows.append({"round": r["round"], "mechanism": r["mechanism"], "promoted": r["promote"],
+                         "outcome": stall_reason(r), "knobs": r.get("knobs", {}),
+                         "direct": [d.get("median") for d in r.get("timing", {}).values()]})
+    return rows[-3:]
+
+
+def m2_plan_payload(current, groups, history, stage, remaining):
+    rows = []
+    memory = proposal_memory(current, history, groups)
+    for i, rid in enumerate(sorted(groups)):
+        item = groups[rid]
+        rows.append({"i": i, "group": rid, "implementation": item["implementation"],
+                     "choices": item["mechanisms"], "events": item["events"], "pending": item["pending"],
+                     "details": m2_geometry(item), "recent": m2_recent(history, rid),
+                     "pmc": item.get("same_graph_initial_pmc", {}).get("metrics")})
+    return {"task": current.task_key, "axes": list(current.abi.axes), "stage": stage, "remaining": remaining,
+            "tradeoffs": m2_costs(current.task_key),
+            "units": "vs_torch=PyTorch/HIP, us=median wall, direct=parent/trial. Logical rates are estimates.",
+            "groups": rows, "same_run_promotions": m2_experience(history, None),
+            "last_stall_reason": memory["last_stall_reason"],
+            "tried_knobs_by_target": {rid: [v.get("knobs", v["fingerprint"]) for v in entries]
+                                       for rid, entries in memory["tried_knobs_by_target"].items()}}
+
+
+def m2_coder_payload(data, history, group):
+    """A catalog decision needs the launch and knob domain. Only source edits need the code text."""
+    rid = data["binding"]["regime"]
+    task = data["binding"]["context"]["task_key"]
+    data["tradeoffs"] = m2_costs(task)
+    data["binding"] = {"regime": rid, "mechanism": data["binding"]["mechanism"],
+                       "identity": digest(data["binding"])}
+    data["contract"].pop("shapes", None)  # Geometry is already in the measured evidence.
+    if "current_failure" in data:
+        failure = dict(data["current_failure"])
+        for row in group["details"]:
+            failure["diagnostic"] = re.sub(r"\b" + re.escape(row["shape"]) + r"\b",
+                                           str(row["dims"]), failure["diagnostic"])
+        data["current_failure"] = failure
+    if group["weakest"] < 1.5:
+        data["same_run_hints"] = m2_experience(history, rid)
+    data["earlier_same_group"] = m2_recent(history, rid)
+    data["evidence"] = {"geometry": m2_geometry(group), "parent": group["implementation"],
+                        "pmc": group.get("same_graph_initial_pmc", {}).get("metrics")}
+    if "knobs" in data:
+        data["parent"].pop("source")
+        data["contract"] = {"task": task,
+                            "units": "vs_torch=PyTorch/HIP, us=full call, direct=parent/trial",
+                            "device": "gfx936, 80 CUs, 64 lanes/wave, 65536 B LDS"}
+        if "current_failure" in data:
+            data["current_failure"].pop("prior_source", None)
+    return data
 
 
 def proposal_identity(locked, actual):
