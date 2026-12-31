@@ -256,3 +256,38 @@ class MultiStage(unittest.TestCase):
             got = m2_decision(None,None,{"arm":"M2","model":"test"},self.parent,offer,
                               [self.sample(action="split")],None,state)
         self.assertEqual(got["choice"], choice)
+
+    def test_misaligned_b_core_slot_is_a_measured_refinement_not_a_stage_one_template(self):
+        from agent.hip_forge_actions import materialize_action
+        from optimization.hip_gfx936_library import extract_slots
+        name = "GEMM_MASKED_B_ORDER"
+        slot = "slot_patch/" + name
+        for task in ("matmul_v1", "matmul_bias_silu_v1"):
+            parent = build_safe_portfolio(task)
+            pipe = "kmajor_prefetch"
+            mech = "catalog/pipeline=" + pipe
+            proposal = dict(ticket="test", action="instantiate_skeleton", steps="pack", risk="tail",
+                            pipeline=pipe, bm=64, bn=64, bk=32, wm=2, wn=2, group_m=1, kk_dbuf=0)
+            for rid, arm in (("large_square", "M2"), ("irregular_tail", "F"), ("irregular_tail", "M2")):
+                lock = dict(regime=rid, mechanism=mech, source=variant_for(parent, rid).source_sha256,
+                            round=1, parent_bundle="C0")
+                variant, _ = materialize_action(parent, lock, proposal, tag="test", arm=arm, attempt=0)
+                exposed = arm == "M2" and rid == "irregular_tail"
+                self.assertEqual(name in extract_slots(variant.hip_source), exposed)
+            current = parent.with_variant(variant)
+            self.assertIn(slot, actions(current, "M2")[rid])
+            groups = {rid: dict(weakest=.91, mechanisms=[mech, slot], details=[])}
+            h = [self.sample(rid, mechanism=mech, promote=True)]
+            self.assertNotIn(slot, sched.m2_groups(groups, h, stage=1)[rid]["mechanisms"])
+            offer = sched.m2_groups(groups, h, stage=2)[rid]
+            self.assertIn("masked_b_stride", offer["events"])
+            self.assertIn(slot, offer["mechanisms"])
+            patch_lock = dict(lock, mechanism=slot, round=2, parent_bundle="P", source=variant.source_sha256)
+            edit = dict(ticket="test", action="slot_patch", steps="remap", risk="coverage", slot_id=name,
+                        replacement_code="return make_uint2(linear % columns, linear / columns);")
+            edited, _ = materialize_action(current, patch_lock, edit, tag="test", arm="M2", attempt=0)
+            self.assertEqual(edited.launch_spec, variant.launch_spec)
+            self.assertNotEqual(edited.source_sha256, variant.source_sha256)
+            self.assertEqual(extract_slots(edited.hip_source)[name]["body"].strip(), edit["replacement_code"])
+            h.append(self.sample(rid, round=2, mechanism=slot, action="slot_patch"))
+            self.assertNotIn(slot, sched.m2_groups(groups, h, stage=2)[rid]["mechanisms"])

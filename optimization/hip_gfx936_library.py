@@ -2761,6 +2761,7 @@ def make_mmac_gemm_kmaj_hip(
     pipeline: Literal["reg_prefetch", "reg_double_buffer"] = "reg_prefetch",
     kk_dbuf: bool = True,
     precision: Literal["f32_mmac", "f16_mmac"] = "f32_mmac",
+    masked_b_slot: bool = False,
     group_m: int = 8,
     split_k: int = 1,
     fused_epilogue: Literal["plain", "bias_silu_dual_round"] = "bias_silu_dual_round",
@@ -3065,6 +3066,18 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
     const int tile_n = blockIdx.x % num_pid_n;"""
     )
 
+    # The default mapping is the original one. The agent may only permute
+    # cooperative work, while the fixed body owns addresses, guards and stores.
+    b_indices = """            const int col_b = idx / BK2;
+            const int k2 = idx - col_b * BK2;"""
+    if masked_b_slot:
+        b_indices = """            const uint2 tile_pos = [](unsigned linear, unsigned columns, unsigned pairs) -> uint2 {
+                // @SLOT:GEMM_MASKED_B_ORDER
+                return make_uint2(linear / pairs, linear % pairs);
+                // @END_SLOT:GEMM_MASKED_B_ORDER
+            }(idx, BN, BK2);
+            const int col_b = tile_pos.x % BN;
+            const int k2 = tile_pos.y % BK2;"""
     title = ("K-major packed FP16 fragments, 16-deep MMAC with FP32 accumulation" if direct else
              "Silicon-discovered K-major Half-LDS exact-promote FP32 MMAC (zero LDS pad, 0 bank conflicts, deterministic Split-K)")
     src = f"""// {title}
@@ -3154,8 +3167,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             sA[buf][k2][row_a] = static_cast<unsigned int>(lo) | (static_cast<unsigned int>(hi) << 16);
         }}
         for (int idx = tid; idx < BN * BK2; idx += BLOCK_THREADS) {{
-            const int col_b = idx / BK2;
-            const int k2 = idx - col_b * BK2;
+{b_indices}
             const int gn = n0 + col_b;
             const int gk0 = k0 + (k2 << 1);
             unsigned short lo = 0u, hi = 0u;
@@ -3558,6 +3570,11 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
             "(visible locals: `row_x`, `lane_in_row`, `TPR`, `inv_n`, plus `xv`, `n_vec`, `cache_v`, `tail_col`, `tail_h`, `MAX_VECS` in `half_regs`, "
             "and `smem_w` when `TPR > 64`). Can unroll/dual-accumulate or fuse register passes while preserving FP32 centered variance contract."
         ),
+    },
+    "GEMM_MASKED_B_ORDER": {
+        "tier": "core",
+        "max_chars": 4096,
+        "description": "Map a linear lane assignment to (column, K pair) for masked row-major B reads.",
     },
     "GEMM_K_LOOP_SCHEDULE": {
         "tier": "core",

@@ -9,7 +9,7 @@ import time
 
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, sha
-from agent.hip_forge_schedule import StopBudget, m2_experience, stall_reason
+from agent.hip_forge_schedule import MASKED_B_SLOT, StopBudget, m2_experience, stall_reason
 from agent.hip_skeleton_agent import validate_xgrammar_schema
 from optimization.hip_geometry_routing import group_shapes, variant_for
 
@@ -225,6 +225,11 @@ def m2_plan_payload(current, groups, history, stage, remaining):
                      "choices": item["mechanisms"], "events": item["events"], "pending": item["pending"],
                      "details": m2_geometry(item), "recent": m2_recent(history, rid),
                      "pmc": item.get("same_graph_initial_pmc", {}).get("metrics")})
+        if "masked_b_stride" in item["events"]:
+            rows[-1]["source_opportunity"] = (
+                "Unaligned leading dimension disables vector loads. Consecutive lanes of the current "
+                "B loader walk K with row-major stride. Prefer a single GEMM_MASKED_B_ORDER slot "
+                "experiment on memory coalescing before repeating tile tuning.")
     return {"task": current.task_key, "axes": list(current.abi.axes), "stage": stage, "remaining": remaining,
             "tradeoffs": m2_costs(current.task_key),
             "units": "vs_torch=PyTorch/HIP, us=median wall, direct=parent/trial. Logical rates are estimates.",
@@ -253,6 +258,18 @@ def m2_coder_payload(data, history, group):
     data["earlier_same_group"] = m2_recent(history, rid)
     data["evidence"] = {"geometry": m2_geometry(group), "parent": group["implementation"],
                         "pmc": group.get("same_graph_initial_pmc", {}).get("metrics")}
+    if data["binding"]["mechanism"] == MASKED_B_SLOT:
+        data["parent"].pop("source")
+        data["contract"] = {
+            "task": task, "slot": "Body only of [](unsigned linear, unsigned columns, unsigned pairs) -> uint2",
+            "mapping": "Return make_uint2(column, k_pair). Cover each point of [0,columns) x [0,pairs) once. "
+                       "Adjacent wave64 lanes receive consecutive linear indices in [0,columns*pairs).",
+            "memory": "Each point reads two adjacent K rows at one column in row-major B[K,N] and writes "
+                      "LDS[k_pair][column]. Derive a new index mapping to minimize memory transactions. "
+                      "Use only integer arithmetic and these three arguments. Guards and all loads stay outside."
+        }
+        if "current_failure" in data:
+            data["current_failure"].pop("prior_source", None)
     if "knobs" in data:
         data["parent"].pop("source")
         family, choice = data["binding"]["mechanism"].split("/", 1)[1].split("=", 1)

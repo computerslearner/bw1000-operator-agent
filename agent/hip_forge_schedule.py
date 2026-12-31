@@ -140,6 +140,9 @@ def layout_class(mechanism):
     return None
 
 
+MASKED_B_SLOT = "slot_patch/GEMM_MASKED_B_ORDER"
+
+
 def m2_groups(groups, history, *, stage):
     """Apply stage permissions after ordinary eligibility, including cooldown and coverage."""
     require(stage in (1, 2), "unknown planning stage")
@@ -162,6 +165,11 @@ def m2_groups(groups, history, *, stage):
                     and r.get("challenge") and r.get("graph_key") for r in history)
         menu = [m for m in group["mechanisms"] if m.startswith("catalog/")
                 or stage == 2 and (m.startswith("split/") or slow and swept)]
+        if MASKED_B_SLOT in menu:
+            if any(r.get("target") == rid and r.get("mechanism") == MASKED_B_SLOT for r in history):
+                menu.remove(MASKED_B_SLOT)
+            else:
+                events.append("masked_b_stride")
         # On underperforming GEMM groups compare operand layouts before
         # tuning the same pipeline again. The Judge still chooses the implementation.
         contrast = None

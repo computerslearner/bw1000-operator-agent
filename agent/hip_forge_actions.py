@@ -231,7 +231,7 @@ def code_payload(current, locked, group, decision, recent, *, failure=None, opti
     return data
 
 
-def kmajor(task, rid, locked, attempt, knobs):
+def kmajor(task, rid, locked, attempt, knobs, *, masked_b_slot=False):
     from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip
     from optimization.hip_multishape import HIPRegimeVariant
     params = dict(knobs)
@@ -242,7 +242,8 @@ def kmajor(task, rid, locked, attempt, knobs):
     params["pipeline"] = {"kmajor_prefetch": "reg_prefetch", "kmajor_double_buffer": "reg_double_buffer"}[pipeline]
     params["kk_dbuf"] = bool(knobs["kk_dbuf"])
     params["fused_epilogue"] = "plain" if task == "matmul_v1" else "bias_silu_dual_round"
-    generated = make_mmac_gemm_kmaj_hip(symbol=f"km_r{locked['round']}_a{attempt}", split_k=1, **params)
+    generated = make_mmac_gemm_kmaj_hip(symbol=f"km_r{locked['round']}_a{attempt}", split_k=1,
+                                       masked_b_slot=masked_b_slot, **params)
     variant = HIPRegimeVariant(rid, generated.hip_source, generated.launch_spec, generated.primitive_id,
                                locked["parent_bundle"], locked["round"])
     require(not variant.launch_spec.workspace and not variant.launch_spec.extra_calls, "single kernel only")
@@ -271,7 +272,10 @@ def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True)
     else:
         knobs = {k: reply[k] for k in knobs_for(task, mechanism)}
         if "kk_dbuf" in knobs:
-            return kmajor(task, rid, locked, attempt, knobs)
+            # If a leading dimension breaks vector alignment every K tile takes the masked loop.
+            masked = arm == "M2" and slots and any(n % 8 or k % 8 for _, n, k in
+                                                   (r["values"] for r in group_shapes(current)[rid]))
+            return kmajor(task, rid, locked, attempt, knobs, masked_b_slot=masked)
         if task == "reduce_sum_v1" and knobs["accum_mode"] in ("compensated_fp32", "bounded_split_fp32"):
             from optimization.hip_forge_reduction import wave_sum
             return wave_sum(rid=rid, turn=locked["round"], attempt=attempt,
