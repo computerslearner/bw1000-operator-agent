@@ -39,9 +39,9 @@ class Limits:
 
 class Ledger:
     """Count attempts, including failed dispatches. Unknown usage prevents a fresh call."""
-    def __init__(self, limits, *, clock=time.monotonic):
+    def __init__(self, limits, *, clock=time.monotonic, start_time=None):
         self.limits, self.clock = limits, clock
-        self.start = clock()
+        self.start = clock() if start_time is None else start_time
         self.requests = self.tokens = self.rechecks = self.shape_windows = self.builds = 0
         self.unknown = False
 
@@ -69,8 +69,8 @@ class Ledger:
         self.ensure(requests=requests, tokens=2048 * requests, builds=20 + 2 * windows,
                     seconds=self.limits.challenge_seconds, windows=windows)
 
-    def window(self, size):
-        self.ensure(windows=size, builds=2 * size)
+    def window(self, size, *, final=False):
+        self.ensure(windows=size, builds=2 * size, final=final)
         self.shape_windows += size
         self.builds += 2 * size
 

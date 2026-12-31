@@ -22,7 +22,7 @@ from scripts.hip_v7_qwen_baseline import CPU, MODEL, URL, contracts, PROTOCOL_SH
 
 
 ROLE_PROBES = ("roles", "rewrite", "slot", "live", "fixed")
-START_PROBES = ("calibrate", "schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
+START_PROBES = ("search", "calibrate", "schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
 
 
 def deployment(root):
@@ -285,6 +285,7 @@ def check_catalog(engine, out, args, context):
 
 def worker(args):
     from runner.device import verify_assigned_device
+    from agent.hip_forge_protocol import ChargedGenerator, within_budget
     out = Path(args["out"])
     card = read(out / "device-selection.json")["selected"]
     key, pci = args["task"], card["pci_bus_id"]
@@ -301,7 +302,13 @@ def worker(args):
     context = {"run_id": out.parent.name + "/" + out.name, "task_key": key, "task_hash": engine.abi.task_hash,
                "pci": pci, "model": MODEL, "seed": args["seed"], "mode": args["mode"],
                "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
-    if args["experiment"] == "calibrate":
+    panel = args.get("index") is not None
+    if panel:
+        require(pci == args["pci"], "changed panel device")
+        context.update(cohort=args["cohort"], index=args["index"])
+        if args["experiment"] == "search":
+            context["arm"] = args["arm"]
+    elif args["experiment"] == "calibrate":
         context["arm"] = "M"
     elif args["experiment"] == "fixed":
         context["arm"] = "F"
@@ -313,13 +320,26 @@ def worker(args):
             context["test_channel"] = args["experiment"]
     save(out / "context.json", context)
     begin = time.monotonic()
-    if args["experiment"] == "calibrate":
+    if panel:
+        import signal
+        from agent.hip_forge_protocol import BudgetExpired
+        bounds = args["allowances"][args["experiment"]]
+        def expired(signum, frame):
+            raise BudgetExpired("maximum card reservation reached")
+        signal.signal(signal.SIGALRM, expired)
+        signal.setitimer(signal.ITIMER_REAL, bounds["seconds"])
+        if args["experiment"] == "generation":
+            transport = ChargedGenerator(transport, bounds, begin)
+    if args["experiment"] in ("calibrate", "search"):
         from agent.hip_forge_search import run_search
         from agent.hip_forge_schedule import Limits
         from agent.hip_forge_runtime import shared_start
         if read(Path(args["start"]) / "origin.json")["origin"] != "C0":
             _, baseline = shared_start(engine, context, args["start"], out)
-            summary = {"origin": "B", "eligible": False, "receipt": baseline}
+            summary = {"origin": "B", "eligible": False, "receipt": baseline,
+                       "ledger": dict(unknown_usage=False, requests=0, tokens=0, builds=0, shape_windows=0)}
+        elif panel:
+            summary = run_search(engine, transport, args, context, out, Limits(**bounds), start_time=begin)
         else:
             limits = Limits(2, 10, 140000, 2700, 240, 450, 300, 800)
             summary = run_search(engine, transport, dict(args, calibrate=True), context, out, limits, pilot=True)
@@ -343,9 +363,16 @@ def worker(args):
         summary = check_roles(engine, transport, args, context, out)
     else:
         summary = run_generation(engine, args, out, context, transport, safety)
+    spent = time.monotonic() - begin
+    extra = {}
+    if panel:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        usage = transport.accounting() if args["experiment"] == "generation" else summary["ledger"]
+        extra.update(usage=usage, within_budget=within_budget(bounds, usage, spent), limits=bounds)
     save(out / "result.json", {"context": context, "initial": summary, "safety_id": safety_id,
                                "safety_verification": sha(verification),
-                               "elapsed": time.monotonic() - begin, "formal_performance_eligible": False})
+                               "elapsed": spent, "formal_performance_eligible": False, **extra})
+    require(extra.get("within_budget", True), "unaccounted cost or budget exceeded")
     print(key, args["experiment"], summary.get("origin"), summary.get("attempts"), flush=True)
 
 
@@ -356,7 +383,10 @@ def main(argv=None):
     parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
-    parser.add_argument("--seed", type=int, required=True)
+    sampling = parser.add_mutually_exclusive_group(required=True)
+    sampling.add_argument("--seed", type=int)
+    sampling.add_argument("--index", type=int, choices=(0, 1, 2))
+    parser.add_argument("--arm", choices=("M", "K", "F"))
     parser.add_argument("--safety", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--profile-initial", action="store_true")
@@ -366,14 +396,19 @@ def main(argv=None):
     commit, tasks = deployment(ROOT)
     require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
     out = args.out.resolve()
-    out.mkdir(parents=True, exist_ok=False)
     request = {**vars(args), "out": str(out), "safety": str(args.safety.resolve()),
                "commit": commit, "shape_hash": tasks[args.task][1]}
+    if args.index is not None:
+        from agent.hip_forge_protocol import plan
+        request = plan(request)
+    else:
+        require(args.experiment != "search" and not args.arm, "panel requires a sealed sample")
+    out.mkdir(parents=True, exist_ok=False)
     save(out / "request-plan.json", request)
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",
                                               preferred_card=args.card, samples=5)
     require(selected["runtime_index"] == args.card, "requested card unavailable")
-    if args.experiment in ("generation", "calibrate", *ROLE_PROBES):
+    if args.experiment in ("generation", "search", "calibrate", *ROLE_PROBES):
         model_check()
     pci = selected["pci_bus_id"]
     lock = ROOT.parent.parent / (".card-" + pci.replace(":", "_") + ".lock")

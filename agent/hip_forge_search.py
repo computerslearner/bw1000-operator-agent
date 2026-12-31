@@ -10,14 +10,14 @@ from agent.hip_forge_actions import (
 from agent.hip_forge_generation import digest, save, _public
 from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
 from analysis.hip_forge_mechanism import difference
-from agent.hip_forge_promotion import challenge
+from agent.hip_forge_promotion import challenge, inspect_unchanged, preserved
 from agent.hip_forge_roles import (
     JUDGE, ModelFailure, binding, choices, invoke, judge_payload, judge_schema, repair_binding, verify_binding,
 )
 from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
 from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection
 from agent.hip_skeleton_agent import GateOutcome, materialize_candidate_variant
-from optimization.hip_forge_gates import admit
+from optimization.hip_forge_gates import admit, measure, replay
 from optimization.hip_forge_profile import attach
 from optimization.hip_geometry_routing import group_shapes, verify_routes
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
@@ -29,6 +29,46 @@ def summarize(outcome):
             "timing": {s: {k: round(r[k], 5) for k in ("median", "max_iqr", "aa_drift") if k in r}
                        for s, r in rows.items()}, "promote": outcome["promote"], "reasons": outcome["reasons"],
             "local_gains": outcome["local_gains"], "rechecks": outcome["rechecks"]}
+
+
+def protection(anchor, history):
+    """Keep each previously earned threshold across unrelated portfolio launches."""
+    protected = dict(anchor["wall"])
+    for item in history:
+        if item.get("promote"):
+            for sid, speed in item["confirmed_speed"].items():
+                protected[sid] = max(protected[sid], speed)
+    return protected
+
+
+def final_guard(engine, out, current, anchor, final, history, budget):
+    """Assess final allocation and dispatch on the changed code paths, with no score selection."""
+    from optimization.hip_geometry_routing import graph_map
+    before = graph_map(read(anchor["report"]))
+    last = verify_routes(current, read(final["report"]))
+    changed = sorted(k for k in before if before[k]["code_and_launch_sha256"]
+                     != last[k]["code_and_launch_sha256"])
+    flags = inspect_unchanged(anchor, final, changed, protected=protection(anchor, history))
+    status = {"changed": changed, "flags": flags, "state": "verified"}
+    if flags:
+        status["state"] = "unresolved"
+        if budget.rechecks < 2:
+            folder = out / "final-vs-origin"
+            try:
+                budget.ensure(windows=5 * len(flags), builds=10 * len(flags), final=True)
+                budget.rechecks += 1
+                pair = measure(engine, anchor, final, sorted(flags), folder,
+                               before_window=lambda count: budget.window(count, final=True))
+                require(replay(folder) == pair, "changed terminal evidence")
+                status["pair"] = pair
+                if preserved(pair, flags):
+                    status["state"] = "verified_by_direct_pair"
+                elif any(d["status"] == "loss" for d in pair["shapes"].values()):
+                    status["state"] = "confirmed_loss"
+            except StopBudget:
+                status["reason"] = "insufficient_terminal_budget"
+    save(out / "final-guard.json", status)
+    return status
 
 
 def request_decision(*, transport, budget, context, current, receipt, offer, history, folder):
@@ -52,7 +92,8 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
     verify()
     result = challenge(
         engine=engine, parent=current, parent_eval=receipt, anchor_eval=anchor, trial=trial, folder=path,
-        context=context, seen={r["graph_key"] for r in history if r.get("graph_key")},
+        context=context, protected=protection(anchor, history),
+        seen={r["graph_key"] for r in history if r.get("graph_key")},
         rechecks=int(budget.rechecks < 2), before_window=budget.window, before_build=budget.build)
     budget.rechecks += result["rechecks"]
     if "diagnostic" in result:
@@ -70,6 +111,9 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
                                                        "static_after")} for sid, f in facts["changes"].items()}
     if result["promote"]:
         verify()
+        record["confirmed_speed"] = {
+            sid: min(result["candidate"]["wall"][sid], result["reload"]["wall"][sid])
+            for sid in result["affected"]}
         return path / "confirmed.json", None
     return None, None
 
@@ -167,7 +211,7 @@ def pilot_actions(permissions, channel):
     return permissions
 
 
-def run_search(engine, transport, args, context, out, limits, *, pilot=False):
+def run_search(engine, transport, args, context, out, limits, *, pilot=False, start_time=None):
     current, anchor = shared_start(engine, context, args["start"], out, pilot=pilot and not args.get("calibrate"))
     initial_profile = None
     if not pilot or args.get("calibrate"):
@@ -185,11 +229,12 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
     if channel == "slot":
         current, anchor = pilot_slot_start(engine, current, anchor, out, context)
         marker = out / "slot-start.json"
-    budget = Ledger(limits)
+    budget = Ledger(limits, start_time=start_time)
     history = []
     receipt = anchor
     stop = "round_limit"
     plan_hash = None
+    prefix = None
     for turn in range(1, limits.rounds + 1):
         begin = time.monotonic()
         folder = out / f"round-{turn:02d}"
@@ -240,6 +285,17 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
         if installed:
             current, receipt = restore(installed, engine.store, context=context)
             marker = installed
+        if turn == 8 and not pilot and not stop.startswith("budget:") and stop != "model_failure":
+            # An independent read-only milestone. Scores must not feed the next decision.
+            try:
+                budget.ensure(builds=10, seconds=limits.final_seconds / 2)
+                budget.build()
+                prefix, status = evaluate(engine, current, out / "prefix-08", reference=read(receipt["report"]))
+                require(status.passed and prefix["candidate_id"] == receipt["candidate_id"]
+                        and verify_routes(current, read(prefix["report"]))
+                        == verify_routes(current, read(receipt["report"])), "invalid milestone")
+            except StopBudget as exc:
+                stop = "budget:" + str(exc)
         item.update(selected=receipt["candidate_id"], checkpoint=str(marker),
                     budget=budget.snapshot(), elapsed=time.monotonic() - begin)
         save(folder / "settled.json", item)
@@ -253,9 +309,11 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
     require(status.passed and last["candidate_id"] == receipt["candidate_id"]
             and verify_routes(selected, read(last["report"])) == verify_routes(selected, read(receipt["report"])),
             "independent final verification failed")
+    guard = final_guard(engine, out, selected, anchor, last, history, budget) if not pilot else None
     origin = "controlled_template" if channel == "slot" else "C0"
     return {"origin": origin, "controlled": bool(channel), "arm": context["arm"], "plan_hash": plan_hash,
-            "pilot": pilot, "baseline": anchor,
+            "terminal": guard, "release": bool(guard and guard["state"].startswith("verified")),
+            "pilot": pilot, "baseline": anchor, "prefix": prefix,
             "rounds": history, "selected": str(marker), "final": last, "final_seconds": time.monotonic()-begin,
             "ledger": budget.snapshot(), "stop": stop}
 

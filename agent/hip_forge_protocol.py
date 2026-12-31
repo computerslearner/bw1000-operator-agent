@@ -1,0 +1,142 @@
+"""Pre-registered Qwen development cohort. Private samples stay on the execution host."""
+from __future__ import annotations
+
+from dataclasses import asdict
+import json
+from pathlib import Path
+import time
+
+from agent.hip_forge_generation import digest
+from agent.hip_forge_runtime import read, require, sha
+from agent.hip_forge_schedule import Limits, StopBudget, round_limit
+from optimization.hip_multishape import partition_task_shapes
+from optimization.shape_registry import task_shapes
+from runner.contract import ROOT
+from scripts.hip_v7_qwen_baseline import MODEL
+
+
+CONFIG = ROOT / "configs/hip_forge_q07.json"
+
+
+class BudgetExpired(BaseException):
+    """Hard stop must not be caught as a retryable network or candidate failure."""
+
+
+def cohort():
+    config = read(CONFIG)
+    require(config["model"] == MODEL and config["temperature"] == 0.2
+            and config["generation"] == "body" and config["completion_limit"] == 4096
+            and config["prefix"] == 8 and config["separation"] == "development_only",
+            "changed model or cohort")
+    require(len(config["tasks"]) == 10 and len(set(config["core"])) == 4
+            and set(config["core"]) < set(config["tasks"]), "changed panel")
+    order = config["arm_order"]
+    require(len(order) == 3 and all(sorted(row) == ["F", "K", "M"] for row in order)
+            and all(len(set(col)) == 3 for col in zip(*order)), "unbalanced order")
+    return config
+
+
+def private_draws(config, path):
+    require(path.is_file() and not path.is_symlink() and not path.stat().st_mode & 0o077
+            and sha(path) == config["sampling_sha256"], "private sample file unavailable or changed")
+    data = read(path)
+    draws = data["draws"]
+    require(data["protocol"] == config["protocol"] and len(draws) == len(set(draws)) == 3
+            and all(type(d) is int and 0 < d < 2**31 for d in draws), "invalid samples")
+    return draws
+
+
+def arms(config, task, index):
+    require(task in config["tasks"] and type(index) is int and 0 <= index < 3, "invalid cohort member")
+    return list(config["arm_order"][index]) if task in config["core"] else ["M"]
+
+
+def allowances(config, task):
+    groups = partition_task_shapes(task, task_shapes(task))
+    band = config["bands"][str(len(groups))]
+    require(1 <= max(map(len, groups.values())) <= 4, "unbudgeted initial grouping")
+    cap = round_limit(len(groups))
+    limit = Limits(cap, band["requests"], band["tokens"],
+                   cap * band["round_seconds"] + band["final_seconds"],
+                   band["final_seconds"], band["round_seconds"], band["shape_windows"], band["builds"])
+    return {"config": digest(config), "groups": len(groups), "search": asdict(limit),
+            "generation": {"requests": config["origin_requests"], "tokens": config["origin_tokens"],
+                           "seconds": band["origin_seconds"]}}
+
+
+def stem(task, index):
+    return f"{task}-d{index}-"
+
+
+def plan(args, root=ROOT):
+    """Only designated devices, sealed samples, initial receipts and the registered order."""
+    config = cohort()
+    key, index = args["task"], args["index"]
+    order = arms(config, key, index)
+    placement = config["tasks"][key]
+    run = root.parent
+    samples = private_draws(config, run.parent / "q07-protocol/draws.json")
+    mode, arm = args["experiment"], args.get("arm")
+    require(args.get("seed") is None and args["mode"] == "body" and args["max_tokens"] == 4096
+            and args["card"] == placement["card"] and mode in ("search", "generation")
+            and Path(args["safety"]).resolve() == (run.parent / placement["safety"]).resolve(),
+            "unregistered setup")
+    panel = run / "observations/q07"
+    prefix = stem(key, index)
+    origin = panel / (prefix + "origin")
+    if mode == "generation":
+        require(not arm and not args.get("start") and args["profile_initial"], "invalid generation")
+        expected = origin
+    else:
+        require(arm in order and not args["profile_initial"] and args.get("start")
+                and Path(args["start"]).resolve() == origin, "unregistered arm or baseline")
+        expected = panel / (prefix + arm)
+        for member in ["origin", *order[:order.index(arm)]]:
+            other = panel / (prefix + member)
+            result = read(other / "result.json")
+            ctx = result["context"]
+            require(ctx["commit"] == args["commit"] and ctx["task_key"] == key
+                    and ctx["seed"] == samples[index] and ctx["pci"] == placement["pci"]
+                    and ctx["cohort"] == digest(config) and ctx.get("arm", "origin") == member
+                    and result["within_budget"], "incomplete preceding arm")
+    require(Path(args["out"]).resolve() == expected, "duplicate or foreign trajectory")
+    return {**args, "seed": samples[index], "cohort": digest(config), "pci": placement["pci"],
+            "allowances": allowances(config, key)}
+
+
+class ChargedGenerator:
+    """Bound the initial calls separately from optimization. Reserve time for a verified return."""
+    def __init__(self, transport, bounds, begin, clock=time.monotonic):
+        self.inner, self.bounds, self.begin, self.clock = transport, bounds, begin, clock
+        self.requests = self.tokens = 0
+        self.unknown = False
+
+    def invoke(self, **kwargs):
+        payload = json.dumps(kwargs["user_payload"], ensure_ascii=False, sort_keys=True)
+        worst = len(payload.encode()) + len(kwargs["system_prompt"].encode()) + 512 + kwargs["max_tokens"]
+        remaining = self.bounds["seconds"] - (self.clock() - self.begin)
+        if (self.unknown or self.requests >= self.bounds["requests"]
+                or self.tokens + worst > self.bounds["tokens"] or remaining <= 150):
+            raise StopBudget("origin reserve")
+        self.inner.timeout_s = min(self.inner.timeout_s, remaining - 120)
+        self.requests += 1
+        try:
+            return self.inner.invoke(**kwargs)
+        finally:
+            path = kwargs["receipt_dir"] / "request-state.json"
+            row = read(path) if path.is_file() else {}
+            usage = [row.get(k) for k in ("prompt_tokens", "completion_tokens")]
+            if all(type(v) is int and v > 0 for v in usage):
+                self.tokens += sum(usage)
+            else:
+                self.unknown = True
+
+    def accounting(self):
+        return {"requests": self.requests, "tokens": self.tokens, "unknown_usage": self.unknown}
+
+
+def within_budget(plan, usage, duration):
+    if usage["unknown_usage"] or not 0 <= duration <= plan["seconds"]:
+        return False
+    return all(type(usage.get(k)) is int and 0 <= usage[k] <= plan[k]
+               for k in ("requests", "tokens", "builds", "shape_windows") if k in plan)

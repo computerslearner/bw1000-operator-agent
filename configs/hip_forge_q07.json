@@ -1,0 +1,124 @@
+{
+  "protocol": "qwen-v7v2-development",
+  "sampling_sha256": "74b5a36a53cb1b22d31c78855b38fdec7496c1543dda53eba52147fe8c75804e",
+  "model": "Qwen3.8-Flash-Next",
+  "temperature": 0.2,
+  "generation": "body",
+  "completion_limit": 4096,
+  "origin_requests": 5,
+  "origin_tokens": 96000,
+  "prefix": 8,
+  "arm_order": [
+    [
+      "M",
+      "K",
+      "F"
+    ],
+    [
+      "K",
+      "F",
+      "M"
+    ],
+    [
+      "F",
+      "M",
+      "K"
+    ]
+  ],
+  "core": [
+    "matmul_v1",
+    "reduce_sum_v1",
+    "matmul_bias_silu_v1",
+    "softmax_v1"
+  ],
+  "tasks": {
+    "matmul_v1": {
+      "card": 4,
+      "pci": "0000:86:00.0",
+      "safety": "schedule-17a5b7910/observations/q02-balance"
+    },
+    "rmsnorm_v1": {
+      "card": 4,
+      "pci": "0000:86:00.0",
+      "safety": "safe2-a1d9108eb/observations/q02"
+    },
+    "add_relu_fp16_v1": {
+      "card": 4,
+      "pci": "0000:86:00.0",
+      "safety": "safe2-a1d9108eb/observations/q02"
+    },
+    "reduce_sum_v1": {
+      "card": 5,
+      "pci": "0000:b8:00.0",
+      "safety": "safe2-a1d9108eb/observations/q02"
+    },
+    "layernorm_compat_v1": {
+      "card": 5,
+      "pci": "0000:b8:00.0",
+      "safety": "schedule-17a5b7910/observations/q02-balance"
+    },
+    "silu_fp16_dev_v1": {
+      "card": 5,
+      "pci": "0000:b8:00.0",
+      "safety": "safe2-a1d9108eb/observations/q02"
+    },
+    "matmul_bias_silu_v1": {
+      "card": 6,
+      "pci": "0000:bf:00.0",
+      "safety": "safe2-a1d9108eb/observations/q02"
+    },
+    "swiglu_fp16_v1": {
+      "card": 6,
+      "pci": "0000:bf:00.0",
+      "safety": "safe2-a1d9108eb/observations/q02"
+    },
+    "softmax_v1": {
+      "card": 7,
+      "pci": "0000:9e:00.0",
+      "safety": "safe2-a1d9108eb/observations/q02"
+    },
+    "residual_rmsnorm_v1": {
+      "card": 7,
+      "pci": "0000:9e:00.0",
+      "safety": "safe2-a1d9108eb/observations/q02"
+    }
+  },
+  "bands": {
+    "4": {
+      "origin_seconds": 420,
+      "round_seconds": 150,
+      "final_seconds": 120,
+      "requests": 49,
+      "tokens": 352000,
+      "shape_windows": 700,
+      "builds": 1900
+    },
+    "5": {
+      "origin_seconds": 600,
+      "round_seconds": 180,
+      "final_seconds": 150,
+      "requests": 57,
+      "tokens": 400000,
+      "shape_windows": 780,
+      "builds": 2140
+    },
+    "6": {
+      "origin_seconds": 900,
+      "round_seconds": 440,
+      "final_seconds": 240,
+      "requests": 65,
+      "tokens": 448000,
+      "shape_windows": 860,
+      "builds": 2380
+    }
+  },
+  "gates": {
+    "hit": 90,
+    "challenge": 95,
+    "negative": 0,
+    "relative_to_frozen": 1,
+    "autonomous_per_draw": 9,
+    "autonomous_per_task": 2
+  },
+  "separation": "development_only"
+}
