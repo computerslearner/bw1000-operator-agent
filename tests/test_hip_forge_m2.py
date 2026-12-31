@@ -391,15 +391,12 @@ class MultiStage(unittest.TestCase):
             current = parent.with_variant(variant)
             self.assertIn(slot, actions(current, "M2")[rid])
             groups = {rid: dict(weakest=.91, mechanisms=[mech, slot], details=[], implementation=variant.primitive_id)}
-            rotate = "slot_patch/GEMM_MASKED_A_ROTATION"
-            self.assertIn(rotate, actions(current, "M2")[rid])
-            groups[rid]["mechanisms"].append(rotate)
+            self.assertNotIn("slot_patch/GEMM_MASKED_A_ROTATION", actions(current, "M2")[rid])
             h = [self.sample(rid, mechanism=mech, promote=True)]
             self.assertNotIn(slot, sched.m2_groups(groups, h, stage=1)[rid]["mechanisms"])
             offer = sched.m2_groups(groups, h, stage=2)[rid]
             self.assertIn("masked_b_stride", offer["events"])
             self.assertIn(slot, offer["mechanisms"])
-            self.assertNotIn(rotate, offer["mechanisms"])
             patch_lock = dict(lock, mechanism=slot, round=2, parent_bundle="P", source=variant.source_sha256)
             edit = dict(ticket="test", action="slot_patch", steps="remap", risk="coverage", slot_id=name,
                         replacement_code="return make_uint2(linear % columns, linear / columns);")
@@ -410,32 +407,8 @@ class MultiStage(unittest.TestCase):
             h.append(self.sample(rid, round=2, mechanism=slot, action="slot_patch", promote=True))
             self.assertNotIn(slot, sched.m2_groups(groups, h, stage=2)[rid]["mechanisms"])
             groups[rid]["implementation"] = edited.primitive_id
-            self.assertIn(rotate, sched.m2_groups(groups, h, stage=2)[rid]["mechanisms"])
             groups[rid]["weakest"] = 1.7
             self.assertEqual({}, sched.m2_groups(groups, h, stage=2))
-
-    def test_rotation_changes_the_same_physical_address_on_a_writes_and_fragment_reads(self):
-        from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip
-        for precision in ("f16_mmac", "f32_mmac"):
-            for overlap in (False, True):
-                k = make_mmac_gemm_kmaj_hip(precision=precision, kk_dbuf=overlap, fused_epilogue="plain",
-                                            masked_slots=True)
-                words = [line for line in k.hip_source.splitlines() if "sA[buf]" in line]
-                self.assertGreaterEqual(len(words), 6)
-                for line in words:
-                    self.assertEqual(line.count("sA[buf]"), line.count("a_column("))
-                self.assertIn("GEMM_MASKED_A_ROTATION", k.hip_source)
-
-    def test_rotation_coder_receives_offset_scope_separate_from_the_callers_address(self):
-        data = dict(binding={"regime":"irregular_tail","mechanism":sched.MASKED_A_SLOT,
-                             "context":{"task_key":"matmul_v1"}}, parent={"source":"caller"},
-                    contract={}, only_editable_body="return 0u;")
-        group = dict(details=[], weakest=1.1, implementation="packed")
-        result = roles.m2_coder_payload(data, [], group)
-        self.assertEqual(result["contract"]["arguments"], ["k_pair", "rows", "pairs"])
-        self.assertIn("offset", result["contract"]["mapping"])
-        self.assertNotIn("row +", result["contract"]["mapping"])
-        self.assertNotIn("source", result["parent"])
 
     def test_masked_pipeline_requires_two_stages_and_a_measured_b_edit(self):
         from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip, extract_slots

@@ -2714,7 +2714,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     )
 
 
-def _kmajor_f16_body(kk_dbuf: bool, a_word) -> str:
+def _kmajor_f16_body(kk_dbuf: bool) -> str:
     # Wave quarters consume four consecutive K values. LDS already holds each
     # adjacent pair as a dword. Join two planes without promoting to float.
     return f"""        constexpr int SLOTS = {2 if kk_dbuf else 1};
@@ -2724,7 +2724,7 @@ def _kmajor_f16_body(kk_dbuf: bool, a_word) -> str:
             #pragma unroll
             for (int i = 0; i < TM; ++i) {{
                 const int m = (wave_m * TM + i) * 16 + r;
-                const uint2 x = make_uint2({a_word("kp", "m")}, {a_word("kp + 1", "m")});
+                const uint2 x = make_uint2(sA[buf][kp][m], sA[buf][kp + 1][m]);
                 va[slot][i] = __builtin_bit_cast(hlk_f16x4, x);
             }}
             #pragma unroll
@@ -2963,18 +2963,14 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
         }}
     }}"""
 
-    def a_word(plane, row):
-        col = f"a_column({plane}, {row})" if masked_slots else row
-        return f"sA[buf][{plane}][{col}]"
-
     if direct:
-        compute_body = _kmajor_f16_body(kk_dbuf, a_word)
+        compute_body = _kmajor_f16_body(kk_dbuf)
     elif kk_dbuf:
         compute_body = """        unsigned int ah[2][TM], bh[2][TN];
         const int base_m = wave_m * TM * 16 + r;
         const int base_n = wave_n * TN * 16 + r;
         #pragma unroll
-        for (int ti = 0; ti < TM; ++ti) ah[0][ti] = @FIRST_A@;
+        for (int ti = 0; ti < TM; ++ti) ah[0][ti] = sA[buf][g][base_m + ti * 16];
         #pragma unroll
         for (int tj = 0; tj < TN; ++tj) bh[0][tj] = sB[buf][g][base_n + tj * 16];
         #pragma unroll
@@ -2983,7 +2979,7 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
             if (s + 1 < KK_STEPS) {
                 const int k2 = (s + 1) * 4 + g;
                 #pragma unroll
-                for (int ti = 0; ti < TM; ++ti) ah[c ^ 1][ti] = @NEXT_A@;
+                for (int ti = 0; ti < TM; ++ti) ah[c ^ 1][ti] = sA[buf][k2][base_m + ti * 16];
                 #pragma unroll
                 for (int tj = 0; tj < TN; ++tj) bh[c ^ 1][tj] = sB[buf][k2][base_n + tj * 16];
             }
@@ -3015,7 +3011,7 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
             hlk_f32x2 va[TM], vb[TN];
             #pragma unroll
             for (int ti = 0; ti < TM; ++ti) {
-                const unsigned int h = @NEXT_A@;
+                const unsigned int h = sA[buf][k2][base_m + ti * 16];
                 const float2 f = __half22float2(*reinterpret_cast<const __half2*>(&h));
                 va[ti] = {f.x, f.y};
             }
@@ -3034,8 +3030,6 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
             }
         }"""
 
-    compute_body = compute_body.replace("@FIRST_A@", a_word("g", "base_m + ti * 16"))
-    compute_body = compute_body.replace("@NEXT_A@", a_word("k2", "base_m + ti * 16"))
     fast_loop_body = (
         """            for (int kt = kt_start; kt < kt_full_end; ++kt) {
                 const int cur = (kt - kt_start) & 1;
@@ -3076,19 +3070,7 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
     # cooperative work, while the fixed body owns addresses, guards and stores.
     b_indices = """            const int col_b = idx / BK2;
             const int k2 = idx - col_b * BK2;"""
-    a_layout = ""
     if masked_slots:
-        # Rotation preserves the logical row order and allocation. Every writer
-        # and MMAC operand reader uses the same plane-specific address.
-        a_layout = """
-    auto a_column = [](unsigned plane, unsigned row) -> unsigned {
-        const unsigned shift = [](unsigned k_pair, unsigned rows, unsigned pairs) -> unsigned {
-            // @SLOT:GEMM_MASKED_A_ROTATION
-            return 0u;
-            // @END_SLOT:GEMM_MASKED_A_ROTATION
-        }(plane, BM, BK / 2);
-        return (row + shift % BM) % BM;
-    };"""
         b_indices = """            const uint2 tile_pos = [](unsigned linear, unsigned columns, unsigned pairs) -> uint2 {
                 // @SLOT:GEMM_MASKED_B_ORDER
                 return make_uint2(linear / pairs, linear % pairs);
@@ -3159,7 +3141,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     const int g = lane >> 4;
 
     __shared__ unsigned int sA[STAGES][BK / 2][BM];
-    __shared__ unsigned int sB[STAGES][BK / 2][BN];{a_layout}
+    __shared__ unsigned int sB[STAGES][BK / 2][BN];
 
     hlk_f32x4 acc[TM][TN];
     #pragma unroll
@@ -3203,7 +3185,7 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
             if (gm < HIP_DIM_M && (gk0 + 1) < HIP_DIM_K) {{
                 hi = __half_as_ushort(a[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_K) + gk0 + 1]);
             }}
-            {a_word("k2", "row_a")} = static_cast<unsigned int>(lo) | (static_cast<unsigned int>(hi) << 16);
+            sA[buf][k2][row_a] = static_cast<unsigned int>(lo) | (static_cast<unsigned int>(hi) << 16);
         }}
         for (int idx = tid; idx < BN * BK2; idx += BLOCK_THREADS) {{
 {b_indices}
@@ -3259,10 +3241,10 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
                     const int elem = idx << 3;
                     const int row_a = elem / BK;
                     const int k2 = (elem - row_a * BK) >> 1;
-                    {a_word("k2 + 0", "row_a")} = reg_a[it].x;
-                    {a_word("k2 + 1", "row_a")} = reg_a[it].y;
-                    {a_word("k2 + 2", "row_a")} = reg_a[it].z;
-                    {a_word("k2 + 3", "row_a")} = reg_a[it].w;
+                    sA[buf][k2 + 0][row_a] = reg_a[it].x;
+                    sA[buf][k2 + 1][row_a] = reg_a[it].y;
+                    sA[buf][k2 + 2][row_a] = reg_a[it].z;
+                    sA[buf][k2 + 3][row_a] = reg_a[it].w;
                 }}
             }}
             #pragma unroll
@@ -3609,11 +3591,6 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
         "tier": "core",
         "max_chars": 4096,
         "description": "Schedule load, MMAC and synchronization on the two masked LDS stages.",
-    },
-    "GEMM_MASKED_A_ROTATION": {
-        "tier": "core",
-        "max_chars": 4096,
-        "description": "Rotate the LDS row address as a function of the packed K plane, on writes and reads.",
     },
     "GEMM_MASKED_B_ORDER": {
         "tier": "core",

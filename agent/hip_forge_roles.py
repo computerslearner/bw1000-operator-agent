@@ -10,7 +10,7 @@ import time
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, sha
 from agent.hip_forge_schedule import (
-    MASKED_A_SLOT, MASKED_B_SLOT, MASKED_PIPELINE, StopBudget, m2_experience, stall_reason,
+    MASKED_B_SLOT, MASKED_PIPELINE, StopBudget, m2_experience, stall_reason,
 )
 from agent.hip_skeleton_agent import validate_xgrammar_schema
 from optimization.hip_forge_gates import NOISE
@@ -130,7 +130,7 @@ def m2_order(groups):
     """Present unresolved interactions and actual geometric performance gaps before easy work."""
     def priority(rid):
         group = groups[rid]
-        focused = {"split_available", "masked_b_stride", "masked_a_layout", "masked_pipeline"}.intersection(
+        focused = {"split_available", "masked_b_stride", "masked_pipeline"}.intersection(
             group.get("events", ()))
         deficit = sum(max(0., math.log(1.5 / max(1e-9, row["vs_torch"]))) for row in group["details"])
         risk = max((row.get("wall_iqr", 0.) for row in group["details"] if row["vs_torch"] < 1.5),
@@ -273,10 +273,6 @@ def m2_plan_payload(current, groups, history, stage, remaining):
                 "Unaligned leading dimension disables vector loads. Consecutive lanes of the current "
                 "B loader walk K with row-major stride. Prefer a single GEMM_MASKED_B_ORDER slot "
                 "experiment on memory coalescing before repeating tile tuning.")
-        if "masked_a_layout" in item["events"]:
-            rows[-1]["source_opportunity"] = (
-                "B ordering already promoted. Adjacent masked A stores can map different K planes "
-                "to the same LDS bank. Test one plane rotation if store conflicts are plausible.")
         if "masked_pipeline" in item["events"]:
             rows[-1]["source_opportunity"] = (
                 "B ordering already promoted. Two LDS stages allocated, yet the masked loop uses "
@@ -310,7 +306,7 @@ def m2_coder_payload(data, history, group):
     data["evidence"] = {"geometry": m2_geometry(group), "parent": group["implementation"],
                         "pmc": group.get("same_graph_initial_pmc", {}).get("metrics")}
     mechanism = data["binding"]["mechanism"]
-    if mechanism in (MASKED_B_SLOT, MASKED_A_SLOT, MASKED_PIPELINE) or "knobs" in data:
+    if mechanism in (MASKED_B_SLOT, MASKED_PIPELINE) or "knobs" in data:
         data["parent"].pop("source")
         if "current_failure" in data:
             data["current_failure"].pop("prior_source", None)
@@ -324,17 +320,6 @@ def m2_coder_payload(data, history, group):
             "goal": "Overlap masked memory traffic with MMAC. Preserve dependencies with fewer barriers. "
                     "Accumulate each tile once in increasing order. Synchronize writes before reading "
                     "and finish all reads before reusing a buffer. No raw indexing or other calls."
-        }
-    if mechanism == MASKED_A_SLOT:
-        data["contract"] = {
-            "task": task, "slot": "Body only of [](unsigned k_pair, unsigned rows, unsigned pairs) -> unsigned",
-            "arguments": ["k_pair", "rows", "pairs"],
-            "mapping": "Return only the cyclic offset in words for plane k_pair. The caller adds the "
-                       "offset and wraps the address. Only the three listed arguments are in scope. "
-                       "Use a single unsigned integer return expression that varies across planes.",
-            "memory": "Consider 32 word banks as a hypothesis. Consecutive lanes store into successive "
-                      "planes 0 through pairs-1, initially spaced rows words apart. MMAC reads are "
-                      "contiguous within each plane. Spread stores while keeping address cost low."
         }
     if mechanism == MASKED_B_SLOT:
         data["contract"] = {
