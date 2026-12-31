@@ -120,6 +120,9 @@ def load_graphs(source_root, shapes, plan, *, progress=None):
     import os
     expected = os.environ.get("HLK_PREPARED_LAUNCH_BINDING")
     use_prepared = expected is not None
+    strict = os.environ.get("HLK_FORBID_CTYPE_FALLBACK") == "1"
+    if strict and not use_prepared:
+        raise RuntimeError("strict device scoring requires a prepared launcher binding")
     if use_prepared and json.loads(expected) != prepared_launch_binding():
         raise ValueError("prepared host launcher differs from the selected scoring backend")
     kernels, records = {}, []
@@ -131,6 +134,8 @@ def load_graphs(source_root, shapes, plan, *, progress=None):
         row = package["cases"][key]
         graph = LaunchGraph(row["graph"],row["io"])
         kernels[shape] = prepare_launch(graph) if use_prepared else graph
+        if strict and kernels[shape] is graph:
+            raise RuntimeError("device graph requires ctypes but fallback is forbidden")
         records.append({"shape":shape,"status":"passed","seconds":time.perf_counter()-start,
                         "launch_backend":"prepared" if kernels[shape] is not graph else "ctypes",
                         "device_package_sha256":digest(PACKAGES/(cid+".json"))})

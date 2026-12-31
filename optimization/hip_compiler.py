@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import copy
 import hashlib
+import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,7 +20,7 @@ from optimization.hip_multishape import (
     resolve_launch_calls,
 )
 from runner.contract import ROOT
-from runner.device_package import checked_graph
+from runner.device_package import LaunchGraph, checked_graph, prepare_launch
 
 
 @dataclass(frozen=True)
@@ -249,6 +250,21 @@ def export_portfolio_device_package(
     return package, isa_by_regime
 
 
+def prepare_hip_launch(graph: LaunchGraph):
+    """Apply one launcher policy to generation, candidate checks and full evaluations."""
+    strict = os.environ.get("HLK_FORBID_CTYPE_FALLBACK") == "1"
+    try:
+        launch = prepare_launch(graph)
+    except Exception as exc:
+        if strict:
+            raise RuntimeError("native HIP launcher failed and ctypes fallback is forbidden") from exc
+        return graph
+    # Workspace or multi-launch graphs can return the generic graph without an exception.
+    if strict and launch is graph:
+        raise RuntimeError("native HIP launcher required but the graph uses ctypes")
+    return launch
+
+
 def build_live_hip_callable(
     *,
     abi: ABIContract,
@@ -260,7 +276,6 @@ def build_live_hip_callable(
 ) -> Any:
     """Compile one shape-specialized HIP kernel on host and wrap it via runner.device_package.LaunchGraph."""
     import tempfile
-    from runner.device_package import LaunchGraph, prepare_launch
 
     backend = compiler if compiler is not None else DTKHipccBackend()
     resolved = launch_spec.resolve_for_dims(abi.axes, dims, len(abi.args))
@@ -282,14 +297,12 @@ def build_live_hip_callable(
     io_stub = [[list(dims), arg.dtype] for arg in abi.args]
     checked_graph(graph, len(io_stub))
     lg = LaunchGraph(graph, io_stub)
-    try:
-        fn = prepare_launch(lg)
-    except Exception:
-        fn = lg
+    fn = prepare_hip_launch(lg)
 
     def wrapped(*args):
         return fn(*args)
 
     wrapped.get_kernel_source = lambda: full_source
     wrapped.__hcu_device_graph__ = graph
+    wrapped.__hcu_launch_backend__ = "ctypes" if fn is lg else "prepared"
     return wrapped

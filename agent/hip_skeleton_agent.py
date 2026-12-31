@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from optimization.candidates import STORE, CandidateStore
-from optimization.hip_compiler import DTKHipccBackend
+from optimization.hip_compiler import DTKHipccBackend, prepare_hip_launch
 from optimization.hip_gfx936_library import (
     SKELETON_CATALOG,
     apply_slot_patch,
@@ -58,7 +58,7 @@ from optimization.hip_seed_extractor import (
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
 from optimization.shape_gates import assess_windows
 from optimization.shape_registry import load_shape_spec, task_shapes
-from runner.device_package import LaunchGraph, checked_graph, prepare_launch
+from runner.device_package import LaunchGraph, checked_graph
 from runner.task_registry import get_task_adapter
 
 ABLATION_ARMS = ("full_isa_pmc", "wall_only", "blind_hip", "single_agent")
@@ -1497,10 +1497,7 @@ class LiveBW1000EvaluationEngine:
             }
             checked_graph(graph, len(io_stub))
             lg = LaunchGraph(graph, io_stub)
-            try:
-                fn = prepare_launch(lg)
-            except Exception:
-                fn = lg
+            fn = prepare_hip_launch(lg)
             for cname, inp in cases:
                 exp = self.task.reference.reference(*inp)
                 out = torch.full(self.task.output_shape(inp), float("nan"), dtype=out_dtype, device="cuda")
@@ -1672,10 +1669,7 @@ class LiveBW1000EvaluationEngine:
             }
             checked_graph(graph, len(io_stub))
             lg = LaunchGraph(graph, io_stub)
-            try:
-                fn = prepare_launch(lg)
-            except Exception:
-                fn = lg
+            fn = prepare_hip_launch(lg)
             for cname, inp in cases:
                 exp = self.task.reference.reference(*inp)
                 out = torch.full(self.task.output_shape(inp), float("nan"), dtype=out_dtype, device="cuda")

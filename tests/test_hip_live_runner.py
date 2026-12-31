@@ -4,9 +4,12 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from optimization import hip_compiler
 from agent.hip_campaign import SimulatedEvaluatorBackend, run_hip_multishape_campaign
 from agent.hip_roles import (
+    CODER_PATCH_SCHEMA,
     CODER_SCHEMA,
     DEBUGGER_SCHEMA,
     JUDGE_SCHEMA,
@@ -14,6 +17,9 @@ from agent.hip_roles import (
     SINGLE_AGENT_SCHEMA,
     SPLIT_RULE_SCHEMA,
     ScriptedModelDispatcher,
+    build_coder_payload,
+    build_judge_payload,
+    build_single_agent_payload,
     validate_xgrammar_json_schema,
 )
 from analysis.hip_multishape_audit import render_ablation_markdown, summarize_ablation_suite
@@ -65,6 +71,40 @@ def _mock_eight_card_rows(*, busy_map: dict[int, int] | None = None) -> list[dic
 
 
 class TestHIPLiveRunnerAndSchemas(unittest.TestCase):
+    def test_agent_requires_native_launch_when_requested(self):
+        graph = object()
+        with patch.object(hip_compiler.os, "environ", {"HLK_FORBID_CTYPE_FALLBACK": "1"}):
+            with patch.object(hip_compiler, "prepare_launch", side_effect=ImportError("launcher missing")):
+                with self.assertRaisesRegex(RuntimeError, "fallback is forbidden"):
+                    hip_compiler.prepare_hip_launch(graph)
+            with patch.object(hip_compiler, "prepare_launch", return_value=graph):
+                with self.assertRaisesRegex(RuntimeError, "uses ctypes"):
+                    hip_compiler.prepare_hip_launch(graph)
+            native = object()
+            with patch.object(hip_compiler, "prepare_launch", return_value=native):
+                self.assertIs(hip_compiler.prepare_hip_launch(graph), native)
+        with patch.object(hip_compiler.os, "environ", {}), patch.object(hip_compiler, "prepare_launch", side_effect=ImportError):
+            self.assertIs(hip_compiler.prepare_hip_launch(graph), graph)
+
+    def test_legacy_agent_contracts_match_controller(self):
+        task = "rmsnorm_v1"
+        abi = build_task_abi_contract(task)
+        args = dict(task_key=task, abi=abi, scoreboard={}, isa_report=None, pmc_diff=None,
+                    history=[], round_index=1, max_rounds=1, locked_target_regime="wide_aligned",
+                    measurement_policy={"observed_fields": ["complete_call_timing"]})
+        judge = build_judge_payload(arm="full_isa_pmc", **args)
+        single = build_single_agent_payload(current_hip_by_regime={}, **args)
+        self.assertEqual(single["controller_lock"], judge["controller_lock"])
+        self.assertEqual(single["controller_lock"]["target_regime_id"], args["locked_target_regime"])
+        self.assertEqual(single["measurement_policy"], args["measurement_policy"])
+        self.assertEqual(validate_xgrammar_json_schema(CODER_PATCH_SCHEMA), [])
+        coder = build_coder_payload(task_key=task, abi=abi, regime_id="wide_aligned",
+                                    regime_shapes=[], current_hip_source="parent", prescription={},
+                                    current_source_sha256="a" * 64, target_shape_ids=["M01"], patch_first=True)
+        self.assertEqual(coder["response_mode"], "unified_diff_lines")
+        self.assertEqual(coder["current_source_sha256"], "a" * 64)
+        self.assertEqual(coder["target_shape_ids"], ["M01"])
+
     def test_cards_0_to_3_and_model_pcis_strictly_forbidden(self) -> None:
         for idx in (0, 1, 2, 3):
             with self.assertRaises(PermissionError):

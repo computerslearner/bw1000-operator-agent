@@ -78,6 +78,9 @@ def build_shapes(source, shapes, plan, directory, *, source_root=None, progress=
             generated.write_text(kernel.get_kernel_source())
         kernels[n] = kernel
         dimensions = {"shape": list(n)} if isinstance(n, tuple) else {"N": n}
+        backend = getattr(kernel, "__hcu_launch_backend__", None)
+        if isinstance(backend, str) and backend in ("prepared", "ctypes"):
+            dimensions["launch_backend"] = backend
         if progress:
             progress("compile_end", n, seconds=elapsed)
         records.append({**dimensions, "status": "passed", "seconds": elapsed,
