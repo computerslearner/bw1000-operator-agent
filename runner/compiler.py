@@ -75,7 +75,8 @@ def build_shapes(source, shapes, plan, directory, *, source_root=None, progress=
         label = "_".join(map(str, n)) if isinstance(n, tuple) else str(n)
         generated = directory / f"kernel_{label}.hip"
         if callable(getattr(kernel, "get_kernel_source", None)):
-            generated.write_text(kernel.get_kernel_source())
+            # Keep the compiler input byte-for-byte identical on Windows and Linux.
+            generated.write_bytes(kernel.get_kernel_source().encode("utf-8"))
         kernels[n] = kernel
         dimensions = {"shape": list(n)} if isinstance(n, tuple) else {"N": n}
         backend = getattr(kernel, "__hcu_launch_backend__", None)

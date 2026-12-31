@@ -323,7 +323,7 @@ def preflight_hip_variant(
             })
         if label != "unseen_probe" and not label.startswith("extra_probe_"):
             route = classify_operator_shape(abi.task_key, dims, custom_splits=custom_splits)
-            if route["regime_id"] != variant.regime_id:
+            if variant.regime_id != "__default__" and route["regime_id"] != variant.regime_id:
                 warnings.append(
                     f"Shape {label} ({dims}) routes to {route['regime_id']!r} rather than {variant.regime_id!r}."
                 )

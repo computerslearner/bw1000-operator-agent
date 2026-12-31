@@ -181,12 +181,6 @@ def admit_bw1000_compute_card(
             raise ValueError("live HIP to PCI mapping differs from env/device_mapping.json")
 
     rows = scan(devices, samples=samples, interval=interval)
-    selected = select_compute_card_from_observations(
-        rows,
-        preferred_card=preferred_card,
-        min_free_gib=min_free_gib,
-        max_busy=max_busy,
-    )
     record = {
         "schema_version": 1,
         "created_unix": time.time(),
@@ -200,9 +194,17 @@ def admit_bw1000_compute_card(
             "max_gpu_busy_percent": max_busy,
         },
         "observations": rows,
-        "selected": selected,
-        "status": "selected",
     }
+    try:
+        if len(rows) != 8 or any(len(row["samples"]) != samples for row in rows):
+            raise ValueError("incomplete device observations")
+        selected = select_compute_card_from_observations(
+            rows, preferred_card=preferred_card, min_free_gib=min_free_gib, max_busy=max_busy,
+        )
+    except (ValueError, PermissionError, RuntimeError) as exc:
+        _write_json(record_path, {**record, "selected": None, "status": "rejected", "error": str(exc)})
+        raise
+    record.update(selected=selected, status="selected")
     _write_json(record_path, record)
     return selected, build_bound_card_env(selected)
 
@@ -459,6 +461,8 @@ class LiveBW1000EvaluatorBackend:
                 "error": f"runner.evaluate produced no report (rc={proc.returncode}): {(proc.stderr or proc.stdout)[-1000:]}",
             }, None
         report = json.loads(report_path.read_text(encoding="utf-8"))
+        if proc.returncode != 0 and report.get("status") == "provisional_pass":
+            raise RuntimeError(f"runner.evaluate returned success evidence but exited with {proc.returncode}")
         obs_pci = str((report.get("device") or {}).get("pci_bus_id", "")).lower()
         if obs_pci and obs_pci != self.bound_pci:
             raise PermissionError(

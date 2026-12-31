@@ -202,9 +202,14 @@ def export_portfolio_device_package(
             portfolio.task_key,
             dims,
             custom_splits=portfolio.custom_splits,
+            regime_mode=portfolio.regime_mode,
         )
         regime_id = route["regime_id"]
         variant = portfolio.variants.get(regime_id)
+        # Match the generated dispatcher. A default HIP implementation precedes G0.
+        if variant is None and "__default__" in portfolio.variants:
+            regime_id = "__default__"
+            variant = portfolio.variants[regime_id]
 
         if variant is None:
             if case_key not in g0_graphs:
