@@ -137,6 +137,32 @@ def check_routing(engine, out, safety, context):
             "baseline": left, "final": last, "outcome": outcome}
 
 
+def check_schedule(engine, out, args, context):
+    """Q06 controlled admission exercise. No optimization request or performance claim."""
+    from agent.hip_forge_runtime import shared_start
+    from agent.hip_forge_schedule import Ledger, Limits, round_limit, selection
+    from optimization.hip_geometry_routing import group_shapes
+
+    portfolio, receipt = shared_start(engine, context, args["start"], out, pilot=True)
+    groups = group_shapes(portfolio)
+    cap = round_limit(len(groups))
+    arms = {rid: ["catalog", "rewrite"] for rid in groups}
+    limits = Limits(cap, cap * 5, 800000, 3600, 180, 220, 110 * cap, 260 * cap)
+    ledger = Ledger(limits)
+    first = selection(portfolio, receipt, [], ledger, arms, dual=False)
+    require(set(first["groups"]) == set(groups) and first["remaining"] == cap, "initial choices")
+    ledger.requests = limits.requests - 1
+    remaining = selection(portfolio, receipt, [], ledger, arms, dual=False)
+    require(not remaining["groups"] and set(remaining["blocked"].values()) == {"budget"},
+            "failure to reserve budget")
+    locked, original = restore(out / "start.json", engine.store, context=context)
+    ledger.build(final=True)
+    last, status = evaluate(engine, locked, out / "final", reference=read(original["report"]))
+    require(status.passed and last["candidate_id"] == receipt["candidate_id"], "failed to keep C0")
+    return {"controlled": True, "model_requests": 0, "initial": first, "simulated_low_budget": remaining,
+            "final": last, "groups": len(groups), "upper_bound": cap}
+
+
 def worker(args):
     from runner.device import verify_assigned_device
     out = Path(args["out"])
@@ -161,6 +187,8 @@ def worker(args):
         summary = check_windows(engine, out, safety)
     elif args["experiment"] == "routing":
         summary = check_routing(engine, out, safety, context)
+    elif args["experiment"] == "schedule":
+        summary = check_schedule(engine, out, args, context)
     else:
         summary = run_generation(engine, args, out, context, transport, safety)
     save(out / "result.json", {"context": context, "initial": summary, "safety_id": safety_id,
@@ -172,7 +200,8 @@ def worker(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
-    parser.add_argument("--experiment", choices=["generation", "windows", "routing"], default="generation")
+    parser.add_argument("--experiment", choices=["generation", "windows", "routing", "schedule"], default="generation")
+    parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
     parser.add_argument("--seed", type=int, required=True)
@@ -180,6 +209,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--max-tokens", type=int, default=4096)
     args = parser.parse_args(argv)
+    require((args.experiment == "schedule") == bool(args.start), "unexpected or missing starting point")
     commit, tasks = deployment(ROOT)
     require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
     out = args.out.resolve()

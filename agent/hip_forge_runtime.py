@@ -79,6 +79,59 @@ def restore(path, store, *, context, allow_assisted=False):
     return portfolio, receipt
 
 
+def shared_start(engine, context, folder, out, *, pilot=False):
+    """Reopen only a validated Q03 origin, never another arm's final candidate."""
+    from runner.contract import ROOT
+    from optimization.hip_geometry_routing import verify_routes
+
+    path = Path(folder).resolve(strict=True)
+    origin_run = read(path / "result.json")
+    old = read(path / "context.json")
+    origin = read(path / "origin.json")
+    require(read(path / "request-plan.json")["experiment"] == "generation"
+            and origin_run["context"] == old and origin_run["initial"] == origin,
+            "not an original generation")
+    require(all(old[k] == context[k] for k in
+                ("task_key", "task_hash", "model", "mode", "seed", "shape_set_sha256", "pci")),
+            "cross-task, mode, seed or PCI")
+    depot = path.parents[2]
+    require(path.parents[1].name == "observations" and depot.parent == ROOT.parent.parent,
+            "unrecognized evidence root")
+    same = old["commit"] == context["commit"] and depot == ROOT.parent
+    require(same or pilot, "shared C0 must come from this deployment")
+    assisted = not origin["autonomous"]
+    require(origin["origin"] == ("B" if assisted else "C0"), "ambiguous start")
+    marker = path / (origin["origin"] + ".json")
+    require(read(marker)["snapshot_id"] == origin["snapshot_id"], "unbound origin")
+    portfolio, receipt = restore(marker, CandidateStore(depot / "repo/results/source_candidates"),
+                                 context=old, allow_assisted=assisted)
+    require(not portfolio.custom_splits and set(portfolio.variants) == {"__default__"}
+            and receipt == origin["initial_receipt"] and origin["candidate_id"] == receipt["candidate_id"],
+            "unexpected optimized start")
+    reload = origin["reload"]
+    require(reload["candidate_id"] == receipt["candidate_id"] and sha(reload["report"]) == reload["report_sha256"]
+            and reload["status"] == "provisional_pass", "missing C0 verification")
+    previous = read(receipt["report"])
+    check_repeat(previous, read(reload["report"]))
+    if not same:
+        # These observations exercise integration only, never a paired experimental arm.
+        receipt, status = evaluate(engine, portfolio, out / "pilot-baseline")
+        require(status.passed and receipt["candidate_id"] == origin["candidate_id"]
+                and receipt["input_hash"] == origin["initial_receipt"]["input_hash"], "unmatched pilot")
+    else:
+        record = evaluation_record(portfolio, engine.store.load(receipt["candidate_id"]))
+        for side in (receipt, reload):
+            check_report(read(side["report"]), record, context["pci"], Path(side["report"]).parent,
+                         timed=side["timed"])
+    verify_routes(portfolio, read(receipt["report"]))
+    frozen = out / "start.json"
+    snapshot(portfolio, engine.store, frozen, receipt=receipt, context=context)
+    save(out / "provenance.json", {"path": str(path), "origin": origin["origin"],
+                                   "identical_deployment": same, "source_hash": sha(marker),
+                                   "snapshot_id": origin["snapshot_id"], "pilot": pilot})
+    return restore(frozen, engine.store, context=context, allow_assisted=assisted)
+
+
 def verify_safety(folder, verification, key, pci):
     """Bind a previously verified B to its two real reports before use."""
     portfolio, bundle, manifest = load_safe_bundle(folder, key)

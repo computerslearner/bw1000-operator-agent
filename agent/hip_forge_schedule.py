@@ -1,0 +1,193 @@
+"""Q06. Eligibility is derived from durable decisions, never from a fallback target."""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import asdict, dataclass
+import math
+import time
+
+from agent.hip_forge_generation import digest
+from agent.hip_forge_runtime import read, require
+from optimization.hip_geometry_routing import group_shapes, variant_for, verify_routes
+from optimization.hip_live_runner import _logical_io_bytes
+
+
+def round_limit(groups):
+    require(type(groups) is int and groups > 0, "expected nonempty initial partition")
+    return min(16, 2 * groups + 4)
+
+
+class StopBudget(RuntimeError):
+    budget = True
+
+
+@dataclass(frozen=True)
+class Limits:
+    rounds: int
+    requests: int
+    tokens: int
+    seconds: float
+    final_seconds: float
+    challenge_seconds: float
+    shape_windows: int
+    builds: int
+
+    def __post_init__(self):
+        require(all(math.isfinite(v) and v > 0 for v in asdict(self).values())
+                and self.rounds <= 16 and self.final_seconds < self.seconds, "invalid experiment cap")
+
+
+class Ledger:
+    """Count attempts, including failed dispatches. Unknown usage prevents a fresh call."""
+    def __init__(self, limits, *, clock=time.monotonic):
+        self.limits, self.clock = limits, clock
+        self.start = clock()
+        self.requests = self.tokens = self.rechecks = self.shape_windows = self.builds = 0
+        self.unknown = False
+
+    def snapshot(self):
+        return {"limits": asdict(self.limits), "elapsed": round(self.clock() - self.start, 3),
+                "requests": self.requests, "tokens": self.tokens, "unknown_usage": self.unknown,
+                "rechecks": self.rechecks, "shape_windows": self.shape_windows, "builds": self.builds}
+
+    def ensure(self, *, requests=0, tokens=0, builds=0, windows=0, seconds=0, final=False):
+        cap = self.limits
+        elapsed = self.clock() - self.start
+        for metric, used, limit in (
+            ("time", elapsed + seconds + (0 if final else cap.final_seconds), cap.seconds),
+            ("requests", self.requests + requests, cap.requests),
+            ("tokens", self.tokens + tokens, cap.tokens),
+            ("builds", self.builds + builds + (0 if final else 10), cap.builds),
+            ("shape_windows", self.shape_windows + windows, cap.shape_windows),
+            ("unknown_usage", int(self.unknown and not final), 0),
+        ):
+            if used > limit:
+                raise StopBudget(metric)
+
+    def check_round(self, shape_count, *, dual=False, requests=2):
+        windows = (10 if dual else 5) * shape_count
+        self.ensure(requests=requests, tokens=2048 * requests, builds=20 + 2 * windows,
+                    seconds=self.limits.challenge_seconds, windows=windows)
+
+    def window(self, size):
+        self.ensure(windows=size, builds=2 * size)
+        self.shape_windows += size
+        self.builds += 2 * size
+
+    def build(self, size=10, final=False):
+        self.ensure(builds=size, final=final)
+        self.builds += size
+
+
+def lineage(portfolio):
+    roots = {k: k for k in group_shapes(portfolio)}
+    for rule in portfolio.custom_splits:
+        roots[rule["child_regime"]] = roots[rule["parent_regime"]]
+    return roots
+
+
+def trend(history, rid, weakest):
+    """Only two distinct, stable non-winners can exhaust a mechanism."""
+    failures = defaultdict(set)
+    exhausted = set()
+    thaw = None
+    cooled = False
+    for record in history:
+        if record.get("target") != rid:
+            if cooled and thaw is None and weakest < 1 and record.get("promote") and record.get("graph_key"):
+                thaw = record["graph_key"]
+                exhausted.clear()
+                failures.clear()
+                cooled = False
+            continue
+        mechanism = record.get("mechanism")
+        if not mechanism:
+            continue
+        if record.get("promote"):
+            failures.clear()
+            exhausted.clear()
+            cooled = False
+            continue
+        statuses = set(record.get("statuses", {}).values())
+        if not statuses or not statuses <= {"flat", "loss"} or not record.get("graph_key"):
+            continue
+        failures[mechanism].add(record["graph_key"])
+        if len(failures[mechanism]) >= 2:
+            exhausted.add(mechanism)
+        if len(exhausted) >= 2:
+            cooled = True
+    return {"cooldown": cooled, "thaw": thaw, "exhausted": sorted(exhausted)}
+
+
+def eligible(groups, roots, history, remaining):
+    """Coverage counts the initial lineage once, including both sides of a split."""
+    require(all(rid in roots for rid in groups), "unbound group")
+    seen = [roots[r["target"]] for r in history if r.get("target") in roots]
+    visited = Counter(seen)
+    available, blocked = {}, {}
+    for rid, g in groups.items():
+        state = trend(history, rid, g["weakest"])
+        options = [m for m in g["mechanisms"] if m not in state["exhausted"]]
+        cause = ("round_cap" if remaining <= 0 else "budget" if not g["affordable"]
+                 else "cooldown" if state["cooldown"] else "no_legal_mechanism" if not options else "")
+        if cause:
+            blocked[rid] = cause
+            continue
+        available[rid] = {**g, **state, "visits": visited[roots[rid]], "mechanisms": options}
+    waiting = {roots[k] for k in available if not visited[roots[k]]}
+    for rid in list(available):
+        if remaining <= len(waiting) and roots[rid] not in waiting:
+            blocked[rid] = "reserve_unvisited"
+        elif waiting and len(seen) >= 2 and seen[-2:] == [roots[rid]] * 2:
+            blocked[rid] = "consecutive_turns"
+        else:
+            continue
+        del available[rid]
+    return available, blocked
+
+
+def observations(portfolio, receipt):
+    report = read(receipt["report"])
+    graphs = verify_routes(portfolio, report)
+    rows = {r["shape_id"]: r for r in report["timing"]["shapes"]}
+    result = {}
+    for rid, items in group_shapes(portfolio).items():
+        details = []
+        for r in items:
+            sid = r["shape_id"]
+            speed = receipt["wall"][sid]
+            us = rows[sid]["candidate"]["wall_group_mean_us"]["median_us"]
+            require(math.isfinite(us) and us > 0 and rows[sid]["wall_speedup"] == speed > 0,
+                    "incomplete timing evidence")
+            call = graphs[sid]["calls"][0]
+            dims = r["values"]
+            logical = sum(_logical_io_bytes(portfolio.task_key, dims))
+            detail = {"shape": sid, "dims": dims, "vs_torch": round(speed, 5), "us": round(us, 4),
+                      "logical_GB_s": round(logical / us / 1000, 2),
+                      "grid": call["grid"], "threads": math.prod(call["block"]),
+                      "dynamic_lds_bytes": call["shared"]}
+            if "K" in portfolio.abi.axes:
+                detail["logical_TF_s"] = round(2 * math.prod(dims) / us / 1e6, 3)
+            details.append(detail)
+        variant = variant_for(portfolio, rid)
+        facts = {"parent": receipt["candidate_id"], "source": variant.source_sha256,
+                 "report": receipt["report_sha256"], "group": rid, "details": details}
+        result[rid] = {"evidence": digest(facts), "details": details,
+                       "weakest": min(receipt["wall"][r["shape_id"]] for r in items),
+                       "implementation": variant.primitive_id}
+    return result
+
+
+def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_requests=2):
+    groups = observations(portfolio, receipt)
+    for rid, info in groups.items():
+        info["mechanisms"] = list(actions[rid])
+        info["affordable"] = True
+        try:
+            budget.check_round(len(info["details"]), dual=dual, requests=challenger_requests)
+        except StopBudget:
+            info["affordable"] = False
+    remaining = budget.limits.rounds - len(history)
+    allowed, blocked = eligible(groups, lineage(portfolio), history, remaining)
+    return {"groups": allowed, "blocked": blocked, "remaining": max(0, remaining),
+            "budget": budget.snapshot(), "route": digest(portfolio.to_summary_dict())}
