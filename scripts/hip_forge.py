@@ -67,6 +67,35 @@ def run_generation(engine, args, out, context, transport, safety):
     return summary
 
 
+def check_windows(engine, out, safety):
+    """A controlled instrument check, excluded from all model statistics."""
+    from agent.hip_skeleton_agent import materialize_candidate_variant
+    from optimization.hip_forge_gates import measure, replay
+    from optimization.hip_multishape import partition_task_shapes
+    from optimization.hip_v7_preflight import preflight_hip_variant_v7
+
+    key = safety.task_key
+    require(key == "softmax_v1", "Q04 pilot is Softmax only")
+    group = "wide_aligned"
+    rows = partition_task_shapes(key, task_shapes(key))[group]
+    left, status = evaluate(engine, safety, out / "baseline")
+    require(status.passed, "safety evaluation failed")
+    variant, _, _ = materialize_candidate_variant(
+        task_key=key, regime_id=group, round_idx=1, attempt_tag="control",
+        response={"action": "instantiate_skeleton", "knobs_json": "{}"},
+        parent_bundle_id=left["candidate_id"])
+    gate = preflight_hip_variant_v7(safety.abi, variant, rows)
+    require(gate.passed, str(gate.errors))
+    right, status = evaluate(engine, safety.with_variant(variant), out / "trial",
+                             reference=read(left["report"]))
+    require(status.passed, "controlled pilot failed")
+    folder = out / "comparison"
+    decision = measure(engine, left, right, [r["shape_id"] for r in rows], folder)
+    require(replay(folder) == decision, "decision not reproducible")
+    return {"test": "five_windows", "controlled": True, "model_requests": 0,
+            "baseline": left, "trial": right, "decision": decision}
+
+
 def worker(args):
     from runner.device import verify_assigned_device
     out = Path(args["out"])
@@ -87,16 +116,20 @@ def worker(args):
                "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
     save(out / "context.json", context)
     begin = time.monotonic()
-    summary = run_generation(engine, args, out, context, transport, safety)
+    if args["experiment"] == "windows":
+        summary = check_windows(engine, out, safety)
+    else:
+        summary = run_generation(engine, args, out, context, transport, safety)
     save(out / "result.json", {"context": context, "initial": summary, "safety_id": safety_id,
                                "safety_verification": sha(verification),
                                "elapsed": time.monotonic() - begin, "formal_performance_eligible": False})
-    print(key, summary["generation"], summary["origin"], summary["attempts"], flush=True)
+    print(key, args["experiment"], summary.get("origin"), summary.get("attempts"), flush=True)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
+    parser.add_argument("--experiment", choices=["generation", "windows"], default="generation")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
     parser.add_argument("--seed", type=int, required=True)
@@ -114,7 +147,8 @@ def main(argv=None):
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",
                                               preferred_card=args.card, samples=5)
     require(selected["runtime_index"] == args.card, "requested card unavailable")
-    model_check()
+    if args.experiment != "windows":
+        model_check()
     pci = selected["pci_bus_id"]
     lock = ROOT.parent.parent / (".card-" + pci.replace(":", "_") + ".lock")
     env["HLK_FORBID_CTYPE_FALLBACK"] = "1"

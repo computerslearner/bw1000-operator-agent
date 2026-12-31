@@ -73,7 +73,19 @@ def select_timing_rows(records, shape_id=None):
     return rows
 
 
-def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads", registry=None, run_id=None):
+def select_source_shapes(rows, shape_ids):
+    """Select a fixed subset in contract order. One process still represents one window."""
+    requested = tuple(shape_ids)
+    if not requested or len(set(requested)) != len(requested) or any(not v for v in requested):
+        raise ValueError("expected unique, nonempty shape IDs")
+    selected = [r for r in rows if r["shape_id"] in requested]
+    if len(selected) != len(requested) or {r["shape_id"] for r in selected} != set(requested):
+        raise ValueError("selected shapes absent or ambiguous in approved inputs")
+    return selected
+
+
+def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads", registry=None, run_id=None,
+            shape_ids=None):
     import os
     import sys
     import torch
@@ -103,6 +115,10 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
     if reports[0]["device"]["pci_bus_id"] != reports[1]["device"]["pci_bus_id"] or rows != other_rows:
         raise ValueError("comparison requires the same device and input records")
     full_shape_ids = [row["shape_id"] for row in rows]
+    if shape_ids is not None:
+        if shape_id is not None or experiment != "source-bundle":
+            raise ValueError("a shape subset requires an exclusive source-bundle comparison")
+        rows = select_source_shapes(rows, shape_ids)
     if experiment == "scalar-buffer" and shape_id != "R07":
         raise ValueError("the scalar-buffer experiment is scoped to R07")
     if shape_id is not None:
@@ -131,7 +147,7 @@ def compare(baseline_path, candidate_path, *, shape_id=None, experiment="threads
               "implementation_labels": ({"reference": "baseline_threads128", "candidate": "trial_threads256"}
                   if experiment == "threads" else {"reference": "plain_scalar_threads256", "candidate": "buffer_scalar_threads256"}
                   if experiment == "scalar-buffer" else {"reference": "registered_baseline", "candidate": "registered_candidate"}),
-              "shape_selection": shape_id or "all",
+              "shape_selection": list(shape_ids) if shape_ids is not None else shape_id or "all",
               "primary_metric": "wall_group_mean_us", "profile": {"status": "not_collected"},
               "formal_performance_eligible": False, "decision": "development_only" if experiment == "source-bundle" else "retain_default128_pending_review",
               "correctness": {"status": "not_run"}, "timing": {"status": "not_run", "shapes": []},
@@ -208,7 +224,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline-report", required=True)
     parser.add_argument("--candidate-report", required=True)
-    parser.add_argument("--shape-id")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--shape-id")
+    selection.add_argument("--shape-ids", nargs="+", help="source-bundle subset in a single fresh timing process")
     parser.add_argument("--run-id", help=argparse.SUPPRESS)
     parser.add_argument("--experiment", choices=("threads", "scalar-buffer", "agent-registry", "source-bundle"), default="threads")
     parser.add_argument("--registry", help="reviewed project config; required for agent-registry")
@@ -220,7 +238,7 @@ def main():
         if not config_path.is_relative_to(ROOT / "configs") or not config_path.is_file():
             parser.error("agent-registry requires a project config in configs/")
         registry = Registry(json.loads(config_path.read_text()), ROOT)
-    result, path = compare(args.baseline_report, args.candidate_report, shape_id=args.shape_id,
+    result, path = compare(args.baseline_report, args.candidate_report, shape_id=args.shape_id, shape_ids=args.shape_ids,
                            experiment=args.experiment, registry=registry, run_id=args.run_id)
     print(json.dumps({"status": result["status"], "report": str(path)}))
     return 0 if result["status"] == "diagnostic_measured" else 2
