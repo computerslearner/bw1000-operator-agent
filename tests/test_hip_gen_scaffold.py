@@ -142,6 +142,31 @@ class GenerationContractTests(unittest.TestCase):
                               check(store * 4)):
                 self.assertNotIn("INSUFFICIENT_OUTPUT_STORES", {err["code"] for err in candidate.errors})
 
+    def test_aligned_row_packet_exceeds_the_guarded_elements(self):
+        abi = build_task_abi_contract("reduce_sum_v1")
+        rows = [{"shape_id": "wide", "values": [256, 2048]}]
+        body = """
+        const int N = HIP_DIM_N;
+        const __half* row_ptr = x + (long long)blockIdx.x * N;
+        int i = threadIdx.x * 4;
+        for (; i + 3 < N; i += 256 * 4) {
+            uint4 packed = *reinterpret_cast<const uint4*>(row_ptr + i);
+        }
+        """
+        v = materialize(abi, dict(self.reply, kernel_body=body), "body", "packet")
+        gate = preflight_hip_variant_v7(abi, v, rows)
+        self.assertFalse(gate.passed)
+        self.assertEqual(gate.errors[0]["code"], "ROW_VECTOR_SPAN")
+        self.assertIn("8 FP16", gate.errors[0]["message"])
+        self.assertIn("4 FP16", gate.errors[0]["message"])
+        self.assertTrue(row_alignment_hazards(abi, body.replace("i + 3", "i"), rows))
+        safe = body.replace("* 4", "* 8").replace("i + 3", "i + 7")
+        for other in (safe, body.replace("uint4", "uint2"),
+                      body.replace("uint4 packed", "if (i + 7 >= N) break; uint4 packed"),
+                      body.replace("row_ptr + i", "&local_packet"),
+                      body.replace("i + 3 < N", "i + 3 < limit")):
+            self.assertFalse(row_alignment_hazards(abi, other, rows))
+
     def test_odd_stride_vector_base_and_tail_are_independent(self):
         abi = build_task_abi_contract("softmax_v1")
         rows = [{"shape_id": "tail", "values": [257, 1003]}]

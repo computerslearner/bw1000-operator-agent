@@ -107,7 +107,7 @@ def _check_shared_capacity(code, abi, rows, resolved):
 
 
 def row_alignment_hazards(abi, source, rows):
-    """Find direct FP16 row casts without an alignment check on a non-vector stride.
+    """Find unsafe row strides and direct FP16 vector loads with too few guarded elements.
 
     This is a narrow lint for a common generated pattern. A recognized predicate
     does not establish control-flow dominance or prove the fallback is correct.
@@ -121,7 +121,7 @@ def row_alignment_hazards(abi, source, rows):
                       r"\s*\(\s*(\w+)(?:\s*\+\s*([^;()]+))?\s*\)")
     # Normalize scalar address arithmetic only. Ignore casts of local packets.
     addresses = re.sub(r"static_cast\s*<\s*(?:size_t|int|long|uint64_t)\s*>\s*\((\w+)\)", r"\1", code)
-    strides = {"HIP_DIM_N", *re.findall(r"\b(\w+)\s*=\s*HIP_DIM_N\s*;", addresses)}
+    strides = {"HIP_DIM_N", "HIP_DIM_1", *re.findall(r"\b(\w+)\s*=\s*HIP_DIM_(?:N|1)\s*;", addresses)}
     def row_stride(base, index):
         terms = re.sub(r"[()\s]", "", index).split("*")
         return base in half and len(terms) == 2 and any(t in strides for t in terms)
@@ -131,6 +131,28 @@ def row_alignment_hazards(abi, source, rows):
         if row_stride(base, index):
             pointers.add(name)
     hazards = []
+    # Row-base alignment does not protect a lane loading a wider packet than
+    # its scalar starting distance and loop bound. Match direct loads only.
+    lane = {"threadIdx.x", *re.findall(r"\b(\w+)\s*=\s*threadIdx\.x\s*;", addresses)}
+    for loop in re.finditer(r"\bfor\s*\([^;{}]*;\s*(\w+)\s*(?:\+\s*(\d{1,5}))?\s*<\s*(\w+)\s*;"
+                            r"[^){}]*\)\s*\{([^{}]*)\}", addresses):
+        index, extra, bound, body = loop.groups()
+        if bound not in strides or re.search(r"\b(?:if|break|continue|return)\b|\?", body):
+            continue
+        starts = re.findall(rf"\b{re.escape(index)}\s*=\s*([\w.]+)\s*\*\s*(\d{{1,5}})\s*;",
+                            addresses[:loop.start()] + loop.group().split(";", 1)[0] + ";")
+        if not starts or starts[-1][0] not in lane:
+            continue
+        step, guarded = int(starts[-1][1]), int(extra or 0) + 1
+        for load in cast.finditer(body):
+            kind, base, offset = load.groups()
+            width = widths.get(kind, 0)
+            if (base in pointers and (offset or "").strip() == index and body[:load.start()].rstrip().endswith("*")
+                    and 0 < step < width and guarded < width):
+                hazards.append({"code": "ROW_VECTOR_SPAN", "message":
+                    f"{kind} loads {width} FP16 elements at {base} + {index}, but the guard covers "
+                    f"{guarded} FP16 and adjacent lanes start {step} apart. Match lane spacing and "
+                    "loop bounds to the actual packet width and handle the scalar tail separately."})
     for kind, ptr, offset in sorted(set(cast.findall(addresses))):
         if kind not in widths or not (row_stride(ptr, offset) if offset else ptr in pointers):
             continue
