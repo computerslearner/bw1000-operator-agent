@@ -119,8 +119,13 @@ def compare_pair(complete, other):
     require(all(complete[k] == other[k] for k in ("task", "index", "pci", "environment", "cohort",
                 "commit", "anchor", "initial", "profile_hash")) and complete["arm"] == "M"
             and other["arm"] in ("F", "K"), "unmatched optimization arms")
-    return {"status": "measured" if complete["release"] and other["release"] else "unresolved",
-            "final": ratio(other["full_call_us"], complete["full_call_us"]),
+    released = complete["release"] and other["release"]
+    status = "measured" if released else "unresolved"
+    if other["arm"] == "F" and not other.get("plan"):
+        require(not other.get("prefix_us") and all(not t.get("action") for t in other["rounds"]),
+                "fixed arm executed without a locked plan")
+        status = "no_fixed_plan" if released else "unresolved"
+    return {"status": status, "final": ratio(other["full_call_us"], complete["full_call_us"]),
             "eight": (ratio(other["prefix_us"], complete["prefix_us"])
                       if complete["prefix_us"] and other["prefix_us"] else None),
             "m_calls": complete["calls"], "other_calls": other["calls"],
@@ -196,7 +201,7 @@ def panel(origins, searches, references, *, core_only=False):
             "vs_v7": stats["vs_v7"]["median"] >= gates["relative_to_frozen"],
             "below": median(d["below"] - d["v7"]["below"] for d in draws) <= 0,
             "common": common_ok,
-            "consistent_arms": all(p["status"] != "unresolved" for p in paired),
+            "consistent_arms": all(p["status"] in ("measured", "no_common_C0") for p in paired),
             "no_confirmed_losses": not any(r.get("terminal") == "confirmed_loss" for r in searches),
         }
     return {"commit": origins[0]["commit"], "cohort": digest(cfg), "development_only": True,

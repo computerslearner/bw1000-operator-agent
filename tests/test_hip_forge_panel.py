@@ -24,6 +24,7 @@ def fixtures():
             for label in arms(cfg, task, i):
                 searches.append(dict(base, origin="C0", anchor="c", eligible=True, release=True, arm=label,
                                      prefix_us=b["full_call_us"], prefix=b["wall"], rounds=[],
+                                     plan="sealed" if label == "F" else None,
                                      full_call_us=dict.fromkeys(ids, 8. if label == "M" else 12.)))
     return init, searches, refs
 
@@ -40,6 +41,21 @@ class Panel(TestCase):
         self.assertTrue(p["meets_development_gates"])
         self.assertFalse(p["formal_performance_eligible"])
         self.assertEqual(p["distribution"]["hit"]["median"], 100)
+
+    def test_truncated_fixed_plan_keeps_observation_and_cost_outside_execution_pairs(self):
+        init, trials, refs = fixtures()
+        f = next(r for r in trials if r["arm"] == "F")
+        f.update(plan=None, prefix_us=None, prefix=None, rounds=[dict(round=1, promote=False, attempts=0,
+                 reasons=["model:truncated"], submitted=0, compiled_trials=0, compiled=False, correct=False,
+                 retained=[])])
+        result = panel(init, trials, refs)
+        first = next(row for row in result["paired"] if row["status"] == "no_fixed_plan")
+        self.assertAlmostEqual(first["final"], 1.5)
+        self.assertEqual(first["other_calls"], 1)
+        self.assertFalse(result["conditions"]["consistent_arms"])
+        f["rounds"][0]["action"] = "custom_hip_patch"
+        with self.assertRaisesRegex(ValueError, "without a locked plan"):
+            panel(init, trials, refs)
 
     def test_missing_points_and_mismatched_origin(self):
         init, searches, refs = fixtures()
