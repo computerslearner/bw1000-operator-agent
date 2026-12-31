@@ -7,7 +7,7 @@
 - [实施方案](tasks/plan.md#hip-forge-qwen-v7v2) 和 [任务清单](tasks/todo.md#hip-forge-qwen-v7v2) 记录当前阶段、验收条件和未完成项。
 - [交接记录](.agents/memory/codex-handoff.md)、[工程约定](AGENTS.md) 和 [协作说明](docs/仓库协作说明.md) 说明工作树、部署和证据边界。
 - 新开发使用 [feature/hip-forge-qwen-v7v2](https://github.com/computerslearner/bw1000-operator-agent/tree/feature/hip-forge-qwen-v7v2)。在工作树中先核对 `git status --short --branch` 和 `git worktree list`。其他分支可能保留不同的控制器与未合并修改。
-- 已搭建 [Q02 十题安全源码与离线封装](tasks/plan.md#hip-forge-q02-safe)。Q01、Q02 实卡验收均待测，当前不查卡、不派发。恢复后先核对部署清单、八卡采样和 PCI，完成 Q01 的 RMSNorm 一题一轮，再独立验证 Q02。
+- [RMSNorm 实卡记录](tasks/plan.md#hip-forge-rmsnorm-card)中，Q01 自主初版未通过正确性，Q02 安全源码在同一张卡上两次独立验证通过。安全源码实卡覆盖 1/10，未计时。下一步优先复核 Q01 的越界问题和修复上下文。
 
 ## 主线代码与证据
 

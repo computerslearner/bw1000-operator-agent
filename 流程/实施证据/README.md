@@ -1,5 +1,18 @@
 # 毕设工程证据与外部依赖索引
 
+<a id="hip-forge-rmsnorm-card"></a>
+## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
+
+[RMSNorm 小试](../../tasks/plan.md#hip-forge-rmsnorm-card)与[安全包验收](../../tasks/plan.md#hip-forge-q02-safe)仅供开发复核。原始材料位于 dcu-hlk 的 `/srv/hlk-learning/hip-forge-qwen-v7v2/`，下表路径相对此目录。各部署的 `deployment.json` 记录 Git 提交及逐文件摘要，各验收目录有独立 `device-selection.json`。
+
+| 观察 | 原始回执 | SHA-256 |
+|---|---|---|
+| Q01 自主生成失败 | `verify-816d442/observations/q01/rmsnorm/trajectory.json` | `1663a1eb3baeb9faea98324dcc8586afb47dd6a10c4a9dc98df4bc4a8daba1ba` |
+| Q02 首次单卡检查拒绝 | `verify-816d442/observations/q02/rmsnorm/verification.json` | `8410c29d652290cbadad42cc51395773ff82eb266c8a1b33e9966c80e464efa5` |
+| Q02 修复后两次通过 | `verify-35eab1f/observations/q02/rmsnorm/verification.json` | `557438f3f760901f4fc70c89350afc0ceacafee6377e3741831a0dad52948344` |
+
+Q02 两份 `report.json` 分别位于 `verify-35eab1f/repo/reports/evaluations/20261231_195618_487088_ef34f5/` 和 `verify-35eab1f/repo/reports/evaluations/20261231_195630_638365_a0390f/`。报告摘要可从验收回执核对。本地脱敏汇总位于 `results/engineering/hip-forge-qwen-v7v2/verification/rmsnorm_v1-20261231T194351.json`，SHA-256 为 `caa10c70171413b06a0733d76d56297ed79e407a0abc49347a412808d310711a`。完整对话、输入、二进制和本地运行产物均不入库。此次无正式性能证据。
+
 ## HIP-Forge v7 双模型核心槽位实证
 
 [仓库内 v7 证据包](hip_v7_core_slots_20261226/README.md)保存了当前主线 24 组 BW1000 开发运行的脱敏原始摘要，包括每组的 `campaign_plan.json`、`trajectory.json`、`audit.json` 和 `device-selection.json`。覆盖 Qwen3.8 与 `gpt-6.2-sol` 的 10 组 `prior` 运行，以及两个算子的 4 组 `single` 对照。包内 `summary.json` 汇总运行身份、设备选择、收益、成本账本和 Holdout 路由，`manifest.sha256` 提供文件摘要。
