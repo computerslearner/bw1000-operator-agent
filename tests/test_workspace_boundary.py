@@ -16,6 +16,9 @@ FIGURES = ROOT / "流程/md/汇报图像/基础工作与阶段进展/draw_figure
 
 class WorkspaceTests(unittest.TestCase):
     def test_no_runtime_dependency_on_retired_directories(self):
+        for name in ("学习", "examples/add_relu_fp32"):
+            path = ROOT / name
+            self.assertFalse(path.exists() or path.is_symlink(), f"Retired directory restored: {name}")
         directories = ("agent", "analysis", "configs", "env", "kernels", "optimization",
                        "runner", "scripts", "schemas", "tasks", ".agents/skills", "tests")
         bad = []
@@ -23,7 +26,7 @@ class WorkspaceTests(unittest.TestCase):
             for path in (ROOT / directory).rglob("*"):
                 if path.suffix not in {".py", ".sh", ".ps1", ".json", ".yaml", ".yml", ".toml", ".hip", ".cpp"}:
                     continue
-                if path == Path(__file__).resolve() or "local" in path.parts:
+                if path == Path(__file__).resolve() or "local" in path.relative_to(ROOT).parts:
                     continue
                 text = path.read_text(encoding="utf-8-sig").replace("\\", "/")
                 if any(token in text for token in ("学习/", "算子优化与Agent实训", "examples/add_relu_fp32")):
