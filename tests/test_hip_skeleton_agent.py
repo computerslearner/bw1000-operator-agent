@@ -567,6 +567,8 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
                         "shared_bytes_expr": "0",
                     }
                 elif role == "gen_debugger":
+                    assert user_payload["failing_launch"]["grid_x_expr"] == "(HIP_NUMEL + 255) / 256"
+                    assert user_payload["failing_hip_source"] == good_c0_src
                     parsed = {
                         "diagnosis": "replace disallowed '/' with ceildiv(HIP_NUMEL, 256)",
                         "symbol": "silu_fp16_dev_v1_c0_hip",
@@ -1316,9 +1318,9 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
                 req_sha = _write_json(receipt_dir / "request.json", {"role": role})
                 if role == "gen_coder":
                     parsed = {
-                        "symbol": "add_relu_v7_c0",
+                        "symbol": user_payload["required_symbol"],
                         "hip_source": (
-                            'extern "C" __global__ void add_relu_v7_c0(const __half* __restrict__ a, const __half* __restrict__ b, __half* __restrict__ output) {\n'
+                            user_payload["required_signature"] + " {\n"
                             "    size_t i = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;\n"
                             "    if (i < static_cast<size_t>(HIP_NUMEL)) {\n"
                             "        __half s = hlk_f32_to_f16_rn(hlk_f16_to_f32(a[i]) + hlk_f16_to_f32(b[i]));\n"
@@ -1326,12 +1328,14 @@ class TestHipSkeletonAgentAndFullLibrary(unittest.TestCase):
                             "    }\n"
                             "}\n"
                         ),
-                        "grid_x": "ceildiv(HIP_NUMEL, 256)",
-                        "grid_y": "1",
-                        "grid_z": "1",
+                        "grid_x_expr": "ceildiv(HIP_NUMEL, 256)",
+                        "grid_y_expr": "1",
+                        "grid_z_expr": "1",
                         "block_x": 256,
+                        "block_y": 1,
+                        "block_z": 1,
                         "shared_bytes_expr": "0",
-                        "rationale": "c0",
+                        "hypothesis": "c0",
                     }
                 elif role == "judge":
                     captured_judge_payloads.append(user_payload)

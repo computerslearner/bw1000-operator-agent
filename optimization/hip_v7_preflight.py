@@ -11,7 +11,7 @@ import re
 from typing import Any, Mapping, Sequence
 
 from optimization.hip_gfx936_library import _strip_cpp_comments_and_strings
-from optimization.hip_multishape import ABIContract, HIPRegimeVariant
+from optimization.hip_multishape import ABIContract, HIPRegimeVariant, shape_symbol_map
 from optimization.hip_verifier import HIPPreflightReport, preflight_hip_variant
 
 _HARDCODE_MSG_RE = re.compile(r"hardcodes dimension literal\s+(\d+)\b")
@@ -26,6 +26,52 @@ def _strip_launch_and_thread_constants(source: str) -> str:
     stripped = _strip_cpp_comments_and_strings(source)
     no_lb = _LAUNCH_BOUNDS_RE.sub(" ", stripped)
     return _BLOCK_CONST_RE.sub(" ", no_lb)
+
+
+def _direct_shared_overrun(code: str, axes: Sequence[str], rows: Sequence[Mapping[str, Any]]):
+    """Reject a direct full-axis subscript into a smaller static LDS array.
+
+    Intentionally narrow. This catches unguarded strip-mined loops, including
+    aliases of HIP_DIM_* and simple named capacities. It is not a bounds proof.
+    """
+    arrays = re.findall(r"\b__shared__\s+\w+\s+(\w+)\s*\[\s*(\w+)\s*\]\s*;", code)
+    if not arrays:
+        return
+    defs = re.findall(
+        r"(?m)(?:^\s*#\s*define\s+|\b(?:constexpr|const)\s+(?:unsigned\s+)?(?:int|size_t)\s+)"
+        r"(\w+)(?:\s*=\s*|[ \t]+)\(?(\w+)\)?[ \t]*(?=;|$)", code,
+    )
+    loops = list(re.finditer(
+        r"\bfor\s*\(\s*(?:[\w:]+\s+)*(\w+)\s*=\s*[^;]+;\s*\1\s*<\s*(\w+)\s*;"
+        r"\s*(?:\1\s*(?:\+=\s*[^)]+|\+\+)|\+\+\1)\s*\)\s*(?:\{([^{}]*)\}|([^{};]*;))", code,
+    ))
+    for row in rows:
+        dims = shape_symbol_map(axes, list(row["values"]))
+        # Axis names alone are allowed in launch expressions, not C++ code.
+        values = {k: v for k, v in dims.items() if k.startswith("HIP_")}
+
+        def number(token):
+            return int(token) if token.isdecimal() and len(token) < 15 else values.get(token)
+
+        for name, token in defs:
+            if not name.startswith("HIP_") and number(token) is not None:
+                values[name] = number(token)
+        for loop in loops:
+            idx, bound = loop.group(1, 2)
+            body = loop.group(3) or loop.group(4) or ""
+            if re.search(r"\b(?:if|break|continue|return)\b|\?", body):
+                continue
+            for buf, capacity in arrays:
+                n, cap = number(bound), number(capacity)
+                if n is not None and cap is not None and n > cap and re.search(
+                    rf"\b{buf}\s*\[\s*{idx}\s*\]", body
+                ):
+                    return {
+                        "code": "SHARED_AXIS_OVERFLOW",
+                        "message": f"{row.get('shape_id')}: {buf}[{idx}] has capacity {cap}, "
+                                   f"but the unguarded loop goes to {bound}={n}. "
+                                   "Keep all reads and writes within the declared extent.",
+                    }
 
 
 def preflight_hip_variant_v7(
@@ -44,6 +90,10 @@ def preflight_hip_variant_v7(
         extra_probe_dims=extra_probe_dims,
         custom_splits=custom_splits,
     )
+    hazard = _direct_shared_overrun(_strip_cpp_comments_and_strings(variant.hip_source), abi.axes, regime_shapes)
+    if hazard:
+        rep.errors.insert(0, hazard)
+        rep.passed = False
     if rep.passed or not rep.errors:
         return rep
 

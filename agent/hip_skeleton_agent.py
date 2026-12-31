@@ -1127,7 +1127,8 @@ _GEN_HLK_HELPERS_DOC = (
     "Pre-included gfx936 Wave64 device helpers (DO NOT redefine them): "
     "hlk_f16_to_f32(__half), hlk_f32_to_f16_rn(float), hlk_wave64_sum_f32(float), "
     "hlk_wave64_max_f32(float), hlk_block_sum_f32(float, float* smem16), "
-    "hlk_block_max_f32(float, float* smem16), hlk_kahan_add_f32(float& sum, float& comp, float val), "
+    "hlk_block_max_f32(float, float* smem16), void hlk_kahan_add_f32(float& sum, float& comp, float val) "
+    "(updates sum and comp in place; never assign its result), "
     "hlk_wave64_sum_f64(double), hlk_block_sum_f64(double, double* smem16), "
     "hlk_dual_round_bias_silu_f16(float acc_f32, __half bias_h), hlk_is_aligned16(const void*), "
     "hlk_mmac_f32_16x16x16_f16(hlk_f16x4 va, hlk_f16x4 vb, hlk_f32x4 vc), "
@@ -1145,13 +1146,17 @@ SYSTEM_GEN_CODER = (
     "3) Launch expressions (`grid_x_expr`, `grid_y_expr`, `grid_z_expr`, `shared_bytes_expr`) allow ONLY integer literals, axis names, "
     "`+`, `-`, `*`, `//`, `ceildiv(a, b)`, `min`, `max` — NEVER `/` or `>>`. "
     "4) NEVER use CUDA `__shfl_*_sync`, `0xffffffff`, `wmma`, `cp.async`, or warp=32 assumptions; NEVER redefine `hlk_*` helpers. "
-    "5) Prioritize 100% numerical correctness across all 10 shapes (e.g. FP64 or Kahan accumulation for wide ReduceSum, exact intermediate FP16 rounding for Residual+RMSNorm and MatMul+Bias+SiLU). "
+    "5) Follow precision_rules exactly on every shape, including intermediate rounding. "
+    "6) Prove all array indices in range, especially when an axis is wider than a block. "
+    "A block-sized buffer cannot hold an entire wider row. Keep the first implementation simple. "
+    "Use shared_bytes_expr='0' for static __shared__ declarations. "
     "Output strictly valid JSON matching the schema."
 )
 
 SYSTEM_GEN_DEBUGGER = (
     "You are the isolated Round-0 Generation Debugger in HIP-Forge v6 on BW1000 (gfx936, Wave64, no AGPR). "
-    "Repair ONLY the failing Gate 0/1/2 error in `candidate_0` using `failure_diagnostic` so all 10 shapes pass strictly. "
+    "Repair the diagnosed failure in `candidate_0` using failure_diagnostic and failing_launch. "
+    "Preserve unaffected source and launch fields. Check buffer capacity on the widest shape. "
     "Preserve the exact `extern \"C\" __global__ void <required_symbol>(...)` signature, use ONLY `//` and `ceildiv` in launch expressions "
     "(never `/` or `>>`), never hardcode literal shape dims, and never use CUDA `__shfl_*_sync` / `0xffffffff` or redefine `hlk_*`. "
     "Output strictly valid JSON matching the schema."
@@ -1165,11 +1170,10 @@ def build_gen_coder_payload(
     abi: Any,
     shapes: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
-    sig_params = ", ".join(f"{a.c_type} __restrict__ {a.name}" for a in abi.args)
     return {
         "task_key": task_key,
         "required_symbol": required_symbol,
-        "required_signature": f'extern "C" __global__ void {required_symbol}({sig_params})',
+        "required_signature": abi.expected_signature(required_symbol),
         "axes": list(abi.axes),
         "args": [{"name": a.name, "role": a.role, "dtype": a.dtype, "c_type": a.c_type, "ndim": a.ndim} for a in abi.args],
         "numeric_profile": abi.numeric_profile,
@@ -1189,9 +1193,11 @@ def materialize_generated_c0(
     if not src.strip():
         raise ValueError("generated candidate_0 requires non-empty hip_source")
     sym = str(response.get("symbol") or required_symbol).strip() or required_symbol
-    bx = int(response.get("block_x") or 64)
-    by = int(response.get("block_y") or 1)
-    bz = int(response.get("block_z") or 1)
+    if sym != required_symbol:
+        raise ValueError(f"kernel symbol must match {required_symbol!r}")
+    bx, by, bz = (response.get(k, d) for k, d in (("block_x", 64), ("block_y", 1), ("block_z", 1)))
+    if not all(type(x) is int for x in (bx, by, bz)):
+        raise ValueError("block dimensions must be integers")
     if bx <= 0 or by <= 0 or bz <= 0 or (bx * by * bz) > 1024:
         raise ValueError(f"invalid block dims ({bx}, {by}, {bz}); product must be in [1, 1024]")
     gx = str(response.get("grid_x_expr") or "1").strip() or "1"
@@ -1959,7 +1965,13 @@ def run_skeleton_campaign(
             last_gen_err = {
                 "failed_stage": g_out.failed_stage,
                 "failure_diagnostic": g_out.diagnostic[:1800],
-                "failing_hip_source": cand_src[:6000],
+                "failing_hip_source": cand_src,
+                "failing_launch": {k: g_resp[k] for k in GEN_CODER_SCHEMA["properties"]
+                                   if k in g_resp and k not in ("hypothesis", "hip_source")},
+                "earlier_failures": [
+                    {"stage": item["failed_stage"], "diagnostic": item["diagnostic"][:200]}
+                    for item in gen_attempts_log[:-1]
+                ],
             }
             if g_idx < int(gen_max_repairs):
                 gd_res = transport.invoke(
