@@ -124,6 +124,7 @@ def bind_report(path, left, right, ids, *, pci, cpu, previous=None):
         _require(set(compiled) == dims and len(builds) == len(dims)
                  and all(b["status"] == "passed" and b["launch_backend"] == "prepared"
                          and initial[shape]["launch_backend"] == "prepared"
+                         and b["device_graph"]["graph_sha256"] == initial[shape]["device_graph"]["graph_sha256"]
                          and _sha(b["generated_source"]) == _sha(initial[shape]["generated_source"])
                          for shape, b in compiled.items()), "native executable source drift")
     return {"report": {"path": str(path), "sha256": _sha(path)}, "created_at": r["created_at"],

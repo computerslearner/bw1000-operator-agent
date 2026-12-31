@@ -1,0 +1,99 @@
+"""A tentative challenge becomes a new P only after an independent full reload."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from agent.hip_forge_generation import digest, save
+from agent.hip_forge_runtime import evaluate, read, require, restore, snapshot
+from optimization.hip_forge_gates import measure, replay
+from optimization.hip_geometry_routing import affected, decide, verify_routes
+from optimization.shape_registry import task_shapes
+
+
+def activity(graphs, ids):
+    return digest({sid: graphs[sid]["code_and_launch_sha256"] for sid in sorted(ids)})
+
+
+def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, context,
+              protected=None, seen=(), rechecks=0, before_window=None):
+    """Return an observation. The caller alone can install the validated immutable snapshot."""
+    folder.mkdir(parents=True, exist_ok=False)
+    shapes = task_shapes(parent.task_key)
+    ids = affected(parent, trial, shapes)
+    parent_report = read(parent_eval["report"])
+    parent_graphs = verify_routes(parent, parent_report)
+    observation = {"parent_id": parent_eval["candidate_id"], "affected": sorted(ids),
+                   "rechecks": 0, "promote": False, "local_gains": [], "reasons": []}
+
+    def finish(*reasons):
+        observation["reasons"].extend(reasons)
+        save(folder / "outcome.json", observation)
+        return observation
+
+    if not ids:
+        return finish("unchanged_route")
+    trial_eval, status = evaluate(engine, trial, folder / "trial", reference=parent_report)
+    if not status.passed:
+        observation["diagnostic"] = status.diagnostic
+        return finish(status.failed_stage)
+    trial_report = read(trial_eval["report"])
+    graphs = verify_routes(trial, trial_report)
+    key = activity(graphs, ids)
+    observation.update(candidate=trial_eval, graph_key=key, parent_graph_key=activity(parent_graphs, ids))
+    if key == observation["parent_graph_key"] or key in seen:
+        return finish("duplicate_device_code")
+    if any(graphs[sid]["graph_sha256"] != parent_graphs[sid]["graph_sha256"]
+           for sid in set(graphs) - ids):
+        return finish("cross_branch_graph_drift")
+
+    def pair(ref, name):
+        def run(path):
+            d = measure(engine, ref, trial_eval, ids, path, before_window=before_window)
+            require(replay(path) == d, "inconsistent raw windows")
+            return d
+        first = run(folder / name)
+        classes = {v["status"] for v in first["shapes"].values()}
+        if ("unstable" in classes and not classes.intersection(("loss", "unconfirmed"))
+                and observation["rechecks"] < rechecks):
+            observation["rechecks"] += 1
+            observation[name + "_first"] = first
+            return run(folder / (name + "-repeat"))
+        return first
+
+    parent_pair = pair(parent_eval, "vs-parent")
+    observation["parent_pair"] = parent_pair
+    other = parent_eval["candidate_id"] != anchor_eval["candidate_id"]
+    statuses = [r["status"] for r in parent_pair["shapes"].values()]
+    anchor_pair = None
+    if other and "gain" in statuses and all(s in ("gain", "flat") for s in statuses):
+        anchor_pair = pair(anchor_eval, "vs-anchor")
+        observation["anchor_pair"] = anchor_pair
+    verdict = decide(affected_ids=ids, parent=parent_eval, trial=trial_eval, anchor=anchor_eval,
+                     protected=protected, versus_parent=parent_pair, versus_anchor=anchor_pair)
+    observation.update(local_gains=verdict["local_gains"], verdict=verdict)
+    if not verdict["promote"]:
+        return finish(*verdict["reasons"])
+    # Freeze the proposal, restore actual bytes, repeat correctness and full timing.
+    candidate = folder / "proposal.json"
+    snapshot(trial, engine.store, candidate, receipt=trial_eval, context=context)
+    reloaded, _ = restore(candidate, engine.store, context=context, allow_assisted=True)
+    confirmed, status = evaluate(engine, reloaded, folder / "reload", reference=trial_report)
+    if not status.passed:
+        return finish("reload_failed")
+    observation["reload"] = confirmed
+    if verify_routes(reloaded, read(confirmed["report"])) != graphs:
+        return finish("reload_graph_drift")
+    replayed = decide(affected_ids=ids, parent=parent_eval, trial=confirmed, anchor=anchor_eval,
+                      protected=protected, versus_parent=parent_pair, versus_anchor=anchor_pair)
+    observation["reload_verdict"] = replayed
+    if not replayed["promote"]:
+        return finish("independent_reload_rejected", *replayed["reasons"])
+    # A branch left byte-identical must also be stable under the complete dispatcher.
+    # A single suspicious reload is sufficient to withhold a promotion, never to claim loss.
+    for sid in sorted(set(graphs) - ids):
+        if confirmed["wall"][sid] < parent_eval["wall"][sid] / 1.04:
+            return finish("unresolved_cross_branch_slowdown:" + sid)
+    snapshot_id = snapshot(reloaded, engine.store, folder / "confirmed.json",
+                           receipt=confirmed, context=context)["snapshot_id"]
+    observation.update(promote=True, snapshot_id=snapshot_id)
+    return finish()

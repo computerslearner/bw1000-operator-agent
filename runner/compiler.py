@@ -1,5 +1,8 @@
 """Load and build a candidate only inside the evaluation worker."""
+import base64
 import hashlib
+import json
+import struct
 import importlib.util
 import sys
 from types import ModuleType
@@ -56,6 +59,40 @@ def check_candidate_module(module):
     return module
 
 
+def _executable_digest(image):
+    """Fingerprint executable sections of a little-endian ELF64 separately from labels."""
+    if len(image) < 64 or image[:6] != b"\x7fELF\x02\x01":
+        return None
+    offset = struct.unpack_from("<Q", image, 40)[0]
+    size, count = struct.unpack_from("<HH", image, 58)
+    if size < 64 or not count or offset + size * count > len(image):
+        return None
+    sections = []
+    for i in range(count):
+        p = offset + i * size
+        flags, _, start, length = struct.unpack_from("<QQQQ", image, p + 8)
+        if flags & 4 and length:
+            if start + length > len(image):
+                return None
+            sections.append(length.to_bytes(8, "little") + image[start:start+length])
+    return hashlib.sha256(b"".join(sections)).hexdigest() if sections else None
+
+
+def graph_record(graph):
+    """Evidence only. No binary contents or tensors are embedded in the report."""
+    images = [base64.b64decode(item, validate=True) for item in graph["binaries"]]
+    elf = [hashlib.sha256(image).hexdigest() for image in images]
+    executable = [_executable_digest(image) for image in images]
+    doc = {"calls": graph["calls"], "workspace": graph["workspace"], "elf_sha256": elf}
+    def digest(data):
+        return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    # Never infer equal execution from a missing text section. Retain the full binary digest.
+    activity = {"calls": [{k: v for k, v in c.items() if k != "symbol"} for c in graph["calls"]],
+                "workspace": graph["workspace"], "code": executable if all(executable) else elf}
+    return {**doc, "graph_sha256": digest(doc), "text_sha256": executable,
+            "code_and_launch_sha256": digest(activity)}
+
+
 def build_shapes(source, shapes, plan, directory, *, source_root=None, progress=None):
     from runner.device_package import PACKAGES, load_graphs
     if PACKAGES.is_dir():
@@ -82,6 +119,9 @@ def build_shapes(source, shapes, plan, directory, *, source_root=None, progress=
         backend = getattr(kernel, "__hcu_launch_backend__", None)
         if isinstance(backend, str) and backend in ("prepared", "ctypes"):
             dimensions["launch_backend"] = backend
+            graph = getattr(kernel, "__hcu_device_graph__", None)
+            if isinstance(graph, dict) and graph.get("binaries") and graph.get("calls"):
+                dimensions["device_graph"] = graph_record(graph)
         if progress:
             progress("compile_end", n, seconds=elapsed)
         records.append({**dimensions, "status": "passed", "seconds": elapsed,

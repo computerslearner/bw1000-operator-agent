@@ -96,6 +96,47 @@ def check_windows(engine, out, safety):
             "baseline": left, "trial": right, "decision": decision}
 
 
+def check_routing(engine, out, safety, context):
+    """Controlled split injection for the delivery and rollback machinery only."""
+    from agent.hip_forge_promotion import challenge
+    from agent.hip_skeleton_agent import materialize_candidate_variant
+    from optimization.hip_geometry_routing import group_shapes, split_portfolio, verify_routes
+    from optimization.hip_v7_preflight import preflight_hip_variant_v7
+
+    key = safety.task_key
+    require(key == "softmax_v1", "Q05 pilot is Softmax only")
+    left, status = evaluate(engine, safety, out / "baseline")
+    require(status.passed, "safety evaluation failed")
+    verify_routes(safety, read(left["report"]))
+    initial = out / "original.json"
+    snapshot(safety, engine.store, initial, receipt=left, context=context)
+    group, branch = "wide_aligned", "support_rows"
+    rule = dict(parent_regime=group, child_regime=branch, expr="M", op=">=", threshold=1024)
+    conflict = {r["shape_id"]: "gain" if r["values"][0] >= 1024 else "loss"
+                for r in group_shapes(safety)[group]}
+    save(out / "controlled.json", {"synthetic_conflict": conflict, "split": rule, "controlled": True})
+    inherited = split_portfolio(safety, rule, conflict=conflict)
+    variant, _, _ = materialize_candidate_variant(
+        task_key=key, regime_id=branch, round_idx=1, attempt_tag="split",
+        response={"action": "instantiate_skeleton", "knobs_json": "{}"},
+        parent_bundle_id=left["candidate_id"])
+    gate = preflight_hip_variant_v7(safety.abi, variant, group_shapes(inherited)[branch])
+    require(gate.passed, str(gate.errors))
+    proposal = inherited.with_variant(variant)
+    outcome = challenge(engine=engine, parent=safety, parent_eval=left, anchor_eval=left,
+                        trial=proposal, folder=out / "challenge", context=context, rechecks=1)
+    require("parent_pair" in outcome, "missing split evidence")
+    final = out / "challenge/confirmed.json" if outcome["promote"] else initial
+    portfolio, selected = restore(final, engine.store, context=context, allow_assisted=True)
+    _, prior = restore(initial, engine.store, context=context, allow_assisted=True)
+    require(prior == left, "lost original snapshot")
+    last, status = evaluate(engine, portfolio, out / "final", reference=read(selected["report"]))
+    require(status.passed and last["candidate_id"] == selected["candidate_id"], "rollback/restore failed")
+    verify_routes(portfolio, read(last["report"]))
+    return {"test": "routing", "controlled": True, "model_requests": 0,
+            "baseline": left, "final": last, "outcome": outcome}
+
+
 def worker(args):
     from runner.device import verify_assigned_device
     out = Path(args["out"])
@@ -118,6 +159,8 @@ def worker(args):
     begin = time.monotonic()
     if args["experiment"] == "windows":
         summary = check_windows(engine, out, safety)
+    elif args["experiment"] == "routing":
+        summary = check_routing(engine, out, safety, context)
     else:
         summary = run_generation(engine, args, out, context, transport, safety)
     save(out / "result.json", {"context": context, "initial": summary, "safety_id": safety_id,
@@ -129,7 +172,7 @@ def worker(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
-    parser.add_argument("--experiment", choices=["generation", "windows"], default="generation")
+    parser.add_argument("--experiment", choices=["generation", "windows", "routing"], default="generation")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
     parser.add_argument("--seed", type=int, required=True)
@@ -147,7 +190,7 @@ def main(argv=None):
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",
                                               preferred_card=args.card, samples=5)
     require(selected["runtime_index"] == args.card, "requested card unavailable")
-    if args.experiment != "windows":
+    if args.experiment == "generation":
         model_check()
     pci = selected["pci_bus_id"]
     lock = ROOT.parent.parent / (".card-" + pci.replace(":", "_") + ".lock")
