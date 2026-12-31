@@ -272,6 +272,25 @@ class MultiStage(unittest.TestCase):
         _, options = proposal_request("softmax_v1", self.cat, "next", [], tried=[entry])
         self.assertNotIn("256/1/1",options["launch_tuple"])
 
+    def test_wide_split_does_not_erase_another_groups_proposals(self):
+        from optimization.hip_geometry_routing import group_shapes, split_options, split_portfolio
+        p = build_safe_portfolio("reduce_sum_v1")
+        states = {"M02":"gain","L01":"gain","L02":"unstable","L04":"unstable"}
+        new = split_portfolio(p,split_options(p,self.rid,states)[0],conflict=states)
+        mech = "catalog/accum_mode=fp32"
+        for rid in ("balanced_aligned",self.rid):
+            rows = group_shapes(p)[rid]
+            lock = {"context":{"task_key":p.task_key,"arm":"M2"},"regime":rid,"mechanism":mech,
+                    "regime_version":roles.proposal_version(rows,p.custom_splits,m2=True)}
+            actual = dict(action="instantiate_skeleton",threads_per_row=256,rows_per_block=1,
+                          vec_width=8,accum_mode="fp32")
+            proposal = roles.proposal_identity(lock,actual)
+            history = [self.sample(rid,mechanism=mech,attempts=[{"proposal":proposal}])]
+            memory = roles.proposal_memory(new,history,[rid],m2=True)["tried_knobs_by_target"][rid]
+            self.assertEqual(bool(memory),rid=="balanced_aligned")
+            if memory:
+                self.assertEqual(memory[0]["fingerprint"],proposal["fingerprint"])
+
     def test_reduction_planner_can_choose_measured_fp32_decomposition(self):
         from agent.hip_forge_actions import materialize_action
         p = build_safe_portfolio("reduce_sum_v1")

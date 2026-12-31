@@ -246,7 +246,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         return installed
     rejected = []
     corrected_duplicate = False
-    tried = (proposal_memory(current, history, [target])["tried_knobs_by_target"][target]
+    tried = (proposal_memory(current, history, [target], m2=True)["tried_knobs_by_target"][target]
              if arm == "M2" and action == "instantiate_skeleton" else ())
     for attempt in range(3):
         tag = verify_binding(locked, **check)

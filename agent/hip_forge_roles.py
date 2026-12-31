@@ -257,7 +257,7 @@ def m2_recent(history, rid):
 
 def m2_plan_payload(current, groups, history, stage, remaining):
     rows = []
-    memory = proposal_memory(current, history, groups)
+    memory = proposal_memory(current, history, groups, m2=True)
     for i, rid in enumerate(m2_order(groups)):
         item = groups[rid]
         gap = sum(d["us"] * max(0, 1 - d["vs_torch"] / 1.5) for d in item["details"])
@@ -371,12 +371,18 @@ def proposal_identity(locked, actual):
     return item
 
 
-def proposal_memory(current, history, targets):
+def proposal_version(rows, splits, *, m2=False):
+    # The full route stays locked in binding(). An unrelated split does not
+    # change the device work of a catalog proposal on these same rows.
+    return digest({"rows": rows}) if m2 else digest({"rows": rows, "splits": splits})
+
+
+def proposal_memory(current, history, targets, *, m2=False):
     """One arm only. Record the first charged attempt, never expose historical kernel text."""
     rows = group_shapes(current)
     tried, last = {}, {}
     for rid in targets:
-        version = digest({"rows": rows[rid], "splits": current.custom_splits})
+        version = proposal_version(rows[rid], current.custom_splits, m2=m2)
         entries = {}
         last[rid] = None
         for r in history:
@@ -469,7 +475,7 @@ def binding(context, current, receipt, offer, decision, *, turn, target=None):
             "report": receipt["report_sha256"], "group": rid, "details": group["details"]}),
             "foreign evidence")
     return {"context": context, "round": turn, "regime": rid, "mechanism": mechanism,
-            "regime_version": digest({"rows": rows, "splits": current.custom_splits}),
+            "regime_version": proposal_version(rows, current.custom_splits, m2=context.get("arm") == "M2"),
             "parent_bundle": receipt["candidate_id"], "source": var.source_sha256,
             "route": offer["route"], "report": receipt["report_sha256"],
             "input": receipt["input_hash"], "environment": receipt["environment_id"],

@@ -225,7 +225,7 @@ def code_payload(current, locked, group, decision, recent, *, failure=None, opti
                               "cooperative tile loads and barriers. Guard loads and stores separately.")
     if action == "instantiate_skeleton":
         contract.pop("helpers")
-    data = {**proposal_memory(current, history, [rid]),
+    data = {**proposal_memory(current, history, [rid], m2=locked["context"].get("arm") == "M2"),
             "binding": locked, "intent": decision, "contract": contract, "numerics": numerics,
             "parent": {"source": parent.hip_source, "launch": parent.launch_spec.to_dict()},
             "evidence": group, "earlier_same_group": recent[-2:]}
