@@ -41,12 +41,32 @@ def schema_for(mode, repair=False):
 
 
 _BODY_PROMPT = (
-    "The host supplies the exact immutable signature and outer braces. Write only kernel_body "
-    "and optional device_helpers, no global entry point. Only #pragma unroll is allowed. "
+    "The host already supplies the exact immutable signature and outer braces. kernel_body starts "
+    "with the first local C++ statement. No extern C, no __global__, no signature or outer braces "
+    "in kernel_body. Optional device_helpers go in their own field. Only #pragma unroll is allowed. "
     "The body uses pointer names from required_signature and shape macros directly. "
     "Provide block dimensions and all launch expressions. Use '1' on unused grid axes, "
     "'0' for dynamic shared memory when using static storage. "
 )
+
+
+def generation_prompt(mode, repair, task):
+    prompt = SYSTEM_GEN_DEBUGGER if repair else SYSTEM_GEN_CODER
+    if mode == "body":
+        prompt = prompt.replace('Use the EXACT `extern "C" __global__ void <required_symbol>(...)` '
+                                'pointer-only parameter list verbatim.', "Use the supplied ABI.")
+        prompt = prompt.replace('Preserve the exact `extern "C" __global__ void <required_symbol>(...)` signature',
+                                'Preserve the supplied ABI')
+        prompt += " " + _BODY_PROMPT
+    prompt += " " + _RULES
+    if task == "reduce_sum_v1":
+        prompt += (
+            " Precision-critical signed sum: read numerics.reduction. Explain the invariant of your "
+            "partial sum representation and how it survives every merge. The stock scalar wave and "
+            "block sum helpers lose rounding residuals. Avoid collapsing to a single float before "
+            "the final store. Choose the parallel organization yourself. No FP64."
+        )
+    return prompt
 _RULES = (
     "Use the declared precision, shapes and ABI. A block reduction helper takes one scalar "
     "per thread and a shared scratch array of 16 values, returns the result to all threads, "
@@ -80,7 +100,10 @@ def numerical_contract(abi, shape_spec):
             "Kahan per thread alone followed by an uncompensated wave or block sum may lose low bits. "
             "Do not drop residuals at thread, wave or block boundaries. Preserve FP32 throughout. "
             "Generic FP32 TwoSum semantics for a,b: s=a+b; z=s-a; e=(a-(s-z))+(b-z). "
-            "Then s+e represents the exact sum. No built-in compensated block primitive is provided."
+            "Then s+e represents the exact sum. At a merge account for the residual of both inputs "
+            "as well as the rounding of the merge itself. The Kahan helper uses y=val-comp, "
+            "t=sum+y, comp=(t-sum)-y, sum=t. Its correction is subtractive, unlike TwoSum's e. "
+            "No built-in compensated block primitive is provided."
         )
     if "K" in abi.axes:
         data["layout"] = (
@@ -178,6 +201,8 @@ def _reason(outcome):
 
 def _public(outcome):
     diagnostic = outcome.diagnostic
+    if outcome.failed_stage.startswith("gate2"):
+        diagnostic = re.sub(r"(?<=\w)-s\d+\b", "", diagnostic)
     if outcome.failed_stage == "gate0_preflight":
         try:
             raw = json.loads(diagnostic)
@@ -216,11 +241,7 @@ def generate(*, engine, transport, rows, out: Path, mode="body", full_check, max
             label = f"chain-{chain}/proposal-{step}"
             folder = out / label
             role = "gen_debugger" if repair else "gen_coder"
-            prompt = SYSTEM_GEN_DEBUGGER if repair else SYSTEM_GEN_CODER
-            if mode == "body":
-                prompt = prompt.replace('Use the EXACT `extern "C" __global__ void <required_symbol>(...)` '
-                                        'pointer-only parameter list verbatim.', "Use the supplied ABI.")
-                prompt += " " + _BODY_PROMPT
+            prompt = generation_prompt(mode, repair, abi.task_key)
             payload = {**common, "chain": chain, "step": step}
             if repair:
                 payload.update(failed)
@@ -230,7 +251,7 @@ def generate(*, engine, transport, rows, out: Path, mode="body", full_check, max
                        "payload_hash": digest(payload)}
             record["attempts"].append(attempt)
             try:
-                reply = transport.invoke(role=role, system_prompt=prompt + " " + _RULES,
+                reply = transport.invoke(role=role, system_prompt=prompt,
                                          user_payload=payload, schema=schema_for(mode, repair),
                                          receipt_dir=folder, max_tokens=max_tokens)
             except (TimeoutError, RuntimeError, OSError, ValueError) as exc:

@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from agent.hip_forge_generation import generate, materialize, numerical_contract, schema_for
+from agent.hip_forge_generation import _public, generate, generation_prompt, materialize, numerical_contract, schema_for
 from agent.hip_forge_runtime import read, restore, sha, snapshot
 from agent.hip_skeleton_agent import GateOutcome, LLMCallResult, validate_xgrammar_schema
 from optimization.candidates import CandidateStore
@@ -84,6 +84,17 @@ class GenerationContractTests(unittest.TestCase):
         for bad in ("#pragma unroll\n#undef HIP_DIM_N", "#pragma other", "#pragma unroll 1;"):
             with self.assertRaises(ValueError):
                 materialize(self.abi, {**self.reply, "kernel_body": bad}, "body", "demo")
+
+    def test_precision_and_fragment_guidance_survives_restart_and_repair(self):
+        for repair in (True, False):
+            msg = generation_prompt("body", repair, "reduce_sum_v1")
+            self.assertNotIn("<required_symbol>", msg)
+            self.assertIn("kernel_body starts", msg)
+            self.assertIn("rounding residuals", msg)
+            self.assertNotIn("rounding residuals", generation_prompt("body", repair, "silu_fp16_dev_v1"))
+            self.assertIn("<required_symbol>", generation_prompt("raw", repair, "reduce_sum_v1"))
+        failure = GateOutcome(False, "gate2_correctness", "L04/uniform-s12345: bad=1 max_err=2e-5")
+        self.assertEqual(_public(failure)["diagnostic"], "L04/uniform: bad=1 max_err=2e-5")
 
     def test_static_and_dynamic_lds_are_additive(self):
         body = "__shared__ float smem_data[HIP_DIM_N]; __shared__ float smem_scratch[16];"
