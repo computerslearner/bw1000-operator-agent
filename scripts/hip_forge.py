@@ -183,6 +183,10 @@ def worker(args):
                "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
     if args["experiment"] == "roles":
         context["arm"] = "K"
+    elif args["experiment"] in ("rewrite", "slot", "live"):
+        context["arm"] = "M"
+        if args["experiment"] != "live":
+            context["test_channel"] = args["experiment"]
     save(out / "context.json", context)
     begin = time.monotonic()
     if args["experiment"] == "windows":
@@ -191,7 +195,7 @@ def worker(args):
         summary = check_routing(engine, out, safety, context)
     elif args["experiment"] == "schedule":
         summary = check_schedule(engine, out, args, context)
-    elif args["experiment"] == "roles":
+    elif args["experiment"] in ("roles", "rewrite", "slot", "live"):
         from agent.hip_forge_search import check_roles
         summary = check_roles(engine, transport, args, context, out)
     else:
@@ -205,7 +209,7 @@ def worker(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
-    parser.add_argument("--experiment", choices=["generation", "windows", "routing", "schedule", "roles"], default="generation")
+    parser.add_argument("--experiment", choices=["generation", "windows", "routing", "schedule", "roles", "rewrite", "slot", "live"], default="generation")
     parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
@@ -214,7 +218,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--max-tokens", type=int, default=4096)
     args = parser.parse_args(argv)
-    require((args.experiment in ("schedule", "roles")) == bool(args.start), "unexpected or missing starting point")
+    require((args.experiment in ("schedule", "roles", "rewrite", "slot", "live")) == bool(args.start), "unexpected or missing starting point")
     commit, tasks = deployment(ROOT)
     require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
     out = args.out.resolve()
@@ -225,7 +229,7 @@ def main(argv=None):
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",
                                               preferred_card=args.card, samples=5)
     require(selected["runtime_index"] == args.card, "requested card unavailable")
-    if args.experiment in ("generation", "roles"):
+    if args.experiment in ("generation", "roles", "rewrite", "slot", "live"):
         model_check()
     pci = selected["pci_bus_id"]
     lock = ROOT.parent.parent / (".card-" + pci.replace(":", "_") + ".lock")

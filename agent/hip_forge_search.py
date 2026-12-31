@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import time
 
 from agent.hip_forge_actions import (
@@ -13,9 +12,9 @@ from agent.hip_forge_promotion import challenge
 from agent.hip_forge_roles import (
     JUDGE, binding, invoke, judge_payload, judge_schema, repair_binding, verify_binding,
 )
-from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start
+from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
 from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection
-from agent.hip_skeleton_agent import GateOutcome
+from agent.hip_skeleton_agent import GateOutcome, materialize_candidate_variant
 from optimization.hip_forge_gates import admit
 from optimization.hip_geometry_routing import group_shapes, verify_routes
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
@@ -109,12 +108,42 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     return None
 
 
+def pilot_slot_start(engine, current, initial, out, context):
+    """A controlled template parent is measured on all shapes before a slot test."""
+    rid = "large_streaming"
+    var, _, _ = materialize_candidate_variant(
+        task_key=current.task_key, regime_id=rid, round_idx=0, attempt_tag="control",
+        response={"action": "instantiate_skeleton", "knobs_json": "{}"},
+        parent_bundle_id=initial["candidate_id"])
+    gate = preflight_hip_variant_v7(current.abi, var, group_shapes(current)[rid])
+    require(gate.passed, "invalid slot control")
+    parent = current.with_variant(var)
+    measured, status = evaluate(engine, parent, out / "slot-parent", reference=read(initial["report"]))
+    require(status.passed, "slot control is not a correct parent")
+    verify_routes(parent, read(measured["report"]))
+    snapshot(parent, engine.store, out / "slot-start.json", receipt=measured, context=context)
+    return restore(out / "slot-start.json", engine.store, context=context)
+
+
+def pilot_actions(permissions, channel):
+    if channel == "rewrite":
+        return {rid: [a for a in menu if a == "custom_hip_patch"] for rid, menu in permissions.items()}
+    if channel == "slot":
+        return {rid: [a for a in menu if a.startswith("slot_patch/")] for rid, menu in permissions.items()}
+    return permissions
+
+
 def run_search(engine, transport, args, context, out, limits, *, pilot=False):
     current, anchor = shared_start(engine, context, args["start"], out, pilot=pilot)
     require(read(out / "provenance.json")["origin"] == "C0", "B cannot enter the autonomous optimizer")
+    channel = context.get("test_channel")
+    require(channel is None or pilot, "no forced mechanism in experimental search")
+    marker = out / "start.json"
+    if channel == "slot":
+        current, anchor = pilot_slot_start(engine, current, anchor, out, context)
+        marker = out / "slot-start.json"
     budget = Ledger(limits)
     history = []
-    marker = out / "start.json"
     receipt = anchor
     stop = "round_limit"
     for turn in range(1, limits.rounds + 1):
@@ -123,7 +152,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
         card = admit(folder, engine.selected_card["runtime_index"])
         require(card["pci_bus_id"] == context["pci"], "changed physical card")
         current, receipt = restore(marker, engine.store, context=context)
-        permissions = actions(current, context["arm"])
+        permissions = pilot_actions(actions(current, context["arm"]), channel)
         offer = selection(current, receipt, history, budget, permissions,
                           dual=receipt["candidate_id"] != anchor["candidate_id"])
         save(folder / "offer.json", offer)
@@ -164,12 +193,14 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
     require(status.passed and last["candidate_id"] == receipt["candidate_id"]
             and verify_routes(selected, read(last["report"])) == verify_routes(selected, read(receipt["report"])),
             "independent final verification failed")
-    return {"origin": "C0", "arm": context["arm"], "pilot": pilot, "baseline": anchor,
+    origin = "controlled_template" if channel == "slot" else "C0"
+    return {"origin": origin, "controlled": bool(channel), "arm": context["arm"],
+            "pilot": pilot, "baseline": anchor,
             "rounds": history, "selected": str(marker), "final": last, "final_seconds": time.monotonic()-begin,
             "ledger": budget.snapshot(), "stop": stop}
 
 
 def check_roles(engine, transport, args, context, out):
-    """K has the same online decision engine, with all source channels disabled."""
+    """One round only. Forced source channels remain distinct from free choices."""
     limits = Limits(1, 5, 70000, 1100, 150, 200, 100, 300)
     return run_search(engine, transport, args, context, out, limits, pilot=True)

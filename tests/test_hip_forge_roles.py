@@ -7,7 +7,8 @@ from agent.hip_forge_actions import actions, catalog, materialize_action, propos
 from agent.hip_forge_generation import digest
 from agent.hip_forge_roles import binding, repair_binding, verify_binding
 from optimization.hip_geometry_routing import variant_for
-from optimization.hip_gfx936_library import SKELETON_CATALOG
+from optimization.hip_gfx936_library import SKELETON_CATALOG, extract_slots
+from agent.hip_forge_search import pilot_actions
 from optimization.hip_safe_baseline import build_safe_portfolio
 
 
@@ -85,6 +86,28 @@ class BindingTests(unittest.TestCase):
         v = self.make(self.p, "K", self.mech, reply)
         self.assertEqual(v.launch_spec.block, (128, 1, 1))
         self.assertEqual(v.parent_regime_source, "A")
+
+    def test_core_slot_modifies_only_authorized_body(self):
+        v = self.make(self.p, "M", "catalog/cache_mode=half_regs",
+                      dict(action="instantiate_skeleton", cache_mode="half_regs",
+                           threads_per_row=64, rows_per_block=2, vec_width=8))
+        current = self.p.with_variant(v)
+        menu = actions(current, "M")
+        self.assertIn("custom_hip_patch", menu[self.rid])
+        self.assertEqual(pilot_actions(menu, "rewrite")[self.rid], ["custom_hip_patch"])
+        mechanism, = pilot_actions(menu, "slot")[self.rid]
+        slot = mechanism.split("/")[1]
+        original = extract_slots(v.hip_source)[slot]["body"]
+        code = "// unchanged loop for a non-execution test\n" + original
+        reply = {"action": "slot_patch", "slot_id": slot, "replacement_code": code}
+        patched = self.make(current, "M", mechanism, reply)
+        self.assertEqual(patched.hip_source, v.hip_source.replace(original, code))
+        self.assertEqual(patched.launch_spec, v.launch_spec)
+        for arm, allow in (("M", False), ("K", True)):
+            with self.assertRaises(ValueError):
+                self.make(current, arm, mechanism, reply, slots=allow)
+        with self.assertRaises(ValueError):
+            self.make(current, "S", mechanism, {**reply, "replacement_code": "} void more() {"})
 
     def test_no_silent_fallback_and_slots_derive_only_from_parent(self):
         custom = dict(action="custom_hip_patch", kernel_body="int i=threadIdx.x;", device_helpers="",
