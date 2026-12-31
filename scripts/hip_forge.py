@@ -163,6 +163,53 @@ def check_schedule(engine, out, args, context):
             "final": last, "groups": len(groups), "upper_bound": cap}
 
 
+def check_reversal(engine, out, args, context):
+    """Isolate a load-order change on a pre-verified slot. No prompts, search or promotion."""
+    from agent.hip_forge_actions import materialize_action
+    from agent.hip_forge_search import pilot_slot_start
+    from agent.hip_forge_runtime import shared_start
+    from analysis.hip_forge_mechanism import difference, reversal
+    from optimization.hip_geometry_routing import group_shapes, variant_for
+    from optimization.hip_gfx936_library import extract_slots
+    from optimization.hip_v7_preflight import preflight_hip_variant_v7
+
+    require(engine.task_key == "add_relu_fp16_v1", "controlled Add+ReLU only")
+    initial, receipt = shared_start(engine, context, args["start"], out, pilot=True)
+    parent, left = pilot_slot_start(engine, initial, receipt, out, context)
+    rid, slot = "large_streaming", "ELEMENTWISE_MAIN_LOOP"
+    original = variant_for(parent, rid)
+    body = extract_slots(original.hip_source)[slot]["body"]
+    # Hoist both interleaved loads into a first loop. Keep all math and guards in the second loop.
+    require("it < 2" in body and body.count("av[idx]") == body.count("bv[idx]") == 1,
+            "changed controlled parent")
+    change = """        uint4 load_a[2], load_b[2];
+        #pragma unroll
+        for (int it = 0; it < 2; ++it) {
+            size_t idx = base + static_cast<size_t>(it) * blockDim.x;
+            if (idx < n_vec) {
+                load_a[it] = av[idx];
+                load_b[it] = bv[idx];
+            }
+        }
+""" + body.replace("av[idx]", "load_a[it]").replace("bv[idx]", "load_b[it]")
+    response = {"ticket": "controlled", "action": "slot_patch", "slot_id": slot, "replacement_code": change,
+                "steps": "Hoist loads; preserve arithmetic.", "risk": "Register pressure."}
+    lock = {"regime": rid, "mechanism": "slot_patch/" + slot, "round": 1, "source": original.source_sha256,
+            "parent_bundle": left["candidate_id"]}
+    v, _ = materialize_action(parent, lock, response, tag="controlled", arm="M", attempt=0)
+    save(out / "controlled.json", {"origin": "human_fixture", "response": response, "lock": lock})
+    gate = preflight_hip_variant_v7(parent.abi, v, group_shapes(parent)[rid])
+    require(gate.passed, str(gate.errors))
+    trial = parent.with_variant(v)
+    right, status = evaluate(engine, trial, out / "trial", reference=read(left["report"]))
+    require(status.passed, "invalid mechanism")
+    facts, diff = difference(parent, trial, left=left, right=right, rid=rid, action="slot_patch")
+    save(out / "difference.json", {"facts": facts, "source_diff": diff})
+    ablation = reversal(engine, parent, trial, left, right, rid, out / "ablation", slot=slot)
+    return {"controlled": True, "model_requests": 0, "affected": facts["executed_shapes"],
+            "evidence": facts, "reversal": ablation, "formal_performance_eligible": False}
+
+
 def worker(args):
     from runner.device import verify_assigned_device
     out = Path(args["out"])
@@ -193,6 +240,8 @@ def worker(args):
         summary = check_windows(engine, out, safety)
     elif args["experiment"] == "routing":
         summary = check_routing(engine, out, safety, context)
+    elif args["experiment"] == "reversal":
+        summary = check_reversal(engine, out, args, context)
     elif args["experiment"] == "schedule":
         summary = check_schedule(engine, out, args, context)
     elif args["experiment"] in ("roles", "rewrite", "slot", "live"):
@@ -209,7 +258,7 @@ def worker(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
-    parser.add_argument("--experiment", choices=["generation", "windows", "routing", "schedule", "roles", "rewrite", "slot", "live"], default="generation")
+    parser.add_argument("--experiment", choices=["generation", "windows", "routing", "schedule", "reversal", "roles", "rewrite", "slot", "live"], default="generation")
     parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
@@ -218,7 +267,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--max-tokens", type=int, default=4096)
     args = parser.parse_args(argv)
-    require((args.experiment in ("schedule", "roles", "rewrite", "slot", "live")) == bool(args.start), "unexpected or missing starting point")
+    require((args.experiment in ("schedule", "reversal", "roles", "rewrite", "slot", "live")) == bool(args.start), "unexpected or missing starting point")
     commit, tasks = deployment(ROOT)
     require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
     out = args.out.resolve()
