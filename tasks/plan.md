@@ -105,6 +105,29 @@ python -B -m scripts.hip_safe_baseline --task rmsnorm_v1 --out results/engineeri
 
 **角色。** [交接绑定](../agent/hip_forge_roles.py)已在服务器读取 v7(v2) 原始请求逐条重放，11/11 个错绑被拦下。目录去掉推荐语和默认答案。原 ReduceSum 的 `kahan_f32` 跨线程使用 FP64，开发选项排除该路径和 FP64 模式。至 `0ac726e` 主线离线回归通过 177 项和 44 个子测试。
 
+**正向晋升和回滚。** 在 `dfe90e8`，Qwen 根据慢形状和完整调用耗时自行选中 MatMul+Bias+SiLU 的高矩阵组与双缓冲。M02、L04 相对 C0 的三窗中位比分别为 4.176×、6.713×，完整组合重载通过。该轮最终对 PyTorch 分别仅 1.178×、0.328×，属于现成算法选择。Softmax 的 M03 虽有 3.185× 的配对中位比，两个形状均有不稳，保留原版。此前 K 选择宽行组，M02 的中位比为 0.952×，也被拒绝。已覆盖退化、噪声拒绝和正向晋升，真实拆组胜出仍须单列。
+
+**角色与改写通道。** [角色](../agent/hip_forge_roles.py)、[动作权限](../agent/hip_forge_actions.py)、[计划与拆组](../agent/hip_forge_arms.py)和[搜索入口](../agent/hip_forge_search.py)按同一份可选清单交接。K 在各角色关闭新增源码，M 允许完整 HIP 和合法核心槽位。F 在首个候选前封存计划。RMSNorm 的两步固定计划实测共三次请求，ReduceSum 在真实 Debugger 两次修复后仍失败，原包重载通过。均属开发联调，不参与配对成绩。
+
+`cc52de6` 的受控 Add+ReLU 完整改写经一次修复进入计时。SiLU 的槽位修改越界后重复原码。自由选择的融合矩阵乘改写为等价图。Softmax 截断原记录在服务器 `channels-cc52de68c/observations/q06b/softmax/`。统一截断分账并限制解释长度后，`330805f` 的四条轨迹终验均通过，未发生晋升。用[机制核验](../analysis/hip_forge_mechanism.py)对受控 Add+ReLU 的加载顺序变更做局部撤销，启动参数相同、机器码变化、VGPR 14→22，撤销后恢复原包和设备图。两处结果一平一不稳。此例可核验代码与执行的关系，不支持模型算法贡献。
+
+**离线回归。** 至 `9049892`，Windows 主线通过 191 项、44 个子测试。仅覆盖 HIP 及设备、工作区、启动、任务注册等相关模块。
+
+**数值和资源。** [补偿归约](../optimization/hip_forge_reduction.py)采用 FP32 部分和与残差分层合并。标量、双元素、八元素三种路径各 26/26 通过，30 个编译结果均未置 FP64 标志。`d95a42e` 分开 Softmax 与 LayerNorm 连续归约的暂存，加入无工作区的 K-major 两种矩阵流水线。四题各两种配置共 80 个形状实例、184 项检查通过。归约模板与流水线均属工程先验。
+
+<a id="hip-forge-q07-same-card"></a>
+#### Q07 同卡对照和预算
+
+通过[冻结包复原](../analysis/hip_forge_reference.py)在部署 `0d0fb78` 恢复并实测每题三份包。逐题校验源码 ID、原生启动、合同、输入、设备和全部形状，以下均为十题等权的完整调用。未向模型发请求，三份包取自冻结轨迹，不能当作新种子重新搜索。与历史 3.7070× 分列。
+
+| 冻结轨迹取点 | 相对 PyTorch 几何平均 | ≥1.5× | <1× |
+|---|---:|---:|---:|
+| 初版 | 1.5160× | 66/100 | 24 |
+| 共同第八轮 | 3.6599× | 90/100 | 0 |
+| 最终包 | 3.7298× | 90/100 | 0 |
+
+同卡对照使用 4 号卡的 Add+ReLU、RMSNorm、MatMul，5 号卡的 ReduceSum、LayerNorm、SiLU，6 号卡的 SwiGLU、MatMul+Bias+SiLU，7 号卡的 Softmax、Residual+RMSNorm。最终低于 1.5× 的形状分别集中在 MatMul 3 个、融合矩阵乘 2 个、Softmax 3 个、LayerNorm 和 SwiGLU 各 1 个。对照摘要、角色调用与撤销证据见[实测索引](../流程/实施证据/README.md#hip-forge-qwen-acceptance)。
+
 **阅读顺序。** 第 2 节保障正确，第 3 节规定每轮如何决策，第 4 节解决组内相互拖累，[第 5 节](#hip-forge-mechanism-evidence)检验是否超出固定调参，第 6、7 节规定何时停止开发以及冻结后允许改变什么。
 
 ### 1. 目标与边界

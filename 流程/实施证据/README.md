@@ -16,6 +16,21 @@
 | Q05 受控拆分并回滚 | `route-308e44211/observations/q05/softmax/` | `q05-308e44211.json` · `e8d20204dc546b83dbccc93756fa7c18a4fd44851b500a2345d140b3de00c491` |
 | Q06 选组与预算保护 | `sched2-a6c80b963/observations/q06/softmax/` | `q06-a6c80b963.json` · `8486c5824bde5ea9d85f81096b47a0e7a439c694f816102c698dd0743b497873` |
 | Q06a 历史请求重放 | `roles-0ac726e2d/repo/agent/hip_forge_roles.py` | `q06a-replay-0ac726e2d.json` · `667605ca4941543b3a61898d864b95c42c5d52a859400861a43d9686430c02be` |
+| Q06a K 同源交接 | `roles-0ac726e2d/observations/q06a/softmax` | `q06a-0ac726e2d.json` · `ead78a27f9fe40196ce289f13e62a349f022a5a929185584b07ea97e006ed5e1` |
+| Q06b 首次 add | `channels-cc52de68c/observations/q06b/add` | `q06b-cc52de68c-add.json` · `6734886e884c8fbe4ba2795a6597e498347358a63ae615c57eb2331a531e0822` |
+| Q06b 首次 silu | `channels-cc52de68c/observations/q06b/silu` | `q06b-cc52de68c-silu.json` · `42d4095858630dd88ba3542ae4d92638caab700fc6c048f7b0a4422fc2ef0d72` |
+| Q06b 首次 fused | `channels-cc52de68c/observations/q06b/fused` | `q06b-cc52de68c-fused.json` · `2f106f00949de800dc5ff6130b4f883241b396111a712421a15960048e0745ce` |
+| Q06b 复测 add | `channel2-330805ffc/observations/q06b/add` | `q06b-330805ffc-add.json` · `a69a5ef77740bf6438709fd4c229644372f7f037859710cbf9691c8cada0db47` |
+| Q06b 复测 silu | `channel2-330805ffc/observations/q06b/silu` | `q06b-330805ffc-silu.json` · `568a1a9959d1fd025df0ee83783b4d625d2efceee8c63dc17c05b387aa031fca` |
+| Q06b 复测 softmax | `channel2-330805ffc/observations/q06b/softmax` | `q06b-330805ffc-softmax.json` · `32a5c17c9199c36c53be7aa9eef5ace715aa8c1675e12b9ac8943975cdde7489` |
+| Q06b 复测 fused | `channel2-330805ffc/observations/q06b-matrix/fused` | `q06b-330805ffc-fused.json` · `2407beec17f2c89f4c55ae1a6f2aa1265b65da6bd9ac3579dc96db4627f7dbd3` |
+| Q06c 受控撤销 | `mechanism-cc8be7fd6/observations/q06c/add` | `q06c-cc8be7fd6.json` · `64b89492f43ae2db921fbc74ffea5b8422cd63ec15a741f8ac2c3d7ba6823229` |
+| Q06 数值、反馈 reduce | `feedback-dfe90e8b8/observations/q06d/reduce` | `q06d-dfe90e8b8.json` · `1ff45ef597c81ac8be4f9f6766b7e40dfacfd90ab556bb37315c56ec71f661bc` |
+| Q06 数值、反馈 fused | `feedback-dfe90e8b8/observations/q06d/fused` | `q06d-dfe90e8b8-fused.json` · `3246ce1f8279f00bcc9c0750ecabcb74d473bd191229516d687bd592e83dee6f` |
+| Q06 数值、反馈 softmax | `feedback-dfe90e8b8/observations/q06d/softmax` | `q06d-dfe90e8b8-softmax.json` · `d76b6333c4938a1070569dd7b57909b2bdd35de5d523d8889e5b91ded2bddc5f` |
+| Q06 M/K/F 权限 | `locked-a0bad6671/observations/permissions` | `permissions-a0bad6671.json` · `e1eba4353397bb3767fb809b20ab407d2a9075107331175f5566d7a31a648483` |
+| Q06 构件验收 | `layout-d95a42e06/observations/layout` | `catalog-d95a42e06.json` · `5c5eb4ecdeab3ffe5c0e6f70c803707a194acabf3debd5366216354f8232c272` |
+| Q07 同卡复测 v7(v2) | `reference-0d0fb78fc/observations/v7-{first,next}` | `v7-0d0fb78fc.json` · `58f63be41eae56a7cb649f05b32a6bc769534293da0d3ff3517d75618d45caea` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
