@@ -16,7 +16,7 @@ from agent.hip_forge_runtime import read, require, restore, sha
 from agent.hip_forge_schedule import Ledger, Limits, selection
 from agent.hip_forge_search import protection, summarize
 from analysis.hip_forge_evidence import (
-    device, execution, model_request, origin, raw_timings, receipt, verify_measurement,
+    call_times, device, environment, execution, model_request, origin, raw_timings, receipt, verify_measurement,
 )
 from analysis.hip_forge_mechanism import difference
 from optimization.candidates import CandidateStore
@@ -327,7 +327,9 @@ def trajectory(out, *, partial=False):
         if initial["origin"] == "B":
             require(not final["eligible"] and final["receipt"] == b and not list(out.glob("round-*")),
                     "assisted arm misclassified")
-            return {**receipt(out, run, []), "eligible": False, "origin": "B", "wall": b["wall"]}
+            return {**receipt(out, run, []), "eligible": False, "origin": "B", "wall": b["wall"],
+                    "candidate": b["candidate_id"], "environment": environment(b),
+                    "full_call_us": initial["full_call_us"]}
         require(not final["controlled"] and not final["pilot"] and final["origin"] == "C0"
                 and final["arm"] == arm and final["baseline"] == b and run["usage"] == final["ledger"],
                 "altered panel identity")
@@ -405,5 +407,5 @@ def trajectory(out, *, partial=False):
             "wall": last["wall"], "geomean": geometric_mean(last["wall"].values()),
             "terminal": guard["state"], "release": allowed, "stop": final["stop"],
             "rounds": rows, "windows": len(seen), "cost": usage, "rechecks": rechecks,
-            "full_call_us": {r["shape_id"]: r["candidate"]["wall_group_mean_us"]["median_us"]
-                             for r in raw["timing"]["shapes"]}}
+            "prefix_us": call_times(read(prefix["report"])) if prefix else None,
+            "full_call_us": call_times(raw), "environment": environment(last)}

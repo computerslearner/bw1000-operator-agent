@@ -107,6 +107,16 @@ def verify_measurement(b, portfolio, *, previous=None, timed=True):
     return raw
 
 
+def call_times(raw):
+    """Absolute call times are required when PyTorch references are measured separately."""
+    return {r["shape_id"]: r["candidate"]["wall_group_mean_us"]["median_us"]
+            for r in raw["timing"]["shapes"]}
+
+
+def environment(b):
+    return {k: b[k] for k in ("pci", "input_hash", "environment_id")}
+
+
 def verify_profile(folder, anchor):
     data = read(folder / "profile.json")
     raw = read(anchor["report"])
@@ -254,4 +264,5 @@ def origin(out):
             "stages": [a.get("stage", a["status"]) for a in gen["attempts"]], "candidate": b["candidate_id"],
             "snapshot": summary["snapshot_id"], "initial": b["report_sha256"], "cases": b["cases"],
             "profile": profile["status"], "profile_shape": profile["shape_id"],
-            "profile_hash": digest(profile), "wall": b["wall"], "geomean": geometric_mean(b["wall"].values())}
+            "profile_hash": digest(profile), "wall": b["wall"], "geomean": geometric_mean(b["wall"].values()),
+            "full_call_us": call_times(raw), "environment": environment(b)}
