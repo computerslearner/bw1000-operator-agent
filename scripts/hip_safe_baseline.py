@@ -10,7 +10,7 @@ from pathlib import Path
 
 from optimization.candidates import CandidateStore, SourceCandidate, sha256, valid_digest
 from optimization.hip_multishape import (
-    MultiShapePortfolio, register_portfolio_bundle, synthesize_candidate_files,
+    MultiShapePortfolio, classify_operator_shape, register_portfolio_bundle, synthesize_candidate_files,
 )
 from optimization.hip_safe_baseline import (
     SAFE_BASELINE_BUILDERS, SPEC, build_safe_portfolio, tail_dims,
@@ -27,26 +27,36 @@ def _save(path: Path, data: dict) -> None:
         stream.write("\n")
 
 
-def _manifest(portfolio: MultiShapePortfolio, bundle: SourceCandidate) -> dict:
+def evaluation_record(portfolio: MultiShapePortfolio, bundle: SourceCandidate) -> dict:
+    """Expected inputs and compiled bytes, following the dispatch on every geometry."""
     key = portfolio.task_key
     if bundle.files != synthesize_candidate_files(portfolio) or bundle.manifest["parent_id"] is not None:
-        raise ValueError("bundle is not the reviewed safety implementation")
+        raise ValueError("bundle differs from the reviewed portfolio")
     adapter = get_task_adapter(key)
     cases, policy = adapter.load_contract("all", shape_spec=SPEC)
-    variant = portfolio.variants["__default__"]
     domain = task_shapes(key)
     def translation_unit(row):
+        route = classify_operator_shape(key, row["values"], custom_splits=portfolio.custom_splits,
+                                        regime_mode=portfolio.regime_mode)["regime_id"]
+        variant = portfolio.variants.get(route, portfolio.variants["__default__"])
         header = portfolio.abi.render_abi_preamble(row["values"], variant.launch_spec.symbol)
-        return header.encode() + b"\n" + bundle.files["kernels/__default__.hip"]
+        return header.encode() + b"\n" + bundle.files[f"kernels/{variant.regime_id}.hip"]
 
     return {
-        "schema": "hip-safe-b-v1", "origin": "safe_baseline", "autonomous": False,
         "task_key": key, "task_hash": portfolio.task_hash, "abi": portfolio.abi.to_dict(),
         "shape_set_sha256": policy["shape_set_sha256"], "domain": domain,
         "expected_source_sha256": {r["shape_id"]: sha256(translation_unit(r)) for r in domain},
         "case_ids": [row["case_id"] for row in cases] + [v2_lifecycle(adapter.task, SPEC)["case_id"]],
         "tail_dims": list(tail_dims(portfolio.abi)), "tolerance": policy["tolerance"],
         "candidate_id": bundle.id, "manifest_sha256": bundle.manifest_sha256,
+    }
+
+
+def _manifest(portfolio: MultiShapePortfolio, bundle: SourceCandidate) -> dict:
+    variant = portfolio.variants["__default__"]
+    return {
+        **evaluation_record(portfolio, bundle),
+        "schema": "hip-safe-b-v1", "origin": "safe_baseline", "autonomous": False,
         "source_sha256": bundle.manifest["files"]["kernels/__default__.hip"],
         "launch": variant.launch_spec.to_dict(),
         "compiler": {"target": "gfx936", "driver": "hipcc",
@@ -84,12 +94,13 @@ def _require(condition, reason: str) -> None:
         raise ValueError(reason)
 
 
-def check_report(report: dict, record: dict, pci: str, report_dir: Path) -> None:
+def check_report(report: dict, record: dict, pci: str, report_dir: Path, *, timed: bool = False) -> None:
     """Reject a passing summary if a shape, input, probe or native launch is missing."""
     key = record["task_key"]
     rows, _ = get_task_adapter(key).load_contract("all", shape_spec=SPEC)
     _require(report["status"] == "provisional_pass" and report["is_fixture"] is False
-             and report["scope_selection"] == "all" and report["timing"]["status"] == "not_run"
+             and report["scope_selection"] == "all"
+             and report["timing"]["status"] == ("diagnostic_measured" if timed else "not_run")
              and report["source_candidate_id"] == record["candidate_id"]
              and report["source_manifest_sha256"] == record["manifest_sha256"]
              and report["task_key"] == key and report["task_hash"] == record["task_hash"]

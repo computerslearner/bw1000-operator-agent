@@ -128,6 +128,17 @@ class SafetyTests(unittest.TestCase):
             export_portfolio_device_package(portfolio, cases, {}, self.root,
                                             compiler=MockHipccBackend(fail_if_contains="rsqrtf"))
 
+    def test_wide_reduction_carries_fp32_residuals_through_the_tree(self):
+        key = "reduce_sum_v1"
+        record = q02.prepare(key, self.folder)
+        port, _, _ = q02.load_safe_bundle(self.folder, key)
+        source = port.variants["__default__"].hip_source
+        self.assertNotIn("double", source)
+        self.assertIn("errors[threadIdx.x + stride]", source)
+        self.assertIn("smem[0] + errors[0]", source)
+        self.assertEqual((record["tolerance"]["atol"], record["tolerance"]["rtol"]), (1e-5, 1e-6))
+        self.assertIn([2048, 8192], [row["values"] for row in record["domain"]])
+
     def test_runner_snapshots_match_the_sealed_input_bytes(self):
         key = "rmsnorm_v1"
         record = q02.prepare(key, self.folder)

@@ -72,6 +72,8 @@ extern "C" __global__ void {symbol}(
 
 
 def _reduce_sum_src(symbol: str) -> tuple[str, HIPLaunchSpec]:
+    # Preserve the FP32 contract. Carry the TwoSum residual through both
+    # levels, including the final tree where cancellation may be largest.
     src = f"""
 extern "C" __global__ void {symbol}(
     const __half* __restrict__ x,
@@ -82,21 +84,34 @@ extern "C" __global__ void {symbol}(
     const size_t cols = (size_t)HIP_DIM_1;
     if (row >= rows) return;
     __shared__ float smem[256];
+    __shared__ float errors[256];
     float acc = 0.0f;
+    float error = 0.0f;
     const size_t base = row * cols;
     for (size_t c = (size_t)threadIdx.x; c < cols; c += (size_t)blockDim.x) {{
-        acc += hlk_f16_to_f32(x[base + c]);
+        const float value = hlk_f16_to_f32(x[base + c]);
+        const float sum = acc + value;
+        const float part = sum - acc;
+        error += (acc - (sum - part)) + (value - part);
+        acc = sum;
     }}
     smem[threadIdx.x] = acc;
+    errors[threadIdx.x] = error;
     __syncthreads();
     for (int stride = 128; stride > 0; stride >>= 1) {{
         if (threadIdx.x < stride) {{
-            smem[threadIdx.x] += smem[threadIdx.x + stride];
+            const float left = smem[threadIdx.x];
+            const float right = smem[threadIdx.x + stride];
+            const float sum = left + right;
+            const float part = sum - left;
+            const float residual = (left - (sum - part)) + (right - part);
+            errors[threadIdx.x] += errors[threadIdx.x + stride] + residual;
+            smem[threadIdx.x] = sum;
         }}
         __syncthreads();
     }}
     if (threadIdx.x == 0) {{
-        output[row] = smem[0];
+        output[row] = smem[0] + errors[0];
     }}
 }}
 """.strip()
