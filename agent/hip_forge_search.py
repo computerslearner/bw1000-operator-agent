@@ -18,6 +18,7 @@ from agent.hip_forge_runtime import evaluate, read, require, restore, shared_sta
 from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection
 from agent.hip_skeleton_agent import GateOutcome, materialize_candidate_variant
 from optimization.hip_forge_gates import admit
+from optimization.hip_forge_profile import attach
 from optimization.hip_geometry_routing import group_shapes, verify_routes
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
 
@@ -167,7 +168,16 @@ def pilot_actions(permissions, channel):
 
 
 def run_search(engine, transport, args, context, out, limits, *, pilot=False):
-    current, anchor = shared_start(engine, context, args["start"], out, pilot=pilot)
+    current, anchor = shared_start(engine, context, args["start"], out, pilot=pilot and not args.get("calibrate"))
+    initial_profile = None
+    if not pilot or args.get("calibrate"):
+        from pathlib import Path
+        origin = Path(args["start"])
+        initial_profile = read(origin / "profile/profile.json")
+        require(initial_profile == read(origin / "origin.json")["profile"]
+                and initial_profile["candidate_id"] == anchor["candidate_id"]
+                and initial_profile["report"] == anchor["report_sha256"]
+                and initial_profile["pci"] == context["pci"], "incorrect shared profile")
     require(read(out / "provenance.json")["origin"] == "C0", "B cannot enter the autonomous optimizer")
     channel = context.get("test_channel")
     require(channel is None or pilot, "no forced mechanism in experimental search")
@@ -190,6 +200,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
         permissions = pilot_actions(actions(current, context["arm"], splits=pool), channel)
         offer = selection(current, receipt, history, budget, permissions,
                           dual=receipt["candidate_id"] != anchor["candidate_id"])
+        attach(offer, initial_profile, receipt)
         for rid, options in pool.items():
             if rid in offer["groups"]:
                 offer["groups"][rid]["split_options"] = options

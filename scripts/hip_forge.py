@@ -22,7 +22,7 @@ from scripts.hip_v7_qwen_baseline import CPU, MODEL, URL, contracts, PROTOCOL_SH
 
 
 ROLE_PROBES = ("roles", "rewrite", "slot", "live", "fixed")
-START_PROBES = ("schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
+START_PROBES = ("calibrate", "schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
 
 
 def deployment(root):
@@ -67,6 +67,10 @@ def run_generation(engine, args, out, context, transport, safety):
                "attempts": len(generation["attempts"]), "autonomous": not assisted,
                "candidate_id": receipt["candidate_id"], "snapshot_id": identity["snapshot_id"],
                "initial_receipt": receipt, "reload": second, "elapsed": time.monotonic() - begin}
+    if args.get("profile_initial"):
+        from optimization.hip_forge_profile import collect
+        summary["profile"] = collect(engine, receipt, out / "profile")
+        summary["elapsed"] = time.monotonic() - begin
     save(out / "origin.json", summary)
     return summary
 
@@ -297,7 +301,9 @@ def worker(args):
     context = {"run_id": out.parent.name + "/" + out.name, "task_key": key, "task_hash": engine.abi.task_hash,
                "pci": pci, "model": MODEL, "seed": args["seed"], "mode": args["mode"],
                "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
-    if args["experiment"] == "fixed":
+    if args["experiment"] == "calibrate":
+        context["arm"] = "M"
+    elif args["experiment"] == "fixed":
         context["arm"] = "F"
     elif args["experiment"] == "roles":
         context["arm"] = "K"
@@ -307,7 +313,17 @@ def worker(args):
             context["test_channel"] = args["experiment"]
     save(out / "context.json", context)
     begin = time.monotonic()
-    if args["experiment"] == "reference":
+    if args["experiment"] == "calibrate":
+        from agent.hip_forge_search import run_search
+        from agent.hip_forge_schedule import Limits
+        from agent.hip_forge_runtime import shared_start
+        if read(Path(args["start"]) / "origin.json")["origin"] != "C0":
+            _, baseline = shared_start(engine, context, args["start"], out)
+            summary = {"origin": "B", "eligible": False, "receipt": baseline}
+        else:
+            limits = Limits(2, 10, 140000, 2700, 240, 450, 300, 800)
+            summary = run_search(engine, transport, dict(args, calibrate=True), context, out, limits, pilot=True)
+    elif args["experiment"] == "reference":
         from analysis.hip_forge_reference import remeasure
         summary = remeasure(engine, Path(os.environ["BASE"]), out)
     elif args["experiment"] == "windows":
@@ -343,6 +359,7 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--safety", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--profile-initial", action="store_true")
     parser.add_argument("--max-tokens", type=int, default=4096)
     args = parser.parse_args(argv)
     require((args.experiment in START_PROBES) == bool(args.start), "unexpected or missing starting point")
@@ -356,7 +373,7 @@ def main(argv=None):
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",
                                               preferred_card=args.card, samples=5)
     require(selected["runtime_index"] == args.card, "requested card unavailable")
-    if args.experiment in ("generation", *ROLE_PROBES):
+    if args.experiment in ("generation", "calibrate", *ROLE_PROBES):
         model_check()
     pci = selected["pci_bus_id"]
     lock = ROOT.parent.parent / (".card-" + pci.replace(":", "_") + ".lock")
