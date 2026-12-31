@@ -1,6 +1,8 @@
 """Offline Q02 regression. No GPU, DTK, model service or historic G0 archive."""
 import copy
+from contextlib import nullcontext
 import json
+import os
 import math
 import unittest
 from dataclasses import replace
@@ -268,3 +270,38 @@ class SafetyTests(unittest.TestCase):
         with patch("optimization.hip_live_runner.subprocess.run", return_value=proc), \
                 self.assertRaisesRegex(RuntimeError, "exited"):
             backend.run_evaluate_cli("test", self.root)
+
+    def test_q02_sets_card_before_import_and_keeps_parent_mask(self):
+        from optimization.hip_live_runner import build_bound_card_env
+        key = "rmsnorm_v1"
+        record = q02.prepare(key, self.folder)
+        card = {"runtime_index": 7, "pci_bus_id": PCI}
+        out = self.root / "check"
+        def simulate_worker(cmd, **opts):
+            self.assertEqual(opts["pass_fds"], (51,))
+            self.assertEqual(os.environ["HIP_VISIBLE_DEVICES"], "5")
+            self.assertEqual(opts["env"]["HIP_VISIBLE_DEVICES"], "7")
+            self.assertTrue(opts["check"])
+            request = json.loads(opts["input"])
+            self.assertEqual(request["candidate_id"], record["candidate_id"])
+            q02._save(out / "device-selection.json", {"selected": card})
+            with patch.dict(os.environ, opts["env"], clear=True), \
+                    patch("runner.device.verify_assigned_device", return_value={"pci_bus_id": PCI}), \
+                    patch.object(q02, "_verify_twice") as run:
+                q02._bound_verification(request)
+                run.assert_called_once()
+                self.assertEqual(run.call_args.args[-1].bound_pci, PCI)
+                os.environ["HIP_VISIBLE_DEVICES"] = "4"
+                with self.assertRaisesRegex(ValueError, "binding mismatch"):
+                    q02._bound_verification(request)
+            for name in ("initial", "reload"):
+                (out / name).mkdir()
+                q02._save(out / name / "checks.json", {"stage": name})
+        with patch.dict(os.environ, HIP_VISIBLE_DEVICES="5"), \
+                patch("optimization.hip_live_runner.admit_bw1000_compute_card",
+                      return_value=(card, build_bound_card_env(card))), \
+                patch("optimization.jobs.device_slot", return_value=nullcontext(51)), \
+                patch("subprocess.run", side_effect=simulate_worker):
+            q02.verify_on_card(key, self.folder, out)
+            self.assertEqual(os.environ["HIP_VISIBLE_DEVICES"], "5")
+        self.assertTrue(json.loads((out / "verification.json").read_bytes())["ready"])

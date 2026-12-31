@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 from optimization.candidates import CandidateStore, SourceCandidate, sha256, valid_digest
@@ -205,12 +207,33 @@ def _verify_twice(folder: Path, out: Path, record: dict, evaluator) -> list[dict
     return runs
 
 
+def _bound_verification(request: dict) -> None:
+    """Run both passes in a fresh interpreter that inherited the selected HIP mask."""
+    from optimization.hip_live_runner import LiveBW1000EvaluatorBackend
+    from runner.device import verify_assigned_device
+
+    folder, out = Path(request["folder"]), Path(request["out"])
+    key = request["task_key"]
+    card = json.loads((out / "device-selection.json").read_bytes())["selected"]
+    _require(os.environ.get("HIP_VISIBLE_DEVICES") == str(card["runtime_index"])
+             and os.environ.get("HLK_FORBID_CTYPE_FALLBACK") == "1"
+             and os.environ.get("HLK_DEVICE_PCI") == card["pci_bus_id"] == request["device_pci"],
+             "worker device binding mismatch")
+    evaluator = LiveBW1000EvaluatorBackend(
+        task_key=key, selected_card=card, env=dict(os.environ), shape_spec=SPEC, cpu_affinity=(),
+    )
+    _require(verify_assigned_device()["pci_bus_id"] == evaluator.bound_pci, "wrong probe device")
+    _, _, record = load_safe_bundle(folder, key)
+    _require(record["candidate_id"] == request["candidate_id"]
+             and sha256((folder / "baseline.json").read_bytes()) == request["baseline_sha256"],
+             "source changed before worker launch")
+    _verify_twice(folder, out, record, evaluator)
+
+
 def verify_on_card(key: str, folder: Path, out: Path) -> None:
     """Explicit CLI path only. No timing, model invocation, retries or automatic dispatch."""
-    from optimization.hip_live_runner import admit_bw1000_compute_card, LiveBW1000EvaluatorBackend
+    from optimization.hip_live_runner import admit_bw1000_compute_card
     from optimization.jobs import device_slot
-    from runner.device import verify_assigned_device
-    from runner.device_pool import MASKS
 
     out.mkdir(parents=True, exist_ok=False)
     result = {"task_key": key, "origin": "safe_baseline", "autonomous": False,
@@ -224,17 +247,19 @@ def verify_on_card(key: str, folder: Path, out: Path) -> None:
         pci = card["pci_bus_id"]
         result["device_pci"] = pci
         lock = ROOT / "results/source_optimization" / (".card-" + pci.replace(":", "_") + ".lock")
-        with device_slot(lock):
+        with device_slot(lock) as slot:
             env["HLK_FORBID_CTYPE_FALLBACK"] = "1"
-            # This command owns the process. Set the same mask before the first HIP call.
-            for name in (*MASKS, "HLK_PREPARED_LAUNCH_BINDING"):
-                os.environ.pop(name, None)
-            os.environ.update(env)
-            _require(verify_assigned_device()["pci_bus_id"] == pci, "wrong probe device")
-            evaluator = LiveBW1000EvaluatorBackend(
-                task_key=key, selected_card=card, env=env, shape_spec=SPEC, cpu_affinity=(),
+            # HIP can cache the visible devices at import time, before torch reports initialization.
+            request = {**result, "folder": str(folder.resolve()), "out": str(out.resolve())}
+            subprocess.run(
+                [sys.executable, "-B", "-c",
+                 "import json,sys; from scripts.hip_safe_baseline import _bound_verification; "
+                 "_bound_verification(json.load(sys.stdin))"],
+                env=env, cwd=ROOT, check=True, text=True, input=json.dumps(request),
+                pass_fds=(slot,),
             )
-            result["runs"] = _verify_twice(folder, out, record, evaluator)
+            result["runs"] = [json.loads((out / stage / "checks.json").read_bytes())
+                              for stage in ("initial", "reload")]
         result.update(status="provisional_pass", ready=True)
     except Exception as exc:
         result.update(status="failed", error=str(exc))
