@@ -40,6 +40,7 @@
 | Q07 配对部署 v7(v2) 重载 | `cohort-015d34298/observations/v7-{retest,other}` | `v7-015d34298.json` · `217c4379cbbb09245e5374023f227765c22256080374abb34ed15da4cc4e9975` |
 | Q07 逐样本复算含绝对微秒 | `cohort-015d34298/observations/v7-{retest,other}` | `times-v7-015d34298.json` · `742d881b27f07ce43621ac26fd48af85fbee33723ebafa577bbff7a3923c28da` |
 | Q07a 四题三次抽样初版 | `cohort-015d34298/observations/q07/*-origin` | `orig4-015d34298.json` · `d46a7663eb14ad22c39906a74396b35c9cb2b3aa2ce4704e92f14abf3f258211` |
+| Q07a 归约精度与执行段复核 | `cohort-015d34298/observations/q07-precision/reduce-origin-and-v7.json` | `precision-v7-015d34298.json` · `bcb8fc73943e5fc9f7b27302c1e71acdc53e3d165c0ccd7f03d60c9e754308d1` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
