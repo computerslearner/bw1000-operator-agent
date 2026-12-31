@@ -70,6 +70,36 @@ class MultiStage(unittest.TestCase):
         self.assertNotIn("source", str(notes))
         self.assertEqual(sched.m2_experience([],self.rid),[])
 
+    def test_planner_sees_the_measured_gap_first_but_model_ranks_still_decide(self):
+        for group in self.groups.values():
+            group["details"] = [{"shape": "private", "dims": [7, 33],
+                                 "vs_torch": group["weakest"], "us": 10.}]
+        groups = sched.m2_groups(self.groups, [], stage=1)
+        data = roles.m2_plan_payload(self.parent, groups, [], 1, 14)
+        ids = [r["group"] for r in data["groups"]]
+        self.assertEqual(ids, [self.rid, "tall_narrow", "decode_short"])
+        self.assertNotIn("private", str(data))
+        raw = {}
+        for i, rid in enumerate(ids):
+            raw.update({f"rank_{i}": 3 - i, f"choice_{i}": self.cat, f"idea_{i}": "reduce transfers"})
+        self.assertEqual([x["choice"].split("::")[0] for x in roles.m2_steps(groups,raw,stage=1)],
+                         ids[::-1])
+        blocked = [self.sample(blocked_by=["tall_narrow"], local_gains=["internal"])]
+        second = sched.m2_groups(self.groups, blocked, stage=2)
+        self.assertEqual(roles.m2_order(second)[0], "tall_narrow")
+        self.assertEqual(second["tall_narrow"]["unblocks"], [self.rid])
+        for rid in (self.rid, "tall_narrow"):
+            after = sched.m2_groups(self.groups, blocked + [self.sample(rid, round=2, promote=True)], stage=2)
+            self.assertFalse(after["tall_narrow"]["unblocks"])
+
+    def test_blocker_identifies_the_unresolved_family_without_a_shape_identifier(self):
+        from agent.hip_forge_search import blocking_groups
+        rows = {"M03":{"status":"unstable"}, "M04":{"status":"flat", "speedups":[1.]*3}}
+        failure = dict(promote=False, reasons=["early_cross_branch_not_preserved"], local_gains=["L01"],
+                       parent_pair=dict(shapes=rows), early_flags={"M03":{}, "M04":{}})
+        self.assertEqual(blocking_groups(self.parent, failure), ["tall_narrow"])
+        self.assertFalse(blocking_groups(self.parent, dict(failure, local_gains=[])))
+
     def test_unstable_gains_survive_unrelated_promotions_but_not_a_changed_parent(self):
         parent = variant_for(self.parent, self.rid)
         statuses = {"L01":"gain", "L02":"unstable", "M02":"gain", "L04":"flat"}

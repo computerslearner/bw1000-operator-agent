@@ -147,6 +147,17 @@ MASKED_A_SLOT = "slot_patch/GEMM_MASKED_A_ROTATION"
 def m2_groups(groups, history, *, stage):
     """Apply stage permissions after ordinary eligibility, including cooldown and coverage."""
     require(stage in (1, 2), "unknown planning stage")
+    blockers = defaultdict(set)
+    for row in history:
+        target = row.get("target")
+        if row.get("promote"):
+            blockers.pop(target, None)
+            for affected in blockers.values():
+                affected.discard(target)
+        elif target:
+            for other in row.get("blocked_by", ()):
+                if other != target:
+                    blockers[other].add(target)
     result = {}
     for rid, group in groups.items():
         pending = m2_pending(history, rid)
@@ -160,6 +171,8 @@ def m2_groups(groups, history, *, stage):
             events.append("partial_gain")
         if group.get("stall_exhausted") and slow:
             events.append("mechanism_stalled")
+        if blockers[rid] and slow:
+            events.append("blocking_other_gains")
         if stage == 2 and not events:
             continue
         swept = any(r.get("target") == rid and r.get("action") == "instantiate_skeleton"
@@ -190,7 +203,7 @@ def m2_groups(groups, history, *, stage):
                 menu = [m for m in menu if layout_class(m) in unseen or layout_class(m) is None]
         if menu:
             result[rid] = {**group, "mechanisms": menu, "events": events, "pending": pending,
-                           "contrast": contrast}
+                           "contrast": contrast, "unblocks": sorted(blockers[rid])}
     return result
 
 

@@ -11,7 +11,7 @@ from agent.hip_forge_actions import (
 from agent.hip_forge_generation import digest, save, _public
 from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
 from analysis.hip_forge_mechanism import difference
-from agent.hip_forge_promotion import challenge, inspect_unchanged, preserved
+from agent.hip_forge_promotion import challenge, checked_subset, inspect_unchanged, preserved
 from agent.hip_forge_roles import (
     JUDGE, ModelFailure, binding, choices, duplicate_rejection, invoke, judge_payload, judge_schema,
     M2_PLAN, m2_coder_payload, m2_plan_payload, m2_schema, m2_steps, proposal_identity, proposal_memory, repair_binding,
@@ -147,6 +147,21 @@ def pending_evidence(result):
     return pairs if any(v["gain"] for v in pairs.values()) else {}
 
 
+def blocking_groups(current, result):
+    """Identify only the controls that actually prevented a measured local win."""
+    if result.get("promote") or not result.get("local_gains"):
+        return []
+    reasons = result["reasons"]
+    if "early_cross_branch_not_preserved" in reasons:
+        blocked = {s for s in result["early_flags"] if not checked_subset(result["parent_pair"], {s})}
+    elif "unresolved_cross_branch_slowdown" in reasons or "cross_branch_not_preserved" in reasons:
+        late = result["unchanged_flags"].keys() - result["early_flags"].keys()
+        blocked = {s for s in late if not checked_subset(result.get("unchanged_pair", {}), {s})}
+    else:
+        return []
+    return sorted(k for k, rows in group_shapes(current).items() if any(r["shape_id"] in blocked for r in rows))
+
+
 def run_challenge(*, engine, current, receipt, anchor, trial, context, history, budget, record, path,
                   verify, knobs):
     verify()
@@ -163,6 +178,8 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
     if "diagnostic" in result:
         return None, GateOutcome(False, result["reasons"][0], result["diagnostic"])
     record.update(**summarize(result), knobs=knobs, challenge=str(path))
+    if context["arm"] == "M2" and (blocked := blocking_groups(current, result)):
+        record["blocked_by"] = blocked
     if context["arm"] == "M2" and "unresolved_cross_branch_slowdown" in result["reasons"]:
         record["late_alerts"] = sorted(result["unchanged_flags"].keys() - result["early_flags"].keys())
     if context["arm"] == "M2" and (partial := pending_evidence(result)):

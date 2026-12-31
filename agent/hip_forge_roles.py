@@ -110,7 +110,9 @@ def judge_schema(groups):
 M2_PLAN = (
     "You are the planning Judge on gfx936 (80 CUs, wave64, 64 KiB LDS). One batch, one choice per "
     "numbered group, rank 1 first. Return rank_i, choice_i, idea_i for every index i starting at 0. "
-    "Use distinct ranks and a testable hypothesis under 18 words. Prefer slow broad groups, then high "
+    "Indices are presentation order only. Rank independently. Use distinct ranks and a testable "
+    "hypothesis under 18 words. Resolve controls blocking other real gains. Compare different approaches "
+    "where row widths or grid sizes differ. Prefer slow broad groups, then high "
     "full-call gap_us_to_1_5. Stage 1 covers the catalog once per group. Stage 2 responds to fresh evidence. "
     "Prefer a supported split when a real local gain conflicts with other shapes. Explore untried "
     "catalog organizations before costly full rewrites. Use a slot or custom HIP only to address an "
@@ -119,9 +121,19 @@ M2_PLAN = (
 )
 
 
+def m2_order(groups):
+    """Present unresolved interactions and actual geometric performance gaps before easy work."""
+    def priority(rid):
+        group = groups[rid]
+        focused = {"split_available", "masked_b_stride", "masked_a_layout"}.intersection(group.get("events", ()))
+        deficit = sum(max(0., math.log(1.5 / max(1e-9, row["vs_torch"]))) for row in group["details"])
+        return (-len(group.get("unblocks", ())), -bool(focused), -deficit, group["weakest"], rid)
+    return sorted(groups, key=priority)
+
+
 def m2_schema(groups):
     fields = {}
-    for i, rid in enumerate(sorted(groups)):
+    for i, rid in enumerate(m2_order(groups)):
         fields[f"rank_{i}"] = {"type": "integer", "enum": list(range(1, len(groups)+1))}
         fields[f"choice_{i}"] = enum(groups[rid]["mechanisms"])
         fields[f"idea_{i}"] = STRING
@@ -132,7 +144,7 @@ def m2_steps(groups, raw, *, stage):
     """Ranks order groups, never substitute a different target for a hypothesis."""
     validate(raw, m2_schema(groups))
     steps = []
-    for i, rid in enumerate(sorted(groups)):
+    for i, rid in enumerate(m2_order(groups)):
         hypothesis = raw[f"idea_{i}"].strip()
         require(hypothesis, "missing group hypothesis")
         steps.append({"choice": rid + "::" + raw[f"choice_{i}"], "hypothesis": hypothesis,
@@ -194,8 +206,10 @@ def m2_costs(task):
             "ceil(N/(threads_per_row*vec_width))<=4. Watch spills. two_pass rereads scalar data "
             "for max, sum and output. Changing its vec_width alone has no effect.")
     return rows + (
-        "Signed cancellation: fp32 drops residuals during accumulation and lane reduction. "
-        "compensated_fp32 keeps residuals across both, at higher instruction cost. "
+        "Signed cancellation: fp32 drops residuals and can fail correctness. With multiple waves it "
+        "broadcasts the result using two block barriers. The other modes use one barrier and let only "
+        "lane zero write. Compare communication and active lanes, not just FLOPs. "
+        "compensated_fp32 keeps residuals during accumulation and merging, at higher instruction cost. "
         "bounded_split_fp32 separates high and residual parts of bounded half inputs before independent "
         "FP32 reductions. It avoids repeated compensation in merges and falls back for long rows.")
 
@@ -217,7 +231,7 @@ def m2_recent(history, rid):
 def m2_plan_payload(current, groups, history, stage, remaining):
     rows = []
     memory = proposal_memory(current, history, groups)
-    for i, rid in enumerate(sorted(groups)):
+    for i, rid in enumerate(m2_order(groups)):
         item = groups[rid]
         gap = sum(d["us"] * max(0, 1 - d["vs_torch"] / 1.5) for d in item["details"])
         rows.append({"i": i, "group": rid, "implementation": item["implementation"],
@@ -225,6 +239,8 @@ def m2_plan_payload(current, groups, history, stage, remaining):
                      "choices": item["mechanisms"], "events": item["events"], "pending": item["pending"],
                      "details": m2_geometry(item), "recent": m2_recent(history, rid),
                      "pmc": item.get("same_graph_initial_pmc", {}).get("metrics")})
+        if item.get("unblocks"):
+            rows[-1]["unblocks"] = item["unblocks"]
         if "masked_b_stride" in item["events"]:
             rows[-1]["source_opportunity"] = (
                 "Unaligned leading dimension disables vector loads. Consecutive lanes of the current "
