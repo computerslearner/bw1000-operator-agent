@@ -139,7 +139,7 @@ def decode_proposal(reply, options):
     return output
 
 
-def proposal_prompt(action, repair=False, single=False):
+def proposal_prompt(action, repair=False, single=False, *, reschedule=False):
     role = "one autonomous engineer" if single else ("Debugger" if repair else "Coder")
     instruction = (
         f"You are {role}. Follow the locked target, mechanism and current parent. "
@@ -156,6 +156,10 @@ def proposal_prompt(action, repair=False, single=False):
         return instruction + ("Choose an explicit value for every catalog knob. Reason about lane utilization, "
                               "blocks per CU, register pressure and boundary work. Do not repeat a failed graph. ")
     if action == "slot_patch":
+        if reschedule:
+            return instruction + ("Emit only the new complete schedule inside the SLOT. Preserve synchronization "
+                                  "dependencies, guards and numerical order. Use the exposed calls only. "
+                                  "Do not copy @SLOT markers or enclosing code.")
         return instruction + ("Emit just the complete replacement for the named core SLOT. Preserve its local "
                               "variable contract, launch, barriers, guards, outer braces and pointer types. "
                               "Do NOT copy any @SLOT markers, enclosing branches, tail or adjacent statements.")

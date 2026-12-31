@@ -9,7 +9,9 @@ import time
 
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, sha
-from agent.hip_forge_schedule import MASKED_A_SLOT, MASKED_B_SLOT, StopBudget, m2_experience, stall_reason
+from agent.hip_forge_schedule import (
+    MASKED_A_SLOT, MASKED_B_SLOT, MASKED_PIPELINE, StopBudget, m2_experience, stall_reason,
+)
 from agent.hip_skeleton_agent import validate_xgrammar_schema
 from optimization.hip_geometry_routing import group_shapes, variant_for
 
@@ -125,7 +127,8 @@ def m2_order(groups):
     """Present unresolved interactions and actual geometric performance gaps before easy work."""
     def priority(rid):
         group = groups[rid]
-        focused = {"split_available", "masked_b_stride", "masked_a_layout"}.intersection(group.get("events", ()))
+        focused = {"split_available", "masked_b_stride", "masked_a_layout", "masked_pipeline"}.intersection(
+            group.get("events", ()))
         deficit = sum(max(0., math.log(1.5 / max(1e-9, row["vs_torch"]))) for row in group["details"])
         return (-len(group.get("unblocks", ())), -bool(focused), -deficit, group["weakest"], rid)
     return sorted(groups, key=priority)
@@ -268,6 +271,10 @@ def m2_plan_payload(current, groups, history, stage, remaining):
             rows[-1]["source_opportunity"] = (
                 "B ordering already promoted. Adjacent masked A stores can map different K planes "
                 "to the same LDS bank. Test one plane rotation if store conflicts are plausible.")
+        if "masked_pipeline" in item["events"]:
+            rows[-1]["source_opportunity"] = (
+                "B ordering already promoted. Two LDS stages allocated, yet the masked loop uses "
+                "only the first with two barriers per tile. Consider pipelining masked loads and MMAC.")
     return {"task": current.task_key, "axes": list(current.abi.axes), "stage": stage, "remaining": remaining,
             "tradeoffs": m2_costs(current.task_key),
             "units": "vs_torch=PyTorch/HIP, us=median wall, direct=parent/trial. Logical rates are estimates.",
@@ -297,10 +304,21 @@ def m2_coder_payload(data, history, group):
     data["evidence"] = {"geometry": m2_geometry(group), "parent": group["implementation"],
                         "pmc": group.get("same_graph_initial_pmc", {}).get("metrics")}
     mechanism = data["binding"]["mechanism"]
-    if mechanism in (MASKED_B_SLOT, MASKED_A_SLOT) or "knobs" in data:
+    if mechanism in (MASKED_B_SLOT, MASKED_A_SLOT, MASKED_PIPELINE) or "knobs" in data:
         data["parent"].pop("source")
         if "current_failure" in data:
             data["current_failure"].pop("prior_source", None)
+    if mechanism == MASKED_PIPELINE:
+        data["contract"] = {
+            "task": task, "slot": "Replace the complete serial loop. All lanes run the same schedule.",
+            "scope": "Integer tiles [kt_tail_start, kt_end), possibly empty. There are two LDS buffers 0 and 1.",
+            "calls": ["stage_load(buffer, tile) writes one whole tile cooperatively. Pass tile index, not bytes.",
+                      "stage_compute(buffer) reads that buffer and accumulates in FP32.",
+                      "__syncthreads() is the block barrier. No barrier inside either helper."],
+            "goal": "Overlap masked memory traffic with MMAC. Preserve dependencies with fewer barriers. "
+                    "Accumulate each tile once in increasing order. Synchronize writes before reading "
+                    "and finish all reads before reusing a buffer. No raw indexing or other calls."
+        }
     if mechanism == MASKED_A_SLOT:
         data["contract"] = {
             "task": task, "slot": "Body only of [](unsigned k_pair, unsigned rows, unsigned pairs) -> unsigned",

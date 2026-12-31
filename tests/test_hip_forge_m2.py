@@ -370,3 +370,30 @@ class MultiStage(unittest.TestCase):
         self.assertIn("offset", result["contract"]["mapping"])
         self.assertNotIn("row +", result["contract"]["mapping"])
         self.assertNotIn("source", result["parent"])
+
+    def test_masked_pipeline_requires_two_stages_and_a_measured_b_edit(self):
+        from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip, extract_slots
+        slot = "GEMM_MASKED_PIPELINE"
+        for pipe in ("reg_prefetch", "reg_double_buffer"):
+            k = make_mmac_gemm_kmaj_hip(pipeline=pipe, masked_slots=True)
+            self.assertEqual(slot in extract_slots(k.hip_source), pipe=="reg_double_buffer")
+        self.assertNotIn(slot, extract_slots(make_mmac_gemm_kmaj_hip().hip_source))
+        self.assertIn("stage_load(0,", extract_slots(k.hip_source)[slot]["body"])
+        rid = "irregular_tail"
+        action = "slot_patch/" + slot
+        group = dict(details=[], weakest=.9, implementation="packed",
+                     mechanisms=[self.cat,action,sched.MASKED_B_SLOT])
+        history = [self.sample(rid,promote=True)]
+        def options():
+            return sched.m2_groups({rid:group},history,stage=2)[rid]["mechanisms"]
+        self.assertNotIn(action, options())
+        group["implementation"] += "+slot:GEMM_MASKED_B_ORDER"
+        history.append(self.sample(rid, round=2,mechanism=sched.MASKED_B_SLOT,action="slot_patch",promote=True))
+        self.assertIn(action, options())
+        data = dict(binding={"regime":rid, "mechanism":action, "context":{"task_key":"matmul_v1"}},
+                    parent={"source":"omitted"},contract={})
+        req = roles.m2_coder_payload(data, history, group)
+        self.assertIn("stage_load", str(req["contract"]))
+        self.assertNotIn("source", req["parent"])
+        history.append(self.sample(rid,round=3,mechanism=action,action="slot_patch"))
+        self.assertNotIn(action, options())

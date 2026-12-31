@@ -18,7 +18,7 @@ from agent.hip_forge_roles import (
     target_of, verify_binding,
 )
 from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
-from agent.hip_forge_schedule import Ledger, Limits, StopBudget, m2_groups, selection, stop_reason
+from agent.hip_forge_schedule import MASKED_PIPELINE, Ledger, Limits, StopBudget, m2_groups, selection, stop_reason
 from agent.hip_skeleton_agent import GateOutcome, materialize_candidate_variant
 from optimization.hip_forge_gates import admit, measure, replay
 from optimization.hip_forge_profile import attach
@@ -262,7 +262,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         payload.update(ticket=tag, repairs_remaining=2-attempt)
         role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
         reply = invoke(transport, budget, role=role,
-                       prompt=proposal_prompt(action, repair=attempt > 0, single=arm == "S"),
+                       prompt=proposal_prompt(action, repair=attempt > 0, single=arm == "S",
+                                              reschedule=mechanism == MASKED_PIPELINE),
                        payload=payload, spec=spec, folder=step, model=context["model"],
                        limit=4096 if action == "custom_hip_patch" else 2048 if action == "slot_patch" else 1024)
         check_id = verify_binding(locked, **check)
