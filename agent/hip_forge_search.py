@@ -8,9 +8,11 @@ from agent.hip_forge_actions import (
     action_of, actions, code_payload, materialize_action, proposal_prompt, proposal_schema,
 )
 from agent.hip_forge_generation import digest, save, _public
+from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
+from analysis.hip_forge_mechanism import difference
 from agent.hip_forge_promotion import challenge
 from agent.hip_forge_roles import (
-    JUDGE, ModelFailure, binding, invoke, judge_payload, judge_schema, repair_binding, verify_binding,
+    JUDGE, ModelFailure, binding, choices, invoke, judge_payload, judge_schema, repair_binding, verify_binding,
 )
 from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
 from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection
@@ -44,6 +46,33 @@ def request_decision(*, transport, budget, context, current, receipt, offer, his
     return None, None
 
 
+def run_challenge(*, engine, current, receipt, anchor, trial, context, history, budget, record, path,
+                  verify, knobs):
+    verify()
+    result = challenge(
+        engine=engine, parent=current, parent_eval=receipt, anchor_eval=anchor, trial=trial, folder=path,
+        context=context, seen={r["graph_key"] for r in history if r.get("graph_key")},
+        rechecks=int(budget.rechecks < 2), before_window=budget.window, before_build=budget.build)
+    budget.rechecks += result["rechecks"]
+    if "diagnostic" in result:
+        return None, GateOutcome(False, result["reasons"][0], result["diagnostic"])
+    record.update(**summarize(result), knobs=knobs, challenge=str(path))
+    if "candidate" in result:
+        rid = record["target"] if record["action"] != "split" else record["split_evidence"]["rule"]["child_regime"]
+        previous = next((r.get("knobs") for r in reversed(history) if r.get("target") == rid
+                         and r.get("promote") and r.get("action") == "instantiate_skeleton"), None)
+        facts, diff = difference(current, trial, left=receipt, right=result["candidate"], rid=rid,
+                                 action=record["action"], before=previous, after=knobs)
+        save(path / "mechanism.json", {"facts": facts, "diff": diff})
+        record["category"] = facts["category"]
+        record["isa_delta"] = {sid: {k: f[k] for k in ("same_launch", "same_text", "static_before",
+                                                       "static_after")} for sid, f in facts["changes"].items()}
+    if result["promote"]:
+        verify()
+        return path / "confirmed.json", None
+    return None, None
+
+
 def implement(*, engine, transport, context, current, receipt, anchor, offer, history, budget,
               folder, locked, decision, record, slots=True):
     target, mechanism = locked["regime"], locked["mechanism"]
@@ -56,6 +85,19 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     rows = group_shapes(current)[target]
     failure = None
     record.update(target=target, mechanism=mechanism, action=action, attempts=[])
+    def verify():
+        return verify_binding(locked, **check)
+    if action == "split":
+        verify()
+        proposal, key, option = build_split(current, receipt, locked, history, arm=arm)
+        budget.check_round(10, dual=receipt["candidate_id"] != anchor["candidate_id"], requests=0)
+        record.update(split_key=key, split_evidence=option)
+        installed, error = run_challenge(
+            engine=engine, current=current, receipt=receipt, anchor=anchor, trial=proposal, context=context,
+            history=history, budget=budget, record=record, path=folder / "split", verify=verify, knobs={})
+        if error:
+            record["reasons"] = ["split_validation_failed", error.failed_stage]
+        return installed
     for attempt in range(3):
         tag = verify_binding(locked, **check)
         if attempt:
@@ -85,21 +127,12 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         except (TypeError, ValueError, OverflowError) as exc:
             status = GateOutcome(False, "gate0_materialize", str(exc))
         if status.passed:
-            verify_binding(locked, **check)
-            trial = current.with_variant(variant)
-            outcome = challenge(
-                engine=engine, parent=current, parent_eval=receipt, anchor_eval=anchor, trial=trial,
-                folder=step / "challenge", context=context,
-                seen={r["graph_key"] for r in history if r.get("graph_key")},
-                rechecks=int(budget.rechecks < 2), before_window=budget.window, before_build=budget.build)
-            budget.rechecks += outcome["rechecks"]
-            if "diagnostic" not in outcome:
-                record.update(**summarize(outcome), knobs=knobs, challenge=str(step / "challenge"))
-                if outcome["promote"]:
-                    verify_binding(locked, **check)
-                    return step / "challenge/confirmed.json"
-                return None
-            status = GateOutcome(False, outcome["reasons"][0], outcome["diagnostic"])
+            installed, status = run_challenge(
+                engine=engine, current=current, receipt=receipt, anchor=anchor, trial=current.with_variant(variant),
+                context=context, history=history, budget=budget, record=record, path=step / "challenge",
+                verify=verify, knobs=knobs)
+            if status is None:
+                return installed
         failure = {**_public(status), "response": reply, "binding": check_id, "candidate": digest(log),
                    "prior_source": variant.hip_source if variant else None}
         log["stage"] = status.failed_stage
@@ -146,15 +179,20 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
     history = []
     receipt = anchor
     stop = "round_limit"
+    plan_hash = None
     for turn in range(1, limits.rounds + 1):
         begin = time.monotonic()
         folder = out / f"round-{turn:02d}"
         card = admit(folder, engine.selected_card["runtime_index"])
         require(card["pci_bus_id"] == context["pci"], "changed physical card")
         current, receipt = restore(marker, engine.store, context=context)
-        permissions = pilot_actions(actions(current, context["arm"]), channel)
+        pool = split_pool(current, receipt, history)
+        permissions = pilot_actions(actions(current, context["arm"], splits=pool), channel)
         offer = selection(current, receipt, history, budget, permissions,
                           dual=receipt["candidate_id"] != anchor["candidate_id"])
+        for rid, options in pool.items():
+            if rid in offer["groups"]:
+                offer["groups"][rid]["split_options"] = options
         save(folder / "offer.json", offer)
         if not offer["groups"]:
             stop = "no_eligible_group"
@@ -162,11 +200,18 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
         item = {"round": turn, "parent_id": receipt["candidate_id"], "promote": False}
         installed = None
         try:
-            locked, decision = request_decision(
-                transport=transport, budget=budget, context=context, current=current, receipt=receipt,
-                offer=offer, history=history, folder=folder)
+            if context["arm"] == "F":
+                if turn == 1:
+                    plan_hash = freeze_plan(transport, budget, context, current, receipt, offer, out)
+                decision = read_step(out / "fixed-plan.json", plan_hash, context, turn, choices(offer["groups"]))
+                locked = binding(context, current, receipt, offer, decision, turn=turn) if decision else None
+                item["plan_hash"] = plan_hash
+            else:
+                locked, decision = request_decision(
+                    transport=transport, budget=budget, context=context, current=current, receipt=receipt,
+                    offer=offer, history=history, folder=folder)
             if locked is None:
-                item["reasons"] = ["invalid_decision"]
+                item["reasons"] = ["scheduled_skip" if plan_hash else "invalid_decision"]
             else:
                 save(folder / "binding.json", locked)
                 save(folder / "decision.json", decision)
@@ -176,7 +221,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
                     locked=locked, decision=decision, record=item)
         except ModelFailure as exc:
             item["reasons"] = ["model:" + str(exc)]
-            if budget.unknown or str(exc) == "service_error":
+            if budget.unknown or str(exc) == "service_error" or (context["arm"] == "F" and not plan_hash):
                 stop = "model_failure"
         except StopBudget as exc:
             stop = "budget:" + str(exc)
@@ -198,13 +243,14 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
             and verify_routes(selected, read(last["report"])) == verify_routes(selected, read(receipt["report"])),
             "independent final verification failed")
     origin = "controlled_template" if channel == "slot" else "C0"
-    return {"origin": origin, "controlled": bool(channel), "arm": context["arm"],
+    return {"origin": origin, "controlled": bool(channel), "arm": context["arm"], "plan_hash": plan_hash,
             "pilot": pilot, "baseline": anchor,
             "rounds": history, "selected": str(marker), "final": last, "final_seconds": time.monotonic()-begin,
             "ledger": budget.snapshot(), "stop": stop}
 
 
 def check_roles(engine, transport, args, context, out):
-    """One round only. Forced source channels remain distinct from free choices."""
-    limits = Limits(1, 5, 70000, 1100, 150, 200, 100, 300)
+    """Check one action or two precommitted steps without changing any calibrated budget."""
+    n = 2 if context["arm"] == "F" else 1
+    limits = Limits(n, 5*n, 70000*n, 1100*n, 150, 200, 100*n, 300*n)
     return run_search(engine, transport, args, context, out, limits, pilot=True)

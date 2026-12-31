@@ -21,6 +21,10 @@ from runner.contract import ROOT
 from scripts.hip_v7_qwen_baseline import CPU, MODEL, URL, contracts, PROTOCOL_SHA
 
 
+ROLE_PROBES = ("roles", "rewrite", "slot", "live", "fixed")
+START_PROBES = ("schedule", "reduction", "reversal", *ROLE_PROBES)
+
+
 def deployment(root):
     manifest = root.parent / "deployment.json"
     require(os.environ.get("HIP_FORGE_MANIFEST_SHA256") == sha(manifest), "unverified deployment")
@@ -254,10 +258,12 @@ def worker(args):
                                        holdout_spec=out / "no-holdout")
     transport = OpenAICompatTransport(base_url=URL, model=MODEL, seed=args["seed"], temperature=0.2,
                                       timeout_s=900, max_retries=0)
-    context = {"run_id": out.name, "task_key": key, "task_hash": engine.abi.task_hash,
+    context = {"run_id": out.parent.name + "/" + out.name, "task_key": key, "task_hash": engine.abi.task_hash,
                "pci": pci, "model": MODEL, "seed": args["seed"], "mode": args["mode"],
                "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
-    if args["experiment"] == "roles":
+    if args["experiment"] == "fixed":
+        context["arm"] = "F"
+    elif args["experiment"] == "roles":
         context["arm"] = "K"
     elif args["experiment"] in ("rewrite", "slot", "live"):
         context["arm"] = "M"
@@ -275,7 +281,7 @@ def worker(args):
         summary = check_reversal(engine, out, args, context)
     elif args["experiment"] == "schedule":
         summary = check_schedule(engine, out, args, context)
-    elif args["experiment"] in ("roles", "rewrite", "slot", "live"):
+    elif args["experiment"] in ROLE_PROBES:
         from agent.hip_forge_search import check_roles
         summary = check_roles(engine, transport, args, context, out)
     else:
@@ -289,7 +295,7 @@ def worker(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
-    parser.add_argument("--experiment", choices=["generation", "windows", "routing", "schedule", "reduction", "reversal", "roles", "rewrite", "slot", "live"], default="generation")
+    parser.add_argument("--experiment", choices=["generation", "windows", "routing", *START_PROBES], default="generation")
     parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
@@ -298,7 +304,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--max-tokens", type=int, default=4096)
     args = parser.parse_args(argv)
-    require((args.experiment in ("schedule", "reduction", "reversal", "roles", "rewrite", "slot", "live")) == bool(args.start), "unexpected or missing starting point")
+    require((args.experiment in START_PROBES) == bool(args.start), "unexpected or missing starting point")
     commit, tasks = deployment(ROOT)
     require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
     out = args.out.resolve()
@@ -309,7 +315,7 @@ def main(argv=None):
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",
                                               preferred_card=args.card, samples=5)
     require(selected["runtime_index"] == args.card, "requested card unavailable")
-    if args.experiment in ("generation", "roles", "rewrite", "slot", "live"):
+    if args.experiment in ("generation", *ROLE_PROBES):
         model_check()
     pci = selected["pci_bus_id"]
     lock = ROOT.parent.parent / (".card-" + pci.replace(":", "_") + ".lock")

@@ -1,0 +1,132 @@
+"""Mechanism availability, immutable F schedule and evidence-backed geometry challenges."""
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+
+from agent.hip_forge_generation import digest, save
+from agent.hip_forge_roles import STRING, choices, enum, invoke, judge_payload, schema, target_of
+from agent.hip_forge_runtime import read, require
+from optimization.hip_geometry_routing import (
+    group_shapes, split_options, split_portfolio, variant_for,
+)
+from optimization.hip_multishape import HIPLaunchSpec, HIPRegimeVariant
+from optimization.hip_v7_preflight import preflight_hip_variant_v7
+
+
+def planned_steps(groups, rounds):
+    """Declare an ordered plan, including conditional channels, before any candidate runs."""
+    options = choices(groups)
+    for rid, g in groups.items():
+        options.append(rid + "::core_if_present")
+        if len(g["details"]) >= 4:
+            options.append(rid + "::split_if_legal")
+    props = {}
+    for n in range(1, rounds + 1):
+        props[f"step_{n:02d}"] = enum(options)
+        props[f"hypothesis_{n:02d}"] = STRING
+    return schema(props)
+
+
+FIXED = (
+    "You are the Judge. Commit a complete fixed schedule of group::mechanism choices now. "
+    "The attention list uses PyTorch time divided by HIP time, so values below 1 need work. "
+    "Cover every group, prioritize slow shapes and high excess_us, and plan distinct mechanisms. "
+    "One action per step. State one concise, falsifiable hypothesis per step in under 18 words. "
+    "core_if_present means patch the first authorized core slot on this parent if present, otherwise skip. "
+    "split_if_legal means use the first legally supported geometry threshold by axis/operator order "
+    "if such a conflict exists, otherwise skip. An infeasible choice costs the round. No reordering, "
+    "no later access to performance data. Cover all groups before using any group three times."
+)
+
+
+def freeze_plan(transport, budget, context, current, receipt, offer, out):
+    require(context["arm"] == "F" and receipt["candidate_id"] and not current.custom_splits,
+            "F requires intact common start")
+    path = out / "fixed-plan.json"
+    require(not path.exists() and not list(out.glob("round-*/code-*")), "late planning")
+    payload = judge_payload(context, current, receipt, offer, [])
+    limit = budget.limits.rounds
+    raw = invoke(transport, budget, role="fixed_judge", prompt=FIXED, payload=payload,
+                 spec=planned_steps(offer["groups"], limit), folder=out / "planner",
+                 limit=4096, model=context["model"])
+    steps = [{"choice": raw[f"step_{n:02d}"], "hypothesis": raw[f"hypothesis_{n:02d}"],
+              "falsifier": "No reproducible full-call gain with preserved correctness and protected shapes."}
+             for n in range(1, limit + 1)]
+    data = {"context": context, "input": digest(payload), "anchor": receipt["candidate_id"],
+            "steps": steps, "fallback": "conditional channel if authorized, otherwise skip",
+            "charged": budget.snapshot()}
+    save(path, data)
+    return digest(data)
+
+
+def read_step(path, stamp, context, number, allowed):
+    """The selector receives a permission list only. Scores and attempt outcomes are inaccessible."""
+    data = read(path)
+    require(digest(data) == stamp and data["context"] == context and context["arm"] == "F"
+            and 1 <= number <= len(data["steps"]), "unlocked or stale fixed plan")
+    intent = data["steps"][number-1]
+    rid, mech = target_of(intent["choice"])
+    if mech in ("core_if_present", "split_if_legal"):
+        prefix = rid + ("::slot_patch/" if mech == "core_if_present" else "::split/")
+        choice = next((k for k in sorted(allowed) if k.startswith(prefix)), None)
+    else:
+        choice = intent["choice"]
+    if choice not in allowed or not intent["hypothesis"].strip():
+        return None
+    return {**intent, "choice": choice, "fixed_step": number, "plan_hash": stamp}
+
+
+def split_pool(current, receipt, history):
+    """A prior partial success can only propose a new whole challenge, never install a result."""
+    pool = {}
+    groups = group_shapes(current)
+    tested = {e.get("split_key") for e in history}
+    for item in history:
+        rid = item.get("target")
+        if (not item.get("challenge") or item.get("promote") or item.get("action") == "split"
+                or rid not in groups or item["parent_id"] != receipt["candidate_id"]
+                or len(item.get("local_gains", [])) < 2):
+            continue
+        conflicts = item["statuses"]
+        if set(conflicts) != {s["shape_id"] for s in groups[rid]}:
+            continue
+        for rule in split_options(current, rid, conflicts):
+            key = f"{rule['expr']}{rule['op']}{rule['threshold']}-r{item['round']}"
+            if key in tested:
+                continue
+            pool.setdefault(rid, {})[key] = {
+                "rule": rule, "statuses": conflicts, "round": item["round"], "graph": item["graph_key"],
+                "source": item["attempts"][-1]["source"],
+            }
+    return pool
+
+
+def build_split(current, receipt, locked, history, *, arm):
+    from optimization.hip_forge_gates import replay
+    rid = locked["regime"]
+    key = locked["mechanism"].split("/", 1)[1]
+    option = split_pool(current, receipt, history)[rid][key]
+    original = history[option["round"] - 1]
+    root = Path(original["challenge"])
+    result = read(root / "outcome.json")
+    require(result["parent_id"] == receipt["candidate_id"] and not result["promote"]
+            and result["graph_key"] == option["graph"], "inactive split evidence")
+    pair = replay(root / ("vs-parent-repeat" if "vs-parent_first" in result else "vs-parent"))
+    require(pair == result["parent_pair"] and
+            {k: r["status"] for k, r in pair["shapes"].items()} == option["statuses"], "changed split evidence")
+    rule = option["rule"]
+    parent = split_portfolio(current, rule, conflict=option["statuses"])
+    raw = read(root.parent / "variant.json")
+    if arm == "K":
+        require(original["action"] == "instantiate_skeleton", "K cannot route to a source edit")
+    variant = HIPRegimeVariant(raw["regime_id"], raw["hip_source"], HIPLaunchSpec.from_dict(raw["launch_spec"]),
+                               raw["primitive_id"], raw["parent_regime_source"], raw["round_index"])
+    require(variant.source_sha256 == option["source"] and variant.regime_id == rid
+            and variant.parent_regime_source == locked["parent_bundle"], "foreign split source")
+    child = rule["child_regime"]
+    proposal = replace(variant, regime_id=child, round_index=locked["round"])
+    gate = preflight_hip_variant_v7(parent.abi, proposal, group_shapes(parent)[child],
+                                   custom_splits=parent.custom_splits)
+    require(gate.passed and variant_for(parent, child).source_sha256 == locked["source"], "bad child scope")
+    return parent.with_variant(proposal), key, option
