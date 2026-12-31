@@ -3091,14 +3091,18 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
         if (tile >= kt_tail_start && tile < kt_end) load_tile_masked(buffer & 1u, tile * BK);
     };
     auto stage_compute = [&](unsigned buffer) { compute_tile(buffer & 1u); };
-    // @SLOT:GEMM_MASKED_PIPELINE
     for (int kt = kt_tail_start; kt < kt_end; ++kt) {
+        const int current_buffer = (kt - kt_tail_start) & 1;
+        const int next_buffer = current_buffer ^ 1;
+        const bool first_tile = kt == kt_tail_start;
+        const bool has_next = kt + 1 < kt_end;
+        // @SLOT:GEMM_MASKED_PIPELINE
         stage_load(0, kt);
         __syncthreads();
         stage_compute(0);
         __syncthreads();
-    }
-    // @END_SLOT:GEMM_MASKED_PIPELINE"""
+        // @END_SLOT:GEMM_MASKED_PIPELINE
+    }"""
     title = ("K-major packed FP16 fragments, 16-deep MMAC with FP32 accumulation" if direct else
              "Silicon-discovered K-major Half-LDS exact-promote FP32 MMAC (zero LDS pad, 0 bank conflicts, deterministic Split-K)")
     src = f"""// {title}

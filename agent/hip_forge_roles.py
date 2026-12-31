@@ -312,14 +312,17 @@ def m2_coder_payload(data, history, group):
             data["current_failure"].pop("prior_source", None)
     if mechanism == MASKED_PIPELINE:
         data["contract"] = {
-            "task": task, "slot": "Replace the complete serial loop. All lanes run the same schedule.",
-            "scope": "Integer tiles [kt_tail_start, kt_end), possibly empty. There are two LDS buffers 0 and 1.",
+            "task": task, "slot": "Body of one iteration. All lanes run the same schedule.",
+            "scope": "Outer loop already advances kt by 1. first_tile and has_next are uniform booleans. "
+                     "current_buffer and next_buffer are alternating integer LDS indices. The next iteration "
+                     "swaps their roles.",
             "calls": ["stage_load(buffer, tile) writes one whole tile cooperatively. Pass tile index, not bytes.",
-                      "stage_compute(buffer) reads that buffer and accumulates in FP32.",
+                      "stage_compute(buffer) reads that buffer and accumulates in FP32. Call exactly once "
+                      "for kt. The following iteration owns all computation for kt+1.",
                       "__syncthreads() is the block barrier. No barrier inside either helper."],
-            "goal": "Overlap masked memory traffic with MMAC. Preserve dependencies with fewer barriers. "
-                    "Accumulate each tile once in increasing order. Synchronize writes before reading "
-                    "and finish all reads before reusing a buffer. No raw indexing or other calls."
+            "goal": "Overlap masked loads with MMAC. Minimize barriers. Start with empty buffers. "
+                    "Synchronize writes before reading and finish reads before overwriting. "
+                    "Do not load a prefetched tile twice. No raw indexing or other calls."
         }
     if mechanism == MASKED_B_SLOT:
         data["contract"] = {

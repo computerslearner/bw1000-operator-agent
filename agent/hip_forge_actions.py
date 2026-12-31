@@ -167,9 +167,9 @@ def proposal_prompt(action, repair=False, single=False, *, reschedule=False):
                               "blocks per CU, register pressure and boundary work. Do not repeat a failed graph. ")
     if action == "slot_patch":
         if reschedule:
-            return instruction + ("Emit only the new complete schedule inside the SLOT. Preserve synchronization "
-                                  "dependencies, guards and numerical order. Use the exposed calls only. "
-                                  "Do not copy @SLOT markers or enclosing code.")
+            return instruction + ("Emit statements for one iteration inside the fixed K loop. No loop or early exit. "
+                                  "Preserve synchronization dependencies, guards and numerical order. "
+                                  "Use exposed calls only. Do not copy @SLOT markers or enclosing code.")
         return instruction + ("Emit just the complete replacement for the named core SLOT. Preserve its local "
                               "variable contract, launch, barriers, guards, outer braces and pointer types. "
                               "Do NOT copy any @SLOT markers, enclosing branches, tail or adjacent statements.")

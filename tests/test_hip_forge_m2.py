@@ -417,7 +417,11 @@ class MultiStage(unittest.TestCase):
             k = make_mmac_gemm_kmaj_hip(pipeline=pipe, masked_slots=True)
             self.assertEqual(slot in extract_slots(k.hip_source), pipe=="reg_double_buffer")
         self.assertNotIn(slot, extract_slots(make_mmac_gemm_kmaj_hip().hip_source))
-        self.assertIn("stage_load(0,", extract_slots(k.hip_source)[slot]["body"])
+        body = extract_slots(k.hip_source)[slot]["body"]
+        self.assertIn("stage_load(0,",body)
+        self.assertNotIn("for (",body)
+        self.assertEqual(body.count("stage_compute("),1)
+        self.assertIn("const int current_buffer = (kt - kt_tail_start) & 1;", k.hip_source)
         rid = "irregular_tail"
         action = "slot_patch/" + slot
         group = dict(details=[], weakest=.9, implementation="packed",
@@ -433,6 +437,7 @@ class MultiStage(unittest.TestCase):
                     parent={"source":"omitted"},contract={})
         req = roles.m2_coder_payload(data, history, group)
         self.assertIn("stage_load", str(req["contract"]))
+        self.assertIn("exactly once", str(req["contract"]))
         self.assertNotIn("source", req["parent"])
         history.append(self.sample(rid,round=3,mechanism=action,action="slot_patch"))
         self.assertNotIn(action, options())
