@@ -46,6 +46,7 @@
 | 前 11 条完整搜索记录的重复提案与实付成本 | `cohort-015d34298/observations/q07-repetition/initial-eleven.json` | `repeat-initial-015d34298.json` · `64c4358225584944fe053a0ae736912174517116f6beb2a7f9d38bbc1d7d3eff` |
 | 两道矩阵题第一次 M/K 的 70 份物化源码静态回放 | `cohort-015d34298/observations/q07-repetition/coverage-matrices.json` | `coverage-check-015d34298.json` · `2c6d03e6536fbe2b374f2779aeef9db3370e94a955a3b7be52246d7e569b3c11` |
 | 首 27 份回执逐候选与实际路由对齐检查 | `cohort-015d34298/observations/q07-safety/audit-d5f5279ca72c/` | `alignment-initial-015d34298.json` · `be3c6b146c38d3e6da3653611f3c7dd3cdf7c88101198699bee3c2c8e9fe5b7a` |
+| 前 11 条轨迹的 37 个修复请求离线验证 | `cohort-015d34298/observations/q07-repetition/repair-policy.json` | `repair-policy-015d34298.json` · `6cc932ea9bdeb658a067fce1b934c13f201418d62b71aba6600ac76c59b496ae` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡

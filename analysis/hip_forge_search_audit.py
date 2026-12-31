@@ -5,7 +5,7 @@ from pathlib import Path
 from statistics import geometric_mean
 
 from agent.hip_forge_actions import (
-    actions, code_payload, materialize_action, proposal_prompt, proposal_schema,
+    actions, code_payload, decode_proposal, implementation, materialize_action, proposal_prompt, proposal_request,
 )
 from agent.hip_forge_arms import build_split, fixed_prompt, planned_steps, read_step, split_pool
 from agent.hip_forge_generation import digest
@@ -106,6 +106,7 @@ def verify_schedule(out, run, initial, offer, payload, states):
 def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, states):
     attempt_log = record.get("attempts", [])
     previous = trial = None
+    rejected = []
     known = 0
     files = sorted(step.glob("code-*/request-state.json"))
     require(len(files) <= 3, "repair cap exceeded")
@@ -114,8 +115,8 @@ def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, s
         require(file.parent == folder, "missing earlier attempt")
         token = repair_binding(locked, previous, i)[:20] if i else tag[:20]
         action = record["action"]
-        spec = proposal_schema(ctx["task_key"], locked["mechanism"], token)
-        body = code_payload(port, locked, group, decision, recent, failure=previous)
+        spec, options = proposal_request(ctx["task_key"], locked["mechanism"], token, rejected)
+        body = code_payload(port, locked, group, decision, recent, failure=previous, options=options)
         body.update(ticket=token, repairs_remaining=2-i)
         role = "debugger" if i else "coder"
         response, _, state = model_request(
@@ -129,9 +130,21 @@ def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, s
         known += 1
         require(response["ticket"] == a["ticket"] == token and digest(response) == a["response"]
                 and response["action"] == action and a["role"] == role, "stale code response")
+        decoded = decode_proposal(response, options)
+        actual = implementation(decoded)
+        if actual in rejected:
+            stage = "gate0_repeated_failure"
+            require(i == len(files)-1 and a["stage"] == stage and not record["promote"] and
+                    record["reasons"] == ["repeated_repair", stage] and "source" not in a and
+                    not (folder / "variant.json").exists() and not (folder / "challenge").exists()
+                    and read(folder / "rejection.json") == {"stage": stage, "binding": tag,
+                         "response": response, "previous_attempt": rejected.index(actual)},
+                    "repeated repair reached evaluation or its evidence changed")
+            continue
+        require(a.get("stage") != "gate0_repeated_failure", "unexpected early rejection")
         v = None
         try:
-            v, knobs = materialize_action(port, locked, response, tag=token, arm=ctx["arm"], attempt=i)
+            v, knobs = materialize_action(port, locked, decoded, tag=token, arm=ctx["arm"], attempt=i)
         except (ValueError, TypeError, OverflowError):
             require(a.get("stage") == "gate0_materialize" and not (folder / "variant.json").exists(),
                     "materialization changed")
@@ -143,6 +156,7 @@ def verify_code(step, ctx, port, locked, group, decision, record, recent, tag, s
                                             custom_splits=port.custom_splits)
             require(gate.passed == (a.get("stage") != "gate0_preflight"), "preflight drift")
         if "stage" in a:
+            rejected.append(actual)
             previous = read(folder / "rejection.json")
             require(previous["binding"] == tag and previous["response"] == response
                     and previous["stage"] == a["stage"] and previous["prior_source"] == (v.hip_source if v else None)

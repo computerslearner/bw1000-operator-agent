@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import product
 import json
 import re
 
@@ -80,6 +81,52 @@ def proposal_schema(task, mechanism, tag):
     return schema(fields)
 
 
+def implementation(reply):
+    """Within a bound choice only. Changing a ticket or an explanation is not a repair."""
+    return {k: v for k, v in reply.items() if k not in ("ticket", "steps", "risk")}
+
+
+def proposal_request(task, mechanism, tag, rejected):
+    """Compact row/element domains have an exact correlated grammar for repairs.
+
+    The family stays fixed by Judge. Include every remaining legal tuple, without
+    performance ranking. Larger GEMM domains retain independent fields.
+    """
+    spec = proposal_schema(task, mechanism, tag)
+    if not rejected or action_of(mechanism) != "instantiate_skeleton":
+        return spec, {}
+    keys = knobs_for(task, mechanism)
+    if "wm" in keys:
+        return spec, {}
+    family = knob_family(task)
+    fields = [k for k in keys if k != family]
+    allowed = []
+    for values in product(*(keys[k] for k in fields)):
+        params = dict(zip(fields, values))
+        if params.get("rows_per_block", 1) > 1 and params["threads_per_row"] != 64:
+            continue
+        if any(all(r[k] == v for k, v in params.items()) for r in rejected):
+            continue
+        allowed.append("/".join(map(str, values)))
+    props = {k: v for k, v in spec["properties"].items() if k not in fields + ["steps", "risk"]}
+    props.update(launch_tuple=enum(allowed), steps=STRING, risk=STRING)
+    return schema(props), {"launch_order": fields, "launch_tuple": allowed}
+
+
+def decode_proposal(reply, options):
+    """Decode the one tuple the model explicitly selected. Never infer missing knobs."""
+    if not options:
+        return dict(reply)
+    output = dict(reply)
+    values = output.pop("launch_tuple")
+    require(values in options["launch_tuple"], "unoffered launch tuple")
+    names = options["launch_order"]
+    words = values.split("/")
+    require(len(words) == len(names) and not (set(names) & output.keys()), "ambiguous launch tuple")
+    output.update(zip(names, map(int, words)))
+    return output
+
+
 def proposal_prompt(action, repair=False, single=False):
     role = "one autonomous engineer" if single else ("Debugger" if repair else "Coder")
     instruction = (
@@ -89,7 +136,8 @@ def proposal_prompt(action, repair=False, single=False):
         "Keep steps under 30 words and risk under 15 words. No analysis in these fields. JSON only. "
     )
     if repair:
-        instruction += "Fix only the stated failure. Do not change the algorithm or the goal. "
+        instruction += ("Fix only the stated failure. Preserve the algorithm and goal. A repeated failed "
+                        "implementation ends this turn. Change executable logic or launch fields. ")
     if action == "instantiate_skeleton":
         return instruction + ("Choose an explicit value for every catalog knob. Reason about lane utilization, "
                               "blocks per CU, register pressure and boundary work. Do not repeat a failed graph. ")
@@ -130,7 +178,7 @@ def constraints(task, mechanism=""):
             "Items per thread multiply vector width and reduce the number of blocks."]
 
 
-def code_payload(current, locked, group, decision, recent, *, failure=None):
+def code_payload(current, locked, group, decision, recent, *, failure=None, options=None):
     rid = locked["regime"]
     parent = variant_for(current, rid)
     action = action_of(locked["mechanism"])
@@ -150,6 +198,10 @@ def code_payload(current, locked, group, decision, recent, *, failure=None):
             "evidence": group, "earlier_same_group": recent[-2:]}
     if action == "instantiate_skeleton":
         data.update(knobs=knobs_for(task, locked["mechanism"]), legality=constraints(task, locked["mechanism"]))
+        if options:
+            data["knobs"] = {**options, "locked_family": locked["mechanism"],
+                             "instruction": "Select one listed slash-separated tuple in launch_order. "
+                                            "Earlier failed tuples have been removed."}
     if action == "slot_patch":
         slot = locked["mechanism"].split("/", 1)[1]
         original = extract_slots(parent.hip_source)[slot]["body"]

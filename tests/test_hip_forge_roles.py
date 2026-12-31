@@ -6,7 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from agent.hip_forge_actions import actions, catalog, materialize_action, proposal_schema
+from agent.hip_forge_actions import (
+    actions, catalog, decode_proposal, implementation, materialize_action, proposal_request, proposal_schema,
+)
 from agent.hip_forge_generation import digest, save, check_body_precision
 from agent.hip_forge_schedule import Ledger, Limits
 from agent.hip_forge_roles import ModelFailure, invoke, prior_summary
@@ -14,7 +16,8 @@ from runner.compiler import _metadata
 from agent.hip_forge_roles import binding, repair_binding, verify_binding
 from optimization.hip_geometry_routing import variant_for
 from optimization.hip_gfx936_library import SKELETON_CATALOG, extract_slots
-from agent.hip_forge_search import pilot_actions
+from agent.hip_forge_search import implement, pilot_actions
+from analysis.hip_forge_search_audit import verify_code
 from optimization.hip_safe_baseline import build_safe_portfolio
 
 
@@ -82,6 +85,67 @@ class BindingTests(unittest.TestCase):
             x[key][sub] = "changed"
             with self.subTest(sub=sub), self.assertRaises(ValueError):
                 verify_binding(self.lock, **x)
+
+    def replay_repairs(self, mechanism, responses, arm):
+        launch = dict(block_x=64, block_y=1, block_z=1, grid_x_expr="HIP_DIM_M",
+                      grid_y_expr="1", grid_z_expr="1", shared_bytes_expr="0")
+        args = deepcopy(self.args)
+        args.pop("turn")
+        args["context"]["arm"] = arm
+        args["offer"].update(remaining=14)
+        group = args["offer"]["groups"][self.rid]
+        group.update(weakest=1.0, visits=0, mechanisms=[mechanism])
+        args["decision"]["choice"] = self.rid + "::" + mechanism
+        lock = binding(turn=1, **args)
+        record = dict(promote=False)
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        folder = Path(temporary.name)
+        save(folder / "binding.json", lock)
+        replies = []
+
+        def invoke(*args, **kwargs):
+            n = len(replies)
+            props = kwargs["spec"]["properties"]
+            msg = dict(responses[n], steps=str(n), risk="", ticket=kwargs["payload"]["ticket"])
+            if mechanism == "custom_hip_patch":
+                msg.update(launch)
+            self.assertEqual(set(msg), set(props))
+            if "launch_tuple" in props:
+                self.assertIn(msg["launch_tuple"], props["launch_tuple"]["enum"])
+            replies.append(msg)
+            save(kwargs["folder"] / "request-state.json", dict(index=n))
+            return msg
+
+        with patch("agent.hip_forge_search.invoke", side_effect=invoke), \
+             patch("agent.hip_forge_search.run_challenge", return_value=(None, None)) as challenge:
+            implement(**args, engine=None, transport=None, budget=None, history=[], folder=folder, locked=lock,
+                      record=record, anchor=args["receipt"])
+        def audit():
+            with patch("analysis.hip_forge_search_audit.model_request", side_effect=[(r, None, {}) for r in replies]):
+                return verify_code(folder, args["context"], self.p, lock, group, args["decision"], record,
+                                   [], digest(lock), [])
+        return folder, challenge.call_count, record, audit
+
+    def test_stop_repeated_failed_custom_repair_before_compiling(self):
+        reply = dict(action="custom_hip_patch", device_helpers="", kernel_body="double x0 = 0;")
+        folder, calls, trace, audit = self.replay_repairs("custom_hip_patch", [reply, reply], "M")
+        self.assertEqual(calls, 0)
+        self.assertEqual(len(trace["attempts"]), 2)
+        self.assertEqual(trace["reasons"], ["repeated_repair", "gate0_repeated_failure"])
+        self.assertIsNone(audit())
+        (folder / "code-1/challenge").mkdir()
+        with self.assertRaisesRegex(ValueError, "repeated repair"):
+            audit()
+
+    def test_correlated_repair_reaches_only_selected_variant(self):
+        action = dict(action="instantiate_skeleton", cache_mode="two_pass")
+        _, calls, trace, audit = self.replay_repairs(self.mech, [
+            dict(action, threads_per_row=256, rows_per_block=8, vec_width=8),
+            dict(action, launch_tuple="64/2/1")], "K")
+        self.assertEqual(calls, 1)
+        self.assertEqual(trace["attempts"][-1]["knobs"]["rows_per_block"], 2)
+        self.assertEqual(variant_for(audit(), self.rid).launch_spec.block, (128, 1, 1))
         x = deepcopy(self.args)
         x["offer"]["groups"][self.rid]["details"].append("elsewhere")
         with self.assertRaisesRegex(ValueError, "foreign evidence"):
@@ -163,6 +227,42 @@ class BindingTests(unittest.TestCase):
         v = self.make(self.p, "K", self.mech, reply)
         self.assertEqual(v.launch_spec.block, (128, 1, 1))
         self.assertEqual(v.parent_regime_source, "A")
+
+    def test_row_repair_offers_remaining_legal_tuples_only(self):
+        task, action = "reduce_sum_v1", "catalog/accum_mode=fp32"
+        bad = dict(action="instantiate_skeleton", accum_mode="fp32",
+                   threads_per_row=256, rows_per_block=1, vec_width=8)
+        spec, options = proposal_request(task, action, "a", [])
+        self.assertEqual(spec, proposal_schema(task, action, "a"))
+        self.assertFalse(options)
+        repaired, options = proposal_request(task, action, "b", [bad])
+        self.assertEqual(repaired["properties"]["accum_mode"]["enum"], ["fp32"])
+        self.assertEqual(options["launch_order"], ["threads_per_row", "rows_per_block", "vec_width"])
+        expected = {f"{t}/{r}/{v}" for t in (64, 128, 256, 512, 1024)
+                    for r in (1, 2, 4, 8) for v in (1, 2, 8) if t == 64 or r == 1}
+        self.assertEqual(set(options["launch_tuple"]), expected - {"256/1/8"})
+        self.assertEqual(repaired["properties"]["launch_tuple"]["enum"], options["launch_tuple"])
+        encoded = dict(ticket="b", action="instantiate_skeleton", accum_mode="fp32",
+                       launch_tuple="64/4/8", risk="x", steps="y")
+        fixed = implementation(decode_proposal(encoded, options))
+        self.assertEqual(fixed, dict(bad, threads_per_row=64, rows_per_block=4))
+        self.assertNotIn("64/4/8", proposal_request(task, action, "c", [bad, fixed])[1]["launch_tuple"])
+        with self.assertRaisesRegex(ValueError, "unoffered"):
+            decode_proposal(dict(encoded, launch_tuple="256/1/8"), options)
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            decode_proposal(dict(encoded, rows_per_block=1), options)
+
+    def test_repair_identity_ignores_explanations_not_launch_or_body(self):
+        body = dict(action="custom_hip_patch", ticket="A", kernel_body="write();", block_x=64)
+        self.assertEqual(implementation(body), implementation(dict(body, steps="new", risk="new", ticket="B")))
+        self.assertNotEqual(implementation(body), implementation(dict(body, block_x=128)))
+        self.assertNotEqual(implementation(body), implementation(dict(body, kernel_body="other();")))
+        for task, choice in (("softmax_v1", "custom_hip_patch"), ("matmul_v1", "catalog/pipeline=sync")):
+            self.assertEqual(proposal_request(task, choice, "b", [body]), (proposal_schema(task, choice, "b"), {}))
+        _, menu = proposal_request("silu_fp16_dev_v1", "catalog/vec_width=8", "b",
+                                   [dict(block_threads=64, items_per_thread=1, vec_width=8)])
+        self.assertEqual(len(menu["launch_tuple"]), 14)
+        self.assertNotIn("64/1", menu["launch_tuple"])
 
     def test_core_slot_modifies_only_authorized_body(self):
         v = self.make(self.p, "M", "catalog/cache_mode=half_regs",

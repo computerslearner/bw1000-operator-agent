@@ -63,6 +63,14 @@ def proposals(run, reviewed):
             response = json.loads(read(trial / "response.json")["choices"][0]["message"]["content"])
             require(digest(response) == entry["response"] and response["ticket"] == entry["ticket"]
                     and response["action"] == step["action"], "wrong proposal")
+            if "launch_tuple" in response:
+                request = read(trial / "request.json")
+                offer = json.loads(request["messages"][-1]["content"])["knobs"]
+                chosen = response.pop("launch_tuple")
+                keys, values = offer["launch_order"], chosen.split("/")
+                require(chosen in offer["launch_tuple"] and len(keys) == len(values)
+                        and not (response.keys() & set(keys)), "invalid submitted launch tuple")
+                response.update(zip(keys, map(int, values)))
             receipt = trial / "challenge/trial/eval_receipt.json"
             status, builds = None, 0
             if receipt.is_file():

@@ -35,6 +35,8 @@ def explain(steps):
         statuses = step.get("statuses", {})
         if "unchanged_route" in reasons:
             category = "unchanged_route"
+        elif "repeated_repair" in reasons:
+            category = "repeated_repair"
         elif "duplicate_device_code" in reasons:
             category = "equivalent_to_parent" if not step.get("executed") else "already_seen"
         elif "repair_exhausted" in reasons or "split_validation_failed" in reasons:

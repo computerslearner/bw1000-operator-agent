@@ -5,7 +5,8 @@ import json
 import time
 
 from agent.hip_forge_actions import (
-    action_of, actions, code_payload, materialize_action, proposal_prompt, proposal_schema,
+    action_of, actions, code_payload, decode_proposal, implementation, materialize_action,
+    proposal_prompt, proposal_request,
 )
 from agent.hip_forge_generation import digest, save, _public
 from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
@@ -144,14 +145,15 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         if error:
             record["reasons"] = ["split_validation_failed", error.failed_stage]
         return installed
+    rejected = []
     for attempt in range(3):
         tag = verify_binding(locked, **check)
         if attempt:
             tag = repair_binding(locked, failure, attempt)
         tag = tag[:20]
         step = folder / f"code-{attempt}"
-        spec = proposal_schema(current.task_key, mechanism, tag)
-        payload = code_payload(current, locked, group, decision, recent, failure=failure)
+        spec, options = proposal_request(current.task_key, mechanism, tag, rejected)
+        payload = code_payload(current, locked, group, decision, recent, failure=failure, options=options)
         payload.update(ticket=tag, repairs_remaining=2-attempt)
         role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
         reply = invoke(transport, budget, role=role,
@@ -162,9 +164,17 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         require(reply["ticket"] == tag and read(folder / "binding.json") == locked, "late response")
         log = {"response": digest(reply), "role": role, "ticket": tag}
         record["attempts"].append(log)
+        decoded = decode_proposal(reply, options)
+        actual = implementation(decoded)
+        if actual in rejected:
+            log["stage"] = "gate0_repeated_failure"
+            save(step / "rejection.json", {"stage": log["stage"], "binding": check_id,
+                                           "response": reply, "previous_attempt": rejected.index(actual)})
+            record["reasons"] = ["repeated_repair", log["stage"]]
+            return None
         variant = None
         try:
-            variant, knobs = materialize_action(current, locked, reply, tag=tag, arm=arm, attempt=attempt,
+            variant, knobs = materialize_action(current, locked, decoded, tag=tag, arm=arm, attempt=attempt,
                                                 slots=slots)
             save(step / "variant.json", variant.to_dict())
             log.update(source=variant.source_sha256, knobs=knobs)
@@ -181,6 +191,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
                 return installed
         failure = {**_public(status), "response": reply, "binding": check_id, "candidate": digest(log),
                    "prior_source": variant.hip_source if variant else None}
+        rejected.append(actual)
         log["stage"] = status.failed_stage
         save(step / "rejection.json", failure)
     record["reasons"] = ["repair_exhausted", failure["stage"]]
