@@ -19,7 +19,7 @@ def catalog(task):
     knobs = dict(describe_skeleton_for_task(task)["allowed_knobs"])
     if task == "reduce_sum_v1":
         # The old kahan_f32 factory reduces lanes in f64. This contract requires FP32.
-        knobs["accum_mode"] = ["fp32"]
+        knobs["accum_mode"] = ["fp32", "compensated_fp32"]
     return knobs
 
 
@@ -164,6 +164,10 @@ def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True)
         response = reply
     else:
         knobs = {k: reply[k] for k in catalog(task)}
+        if task == "reduce_sum_v1" and knobs["accum_mode"] == "compensated_fp32":
+            from optimization.hip_forge_reduction import wave_sum
+            return wave_sum(rid=rid, turn=locked["round"], attempt=attempt,
+                            parent=locked["parent_bundle"], knobs=knobs), knobs
         response = {"action": action, "knobs_json": json.dumps(knobs)}
     candidate, knobs, _ = materialize_candidate_variant(
         task_key=task, regime_id=rid, round_idx=locked["round"], attempt_tag=f"a{attempt}",

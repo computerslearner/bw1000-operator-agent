@@ -1,0 +1,88 @@
+"""A precision-compliant catalog alternative with lane, wave and inter-wave residuals."""
+from __future__ import annotations
+
+from optimization.hip_multishape import HIPLaunchSpec, HIPRegimeVariant
+
+
+def wave_sum(*, rid, turn, attempt, parent, knobs):
+    tpr, rows, vec = (knobs[k] for k in ("threads_per_row", "rows_per_block", "vec_width"))
+    if (tpr not in (64, 128, 256, 512, 1024) or rows not in (1, 2, 4, 8) or vec not in (1, 2, 8)
+            or (rows != 1 and tpr != 64) or knobs["accum_mode"] != "compensated_fp32"):
+        raise ValueError("invalid FP32 reduction: multiple rows require a single wave per row")
+    symbol = f"sum_pair_r{turn}_a{attempt}"
+    src = f"""
+extern "C" __global__ void __launch_bounds__({tpr * rows}) {symbol}(
+    const __half* __restrict__ x, float* __restrict__ output
+) {{
+    constexpr int TPR = {tpr};
+    constexpr int RPB = {rows};
+    constexpr int VEC = {vec};
+    const int lane = threadIdx.x % TPR;
+    const size_t row = static_cast<size_t>(blockIdx.x) * RPB + threadIdx.x / TPR;
+    if (row >= HIP_DIM_M) return;
+    const __half* ptr = x + row * HIP_DIM_N;
+    float high = 0.0f;
+    float low = 0.0f;
+    auto add = [&](float b) {{
+        float sum = high + b;
+        float z = sum - high;
+        low += (high - (sum - z)) + (b - z);
+        high = sum;
+    }};
+    int tail = 0;
+    if constexpr (VEC == 8) {{
+        if (hlk_is_aligned16(ptr)) {{
+            const int count = HIP_DIM_N / 8;
+            const uint4* packets = reinterpret_cast<const uint4*>(ptr);
+            // @SLOT:REDUCE_MAIN_LOOP
+            for (int j = lane; j < count; j += TPR) {{
+                uint4 packet = packets[j];
+                const __half2* halves = reinterpret_cast<const __half2*>(&packet);
+                #pragma unroll
+                for (int k = 0; k < 4; ++k) {{
+                    const float2 pair = __half22float2(halves[k]);
+                    add(pair.x);
+                    add(pair.y);
+                }}
+            }}
+            // @END_SLOT:REDUCE_MAIN_LOOP
+            tail = count * 8;
+        }}
+    }} else if constexpr (VEC == 2) {{
+        if ((reinterpret_cast<uintptr_t>(ptr) & 3u) == 0u) {{
+            const __half2* pairs = reinterpret_cast<const __half2*>(ptr);
+            for (int j = lane; j < HIP_DIM_N / 2; j += TPR) {{
+                const float2 pair = __half22float2(pairs[j]);
+                add(pair.x);
+                add(pair.y);
+            }}
+            tail = HIP_DIM_N - HIP_DIM_N % 2;
+        }}
+    }}
+    for (int j = tail + lane; j < HIP_DIM_N; j += TPR) add(hlk_f16_to_f32(ptr[j]));
+    auto merge_wave = [&]() {{
+        #pragma unroll
+        for (int delta = 32; delta > 0; delta >>= 1) {{
+            float other_high = __shfl_down(high, delta, 64);
+            float other_low = __shfl_down(low, delta, 64);
+            add(other_high);
+            low += other_low;
+        }}
+    }};
+    merge_wave();
+    if constexpr (TPR > 64) {{
+        __shared__ float2 partial[16];
+        if ((lane & 63) == 0) partial[lane >> 6] = make_float2(high, low);
+        __syncthreads();
+        if (lane < 64) {{
+            float2 part = lane < TPR / 64 ? partial[lane] : make_float2(0.0f, 0.0f);
+            high = part.x;
+            low = part.y;
+            merge_wave();
+        }}
+    }}
+    if (lane == 0) output[row] = high + low;
+}}
+"""
+    launch = HIPLaunchSpec(symbol, (tpr * rows, 1, 1), (f"ceildiv(HIP_DIM_M, {rows})", "1", "1"), "0")
+    return HIPRegimeVariant(rid, src, launch, "compensated_wave_fp32", parent, turn)

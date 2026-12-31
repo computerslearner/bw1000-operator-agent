@@ -210,6 +210,35 @@ def check_reversal(engine, out, args, context):
             "evidence": facts, "reversal": ablation, "formal_performance_eligible": False}
 
 
+def check_reduction(engine, out, args, context):
+    """Cover scalar, paired and packet reads, one wave and multi-wave reductions."""
+    from agent.hip_forge_runtime import shared_start
+    from optimization.hip_forge_reduction import wave_sum
+    from optimization.hip_geometry_routing import group_shapes, verify_routes
+    from optimization.hip_v7_preflight import preflight_hip_variant_v7
+
+    require(engine.task_key == "reduce_sum_v1", "reduction pilot only")
+    parent, receipt = shared_start(engine, context, args["start"], out, pilot=True)
+    tests = []
+    for i, (threads, rows, width) in enumerate(((64, 4, 1), (128, 1, 2), (256, 1, 8))):
+        trial = parent
+        knobs = dict(threads_per_row=threads, rows_per_block=rows, vec_width=width,
+                     accum_mode="compensated_fp32")
+        for rid, members in group_shapes(parent).items():
+            v = wave_sum(rid=rid, turn=1, attempt=i, parent=receipt["candidate_id"], knobs=knobs)
+            gate = preflight_hip_variant_v7(parent.abi, v, members)
+            require(gate.passed, str(gate.errors))
+            trial = trial.with_variant(v)
+        result, status = evaluate(engine, trial, out / f"variant-{i}", timed=False,
+                                  reference=read(receipt["report"]))
+        require(status.passed, str(status.diagnostic))
+        graphs = verify_routes(trial, read(result["report"]))
+        require(all(g["resources"]["fp64_status"] == 0 for g in graphs.values()),
+                "unexpected FP64 in device metadata")
+        tests.append({"knobs": knobs, "receipt": result})
+    return {"controlled": True, "model_requests": 0, "tests": tests, "formal_performance_eligible": False}
+
+
 def worker(args):
     from runner.device import verify_assigned_device
     out = Path(args["out"])
@@ -240,6 +269,8 @@ def worker(args):
         summary = check_windows(engine, out, safety)
     elif args["experiment"] == "routing":
         summary = check_routing(engine, out, safety, context)
+    elif args["experiment"] == "reduction":
+        summary = check_reduction(engine, out, args, context)
     elif args["experiment"] == "reversal":
         summary = check_reversal(engine, out, args, context)
     elif args["experiment"] == "schedule":
@@ -258,7 +289,7 @@ def worker(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", required=True)
-    parser.add_argument("--experiment", choices=["generation", "windows", "routing", "schedule", "reversal", "roles", "rewrite", "slot", "live"], default="generation")
+    parser.add_argument("--experiment", choices=["generation", "windows", "routing", "schedule", "reduction", "reversal", "roles", "rewrite", "slot", "live"], default="generation")
     parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
@@ -267,7 +298,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--max-tokens", type=int, default=4096)
     args = parser.parse_args(argv)
-    require((args.experiment in ("schedule", "reversal", "roles", "rewrite", "slot", "live")) == bool(args.start), "unexpected or missing starting point")
+    require((args.experiment in ("schedule", "reduction", "reversal", "roles", "rewrite", "slot", "live")) == bool(args.start), "unexpected or missing starting point")
     commit, tasks = deployment(ROOT)
     require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
     out = args.out.resolve()

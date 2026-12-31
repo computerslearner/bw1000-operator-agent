@@ -17,7 +17,9 @@ JUDGE = (
     "You are the Judge for one gfx936 HIP optimization round. Select one exact choice from "
     "the available group::mechanism pairs. Each choice binds the evidence of that group only. "
     "Use measured full-call wall time, worst shape, coverage, recent mixed results, cost and "
-    "hardware facts. Give priority to slowdowns vs PyTorch, then unexplored groups and "
+    "hardware facts. Inspect the attention list before deciding. A ratio below 1 means slower than "
+    "PyTorch. Target untried slow groups first, especially large positive excess_us. Do not spend "
+    "early rounds on fast shapes when slow calls dominate. Then consider unexplored groups and "
     "actionable bottlenecks. Explain one alternative and why it waits. Propose a falsifiable "
     "implementation hypothesis, its scope and a stopping test. Do not assume a fixed schedule. "
     "Logical bandwidth and compute estimates are not measured hardware counters. Never invent "
@@ -107,7 +109,16 @@ def judge_payload(context, current, receipt, selection, history):
                                       "promote", "isa_delta", "parent_id", "graph_key") if k in e}
                   for e in previous]
         option_groups[rid] = {**group, "prior_attempts": recent}
-    return {"context": context, "round": len(history) + 1, "remaining": selection["remaining"],
+    attention = []
+    for name, group in option_groups.items():
+        details = group["details"]
+        excess = sum(max(0, d["us"] * (1.0 - d["vs_torch"])) for d in details)
+        attention.append({"group": name, "slow_shapes": sum(d["vs_torch"] < 1 for d in details),
+                          "excess_us": round(excess, 4), "worst": round(group["weakest"], 4),
+                          "attempts": group["visits"], "split_evidence": bool(group.get("split_options"))})
+    attention.sort(key=lambda r: (not bool(r["slow_shapes"]), bool(r["attempts"]),
+                                  not r["split_evidence"], -r["excess_us"], r["worst"]))
+    return {"attention": attention, "context": context, "round": len(history) + 1, "remaining": selection["remaining"],
             "portfolio": receipt["candidate_id"], "route": selection["route"],
             "contract": {"axes": list(current.abi.axes), "precision": list(current.abi.precision_rules)},
             "device": {"arch": "gfx936", "wave": 64, "CUs": 80, "LDS_bytes": 65536},

@@ -107,7 +107,19 @@ class BindingTests(unittest.TestCase):
                 for mechanism in mechanisms:
                     self.assertTrue(mechanism.startswith("catalog/"))
                     self.assertNotIn("kernel_body", proposal_schema(name, mechanism, "tag")["properties"])
-        self.assertEqual(catalog("reduce_sum_v1")["accum_mode"], ["fp32"])
+        self.assertEqual(catalog("reduce_sum_v1")["accum_mode"], ["fp32", "compensated_fp32"])
+
+    def test_compensated_catalog_keeps_fp32(self):
+        from optimization.hip_geometry_routing import group_shapes
+        from optimization.hip_v7_preflight import preflight_hip_variant_v7
+        current = build_safe_portfolio("reduce_sum_v1")
+        for threads, rows, width in ((64, 8, 1), (128, 1, 2), (256, 1, 8)):
+            v = self.make(current, "K", "catalog/accum_mode=compensated_fp32",
+                          dict(action="instantiate_skeleton", accum_mode="compensated_fp32",
+                               threads_per_row=threads, rows_per_block=rows, vec_width=width))
+            self.assertNotIn("double", v.hip_source)
+            self.assertNotIn("_f64", v.hip_source)
+            self.assertTrue(preflight_hip_variant_v7(current.abi, v, group_shapes(current)[self.rid]).passed)
 
     def test_all_fields_and_mechanism_are_mandatory(self):
         reply = dict(action="instantiate_skeleton", cache_mode="two_pass", threads_per_row=64,
