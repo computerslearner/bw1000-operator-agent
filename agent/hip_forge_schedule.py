@@ -141,6 +141,7 @@ def layout_class(mechanism):
 
 
 MASKED_B_SLOT = "slot_patch/GEMM_MASKED_B_ORDER"
+MASKED_A_SLOT = "slot_patch/GEMM_MASKED_A_ROTATION"
 
 
 def m2_groups(groups, history, *, stage):
@@ -170,6 +171,12 @@ def m2_groups(groups, history, *, stage):
                 menu.remove(MASKED_B_SLOT)
             else:
                 events.append("masked_b_stride")
+        if MASKED_A_SLOT in menu:
+            if (not group["implementation"].endswith("+slot:GEMM_MASKED_B_ORDER")
+                    or any(r.get("target") == rid and r.get("mechanism") == MASKED_A_SLOT for r in history)):
+                menu.remove(MASKED_A_SLOT)
+            else:
+                events.append("masked_a_layout")
         # On underperforming GEMM groups compare operand layouts before
         # tuning the same pipeline again. The Judge still chooses the implementation.
         contrast = None

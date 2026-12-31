@@ -276,12 +276,16 @@ class MultiStage(unittest.TestCase):
                 self.assertEqual(name in extract_slots(variant.hip_source), exposed)
             current = parent.with_variant(variant)
             self.assertIn(slot, actions(current, "M2")[rid])
-            groups = {rid: dict(weakest=.91, mechanisms=[mech, slot], details=[])}
+            groups = {rid: dict(weakest=.91, mechanisms=[mech, slot], details=[], implementation=variant.primitive_id)}
+            rotate = "slot_patch/GEMM_MASKED_A_ROTATION"
+            self.assertIn(rotate, actions(current, "M2")[rid])
+            groups[rid]["mechanisms"].append(rotate)
             h = [self.sample(rid, mechanism=mech, promote=True)]
             self.assertNotIn(slot, sched.m2_groups(groups, h, stage=1)[rid]["mechanisms"])
             offer = sched.m2_groups(groups, h, stage=2)[rid]
             self.assertIn("masked_b_stride", offer["events"])
             self.assertIn(slot, offer["mechanisms"])
+            self.assertNotIn(rotate, offer["mechanisms"])
             patch_lock = dict(lock, mechanism=slot, round=2, parent_bundle="P", source=variant.source_sha256)
             edit = dict(ticket="test", action="slot_patch", steps="remap", risk="coverage", slot_id=name,
                         replacement_code="return make_uint2(linear % columns, linear / columns);")
@@ -289,5 +293,21 @@ class MultiStage(unittest.TestCase):
             self.assertEqual(edited.launch_spec, variant.launch_spec)
             self.assertNotEqual(edited.source_sha256, variant.source_sha256)
             self.assertEqual(extract_slots(edited.hip_source)[name]["body"].strip(), edit["replacement_code"])
-            h.append(self.sample(rid, round=2, mechanism=slot, action="slot_patch"))
+            h.append(self.sample(rid, round=2, mechanism=slot, action="slot_patch", promote=True))
             self.assertNotIn(slot, sched.m2_groups(groups, h, stage=2)[rid]["mechanisms"])
+            groups[rid]["implementation"] = edited.primitive_id
+            self.assertIn(rotate, sched.m2_groups(groups, h, stage=2)[rid]["mechanisms"])
+            groups[rid]["weakest"] = 1.7
+            self.assertEqual({}, sched.m2_groups(groups, h, stage=2))
+
+    def test_rotation_changes_the_same_physical_address_on_a_writes_and_fragment_reads(self):
+        from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip
+        for precision in ("f16_mmac", "f32_mmac"):
+            for overlap in (False, True):
+                k = make_mmac_gemm_kmaj_hip(precision=precision, kk_dbuf=overlap, fused_epilogue="plain",
+                                            masked_slots=True)
+                words = [line for line in k.hip_source.splitlines() if "sA[buf]" in line]
+                self.assertGreaterEqual(len(words), 6)
+                for line in words:
+                    self.assertEqual(line.count("sA[buf]"), line.count("a_column("))
+                self.assertIn("GEMM_MASKED_A_ROTATION", k.hip_source)

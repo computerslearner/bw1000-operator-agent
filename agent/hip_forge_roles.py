@@ -9,7 +9,7 @@ import time
 
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, sha
-from agent.hip_forge_schedule import MASKED_B_SLOT, StopBudget, m2_experience, stall_reason
+from agent.hip_forge_schedule import MASKED_A_SLOT, MASKED_B_SLOT, StopBudget, m2_experience, stall_reason
 from agent.hip_skeleton_agent import validate_xgrammar_schema
 from optimization.hip_geometry_routing import group_shapes, variant_for
 
@@ -230,6 +230,10 @@ def m2_plan_payload(current, groups, history, stage, remaining):
                 "Unaligned leading dimension disables vector loads. Consecutive lanes of the current "
                 "B loader walk K with row-major stride. Prefer a single GEMM_MASKED_B_ORDER slot "
                 "experiment on memory coalescing before repeating tile tuning.")
+        if "masked_a_layout" in item["events"]:
+            rows[-1]["source_opportunity"] = (
+                "B ordering already promoted. Adjacent masked A stores can map different K planes "
+                "to the same LDS bank. Test one plane rotation if store conflicts are plausible.")
     return {"task": current.task_key, "axes": list(current.abi.axes), "stage": stage, "remaining": remaining,
             "tradeoffs": m2_costs(current.task_key),
             "units": "vs_torch=PyTorch/HIP, us=median wall, direct=parent/trial. Logical rates are estimates.",
@@ -258,8 +262,21 @@ def m2_coder_payload(data, history, group):
     data["earlier_same_group"] = m2_recent(history, rid)
     data["evidence"] = {"geometry": m2_geometry(group), "parent": group["implementation"],
                         "pmc": group.get("same_graph_initial_pmc", {}).get("metrics")}
-    if data["binding"]["mechanism"] == MASKED_B_SLOT:
+    mechanism = data["binding"]["mechanism"]
+    if mechanism in (MASKED_B_SLOT, MASKED_A_SLOT) or "knobs" in data:
         data["parent"].pop("source")
+        if "current_failure" in data:
+            data["current_failure"].pop("prior_source", None)
+    if mechanism == MASKED_A_SLOT:
+        data["contract"] = {
+            "task": task, "slot": "Body only of [](unsigned k_pair, unsigned rows, unsigned pairs) -> unsigned",
+            "mapping": "Derive a row rotation for each K plane, using integer arithmetic on these arguments. "
+                       "The address of one word is k_pair*rows + (row + rotation)%rows on writes AND reads.",
+            "memory": "Consider 32 word banks as a hypothesis. Consecutive lanes write row=linear/pairs, "
+                      "k_pair=linear%pairs. MMAC reads use consecutive rows for a fixed plane. "
+                      "Spread stores across banks while keeping low address cost and contiguous reads."
+        }
+    if mechanism == MASKED_B_SLOT:
         data["contract"] = {
             "task": task, "slot": "Body only of [](unsigned linear, unsigned columns, unsigned pairs) -> uint2",
             "mapping": "Return make_uint2(column, k_pair). Cover each point of [0,columns) x [0,pairs) once. "
@@ -268,10 +285,7 @@ def m2_coder_payload(data, history, group):
                       "LDS[k_pair][column]. Derive a new index mapping to minimize memory transactions. "
                       "Use only integer arithmetic and these three arguments. Guards and all loads stay outside."
         }
-        if "current_failure" in data:
-            data["current_failure"].pop("prior_source", None)
     if "knobs" in data:
-        data["parent"].pop("source")
         family, choice = data["binding"]["mechanism"].split("/", 1)[1].split("=", 1)
         if family in data["knobs"]:
             data["knobs"][family] = [choice]
@@ -280,8 +294,6 @@ def m2_coder_payload(data, history, group):
         data["contract"] = {"task": task,
                             "units": "vs_torch=PyTorch/HIP, us=full call, direct=parent/trial",
                             "device": "gfx936, 80 CUs, 64 lanes/wave, 65536 B LDS"}
-        if "current_failure" in data:
-            data["current_failure"].pop("prior_source", None)
     return data
 
 
