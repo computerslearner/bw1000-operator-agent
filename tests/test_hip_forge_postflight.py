@@ -2,9 +2,32 @@
 from unittest import TestCase
 
 from analysis.hip_forge_postflight import explain, pair_summary, sensitivity
+from analysis.hip_forge_safety import gate
 
 
 class Postflight(TestCase):
+    def test_safety_exclusion_preserves_observations(self):
+        keys = {f"task-d0-{arm}": arm for arm in ("origin", "M", "F", "K")}
+        pair = dict(task="task", index=0, status="measured", final=1.3, eight=1.1)
+        panel = dict(receipts=keys, paired=[dict(pair, other="K"), dict(pair, other="F")],
+                     conditions={"hits": True}, meets_development_gates=True)
+        records = {k: dict(clear=True, trials=[], selected=[], receipt=h) for k, h in keys.items()}
+        trial = {"evaluated": False, "installed": False}
+        records["task-d0-F"]["trials"] = [trial]
+        self.assertTrue(gate(panel, records)["eligible"])
+        trial["evaluated"] = True
+        reviewed = gate(panel, records)
+        self.assertFalse(reviewed["eligible"])
+        self.assertEqual(reviewed["flagged"], ["task-d0-F"])
+        self.assertEqual(reviewed["measured_pairs"]["F"]["final"]["n"], 0)
+        self.assertEqual(reviewed["measured_pairs"]["K"]["final"]["n"], 1)
+        self.assertEqual(panel["paired"][1]["status"], "measured")
+        records["task-d0-M"]["selected"] = ["M04"]
+        self.assertEqual(gate(panel, records)["measured_pairs"]["K"]["final"]["n"], 0)
+        records["task-d0-M"]["receipt"] = "old"
+        with self.assertRaises(ValueError):
+            gate(panel, records)
+
     def test_never_count_local_direction_as_adoption(self):
         base = dict(round=1, target="wide", promote=False, retained=[], reasons=["duplicate_device_code"])
         progress = explain([

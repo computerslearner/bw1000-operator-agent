@@ -106,6 +106,54 @@ def _check_shared_capacity(code, abi, rows, resolved):
                     "Do not charge static arrays again in shared_bytes_expr."}
 
 
+def row_alignment_hazards(abi, source, rows):
+    """Find direct FP16 row casts without an alignment check on a non-vector stride.
+
+    This is a narrow lint for a common generated pattern. A recognized predicate
+    does not establish control-flow dominance or prove the fallback is correct.
+    """
+    if tuple(abi.axes) != ("M", "N"):
+        return []
+    code = _strip_cpp_comments_and_strings(source)
+    half = {a.name for a in abi.args if a.dtype == "float16" and a.ndim == 2}
+    widths = {"uint4": 8, "int4": 8, "float4": 8, "uint2": 4, "float2": 4, "__half2": 2, "half2": 2}
+    cast = re.compile(r"reinterpret_cast\s*<\s*(?:const\s+)?(\w+)\s*(?:const\s*)?\*\s*>"
+                      r"\s*\(\s*(\w+)(?:\s*\+\s*([^;()]+))?\s*\)")
+    # Normalize scalar address arithmetic only. Ignore casts of local packets.
+    addresses = re.sub(r"static_cast\s*<\s*(?:size_t|int|long|uint64_t)\s*>\s*\((\w+)\)", r"\1", code)
+    strides = {"HIP_DIM_N", *re.findall(r"\b(\w+)\s*=\s*HIP_DIM_N\s*;", addresses)}
+    def row_stride(base, index):
+        terms = re.sub(r"[()\s]", "", index).split("*")
+        return base in half and len(terms) == 2 and any(t in strides for t in terms)
+
+    pointers = set()
+    for name, base, index in re.findall(r"\b(\w+)\s*=\s*(\w+)\s*\+\s*([^;{}]+);", addresses):
+        if row_stride(base, index):
+            pointers.add(name)
+    hazards = []
+    for kind, ptr, offset in sorted(set(cast.findall(addresses))):
+        if kind not in widths or not (row_stride(ptr, offset) if offset else ptr in pointers):
+            continue
+        width = widths[kind]
+        term = re.escape(ptr) + (r"\s*\+\s*" + re.escape(offset.strip()) if offset else "")
+        if re.search(rf"\b(?:hlk_is_aligned16|reinterpret_cast\s*<\s*uintptr_t\s*>)\s*\(\s*{term}\s*\)", addresses):
+            continue
+        if any(re.search(rf"\b{s}\s*(?:%\s*{width}|&\s*{width-1})\s*\)?\s*[!=]=\s*0\b", code)
+               for s in strides):
+            continue
+        for row in rows:
+            if len(row["values"]) != 2:
+                continue
+            m, n = row["values"]
+            if m > 1 and n >= width and n % width:
+                hazards.append({"code": "ROW_VECTOR_ALIGNMENT", "message":
+                    f"{row.get('shape_id')}: FP16 row stride {2*n} bytes cannot ensure {2*width}-byte "
+                    f"alignment of {ptr} for {kind}. Guard each row base and use a scalar fallback "
+                    "for unaligned rows. A tail loop alone does not align the start."})
+                break
+    return hazards
+
+
 def _matrix_store_bound(code, abi, rows, resolved):
     """Prove undercoverage only for a single non-looping scalar output store."""
     if (abi.task_key not in ("matmul_v1", "matmul_bias_silu_v1") or code.count("__global__") != 1
@@ -168,6 +216,10 @@ def preflight_hip_variant_v7(
               or _matrix_store_bound(code, abi, regime_shapes, rep.resolved_launches))
     if hazard:
         rep.errors.insert(0, hazard)
+        rep.passed = False
+    alignment = row_alignment_hazards(abi, variant.hip_source, regime_shapes)
+    if alignment:
+        rep.errors[:0] = alignment
         rep.passed = False
     if rep.passed or not rep.errors:
         return rep

@@ -9,6 +9,7 @@ from agent.hip_forge_protocol import cohort, stem
 from agent.hip_forge_runtime import evaluate, read, require, restore, sha
 from analysis.hip_forge_evidence import device, verify_measurement
 from analysis.hip_forge_mechanism import reversal
+from analysis.hip_forge_safety import inspect_routes
 from analysis.hip_forge_search_audit import trajectory, verify_pair
 from optimization.candidates import CandidateStore
 from optimization.hip_geometry_routing import graph_map, group_shapes, variant_for
@@ -109,6 +110,7 @@ def worker(task, folder, selection, *, mode):
     if mode == "recovery":
         marker = Path(read(out / "result.json")["initial"]["selected"])
         port, receipt = verify_result(out, audit, marker)
+        require(not inspect_routes(port), "source review blocks this recovery")
         fresh, status = evaluate(engine, port, folder / "reload", reference=read(receipt["report"]))
         require(status.passed and fresh["candidate_id"] == selection["candidate"] == audit["candidate"],
                 "recovery failure")
@@ -120,6 +122,7 @@ def worker(task, folder, selection, *, mode):
         require(selection == nominate(task), "not first matched implementation")
         row = audit["rounds"][selection["round"]-1]
         parent, trial, left, right, facts = reload_change(out, audit, row)
+        require(not inspect_routes(parent) and not inspect_routes(trial), "source review blocks this reversal")
         rid = row["target"]
         check = reversal(engine, parent, trial, left, right, rid, folder / "probe", slot=facts["slot"])
         target = [r["shape_id"] for r in group_shapes(trial)[rid]]

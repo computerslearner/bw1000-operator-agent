@@ -99,6 +99,13 @@ def numerical_contract(abi, shape_spec):
     _, policy = get_task_adapter(abi.task_key).load_contract("all", shape_spec=shape_spec)
     data = {"tolerance": {k: policy["tolerance"][k] for k in ("atol", "rtol")},
             "check": "abs(candidate-reference) <= atol + rtol*abs(reference)"}
+    if tuple(abi.axes) == ("M", "N"):
+        data["row_access"] = (
+            "A contiguous FP16 matrix has row stride 2*N bytes. Before vector access, guard "
+            "each row pointer for the required alignment and cover the unaligned case with "
+            "scalar accesses. Handle the tail separately. Derive loop trips and array bounds "
+            "from HIP_DIM_N and the actual thread mapping."
+        )
     if abi.task_key in ("layernorm_compat_v1", "softmax_v1"):
         data["synchronization"] = (
             "Treat each independent row as a unit of work. Minimize cross-wave barriers and redundant "

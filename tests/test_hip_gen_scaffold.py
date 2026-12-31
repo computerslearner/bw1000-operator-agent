@@ -16,7 +16,7 @@ from optimization.hip_safe_baseline import SPEC
 
 from agent.hip_skeleton_agent import build_gen_coder_payload, materialize_generated_c0
 from optimization.hip_seed_extractor import build_task_abi_contract
-from optimization.hip_v7_preflight import preflight_hip_variant_v7
+from optimization.hip_v7_preflight import preflight_hip_variant_v7, row_alignment_hazards
 
 
 class GenerationContractTests(unittest.TestCase):
@@ -141,6 +141,39 @@ class GenerationContractTests(unittest.TestCase):
                               check("auto f = [&]() { " + store + " }; f();"),
                               check(store * 4)):
                 self.assertNotIn("INSUFFICIENT_OUTPUT_STORES", {err["code"] for err in candidate.errors})
+
+    def test_odd_stride_vector_base_and_tail_are_independent(self):
+        abi = build_task_abi_contract("softmax_v1")
+        rows = [{"shape_id": "tail", "values": [257, 1003]}]
+        prefix = """
+        const int row = blockIdx.x;
+        const int N = HIP_DIM_N;
+        const __half* x0 = x + static_cast<size_t>(row) * static_cast<size_t>(HIP_DIM_N);
+        __half* y0 = output + row * N;
+        const int tail = N % 8;
+        """
+        vectors = """
+        // hlk_is_aligned16(x0) is only a comment.
+        const uint4* xv = reinterpret_cast<const uint4*>(x0);
+        uint4* yv = reinterpret_cast<uint4*>(y0);
+        yv[0] = xv[0];
+        """
+        variant = materialize(abi, dict(self.reply, kernel_body=prefix + vectors), "body", "unaligned")
+        gate = preflight_hip_variant_v7(abi, variant, rows)
+        self.assertFalse(gate.passed)
+        self.assertEqual([e["code"] for e in gate.errors], ["ROW_VECTOR_ALIGNMENT"] * 2)
+        self.assertIn("2006 bytes", gate.errors[0]["message"])
+        for values in ([1, 1003], [257, 1000]):
+            self.assertFalse(row_alignment_hazards(abi, prefix + vectors, [{"values": values}]))
+        one = prefix + "if (hlk_is_aligned16(x0)) {" + vectors + "}"
+        self.assertEqual(len(row_alignment_hazards(abi, one, rows)), 1)
+        both = prefix + "if (hlk_is_aligned16(x0) && hlk_is_aligned16(y0)) {" + vectors + "}"
+        self.assertFalse(row_alignment_hazards(abi, both, rows))
+        inline = "const auto* p = reinterpret_cast<const __half2*>(x + row * HIP_DIM_N);"
+        self.assertEqual(len(row_alignment_hazards(abi, inline, rows)), 1)
+        packet = "uint4 local; const auto* p = reinterpret_cast<const __half2*>(&local);"
+        self.assertFalse(row_alignment_hazards(abi, prefix + packet, rows))
+        self.assertIn("alignment", numerical_contract(abi, SPEC)["row_access"])
 
     def test_full_source_uses_exact_types(self):
         raw = {k: v for k,v in self.reply.items() if k not in ("kernel_body", "device_helpers")}

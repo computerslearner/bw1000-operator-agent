@@ -140,6 +140,8 @@ def sensitivity(main, references, *, exceptions):
 
 def assemble(original, hashes, *, core_only, precision=None, root=ROOT):
     """Join externally pinned per-member reports, including failed autonomous starts and stopped arms."""
+    from analysis.hip_forge_safety import apply_review
+
     cfg = cohort()
     keys = sorted(cfg["core"] if core_only else cfg["tasks"])
     block = root.parent / "observations"
@@ -176,4 +178,4 @@ def assemble(original, hashes, *, core_only, precision=None, root=ROOT):
         data["sensitivity"] = [sensitivity([t for t in trials if t["arm"] == "M" and t["index"] == idx],
                                            references, exceptions={"reduce_sum_v1": raw["fp64_shapes"]})
                                for idx in range(3)]
-    return data
+    return apply_review(data, block)
