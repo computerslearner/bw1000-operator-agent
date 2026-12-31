@@ -1,0 +1,175 @@
+"""Run feedback-driven HIP-Forge rounds against a locked, tested starting point."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import time
+
+from agent.hip_forge_actions import (
+    action_of, actions, code_payload, materialize_action, proposal_prompt, proposal_schema,
+)
+from agent.hip_forge_generation import digest, save, _public
+from agent.hip_forge_promotion import challenge
+from agent.hip_forge_roles import (
+    JUDGE, binding, invoke, judge_payload, judge_schema, repair_binding, verify_binding,
+)
+from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start
+from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection
+from agent.hip_skeleton_agent import GateOutcome
+from optimization.hip_forge_gates import admit
+from optimization.hip_geometry_routing import group_shapes, verify_routes
+from optimization.hip_v7_preflight import preflight_hip_variant_v7
+
+
+def summarize(outcome):
+    rows = outcome.get("parent_pair", {}).get("shapes", {})
+    return {"graph_key": outcome.get("graph_key"), "statuses": {s: r["status"] for s, r in rows.items()},
+            "timing": {s: {k: round(r[k], 5) for k in ("median", "max_iqr", "aa_drift") if k in r}
+                       for s, r in rows.items()}, "promote": outcome["promote"], "reasons": outcome["reasons"],
+            "local_gains": outcome["local_gains"], "rechecks": outcome["rechecks"]}
+
+
+def request_decision(*, transport, budget, context, current, receipt, offer, history, folder):
+    payload = judge_payload(context, current, receipt, offer, history)
+    for attempt in range(2):
+        try:
+            decision = invoke(transport, budget, role="single_agent" if context["arm"] == "S" else "judge",
+                              prompt=JUDGE, payload=payload, spec=judge_schema(offer["groups"]),
+                              folder=folder / f"judge-{attempt}", limit=1024, model=context["model"])
+            locked = binding(context, current, receipt, offer, decision, turn=len(history) + 1)
+            return locked, decision
+        except ValueError as exc:
+            save(folder / f"reject-{attempt}.json", {"error": str(exc)[:300]})
+            if "truncated" in str(exc) or budget.unknown:
+                raise
+    return None, None
+
+
+def implement(*, engine, transport, context, current, receipt, anchor, offer, history, budget,
+              folder, locked, decision, record, slots=True):
+    target, mechanism = locked["regime"], locked["mechanism"]
+    arm = context["arm"]
+    action = action_of(mechanism)
+    check = dict(context=context, current=current, receipt=receipt, offer=offer,
+                 decision=decision, turn=len(history) + 1, target=target)
+    group = offer["groups"][target]
+    recent = judge_payload(context, current, receipt, offer, history)["groups"][target]["prior_attempts"]
+    rows = group_shapes(current)[target]
+    failure = None
+    record.update(target=target, mechanism=mechanism, action=action, attempts=[])
+    for attempt in range(3):
+        tag = verify_binding(locked, **check)
+        if attempt:
+            tag = repair_binding(locked, failure, attempt)
+        tag = tag[:20]
+        step = folder / f"code-{attempt}"
+        spec = proposal_schema(current.task_key, mechanism, tag)
+        payload = code_payload(current, locked, group, decision, recent, failure=failure)
+        payload.update(ticket=tag, repairs_remaining=2-attempt)
+        role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
+        reply = invoke(transport, budget, role=role,
+                       prompt=proposal_prompt(action, repair=attempt > 0, single=arm == "S"),
+                       payload=payload, spec=spec, folder=step, model=context["model"],
+                       limit=4096 if action == "custom_hip_patch" else 2048 if action == "slot_patch" else 768)
+        check_id = verify_binding(locked, **check)
+        require(reply["ticket"] == tag and read(folder / "binding.json") == locked, "late response")
+        log = {"response": digest(reply), "role": role, "ticket": tag}
+        record["attempts"].append(log)
+        variant = None
+        try:
+            variant, knobs = materialize_action(current, locked, reply, tag=tag, arm=arm, attempt=attempt,
+                                                slots=slots)
+            save(step / "variant.json", variant.to_dict())
+            log.update(source=variant.source_sha256, knobs=knobs)
+            gate = preflight_hip_variant_v7(current.abi, variant, rows, custom_splits=current.custom_splits)
+            status = GateOutcome(gate.passed, "gate0_preflight", json.dumps(gate.errors))
+        except (TypeError, ValueError, OverflowError) as exc:
+            status = GateOutcome(False, "gate0_materialize", str(exc))
+        if status.passed:
+            verify_binding(locked, **check)
+            trial = current.with_variant(variant)
+            outcome = challenge(
+                engine=engine, parent=current, parent_eval=receipt, anchor_eval=anchor, trial=trial,
+                folder=step / "challenge", context=context,
+                seen={r["graph_key"] for r in history if r.get("graph_key")},
+                rechecks=int(budget.rechecks < 2), before_window=budget.window, before_build=budget.build)
+            budget.rechecks += outcome["rechecks"]
+            if "diagnostic" not in outcome:
+                record.update(**summarize(outcome), knobs=knobs, challenge=str(step / "challenge"))
+                if outcome["promote"]:
+                    verify_binding(locked, **check)
+                    return step / "challenge/confirmed.json"
+                return None
+            status = GateOutcome(False, outcome["reasons"][0], outcome["diagnostic"])
+        failure = {**_public(status), "response": reply, "binding": check_id, "candidate": digest(log),
+                   "prior_source": variant.hip_source if variant else None}
+        log["stage"] = status.failed_stage
+        save(step / "rejection.json", failure)
+    record["reasons"] = ["repair_exhausted", failure["stage"]]
+    return None
+
+
+def run_search(engine, transport, args, context, out, limits, *, pilot=False):
+    current, anchor = shared_start(engine, context, args["start"], out, pilot=pilot)
+    require(read(out / "provenance.json")["origin"] == "C0", "B cannot enter the autonomous optimizer")
+    budget = Ledger(limits)
+    history = []
+    marker = out / "start.json"
+    receipt = anchor
+    stop = "round_limit"
+    for turn in range(1, limits.rounds + 1):
+        begin = time.monotonic()
+        folder = out / f"round-{turn:02d}"
+        card = admit(folder, engine.selected_card["runtime_index"])
+        require(card["pci_bus_id"] == context["pci"], "changed physical card")
+        current, receipt = restore(marker, engine.store, context=context)
+        permissions = actions(current, context["arm"])
+        offer = selection(current, receipt, history, budget, permissions,
+                          dual=receipt["candidate_id"] != anchor["candidate_id"])
+        save(folder / "offer.json", offer)
+        if not offer["groups"]:
+            stop = "no_eligible_group"
+            break
+        item = {"round": turn, "parent_id": receipt["candidate_id"], "promote": False}
+        installed = None
+        try:
+            locked, decision = request_decision(
+                transport=transport, budget=budget, context=context, current=current, receipt=receipt,
+                offer=offer, history=history, folder=folder)
+            if locked is None:
+                item["reasons"] = ["invalid_decision"]
+            else:
+                save(folder / "binding.json", locked)
+                save(folder / "decision.json", decision)
+                installed = implement(
+                    engine=engine, transport=transport, context=context, current=current, receipt=receipt,
+                    anchor=anchor, offer=offer, history=history, budget=budget, folder=folder,
+                    locked=locked, decision=decision, record=item)
+        except StopBudget as exc:
+            stop = "budget:" + str(exc)
+            item["reasons"] = [stop]
+        if installed:
+            current, receipt = restore(installed, engine.store, context=context)
+            marker = installed
+        item.update(selected=receipt["candidate_id"], checkpoint=str(marker),
+                    budget=budget.snapshot(), elapsed=time.monotonic() - begin)
+        save(folder / "settled.json", item)
+        history.append(item)
+        if stop.startswith("budget:"):
+            break
+    begin = time.monotonic()
+    selected, receipt = restore(marker, engine.store, context=context)
+    budget.build(final=True)
+    last, status = evaluate(engine, selected, out / "final", reference=read(receipt["report"]))
+    require(status.passed and last["candidate_id"] == receipt["candidate_id"]
+            and verify_routes(selected, read(last["report"])) == verify_routes(selected, read(receipt["report"])),
+            "independent final verification failed")
+    return {"origin": "C0", "arm": context["arm"], "pilot": pilot, "baseline": anchor,
+            "rounds": history, "selected": str(marker), "final": last, "final_seconds": time.monotonic()-begin,
+            "ledger": budget.snapshot(), "stop": stop}
+
+
+def check_roles(engine, transport, args, context, out):
+    """K has the same online decision engine, with all source channels disabled."""
+    limits = Limits(1, 5, 70000, 1100, 150, 200, 100, 300)
+    return run_search(engine, transport, args, context, out, limits, pilot=True)

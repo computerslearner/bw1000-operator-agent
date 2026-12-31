@@ -196,7 +196,9 @@ def evaluate(engine, portfolio, folder, *, timed=True, reference=None):
     if path is None:
         raise RuntimeError("missing evaluation receipt: " + str(report.get("error", ""))[-500:])
     if report["status"] != "provisional_pass":
-        if report["status"] in ("numeric_fail", "compile_fail", "invalid_output"):
+        if report["status"] in ("compile_fail", "compile_failed"):
+            return None, GateOutcome(False, "gate1_compile", str(report.get("error", "compile error"))[-1400:])
+        if report["status"] in ("numeric_fail", "interface_fail", "invalid_output"):
             cases = report.get("correctness", {}).get("cases", [])
             failed = [x for x in cases if x.get("status") != "provisional_pass"]
             public = [{k: x.get(k) for k in ("shape_id", "pattern", "status", "bad_element_count",

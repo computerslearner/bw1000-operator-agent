@@ -15,7 +15,7 @@ def activity(graphs, ids):
 
 
 def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, context,
-              protected=None, seen=(), rechecks=0, before_window=None):
+              protected=None, seen=(), rechecks=0, before_window=None, before_build=None):
     """Return an observation. The caller alone can install the validated immutable snapshot."""
     folder.mkdir(parents=True, exist_ok=False)
     shapes = task_shapes(parent.task_key)
@@ -32,6 +32,8 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
 
     if not ids:
         return finish("unchanged_route")
+    if before_build:
+        before_build()
     trial_eval, status = evaluate(engine, trial, folder / "trial", reference=parent_report)
     if not status.passed:
         observation["diagnostic"] = status.diagnostic
@@ -77,6 +79,8 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
     candidate = folder / "proposal.json"
     snapshot(trial, engine.store, candidate, receipt=trial_eval, context=context)
     reloaded, _ = restore(candidate, engine.store, context=context, allow_assisted=True)
+    if before_build:
+        before_build()
     confirmed, status = evaluate(engine, reloaded, folder / "reload", reference=trial_report)
     if not status.passed:
         return finish("reload_failed")

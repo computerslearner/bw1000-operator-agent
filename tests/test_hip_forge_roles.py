@@ -1,0 +1,105 @@
+"""Test real schemas and candidate materialization, including rejected handoffs."""
+from copy import deepcopy
+from dataclasses import replace
+import unittest
+
+from agent.hip_forge_actions import actions, catalog, materialize_action, proposal_schema
+from agent.hip_forge_generation import digest
+from agent.hip_forge_roles import binding, repair_binding, verify_binding
+from optimization.hip_geometry_routing import variant_for
+from optimization.hip_gfx936_library import SKELETON_CATALOG
+from optimization.hip_safe_baseline import build_safe_portfolio
+
+
+class BindingTests(unittest.TestCase):
+    def setUp(self):
+        self.p = build_safe_portfolio("softmax_v1")
+        self.rid = rid = "wide_aligned"
+        h = variant_for(self.p, rid).source_sha256
+        ctx = {"task_key": self.p.task_key, "task_hash": self.p.task_hash, "pci": "pci",
+               "model": "qwen", "seed": 1, "arm": "K", "run_id": "unique"}
+        receipt = {"pci": "pci", "candidate_id": "A", "input_hash": "I",
+                   "report_sha256": "R", "environment_id": "E"}
+        self.mech = "catalog/cache_mode=two_pass"
+        group = {"evidence": digest(dict(parent="A", source=h, report="R", group=rid, details=[])),
+                 "details": [], "mechanisms": [self.mech]}
+        self.args = dict(context=ctx, current=self.p, receipt=receipt, turn=1,
+                         offer={"route": digest(self.p.to_summary_dict()), "budget": {"requests": 3},
+                                "groups": {rid: group}},
+                         decision={"choice": rid + "::" + self.mech, "hypothesis": "fewer live values",
+                                   "falsifier": "same spill count or latency"})
+        self.lock = binding(**self.args)
+
+    def test_mismatched_context_route_and_group(self):
+        self.assertTrue(verify_binding(self.lock, **self.args))
+        with self.assertRaisesRegex(ValueError, "redirected"):
+            verify_binding(self.lock, **self.args, target="tall_narrow")
+        for key, sub in (("context", "seed"), ("context", "model"), ("context", "arm"),
+                         ("context", "task_key"), ("context", "pci"), ("context", "run_id"),
+                         ("receipt", "candidate_id"), ("receipt", "input_hash"),
+                         ("decision", "hypothesis"), ("offer", "budget")):
+            x = deepcopy(self.args)
+            x[key][sub] = "changed"
+            with self.subTest(sub=sub), self.assertRaises(ValueError):
+                verify_binding(self.lock, **x)
+        x = deepcopy(self.args)
+        x["offer"]["groups"][self.rid]["details"].append("elsewhere")
+        with self.assertRaisesRegex(ValueError, "foreign evidence"):
+            binding(**x)
+        for modified in (replace(self.p, custom_splits=({"child_regime": "tail"},)),
+                         self.p.with_variant(replace(variant_for(self.p, self.rid), regime_id=self.rid))):
+            with self.assertRaises(ValueError):
+                verify_binding(self.lock, **{**self.args, "current": modified})
+
+    def test_debugger_has_no_performance_retry(self):
+        failure = {"binding": digest(self.lock), "stage": "gate1_compile", "response": "draft",
+                   "diagnostic": "error"}
+        self.assertNotEqual(repair_binding(self.lock, failure, 1), repair_binding(self.lock, failure, 2))
+        for x, n in (({"stage": "gate3"}, 1), ({"binding": "other"}, 1), ({}, 3)):
+            with self.assertRaises(ValueError):
+                repair_binding(self.lock, {**failure, **x}, n)
+
+    def make(self, current, arm, mechanism, reply, slots=True):
+        lock = {**self.lock, "mechanism": mechanism,
+                "source": variant_for(current, self.rid).source_sha256}
+        return materialize_action(current, lock, {"ticket": "tag", "steps": "a", "risk": "b", **reply},
+                                  arm=arm, tag="tag", attempt=1, slots=slots)[0]
+
+    def test_all_catalogs_hide_prior_results(self):
+        for name in SKELETON_CATALOG:
+            p = build_safe_portfolio(name)
+            self.assertNotIn("hardware_notes", str(catalog(name)))
+            for mechanisms in actions(p, "K").values():
+                for mechanism in mechanisms:
+                    self.assertTrue(mechanism.startswith("catalog/"))
+                    self.assertNotIn("kernel_body", proposal_schema(name, mechanism, "tag")["properties"])
+        self.assertEqual(catalog("reduce_sum_v1")["accum_mode"], ["fp32"])
+
+    def test_all_fields_and_mechanism_are_mandatory(self):
+        reply = dict(action="instantiate_skeleton", cache_mode="two_pass", threads_per_row=64,
+                     rows_per_block=2, vec_width=8)
+        for change in ({"cache_mode": "half_regs"}, {"threads_per_row": 128}, {"ticket": "other"},
+                       {"kernel_body": "bypass"}, {"vec_width": True}):
+            with self.assertRaises(ValueError):
+                self.make(self.p, "K", self.mech, {**reply, **change})
+        v = self.make(self.p, "K", self.mech, reply)
+        self.assertEqual(v.launch_spec.block, (128, 1, 1))
+        self.assertEqual(v.parent_regime_source, "A")
+
+    def test_no_silent_fallback_and_slots_derive_only_from_parent(self):
+        custom = dict(action="custom_hip_patch", kernel_body="int i=threadIdx.x;", device_helpers="",
+                      block_x=64, block_y=1, block_z=1, grid_x_expr="HIP_DIM_M", grid_y_expr="1",
+                      grid_z_expr="1", shared_bytes_expr="0")
+        for arm in ("S", "M", "F"):
+            v = self.make(self.p, arm, "custom_hip_patch", custom, slots=False)
+            self.assertIn(custom["kernel_body"], v.hip_source)
+            self.assertEqual(v.primitive_id, "custom_hip_patch")
+        with self.assertRaises(ValueError):
+            self.make(self.p, "K", "custom_hip_patch", custom)
+        v = self.make(self.p, "M", self.mech, dict(action="instantiate_skeleton", cache_mode="two_pass",
+                                                   threads_per_row=64, rows_per_block=2, vec_width=8))
+        current = self.p.with_variant(v)
+        for p in (self.p, current):
+            self.assertIn("custom_hip_patch", actions(p, "M", slots=False)[self.rid])
+            self.assertFalse(any(k.startswith("slot") for k in actions(p, "K")[self.rid]))
+            self.assertFalse(any(k.startswith("slot") for k in actions(p, "M", slots=False)[self.rid]))
