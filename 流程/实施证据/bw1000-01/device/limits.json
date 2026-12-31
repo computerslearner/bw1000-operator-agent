@@ -1,0 +1,71 @@
+{
+  "fma": {
+    "kind": "fma",
+    "confirmed": true,
+    "reference": 15.300698716577163,
+    "unit": "TFLOP/s",
+    "configs": [
+      [
+        1280,
+        512,
+        16
+      ],
+      [
+        1280,
+        1024,
+        16
+      ]
+    ],
+    "point_medians": [
+      [
+        15.300698716577163,
+        15.64673870297015
+      ],
+      [
+        15.300698716577163,
+        15.64673870297015
+      ]
+    ],
+    "pids": [
+      3265393,
+      3269624
+    ],
+    "event_count": 5880
+  },
+  "copy": {
+    "kind": "copy",
+    "confirmed": true,
+    "reference": 1326.0016824907893,
+    "unit": "GB/s",
+    "configs": [
+      [
+        536870912
+      ],
+      [
+        1073741824
+      ]
+    ],
+    "point_medians": [
+      [
+        1326.0016824907893,
+        1331.2625475209336
+      ],
+      [
+        1326.7881550858326,
+        1331.3946852321178
+      ]
+    ],
+    "pids": [
+      3272270,
+      3273299
+    ],
+    "event_count": 3360
+  },
+  "pci": "0000:9e:00.0",
+  "run": "bw1000-01",
+  "scope": "week3 E20/J20 device limits, scalar FP32, effective copy bytes",
+  "protocol_sha256": "bf0f3a30b246e7f8e7b939deb7298d57017cd7af2037f02d32f16d5f04d98fda",
+  "cache_bytes": 8388608,
+  "dram_counter_bytes": null,
+  "source": "dcu-hlk:/home/ubuntu/hlk/results/engineering/week3_device_limits/bw1000-01"
+}

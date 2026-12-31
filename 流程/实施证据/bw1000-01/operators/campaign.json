@@ -1,0 +1,76 @@
+{
+  "pci": "0000:9e:00.0",
+  "selected_index": 7,
+  "cpu": [
+    100,
+    101,
+    102,
+    103
+  ],
+  "toolchain": {
+    "dtk_path": "/opt/dtk-25.04.2",
+    "hipcc_version": "dcc version: 25.08.0-0\nclang version 17.0.0\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /opt/dtk-25.04.2/llvm/bin",
+    "tilelang_git_commit": "28bb2c7e214323efdebefea7d4772970db48c6c0",
+    "hip_driver_version_raw": 60325422,
+    "hip_runtime_version_raw": 60325422
+  },
+  "runtime_registered": {
+    "torch": "2.5.1+das.opt1.dtk25042",
+    "tilelang": "0.1.12+cuda.git28bb2c7e",
+    "hip": "6.3.25405"
+  },
+  "purpose": "development study; provisional tolerances; weekly synthetic contiguous shapes; production frequencies unknown",
+  "build": "hipcc -x hip -std=c++17 --offload-arch=gfx936 -O3 -fPIC -shared operators.hip -o operators.so",
+  "git_head_at_audit": "490efffb6b7592cf3cf66b895027ca6faf51b28c",
+  "root": "/home/ubuntu/hlk/results/engineering/week3_eight_ops/20261201-01",
+  "batch_order": [
+    4,
+    5,
+    3,
+    6,
+    7,
+    1,
+    8
+  ],
+  "model_requests": 0,
+  "new_registered_op02_candidates": 0,
+  "new_hip_pairs": 7,
+  "captured_commands": 89,
+  "command_seconds": 382.40551352500916,
+  "cost_scope": "stages with start/end only; excludes build, diagnostics without stopwatch and analysis",
+  "counter_scope": "hipprof API/activity only; no DRAM bytes, occupancy or stall attribution",
+  "counts": {
+    "initial": {
+      "gain": 22,
+      "tie": 25,
+      "loss": 2,
+      "unstable": 1
+    },
+    "window_repeat": {
+      "OP02/R08": "tie"
+    },
+    "consolidated": {
+      "gain": 22,
+      "tie": 26,
+      "loss": 2
+    }
+  },
+  "protocol": "For seven HIP pairs threshold.json saved before screen; OP02 eight-shape A/A and A/B use registered reports and a predeclared formula. OP02 initial shape thresholds reconstructed after measurement; R08 supplemental threshold saved before its A/B.",
+  "evidence_aliases": {
+    "runner/timing.py": "d5ecfcbd7339bdda9f2b33a633dd09e05d4b85cae75f611f83580ce2bb3ec720",
+    "runner/device_pool.py": "ccb4068477f87d69b7948ed207bb3a2e2a4448dead89162261d322d94d704d37",
+    "runner/compare.py": "0c1a19b0c7b6c0a33673ad2613dca861b825ae7646755c2e1391f3e29653a209",
+    "runner/profile.py": "5096adda0c56754cdebed4ff31d5f12726f0d4b229a49d2cc4993acbef657ffa",
+    "runner/device.py": "aa01dd16621def565d806d18fc56d50604508681b7f00bc596e6c873e3820c41",
+    "env/device_mapping.json": "dea327876e6e48011b7b548cb2ba85300895e219e69ef3b079fdfbdbc4929b52",
+    "env/environment.json": "48c2db351023a07f24c6de1532a7318e82a5054e5fb14eafe7a3746511fa5799"
+  },
+  "compile_identity": {
+    "operators.hip": "a904ec408bc3b0905dbf8287dfcb566ac3a846dccfc56b39722d6bf2a00841de",
+    "operators.so": "386d2f4863641e26592fa197366991050f6bb57eb232af72267fcf6c0dbbd992",
+    "actual-device.elf": "9f54f204895835aa3380af12faa5d17bf7d3c0b5fbd544346ab1e20e5cccd02d",
+    "worker.py": "a5d761362c59224338a97cc84c37ffd7933be4a62392b24710a463dd394bbdce",
+    "run.py": "9a8245c12049f4bcdd685a3d8d42ebf5f4aa850ec920cd12ddaa8294162d0e45",
+    "reference.py": "acf3c1ea14dc8892993ac4ba9a551de6eb92ae466176e46d05be3bb4b03917ae"
+  }
+}

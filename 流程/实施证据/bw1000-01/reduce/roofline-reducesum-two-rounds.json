@@ -1,0 +1,208 @@
+{
+  "metric": "algorithm FLOP / independently profiled kernel median",
+  "work": "M*(N-1) additions; one addition counts as one FLOP",
+  "bytes": "4*M*(N+1), minimum FP32 input/output algorithm bytes; measured DRAM unavailable",
+  "pci": "0000:9e:00.0",
+  "compute_GFLOPs": 15300.698716577162,
+  "copy_GBs": 1326.0016824907893,
+  "source_sha256": {
+    "round1": "f4b417776a5b6826e85f66a1440d94a042bc3af163dd11de80888a9337c73b7f",
+    "round2": "c4dec4fabd732406dda1e5c6fd492c3ef35eb2e5550debeaf65a540a1e57e251",
+    "limits": "3cf897727483bf5e4e978b2dba897a4a06d56059b0eae9be130a06224606b52f"
+  },
+  "baseline_observations": "Same 256-column source observed in each round. Both retained; R06/R07 coordinates overlap.",
+  "points": [
+    {
+      "shape_id": "R05",
+      "shape": [
+        1,
+        4097
+      ],
+      "version": "baseline",
+      "round": 1,
+      "column_tile": 256,
+      "threads": 128,
+      "flops": 4096,
+      "algorithm_bytes": 16392,
+      "arithmetic_intensity": 0.24987798926305516,
+      "kernel_us": 4.64,
+      "gflops": 0.8827586206896553
+    },
+    {
+      "shape_id": "R05",
+      "shape": [
+        1,
+        4097
+      ],
+      "version": "round1",
+      "round": 1,
+      "column_tile": 128,
+      "threads": 128,
+      "flops": 4096,
+      "algorithm_bytes": 16392,
+      "arithmetic_intensity": 0.24987798926305516,
+      "kernel_us": 5.28,
+      "gflops": 0.7757575757575758
+    },
+    {
+      "shape_id": "R05",
+      "shape": [
+        1,
+        4097
+      ],
+      "version": "baseline",
+      "round": 2,
+      "column_tile": 256,
+      "threads": 128,
+      "flops": 4096,
+      "algorithm_bytes": 16392,
+      "arithmetic_intensity": 0.24987798926305516,
+      "kernel_us": 4.8,
+      "gflops": 0.8533333333333334
+    },
+    {
+      "shape_id": "R05",
+      "shape": [
+        1,
+        4097
+      ],
+      "version": "round2",
+      "round": 2,
+      "column_tile": 512,
+      "threads": 128,
+      "flops": 4096,
+      "algorithm_bytes": 16392,
+      "arithmetic_intensity": 0.24987798926305516,
+      "kernel_us": 4.96,
+      "gflops": 0.8258064516129033
+    },
+    {
+      "shape_id": "R06",
+      "shape": [
+        128,
+        4097
+      ],
+      "version": "baseline",
+      "round": 1,
+      "column_tile": 256,
+      "threads": 128,
+      "flops": 524288,
+      "algorithm_bytes": 2098176,
+      "arithmetic_intensity": 0.24987798926305516,
+      "kernel_us": 4.96,
+      "gflops": 105.70322580645163
+    },
+    {
+      "shape_id": "R06",
+      "shape": [
+        128,
+        4097
+      ],
+      "version": "round1",
+      "round": 1,
+      "column_tile": 128,
+      "threads": 128,
+      "flops": 524288,
+      "algorithm_bytes": 2098176,
+      "arithmetic_intensity": 0.24987798926305516,
+      "kernel_us": 9.12,
+      "gflops": 57.487719298245615
+    },
+    {
+      "shape_id": "R06",
+      "shape": [
+        128,
+        4097
+      ],
+      "version": "baseline",
+      "round": 2,
+      "column_tile": 256,
+      "threads": 128,
+      "flops": 524288,
+      "algorithm_bytes": 2098176,
+      "arithmetic_intensity": 0.24987798926305516,
+      "kernel_us": 4.96,
+      "gflops": 105.70322580645163
+    },
+    {
+      "shape_id": "R06",
+      "shape": [
+        128,
+        4097
+      ],
+      "version": "round2",
+      "round": 2,
+      "column_tile": 512,
+      "threads": 128,
+      "flops": 524288,
+      "algorithm_bytes": 2098176,
+      "arithmetic_intensity": 0.24987798926305516,
+      "kernel_us": 5.28,
+      "gflops": 99.2969696969697
+    },
+    {
+      "shape_id": "R07",
+      "shape": [
+        4,
+        16384
+      ],
+      "version": "baseline",
+      "round": 1,
+      "column_tile": 256,
+      "threads": 128,
+      "flops": 65532,
+      "algorithm_bytes": 262160,
+      "arithmetic_intensity": 0.24996948428440646,
+      "kernel_us": 4.16,
+      "gflops": 15.752884615384616
+    },
+    {
+      "shape_id": "R07",
+      "shape": [
+        4,
+        16384
+      ],
+      "version": "round1",
+      "round": 1,
+      "column_tile": 128,
+      "threads": 128,
+      "flops": 65532,
+      "algorithm_bytes": 262160,
+      "arithmetic_intensity": 0.24996948428440646,
+      "kernel_us": 26.88,
+      "gflops": 2.4379464285714283
+    },
+    {
+      "shape_id": "R07",
+      "shape": [
+        4,
+        16384
+      ],
+      "version": "baseline",
+      "round": 2,
+      "column_tile": 256,
+      "threads": 128,
+      "flops": 65532,
+      "algorithm_bytes": 262160,
+      "arithmetic_intensity": 0.24996948428440646,
+      "kernel_us": 4.16,
+      "gflops": 15.752884615384616
+    },
+    {
+      "shape_id": "R07",
+      "shape": [
+        4,
+        16384
+      ],
+      "version": "round2",
+      "round": 2,
+      "column_tile": 512,
+      "threads": 128,
+      "flops": 65532,
+      "algorithm_bytes": 262160,
+      "arithmetic_intensity": 0.24996948428440646,
+      "kernel_us": 4.48,
+      "gflops": 14.627678571428572
+    }
+  ]
+}

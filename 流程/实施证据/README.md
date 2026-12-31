@@ -22,7 +22,7 @@ python -B analysis/paired_agent_audit.py "$EXTRACTED/pilot" "$EXTRACTED/verified
 
 后续冻结协议见 [paired-agent-freeze-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-freeze-v1.json)，协议已冻结但尚未派发新的模型或设备试次。当前开发候选封存清单见 [development-freeze-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/development-freeze-v1.json)。清单明确保留窗口 2 的 99/100 原始事件，并把官方镜像、设备包、source-bundle 和正式发布入口列为阻塞门禁。
 
-配对实验的独立留出注册表为 [paired_agent_holdout_v1.json](../configs/paired_agent_holdout_v1.json)，执行前 readiness 为 [paired-agent-holdout-readiness-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-readiness-v1.json)。readiness 已通过真实 `TaskAdapter` 计算三个任务的 task hash，状态是 `ready_for_server_input_materialization`，尚未发送模型请求或启动设备运行。
+配对实验的独立留出注册表为 [paired_agent_holdout_v1.json](../../configs/paired_agent_holdout_v1.json)，执行前 readiness 为 [paired-agent-holdout-readiness-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-readiness-v1.json)。readiness 已通过真实 `TaskAdapter` 计算三个任务的 task hash，状态是 `ready_for_server_input_materialization`，尚未发送模型请求或启动设备运行。
 
 BW1000 隔离 overlay 已物化三项保存输入，归档记录为 [paired-agent-holdout-materialization-v1.json](多算子优化平台/engineering_workflow/operator_skills/all_v2/paired-agent-holdout-materialization-v1.json)。输入归档 SHA-256 和三个 manifest SHA-256 已登记，仍未进行设备编译、A/A 或模型派发。
 
@@ -43,7 +43,7 @@ BW1000 隔离 overlay 已物化三项保存输入，归档记录为 [paired-agen
 - `study-01/plan.json` 固定 15 个生成请求身份、组顺序、预算、共享首稿和判据。各起点的原始 G0 与共同计算框架分列，同图计零增益。
 - `g0-guidance-pilot/` 保存[生成与交接小试](../../tasks/plan.md#bw1000-小试结果)。`plan.json`、`replay.json`、`contract/result.json`、`simple/result.json` 的 SHA-256 前 12 位依次为 `f94b5b6dbcb1`、`9fe07f4ac1ac`、`0a3070ba33bc`、`2fd074a187e2`。回放覆盖 15 份历史 G0，另有两份新生成的 MatMul G0。同图后停止，未新增多轮结果。
 
-本仓库以核心工程为主，保留选定的实验摘要、协议和学习材料。原始记录继续在现有归档中维护；本索引不改变实验资格或数值版本。
+本仓库以保留毕业设计的实验摘要、协议及可复核的工程输入。原始记录继续在现有归档中维护；本索引不改变实验资格或数值版本。
 
 | 材料 | 既有维护位置 | GitHub 范围 |
 |---|---|---|
@@ -79,10 +79,15 @@ BW1000 隔离 overlay 已物化三项保存输入，归档记录为 [paired-agen
 | 工程实验、候选及设备包 | 服务器 `results/engineering/`、`reports/` | 原始材料留在服务器；已部署配置可能依赖这些材料，克隆后须按具体任务恢复 |
 | 本地工程历史归档 | `流程/实施证据/多算子优化平台/`、`OP02-v2-DCU/` | 大量冻结快照与压缩包留在本地，选定 v6 评价摘要入库 |
 | v6 项目盲评摘要 | [报告](多算子优化平台/engineering_workflow/operator_skills/v6_evaluation01/report.md)、[交付说明](多算子优化平台/engineering_workflow/operator_skills/v6_evaluation01/delivery.md) | 报告和选定小型回执入库，隐藏评价输入、种子和真值留在评价侧 |
-| 第三、第四周观测 | `学习/第三周任务/`、`学习/第四周任务/` | 任务、报告、图、脚本及选定小型 JSON/CSV 入库；压缩包、日志、数据库和临时文件保留原位置 |
-| 教学工程完整结果 | `学习/算子优化与Agent实训/results/` | 沿用学习工程忽略规则；源码和已纳入的样例结果仍随 Git 保存 |
+| BW1000 早期开发观测 | [设备上限](bw1000-01/device/limits.json)、[基线](bw1000-01/baseline/roofline-six-shapes.csv)、[R04 回放配置](bw1000-01/reduce/R04/experiment.json)、[八算子同卡观测](bw1000-01/operators/shapes.csv) | 供报告复算与历史回放，保留原 PCI、数值版本及采样边界。 |
 | 环境重建与 editable 依赖 | 服务器 `env/`、`third_party/`、`runtime/`、`packages/`、`.venv/` | `env/` 的依赖说明、版本与补丁入库；已安装环境、源码依赖及二进制包保留原位置 |
 
 仓库中的旧报告可能指向未上传的原始文件或服务器绝对路径。这些链接是原始材料定位信息，不代表网页上都可直接打开。正式复现必须取得对应归档并核验其既有 manifest/哈希，不能用摘要替代原始证据。
 
 归档传输或未来新增证据时，继续记录任务/源码版本、协议、设备 PCI 身份、运行编号、采样边界和 SHA-256。独立观测分别保留，不能把旧材料改标成新设备实测。
+
+### 早期 BW1000 报告证据归属
+
+`bw1000-01/` 仅收录图表、Profile 工具和研究资料仍引用的 25 项。来源为本仓库 `15eb441` 的第三周记录，按原文件逐一核验 SHA-256，未重做测量。设备上限、算子基线和算子优化目录下原有的 `bw1000-01` 分别对应 `device/`、`baseline/`、`reduce/`。八算子同卡研究对应 `operators/`，引用的三张汇报图对应 `figures/`。其他历史材料保留在清理前提交或本地独立归档。
+
+[ReduceSum 第一轮](bw1000-01/reduce/paired-summary.csv) 与 [第二轮](bw1000-01/reduce/round2/paired-summary.csv) 的三个窗口均按各自的同卡父版复算。R05、R06、R07 共 18 个速度比与原始 JSON 一致。图表只读取这两张表，历史 RTX 5090 图保留原有设备标注和成图，不参与 BW1000 结论。

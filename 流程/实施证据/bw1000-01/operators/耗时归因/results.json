@@ -1,0 +1,3255 @@
+{
+  "profiles": [
+    {
+      "op": 1,
+      "shape": "A04",
+      "arm": 0,
+      "kernels": 2,
+      "median": 7.04,
+      "p90": 7.2,
+      "riqr": 0.011363636363636374,
+      "details": [
+        {
+          "stage": "逐元素加法",
+          "symbol": "void element<0>(float const*, float const*, float*, int)",
+          "median": 3.2,
+          "active_share": 0.4532710280373832
+        },
+        {
+          "stage": "ReLU",
+          "symbol": "void element<1>(float const*, float const*, float*, int)",
+          "median": 3.84,
+          "active_share": 0.5467289719626168
+        }
+      ],
+      "inner_gap_share": 0.02853368942195055,
+      "between_gap_share": 0.6413451665308838,
+      "active_burst_share": 0.3301211440471657,
+      "source": "admission/OP01/A04-profile0"
+    },
+    {
+      "op": 1,
+      "shape": "A04",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.56,
+      "p90": 2.56,
+      "riqr": 0.06250000000000006,
+      "details": [
+        {
+          "stage": "融合加法与激活",
+          "symbol": "void element<2>(float const*, float const*, float*, int)",
+          "median": 2.56,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8267326732673267,
+      "active_burst_share": 0.17326732673267325,
+      "source": "admission/OP01/A04-profile1"
+    },
+    {
+      "op": 1,
+      "shape": "A08",
+      "arm": 0,
+      "kernels": 2,
+      "median": 59.68,
+      "p90": 59.84,
+      "riqr": 0.002680965147453145,
+      "details": [
+        {
+          "stage": "逐元素加法",
+          "symbol": "void element<0>(float const*, float const*, float*, int)",
+          "median": 29.92,
+          "active_share": 0.5008701274121121
+        },
+        {
+          "stage": "ReLU",
+          "symbol": "void element<1>(float const*, float const*, float*, int)",
+          "median": 29.840000000000003,
+          "active_share": 0.4991298725878879
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP01/A08-profile0"
+    },
+    {
+      "op": 1,
+      "shape": "A08",
+      "arm": 1,
+      "kernels": 1,
+      "median": 29.92,
+      "p90": 29.92,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "融合加法与激活",
+          "symbol": "void element<2>(float const*, float const*, float*, int)",
+          "median": 29.92,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP01/A08-profile1"
+    },
+    {
+      "op": 1,
+      "shape": "A05",
+      "arm": 0,
+      "kernels": 2,
+      "median": 7.04,
+      "p90": 7.2,
+      "riqr": 0.02272727272727275,
+      "details": [
+        {
+          "stage": "逐元素加法",
+          "symbol": "void element<0>(float const*, float const*, float*, int)",
+          "median": 3.2,
+          "active_share": 0.45351473922902497
+        },
+        {
+          "stage": "ReLU",
+          "symbol": "void element<1>(float const*, float const*, float*, int)",
+          "median": 4.0,
+          "active_share": 0.546485260770975
+        }
+      ],
+      "inner_gap_share": 0.02396598376497874,
+      "between_gap_share": 0.6350985697719366,
+      "active_burst_share": 0.34093544646308466,
+      "source": "admission/OP01/profile0"
+    },
+    {
+      "op": 1,
+      "shape": "A05",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.56,
+      "p90": 2.56,
+      "riqr": 0.06250000000000006,
+      "details": [
+        {
+          "stage": "融合加法与激活",
+          "symbol": "void element<2>(float const*, float const*, float*, int)",
+          "median": 2.56,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.828116419549698,
+      "active_burst_share": 0.17188358045030203,
+      "source": "admission/OP01/profile1"
+    },
+    {
+      "op": 2,
+      "shape": "R04",
+      "arm": 0,
+      "kernels": 1,
+      "median": 2.56,
+      "p90": 2.72,
+      "riqr": 0.015625000000000014,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 2.56,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8229561451001625,
+      "active_burst_share": 0.17704385489983757,
+      "source": "OP02/profiles/R04-0"
+    },
+    {
+      "op": 2,
+      "shape": "R04",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.4,
+      "p90": 2.56,
+      "riqr": 0.06666666666666674,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 2.4,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8341282458929518,
+      "active_burst_share": 0.1658717541070482,
+      "source": "OP02/profiles/R04-1"
+    },
+    {
+      "op": 2,
+      "shape": "R05",
+      "arm": 0,
+      "kernels": 1,
+      "median": 4.64,
+      "p90": 4.96,
+      "riqr": 0.0775862068965516,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 4.64,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6788596019365251,
+      "active_burst_share": 0.321140398063475,
+      "source": "OP02/profiles/R05-0"
+    },
+    {
+      "op": 2,
+      "shape": "R05",
+      "arm": 1,
+      "kernels": 1,
+      "median": 5.28,
+      "p90": 5.44,
+      "riqr": 0.04545454545454549,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 5.28,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.64228079612695,
+      "active_burst_share": 0.35771920387305,
+      "source": "OP02/profiles/R05-1"
+    },
+    {
+      "op": 2,
+      "shape": "R06",
+      "arm": 0,
+      "kernels": 1,
+      "median": 4.96,
+      "p90": 4.96,
+      "riqr": 0.03225806451612906,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 4.96,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.678516228748068,
+      "active_burst_share": 0.321483771251932,
+      "source": "OP02/profiles/R06-0"
+    },
+    {
+      "op": 2,
+      "shape": "R06",
+      "arm": 1,
+      "kernels": 1,
+      "median": 9.12,
+      "p90": 9.28,
+      "riqr": 0.01754385964912263,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 9.12,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.3977331272539928,
+      "active_burst_share": 0.6022668727460072,
+      "source": "OP02/profiles/R06-1"
+    },
+    {
+      "op": 2,
+      "shape": "R07",
+      "arm": 0,
+      "kernels": 1,
+      "median": 4.16,
+      "p90": 4.16,
+      "riqr": 0.03846153846153849,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 4.16,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7208311134789558,
+      "active_burst_share": 0.2791688865210442,
+      "source": "OP02/profiles/R07-0"
+    },
+    {
+      "op": 2,
+      "shape": "R07",
+      "arm": 1,
+      "kernels": 1,
+      "median": 26.88,
+      "p90": 27.2,
+      "riqr": 0.014880952380952462,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 26.88,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "OP02/profiles/R07-1"
+    },
+    {
+      "op": 3,
+      "shape": "R04",
+      "arm": 0,
+      "kernels": 1,
+      "median": 11.2,
+      "p90": 12.96,
+      "riqr": 0.0714285714285715,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, false, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 11.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.2266881028938907,
+      "active_burst_share": 0.7733118971061094,
+      "source": "admission/OP03/R04-profile0"
+    },
+    {
+      "op": 3,
+      "shape": "R04",
+      "arm": 1,
+      "kernels": 1,
+      "median": 10.4,
+      "p90": 10.4,
+      "riqr": 0.015384615384615398,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, true, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 10.4,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.2867247007616975,
+      "active_burst_share": 0.7132752992383025,
+      "source": "admission/OP03/R04-profile1"
+    },
+    {
+      "op": 3,
+      "shape": "R07",
+      "arm": 0,
+      "kernels": 1,
+      "median": 111.84,
+      "p90": 112.8,
+      "riqr": 0.00786614806866954,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, false, 128>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 111.84,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP03/R07-profile0"
+    },
+    {
+      "op": 3,
+      "shape": "R07",
+      "arm": 1,
+      "kernels": 1,
+      "median": 86.64,
+      "p90": 87.04,
+      "riqr": 0.0041551246537394415,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, true, 128>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 86.64,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP03/R07-profile1"
+    },
+    {
+      "op": 3,
+      "shape": "R06",
+      "arm": 0,
+      "kernels": 1,
+      "median": 34.88,
+      "p90": 35.36,
+      "riqr": 0.009174311926605512,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, false, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 34.88,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP03/profile0"
+    },
+    {
+      "op": 3,
+      "shape": "R06",
+      "arm": 1,
+      "kernels": 1,
+      "median": 31.2,
+      "p90": 31.52,
+      "riqr": 0.0153846153846154,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, true, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 31.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP03/profile1"
+    },
+    {
+      "op": 4,
+      "shape": "R02",
+      "arm": 0,
+      "kernels": 1,
+      "median": 3.36,
+      "p90": 3.52,
+      "riqr": 0.011904761904761916,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, false, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.36,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7646408839779005,
+      "active_burst_share": 0.23535911602209944,
+      "source": "admission/OP04/R02-profile0"
+    },
+    {
+      "op": 4,
+      "shape": "R02",
+      "arm": 1,
+      "kernels": 1,
+      "median": 3.2,
+      "p90": 3.52,
+      "riqr": 0.049999999999999906,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, true, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7745098039215687,
+      "active_burst_share": 0.22549019607843138,
+      "source": "admission/OP04/R02-profile1"
+    },
+    {
+      "op": 4,
+      "shape": "R04",
+      "arm": 0,
+      "kernels": 1,
+      "median": 8.0,
+      "p90": 8.16,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, false, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 8.0,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.4497009244154432,
+      "active_burst_share": 0.5502990755845568,
+      "source": "admission/OP04/R04-profile0"
+    },
+    {
+      "op": 4,
+      "shape": "R04",
+      "arm": 1,
+      "kernels": 1,
+      "median": 7.36,
+      "p90": 7.36,
+      "riqr": 0.021739130434782625,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, true, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 7.36,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.49293478260869567,
+      "active_burst_share": 0.5070652173913044,
+      "source": "admission/OP04/R04-profile1"
+    },
+    {
+      "op": 4,
+      "shape": "R06",
+      "arm": 0,
+      "kernels": 1,
+      "median": 24.96,
+      "p90": 25.12,
+      "riqr": 0.006410256410256416,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, false, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 24.96,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP04/profile0"
+    },
+    {
+      "op": 4,
+      "shape": "R06",
+      "arm": 1,
+      "kernels": 1,
+      "median": 23.6,
+      "p90": 24.0,
+      "riqr": 0.015254237288135568,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, true, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 23.6,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP04/profile1"
+    },
+    {
+      "op": 5,
+      "shape": "R02",
+      "arm": 0,
+      "kernels": 1,
+      "median": 4.32,
+      "p90": 4.48,
+      "riqr": 0.03703703703703707,
+      "details": [
+        {
+          "stage": "整行 LayerNorm",
+          "symbol": "void layer<false>(float const*, float const*, float const*, float*, int)",
+          "median": 4.32,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7007178354500276,
+      "active_burst_share": 0.2992821645499724,
+      "source": "admission/OP05/R02-profile0"
+    },
+    {
+      "op": 5,
+      "shape": "R02",
+      "arm": 1,
+      "kernels": 1,
+      "median": 4.4,
+      "p90": 4.96,
+      "riqr": 0.14545454545454536,
+      "details": [
+        {
+          "stage": "整行 LayerNorm",
+          "symbol": "void layer<true>(float const*, float const*, float const*, float*, int)",
+          "median": 4.4,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6717687074829932,
+      "active_burst_share": 0.3282312925170068,
+      "source": "admission/OP05/R02-profile1"
+    },
+    {
+      "op": 5,
+      "shape": "R06",
+      "arm": 0,
+      "kernels": 1,
+      "median": 26.64,
+      "p90": 27.04,
+      "riqr": 0.013513513513513625,
+      "details": [
+        {
+          "stage": "整行 LayerNorm",
+          "symbol": "void layer<false>(float const*, float const*, float const*, float*, int)",
+          "median": 26.64,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP05/R06-profile0"
+    },
+    {
+      "op": 5,
+      "shape": "R06",
+      "arm": 1,
+      "kernels": 1,
+      "median": 23.2,
+      "p90": 23.36,
+      "riqr": 0.008620689655172384,
+      "details": [
+        {
+          "stage": "整行 LayerNorm",
+          "symbol": "void layer<true>(float const*, float const*, float const*, float*, int)",
+          "median": 23.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP05/R06-profile1"
+    },
+    {
+      "op": 5,
+      "shape": "R04",
+      "arm": 0,
+      "kernels": 1,
+      "median": 8.48,
+      "p90": 8.64,
+      "riqr": 0.009433962264150742,
+      "details": [
+        {
+          "stage": "整行 LayerNorm",
+          "symbol": "void layer<false>(float const*, float const*, float const*, float*, int)",
+          "median": 8.48,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.4080396475770925,
+      "active_burst_share": 0.5919603524229075,
+      "source": "admission/OP05/profile0"
+    },
+    {
+      "op": 5,
+      "shape": "R04",
+      "arm": 1,
+      "kernels": 1,
+      "median": 8.64,
+      "p90": 8.64,
+      "riqr": 0.018518518518518535,
+      "details": [
+        {
+          "stage": "整行 LayerNorm",
+          "symbol": "void layer<true>(float const*, float const*, float const*, float*, int)",
+          "median": 8.64,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.4207154297917779,
+      "active_burst_share": 0.5792845702082221,
+      "source": "admission/OP05/profile1"
+    },
+    {
+      "op": 6,
+      "shape": "G03",
+      "arm": 0,
+      "kernels": 1,
+      "median": 5.44,
+      "p90": 5.44,
+      "riqr": 0.029411764705882377,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<false>(float const*, float const*, float*, int, int, int)",
+          "median": 5.44,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6299727520435967,
+      "active_burst_share": 0.3700272479564033,
+      "source": "admission/OP06/G03-profile0"
+    },
+    {
+      "op": 6,
+      "shape": "G03",
+      "arm": 1,
+      "kernels": 1,
+      "median": 5.12,
+      "p90": 5.12,
+      "riqr": 0.03125000000000003,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<true>(float const*, float const*, float*, int, int, int)",
+          "median": 5.12,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6360524814603536,
+      "active_burst_share": 0.3639475185396463,
+      "source": "admission/OP06/G03-profile1"
+    },
+    {
+      "op": 6,
+      "shape": "G06",
+      "arm": 0,
+      "kernels": 1,
+      "median": 51.200500000000005,
+      "p90": 51.52,
+      "riqr": 0.009374908448159762,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<false>(float const*, float const*, float*, int, int, int)",
+          "median": 51.200500000000005,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP06/G06-profile0"
+    },
+    {
+      "op": 6,
+      "shape": "G06",
+      "arm": 1,
+      "kernels": 1,
+      "median": 53.44,
+      "p90": 53.6,
+      "riqr": 0.0037425149700598005,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<true>(float const*, float const*, float*, int, int, int)",
+          "median": 53.44,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP06/G06-profile1"
+    },
+    {
+      "op": 6,
+      "shape": "G08",
+      "arm": 0,
+      "kernels": 1,
+      "median": 54.72,
+      "p90": 55.2,
+      "riqr": 0.007309941520467811,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<false>(float const*, float const*, float*, int, int, int)",
+          "median": 54.72,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP06/G08-profile0"
+    },
+    {
+      "op": 6,
+      "shape": "G08",
+      "arm": 1,
+      "kernels": 1,
+      "median": 33.28,
+      "p90": 34.56,
+      "riqr": 0.033653846153846076,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<true>(float const*, float const*, float*, int, int, int)",
+          "median": 33.28,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP06/G08-profile1"
+    },
+    {
+      "op": 6,
+      "shape": "G07",
+      "arm": 0,
+      "kernels": 1,
+      "median": 16.32,
+      "p90": 16.8,
+      "riqr": 0.00980392156862746,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<false>(float const*, float const*, float*, int, int, int)",
+          "median": 16.32,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP06/profile0"
+    },
+    {
+      "op": 6,
+      "shape": "G07",
+      "arm": 1,
+      "kernels": 1,
+      "median": 16.0,
+      "p90": 16.32,
+      "riqr": 0.020000000000000018,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<true>(float const*, float const*, float*, int, int, int)",
+          "median": 16.0,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP06/profile1"
+    },
+    {
+      "op": 7,
+      "shape": "G01",
+      "arm": 0,
+      "kernels": 6,
+      "median": 18.4,
+      "p90": 18.88,
+      "riqr": 0.03695652173913023,
+      "details": [
+        {
+          "stage": "输入 A 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.4,
+          "active_share": 0.13956521739130434
+        },
+        {
+          "stage": "输入 B 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.4,
+          "active_share": 0.1391304347826087
+        },
+        {
+          "stage": "库矩阵乘",
+          "symbol": "Cijk_Ailk_Bljk_SB_MT32x32x16_SE_AMAS3_BW_DTL0_BL1_DRB16_ALT_KME0_ETN_EPS1_FL0_GRVW2_GSU1_ISA936_IU1_KME_GRCMn1_K1_KLA_LDL1_LRVW2_MAC_MMAC_BW1_MMAC_KM0_MMAC_KME1_NLCA1_NLCB1_OLDSR0_PGR1_PLR1_RK0_SU0_SUM0_SUS256_SVW4_TT2_2_TLM1_ULDSWM0_USFGRO0_USSB0_VAW1_VSn1_VW2_WSS0_WG16_16_1_WGM1",
+          "median": 4.32,
+          "active_share": 0.23043478260869565
+        },
+        {
+          "stage": "C 舍入",
+          "symbol": "void epi<0>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 2.72,
+          "active_share": 0.15217391304347827
+        },
+        {
+          "stage": "加偏置并舍入",
+          "symbol": "void epi<1>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 4.0,
+          "active_share": 0.21521739130434783
+        },
+        {
+          "stage": "SiLU 激活",
+          "symbol": "void epi<2>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 2.24,
+          "active_share": 0.12347826086956522
+        }
+      ],
+      "inner_gap_share": 0.5048561787798925,
+      "between_gap_share": 0.18046275219378882,
+      "active_burst_share": 0.31468106902631865,
+      "source": "admission/OP07/G01-profile0"
+    },
+    {
+      "op": 7,
+      "shape": "G01",
+      "arm": 1,
+      "kernels": 4,
+      "median": 11.44,
+      "p90": 12.96,
+      "riqr": 0.09790209790209768,
+      "details": [
+        {
+          "stage": "输入 A 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.4,
+          "active_share": 0.2259158751696065
+        },
+        {
+          "stage": "输入 B 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.4,
+          "active_share": 0.2198100407055631
+        },
+        {
+          "stage": "库矩阵乘",
+          "symbol": "Cijk_Ailk_Bljk_SB_MT32x32x16_SE_AMAS3_BW_DTL0_BL1_DRB16_ALT_KME0_ETN_EPS1_FL0_GRVW2_GSU1_ISA936_IU1_KME_GRCMn1_K1_KLA_LDL1_LRVW2_MAC_MMAC_BW1_MMAC_KM0_MMAC_KME1_NLCA1_NLCB1_OLDSR0_PGR1_PLR1_RK0_SU0_SUM0_SUS256_SVW4_TT2_2_TLM1_ULDSWM0_USFGRO0_USSB0_VAW1_VSn1_VW2_WSS0_WG16_16_1_WGM1",
+          "median": 4.32,
+          "active_share": 0.3548168249660787
+        },
+        {
+          "stage": "融合后处理",
+          "symbol": "void epi<3>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 2.24,
+          "active_share": 0.1994572591587517
+        }
+      ],
+      "inner_gap_share": 0.5278444305700282,
+      "between_gap_share": 0.2156287322240085,
+      "active_burst_share": 0.2565268372059633,
+      "source": "admission/OP07/G01-profile1"
+    },
+    {
+      "op": 7,
+      "shape": "G02",
+      "arm": 0,
+      "kernels": 6,
+      "median": 18.08,
+      "p90": 18.72,
+      "riqr": 0.035398230088495415,
+      "details": [
+        {
+          "stage": "输入 A 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.4,
+          "active_share": 0.12921594393342092
+        },
+        {
+          "stage": "输入 B 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.4,
+          "active_share": 0.1322820849759089
+        },
+        {
+          "stage": "库矩阵乘",
+          "symbol": "Cijk_Ailk_Bljk_SB_MT32x32x16_SE_AMAS3_BW_DTL0_BL1_DRB16_ALT_KME0_ETN_EPS1_FL0_GRVW2_GSU1_ISA936_IU1_KME_GRCMn1_K1_KLA_LDL1_LRVW2_MAC_MMAC_BW1_MMAC_KM0_MMAC_KME1_NLCA1_NLCB1_OLDSR0_PGR1_PLR1_RK0_SU0_SUM0_SUS256_SVW4_TT2_2_TLM1_ULDSWM0_USFGRO0_USSB0_VAW1_VSn1_VW2_WSS0_WG16_16_1_WGM1",
+          "median": 4.16,
+          "active_share": 0.24353920280332894
+        },
+        {
+          "stage": "C 舍入",
+          "symbol": "void epi<0>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 2.88,
+          "active_share": 0.15462111257117828
+        },
+        {
+          "stage": "加偏置并舍入",
+          "symbol": "void epi<1>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 3.92,
+          "active_share": 0.2146298729741568
+        },
+        {
+          "stage": "SiLU 激活",
+          "symbol": "void epi<2>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 2.24,
+          "active_share": 0.12571178274200615
+        }
+      ],
+      "inner_gap_share": 0.5050815677911535,
+      "between_gap_share": 0.18131899264936924,
+      "active_burst_share": 0.3135994395594773,
+      "source": "admission/OP07/G02-profile0"
+    },
+    {
+      "op": 7,
+      "shape": "G02",
+      "arm": 1,
+      "kernels": 4,
+      "median": 11.2,
+      "p90": 11.36,
+      "riqr": 0.017857142857142953,
+      "details": [
+        {
+          "stage": "输入 A 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.4,
+          "active_share": 0.21565836298932384
+        },
+        {
+          "stage": "输入 B 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.4,
+          "active_share": 0.21209964412811388
+        },
+        {
+          "stage": "库矩阵乘",
+          "symbol": "Cijk_Ailk_Bljk_SB_MT32x32x16_SE_AMAS3_BW_DTL0_BL1_DRB16_ALT_KME0_ETN_EPS1_FL0_GRVW2_GSU1_ISA936_IU1_KME_GRCMn1_K1_KLA_LDL1_LRVW2_MAC_MMAC_BW1_MMAC_KM0_MMAC_KME1_NLCA1_NLCB1_OLDSR0_PGR1_PLR1_RK0_SU0_SUM0_SUS256_SVW4_TT2_2_TLM1_ULDSWM0_USFGRO0_USSB0_VAW1_VSn1_VW2_WSS0_WG16_16_1_WGM1",
+          "median": 4.16,
+          "active_share": 0.3715302491103203
+        },
+        {
+          "stage": "融合后处理",
+          "symbol": "void epi<3>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 2.24,
+          "active_share": 0.200711743772242
+        }
+      ],
+      "inner_gap_share": 0.5386637719389025,
+      "between_gap_share": 0.2138458117091151,
+      "active_burst_share": 0.24749041635198246,
+      "source": "admission/OP07/G02-profile1"
+    },
+    {
+      "op": 7,
+      "shape": "G06",
+      "arm": 0,
+      "kernels": 6,
+      "median": 37.36,
+      "p90": 38.56,
+      "riqr": 0.036402569593147735,
+      "details": [
+        {
+          "stage": "输入 A 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.72,
+          "active_share": 0.07339449541284404
+        },
+        {
+          "stage": "输入 B 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.56,
+          "active_share": 0.06998079795178153
+        },
+        {
+          "stage": "库矩阵乘",
+          "symbol": "Cijk_Ailk_Bljk_SB_MT16x16x32_SE_AMAS3_BW_DTL0_BL1_DRB16_ALT_KME0_ETN_EPS0_FL0_GRVW2_GSU1_ISA936_IU1_KME_GRCMn1_K1_KLA_LDL1_LRVW2_MAC_MMAC_BW1_MMAC_KM0_MMAC_KME1_NLCA1_NLCB1_OLDSR0_PGR2_PLR1_RK0_SU0_SUM0_SUS256_SVW4_TT2_2_TLM0_ULDSWM0_USFGRO0_USSB0_VAW1_VSn1_VW2_WSS0_WG8_8_1_WGM1",
+          "median": 14.08,
+          "active_share": 0.36867932579475143
+        },
+        {
+          "stage": "C 舍入",
+          "symbol": "void epi<0>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 6.32,
+          "active_share": 0.1689780243225944
+        },
+        {
+          "stage": "加偏置并舍入",
+          "symbol": "void epi<1>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 6.08,
+          "active_share": 0.1625773415831022
+        },
+        {
+          "stage": "SiLU 激活",
+          "symbol": "void epi<2>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 5.92,
+          "active_share": 0.15639001493492638
+        }
+      ],
+      "inner_gap_share": 0.28177338424824183,
+      "between_gap_share": 0.09379178955467218,
+      "active_burst_share": 0.624434826197086,
+      "source": "admission/OP07/profile0"
+    },
+    {
+      "op": 7,
+      "shape": "G06",
+      "arm": 1,
+      "kernels": 4,
+      "median": 26.479999999999997,
+      "p90": 26.88,
+      "riqr": 0.019637462235649532,
+      "details": [
+        {
+          "stage": "输入 A 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.88,
+          "active_share": 0.1062293108636774
+        },
+        {
+          "stage": "输入 B 转 FP32",
+          "symbol": "void at::native::elementwise_kernel<512, 1, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "median": 2.8,
+          "active_share": 0.1062293108636774
+        },
+        {
+          "stage": "库矩阵乘",
+          "symbol": "Cijk_Ailk_Bljk_SB_MT16x16x32_SE_AMAS3_BW_DTL0_BL1_DRB16_ALT_KME0_ETN_EPS0_FL0_GRVW2_GSU1_ISA936_IU1_KME_GRCMn1_K1_KLA_LDL1_LRVW2_MAC_MMAC_BW1_MMAC_KM0_MMAC_KME1_NLCA1_NLCB1_OLDSR0_PGR2_PLR1_RK0_SU0_SUM0_SUS256_SVW4_TT2_2_TLM0_ULDSWM0_USFGRO0_USSB0_VAW1_VSn1_VW2_WSS0_WG8_8_1_WGM1",
+          "median": 14.8,
+          "active_share": 0.5567258501354198
+        },
+        {
+          "stage": "融合后处理",
+          "symbol": "void epi<3>(float const*, __half const*, __half const*, __half*, int, int)",
+          "median": 6.08,
+          "active_share": 0.2308155281372254
+        }
+      ],
+      "inner_gap_share": 0.3138256851397867,
+      "between_gap_share": 0.13058044344683883,
+      "active_burst_share": 0.5555938714133745,
+      "source": "admission/OP07/profile1"
+    },
+    {
+      "op": 8,
+      "shape": "R01",
+      "arm": 0,
+      "kernels": 1,
+      "median": 3.2,
+      "p90": 3.36,
+      "riqr": 0.012500000000000011,
+      "details": [
+        {
+          "stage": "残差加法与 RMSNorm",
+          "symbol": "void rowwise<8, true, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7771679473106476,
+      "active_burst_share": 0.22283205268935236,
+      "source": "admission/OP08/R01-profile0"
+    },
+    {
+      "op": 8,
+      "shape": "R01",
+      "arm": 1,
+      "kernels": 1,
+      "median": 3.68,
+      "p90": 3.68,
+      "riqr": 0.04347826086956525,
+      "details": [
+        {
+          "stage": "残差加法与 RMSNorm",
+          "symbol": "void rowwise<8, false, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.68,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.752594210813763,
+      "active_burst_share": 0.24740578918623704,
+      "source": "admission/OP08/R01-profile1"
+    },
+    {
+      "op": 8,
+      "shape": "R02",
+      "arm": 0,
+      "kernels": 1,
+      "median": 3.2,
+      "p90": 3.36,
+      "riqr": 0.049999999999999906,
+      "details": [
+        {
+          "stage": "残差加法与 RMSNorm",
+          "symbol": "void rowwise<8, true, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7821939586645469,
+      "active_burst_share": 0.2178060413354531,
+      "source": "admission/OP08/R02-profile0"
+    },
+    {
+      "op": 8,
+      "shape": "R02",
+      "arm": 1,
+      "kernels": 1,
+      "median": 3.52,
+      "p90": 3.84,
+      "riqr": 0.0454545454545455,
+      "details": [
+        {
+          "stage": "残差加法与 RMSNorm",
+          "symbol": "void rowwise<8, false, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.52,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7543196544276458,
+      "active_burst_share": 0.24568034557235421,
+      "source": "admission/OP08/R02-profile1"
+    },
+    {
+      "op": 8,
+      "shape": "R06",
+      "arm": 0,
+      "kernels": 1,
+      "median": 21.6,
+      "p90": 21.92,
+      "riqr": 0.009259259259259226,
+      "details": [
+        {
+          "stage": "残差加法与 RMSNorm",
+          "symbol": "void rowwise<8, true, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 21.6,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP08/profile0"
+    },
+    {
+      "op": 8,
+      "shape": "R06",
+      "arm": 1,
+      "kernels": 1,
+      "median": 29.6,
+      "p90": 29.92,
+      "riqr": 0.00540540540540541,
+      "details": [
+        {
+          "stage": "残差加法与 RMSNorm",
+          "symbol": "void rowwise<8, false, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 29.6,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "admission/OP08/profile1"
+    },
+    {
+      "op": 1,
+      "shape": "A01",
+      "arm": 0,
+      "kernels": 2,
+      "median": 6.72,
+      "p90": 6.88,
+      "riqr": 0.047619047619047665,
+      "details": [
+        {
+          "stage": "逐元素加法",
+          "symbol": "void element<0>(float const*, float const*, float*, int)",
+          "median": 2.72,
+          "active_share": 0.4165651644336175
+        },
+        {
+          "stage": "ReLU",
+          "symbol": "void element<1>(float const*, float const*, float*, int)",
+          "median": 3.92,
+          "active_share": 0.5834348355663824
+        }
+      ],
+      "inner_gap_share": 0.020119098873349815,
+      "between_gap_share": 0.66215490593511,
+      "active_burst_share": 0.3177259951915402,
+      "source": "time-attribution/stages/coverage1-0"
+    },
+    {
+      "op": 1,
+      "shape": "A02",
+      "arm": 0,
+      "kernels": 2,
+      "median": 6.56,
+      "p90": 6.72,
+      "riqr": 0.024390243902439046,
+      "details": [
+        {
+          "stage": "逐元素加法",
+          "symbol": "void element<0>(float const*, float const*, float*, int)",
+          "median": 2.72,
+          "active_share": 0.4106280193236715
+        },
+        {
+          "stage": "ReLU",
+          "symbol": "void element<1>(float const*, float const*, float*, int)",
+          "median": 3.84,
+          "active_share": 0.5893719806763285
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6609336609336609,
+      "active_burst_share": 0.33906633906633904,
+      "source": "time-attribution/stages/coverage1-0"
+    },
+    {
+      "op": 1,
+      "shape": "A03",
+      "arm": 0,
+      "kernels": 2,
+      "median": 6.32,
+      "p90": 6.4,
+      "riqr": 0.025316455696202552,
+      "details": [
+        {
+          "stage": "逐元素加法",
+          "symbol": "void element<0>(float const*, float const*, float*, int)",
+          "median": 2.56,
+          "active_share": 0.41414141414141414
+        },
+        {
+          "stage": "ReLU",
+          "symbol": "void element<1>(float const*, float const*, float*, int)",
+          "median": 3.68,
+          "active_share": 0.5858585858585859
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6738056013179572,
+      "active_burst_share": 0.3261943986820428,
+      "source": "time-attribution/stages/coverage1-0"
+    },
+    {
+      "op": 1,
+      "shape": "A06",
+      "arm": 0,
+      "kernels": 2,
+      "median": 8.0,
+      "p90": 8.16,
+      "riqr": 0.020000000000000018,
+      "details": [
+        {
+          "stage": "逐元素加法",
+          "symbol": "void element<0>(float const*, float const*, float*, int)",
+          "median": 4.32,
+          "active_share": 0.5338042381432896
+        },
+        {
+          "stage": "ReLU",
+          "symbol": "void element<1>(float const*, float const*, float*, int)",
+          "median": 3.68,
+          "active_share": 0.4661957618567104
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.5931855500821018,
+      "active_burst_share": 0.40681444991789817,
+      "source": "time-attribution/stages/coverage1-0"
+    },
+    {
+      "op": 1,
+      "shape": "A07",
+      "arm": 0,
+      "kernels": 2,
+      "median": 12.0,
+      "p90": 12.32,
+      "riqr": 0.04666666666666671,
+      "details": [
+        {
+          "stage": "逐元素加法",
+          "symbol": "void element<0>(float const*, float const*, float*, int)",
+          "median": 6.24,
+          "active_share": 0.5233957219251337
+        },
+        {
+          "stage": "ReLU",
+          "symbol": "void element<1>(float const*, float const*, float*, int)",
+          "median": 5.76,
+          "active_share": 0.4766042780748663
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.39285714285714285,
+      "active_burst_share": 0.6071428571428571,
+      "source": "time-attribution/stages/coverage1-0"
+    },
+    {
+      "op": 1,
+      "shape": "A01",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.08,
+      "p90": 2.24,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "融合加法与激活",
+          "symbol": "void element<2>(float const*, float const*, float*, int)",
+          "median": 2.08,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8522853957636566,
+      "active_burst_share": 0.14771460423634336,
+      "source": "time-attribution/stages/coverage1-1"
+    },
+    {
+      "op": 1,
+      "shape": "A02",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.08,
+      "p90": 2.08,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "融合加法与激活",
+          "symbol": "void element<2>(float const*, float const*, float*, int)",
+          "median": 2.08,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.85498320268757,
+      "active_burst_share": 0.14501679731243,
+      "source": "time-attribution/stages/coverage1-1"
+    },
+    {
+      "op": 1,
+      "shape": "A03",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.0,
+      "p90": 2.08,
+      "riqr": 0.08000000000000007,
+      "details": [
+        {
+          "stage": "融合加法与激活",
+          "symbol": "void element<2>(float const*, float const*, float*, int)",
+          "median": 2.0,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8553314121037464,
+      "active_burst_share": 0.14466858789625361,
+      "source": "time-attribution/stages/coverage1-1"
+    },
+    {
+      "op": 1,
+      "shape": "A06",
+      "arm": 1,
+      "kernels": 1,
+      "median": 3.84,
+      "p90": 4.0,
+      "riqr": 0.0833333333333333,
+      "details": [
+        {
+          "stage": "融合加法与激活",
+          "symbol": "void element<2>(float const*, float const*, float*, int)",
+          "median": 3.84,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.73125,
+      "active_burst_share": 0.26875,
+      "source": "time-attribution/stages/coverage1-1"
+    },
+    {
+      "op": 1,
+      "shape": "A07",
+      "arm": 1,
+      "kernels": 1,
+      "median": 5.92,
+      "p90": 6.08,
+      "riqr": 0.006756756756756913,
+      "details": [
+        {
+          "stage": "融合加法与激活",
+          "symbol": "void element<2>(float const*, float const*, float*, int)",
+          "median": 5.92,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.579695758989503,
+      "active_burst_share": 0.42030424101049707,
+      "source": "time-attribution/stages/coverage1-1"
+    },
+    {
+      "op": 2,
+      "shape": "R01",
+      "arm": 0,
+      "kernels": 1,
+      "median": 2.4,
+      "p90": 2.4,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 2.4,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8304225352112676,
+      "active_burst_share": 0.1695774647887324,
+      "source": "time-attribution/stages/coverage2-0"
+    },
+    {
+      "op": 2,
+      "shape": "R02",
+      "arm": 0,
+      "kernels": 1,
+      "median": 2.4,
+      "p90": 2.56,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 2.4,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8210900473933649,
+      "active_burst_share": 0.17890995260663506,
+      "source": "time-attribution/stages/coverage2-0"
+    },
+    {
+      "op": 2,
+      "shape": "R03",
+      "arm": 0,
+      "kernels": 1,
+      "median": 3.92,
+      "p90": 5.12,
+      "riqr": 0.05095663265306119,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 3.92,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7014434490037789,
+      "active_burst_share": 0.2985565509962212,
+      "source": "time-attribution/stages/coverage2-0"
+    },
+    {
+      "op": 2,
+      "shape": "R08",
+      "arm": 0,
+      "kernels": 1,
+      "median": 2.3200000000000003,
+      "p90": 2.56,
+      "riqr": 0.06896551724137917,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 2.3200000000000003,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8280701754385965,
+      "active_burst_share": 0.17192982456140352,
+      "source": "time-attribution/stages/coverage2-0"
+    },
+    {
+      "op": 2,
+      "shape": "R01",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.4,
+      "p90": 2.4,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 2.4,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8328675237562885,
+      "active_burst_share": 0.16713247624371158,
+      "source": "time-attribution/stages/coverage2-1"
+    },
+    {
+      "op": 2,
+      "shape": "R02",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.4,
+      "p90": 2.4,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 2.4,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.8220140515222483,
+      "active_burst_share": 0.17798594847775176,
+      "source": "time-attribution/stages/coverage2-1"
+    },
+    {
+      "op": 2,
+      "shape": "R03",
+      "arm": 1,
+      "kernels": 1,
+      "median": 4.16,
+      "p90": 5.12,
+      "riqr": 0.15384615384615397,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 4.16,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6879006717587367,
+      "active_burst_share": 0.3120993282412633,
+      "source": "time-attribution/stages/coverage2-1"
+    },
+    {
+      "op": 2,
+      "shape": "R08",
+      "arm": 1,
+      "kernels": 1,
+      "median": 2.3200000000000003,
+      "p90": 2.56,
+      "riqr": 0.06896551724137917,
+      "details": [
+        {
+          "stage": "行求和",
+          "symbol": "main_kernel",
+          "median": 2.3200000000000003,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.830046403712297,
+      "active_burst_share": 0.169953596287703,
+      "source": "time-attribution/stages/coverage2-1"
+    },
+    {
+      "op": 3,
+      "shape": "R01",
+      "arm": 0,
+      "kernels": 1,
+      "median": 4.48,
+      "p90": 4.64,
+      "riqr": 0.035714285714285546,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, false, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 4.48,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.679639029892837,
+      "active_burst_share": 0.320360970107163,
+      "source": "time-attribution/stages/coverage3-0"
+    },
+    {
+      "op": 3,
+      "shape": "R02",
+      "arm": 0,
+      "kernels": 1,
+      "median": 4.48,
+      "p90": 4.64,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, false, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 4.48,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6724738675958188,
+      "active_burst_share": 0.32752613240418116,
+      "source": "time-attribution/stages/coverage3-0"
+    },
+    {
+      "op": 3,
+      "shape": "R03",
+      "arm": 0,
+      "kernels": 1,
+      "median": 11.2,
+      "p90": 12.96,
+      "riqr": 0.1464285714285715,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, false, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 11.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.18631877891677878,
+      "active_burst_share": 0.8136812210832213,
+      "source": "time-attribution/stages/coverage3-0"
+    },
+    {
+      "op": 3,
+      "shape": "R05",
+      "arm": 0,
+      "kernels": 1,
+      "median": 31.36,
+      "p90": 31.68,
+      "riqr": 0.01274713010204096,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, false, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 31.36,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage3-0"
+    },
+    {
+      "op": 3,
+      "shape": "R08",
+      "arm": 0,
+      "kernels": 1,
+      "median": 5.28,
+      "p90": 5.28,
+      "riqr": 0.007575757575757582,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, false, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 5.28,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6219162363740677,
+      "active_burst_share": 0.3780837636259323,
+      "source": "time-attribution/stages/coverage3-0"
+    },
+    {
+      "op": 3,
+      "shape": "R01",
+      "arm": 1,
+      "kernels": 1,
+      "median": 4.32,
+      "p90": 4.48,
+      "riqr": 0.03703703703703707,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, true, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 4.32,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6960893854748603,
+      "active_burst_share": 0.3039106145251397,
+      "source": "time-attribution/stages/coverage3-1"
+    },
+    {
+      "op": 3,
+      "shape": "R02",
+      "arm": 1,
+      "kernels": 1,
+      "median": 4.32,
+      "p90": 4.32,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, true, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 4.32,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7002237136465325,
+      "active_burst_share": 0.29977628635346754,
+      "source": "time-attribution/stages/coverage3-1"
+    },
+    {
+      "op": 3,
+      "shape": "R03",
+      "arm": 1,
+      "kernels": 1,
+      "median": 8.96,
+      "p90": 9.12,
+      "riqr": 0.01785714285714287,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, true, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 8.96,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.36051743532058494,
+      "active_burst_share": 0.6394825646794151,
+      "source": "time-attribution/stages/coverage3-1"
+    },
+    {
+      "op": 3,
+      "shape": "R05",
+      "arm": 1,
+      "kernels": 1,
+      "median": 25.12,
+      "p90": 25.76,
+      "riqr": 0.015923566878980975,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, true, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 25.12,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage3-1"
+    },
+    {
+      "op": 3,
+      "shape": "R08",
+      "arm": 1,
+      "kernels": 1,
+      "median": 4.96,
+      "p90": 5.12,
+      "riqr": 0.008064516129032265,
+      "details": [
+        {
+          "stage": "整行 Softmax",
+          "symbol": "void rowwise<3, true, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 4.96,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.634559252772913,
+      "active_burst_share": 0.36544074722708697,
+      "source": "time-attribution/stages/coverage3-1"
+    },
+    {
+      "op": 4,
+      "shape": "R01",
+      "arm": 0,
+      "kernels": 1,
+      "median": 3.36,
+      "p90": 3.52,
+      "riqr": 0.047619047619047665,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, false, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.36,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7637362637362637,
+      "active_burst_share": 0.23626373626373626,
+      "source": "time-attribution/stages/coverage4-0"
+    },
+    {
+      "op": 4,
+      "shape": "R03",
+      "arm": 0,
+      "kernels": 1,
+      "median": 8.08,
+      "p90": 8.32,
+      "riqr": 0.01980198019801982,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, false, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 8.08,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.43797606093579977,
+      "active_burst_share": 0.5620239390642002,
+      "source": "time-attribution/stages/coverage4-0"
+    },
+    {
+      "op": 4,
+      "shape": "R05",
+      "arm": 0,
+      "kernels": 1,
+      "median": 25.12,
+      "p90": 25.92,
+      "riqr": 0.01751592356687917,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, false, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 25.12,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage4-0"
+    },
+    {
+      "op": 4,
+      "shape": "R07",
+      "arm": 0,
+      "kernels": 1,
+      "median": 80.88,
+      "p90": 81.44,
+      "riqr": 0.013362388724035544,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, false, 128>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 80.88,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage4-0"
+    },
+    {
+      "op": 4,
+      "shape": "R08",
+      "arm": 0,
+      "kernels": 1,
+      "median": 3.84,
+      "p90": 4.0,
+      "riqr": 0.041666666666666706,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, false, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.84,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7240981281606425,
+      "active_burst_share": 0.27590187183935755,
+      "source": "time-attribution/stages/coverage4-0"
+    },
+    {
+      "op": 4,
+      "shape": "R01",
+      "arm": 1,
+      "kernels": 1,
+      "median": 3.2,
+      "p90": 3.36,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, true, 1>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7832432432432432,
+      "active_burst_share": 0.21675675675675676,
+      "source": "time-attribution/stages/coverage4-1"
+    },
+    {
+      "op": 4,
+      "shape": "R03",
+      "arm": 1,
+      "kernels": 1,
+      "median": 7.2,
+      "p90": 7.36,
+      "riqr": 0.00555555555555556,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, true, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 7.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.5027233115468409,
+      "active_burst_share": 0.49727668845315903,
+      "source": "time-attribution/stages/coverage4-1"
+    },
+    {
+      "op": 4,
+      "shape": "R05",
+      "arm": 1,
+      "kernels": 1,
+      "median": 19.2,
+      "p90": 19.52,
+      "riqr": 0.03333333333333337,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, true, 64>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 19.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage4-1"
+    },
+    {
+      "op": 4,
+      "shape": "R07",
+      "arm": 1,
+      "kernels": 1,
+      "median": 65.2,
+      "p90": 66.08,
+      "riqr": 0.01595092024539865,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, true, 128>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 65.2,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage4-1"
+    },
+    {
+      "op": 4,
+      "shape": "R08",
+      "arm": 1,
+      "kernels": 1,
+      "median": 3.84,
+      "p90": 4.0,
+      "riqr": 0.041666666666666706,
+      "details": [
+        {
+          "stage": "整行 RMSNorm",
+          "symbol": "void rowwise<4, true, 8>(float const*, float const*, __half const*, __half const*, __half const*, float*, __half*, int)",
+          "median": 3.84,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7286995515695067,
+      "active_burst_share": 0.2713004484304933,
+      "source": "time-attribution/stages/coverage4-1"
+    },
+    {
+      "op": 5,
+      "shape": "R01",
+      "arm": 0,
+      "kernels": 1,
+      "median": 4.16,
+      "p90": 4.32,
+      "riqr": 0.03846153846153849,
+      "details": [
+        {
+          "stage": "整行 LayerNorm",
+          "symbol": "void layer<false>(float const*, float const*, float const*, float*, int)",
+          "median": 4.16,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7120218579234973,
+      "active_burst_share": 0.28797814207650274,
+      "source": "time-attribution/stages/coverage5-0"
+    },
+    {
+      "op": 5,
+      "shape": "R01",
+      "arm": 1,
+      "kernels": 1,
+      "median": 4.48,
+      "p90": 4.48,
+      "riqr": 0.03571428571428574,
+      "details": [
+        {
+          "stage": "整行 LayerNorm",
+          "symbol": "void layer<true>(float const*, float const*, float const*, float*, int)",
+          "median": 4.48,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6933259790402647,
+      "active_burst_share": 0.3066740209597352,
+      "source": "time-attribution/stages/coverage5-1"
+    },
+    {
+      "op": 6,
+      "shape": "G01",
+      "arm": 0,
+      "kernels": 1,
+      "median": 3.84,
+      "p90": 4.0,
+      "riqr": 0.04166666666666659,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<false>(float const*, float const*, float*, int, int, int)",
+          "median": 3.84,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7288613303269448,
+      "active_burst_share": 0.2711386696730552,
+      "source": "time-attribution/stages/coverage6-0"
+    },
+    {
+      "op": 6,
+      "shape": "G02",
+      "arm": 0,
+      "kernels": 1,
+      "median": 3.84,
+      "p90": 4.0,
+      "riqr": 0.041666666666666706,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<false>(float const*, float const*, float*, int, int, int)",
+          "median": 3.84,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.729490022172949,
+      "active_burst_share": 0.270509977827051,
+      "source": "time-attribution/stages/coverage6-0"
+    },
+    {
+      "op": 6,
+      "shape": "G04",
+      "arm": 0,
+      "kernels": 1,
+      "median": 14.4,
+      "p90": 18.88,
+      "riqr": 0.022170138888888784,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<false>(float const*, float const*, float*, int, int, int)",
+          "median": 14.4,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage6-0"
+    },
+    {
+      "op": 6,
+      "shape": "G05",
+      "arm": 0,
+      "kernels": 1,
+      "median": 14.48,
+      "p90": 14.72,
+      "riqr": 0.013812154696132548,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<false>(float const*, float const*, float*, int, int, int)",
+          "median": 14.48,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage6-0"
+    },
+    {
+      "op": 6,
+      "shape": "G01",
+      "arm": 1,
+      "kernels": 1,
+      "median": 3.52,
+      "p90": 3.84,
+      "riqr": 0.05681818181818187,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<true>(float const*, float const*, float*, int, int, int)",
+          "median": 3.52,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.7553879310344828,
+      "active_burst_share": 0.24461206896551724,
+      "source": "time-attribution/stages/coverage6-1"
+    },
+    {
+      "op": 6,
+      "shape": "G02",
+      "arm": 1,
+      "kernels": 1,
+      "median": 4.16,
+      "p90": 4.32,
+      "riqr": 0.0,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<true>(float const*, float const*, float*, int, int, int)",
+          "median": 4.16,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.6982857142857143,
+      "active_burst_share": 0.3017142857142857,
+      "source": "time-attribution/stages/coverage6-1"
+    },
+    {
+      "op": 6,
+      "shape": "G04",
+      "arm": 1,
+      "kernels": 1,
+      "median": 15.04,
+      "p90": 15.2,
+      "riqr": 0.0027094414893616475,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<true>(float const*, float const*, float*, int, int, int)",
+          "median": 15.04,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0,
+      "active_burst_share": 1.0,
+      "source": "time-attribution/stages/coverage6-1"
+    },
+    {
+      "op": 6,
+      "shape": "G05",
+      "arm": 1,
+      "kernels": 1,
+      "median": 14.08,
+      "p90": 14.88,
+      "riqr": 0.05681818181818187,
+      "details": [
+        {
+          "stage": "矩阵乘",
+          "symbol": "void mm<true>(float const*, float const*, float*, int, int, int)",
+          "median": 14.08,
+          "active_share": 1.0
+        }
+      ],
+      "inner_gap_share": 0.0,
+      "between_gap_share": 0.0223433242506812,
+      "active_burst_share": 0.9776566757493188,
+      "source": "time-attribution/stages/coverage6-1"
+    }
+  ],
+  "cache": {
+    "4": {
+      "g": 0.03,
+      "status": "tie",
+      "windows": [
+        {
+          "label": "cache17",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "warmB": {
+              "median": 25.92,
+              "p90": 27.84,
+              "riqr": 0.026234567901234556
+            },
+            "sweep": {
+              "median": 26.0,
+              "p90": 28.0,
+              "riqr": 0.01076923076923054
+            },
+            "warmA": {
+              "median": 26.08,
+              "p90": 27.68,
+              "riqr": 0.024539877300613383
+            }
+          },
+          "delta": 0.006172839506172645,
+          "effect": -0.0030674846625766694
+        },
+        {
+          "label": "cache29",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "warmA": {
+              "median": 26.08,
+              "p90": 27.84,
+              "riqr": 0.007668711656441555
+            },
+            "sweep": {
+              "median": 26.24,
+              "p90": 28.16,
+              "riqr": 0.007621951219512304
+            },
+            "warmB": {
+              "median": 26.0,
+              "p90": 27.84,
+              "riqr": 0.013846153846153687
+            }
+          },
+          "delta": 0.003076923076922977,
+          "effect": 0.006134969325153339
+        },
+        {
+          "label": "cache43",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "warmB": {
+              "median": 26.08,
+              "p90": 26.24,
+              "riqr": 0.009202453987729866
+            },
+            "warmA": {
+              "median": 25.92,
+              "p90": 26.24,
+              "riqr": 0.0015432098765431768
+            },
+            "sweep": {
+              "median": 26.08,
+              "p90": 26.24,
+              "riqr": 0.007668711656441691
+            }
+          },
+          "delta": 0.006172839506172645,
+          "effect": 0.006172839506172645
+        }
+      ]
+    },
+    "2": {
+      "g": 0.07499999999999973,
+      "status": "tie",
+      "windows": [
+        {
+          "label": "cache17",
+          "shape": "R06",
+          "arm": 0,
+          "stats": {
+            "warmB": {
+              "median": 6.56,
+              "p90": 6.88,
+              "riqr": 0.02439024390243891
+            },
+            "warmA": {
+              "median": 6.56,
+              "p90": 6.88,
+              "riqr": 0.03658536585365844
+            },
+            "sweep": {
+              "median": 6.56,
+              "p90": 6.88,
+              "riqr": 0.03048780487804881
+            }
+          },
+          "delta": 0.0,
+          "effect": 0.0
+        },
+        {
+          "label": "cache29",
+          "shape": "R06",
+          "arm": 0,
+          "stats": {
+            "warmB": {
+              "median": 6.4,
+              "p90": 6.72,
+              "riqr": 0.03124999999999989
+            },
+            "warmA": {
+              "median": 6.56,
+              "p90": 6.88,
+              "riqr": 0.012195121951219523
+            },
+            "sweep": {
+              "median": 6.56,
+              "p90": 7.04,
+              "riqr": 0.04878048780487809
+            }
+          },
+          "delta": 0.02499999999999991,
+          "effect": 0.0
+        },
+        {
+          "label": "cache43",
+          "shape": "R06",
+          "arm": 0,
+          "stats": {
+            "warmB": {
+              "median": 6.56,
+              "p90": 6.88,
+              "riqr": 0.05487804878048772
+            },
+            "sweep": {
+              "median": 6.56,
+              "p90": 6.88,
+              "riqr": 0.03048780487804881
+            },
+            "warmA": {
+              "median": 6.56,
+              "p90": 6.88,
+              "riqr": 0.05487804878048772
+            }
+          },
+          "delta": 0.0,
+          "effect": 0.0
+        }
+      ]
+    },
+    "1": {
+      "g": 0.03,
+      "status": "tie",
+      "windows": [
+        {
+          "label": "cache17",
+          "shape": "A08",
+          "arm": 1,
+          "stats": {
+            "sweep": {
+              "median": 26.72,
+              "p90": 26.88,
+              "riqr": 0.0
+            },
+            "warmB": {
+              "median": 26.72,
+              "p90": 26.72,
+              "riqr": 0.0
+            },
+            "warmA": {
+              "median": 26.72,
+              "p90": 26.72,
+              "riqr": 0.0
+            }
+          },
+          "delta": 0.0,
+          "effect": 0.0
+        },
+        {
+          "label": "cache29",
+          "shape": "A08",
+          "arm": 1,
+          "stats": {
+            "warmA": {
+              "median": 26.72,
+              "p90": 26.72,
+              "riqr": 0.0
+            },
+            "warmB": {
+              "median": 26.72,
+              "p90": 26.72,
+              "riqr": 0.0
+            },
+            "sweep": {
+              "median": 26.72,
+              "p90": 26.72,
+              "riqr": 0.0
+            }
+          },
+          "delta": 0.0,
+          "effect": 0.0
+        },
+        {
+          "label": "cache43",
+          "shape": "A08",
+          "arm": 1,
+          "stats": {
+            "warmB": {
+              "median": 26.72,
+              "p90": 26.72,
+              "riqr": 0.0
+            },
+            "warmA": {
+              "median": 26.72,
+              "p90": 26.72,
+              "riqr": 0.0
+            },
+            "sweep": {
+              "median": 26.72,
+              "p90": 26.88,
+              "riqr": 0.0
+            }
+          },
+          "delta": 0.0,
+          "effect": 0.0
+        }
+      ]
+    },
+    "5": {
+      "g": 0.03,
+      "status": "tie",
+      "windows": [
+        {
+          "label": "cache17",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "warmA": {
+              "median": 26.88,
+              "p90": 27.2,
+              "riqr": 0.011904761904761916
+            },
+            "sweep": {
+              "median": 26.9595,
+              "p90": 27.2,
+              "riqr": 0.011869656336356397
+            },
+            "warmB": {
+              "median": 27.04,
+              "p90": 27.2,
+              "riqr": 0.0059171597633136145
+            }
+          },
+          "delta": 0.005952380952380931,
+          "effect": 0.0029575892857143238
+        },
+        {
+          "label": "cache29",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "warmB": {
+              "median": 27.04,
+              "p90": 27.2,
+              "riqr": 0.011834319526627229
+            },
+            "warmA": {
+              "median": 26.96,
+              "p90": 27.2,
+              "riqr": 0.007418397626112733
+            },
+            "sweep": {
+              "median": 26.799999999999997,
+              "p90": 27.2,
+              "riqr": 0.013432835820895503
+            }
+          },
+          "delta": 0.0029673590504450953,
+          "effect": -0.005934718100890302
+        },
+        {
+          "label": "cache43",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "sweep": {
+              "median": 26.88,
+              "p90": 27.2,
+              "riqr": 0.011904761904761916
+            },
+            "warmB": {
+              "median": 26.88,
+              "p90": 27.36,
+              "riqr": 0.013392857142857255
+            },
+            "warmA": {
+              "median": 26.9595,
+              "p90": 27.04,
+              "riqr": 0.0074185352102227155
+            }
+          },
+          "delta": 0.0029575892857143238,
+          "effect": -0.0029488677460635104
+        }
+      ]
+    },
+    "6": {
+      "g": 0.037037037037036535,
+      "status": "unstable",
+      "windows": [
+        {
+          "label": "cache17",
+          "shape": "G08",
+          "arm": 1,
+          "stats": {
+            "sweep": {
+              "median": 39.04,
+              "p90": 39.68,
+              "riqr": 0.06764216188524601
+            },
+            "warmA": {
+              "median": 38.88,
+              "p90": 39.52,
+              "riqr": 0.06378600823045295
+            },
+            "warmB": {
+              "median": 39.36,
+              "p90": 39.52,
+              "riqr": 0.014227642276422823
+            }
+          },
+          "delta": 0.012345679012345512,
+          "effect": 0.00411522633744843
+        },
+        {
+          "label": "cache29",
+          "shape": "G08",
+          "arm": 1,
+          "stats": {
+            "sweep": {
+              "median": 38.0,
+              "p90": 39.36,
+              "riqr": 0.06000000000000003
+            },
+            "warmB": {
+              "median": 39.28,
+              "p90": 39.68,
+              "riqr": 0.023440682281059198
+            },
+            "warmA": {
+              "median": 39.44,
+              "p90": 39.68,
+              "riqr": 0.03245436105476659
+            }
+          },
+          "delta": 0.004073319755600657,
+          "effect": -0.03651115618661249
+        },
+        {
+          "label": "cache43",
+          "shape": "G08",
+          "arm": 1,
+          "stats": {
+            "sweep": {
+              "median": 39.120000000000005,
+              "p90": 39.52,
+              "riqr": 0.040899795501022705
+            },
+            "warmA": {
+              "median": 39.28,
+              "p90": 39.52,
+              "riqr": 0.008146639511201636
+            },
+            "warmB": {
+              "median": 39.36,
+              "p90": 39.679,
+              "riqr": 0.004065040650406598
+            }
+          },
+          "delta": 0.0020366598778003286,
+          "effect": -0.004073319755600768
+        }
+      ]
+    },
+    "3": {
+      "g": 0.03,
+      "status": "tie",
+      "windows": [
+        {
+          "label": "cache17",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "warmA": {
+              "median": 30.9595,
+              "p90": 31.2,
+              "riqr": 0.011628094768972464
+            },
+            "warmB": {
+              "median": 31.04,
+              "p90": 31.04,
+              "riqr": 0.005154639175257737
+            },
+            "sweep": {
+              "median": 30.96,
+              "p90": 31.04,
+              "riqr": 0.005167958656330754
+            }
+          },
+          "delta": 0.0026001711913952175,
+          "effect": 1.6150131623593467e-05
+        },
+        {
+          "label": "cache29",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "warmB": {
+              "median": 31.04,
+              "p90": 31.2,
+              "riqr": 0.005154639175257737
+            },
+            "warmA": {
+              "median": 31.04,
+              "p90": 31.04,
+              "riqr": 0.0012886597938144056
+            },
+            "sweep": {
+              "median": 31.04,
+              "p90": 31.52,
+              "riqr": 0.015439755154639303
+            }
+          },
+          "delta": 0.0,
+          "effect": 0.0
+        },
+        {
+          "label": "cache43",
+          "shape": "R06",
+          "arm": 1,
+          "stats": {
+            "sweep": {
+              "median": 31.04,
+              "p90": 31.52,
+              "riqr": 0.006451353092783407
+            },
+            "warmB": {
+              "median": 31.04,
+              "p90": 31.36,
+              "riqr": 0.0025773195876289258
+            },
+            "warmA": {
+              "median": 31.119999999999997,
+              "p90": 31.36,
+              "riqr": 0.011568123393316178
+            }
+          },
+          "delta": 0.002577319587628857,
+          "effect": -0.0025706940874035134
+        }
+      ]
+    },
+    "8": {
+      "g": 0.03,
+      "status": "tie",
+      "windows": [
+        {
+          "label": "cache17",
+          "shape": "R06",
+          "arm": 0,
+          "stats": {
+            "sweep": {
+              "median": 26.08,
+              "p90": 26.24,
+              "riqr": 0.012269938650306624
+            },
+            "warmA": {
+              "median": 25.92,
+              "p90": 26.08,
+              "riqr": 0.012345679012345552
+            },
+            "warmB": {
+              "median": 25.92,
+              "p90": 26.24,
+              "riqr": 0.012345679012345552
+            }
+          },
+          "delta": 0.0,
+          "effect": 0.006172839506172645
+        },
+        {
+          "label": "cache29",
+          "shape": "R06",
+          "arm": 0,
+          "stats": {
+            "warmA": {
+              "median": 25.92,
+              "p90": 26.08,
+              "riqr": 0.012345679012345552
+            },
+            "sweep": {
+              "median": 25.92,
+              "p90": 26.24,
+              "riqr": 0.006182484567901148
+            },
+            "warmB": {
+              "median": 25.92,
+              "p90": 26.24,
+              "riqr": 0.012345679012345552
+            }
+          },
+          "delta": 0.0,
+          "effect": 0.0
+        },
+        {
+          "label": "cache43",
+          "shape": "R06",
+          "arm": 0,
+          "stats": {
+            "warmB": {
+              "median": 25.92,
+              "p90": 26.08,
+              "riqr": 0.0030864197530863537
+            },
+            "warmA": {
+              "median": 26.0,
+              "p90": 26.24,
+              "riqr": 0.006153846153846023
+            },
+            "sweep": {
+              "median": 26.08,
+              "p90": 26.24,
+              "riqr": 0.003067484662576622
+            }
+          },
+          "delta": 0.0030864197530864335,
+          "effect": 0.003076923076922977
+        }
+      ]
+    },
+    "7": {
+      "g": 0.07627118644067776,
+      "status": "tie",
+      "windows": [
+        {
+          "label": "cache17",
+          "shape": "G06",
+          "arm": 1,
+          "stats": {
+            "warmB": {
+              "median": 26.96,
+              "p90": 28.16,
+              "riqr": 0.035608308605341275
+            },
+            "sweep": {
+              "median": 26.799999999999997,
+              "p90": 28.16,
+              "riqr": 0.05522388059701508
+            },
+            "warmA": {
+              "median": 27.6,
+              "p90": 28.16,
+              "riqr": 0.033333333333333263
+            }
+          },
+          "delta": 0.023738872403560762,
+          "effect": -0.02898550724637694
+        },
+        {
+          "label": "cache29",
+          "shape": "G06",
+          "arm": 1,
+          "stats": {
+            "warmB": {
+              "median": 28.16,
+              "p90": 28.96,
+              "riqr": 0.0454545454545455
+            },
+            "sweep": {
+              "median": 27.9195,
+              "p90": 29.44,
+              "riqr": 0.06593062196672576
+            },
+            "warmA": {
+              "median": 28.4,
+              "p90": 29.12,
+              "riqr": 0.019718309859154886
+            }
+          },
+          "delta": 0.008522727272727293,
+          "effect": -0.016919014084507022
+        },
+        {
+          "label": "cache43",
+          "shape": "G06",
+          "arm": 1,
+          "stats": {
+            "warmA": {
+              "median": 28.32,
+              "p90": 29.44,
+              "riqr": 0.08615819209039552
+            },
+            "sweep": {
+              "median": 29.200000000000003,
+              "p90": 30.24,
+              "riqr": 0.05753424657534245
+            },
+            "warmB": {
+              "median": 29.04,
+              "p90": 31.36,
+              "riqr": 0.06336088154269984
+            }
+          },
+          "delta": 0.025423728813559254,
+          "effect": 0.031073446327683607
+        }
+      ]
+    }
+  },
+  "attention": [
+    [
+      {
+        "step": 0,
+        "shape": [
+          1,
+          28,
+          128,
+          128
+        ],
+        "err": 4.2853016857247184e-08,
+        "wall_groups_us": [
+          21.67052,
+          20.33056,
+          20.09658,
+          19.94556,
+          20.04298,
+          19.88876,
+          19.97318,
+          19.75758,
+          20.02876,
+          19.89658,
+          20.05716,
+          19.89318,
+          19.97158,
+          19.86256,
+          20.01338
+        ]
+      },
+      {
+        "step": 1,
+        "shape": [
+          1,
+          28,
+          1,
+          129
+        ],
+        "err": 6.066616708988448e-09,
+        "wall_groups_us": [
+          8.70702,
+          8.814,
+          8.70222,
+          8.7808,
+          8.77102,
+          8.8002,
+          8.90582,
+          8.685,
+          8.75462,
+          8.65642,
+          8.6556,
+          8.65602,
+          8.73182,
+          8.6368,
+          8.66842
+        ]
+      },
+      {
+        "step": 2,
+        "shape": [
+          1,
+          28,
+          1,
+          130
+        ],
+        "err": 1.4916826884814327e-08,
+        "wall_groups_us": [
+          8.64082,
+          8.73002,
+          8.5926,
+          8.71562,
+          8.59242,
+          8.5754,
+          8.65582,
+          8.66962,
+          8.68642,
+          8.69342,
+          8.74202,
+          8.57582,
+          8.741,
+          8.66302,
+          8.55922
+        ]
+      },
+      {
+        "step": 3,
+        "shape": [
+          1,
+          28,
+          1,
+          131
+        ],
+        "err": 1.007290198473676e-08,
+        "wall_groups_us": [
+          8.66042,
+          8.7398,
+          8.67902,
+          8.68022,
+          8.771,
+          8.69262,
+          8.66522,
+          8.5976,
+          8.72382,
+          8.65922,
+          8.6262,
+          8.71862,
+          8.60962,
+          8.66782,
+          8.6276
+        ]
+      }
+    ],
+    [
+      {
+        "step": 0,
+        "shape": [
+          1,
+          28,
+          128,
+          128
+        ],
+        "err": 4.2853016857247184e-08,
+        "wall_groups_us": [
+          21.27054,
+          22.8119,
+          21.12074,
+          19.88798,
+          19.96778,
+          20.00416,
+          20.02438,
+          19.89736,
+          20.02678,
+          19.91256,
+          19.97938,
+          20.09296,
+          19.94958,
+          19.98936,
+          20.00318
+        ]
+      },
+      {
+        "step": 1,
+        "shape": [
+          1,
+          28,
+          1,
+          129
+        ],
+        "err": 6.066616708988448e-09,
+        "wall_groups_us": [
+          8.47302,
+          8.57922,
+          8.40662,
+          8.5056,
+          8.51242,
+          8.51922,
+          8.49542,
+          8.36762,
+          8.56902,
+          8.37662,
+          8.59442,
+          8.35942,
+          8.44102,
+          8.468,
+          8.38442
+        ]
+      },
+      {
+        "step": 2,
+        "shape": [
+          1,
+          28,
+          1,
+          130
+        ],
+        "err": 1.4916826884814327e-08,
+        "wall_groups_us": [
+          8.38482,
+          8.38022,
+          8.53,
+          8.37624,
+          8.47222,
+          8.39862,
+          8.48682,
+          8.38982,
+          8.42702,
+          8.46682,
+          8.35502,
+          8.54922,
+          8.37822,
+          8.46742,
+          8.46222
+        ]
+      },
+      {
+        "step": 3,
+        "shape": [
+          1,
+          28,
+          1,
+          131
+        ],
+        "err": 1.007290198473676e-08,
+        "wall_groups_us": [
+          8.60462,
+          8.46902,
+          8.51162,
+          8.51982,
+          8.4866,
+          8.63382,
+          8.45362,
+          8.46382,
+          8.40602,
+          8.56182,
+          8.44662,
+          8.42802,
+          8.5704,
+          8.50842,
+          8.53442
+        ]
+      }
+    ],
+    [
+      {
+        "step": 0,
+        "shape": [
+          1,
+          28,
+          128,
+          128
+        ],
+        "err": 4.2853016857247184e-08,
+        "wall_groups_us": [
+          21.77634,
+          20.03076,
+          19.90398,
+          19.92698,
+          19.91256,
+          19.89838,
+          19.82376,
+          20.01038,
+          19.84496,
+          19.90378,
+          20.00578,
+          19.79796,
+          19.98638,
+          19.98976,
+          19.93198
+        ]
+      },
+      {
+        "step": 1,
+        "shape": [
+          1,
+          28,
+          1,
+          129
+        ],
+        "err": 6.066616708988448e-09,
+        "wall_groups_us": [
+          8.8898,
+          8.7294,
+          8.76422,
+          8.71342,
+          8.7204,
+          8.83742,
+          8.64602,
+          8.6874,
+          8.64362,
+          8.7204,
+          8.78262,
+          8.62322,
+          8.7828,
+          8.61442,
+          8.74602
+        ]
+      },
+      {
+        "step": 2,
+        "shape": [
+          1,
+          28,
+          1,
+          130
+        ],
+        "err": 1.4916826884814327e-08,
+        "wall_groups_us": [
+          9.437,
+          8.7066,
+          8.61642,
+          8.65202,
+          8.55142,
+          8.8136,
+          8.64322,
+          8.7392,
+          8.58362,
+          8.61982,
+          8.57282,
+          8.60342,
+          8.7334,
+          8.56702,
+          8.69222
+        ]
+      },
+      {
+        "step": 3,
+        "shape": [
+          1,
+          28,
+          1,
+          131
+        ],
+        "err": 1.007290198473676e-08,
+        "wall_groups_us": [
+          8.81062,
+          9.1192,
+          8.8588,
+          8.84742,
+          8.6848,
+          8.77342,
+          8.70102,
+          8.8,
+          8.67802,
+          8.6432,
+          8.78522,
+          8.72002,
+          8.8212,
+          8.60842,
+          8.7894
+        ]
+      }
+    ]
+  ],
+  "historic_profiles": 52
+}

@@ -20,22 +20,24 @@ metadata:
 
 ## 复用已登记的候选
 
-从 `dcu-hlk:/srv/shaowenjie-storage/hlk` 的工程环境运行 [scripts/replay.py](scripts/replay.py)。输入 JSON 的版本、task_key、shape_id、PCI、CPU 亲和性、波动策略、该形状预测和 evidence 均需登记。evidence 包含上限、父/候选全量评测、原假设、review、补丁的工程路径与 SHA-256。本周已填好的配置在项目的 [R04 实验目录](../../../学习/第三周任务/算子优化证据/bw1000-01/R04/experiment.json)。指定一个新的输出目录，保留每次观测身份。
+从 `dcu-hlk:/srv/shaowenjie-storage/hlk` 的工程环境运行 [scripts/replay.py](scripts/replay.py)。输入 JSON 的版本、task_key、shape_id、PCI、CPU 亲和性、波动策略、该形状预测和 evidence 均需登记。evidence 包含上限、父/候选全量评测、原假设、review、补丁的工程路径与 SHA-256。OP02 历史配置见 [R04 实验目录](../../../流程/实施证据/bw1000-01/reduce/R04/experiment.json)。历史配置只用于已登记的同卡回放。先恢复各项原始证据并核对设备，给 NEW_RUN_DIR 指定一个未占用的输出目录。
 
 ```bash
 cd /srv/shaowenjie-storage/hlk
 source env/activate.sh
-run=results/engineering/week3_skill_reuse/bw1000-01
-PYTHONPATH="$PWD" python "$run/method/scripts/replay.py" "$run/experiment.json" "$run/R04-repeat"
+config=流程/实施证据/bw1000-01/reduce/R04/experiment.json
+PYTHONPATH="$PWD" python .agents/skills/bw1000-operator-profile/scripts/replay.py "$config" "${NEW_RUN_DIR:?请指定独立的回放目录}"
 ```
 
 脚本复用绑定的参考与历史改动，核验全量门禁，并在配对进程里对指定输入再次验对。输出 `config.json`、`environment.json`、`inventory.json`、原始计时与 trace、`calibration.json` 及 `result.json`。每个计时或 Profile 子目录有独立命令、八卡窗口和源报告收据。结果中的 `decision` 表示本次指定形状的判定。换形状重新取得 A/A；换物理卡先补同卡上限和父/候选参照。变更计时边界、门槛或输入输出约定时更新版本并保留原配置、原始数据及既有结论。
+
+当前回放仅允许已登记的 4–7 号计算卡。每次五次观测均要求空闲显存至少 40 GiB、负载不超过 10%，且 PCI 与原报告一致。旧版 8 GiB 准入记录保留原口径。环境或证据不符时停止，不能换卡沿用旧结果。
 
 ## 八算子实测适用范围
 
 v1.0.1 补充实验入口与证据边界。上述 `scripts/replay.py` 继续读取 v1.0.0 的 OP02 实验配置。其他七题的已测入口见本批 `worker.py::make_call`、`run.py::run` 和 `operators.hip::launch`，源码与样本一并归档。选择题目时先对齐数值契约、正常输出分配和同后端比较对象。融合题同时检查 C/D 或 U 的舍入专项及逐次核序。归约题同时记录行数、列数、每块线程数和每轮处理列数。矩阵乘以 (M,K,N) 标形状，单列同卡库参照。
 
-当首次窗口因波动超限时保留原记录，另起同卡 A/A、登记门槛、再成对测量。明确记录补测是否改变对该形状的判断。hipprof 的每次调用如果有多个核，先把同次调用的核活动相加，再对各次取中位数。硬件计数器缺失时保留源码预测和实测核时两个层次。[八题入口和判定实例](../../../学习/第三周任务/韩灵康_第三周学习与前期查验补收计划.md#week3-eight-ops-results)
+当首次窗口因波动超限时保留原记录，另起同卡 A/A、登记门槛、再成对测量。明确记录补测是否改变对该形状的判断。hipprof 的每次调用如果有多个核，先把同次调用的核活动相加，再对各次取中位数。硬件计数器缺失时保留源码预测和实测核时两个层次。[八题同卡记录](../../../流程/实施证据/bw1000-01/operators/shapes.csv)
 
 用 `python .agents/skills/bw1000-operator-profile/scripts/compare_launches.py 候选设备包.json 参照设备包.json` 可逐形状核对设备代码、发射图及输入输出契约，并列出每次发射的 grid、block、线程数和动态共享内存。判断 Softmax 是否保住行内并行，还要检查每个线程负责的列和跨线程归约；完整调用收益用同卡配对验证。
 

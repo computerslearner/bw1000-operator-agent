@@ -191,7 +191,7 @@ MCP 让工具能力以统一形式被发现和调用；它不替代评测逻辑�
 
 ## 6. 用你的真实教学轨迹理解机制
 
-历史 L40 教学实验保存在 [agent-qwen3-validated.json](../../学习/算子优化与Agent实训/results/agent-qwen3-validated.json)。它使用 `qwen3:30b`，任务为长度 1,048,576 的 ReLU，预算为两轮，目标为已审阅的 `solutions` 内核。
+历史 L40 教学实验保存在 agent-qwen3-validated.json（本地历史归档）。它使用 `qwen3:30b`，任务为长度 1,048,576 的 ReLU，预算为两轮，目标为已审阅的 `solutions` 内核。
 
 | 轮次 | 模型选择 | 工具返回 | 下一轮情况 |
 | --- | --- | --- | --- |
@@ -214,12 +214,12 @@ MCP 让工具能力以统一形式被发现和调用；它不替代评测逻辑�
 
 | 代码入口 | 对应机制 | 阅读时关注什么 |
 | --- | --- | --- |
-| [agent.py](../../学习/算子优化与Agent实训/operator_bench/agent.py) 的 `ask_model()` | 将任务和历史报告发送给模型 | 第二轮 `history` 中包含哪些真实信息 |
+| [agent.py](https://github.com/computerslearner/bw1000-operator-agent/blob/15eb44181cf70f21d1ade033d5aefcc12003f401/%E5%AD%A6%E4%B9%A0/%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96%E4%B8%8EAgent%E5%AE%9E%E8%AE%AD/operator_bench/agent.py) 的 `ask_model()` | 将任务和历史报告发送给模型 | 第二轮 `history` 中包含哪些真实信息 |
 | 同文件 `validate_decision()` | 解析并限制动作 | 只允许 `[64,128,256,512]` 中的整数参数 |
 | 同文件 `evaluate_tool()` | 调用固定评测工具 | 参数列表、子进程、日志、超时和退出状态 |
 | 同文件 `run()` | 循环、预算、轨迹与状态保存 | `live`、`grid`、`replay` 的执行差别 |
-| [search.py](../../学习/算子优化与Agent实训/operator_bench/search.py) 的 `best_report()` | 从有效结果中选当前较快候选 | 排除错误、非正或非有限耗时；教学版没有正式噪声判定 |
-| [benchmark.py](../../学习/算子优化与Agent实训/operator_bench/benchmark.py) | 真实检查与测速 | 正确性、计时范围、设备同步、原始分组数据 |
+| [search.py](https://github.com/computerslearner/bw1000-operator-agent/blob/15eb44181cf70f21d1ade033d5aefcc12003f401/%E5%AD%A6%E4%B9%A0/%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96%E4%B8%8EAgent%E5%AE%9E%E8%AE%AD/operator_bench/search.py) 的 `best_report()` | 从有效结果中选当前较快候选 | 排除错误、非正或非有限耗时；教学版没有正式噪声判定 |
+| [benchmark.py](https://github.com/computerslearner/bw1000-operator-agent/blob/15eb44181cf70f21d1ade033d5aefcc12003f401/%E5%AD%A6%E4%B9%A0/%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96%E4%B8%8EAgent%E5%AE%9E%E8%AE%AD/operator_bench/benchmark.py) | 真实检查与测速 | 正确性、计时范围、设备同步、原始分组数据 |
 
 `live` 实际调用模型；`grid` 按固定顺序尝试；`replay` 读取历史报告。回放适合读懂轨迹，但它没有新发模型请求，也没有新做设备实验。
 
@@ -285,7 +285,7 @@ BW1000 首题历史开发数据中，`block=256` 候选在 N=1003 和 1024 上�
 - [逐步实施与详细交付手册](韩灵康_BW1000毕业设计_逐步实施与详细交付手册.md)：第 7—8 章的工具与接入流程，第 16.3 节的反馈对照，附录 A 的接口与状态转换。
 - [实施记录](韩灵康_BW1000毕业设计_实施记录.md)：第 3—5 节的已有工具、实测数据和未完成项。
 - [基础准备完成情况审计](基础准备完成情况审计.md)：第 6—7 节及 G1/G2/G3 判定。
-- [教学实验结果说明](../../学习/算子优化与Agent实训/results/README.md)：区分历史 L40 与当前 RTX 5090 的验证范围。
+- [教学实验结果说明](https://github.com/computerslearner/bw1000-operator-agent/blob/15eb44181cf70f21d1ade033d5aefcc12003f401/%E5%AD%A6%E4%B9%A0/%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96%E4%B8%8EAgent%E5%AE%9E%E8%AE%AD/results/README.md)：区分历史 L40 与当前 RTX 5090 的验证范围。
 - 上文链接的教学 `agent.py`、`search.py`、`benchmark.py` 与真实模型轨迹：循环机制及两轮实例。
 - BW1000 历史采集源码：[evaluate.py](../temp/2026-11-12-基础准备证据审计/collected/runner/evaluate.py)、[worker.py](../temp/2026-11-12-基础准备证据审计/collected/runner/worker.py)、[首题内核](../temp/2026-11-12-基础准备证据审计/collected/kernels/add_relu_fp32.py)：核对真实评测顺序、参数含义和当前开发边界。它们是审计快照，当前状态以维护中的实施记录和新证据为准。
 
@@ -296,11 +296,11 @@ BW1000 首题历史开发数据中，`block=256` 候选在 N=1003 和 1024 上�
 流程/md/韩灵康_BW1000毕业设计_逐步实施与详细交付手册.md 6c5fb4e267a96cca08355737b7362d405f945265795b1bf0267e52b6995810d1
 流程/md/韩灵康_BW1000毕业设计_实施记录.md 9c1e1c5e809c3e43b5b2b729056d4a5ecc03a6bd56c7465dc2501d6fa0ef696f
 流程/md/基础准备完成情况审计.md 972aeba8469708ab4a0003ed7952fc7c0bd24a4e5e88c3da78be6a11a41bbc92
-学习/算子优化与Agent实训/operator_bench/agent.py c33c8002d892b6e1fd37188655ea5fea03b2a9689a57b9b5df21cfa967b17ea1
-学习/算子优化与Agent实训/operator_bench/search.py 07ca5f42f8b53a9f60dc3f6796c38a0e955c2a8fe049f439deff9c2c7105ace2
-学习/算子优化与Agent实训/operator_bench/benchmark.py 36ea1b5de38adac2958815a12bfb5e0457bf4e1baac1b3c0b984d74353f6db23
-学习/算子优化与Agent实训/results/agent-qwen3-validated.json d70c01a134915cd1ce6a2ce33f36514cb6a977d3cac558187c95d92db1b3bce1
-学习/算子优化与Agent实训/results/README.md c9411becb92faf328554fe27beaed1014db6cf53a4ed32237a9a62fc7cdbe087
+归档原路径：算子优化与Agent实训/operator_bench/agent.py c33c8002d892b6e1fd37188655ea5fea03b2a9689a57b9b5df21cfa967b17ea1
+归档原路径：算子优化与Agent实训/operator_bench/search.py 07ca5f42f8b53a9f60dc3f6796c38a0e955c2a8fe049f439deff9c2c7105ace2
+归档原路径：算子优化与Agent实训/operator_bench/benchmark.py 36ea1b5de38adac2958815a12bfb5e0457bf4e1baac1b3c0b984d74353f6db23
+归档原路径：算子优化与Agent实训/results/agent-qwen3-validated.json d70c01a134915cd1ce6a2ce33f36514cb6a977d3cac558187c95d92db1b3bce1
+归档原路径：算子优化与Agent实训/results/README.md c9411becb92faf328554fe27beaed1014db6cf53a4ed32237a9a62fc7cdbe087
 流程/temp/2026-11-12-基础准备证据审计/collected/runner/evaluate.py 4a43c0e4b271393eaff9a2ebe9193b008327ef70c71bb6c7780ca0731187c30c
 流程/temp/2026-11-12-基础准备证据审计/collected/runner/worker.py 0b51c89a61a6d466a6f1095474a6a36843da42c41c6ae0a3bf262d92ac90a593
 流程/temp/2026-11-12-基础准备证据审计/collected/kernels/add_relu_fp32.py 3b0e461b2819c927d98351764b297e5fde30e0ac89f336af7d5bab2d91595f2c

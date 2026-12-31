@@ -8,7 +8,7 @@ import csv
 import html
 
 OUT = Path(__file__).resolve().parent
-ROOT = OUT.parents[3]
+EVIDENCE = OUT.parents[3] / '流程/实施证据/bw1000-01'
 INK = '#173047'
 MUTED = '#62758A'
 TEAL = '#087F83'
@@ -117,7 +117,7 @@ def flow():
 
 
 def results():
-    csvpath=ROOT/'学习/第三周任务/算子基线证据/bw1000-01/roofline-six-shapes.csv'
+    csvpath=EVIDENCE/'baseline/roofline-six-shapes.csv'
     with csvpath.open(encoding='utf-8-sig',newline='') as f:
         data={r['shape_id']:r for r in csv.DictReader(f)}
     p=base(1600, 780, 'Add + ReLU · BW1000 实际运行结果', 'FP32 登记基线｜完整调用中位数，单位 µs｜数值越小越好')
@@ -153,9 +153,9 @@ def roofline():
     plt.rcParams.update({'font.family':'Microsoft YaHei','axes.unicode_minus':False,
                          'svg.fonttype':'path','font.size':13})
     font=FontProperties(fname='C:/Windows/Fonts/msyh.ttc')
-    with (ROOT/'学习/第三周任务/算子基线证据/bw1000-01/roofline-six-shapes.csv').open(encoding='utf-8-sig',newline='') as f:
+    with (EVIDENCE/'baseline/roofline-six-shapes.csv').open(encoding='utf-8-sig',newline='') as f:
         rows=list(csv.DictReader(f))
-    limits=json.loads((ROOT/'学习/第三周任务/设备上限证据/bw1000-01/limits.json').read_bytes())
+    limits=json.loads((EVIDENCE/'device/limits.json').read_bytes())
     assert limits['pci']=='0000:9e:00.0' and limits['fma']['confirmed'] and limits['copy']['confirmed']
     peak=limits['fma']['reference']*1000  # TFLOP/s -> GFLOP/s
     bw=limits['copy']['reference']       # GB/s * FLOP/byte -> GFLOP/s
@@ -209,9 +209,27 @@ def roofline():
     plt.close(fig)
 
 
+def paired_windows(path, stage_column, value_column):
+    """Require one valid ratio per registered shape and measurement window."""
+    import math
+    stages = ('screen', 'confirm-1', 'confirm-2')
+    rows = {key: {} for key in ('R05', 'R06', 'R07')}
+    with path.open(encoding='utf-8-sig', newline='') as f:
+        for row in csv.DictReader(f):
+            key, stage = row['shape'], row[stage_column]
+            value = float(row[value_column])
+            if key not in rows or stage not in stages or stage in rows[key]:
+                raise ValueError(f'Unexpected or duplicate window: {key}/{stage}')
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f'Invalid wall ratio: {key}/{stage}')
+            rows[key][stage] = value
+    if any(len(windows) != len(stages) for windows in rows.values()):
+        raise ValueError(f'Incomplete ReduceSum windows: {path}')
+    return {key: [windows[stage] for stage in stages] for key, windows in rows.items()}
+
+
 def reduce_sum_rounds():
     """Compare both rounds against their own paired parent; show only wall ratios."""
-    import json
     import statistics
     import matplotlib
     matplotlib.use('Agg')
@@ -221,9 +239,9 @@ def reduce_sum_rounds():
 
     plt.rcParams.update({'font.family':'Microsoft YaHei','axes.unicode_minus':False,'svg.fonttype':'path'})
     font=FontProperties(fname='C:/Windows/Fonts/msyh.ttc')
-    evidence=ROOT/'学习/第三周任务/算子优化证据/bw1000-01'
-    first=json.loads((evidence/'final-summary.json').read_bytes())
-    second=json.loads((evidence/'round2/result.json').read_bytes())
+    evidence=EVIDENCE/'reduce'
+    first = paired_windows(evidence / 'paired-summary.csv', 'label', 'ratio')
+    second = paired_windows(evidence / 'round2/paired-summary.csv', 'stage', 'speedup')
     fig,ax=plt.subplots(figsize=(13.8,6.7),dpi=200)
     fig.patch.set_facecolor('#F9FBFD');ax.set_facecolor('#F9FBFD')
     fig.subplots_adjust(left=.205,right=.84,top=.735,bottom=.25)
@@ -244,9 +262,9 @@ def reduce_sum_rounds():
     ax.spines['bottom'].set_color('#B8C7D4')
     for y in [.5,1.5]:ax.axhline(y,color='#E1E8EF',lw=.8)
     for y,key in zip([2,1,0],['R05','R06','R07']):
-        sequences=[([w['ratio'] for w in first['rows'][key]['windows']],y+.16,orange,
+        sequences=[(first[key],y+.16,orange,
                     '退化' if key=='R07' else '持平'),
-                   ([w['speedup'] for w in second['shapes'][key]['windows']],y-.16,purple,'持平')]
+                   (second[key],y-.16,purple,'持平')]
         for vals,yy,color,decision in sequences:
             mid=statistics.median(vals);lo=min(vals);hi=max(vals)
             ax.errorbar(mid,yy,xerr=[[mid-lo],[hi-mid]],fmt='o',color=color,ecolor=color,
@@ -262,53 +280,10 @@ def reduce_sum_rounds():
     plt.close(fig)
 
 
-def cuda_profile_lessons():
-    """Logical traffic is a source calculation; wall time comes from the 202 run."""
-    import json
-    source = ROOT/'学习/算子优化与Agent实训/results/learning/11_v2_f32/add-relu-current-profile/summary.json'
-    record = next(c for c in json.loads(source.read_bytes())['cases'] if c['shape_id']=='A08')
-    old_us, new_us = record['wall_reference_us'], record['wall_us']
-    speedup = old_us / new_us
-    orange = '#BD683F'
-    p = base(1600, 840, 'Add+ReLU · 少一份中间结果，少一次内核启动',
-             '202 / RTX 5090 · FP32 · N=1,048,576｜上方比较逻辑访问，下方比较正常完整调用')
-    p += [text(65, 174, '数据需要搬运多少？', 27, weight=600),
-          text(1235, 174, '逻辑字节减少', 24, MUTED)]
-
-    # Equal-width segments each represent one FP32 array access (4N bytes).
-    traffic = [('读 A', '#DCEAF5', '#356887'), ('读 B', '#E8E2F4', '#75609B'),
-               ('写 T', '#F6E1D5', orange), ('读 T', '#F6E1D5', orange),
-               ('写 Y', '#D9EEEA', TEAL)]
-    for y, label, sub, segments, total in [
-            (224, '分离计算', 'PyTorch · 2 个 kernel', traffic, '20N B'),
-            (358, '融合计算', 'CUDA · 1 个 kernel', [traffic[0], traffic[1], traffic[4]], '12N B')]:
-        p += [text(65, y+30, label, 29, weight=600), text(65, y+64, sub, 21, MUTED)]
-        for i,(name,fill,color) in enumerate(segments):
-            x=305+i*150
-            p += [f'<rect x="{x}" y="{y}" width="140" height="79" rx="15" fill="{fill}"/>',
-                  text(x+70, y+34, name, 25, color, 600, 'middle'),
-                  text(x+70, y+62, '4N 字节', 20, color, anchor='middle')]
-        p += [text(305+len(segments)*150+13, y+48, total, 29, INK, 600)]
-    p += [text(1235, 255, '40%', 61, TEAL, 700),
-          text(1235, 294, '省去 T 的写回与重读', 23, MUTED),
-          text(1235, 332, '不等同于 DRAM 实测降幅', 20, MUTED),
-          text(305, 466, 'T 为中间数组；A、B 的必要读取与 Y 的输出写入仍然保留。', 22, MUTED),
-          '<path d="M 65 498 H 1535" stroke="#DFE7EE"/>',
-          text(65, 544, '完整调用是否受益？', 27, weight=600)]
-
-    for y,label,value,color in [(591,'分离路径',old_us,orange),(662,'融合路径',new_us,TEAL)]:
-        end=305+715*value/old_us
-        p += [text(65,y+8,label,25,INK,600),
-              f'<path d="M 305 {y} H {end:.3f}" stroke="{color}" stroke-width="19" stroke-linecap="round" opacity=".18"/>',
-              f'<circle cx="{end:.3f}" cy="{y}" r="11" fill="{color}"/>',
-              text(end+25,y+9,f'{value:.3f} µs',27,color,600)]
-    p += [text(1235, 576, '观测速度比', 24, MUTED),
-          text(1235, 635, f'{speedup:.3f}×', 50, TEAL, 700),
-          text(65, 757, '时间含正常调用与输出分配；Profile 与计时独立采集，未分摊读取、写入和启动的耗时占比。', 22, MUTED),
-          text(65, 796, '这是 202 / RTX 5090 的受控源码实验；BW1000 上的机制与收益需要重新验证。', 22, MUTED)]
-    save('06-202算子优化积累', p)
-
-
-if __name__=='__main__':
-    roadmap();flow();results();roofline();reduce_sum_rounds();cuda_profile_lessons()
-    print('Created six report figures from existing evidence.')
+if __name__ == '__main__':
+    roadmap()
+    flow()
+    results()
+    roofline()
+    reduce_sum_rounds()
+    print('Created five BW1000 report figures. The historical RTX 5090 image is archived.')
