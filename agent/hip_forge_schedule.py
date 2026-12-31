@@ -166,6 +166,10 @@ def observations(portfolio, receipt):
                       "logical_GB_s": round(logical / us / 1000, 2),
                       "grid": call["grid"], "threads": math.prod(call["block"]),
                       "dynamic_lds_bytes": call["shared"]}
+            resources = graphs[sid].get("resources") or {}
+            detail["static"] = {k: resources.get(k) for k in (
+                "vgpr_count", "sgpr_count", "group_segment_fixed_size", "private_segment_fixed_size",
+                "vgpr_spill_count")}
             if "K" in portfolio.abi.axes:
                 detail["logical_TF_s"] = round(2 * math.prod(dims) / us / 1e6, 3)
             details.append(detail)

@@ -2,14 +2,47 @@
 from copy import deepcopy
 from dataclasses import replace
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
 
 from agent.hip_forge_actions import actions, catalog, materialize_action, proposal_schema
-from agent.hip_forge_generation import digest
+from agent.hip_forge_generation import digest, save
+from agent.hip_forge_schedule import Ledger, Limits
+from agent.hip_forge_roles import ModelFailure, invoke
+from runner.compiler import _metadata
 from agent.hip_forge_roles import binding, repair_binding, verify_binding
 from optimization.hip_geometry_routing import variant_for
 from optimization.hip_gfx936_library import SKELETON_CATALOG, extract_slots
 from agent.hip_forge_search import pilot_actions
 from optimization.hip_safe_baseline import build_safe_portfolio
+
+
+class ReceiptTests(unittest.TestCase):
+    def test_charged_truncation_and_unavailable_service(self):
+        with TemporaryDirectory() as directory:
+            b = Ledger(Limits(1, 5, 20000, 600, 60, 120, 100, 260))
+            transport = Mock()
+            for category in ("truncated", "service_error"):
+                folder = Path(directory) / category
+                if category == "truncated":
+                    save(folder / "request-state.json", {"prompt_tokens": 123, "completion_tokens": 100})
+                    transport.invoke.side_effect = ValueError("truncated")
+                else:
+                    transport.invoke.side_effect = RuntimeError("down")
+                with self.assertRaisesRegex(ModelFailure, category):
+                    invoke(transport, b, role="coder", prompt="test", payload={}, spec={},
+                           folder=folder, limit=100, model="test")
+                self.assertEqual(b.unknown, category == "service_error")
+            self.assertEqual((b.requests, b.tokens), (2, 223))
+
+    def test_static_resource_ownership(self):
+        raw = b"\x7fELF\x02\x01"
+        text = b".name: foo\n.vgpr_count: 21\n.wavefront_size: 64\namdhsa.target: gfx936"
+        with patch("runner.compiler.subprocess.run", return_value=Mock(stdout=text)):
+            data = _metadata(raw, "foo", reader=__file__)
+            self.assertEqual(data, {"vgpr_count": 21, "wavefront_size": 64})
+            self.assertIsNone(_metadata(raw, "bar", reader=__file__))
 
 
 class BindingTests(unittest.TestCase):

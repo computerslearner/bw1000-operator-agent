@@ -21,7 +21,7 @@ JUDGE = (
     "actionable bottlenecks. Explain one alternative and why it waits. Propose a falsifiable "
     "implementation hypothesis, its scope and a stopping test. Do not assume a fixed schedule. "
     "Logical bandwidth and compute estimates are not measured hardware counters. Never invent "
-    "profiles or change the math. You cannot approve promotion. Keep each field brief."
+    "profiles or change the math. You cannot approve promotion. At most 25 words per text field."
 )
 
 
@@ -47,6 +47,10 @@ def validate(record, spec):
     return record
 
 
+class ModelFailure(RuntimeError):
+    """A charged transport or decoding error is never a kernel repair opportunity."""
+
+
 def invoke(transport, ledger, *, role, prompt, payload, spec, folder: Path, limit, model):
     # Upper bound for byte fallback tokenization of the user and system parts.
     size = len(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()) + len(prompt.encode())
@@ -59,6 +63,10 @@ def invoke(transport, ledger, *, role, prompt, payload, spec, folder: Path, limi
     try:
         response = transport.invoke(role=role, system_prompt=prompt, user_payload=payload, schema=spec,
                                     receipt_dir=folder, max_tokens=limit)
+    except (OSError, TimeoutError, RuntimeError, KeyError, IndexError, TypeError, ValueError) as exc:
+        category = ("truncated" if "truncated" in str(exc) else
+                    "service_error" if isinstance(exc, (OSError, RuntimeError)) else "malformed_response")
+        raise ModelFailure(category) from exc
     finally:
         state_path = folder / "request-state.json"
         state = read(state_path) if state_path.is_file() else {}
@@ -76,7 +84,10 @@ def invoke(transport, ledger, *, role, prompt, payload, spec, folder: Path, limi
             and state["request_sha256"] == sha(folder / "request.json")
             and state["response_sha256"] == sha(folder / "response.json")
             and raw["choices"][0]["finish_reason"] == "stop", "incomplete model receipt")
-    return validate(response.parsed, spec)
+    try:
+        return validate(response.parsed, spec)
+    except ValueError as exc:
+        raise ModelFailure("invalid_schema") from exc
 
 
 def choices(groups):

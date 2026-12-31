@@ -10,7 +10,7 @@ from agent.hip_forge_actions import (
 from agent.hip_forge_generation import digest, save, _public
 from agent.hip_forge_promotion import challenge
 from agent.hip_forge_roles import (
-    JUDGE, binding, invoke, judge_payload, judge_schema, repair_binding, verify_binding,
+    JUDGE, ModelFailure, binding, invoke, judge_payload, judge_schema, repair_binding, verify_binding,
 )
 from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
 from agent.hip_forge_schedule import Ledger, Limits, StopBudget, selection
@@ -69,7 +69,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         reply = invoke(transport, budget, role=role,
                        prompt=proposal_prompt(action, repair=attempt > 0, single=arm == "S"),
                        payload=payload, spec=spec, folder=step, model=context["model"],
-                       limit=4096 if action == "custom_hip_patch" else 2048 if action == "slot_patch" else 768)
+                       limit=4096 if action == "custom_hip_patch" else 2048 if action == "slot_patch" else 1024)
         check_id = verify_binding(locked, **check)
         require(reply["ticket"] == tag and read(folder / "binding.json") == locked, "late response")
         log = {"response": digest(reply), "role": role, "ticket": tag}
@@ -174,6 +174,10 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
                     engine=engine, transport=transport, context=context, current=current, receipt=receipt,
                     anchor=anchor, offer=offer, history=history, budget=budget, folder=folder,
                     locked=locked, decision=decision, record=item)
+        except ModelFailure as exc:
+            item["reasons"] = ["model:" + str(exc)]
+            if budget.unknown or str(exc) == "service_error":
+                stop = "model_failure"
         except StopBudget as exc:
             stop = "budget:" + str(exc)
             item["reasons"] = [stop]
@@ -184,7 +188,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False):
                     budget=budget.snapshot(), elapsed=time.monotonic() - begin)
         save(folder / "settled.json", item)
         history.append(item)
-        if stop.startswith("budget:"):
+        if stop.startswith("budget:") or stop == "model_failure":
             break
     begin = time.monotonic()
     selected, receipt = restore(marker, engine.store, context=context)

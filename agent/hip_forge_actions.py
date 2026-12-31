@@ -53,7 +53,7 @@ def action_of(mechanism):
 
 def proposal_schema(task, mechanism, tag):
     action = action_of(mechanism)
-    fields = {"ticket": enum([tag]), "action": enum([action]), "steps": STRING, "risk": STRING}
+    fields = {"ticket": enum([tag]), "action": enum([action])}
     if action == "instantiate_skeleton":
         for k, options in catalog(task).items():
             domain = [x for x in options if k != knob_family(task) or mechanism == f"catalog/{k}={x}"]
@@ -65,6 +65,7 @@ def proposal_schema(task, mechanism, tag):
         fields.update({k: v for k, v in schema_for("body")["properties"].items() if k != "hypothesis"})
     else:
         raise ValueError("route-only choices do not request code")
+    fields.update(steps=STRING, risk=STRING)
     return schema(fields)
 
 
@@ -74,7 +75,7 @@ def proposal_prompt(action, repair=False, single=False):
         f"You are {role}. Follow the locked target, mechanism and current parent. "
         "Preserve the mathematical and precision contract. No test-specific behavior, hidden data, "
         "shape IDs, exact geometry matching, external memory or new kernels. "
-        "Describe concrete changed steps and risks briefly. Output the required JSON only. "
+        "Keep steps under 30 words and risk under 15 words. No analysis in these fields. JSON only. "
     )
     if repair:
         instruction += "Fix only the stated failure. Do not change the algorithm or the goal. "
@@ -83,9 +84,12 @@ def proposal_prompt(action, repair=False, single=False):
                               "blocks per CU, register pressure and boundary work. Do not repeat a failed graph. ")
     if action == "slot_patch":
         return instruction + ("Emit just the complete replacement for the named core SLOT. Preserve its local "
-                              "variable contract, launch, barriers, guards, outer braces and pointer types.")
+                              "variable contract, launch, barriers, guards, outer braces and pointer types. "
+                              "Do NOT copy any @SLOT markers, enclosing branches, tail or adjacent statements.")
     return instruction + ("Write complete new device_helpers (empty if not needed) and kernel_body. "
-                          "The controller supplies the required_signature and outer braces. No directives "
+                          "kernel_body starts with the first local C++ statement and ends with the last. "
+                          "No extern C, no __global__, no function header, no enclosing braces. "
+                          "required_signature is a read-only description of pointers in scope. No directives "
                           "except #pragma unroll. Supply all launch fields, integer expressions using "
                           "HIP_DIM_* or HIP_NUMEL, ceildiv, //, 1 on unused axes and 0 dynamic bytes "
                           "if none. Do not use FP64. ") + _RULES.replace(
@@ -129,6 +133,11 @@ def code_payload(current, locked, group, decision, recent, *, failure=None):
             "evidence": group, "earlier_same_group": recent[-2:]}
     if action == "instantiate_skeleton":
         data.update(knobs=catalog(task), legality=constraints(task))
+    if action == "slot_patch":
+        slot = locked["mechanism"].split("/", 1)[1]
+        original = extract_slots(parent.hip_source)[slot]["body"]
+        data["only_editable_body"] = original
+        data["parent"]["source"] = parent.hip_source.replace(original, "/* ONLY EDITABLE BODY */\n", 1)
     if failure:
         data["current_failure"] = failure
     return data

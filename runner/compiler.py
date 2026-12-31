@@ -3,6 +3,8 @@ import base64
 import hashlib
 import json
 import struct
+import re
+import subprocess
 import importlib.util
 import sys
 from types import ModuleType
@@ -78,6 +80,28 @@ def _executable_digest(image):
     return hashlib.sha256(b"".join(sections)).hexdigest() if sections else None
 
 
+def _metadata(image, symbol, *, reader="/opt/dtk/llvm/bin/llvm-readobj"):
+    """Resource declarations from the launched image. Never infer dynamic utilization."""
+    if image[:6] != b"\x7fELF\x02\x01" or not Path(reader).is_file():
+        return None
+    try:
+        proc = subprocess.run([reader, "--notes", "-"], input=image, capture_output=True,
+                              timeout=10, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    notes = proc.stdout.decode("utf8", errors="replace")
+    if "gfx936" not in notes or re.findall(r"\.name:\s+(\S+)", notes) != [symbol]:
+        return None
+    result = {}
+    for key in ("vgpr_count", "sgpr_count", "sgpr_spill_count", "vgpr_spill_count",
+                "private_segment_fixed_size", "group_segment_fixed_size", "wavefront_size",
+                "max_flat_workgroup_size", "fp64_status"):
+        matches = re.findall(r"\." + key + r":\s+(\d+)", notes)
+        if len(matches) == 1:
+            result[key] = int(matches[0])
+    return result or None
+
+
 def graph_record(graph):
     """Evidence only. No binary contents or tensors are embedded in the report."""
     images = [base64.b64decode(item, validate=True) for item in graph["binaries"]]
@@ -89,7 +113,9 @@ def graph_record(graph):
     # Never infer equal execution from a missing text section. Retain the full binary digest.
     activity = {"calls": [{k: v for k, v in c.items() if k != "symbol"} for c in graph["calls"]],
                 "workspace": graph["workspace"], "code": executable if all(executable) else elf}
-    return {**doc, "graph_sha256": digest(doc), "text_sha256": executable,
+    static = (_metadata(images[0], graph["calls"][0]["symbol"])
+              if len(images) == len(graph["calls"]) == 1 else None)
+    return {**doc, "graph_sha256": digest(doc), "text_sha256": executable, "resources": static,
             "code_and_launch_sha256": digest(activity)}
 
 
