@@ -42,6 +42,7 @@
 | Q07a 四题三次抽样初版 | `cohort-015d34298/observations/q07/*-origin` | `orig4-015d34298.json` · `d46a7663eb14ad22c39906a74396b35c9cb2b3aa2ce4704e92f14abf3f258211` |
 | Q07a 归约精度与执行段复核 | `cohort-015d34298/observations/q07-precision/reduce-origin-and-v7.json` | `precision-v7-015d34298.json` · `bcb8fc73943e5fc9f7b27302c1e71acdc53e3d165c0ccd7f03d60c9e754308d1` |
 | Q07a 独立计划生成小试，无算子测量 | `cohort-015d34298/observations/q07-checks/plan-*` | `plans-e27be6729.json` · `2230b95b6c4c6144b546786c386c1fd3fc35fbf4dd4e861c027ab924b41b0f21` |
+| ReduceSum 分位累加离线检查与两次 DTK 编译，未计时 | `numeric-b34e8ab38/observations/checks/bounded-compiler/` | `bounded-compiler-b34e8ab38.json` · `a8a4070fa1ca9f90a0cdc20c49b3fae2868a079fa1831851a4a982eb0c81ec47` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
