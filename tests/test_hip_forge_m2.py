@@ -128,8 +128,27 @@ class MultiStage(unittest.TestCase):
         knobs = {"threads_per_row":[64,128], "rows_per_block":[1,2,4], "vec_width":[1,2,8]}
         costs = roles.m2_row_costs(group, knobs)
         self.assertEqual(costs["grid_min"], [[1,128], [2,64], [4,32]])
-        self.assertEqual(costs["packet_cost"], [[64,50.,4], [128,25.,2]])
+        self.assertEqual(costs["packet_cost"], [[1,50.,4], [2,25.,2]])
         self.assertNotIn("shape", str(costs))
+
+    def test_wave_units_preserve_the_full_reduction_catalog_and_charged_exclusions(self):
+        from agent.hip_forge_actions import decode_proposal, proposal_request
+        task, mech = "reduce_sum_v1", "catalog/accum_mode=fp32"
+        spec, options = proposal_request(task,mech,"t",[],wave_rows=True)
+        entries = spec["properties"]["launch_tuple"]["enum"]
+        self.assertEqual(len(entries),24)
+        expected = {(64,r,v) for r in (1,2,4,8) for v in (1,2,8)}
+        expected.update((t,1,v) for t in (128,256,512,1024) for v in (1,2,8))
+        fields = ("threads_per_row","rows_per_block","vec_width")
+        def row(name):
+            return decode_proposal(dict(launch_tuple=name),options)
+        self.assertEqual({tuple(row(x)[k] for k in fields) for x in entries},expected)
+        self.assertEqual(row("4w/1r/8h")["threads_per_row"],256)
+        self.assertEqual(row("1w/4r/8h")["threads_per_row"],64)
+        _, other = proposal_request(task,mech,"t",[row("4w/1r/8h")],wave_rows=True)
+        self.assertNotIn("4w/1r/8h",other["launch_tuple"])
+        self.assertIn("1w/4r/8h",other["launch_tuple"])
+        self.assertFalse(proposal_request(task,mech,"t",[])[1])
 
     def test_unstable_gains_survive_unrelated_promotions_but_not_a_changed_parent(self):
         parent = variant_for(self.parent, self.rid)

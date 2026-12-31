@@ -254,7 +254,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
             tag = repair_binding(locked, failure, attempt)
         tag = tag[:20]
         step = folder / f"code-{attempt}"
-        spec, options = proposal_request(current.task_key, mechanism, tag, rejected, tried=tried)
+        spec, options = proposal_request(current.task_key, mechanism, tag, rejected, tried=tried,
+                                         wave_rows=arm == "M2")
         payload = code_payload(current, locked, group, decision, recent, failure=failure, options=options,
                                history=history)
         if arm == "M2":

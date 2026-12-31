@@ -197,10 +197,10 @@ def m2_row_costs(group, knobs):
     if counts:
         for t in knobs["threads_per_row"]:
             active = min(n / (t * math.ceil(n / t)) for n in counts)
-            packets.append([t, round(100 * active, 1), math.ceil(max(counts) / t)])
+            packets.append([t // 64, round(100 * active, 1), math.ceil(max(counts) / t)])
     return {"grid_min": [[r, math.ceil(min(m for m, _ in dims) / r)] for r in knobs["rows_per_block"]],
             "packet_cost": packets,
-            "units": "rows_per_block,min_blocks | aligned vec8 only: threads_per_row,min_active_pct,max_loads_per_lane"}
+            "units": "r,min_blocks | aligned 8h only: w,min_active_pct,max_loads_per_lane"}
 
 
 def m2_costs(task):
@@ -351,8 +351,6 @@ def m2_coder_payload(data, history, group):
             data["knobs"][family] = [choice]
         if "bm" in data["knobs"]:
             data["tile_cost"] = m2_tiles(group, data["knobs"])
-        if task == "reduce_sum_v1" and "threads_per_row" in data["knobs"]:
-            data["row_cost"] = m2_row_costs(group, data["knobs"])
         data["contract"] = {"task": task,
                             "units": "vs_torch=PyTorch/HIP, us=full call, direct=parent/trial",
                             "device": "gfx936, 80 CUs, 64 lanes/wave, 65536 B LDS"}

@@ -7,7 +7,7 @@ import json
 import re
 
 from agent.hip_forge_generation import _fragment, _RULES, materialize, numerical_contract, public_helpers, schema_for
-from agent.hip_forge_roles import STRING, enum, proposal_memory, schema, validate
+from agent.hip_forge_roles import STRING, enum, m2_row_costs, proposal_memory, schema, validate
 from agent.hip_forge_runtime import require
 from agent.hip_skeleton_agent import build_gen_coder_payload, materialize_candidate_variant
 from optimization.hip_geometry_routing import group_shapes, variant_for
@@ -91,7 +91,7 @@ def implementation(reply):
     return {k: v for k, v in reply.items() if k not in ("ticket", "steps", "risk")}
 
 
-def proposal_request(task, mechanism, tag, rejected, *, tried=()):
+def proposal_request(task, mechanism, tag, rejected, *, tried=(), wave_rows=False):
     """Compact row/element domains have an exact correlated grammar for repairs.
 
     The family stays fixed by Judge. Include every remaining legal tuple, without
@@ -99,7 +99,8 @@ def proposal_request(task, mechanism, tag, rejected, *, tried=()):
     """
     spec = proposal_schema(task, mechanism, tag)
     rejected = [*rejected, *(r["knobs"] for r in tried if r["mechanism"] == mechanism and "knobs" in r)]
-    if not rejected or action_of(mechanism) != "instantiate_skeleton":
+    wave_rows = wave_rows and task == "reduce_sum_v1"
+    if (not rejected and not wave_rows) or action_of(mechanism) != "instantiate_skeleton":
         return spec, {}
     keys = knobs_for(task, mechanism)
     if "wm" in keys:
@@ -117,12 +118,17 @@ def proposal_request(task, mechanism, tag, rejected, *, tried=()):
             continue
         if any(all(r[k] == params[k] for k in compared) for r in rejected):
             continue
-        allowed.append("/".join(map(str, values)))
+        if wave_rows:
+            waves = params["threads_per_row"] // 64
+            allowed.append(f"{waves}w/{params['rows_per_block']}r/{params['vec_width']}h")
+        else:
+            allowed.append("/".join(map(str, values)))
     if not allowed:
         return spec, {}  # The regular precheck still handles a depleted domain.
     props = {k: v for k, v in spec["properties"].items() if k not in fields + ["steps", "risk"]}
     props.update(launch_tuple=enum(allowed), steps=STRING, risk=STRING)
-    return schema(props), {"launch_order": fields, "launch_tuple": allowed}
+    order = ["waves_per_row", "rows_per_block", "vec_width"] if wave_rows else fields
+    return schema(props), {"launch_order": order, "launch_tuple": allowed}
 
 
 def decode_proposal(reply, options):
@@ -135,7 +141,11 @@ def decode_proposal(reply, options):
     names = options["launch_order"]
     words = values.split("/")
     require(len(words) == len(names) and not (set(names) & output.keys()), "ambiguous launch tuple")
-    output.update(zip(names, map(int, words)))
+    if names[0] == "waves_per_row":
+        waves, rows, width = (int(x[:-1]) for x in words)
+        output.update(threads_per_row=64 * waves, rows_per_block=rows, vec_width=width)
+    else:
+        output.update(zip(names, map(int, words)))
     return output
 
 
@@ -221,7 +231,14 @@ def code_payload(current, locked, group, decision, recent, *, failure=None, opti
             "evidence": group, "earlier_same_group": recent[-2:]}
     if action == "instantiate_skeleton":
         data.update(knobs=knobs_for(task, locked["mechanism"]), legality=constraints(task, locked["mechanism"]))
-        if options:
+        if options and options["launch_order"][0] == "waves_per_row":
+            data["row_cost"] = m2_row_costs(group, data["knobs"])
+            data["knobs"] = {**options, "locked_family": locked["mechanism"],
+                             "instruction": "w = waves per row, r = independent rows per block, "
+                                            "h = FP16 elements per load. Pick one listed tuple. "
+                                            "Each wave has 64 lanes. Only 1w avoids cross-wave reduction. "
+                                            "For high grid counts, use r to pack waves without a barrier."}
+        elif options:
             data["knobs"] = {**options, "locked_family": locked["mechanism"],
                              "instruction": "Select one listed slash-separated tuple in launch_order. "
                                             "Earlier failed tuples have been removed."}
