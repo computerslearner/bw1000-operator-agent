@@ -10,7 +10,7 @@ import time
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, sha
 from agent.hip_forge_schedule import (
-    MASKED_B_SLOT, MASKED_PIPELINE, StopBudget, m2_experience, stall_reason,
+    MASKED_B_SLOT, StopBudget, m2_experience, stall_reason,
 )
 from agent.hip_skeleton_agent import validate_xgrammar_schema
 from optimization.hip_forge_gates import NOISE
@@ -130,7 +130,7 @@ def m2_order(groups):
     """Present unresolved interactions and actual geometric performance gaps before easy work."""
     def priority(rid):
         group = groups[rid]
-        focused = {"split_available", "masked_b_stride", "masked_pipeline"}.intersection(
+        focused = {"split_available", "masked_b_stride"}.intersection(
             group.get("events", ()))
         deficit = sum(max(0., math.log(1.5 / max(1e-9, row["vs_torch"]))) for row in group["details"])
         risk = max((row.get("wall_iqr", 0.) for row in group["details"] if row["vs_torch"] < 1.5),
@@ -143,7 +143,7 @@ def m2_order(groups):
 def m2_choices(group):
     """Put actionable evidence first. Keep all legal alternatives for the Judge."""
     return sorted(group["mechanisms"], key=lambda m: (
-        0 if m.startswith("split/") else 1 if m in (MASKED_B_SLOT, MASKED_PIPELINE) else 2))
+        0 if m.startswith("split/") else 1 if m == MASKED_B_SLOT else 2))
 
 
 def m2_schema(groups):
@@ -283,10 +283,6 @@ def m2_plan_payload(current, groups, history, stage, remaining):
                 "Unaligned leading dimension disables vector loads. Consecutive lanes of the current "
                 "B loader walk K with row-major stride. Prefer a single GEMM_MASKED_B_ORDER slot "
                 "experiment on memory coalescing before repeating tile tuning.")
-        if "masked_pipeline" in item["events"]:
-            rows[-1]["source_opportunity"] = (
-                "B ordering already promoted. Two LDS stages allocated, yet the masked loop uses "
-                "only the first with two barriers per tile. Consider pipelining masked loads and MMAC.")
     return {"task": current.task_key, "axes": list(current.abi.axes), "stage": stage, "remaining": remaining,
             "tradeoffs": m2_costs(current.task_key),
             "units": "vs_torch=PyTorch/HIP, us=median wall, direct=[parent/trial,raw verdict] in details order. "
@@ -319,24 +315,10 @@ def m2_coder_payload(data, history, group):
     if data["earlier_same_group"]:
         data["evidence"]["direct"] = "[parent/trial, raw verdict] in geometry order."
     mechanism = data["binding"]["mechanism"]
-    if mechanism in (MASKED_B_SLOT, MASKED_PIPELINE) or "knobs" in data:
+    if mechanism == MASKED_B_SLOT or "knobs" in data:
         data["parent"].pop("source")
         if "current_failure" in data:
             data["current_failure"].pop("prior_source", None)
-    if mechanism == MASKED_PIPELINE:
-        data["contract"] = {
-            "task": task, "slot": "Body of one iteration. All lanes run the same schedule.",
-            "scope": "Outer loop already advances kt by 1. first_tile and has_next are uniform booleans. "
-                     "current_buffer and next_buffer are alternating integer LDS indices. The next iteration "
-                     "swaps their roles.",
-            "calls": ["stage_load(buffer, tile) writes one whole tile cooperatively. Pass tile index, not bytes.",
-                      "stage_compute(buffer) reads that buffer and accumulates in FP32. Call exactly once "
-                      "for kt. The following iteration owns all computation for kt+1.",
-                      "__syncthreads() is the block barrier. No barrier inside either helper."],
-            "goal": "Overlap masked loads with MMAC. Minimize barriers. Start with empty buffers. "
-                    "Synchronize writes before reading and finish reads before overwriting. "
-                    "Do not load a prefetched tile twice. No raw indexing or other calls."
-        }
     if mechanism == MASKED_B_SLOT:
         data["contract"] = {
             "task": task, "slot": "Body only of [](unsigned linear, unsigned columns, unsigned pairs) -> uint2",

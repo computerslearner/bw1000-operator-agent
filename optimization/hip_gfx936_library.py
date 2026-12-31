@@ -3078,31 +3078,6 @@ extern "C" __global__ void __launch_bounds__(256) {reduce_symbol}(
             }(idx, BN, BK2);
             const int col_b = tile_pos.x % BN;
             const int k2 = tile_pos.y % BK2;"""
-    masked_loop = """    for (int kt = kt_tail_start; kt < kt_end; ++kt) {
-        load_tile_masked(0, kt * BK);
-        __syncthreads();
-        compute_tile(0);
-        __syncthreads();
-    }"""
-    if masked_slots and stages == 2:
-        # Only the aligned fast loop uses both buffers by default. Expose the
-        # order of whole masked tiles, keeping all memory operations outside.
-        masked_loop = """    auto stage_load = [&](unsigned buffer, unsigned tile) {
-        if (tile >= kt_tail_start && tile < kt_end) load_tile_masked(buffer & 1u, tile * BK);
-    };
-    auto stage_compute = [&](unsigned buffer) { compute_tile(buffer & 1u); };
-    for (int kt = kt_tail_start; kt < kt_end; ++kt) {
-        const int current_buffer = (kt - kt_tail_start) & 1;
-        const int next_buffer = current_buffer ^ 1;
-        const bool first_tile = kt == kt_tail_start;
-        const bool has_next = kt + 1 < kt_end;
-        // @SLOT:GEMM_MASKED_PIPELINE
-        stage_load(0, kt);
-        __syncthreads();
-        stage_compute(0);
-        __syncthreads();
-        // @END_SLOT:GEMM_MASKED_PIPELINE
-    }"""
     title = ("K-major packed FP16 fragments, 16-deep MMAC with FP32 accumulation" if direct else
              "Silicon-discovered K-major Half-LDS exact-promote FP32 MMAC (zero LDS pad, 0 bank conflicts, deterministic Split-K)")
     src = f"""// {title}
@@ -3283,7 +3258,12 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
         kt_tail_start = kt_full_end;
         if (kt_tail_start < kt_end) __syncthreads();
     }}
-{masked_loop}
+    for (int kt = kt_tail_start; kt < kt_end; ++kt) {{
+        load_tile_masked(0, kt * BK);
+        __syncthreads();
+        compute_tile(0);
+        __syncthreads();
+    }}
 
 {epilogue_block}
 }}
@@ -3590,11 +3570,6 @@ _SLOT_METADATA: dict[str, dict[str, Any]] = {
             "(visible locals: `row_x`, `lane_in_row`, `TPR`, `inv_n`, plus `xv`, `n_vec`, `cache_v`, `tail_col`, `tail_h`, `MAX_VECS` in `half_regs`, "
             "and `smem_w` when `TPR > 64`). Can unroll/dual-accumulate or fuse register passes while preserving FP32 centered variance contract."
         ),
-    },
-    "GEMM_MASKED_PIPELINE": {
-        "tier": "core",
-        "max_chars": 4096,
-        "description": "Schedule load, MMAC and synchronization on the two masked LDS stages.",
     },
     "GEMM_MASKED_B_ORDER": {
         "tier": "core",
