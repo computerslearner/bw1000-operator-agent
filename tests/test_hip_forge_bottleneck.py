@@ -279,6 +279,52 @@ def test_single_wave_per_cu_is_not_a_full_machine_even_at_full_grid_reach():
     assert p["metrics"]["unknown"]["occupancy_pct"] is None
 
 
+def test_relaxing_resources_cannot_add_concurrency_to_a_short_grid():
+    row = example(threads=64, grid=[128,1,1])
+    row["static"]["vgpr_count"] = 36
+    p = profile(row)
+    a = p["metrics"]["analytical_roofline"]
+    assert a["resident_waves_upper_bound"] == 24
+    assert a["grid_waves_per_cu"] == a["concurrent_waves_per_cu_cap"] == 1.6
+    assert a["resource_relief_waves_per_cu"] == 0 and a["limiting_resource"] == "grid"
+    assert "resource_relief_waves_per_cu" in {e["field"] for e in labels(p)["cu_underfilled"]["evidence"]}
+    assert p["metrics"]["unknown"]["occupancy_pct"] is None
+    many = profile(dict(row,grid=[4096,1,1]))["metrics"]["analytical_roofline"]
+    assert many["grid_waves_per_cu"] == 51.2
+    assert many["concurrent_waves_per_cu_cap"] == 24 and many["resource_relief_waves_per_cu"] == 16
+    assert many["limiting_resource"] == "vgpr"
+    missing = profile(dict(row,static={}))
+    assert missing["metrics"]["unknown"]["resource_relief_waves_per_cu"] is None
+
+
+def test_grid_ceiling_rounds_whole_blocks_and_preserves_spill_evidence():
+    row = example(threads=384, grid=[400,1,1])
+    row["static"].update(vgpr_count=80, sgpr_spill_count=1)
+    p = profile(row)
+    a = p["metrics"]["analytical_roofline"]
+    assert a["concurrent_waves_per_cu_cap"] == 12
+    assert a["resource_relief_waves_per_cu"] == 18
+    assert "resource_pressure" in labels(p)
+    row["grid"] = [1600,1,1]
+    assert profile(row)["metrics"]["analytical_roofline"]["resource_relief_waves_per_cu"] == 24
+
+
+def test_selected_physical_action_belongs_to_tag_and_does_not_choose_implementation():
+    from agent.hip_forge_roles import m2_schema, m2_steps
+    g = {"weakest":1., "mechanisms":["catalog/family=a","custom_hip_patch","slot_patch/CORE"],
+         "bottleneck_profile":{"ranked_tags":["cu_underfilled","resource_pressure"]}}
+    spec = m2_schema({"g":g}, hardware=True)["properties"]
+    assert set(spec["tag_0"]["enum"]) == {k+"/"+v for k in g["bottleneck_profile"]["ranked_tags"]
+                                         for v in hw.ACTIONS[k]}
+    for choice in g["mechanisms"]:
+        reply = dict(rank_0=1, tag_0="cu_underfilled/partition_work", choice_0=choice, idea_0="Improve mapping")
+        d, = m2_steps({"g":g}, reply, stage=1, hardware=True)
+        assert d["bottleneck"]=="cu_underfilled" and d["strategy"]=="partition_work"
+        assert d["choice"]=="g::"+choice
+    g["bottleneck_profile"]["ranked_tags"] = []
+    assert m2_schema({"g":g},hardware=True)["properties"]["tag_0"]["enum"] == ["unknown/inspect"]
+
+
 def test_tiny_work_has_a_small_absolute_gap_even_at_near_zero_logical_bandwidth():
     peaks = dict(copy_gb_s=1000., fp32_tf_s=20., launch_floor_us=3.)
     work = dict(logical_bytes=512, flops=256, arithmetic="fp32")
@@ -499,7 +545,7 @@ def test_independent_current_source_hardware_payload_and_judge_choice(key):
         raw = {}
         for i, _ in enumerate(groups):
             raw.update({f"rank_{i}":len(groups)-i, f"idea_{i}":"Edit thread mapping",
-                        f"tag_{i}":"cu_underfilled", f"choice_{i}":"custom_hip_patch"})
+                        f"tag_{i}":"cu_underfilled/more_blocks", f"choice_{i}":"custom_hip_patch"})
         invoke.return_value = raw
         context = dict(arm="M2", planner="hw_bottleneck", model="test", task_key=key)
         state = dict(stage=1, plans=0, pending=[])
@@ -508,6 +554,7 @@ def test_independent_current_source_hardware_payload_and_judge_choice(key):
         judge = invoke.call_args.kwargs["payload"]
         assert d["choice"] == judge["groups"][-1]["group"]+"::custom_hip_patch"
         assert d["bottleneck"] == "cu_underfilled"
+        assert d["strategy"] == "more_blocks"
         assert judge["sources"] and "more_blocks" in judge["actions"]["cu_underfilled"]
         assert judge["catalog_knobs"]
         assert judge["contract"]["output_initialization"] == "unspecified"
@@ -523,6 +570,7 @@ def test_independent_current_source_hardware_payload_and_judge_choice(key):
         problem = {"stage":"gate1_compile", "diagnostic":"error "+members[rid][0]["shape_id"]}
         spec = proposal_schema(key, menu[rid][0], "ticket")
         coder = roles.hw_coder_payload(p, locked, groups[rid], d, failures, spec, problem)
+        assert coder["intent"]["strategy"] == "more_blocks"
         assert coder["parent"]["source"] == variant_for(p,rid).hip_source
         assert coder["last_stall_reason"][rid] == "repair_stall"
         assert coder["knobs"] and coder["current_failure"]["stage"] == "gate1_compile"

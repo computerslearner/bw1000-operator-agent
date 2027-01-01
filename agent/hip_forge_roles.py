@@ -151,7 +151,10 @@ def m2_schema(groups, *, hardware=False):
     for i, rid in enumerate(sorted(groups) if hardware else m2_order(groups)):
         fields[f"rank_{i}"] = {"type": "integer", "enum": list(range(1, len(groups)+1))}
         if hardware:
-            fields[f"tag_{i}"] = enum(groups[rid]["bottleneck_profile"]["ranked_tags"] or ["unknown"])
+            from agent.hip_forge_bottleneck import action_menu
+            menu = action_menu(groups[rid]["bottleneck_profile"]["ranked_tags"])
+            fields[f"tag_{i}"] = enum([tag+"/"+strategy for tag in menu for strategy in menu[tag]]
+                                      or ["unknown/inspect"])
         fields[f"choice_{i}"] = enum(groups[rid]["mechanisms"] if hardware else m2_choices(groups[rid]))
         fields[f"idea_{i}"] = STRING
     return schema(fields)
@@ -168,7 +171,7 @@ def m2_steps(groups, raw, *, stage, hardware=False):
                       "rank": raw[f"rank_{i}"], "stage": stage,
                       "falsifier": "No direct full-call gain while preserving all affected branches."})
         if hardware:
-            steps[-1]["bottleneck"] = raw[f"tag_{i}"]
+            steps[-1]["bottleneck"], steps[-1]["strategy"] = raw[f"tag_{i}"].split("/")
     return sorted(steps, key=lambda r: (r["rank"], groups[target_of(r["choice"])[0]]["weakest"]))
 
 
@@ -402,13 +405,13 @@ def m2_coder_payload(data, history, group):
 
 HW_PLAN = (
     "You are the hardware Judge. Rank all groups independently (distinct rank_i starting at 1). "
-    "For each i choose one observed tag_i or unknown when absent, one legal choice_i and a testable idea_i "
-    "under 24 words citing the signal and executable change. Inspect current source, launch and measured "
+    "Choose a physical tag_i (bottleneck/strategy), then a legal implementation choice_i. Write a testable "
+    "idea_i under 24 words naming a numeric signal and a change that can affect it. Inspect current source and "
     "deficits. Rank by slow shapes, blockers and wall_gap_us. Stage 1 covers groups, stage 2 revisits gaps. "
     "Hypotheses can coexist. An estimate is never a dynamic counter. Test the physical cause, not a fixed recipe. "
     "Inspect catalog_knobs. A catalog choice fixes one knob, Coder selects the rest. Prefer an inexpensive "
     "catalog trial if its knobs cover your idea. If a required change is missing or after two_parameter_misses, "
-    "consider a core slot or custom HIP. Name the knob or the missing capability. A split/ choice only routes "
+    "consider a core slot or custom HIP. Cite the knob or missing capability. A split/ choice only routes "
     "measured mixed gains. Output starts undefined. One writer per output. No atomic accumulation, cross-block "
     "merge, split-K, new kernels or workspace. With zero additional_independent_blocks, improve local latency. "
     "Never repeat tried_knobs_by_target, use last_stall_reason. "
@@ -420,6 +423,7 @@ HW_CODE = (
     " Test the selected hardware hypothesis against the live source and tagged observations. "
     "Use all shapes in the group. Reason about mapping, bounds, resources and data movement. "
     "Compare measured peer trials only when the physical bottlenecks agree. "
+    "Check that your launch geometry or executable code changes the selected physical factor. "
     "No output initialization or partial merge exists. Never use atomic output updates or split a dependent "
     "result across blocks. Give every result one writer. Unknown metrics are unavailable."
 )
@@ -570,7 +574,9 @@ def _hw_common(current, groups, history, *, helpers=False):
                      "wall_gap_us=max(0,wall-max(launch,logical IO/copy,reference FLOPs/dense peak)). "
                      "Independent work excludes duplicated reductions. Waves/result assumes uniform mapping. "
                      "Check source for cross-wave communication. Low logical BW can reflect launch latency. "
-                     "16B row alignment assumes aligned base. Active lanes=block packing. Grid supply and static "
+                     "With resource_relief_waves_per_cu=0, reducing registers or LDS alone cannot raise the wave "
+                     "cap at this launch. Check spills separately. 16B alignment assumes aligned base. "
+                     "Active lanes=block packing. Grid supply and static "
                      "limits do not measure occupancy. ALU percentage does not measure MMAC utilization."}
 
 
@@ -615,7 +621,7 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
     parent = variant_for(current, rid)
     data = _hw_common(current, {rid: group}, history, helpers=not mechanism.startswith("catalog/"))
     data.update(binding={"regime": rid, "mechanism": mechanism, "identity": digest(locked)},
-                intent={k: decision[k] for k in ("bottleneck", "hypothesis", "events", "stage")},
+                intent={k: decision[k] for k in ("bottleneck", "strategy", "hypothesis", "events", "stage")},
                 bottleneck_profile=_hw_profile(group), recent=_hw_recent(group, rid, history),
                 peers=hw_peer_feedback(history, rid),
                 parent={"source": parent.hip_source, "launch": parent.launch_spec.to_dict()})

@@ -281,7 +281,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     failure = None
     record.update(target=target, mechanism=mechanism, action=action, attempts=[])
     if hardware:
-        record.update(bottleneck=decision["bottleneck"], profile_sha256=digest(group["bottleneck_profile"]))
+        record.update(bottleneck=decision["bottleneck"], strategy=decision["strategy"],
+                      profile_sha256=digest(group["bottleneck_profile"]))
     if arm == "M2":
         record.update(stage=decision["stage"], intent=decision["hypothesis"], batch=decision["batch"],
                       source_group=locked["source"],

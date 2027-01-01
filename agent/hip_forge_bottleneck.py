@@ -230,14 +230,24 @@ def bottleneck_profile(row, work, calibration, pmc):
     waste = calc("tail_waste_pct", 100.*(slots-blocks)/slots)
     wave = static.get("wavefront_size") or hw["wavefront_size"]
     results = calc("reduction_results", work.get("reduction_results"))
-    per_result = calc("waves_per_result_estimate",
-                      blocks*math.ceil(threads/wave)/results if results and blocks <= results else None)
-    lanes = calc("active_lanes_pct", 100.*threads/(math.ceil(threads/wave)*wave))
+    waves = math.ceil(threads/wave)
+    per_result = calc("waves_per_result_estimate", blocks*waves/results if results and blocks <= results else None)
+    lanes = calc("active_lanes_pct", 100.*threads/(waves*wave))
     # A grid may reach all CUs but supply very few waves. Never report this as occupancy.
-    supply = calc("grid_wave_supply_pct", min(100., 100.*blocks*math.ceil(threads/wave) /
-                                              (count * hw["max_waves_per_cu"])))
+    issued = calc("grid_waves_per_cu", blocks*waves/count)
+    supply = calc("grid_wave_supply_pct", min(100., 100.*issued/hw["max_waves_per_cu"]))
     bound, limiter = _residency(static, threads, row.get("dynamic_lds_bytes"), hw)
     calc("resident_waves_upper_bound", bound)
+    # Counterfactual for this exact grid and block. Relax only modeled resource constraints,
+    # respecting whole workgroups even when the wave limit is not divisible by block waves.
+    cap = min(issued, bound) if bound else None
+    full = min(issued, hw["max_waves_per_cu"] // waves * waves)
+    known = (bound and static.get("vgpr_count") and static.get("sgpr_count")
+             and static.get("group_segment_fixed_size") is not None and row.get("dynamic_lds_bytes") is not None)
+    calc("concurrent_waves_per_cu_cap", cap)
+    calc("resource_relief_waves_per_cu", full-cap if known else None)
+    if known and issued < bound:
+        limiter = "grid"
     calc("limiting_resource", limiter)
     volume, flops = work.get("logical_bytes"), work.get("flops")
     bw = calc("logical_gb_s", volume/us/1e3 if volume else None)
@@ -267,15 +277,17 @@ def bottleneck_profile(row, work, calibration, pmc):
             if evidence[k]["value"] is not None and evidence[k] not in item["evidence"]:
                 item["evidence"].append(evidence[k])
 
+    concurrency = ("grid_waves_per_cu", "concurrent_waves_per_cu_cap", "resource_relief_waves_per_cu",
+                   "resident_waves_upper_bound", "limiting_resource")
     if blocks < count or waste >= THRESHOLDS["tail_waste_pct"]:
         flag("cu_underfilled", max(100-reach, waste)/100, "grid_blocks", "cu_reach_pct", "tail_waste_pct",
-             "output_elements", "independent_work_items", "additional_independent_blocks")
+             "output_elements", "independent_work_items", "additional_independent_blocks", *concurrency)
     if supply <= THRESHOLDS["resident_pct"]:
         flag("cu_underfilled", 1-supply/100, "grid_wave_supply_pct", "grid_blocks", "threads",
-             "output_elements", "independent_work_items", "additional_independent_blocks")
+             "output_elements", "independent_work_items", "additional_independent_blocks", *concurrency)
     if bound and 100.*bound/hw["max_waves_per_cu"] <= THRESHOLDS["resident_pct"]:
         for tag in ("cu_underfilled", "resource_pressure"):
-            flag(tag, 1-bound/hw["max_waves_per_cu"], "resident_waves_upper_bound", "limiting_resource",
+            flag(tag, 1-bound/hw["max_waves_per_cu"], *concurrency,
                  "threads", "vgpr_count", "sgpr_count", "group_segment_fixed_size", "dynamic_lds_bytes")
     for k in ("vgpr_spill_count", "sgpr_spill_count", "private_segment_fixed_size"):
         if (static.get(k) or 0) > 0:
