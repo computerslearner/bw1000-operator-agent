@@ -47,6 +47,7 @@
 | 两道矩阵题第一次 M/K 的 70 份物化源码静态回放 | `cohort-015d34298/observations/q07-repetition/coverage-matrices.json` | `coverage-check-015d34298.json` · `2c6d03e6536fbe2b374f2779aeef9db3370e94a955a3b7be52246d7e569b3c11` |
 | 首 27 份回执逐候选与实际路由对齐检查 | `cohort-015d34298/observations/q07-safety/audit-d5f5279ca72c/` | `alignment-initial-015d34298.json` · `be3c6b146c38d3e6da3653611f3c7dd3cdf7c88101198699bee3c2c8e9fe5b7a` |
 | 前 11 条轨迹的 37 个修复请求离线验证 | `cohort-015d34298/observations/q07-repetition/repair-policy.json` | `repair-policy-015d34298.json` · `6cc932ea9bdeb658a067fce1b934c13f201418d62b71aba6600ac76c59b496ae` |
+| 硬件规划器与 M2 同卡同 C0 对照，四题三起点，12 对均终验，旧试跑分区保留，仅开发观测 | `hwconverge-5a2d40f03/observations/` | `hwconverge-5a2d40f03.json` · `e61b51233f55c180ae81ea14f3ac3a54c24c8d5e1c7ff9570b9d10885984f24b` |
 
 <a id="hip-forge-rmsnorm-card"></a>
 ## 2026-12-31 HIP-Forge Q01 与 Q02 单题实卡
