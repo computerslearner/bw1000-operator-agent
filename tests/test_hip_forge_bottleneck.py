@@ -131,6 +131,7 @@ def test_meta_graph_counts_arithmetic_and_row_alignment_without_input_values():
     calc = hw.logical_work(lambda a, b: operator.matmul(a.float(), b.float()).half(), (x, y))
     assert calc["flops"] == 2*7*33*5 and calc["arithmetic"] == "fp32"
     assert calc["logical_bytes"] == 2*(7*33+33*5+7*5)
+    assert calc["output_elements"] == 7*5
     assert calc["aligned_vec_eligible"] is False
     assert hw.logical_work(lambda a: a.float().sum(-1), (x,))["flops"] == 7*32
     assert hw.logical_work(lambda a: (a.float().square().mean(-1)+1.).rsqrt(), (x,))["flops"] == 7*(33*2+2)
@@ -173,6 +174,27 @@ def test_only_metadata_from_uniform_inputs_enters_logic(tmp_path):
     assert result["row"]["flops"] == 18
     assert result["row"]["logical_bytes"] == (3*7+3)*4
     assert str(path) not in json.dumps(result)
+
+
+def test_no_extra_output_parallelism_in_single_writer_launch():
+    row = example(grid=[8, 1, 1])
+    p = profile(row, work={"output_elements": 8})
+    assert p["metrics"]["analytical_roofline"]["additional_independent_blocks"] == 0
+    assert any(e["field"] == "output_elements" and e["value"] == 8
+               for e in labels(p)["cu_underfilled"]["evidence"])
+    q = profile(row, work={"output_elements": 128})
+    assert q["metrics"]["analytical_roofline"]["additional_independent_blocks"] == 120
+    assert profile(row)["metrics"]["unknown"]["additional_independent_blocks"] is None
+
+
+def test_unsupported_global_accumulation_is_debugger_feedback():
+    from agent.hip_forge_roles import hw_write_feedback
+    with pytest.raises(ValueError, match="single writer"):
+        hw_write_feedback({"kernel_body":"atomicAdd(output + j, x);"})
+    with pytest.raises(ValueError, match="single writer"):
+        hw_write_feedback({"replacement_code":"atomicAdd(&output[j], v);"})
+    hw_write_feedback({"kernel_body":"// no atomicAdd(output, 0)\noutput[i] = y;"})
+    hw_write_feedback({"action":"instantiate_skeleton"})
 
 
 def test_latency_hiding_requires_real_counters_and_static_pressure():
@@ -259,6 +281,13 @@ def test_independent_current_source_hardware_payload_and_judge_choice(key):
         assert d["choice"] == judge["groups"][-1]["group"]+"::custom_hip_patch"
         assert d["bottleneck"] == "cu_underfilled"
         assert judge["sources"] and "more_blocks" in judge["actions"]["cu_underfilled"]
+        assert judge["catalog_knobs"]
+        assert judge["contract"]["output_initialization"] == "unspecified"
+        assert judge["contract"]["partial_merge"] == "unavailable"
+        expected = proposal_schema(key, menu[rid][0], "ticket")["properties"]
+        assert set(expected) - {"steps","risk","action","ticket"} <= set(judge["catalog_knobs"])
+        assert "atomic" in roles.HW_PLAN.lower()
+        assert "atomic" in roles.HW_CODE.lower()
         assert "custom_hip_patch" in judge["groups"][0]["choices"]
         assert judge["groups"][0]["bottleneck_profile"]["shapes"][0]["static_elf"]["vgpr_count"] == 32
         assert len(json.dumps(judge).encode()) < 59000

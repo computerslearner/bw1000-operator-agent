@@ -406,17 +406,31 @@ HW_PLAN = (
     "under 24 words citing the signal and executable change. Inspect current source, launch and measured "
     "deficits. Prioritize slow shapes and blockers. Stage 1 covers groups, stage 2 revisits unresolved gaps. "
     "Hypotheses can coexist. An estimate is never a dynamic counter. Test the physical cause, not a fixed recipe. "
-    "Use catalog knobs when they address it. If they cannot or after two_parameter_misses, actively consider "
-    "a core slot or custom HIP algorithm. A split/ choice only routes measured mixed gains. No cross-block "
-    "merge, new kernels or workspace. Never repeat tried_knobs_by_target, use last_stall_reason. "
+    "Inspect catalog_knobs. A catalog choice fixes one knob, Coder selects the rest. Prefer an inexpensive "
+    "catalog trial if its knobs cover your idea. If a required change is missing or after two_parameter_misses, "
+    "consider a core slot or custom HIP. Name the knob or the missing capability. A split/ choice only routes "
+    "measured mixed gains. Output starts undefined. One writer per output. No atomic accumulation, cross-block "
+    "merge, split-K, new kernels or workspace. With zero additional_independent_blocks, improve local latency. "
+    "Never repeat tried_knobs_by_target, use last_stall_reason. "
     "No shape IDs, exact-size branches or altered arithmetic. Only measured tests can promote."
 )
 
 HW_CODE = (
     " Test the selected hardware hypothesis against the live source and tagged observations. "
     "Use all shapes in the group. Reason about mapping, bounds, resources and data movement. "
-    "Unknown metrics are unavailable. Do not assert a speedup before measurement."
+    "No output initialization or partial merge exists. Never use atomic output updates or split a dependent "
+    "result across blocks. Give every result one writer. Unknown metrics are unavailable."
 )
+
+
+def hw_write_feedback(proposal):
+    """Return a repairable ABI diagnostic before testing an unsupported partial-output merge."""
+    from optimization.hip_gfx936_library import _strip_cpp_comments_and_strings
+    body = "\n".join(proposal.get(k, "") for k in ("kernel_body", "device_helpers", "replacement_code"))
+    code = _strip_cpp_comments_and_strings(body)
+    if re.search(r"\b(?:atomic\w+|__\w*atomic\w*)\s*\([^,;]*\boutput\b", code):
+        raise ValueError("Output is uninitialized, use a single writer per result. "
+                         "Combine contributions inside one block, then overwrite the result.")
 
 
 def _hw_contract(current, *, helpers=False):
@@ -431,6 +445,7 @@ def _hw_contract(current, *, helpers=False):
     _, policy = get_task_adapter(current.task_key).load_contract("all", shape_spec=SPEC)
     contract = {k: raw[k] for k in ("required_signature", "axes", "args", "precision_rules")}
     contract["tolerance"] = {k: policy["tolerance"][k] for k in ("atol", "rtol")}
+    contract.update(output_initialization="unspecified", partial_merge="unavailable")
     contract["device_limits"] = {k: HARDWARE[k] for k in (
         "arch", "compute_units", "wavefront_size", "max_threads_per_block",
         "lds_bytes_per_block", "lds_bytes_per_cu", "vgpr_max", "sgpr_max", "max_waves_per_cu")}
@@ -476,7 +491,16 @@ def _hw_common(current, groups, history, *, helpers=False):
 
 
 def hw_plan_payload(current, groups, history, stage, remaining):
+    from agent.hip_forge_actions import proposal_schema
     data = _hw_common(current, groups, history)
+    # Derive legal capabilities from the very same grammar as the Coder. The union is an
+    # overview, never a Cartesian product or a list of selected configurations.
+    domains = {}
+    for m in sorted({m for g in groups.values() for m in g["mechanisms"] if m.startswith("catalog/")}):
+        for name, field in proposal_schema(current.task_key, m, "plan")["properties"].items():
+            if "enum" in field and name not in ("ticket", "action"):
+                domains.setdefault(name, set()).update(field["enum"])
+    data["catalog_knobs"] = {name: sorted(values) for name, values in domains.items()}
     rows, sources = [], {}
     for i, rid in enumerate(sorted(groups)):
         g = groups[rid]

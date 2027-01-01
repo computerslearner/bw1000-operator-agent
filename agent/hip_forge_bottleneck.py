@@ -28,7 +28,7 @@ ELF = ("vgpr_count", "sgpr_count", "vgpr_spill_count", "sgpr_spill_count",
 ACTIONS = {
     "cu_underfilled": {
         "more_blocks": "Reduce tile size or distribute independent work over more blocks. Balance reuse.",
-        "partition_work": "Repartition work across blocks without inter-block dependencies."},
+        "partition_work": "Partition disjoint outputs only. At the output limit, reduce latency within each block."},
     "resource_pressure": {
         "trim_live_state": "Reduce per-thread caching, unrolling, tile size or live prefetch depth.",
         "shrink_lds": "Stage smaller tiles or fewer buffers. Check the next image for spills."},
@@ -95,7 +95,7 @@ def logical_work(reference, inputs):
             continue
         ops[str(name)] += cost
     dtype = {torch.float32: "fp32", torch.float16: "fp16"}.get(next(iter(precision))) if len(precision) == 1 else None
-    return {"logical_bytes": logical, "flops": None if unknown else sum(ops.values()),
+    return {"logical_bytes": logical, "output_elements": result.numel(), "flops": None if unknown else sum(ops.values()),
             "arithmetic": dtype, "flop_terms": dict(ops), "unsupported": unknown,
             "row_pitch_bytes": pitches, "aligned_vec_eligible": all(p % 16 == 0 for p in pitches) if pitches else None}
 
@@ -178,6 +178,8 @@ def bottleneck_profile(row, work, calibration, pmc):
     us = row["us"]
     threads = row["threads"]
     blocks = calc("grid_blocks", math.prod(row["grid"]))
+    outputs = calc("output_elements", work.get("output_elements"))
+    calc("additional_independent_blocks", max(0, outputs-blocks) if outputs else None)
     count = hw["compute_units"]
     reach = calc("cu_reach_pct", min(100., 100.*blocks/count))
     calc("blocks_per_cu", blocks/count)
@@ -210,7 +212,8 @@ def bottleneck_profile(row, work, calibration, pmc):
                 item["evidence"].append(evidence[k])
 
     if blocks < count or waste >= THRESHOLDS["tail_waste_pct"]:
-        flag("cu_underfilled", max(100-reach, waste)/100, "grid_blocks", "cu_reach_pct", "tail_waste_pct")
+        flag("cu_underfilled", max(100-reach, waste)/100, "grid_blocks", "cu_reach_pct", "tail_waste_pct",
+             "output_elements", "additional_independent_blocks")
     if bound and 100.*bound/hw["max_waves_per_cu"] <= THRESHOLDS["resident_pct"]:
         for tag in ("cu_underfilled", "resource_pressure"):
             flag(tag, 1-bound/hw["max_waves_per_cu"], "resident_waves_upper_bound", "limiting_resource",

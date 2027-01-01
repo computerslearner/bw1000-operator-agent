@@ -14,7 +14,7 @@ from analysis.hip_forge_mechanism import difference
 from agent.hip_forge_promotion import challenge, checked_subset, inspect_unchanged, preserved
 from agent.hip_forge_roles import (
     HW_CODE, HW_PLAN, JUDGE, ModelFailure, binding, choices, duplicate_rejection, hw_coder_payload,
-    hw_plan_payload, invoke, judge_payload, judge_schema,
+    hw_plan_payload, hw_write_feedback, invoke, judge_payload, judge_schema,
     M2_PLAN, m2_coder_payload, m2_plan_payload, m2_schema, m2_steps, proposal_identity, proposal_memory, repair_binding,
     target_of, verify_binding,
 )
@@ -313,6 +313,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
             return None
         variant = None
         try:
+            if hardware:
+                hw_write_feedback(decoded)
             variant, knobs = materialize_action(current, locked, decoded, tag=tag, arm=arm, attempt=attempt,
                                                 slots=slots)
             save(step / "variant.json", variant.to_dict())
