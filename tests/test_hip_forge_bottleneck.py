@@ -187,6 +187,70 @@ def test_no_extra_output_parallelism_in_single_writer_launch():
     assert profile(row)["metrics"]["unknown"]["additional_independent_blocks"] is None
 
 
+def test_fused_consumers_share_statistics_and_do_not_multiply_independent_work():
+    x = torch.empty((128, 512), device="meta")
+    work = hw.logical_work(lambda a: a * a.mean(-1, keepdim=True), (x,))
+    assert work["output_elements"] == 128 * 512
+    assert work["reduction_results"] == 128 and work["terms_per_result"] == 512
+    p = profile(example(grid=[128, 1, 1]), work=work)
+    a = p["metrics"]["analytical_roofline"]
+    assert a["additional_independent_blocks"] == 0 and a["waves_per_result_estimate"] == 4
+    assert "sync_or_launch_bound" not in labels(p)
+    other = hw.logical_work(lambda a: a.mean(0).sum(), (x,))
+    assert other["reduction_results"] is None and other["terms_per_result"] is None
+
+
+def test_cross_wave_coordination_risk_requires_tiny_service_shared_state_and_a_collective():
+    peaks = dict(copy_gb_s=1000., fp32_tf_s=20., launch_floor_us=2.5)
+    x = torch.empty((256, 512), device="meta")
+    work = hw.logical_work(lambda a: a.sum(-1), (x,))
+    row = example(grid=[256, 1, 1], threads=256, dynamic_lds_bytes=32, us=14.)
+    p = profile(row, work=work, calibration=peaks)
+    assert p["labels"][0]["tag"] == "sync_or_launch_bound"
+    assert p["metrics"]["unknown"]["s_barrier_count"] is None
+    assert "memory_or_coalescing_bound" in labels(p)
+    evidence = labels(p)["sync_or_launch_bound"]["evidence"]
+    assert {"dynamic_lds_bytes", "waves_per_result_estimate", "launch_floor_us"} <= {e["field"] for e in evidence}
+    for changed in [dict(row, threads=64), dict(row, dynamic_lds_bytes=0)]:
+        assert "sync_or_launch_bound" not in labels(profile(changed, work=work, calibration=peaks))
+    big = dict(work, logical_bytes=10**9)
+    assert "sync_or_launch_bound" not in labels(profile(row, work=big, calibration=peaks))
+
+
+def test_repeated_l2_traffic_is_an_estimate_from_matched_bytes_not_dram_utilization():
+    work = hw.logical_work(lambda a: a + 1, (torch.empty((64, 128), device="meta"),))
+    p = profile(work=work, pmc={"l2_read_kb":64., "l2_write_kb":32.})
+    a = p["metrics"]["analytical_roofline"]
+    assert a["l2_read_amplification"] == 2 and a["l2_write_amplification"] == 1
+    evidence = labels(p)["memory_or_coalescing_bound"]["evidence"]
+    assert {"l2_read_kb", "logical_input_bytes", "l2_read_amplification"} <= {e["field"] for e in evidence}
+    assert p["metrics"]["unknown"]["dram_bytes"] is None
+    assert not labels(profile(work=work, pmc={"l2_read_amplification":2.}))
+
+
+def test_stride_and_row_pitch_are_independent_inputs_to_vector_eligibility():
+    x = torch.empty((128, 32), device="meta")[:, ::2]
+    work = hw.logical_work(lambda a: a * 3, (x,))
+    assert all(p % 16 == 0 for p in work["row_pitch_bytes"])
+    assert work["strided_last_axis"] is True and work["aligned_vec_eligible"] is False
+
+
+def test_measured_peer_feedback_is_local_to_the_history_and_never_copies_source():
+    from agent.hip_forge_roles import hw_peer_feedback
+    trial = dict(round=2, target="other", graph_key="present", mechanism="catalog/family=test",
+                 promote=True, timing={"private": {"median": 1.23}}, statuses={"private":"gain"},
+                 bottleneck="cu_underfilled", action="instantiate_skeleton", source="forbidden",
+                 attempts=[dict(proposal=dict(knobs={"threads":128},fingerprint="unused"))])
+    rows = [trial, dict(trial, target="failed", promote=False), dict(trial, target="own")]
+    examples = hw_peer_feedback(rows, "own")
+    assert examples == [dict(group="other", round=2, mechanism="catalog/family=test",
+                             tag="cu_underfilled", knobs={"threads":128}, measured_min_gain=1.23)]
+    assert hw_peer_feedback([], None) == []
+    assert hw_peer_feedback([dict(trial, graph_key=None)], None) == []
+    assert hw_peer_feedback([dict(trial, statuses={"private":"unstable"})], None) == []
+    assert "forbidden" not in json.dumps(examples)
+
+
 def test_unsupported_global_accumulation_is_debugger_feedback():
     from agent.hip_forge_roles import hw_write_feedback
     with pytest.raises(ValueError, match="single writer"):
@@ -261,6 +325,31 @@ def test_compact_context_retains_exact_sources_without_repeating_constants():
     assert len(json.dumps([common,compact])) < len(json.dumps(raw))
 
 
+def test_group_table_preserves_provenance_evidence_and_missing_counters():
+    from copy import deepcopy
+    from agent import hip_forge_roles as roles
+    data = []
+    for i in range(10):
+        p = profile(example(grid=[10+i, 1, 1], us=4+i),
+                    work={"logical_bytes": 1000*(i+1), "flops": 3000*(i+1), "arithmetic": "fp32"},
+                    calibration={"copy_gb_s": 900., "fp32_tf_s": 20., "launch_floor_us": 2.},
+                    pmc={"l2_hit_pct": 12.34} if i == 2 else {})
+        data.append(roles._hw_profile(dict(bottleneck_profile=dict(shapes=[p], ranked_tags=list(labels(p))))))
+    compact = deepcopy(data)
+    keys = roles.hw_tables(compact)
+    assert len(json.dumps([keys,compact])) < .6*len(json.dumps(data))
+    for a, b in zip(data, compact):
+        before, after = a["shapes"][0], b["shapes"][0]
+        for kind in ("static_elf","analytical_roofline","measured","unknown"):
+            fields = after.get(kind, {})
+            if isinstance(fields, list):
+                fields = dict(zip(keys["metric_columns"][kind], fields, strict=True))
+            assert before[kind] == {**keys["common_metrics"][kind], **fields}
+        assert before["labels"] == [dict(keys["label_evidence"][item["ref"]], gap=item["gap"])
+                                    for item in after["labels"]]
+        assert after["dims"] == before["dims"]
+
+
 def test_prior_invalid_combo_and_repair_do_not_reappear_in_hw_action_grammar():
     from agent.hip_forge_search import hw_launch_options
     from agent.hip_forge_actions import decode_proposal, proposal_schema
@@ -329,6 +418,20 @@ def test_recent_feedback_retains_static_resource_deltas_and_actual_failed_stage(
     result = _hw_recent(group,"g",rows)[0]
     assert result["static_elf_changes"] == [{"vgpr_count":[32,64]}]
     assert "private" not in json.dumps(result)
+
+
+def test_source_failure_memory_distinguishes_prior_idea_from_observed_image_and_launch():
+    from agent.hip_forge_roles import _hw_recent
+    group = {"details":[{"shape":"private","dims":[256,512]}]}
+    trial = dict(round=3, target="g", mechanism="custom_hip_patch", promote=False,
+                 action="custom_hip_patch", intent="Test wider loads for private", source="do not forward",
+                 reasons=["private:current:flat"], isa_delta={"private":{"same_launch":True,"same_text":False}})
+    r = _hw_recent(group, "g", [trial])[0]
+    assert r["prior_hypothesis"] == "Test wider loads for [256, 512]"
+    assert r["static_elf_identity_confirmed"] == [False] and r["measured_launch_changed"] == [False]
+    assert "private" not in json.dumps(r) and "do not forward" not in json.dumps(r)
+    failed = _hw_recent(group, "g", [dict(trial, isa_delta={})])[0]
+    assert "static_elf_identity_confirmed" not in failed and "measured_launch_changed" not in failed
 
 
 def test_explicit_planner_pair_shares_local_origin_caps_and_rejects_missing_c0(tmp_path):

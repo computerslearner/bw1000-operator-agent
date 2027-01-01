@@ -21,7 +21,7 @@ def _hardware():
 HARDWARE = _hardware()
 # Screening heuristics only. These never participate in correctness or promotion.
 THRESHOLDS = dict(tail_waste_pct=25, resident_pct=25, effective_pct=50, stall_pct=50,
-                  launch_multiple=1.5, active_lanes_pct=50, short_barrier_multiple=2)
+                  launch_multiple=1.5, active_lanes_pct=50, short_barrier_multiple=2, traffic_multiple=1.5)
 ELF = ("vgpr_count", "sgpr_count", "vgpr_spill_count", "sgpr_spill_count",
        "group_segment_fixed_size", "private_segment_fixed_size", "max_flat_workgroup_size",
        "wavefront_size", "s_barrier_count")
@@ -71,9 +71,12 @@ def logical_work(reference, inputs):
     result = ShapeProp(graph).propagate(*inputs)
     tensors = (*inputs, result)
     pitches = [x.stride(-2)*x.element_size() for x in tensors if x.ndim >= 2 and x.shape[-1] > 1]
-    logical = sum(x.numel()*x.element_size() for x in tensors)
+    strided = any(x.stride(-1) != 1 for x in tensors if x.ndim and x.shape[-1] > 1)
+    misaligned = any((x.storage_offset()*x.element_size()) % 16 for x in tensors)
+    read = sum(x.numel()*x.element_size() for x in inputs)
+    write = result.numel()*result.element_size()
     ops, precision = defaultdict(int), set()
-    unknown = []
+    unknown, reductions = [], []
     for node in graph.graph.nodes:
         if node.op in ("placeholder", "output"):
             continue
@@ -86,7 +89,10 @@ def logical_work(reference, inputs):
         if name in (operator.matmul.__name__, "mm", "bmm"):
             cost = 2*n*node.args[0].meta["tensor_meta"].shape[-1]
         elif name in ("sum", "mean"):
-            cost = math.prod(node.args[0].meta["tensor_meta"].shape) - (n if name == "sum" else 0)
+            size = math.prod(node.args[0].meta["tensor_meta"].shape)
+            cost = size - (n if name == "sum" else 0)
+            if n and size > n and size % n == 0:
+                reductions.append((n, size // n))
         elif name in ("add", "sub", "mul", "div", "truediv", "neg", "exp", "square", "rsqrt", "sqrt",
                       "reciprocal", "relu", "sigmoid", "silu"):
             cost = n * {"sigmoid": 3, "silu": 4}.get(name, 1)
@@ -95,9 +101,20 @@ def logical_work(reference, inputs):
             continue
         ops[str(name)] += cost
     dtype = {torch.float32: "fp32", torch.float16: "fp16"}.get(next(iter(precision))) if len(precision) == 1 else None
-    return {"logical_bytes": logical, "output_elements": result.numel(), "flops": None if unknown else sum(ops.values()),
+    # A broadcast consumer may have many more elements than the distinct statistics it needs.
+    # Count independent units without duplicating that work. Multiple reductions are ambiguous.
+    results, terms = reductions[0] if len(reductions) == 1 and not unknown else (None, None)
+    units = None if reductions or unknown else result.numel()
+    if results:
+        units = min(results, result.numel())
+    eligible = all(p % 16 == 0 for p in pitches) if pitches else None
+    if strided or misaligned:
+        eligible = False
+    return {"logical_bytes": read+write, "logical_input_bytes": read, "logical_output_bytes": write,
+            "output_elements": result.numel(), "independent_work_items": units,
+            "reduction_results": results, "terms_per_result": terms, "flops": None if unknown else sum(ops.values()),
             "arithmetic": dtype, "flop_terms": dict(ops), "unsupported": unknown,
-            "row_pitch_bytes": pitches, "aligned_vec_eligible": all(p % 16 == 0 for p in pitches) if pitches else None}
+            "row_pitch_bytes": pitches, "strided_last_axis": strided, "aligned_vec_eligible": eligible}
 
 
 def workloads(reference, input_names, cases):
@@ -190,23 +207,31 @@ def bottleneck_profile(row, work, calibration, pmc):
                 "processed_alu_instructions_pct", "lds_bank_conflict_pct", "l1_active_pct", "l2_write_stall_pct",
                 "dram_bytes", "dynamic_mmac_pct", "occupancy_pct", "pipeline_stall_pct"):
         add("measured", key, pmc.get(key))
-    for key in ("l2_read_amplification", "l2_write_amplification"):
-        calc(key, pmc.get(key))
+    for direction, field in (("read", "logical_input_bytes"), ("write", "logical_output_bytes")):
+        amount = calc(field, work.get(field))
+        size = metrics["measured"].get(f"l2_{direction}_kb")
+        key = f"l2_{direction}_amplification"
+        calc(key, size*1024/amount if size is not None and amount else pmc.get(key))
     for key in ("copy_gb_s", "fp32_tf_s", "fp16_tf_s", "launch_floor_us"):
         add("measured", key, calibration.get(key))
-    for key in ("logical_bytes", "flops", "arithmetic", "aligned_vec_eligible", "masked_stride"):
+    for key in ("logical_bytes", "flops", "arithmetic", "aligned_vec_eligible", "masked_stride",
+                "strided_last_axis", "terms_per_result"):
         calc(key, work.get(key))
     us = row["us"]
     threads = row["threads"]
     blocks = calc("grid_blocks", math.prod(row["grid"]))
     outputs = calc("output_elements", work.get("output_elements"))
-    calc("additional_independent_blocks", max(0, outputs-blocks) if outputs else None)
+    units = calc("independent_work_items", work.get("independent_work_items", outputs))
+    calc("additional_independent_blocks", max(0, units-blocks) if units else None)
     count = hw["compute_units"]
     reach = calc("cu_reach_pct", min(100., 100.*blocks/count))
     calc("blocks_per_cu", blocks/count)
     slots = math.ceil(blocks/count)*count
     waste = calc("tail_waste_pct", 100.*(slots-blocks)/slots)
     wave = static.get("wavefront_size") or hw["wavefront_size"]
+    results = calc("reduction_results", work.get("reduction_results"))
+    per_result = calc("waves_per_result_estimate",
+                      blocks*math.ceil(threads/wave)/results if results and blocks <= results else None)
     lanes = calc("active_lanes_pct", 100.*threads/(math.ceil(threads/wave)*wave))
     # A grid may reach all CUs but supply very few waves. Never report this as occupancy.
     supply = calc("grid_wave_supply_pct", min(100., 100.*blocks*math.ceil(threads/wave) /
@@ -244,10 +269,10 @@ def bottleneck_profile(row, work, calibration, pmc):
 
     if blocks < count or waste >= THRESHOLDS["tail_waste_pct"]:
         flag("cu_underfilled", max(100-reach, waste)/100, "grid_blocks", "cu_reach_pct", "tail_waste_pct",
-             "output_elements", "additional_independent_blocks")
+             "output_elements", "independent_work_items", "additional_independent_blocks")
     if supply <= THRESHOLDS["resident_pct"]:
         flag("cu_underfilled", 1-supply/100, "grid_wave_supply_pct", "grid_blocks", "threads",
-             "output_elements", "additional_independent_blocks")
+             "output_elements", "independent_work_items", "additional_independent_blocks")
     if bound and 100.*bound/hw["max_waves_per_cu"] <= THRESHOLDS["resident_pct"]:
         for tag in ("cu_underfilled", "resource_pressure"):
             flag(tag, 1-bound/hw["max_waves_per_cu"], "resident_waves_upper_bound", "limiting_resource",
@@ -256,12 +281,22 @@ def bottleneck_profile(row, work, calibration, pmc):
         if (static.get(k) or 0) > 0:
             flag("resource_pressure", 1., k)
     if work.get("aligned_vec_eligible") is False or work.get("masked_stride") is True:
-        flag("memory_or_coalescing_bound", .5, "aligned_vec_eligible", "masked_stride")
+        flag("memory_or_coalescing_bound", .5, "aligned_vec_eligible", "strided_last_axis", "masked_stride")
+    for direction, field in (("read", "logical_input_bytes"), ("write", "logical_output_bytes")):
+        key = f"l2_{direction}_amplification"
+        traffic = metrics["analytical_roofline"].get(key)
+        kb = f"l2_{direction}_kb"
+        if traffic and traffic >= THRESHOLDS["traffic_multiple"] and kb in measured and work.get(field):
+            flag("memory_or_coalescing_bound", 1-1/traffic, kb, field, key)
     if ridge is not None and ai is not None:
         common = ("arithmetic_intensity", "ridge_flop_per_byte", "copy_gb_s", peak_key, "us",
                   "roofline_service_us", "wall_gap_us")
         if ai < ridge and bp is not None and bp < THRESHOLDS["effective_pct"]:
-            flag("memory_or_coalescing_bound", min(possible, 1-bp/100), *common, "logical_gb_s", "effective_bw_pct")
+            # A low logical rate at very small volume can be a latency signal. Retain the
+            # bandwidth hypothesis, discounting its score by service time relative to launch.
+            weight = min(1., io_us/floor) if floor and io_us else 1.
+            flag("memory_or_coalescing_bound", weight*min(possible, 1-bp/100), *common,
+                 "logical_gb_s", "effective_bw_pct", "logical_transfer_us", "launch_floor_us")
         if ai >= ridge and cp is not None and cp < THRESHOLDS["effective_pct"]:
             flag("compute_or_pipeline_bound", min(possible, 1-cp/100), *common, "logical_tf_s", "effective_compute_pct")
     for k in ("lds_bank_conflict_pct", "l2_write_stall_pct"):
@@ -277,6 +312,13 @@ def bottleneck_profile(row, work, calibration, pmc):
         flag("sync_or_launch_bound", min(1., floor/us), "us", "launch_floor_us")
     if lanes < THRESHOLDS["active_lanes_pct"]:
         flag("sync_or_launch_bound", 1-lanes/100, "threads", "active_lanes_pct")
+    # Estimate coordination risk under a uniform partition. No barrier or stall count is inferred.
+    if (floor and per_result and per_result > 1 and io_us and math_us is not None
+            and max(io_us, math_us) <= floor*THRESHOLDS["short_barrier_multiple"]
+            and (static.get("group_segment_fixed_size") or row.get("dynamic_lds_bytes") or 0) > 0):
+        flag("sync_or_launch_bound", 1-1/per_result, "waves_per_result_estimate", "reduction_results",
+             "terms_per_result", "grid_blocks", "threads", "group_segment_fixed_size", "dynamic_lds_bytes",
+             "logical_transfer_us", "logical_math_us", "launch_floor_us")
     if (floor and us <= floor*THRESHOLDS["short_barrier_multiple"] and threads > wave
             and (static.get("s_barrier_count") or 0) > 0):
         flag("sync_or_launch_bound", min(1., floor/us), "threads", "us", "launch_floor_us", "s_barrier_count")

@@ -412,12 +412,14 @@ HW_PLAN = (
     "measured mixed gains. Output starts undefined. One writer per output. No atomic accumulation, cross-block "
     "merge, split-K, new kernels or workspace. With zero additional_independent_blocks, improve local latency. "
     "Never repeat tried_knobs_by_target, use last_stall_reason. "
+    "Prior hypotheses are unverified. Compare their outcomes before repeating a source strategy. "
     "No shape IDs, exact-size branches or altered arithmetic. Only measured tests can promote."
 )
 
 HW_CODE = (
     " Test the selected hardware hypothesis against the live source and tagged observations. "
     "Use all shapes in the group. Reason about mapping, bounds, resources and data movement. "
+    "Compare measured peer trials only when the physical bottlenecks agree. "
     "No output initialization or partial merge exists. Never use atomic output updates or split a dependent "
     "result across blocks. Give every result one writer. Unknown metrics are unavailable."
 )
@@ -459,7 +461,7 @@ def _hw_profile(group):
     source = group["bottleneck_profile"]
     shapes = []
     for row in source["shapes"]:
-        visible = {origin: {k: round(v, 5) if isinstance(v, float) else v for k, v in fields.items()}
+        visible = {origin: {k: float(format(v, ".5g")) if isinstance(v, float) else v for k, v in fields.items()}
                    for origin, fields in row["metrics"].items()}
         links = [{"tag": item["tag"], "gap": item["gap"], "evidence": [e["field"] for e in item["evidence"]]}
                  for item in row["labels"]]
@@ -482,6 +484,28 @@ def share_hw_fields(profiles):
     return common
 
 
+def hw_tables(profiles):
+    """Share repeated evidence links. Only pack fields with identical provenance and coverage."""
+    common = share_hw_fields(profiles)
+    rows = [r for p in profiles for r in p["shapes"]]
+    columns, labels = {}, []
+    for source in common:
+        names = list(rows[0][source])
+        if len(rows) >= 3 and names and all(r[source].keys() == rows[0][source].keys() for r in rows):
+            columns[source] = names
+            for r in rows:
+                r[source] = [r[source][k] for k in names]
+    for r in rows:
+        links = []
+        for item in r["labels"]:
+            definition = {"tag": item["tag"], "evidence": item["evidence"]}
+            if definition not in labels:
+                labels.append(definition)
+            links.append({"ref": labels.index(definition), "gap": item["gap"]})
+        r["labels"] = links
+    return {"common_metrics": common, "metric_columns": columns, "label_evidence": labels}
+
+
 def _hw_recent(group, rid, history):
     from agent.hip_forge_bottleneck import ELF
     rows = []
@@ -494,15 +518,45 @@ def _hw_recent(group, rid, history):
                      "rejections": sorted({r.split(":")[-1] for r in item.get("reasons", [])}),
                      "failed_stages": [a["stage"] for a in item.get("attempts", ()) if a.get("stage")],
                      "measured_parent_over_trial": direct if item.get("timing") else []})
-        changes = []
+        changes, identical, launches = [], [], []
+        idea = item.get("intent", "")
         for detail in group["details"]:
             change = item.get("isa_delta", {}).get(detail["shape"], {})
+            if idea:
+                idea = idea.replace(detail["shape"], str(detail["dims"]))
+            identical.append(change.get("same_text"))
+            launches.append(not change["same_launch"] if "same_launch" in change else None)
             before, after = change.get("static_before") or {}, change.get("static_after") or {}
             changes.append({k: [before[k], after[k]] for k in ELF
                             if k in before and k in after and before[k] != after[k]})
+        if item.get("action") in ("slot_patch", "custom_hip_patch"):
+            rows[-1]["prior_hypothesis"] = idea[:160]
+            if any(v is not None for v in identical):
+                rows[-1]["static_elf_identity_confirmed"] = identical
+                rows[-1]["measured_launch_changed"] = launches
         if any(changes):
             rows[-1]["static_elf_changes"] = changes
     return rows
+
+
+def hw_peer_feedback(history, target):
+    """Compact measured comparisons from the same trajectory. Never carry executable text."""
+    peers = {}
+    for trial in reversed(history):
+        group = trial.get("target")
+        if not group or group == target or group in peers or not trial.get("promote") or not trial.get("graph_key"):
+            continue
+        gains = [v["median"] for k, v in trial.get("timing", {}).items()
+                 if "median" in v and trial.get("statuses", {}).get(k) == "gain"]
+        if not gains:
+            continue
+        attempted = trial.get("attempts") or [{}]
+        knobs = attempted[-1].get("proposal", {}).get("knobs", {})
+        peers[group] = {"group": group, "round": trial["round"], "mechanism": trial["mechanism"],
+                        "tag": trial.get("bottleneck"), "knobs": knobs, "measured_min_gain": round(min(gains), 4)}
+        if len(peers) == 3:
+            break
+    return list(peers.values())
 
 
 def _hw_common(current, groups, history, *, helpers=False):
@@ -511,10 +565,13 @@ def _hw_common(current, groups, history, *, helpers=False):
     return {**proposal_memory(current, history, groups, m2=True), "actions": action_menu(tags),
             "contract": _hw_contract(current, helpers=helpers),
             "units": "us=median full call. vs_torch=PyTorch/HIP. Target 1.5. Evidence fields by source in "
-                     "each shape plus common_metrics shared by all shapes. Gap is heuristic. "
+                     "each shape plus common_metrics shared by all shapes. Arrays follow metric_columns by "
+                     "source. ref indexes label_evidence from zero. Gap is heuristic. "
                      "wall_gap_us=max(0,wall-max(launch,logical IO/copy,reference FLOPs/dense peak)). "
-                     "Row alignment requires 16B pitch. Active lanes mean block packing. Grid wave supply "
-                     "and static limits are not dynamic occupancy. ALU percentages are not MMAC utilization."}
+                     "Independent work excludes duplicated reductions. Waves/result assumes uniform mapping. "
+                     "Check source for cross-wave communication. Low logical BW can reflect launch latency. "
+                     "16B row alignment assumes aligned base. Active lanes=block packing. Grid supply and static "
+                     "limits do not measure occupancy. ALU percentage does not measure MMAC utilization."}
 
 
 def hw_plan_payload(current, groups, history, stage, remaining):
@@ -538,8 +595,8 @@ def hw_plan_payload(current, groups, history, stage, remaining):
                      "unblocks": g["unblocks"], "pending_gain": g["pending"],
                      "source_ref": ref, "launch": parent.launch_spec.to_dict(),
                      "bottleneck_profile": _hw_profile(g), "recent": _hw_recent(g, rid, history)})
-    data.update(stage=stage, remaining=remaining, groups=rows, sources={},
-                common_metrics=share_hw_fields([r["bottleneck_profile"] for r in rows]))
+    data.update(stage=stage, remaining=remaining, groups=rows, sources={}, peers=hw_peer_feedback(history, None),
+                **hw_tables([r["bottleneck_profile"] for r in rows]))
     # Multiple groups can share the same C0. Show it once. Large parents are excerpted for
     # planning only. The selected Coder always receives its complete current implementation.
     quota = max(0, 57000-len(json.dumps(data, ensure_ascii=False).encode())) // len(sources)
@@ -560,8 +617,9 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
     data.update(binding={"regime": rid, "mechanism": mechanism, "identity": digest(locked)},
                 intent={k: decision[k] for k in ("bottleneck", "hypothesis", "events", "stage")},
                 bottleneck_profile=_hw_profile(group), recent=_hw_recent(group, rid, history),
+                peers=hw_peer_feedback(history, rid),
                 parent={"source": parent.hip_source, "launch": parent.launch_spec.to_dict()})
-    data["common_metrics"] = share_hw_fields([data["bottleneck_profile"]])
+    data.update(hw_tables([data["bottleneck_profile"]]))
     if mechanism.startswith("catalog/"):
         data["knobs"] = {k: v["enum"] for k, v in spec["properties"].items()
                          if "enum" in v and k not in ("ticket", "action")}
