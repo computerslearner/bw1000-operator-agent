@@ -310,6 +310,8 @@ def worker(args):
             context["arm"] = args["arm"]
             if args.get("c0_separation"):
                 context["c0_separation"] = True
+            if args.get("c0_controls") and args["arm"] == "M2":
+                context["c0_controls"] = True
     elif args["experiment"] == "calibrate":
         context["arm"] = "M"
     elif args["experiment"] == "fixed":
@@ -391,6 +393,8 @@ def main(argv=None):
     parser.add_argument("--arm", choices=("M", "K", "F", "M2"))
     parser.add_argument("--c0-separation", action="store_true",
                         help="M2 experimental full-sample comparison against a noisy original graph")
+    parser.add_argument("--c0-controls", action="store_true",
+                        help="M2 paired non-regression for unchanged noisy C0 controls only")
     parser.add_argument("--safety", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--profile-initial", action="store_true")
