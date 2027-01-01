@@ -179,14 +179,16 @@ def control_watch(history):
 def run_challenge(*, engine, current, receipt, anchor, trial, context, history, budget, record, path,
                   verify, knobs):
     verify()
-    # When the recheck allowance is spent, prepay any known risky controls in
-    # the next direct pair. Only a fresh reload alert can use that evidence.
-    watch = control_watch(history) if context["arm"] == "M2" and budget.rechecks >= 2 else ()
+    # M2 holds the second recheck for the terminal comparison. Earlier alerts
+    # can still be included in the next paid pair, without additional retries.
+    m2 = context["arm"] == "M2"
+    can_repeat = budget.rechecks < (1 if m2 else 2)
+    watch = control_watch(history) if m2 and not can_repeat else ()
     result = challenge(
         engine=engine, parent=current, parent_eval=receipt, anchor_eval=anchor, trial=trial, folder=path,
         context=context, protected=protection(anchor, history),
         seen={r["graph_key"] for r in history if r.get("graph_key")}, watch=watch,
-        rechecks=int(budget.rechecks < 2), before_window=budget.window, before_build=budget.build)
+        rechecks=int(can_repeat), before_window=budget.window, before_build=budget.build)
     budget.rechecks += result["rechecks"]
     if "diagnostic" in result:
         return None, GateOutcome(False, result["reasons"][0], result["diagnostic"])

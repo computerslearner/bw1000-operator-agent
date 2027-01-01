@@ -213,6 +213,20 @@ def m2_installed(history, rid):
     return {"round": 0, "mechanism": "C0"}
 
 
+def wave_launch(knobs):
+    waves = knobs["threads_per_row"] // 64
+    return f"{waves}w/{knobs['rows_per_block']}r/{knobs['vec_width']}h"
+
+
+def residual_launch(history, rid):
+    # Use only the currently installed residual algorithm of this exact group.
+    installed = m2_installed(history, rid)
+    if installed["mechanism"] in ("catalog/accum_mode=bounded_split_fp32",
+                                  "catalog/accum_mode=compensated_fp32"):
+        return wave_launch(installed["knobs"])
+    return None
+
+
 def m2_row_costs(group, knobs):
     """Expose the grid vs load-parallelism tradeoff without choosing a launch."""
     dims = [r["dims"] for r in group["details"]]
@@ -300,6 +314,16 @@ def m2_plan_payload(current, groups, history, stage, remaining):
             rows[-1]["unblocks"] = item["unblocks"]
         if stage == 2 and current.task_key.startswith("matmul"):
             rows[-1]["installed"] = m2_installed(history, rid)
+        if stage == 2 and item["weakest"] < 1.5 and "catalog/accum_mode=fp32" in item["mechanisms"]:
+            launch = residual_launch(history, rid)
+            if launch and not any(x["mechanism"] == "catalog/accum_mode=fp32"
+                                  and wave_launch(x["knobs"]) == launch
+                                  for x in memory["tried_knobs_by_target"][rid]):
+                rows[-1]["accumulation_comparison"] = {
+                    "launch": launch,
+                    "hypothesis": "Residual arithmetic may limit throughput. Consider a direct fp32 comparison "
+                                  "at this installed launch before varying more launch parameters. "
+                                  "It must pass the same cancellation and accuracy tests."}
         if "masked_b_stride" in item["events"]:
             rows[-1]["source_opportunity"] = (
                 "Unaligned leading dimension disables vector loads. Consecutive lanes of the current "
@@ -354,6 +378,11 @@ def m2_coder_payload(data, history, group):
         family, choice = data["binding"]["mechanism"].split("/", 1)[1].split("=", 1)
         if family in data["knobs"]:
             data["knobs"][family] = [choice]
+        if mechanism == "catalog/accum_mode=fp32":
+            launch = residual_launch(history, rid)
+            if launch and launch in data["knobs"].get("launch_tuple", ()):
+                data["evidence"]["same_launch"] = launch
+                data["evidence"]["contrast"] = "Isolate the cost of residual arithmetic with all other knobs fixed."
         if "bm" in data["knobs"]:
             data["tile_cost"] = m2_tiles(group, data["knobs"])
             data["evidence"]["installed"] = m2_installed(history, rid)

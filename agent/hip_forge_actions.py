@@ -7,7 +7,7 @@ import json
 import re
 
 from agent.hip_forge_generation import _fragment, _RULES, materialize, numerical_contract, public_helpers, schema_for
-from agent.hip_forge_roles import STRING, enum, m2_row_costs, proposal_memory, schema, validate
+from agent.hip_forge_roles import STRING, enum, m2_row_costs, proposal_memory, schema, validate, wave_launch
 from agent.hip_forge_runtime import require
 from agent.hip_skeleton_agent import build_gen_coder_payload, materialize_candidate_variant
 from optimization.hip_geometry_routing import group_shapes, variant_for
@@ -119,8 +119,7 @@ def proposal_request(task, mechanism, tag, rejected, *, tried=(), wave_rows=Fals
         if any(all(r[k] == params[k] for k in compared) for r in rejected):
             continue
         if wave_rows:
-            waves = params["threads_per_row"] // 64
-            allowed.append(f"{waves}w/{params['rows_per_block']}r/{params['vec_width']}h")
+            allowed.append(wave_launch(params))
         else:
             allowed.append("/".join(map(str, values)))
     if not allowed:

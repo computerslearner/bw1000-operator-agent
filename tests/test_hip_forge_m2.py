@@ -150,6 +150,43 @@ class MultiStage(unittest.TestCase):
         self.assertEqual(costs["packet_cost"], [[1,50.,4], [2,25.,2]])
         self.assertNotIn("shape", str(costs))
 
+    def test_last_recheck_is_held_for_terminal_in_m2_only(self):
+        from agent.hip_forge_search import run_challenge
+        budget = sched.Ledger(sched.Limits(8, 32, 100000, 1000, 100, 100, 120, 300))
+        hist = [self.sample(control_alerts=["control"])]
+        for arm, used, expected in [("M2",0,1),("M2",1,0),("K",1,1),("F",1,1),("M",1,1)]:
+            budget.rechecks = used
+            with patch("agent.hip_forge_search.challenge",side_effect=sched.StopBudget("probe")) as run:
+                with self.assertRaises(sched.StopBudget):
+                    run_challenge(engine=None,current=None,receipt=None,anchor={"wall":{}},trial=None,
+                                  context={"arm":arm},history=hist,budget=budget,record={},path=None,
+                                  verify=lambda:None,knobs={})
+                self.assertEqual(run.call_args.kwargs["rechecks"],expected)
+                self.assertEqual(list(run.call_args.kwargs["watch"]),["control"] if not expected else [])
+
+    def test_reduction_can_isolate_accumulation_cost_at_its_own_measured_launch(self):
+        parent = build_safe_portfolio("reduce_sum_v1")
+        active = "catalog/accum_mode=compensated_fp32"
+        alternative = "catalog/accum_mode=fp32"
+        knobs = dict(threads_per_row=128,rows_per_block=1,vec_width=2,accum_mode="compensated_fp32")
+        good = self.sample(mechanism=active, promote=True, knobs=knobs)
+        hist = [good, self.sample(round=2,mechanism=active,knobs=dict(knobs,vec_width=8))]
+        group = dict(weakest=1.32,details=[],implementation="compensated_wave_fp32",
+                     mechanisms=[active,alternative,"custom_hip_patch"])
+        def plan_for(history):
+            groups = sched.m2_groups({self.rid:group},history,stage=2)
+            return roles.m2_plan_payload(parent,groups,history,2,5)["groups"][0]
+        row = plan_for(hist)
+        self.assertEqual(row["accumulation_comparison"]["launch"],"2w/1r/2h")
+        self.assertEqual(set(row["choices"]), set(group["mechanisms"]))
+        self.assertNotIn("accumulation_comparison",plan_for(hist[1:]))
+        data = dict(binding=dict(regime=self.rid,mechanism=alternative,context={"task_key":parent.task_key}),
+                    knobs={"launch_tuple":["2w/1r/2h","4w/1r/1h"]},parent={"source":"hidden"},contract={})
+        req = roles.m2_coder_payload(deepcopy(data),hist,group)
+        self.assertEqual(req["evidence"]["same_launch"],"2w/1r/2h")
+        data["knobs"]["launch_tuple"].remove("2w/1r/2h")
+        self.assertNotIn("same_launch",roles.m2_coder_payload(data,hist,group)["evidence"])
+
     def test_wave_units_preserve_the_full_reduction_catalog_and_charged_exclusions(self):
         from agent.hip_forge_actions import decode_proposal, proposal_request
         task, mech = "reduce_sum_v1", "catalog/accum_mode=fp32"
