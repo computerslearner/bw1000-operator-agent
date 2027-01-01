@@ -47,40 +47,6 @@ def checked_subset(pair, flags):
                          preserved({"shapes": {key: rows[key] for key in flags}}, flags))
 
 
-def c0_control_proof(folder, name, pair, sid, *, first=None):
-    """Check an identical noisy control for non-regression only. No dropped window or gain."""
-    passes = [(name, pair)] if first is None else [(name, first), (name + "-repeat", pair)]
-    proof = []
-    for path, raw in passes:
-        row = raw["shapes"][sid]
-        speeds = row.get("speedups", ())
-        if (row["status"] not in ("gain", "flat", "unstable") or len(speeds) != 3
-                or min(speeds) < 1 / 1.01 or median(speeds) < 1):
-            return []
-        windows = read(folder / path / "five_windows.json")
-        # measure() and replay() already checked both A/A windows and the three direct pairs.
-        noise = max(row["aa_drift"], *(w["summary"]["shapes"][sid]["reference"]["relative_iqr"]
-                                       for w in windows))
-        if row["status"] == "unstable" and noise <= NOISE:
-            return []
-        totals = [0., 0.]
-        count = 0
-        for window in windows[2:]:
-            report = read(window["report"]["path"])
-            timing = next(x for x in report["timing"]["shapes"] if x["shape_id"] == sid)
-            for i, side in enumerate(("reference", "candidate")):
-                samples = timing[side]["wall_group_mean_us"]["samples_us"]
-                totals[i] += sum(samples)
-                if i == 0:
-                    count += len(samples)
-        ratio = totals[0] / totals[1]
-        if ratio < 1 / 1.01:
-            return []
-        proof.append({"reference_noise": noise, "min_direct": min(speeds), "median_direct": median(speeds),
-                      "aggregate_ratio": ratio, "samples_per_side": count})
-    return proof
-
-
 def promising(rows, affected_ids):
     """Spend scarce repeat windows only where the edited branch shows a credible gain."""
     for sid in affected_ids:
@@ -213,28 +179,9 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
             return run(folder / (name + "-repeat"))
         return first
 
-    def controls_ok(raw, name, alerts):
-        for sid, alert in alerts.items():
-            if checked_subset(raw, {sid}):
-                continue
-            if (context.get("arm") != "M2" or not context.get("c0_controls") or inherited
-                    or alert["crossed"] or sid in domain
-                    or raw["shapes"][sid]["status"] != "unstable"):
-                return False
-            initial = graph_map(read(anchor_eval["report"]))
-            if initial[sid]["graph_sha256"] != graphs[sid]["graph_sha256"]:
-                return False
-            proof = c0_control_proof(folder, name, raw, sid, first=observation.get(name + "_first"))
-            if not proof:
-                return False
-            observation.setdefault("c0_controls", {}).setdefault(name, {})[sid] = proof
-        return True
-
     parent_pair = pair(parent_eval, "vs-parent", domain | set(early) | watch)
     observation["parent_pair"] = parent_pair
-    ok = (inherited_preserved(parent_pair, set(early) | inherited, observers) if inherited
-          else controls_ok(parent_pair, "vs-parent", early))
-    if not ok:
+    if not inherited_preserved(parent_pair, set(early) | inherited, observers):
         observation["local_gains"] = sorted(sid for sid in ids if parent_pair["shapes"][sid]["status"] == "gain")
         return finish("early_cross_branch_not_preserved")
     def scoring_view(raw, name):
@@ -292,9 +239,6 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
     flags = inspect_unchanged(parent_eval, confirmed, set(graphs) - ids, protected=protected)
     if flags:
         observation["unchanged_flags"] = flags
-    for sid in observation.get("c0_controls", {}).get("vs-parent", {}):
-        if sid in flags and flags[sid]["crossed"]:
-            return finish("cross_branch_not_preserved")
     alarms = flags.keys() & observers
     if alarms and (not checked_subset(parent_pair, alarms) or
                    (anchor_pair and not checked_subset(anchor_pair, alarms))):
@@ -305,7 +249,7 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
     covered = watch & pending.keys()
     if covered:
         observation["reload_watch"] = sorted(covered)
-        if not controls_ok(parent_pair, "vs-parent", {s: pending[s] for s in covered}):
+        if not checked_subset(parent_pair, covered):
             return finish("cross_branch_not_preserved")
         pending = {k: v for k, v in pending.items() if k not in covered}
     if pending:
@@ -316,7 +260,7 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
         check = measure(engine, parent_eval, confirmed, sorted(pending), path, before_window=before_window)
         require(check == replay(path), "changed cross-branch confirmation")
         observation["unchanged_pair"] = check
-        if set(check["shapes"]) != set(pending) or not controls_ok(check, "vs-unchanged", pending):
+        if not preserved(check, pending):
             return finish("cross_branch_not_preserved")
     snapshot_id = snapshot(reloaded, engine.store, folder / "confirmed.json",
                            receipt=confirmed, context=context)["snapshot_id"]

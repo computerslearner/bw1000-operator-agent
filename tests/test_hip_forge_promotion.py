@@ -58,35 +58,10 @@ class SeparationTests(TestCase):
         self.windows("vs-anchor", variation=.041)
         self.assertFalse(gate.separate_c0(self.root, "vs-anchor", self.raw, set(self.raw["shapes"]), {"noisy"}))
 
-    def test_noisy_unchanged_control_needs_both_complete_passes_and_all_wall_groups(self):
-        for name in ("vs-parent", "vs-parent-repeat"):
-            self.windows(name, spike=4.)
-            p = self.root / name / "five_windows.json"
-            runs = json.loads(p.read_bytes())
-            for i, w in enumerate(runs):
-                w["summary"]["shapes"]["noisy"]["reference"] = {"relative_iqr":.07}
-                if i >= 2:
-                    report = Path(w["report"]["path"])
-                    raw = json.loads(report.read_bytes())
-                    raw["timing"]["shapes"][0]["candidate"]["wall_group_mean_us"]["samples_us"] = [12.]*15
-                    report.write_text(json.dumps(raw))
-            p.write_text(json.dumps(runs))
-        def control(v):
-            return {"shapes":{"noisy":dict(status="unstable",speedups=[v,1.,1.003],aa_drift=.02)}}
-        def proof(first):
-            return gate.c0_control_proof(self.root,"vs-parent",control(1.),"noisy",first=first)
-        self.assertEqual([x["samples_per_side"] for x in proof(control(.995))],[45,45])
-        self.assertFalse(proof(control(.97)))
-        report = self.root / "vs-parent" / "3.json"
-        raw = json.loads(report.read_bytes())
-        raw["timing"]["shapes"][0]["candidate"]["wall_group_mean_us"]["samples_us"][-1] = 30.
-        report.write_text(json.dumps(raw))
-        self.assertFalse(proof(control(.995)))
-
 
 class GuardTests(TestCase):
     def play(self, *, a="gain", b="flat", c="flat", later=False, rechecks=0, dual=True, split=False,
-             watch=(), mixed=False, separation=False, controls=False, reload_cross=False):
+             watch=(), mixed=False, separation=False):
         def measured(key, one, two, three):
             return dict(candidate_id=key, pci="card", input_hash="inp", environment_id="E",
                         report=key, report_sha256="h", wall={"A": one, "B": two, "C": three})
@@ -98,8 +73,6 @@ class GuardTests(TestCase):
             first["wall"]["B"] = reload["wall"]["B"] = 1.4
         if mixed:
             first["wall"]["B"] = reload["wall"]["B"] = 4.
-        if reload_cross:
-            reload["wall"]["B"] = 1.4
         called = []
         results = {}
         def pair(engine, left, trial, targets, path, **kw):
@@ -125,26 +98,11 @@ class GuardTests(TestCase):
                 stack.enter_context(patch.object(gate, name, **opts))
             data = gate.challenge(engine=SimpleNamespace(store=None),
                                   parent=SimpleNamespace(task_key="demo", custom_splits=()),
-                                  parent_eval=parent, anchor_eval=anchor,
-                                  trial=SimpleNamespace(custom_splits=(1,) if split else ()),
+                                  parent_eval=parent, anchor_eval=anchor, trial=SimpleNamespace(custom_splits=(1,)),
                                   rechecks=rechecks, folder=d / "case", watch=watch,
-                                  context={"arm":"M2", "c0_separation": separation,"c0_controls":controls}
-                                  if split or watch or mixed or controls else {})
+                                  context={"arm":"M2", "c0_separation": separation} if split or watch or mixed else {})
             self.assertTrue((d / "case/targets.json").is_file())
         return data, called
-
-    def test_unchanged_control_is_not_a_gain_and_cannot_cross_a_protected_threshold(self):
-        with patch.object(gate,"c0_control_proof",return_value=[{"samples_per_side":45}]):
-            active = dict(b="unstable", controls=True, separation=True)
-            result, calls = self.play(**active)
-            self.assertTrue(result["promote"])
-            self.assertEqual(result["parent_pair"]["shapes"]["B"]["status"],"unstable")
-            self.assertEqual(result["local_gains"],["A"])
-            self.assertEqual(list(summarize(result)["c0_controls"]["vs-parent"]),["B"])
-            self.assertEqual(calls,[("vs-parent",["A","B"]),("vs-anchor",["A"])])
-            self.assertFalse(self.play(**active,reload_cross=True)[0]["promote"])
-            self.assertFalse(self.play(**active,split=True)[0]["promote"])
-            self.assertFalse(self.play(b="loss",controls=True,separation=True)[0]["promote"])
 
     def test_mixed_proof_applies_to_both_pairs_without_changing_durable_classification(self):
         self.assertFalse(self.play(mixed=True, b="unstable")[0]["promote"])

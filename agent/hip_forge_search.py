@@ -33,7 +33,7 @@ def summarize(outcome):
             "timing": {s: {k: round(r[k], 5) for k in ("median", "max_iqr", "aa_drift") if k in r}
                        for s, r in rows.items()}, "promote": outcome["promote"], "reasons": outcome["reasons"],
             "local_gains": outcome["local_gains"], "rechecks": outcome["rechecks"],
-            **{k: outcome[k] for k in ("c0_separation", "c0_controls") if k in outcome}}
+            **({"c0_separation": outcome["c0_separation"]} if "c0_separation" in outcome else {})}
 
 
 def protection(anchor, history):
@@ -159,10 +159,6 @@ def blocking_groups(current, result):
         blocked = {s for s in late if not checked_subset(result.get("unchanged_pair", {}), {s})}
     else:
         return []
-    for proof in result.get("c0_controls", {}).values():
-        blocked.difference_update(proof)
-    blocked.update(s for s in result.get("c0_controls", {}).get("vs-parent", {})
-                   if result.get("unchanged_flags", {}).get(s, {}).get("crossed"))
     return sorted(k for k, rows in group_shapes(current).items() if any(r["shape_id"] in blocked for r in rows))
 
 
