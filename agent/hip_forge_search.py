@@ -12,7 +12,8 @@ from agent.hip_forge_actions import (
     proposal_prompt, proposal_request, proposal_schema,
 )
 from agent.hip_forge_generation import digest, save, _public
-from agent.hip_forge_local import PREFIX, local_variant, loop_slots
+from agent.hip_forge_local import PREFIX, local_variant, loop_slots, same_code
+from agent import hip_forge_routes as routes
 from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
 from analysis.hip_forge_mechanism import difference
 from agent.hip_forge_promotion import challenge, checked_subset, inspect_unchanged, preserved
@@ -130,6 +131,9 @@ def hw_menu(current, permissions, history, *, stage):
 
 def hw_next(plan, history):
     """Bring the model's own step for a blocking control forward. Never redirect a proposal."""
+    for i, step in enumerate(plan):
+        if target_of(step["choice"])[1].startswith("split/"):
+            return plan.pop(i)
     for rid in control_due(history):
         for i, step in enumerate(plan):
             if target_of(step["choice"])[0] == rid:
@@ -170,7 +174,8 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
                             (groups[target_of(s["choice"])[0]]["bottleneck_profile"]["ranked_tags"] or ["unknown"])]
     held = []
     if hardware and stage == 2 and state["pending"]:
-        due = set(control_due(history)).intersection(groups)
+        due = ({k for k, g in groups.items() if all(m.startswith("split/") for m in g["mechanisms"])}
+               or set(control_due(history)).intersection(groups))
         planned = {target_of(s["choice"])[0] for s in state["pending"]}
         if due and not due.intersection(planned):
             # The responsible control was already visited. Keep paid hypotheses for
@@ -188,7 +193,20 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
         if state.get("signal") == signal:
             return None
         if hardware:
+            previews = {}
+            if offer.get("planner") == "hw_bottleneck":
+                groups, previews = hw_routes(current, groups, history, offer["parent_bundle"])
+                if not groups:
+                    state["pending"] = held
+                    if held:
+                        selected = hw_next(held,history)
+                        rid, _ = target_of(selected["choice"])
+                        g = hw_groups(offer["groups"],history,stage=stage)[rid]
+                        return dict(selected,events=g["events"],pending_gain=g["pending"])
+                    return None
             def preview(rid, mechanisms, tried):
+                if rid in previews:
+                    return previews[rid]
                 parent = dict(regime=rid, source=variant_for(current, rid).source_sha256,
                               parent_bundle=offer["parent_bundle"], round=len(history)+1)
                 syntax = {}
@@ -313,7 +331,7 @@ def hw_grid_ranges(current, parent, mechanisms, tried, *, syntax=None):
         spec = proposal_schema(current.task_key, m, "preview")
         _, options = hw_launch_options(current, {**parent, "mechanism": m}, spec, [], tried,
                                        tag="preview", attempt=0)
-        if options:
+        if options.get("launch_tuple"):
             table = options["analytical_roofline"]["by_tuple"]
             counts = zip(*(grid for _, grid in table.values()), strict=True)
             ranges[m] = [[min(v), max(v)] for v in counts]
@@ -357,12 +375,69 @@ def hw_launch_options(current, locked, spec, rejected, tried, *, tag, attempt, s
         geometry[key] = [math.prod(launches[0]["block"]), [math.prod(v["grid"]) for v in launches]]
         traits[key] = source_traits(variant.hip_source)
     if not geometry:
-        return spec, {}
+        return spec, {"launch_tuple": [], "launch_order":fields, "source_syntax":{},
+                      "analytical_roofline":{"by_tuple":{}}}
     out = {k: v for k, v in props.items() if k not in fields and k not in ("steps", "risk")}
     out.update(launch_tuple=enum(geometry), steps=props["steps"], risk=props["risk"])
     return schema(out), {"launch_order": fields, "launch_tuple": list(geometry), "source_syntax": traits,
                          "analytical_roofline": {"columns": ["block_threads", "grid_blocks_in_shape_order"],
                                                  "by_tuple": geometry}}
+
+
+def hw_domain(current, parent, group, tried, *, tag, attempt=0, rejected=(), slots=True):
+    spec = proposal_schema(current.task_key, parent["mechanism"], tag)
+    domains = {k:v["enum"] for k,v in spec["properties"].items()
+               if k not in ("action","ticket") and "enum" in v}
+    tiles = routes.tile_options(group, domains)
+    if tiles:
+        return tiles, domains
+    _, opt = hw_launch_options(current,parent,spec,rejected,tried,tag=tag,attempt=attempt,slots=slots)
+    return opt, domains
+
+
+def hw_routes(current, groups, history, bundle):
+    memory = proposal_memory(current,history,groups,m2=True)["tried_knobs_by_target"]
+    planned, previews = {}, {}
+    for rid, group in groups.items():
+        parent = dict(regime=rid, source=variant_for(current,rid).source_sha256,
+                      parent_bundle=bundle, round=len(history)+1)
+        domains, ranges, syntax = {}, {}, {}
+        for mechanism in group["mechanisms"]:
+            if not mechanism.startswith("catalog/"):
+                continue
+            opt, knobs = hw_domain(current,dict(parent,mechanism=mechanism),group,memory[rid],tag="preview")
+            domains[mechanism] = opt, knobs
+            if opt.get("launch_tuple"):
+                counts = zip(*(grid for _,grid in opt["analytical_roofline"]["by_tuple"].values()),strict=True)
+                ranges[mechanism] = [[min(v),max(v)] for v in counts]
+                if opt["source_syntax"]:
+                    syntax[mechanism] = sorted({t for x in opt["source_syntax"].values() for t in x["wide_types"]})
+        choices = routes.menu(group,domains)
+        if choices:
+            allowed = list(dict.fromkeys(c.split("|",1)[1] for c in choices))
+            planned[rid] = dict(group, routes=choices, mechanisms=allowed)
+            previews[rid] = tuple({k:v for k,v in d.items() if k in allowed} for d in (ranges,syntax))
+    return planned, previews
+
+
+def hw_route_request(current, locked, group, decision, tried, rejected, tag, attempt, slots):
+    from agent.hip_forge_roles import enum, schema
+    spec = proposal_schema(current.task_key,locked["mechanism"],tag)
+    opts, domains = hw_domain(current,locked,group,tried,tag=tag,attempt=attempt,rejected=rejected,slots=slots)
+    if not opts:
+        return spec, {}
+    keys = routes.select_keys({**group,"unblocks":"blocking_other_gains" in decision["events"]},
+                              opts,domains,decision["strategy"])
+    if not keys:
+        return None, {}
+    props = spec["properties"]
+    out = {k:v for k,v in props.items() if k not in opts["launch_order"] and k not in ("steps","risk")}
+    out.update(launch_tuple=enum(keys), steps=props["steps"],risk=props["risk"])
+    opts["launch_tuple"] = keys
+    table = opts["analytical_roofline"]["by_tuple"]
+    opts["analytical_roofline"]["by_tuple"] = {k:table[k] for k in keys}
+    opts["source_syntax"] = {k:v for k,v in opts["source_syntax"].items() if k in keys}
+    return schema(out), opts
 
 
 def hw_numeric_feedback(group, status, mechanism, knobs):
@@ -430,8 +505,14 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         tag = tag[:20]
         step = folder / f"code-{attempt}"
         if hardware:
-            spec, options = hw_launch_options(current, locked, proposal_schema(current.task_key, mechanism, tag),
-                                              rejected, tried, tag=tag, attempt=attempt, slots=slots)
+            if action == "instantiate_skeleton" and decision.get("route"):
+                spec, options = hw_route_request(current,locked,group,decision,tried,rejected,tag,attempt,slots)
+                if spec is None:
+                    record["reasons"] = ["repair_exhausted" if attempt else "unchanged_route","depleted_route"]
+                    return None
+            else:
+                spec, options = hw_launch_options(current, locked, proposal_schema(current.task_key, mechanism, tag),
+                                                  rejected, tried, tag=tag, attempt=attempt, slots=slots)
             payload = hw_coder_payload(current, locked, group, decision, history, spec, failure, options=options)
         else:
             spec, options = proposal_request(current.task_key, mechanism, tag, rejected, tried=tried,
@@ -466,6 +547,17 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
             failure = duplicate
             rejected.append(actual)
             continue
+        if (hardware and action == "slot_patch"
+                and same_code(payload["only_editable_body"], decoded["replacement_code"])):
+            log["stage"] = "gate0_unchanged_slot"
+            failure = dict(stage=log["stage"], binding=check_id, response=reply,
+                           diagnostic="Unchanged executable tokens. Edit this span, preserving its contract. "
+                                      + payload["edit_contract"])
+            save(step / "rejection.json", failure)
+            if attempt == repairs:
+                record["reasons"] = ["unchanged_route",log["stage"]]
+                return None
+            continue
         if actual in rejected:
             log["stage"] = "gate0_repeated_failure"
             save(step / "rejection.json", {"stage": log["stage"], "binding": check_id,
@@ -484,6 +576,12 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
                                                     slots=slots)
             save(step / "variant.json", variant.to_dict())
             log.update(source=variant.source_sha256, knobs=knobs)
+            if hardware and action == "instantiate_skeleton" and decision["strategy"] == "more_blocks":
+                launches = [variant.launch_spec.resolve_for_dims(current.abi.axes,r["values"],len(current.abi.args))
+                            for r in rows]
+                require(routes.more([math.prod(v["grid"]) for v in launches],
+                                    [math.prod(r["grid"]) for r in group["details"]]),
+                        "requested grid increase missing in materialized launch")
             gate = preflight_hip_variant_v7(current.abi, variant, rows, custom_splits=current.custom_splits)
             status = GateOutcome(gate.passed, "gate0_preflight", json.dumps(gate.errors))
         except (TypeError, ValueError, OverflowError) as exc:

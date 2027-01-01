@@ -150,6 +150,10 @@ def m2_schema(groups, *, hardware=False):
     fields = {}
     for i, rid in enumerate(sorted(groups) if hardware else m2_order(groups)):
         fields[f"rank_{i}"] = {"type": "integer", "enum": list(range(1, len(groups)+1))}
+        if hardware and groups[rid].get("routes"):
+            fields[f"route_{i}"] = enum(groups[rid]["routes"])
+            fields[f"idea_{i}"] = STRING
+            continue
         if hardware:
             from agent.hip_forge_bottleneck import action_menu
             menu = action_menu(groups[rid]["bottleneck_profile"]["ranked_tags"])
@@ -167,11 +171,18 @@ def m2_steps(groups, raw, *, stage, hardware=False):
     for i, rid in enumerate(sorted(groups) if hardware else m2_order(groups)):
         hypothesis = raw[f"idea_{i}"].strip()
         require(hypothesis, "missing group hypothesis")
-        steps.append({"choice": rid + "::" + raw[f"choice_{i}"], "hypothesis": hypothesis,
+        joint = hardware and groups[rid].get("routes")
+        if joint:
+            tag, choice = raw[f"route_{i}"].split("|",1)
+        else:
+            choice = raw[f"choice_{i}"]
+        steps.append({"choice": rid + "::" + choice, "hypothesis": hypothesis,
                       "rank": raw[f"rank_{i}"], "stage": stage,
                       "falsifier": "No direct full-call gain while preserving all affected branches."})
         if hardware:
-            steps[-1]["bottleneck"], steps[-1]["strategy"] = raw[f"tag_{i}"].split("/")
+            steps[-1]["bottleneck"], steps[-1]["strategy"] = (tag if joint else raw[f"tag_{i}"]).split("/")
+            if joint:
+                steps[-1]["route"] = raw[f"route_{i}"]
     return sorted(steps, key=lambda r: (r["rank"], groups[target_of(r["choice"])[0]]["weakest"]))
 
 
@@ -404,16 +415,17 @@ def m2_coder_payload(data, history, group):
 
 
 HW_PLAN = (
-    "Hardware Judge. Rank each numbered group once (rank_i starts at 1). Choose tag_i=physical tag/strategy, "
-    "choice_i=legal mechanism and idea_i=one numeric reason and change in <20 words. Coder sets free knobs. "
+    "Hardware Judge. Rank each numbered group once (rank_i starts at 1). Choose route_i=tag/strategy|mechanism "
+    "from the joint routes and idea_i=one numeric reason and change in <20 words. Coder sets free knobs. "
     "First cover weak, high-IQR controls and large wall gaps. Resolve unblocks and measured split/ conflicts. "
     "For refinement prefer a relevant slot_patch/ for local code, e.g. lane indexing or load scheduling. "
-    "If the layout is sound, test a relevant slot before another parameter retry. It keeps launch fixed. "
+    "Use a fixed-launch edit only if you can name a concrete executable change inside that body. "
     "Reserve the single custom_hip_patch for a missing capability and name it. "
     "Check source_syntax: a width knob without wide types may do nothing. Aligned wide packets reduce load "
     "instructions. Caching avoids rereads but costs live state. Dependent work spanning waves pays for "
     "coordination; independent waves in a block do not share that cost. For long signed sums, preserve "
-    "rounding residuals through merges; independent partials can shorten serial chains. Do not retry a "
+    "rounding residuals through merges. Bounded high/low decomposition can shorten dependency chains "
+    "versus serial compensation when its range contract holds. Do not retry a "
     "failed numerical family blindly. Compare available grids with grid_blocks before requesting more blocks. "
     "One writer per output. No atomic accumulation, split-K, shape IDs, new kernels or exact-size routing. "
     "Avoid tried_knobs_by_target, inspect last_stall_reason. Only measured tests can promote."
@@ -425,7 +437,9 @@ HW_CODE = (
     "long serial work with enough occupied lanes. Pack independent waves when many blocks remain; packing "
     "a short grid can starve CUs. Use wide aligned packets when supported with a safe tail. A flat contiguous "
     "stream can vectorize across row boundaries; a row-dependent mapping must check each row. Balance reuse "
-    "against spills. Preserve rounding and signed cancellation accuracy. No atomic output or cross-block merge."
+    "against spills. More rows per block REDUCES grid. With many independent rows prefer packing waves "
+    "while retaining CU reach. For 2D tiles balance reuse against masked edges and block count. "
+    "Preserve rounding and signed cancellation accuracy. No atomic output or cross-block merge."
 )
 
 
@@ -648,6 +662,8 @@ def hw_plan_payload(current, groups, history, stage, remaining, *, preview=None)
         sources[ref] = {"source": _excerpt(parent.hip_source, 480), "source_syntax": source_traits(parent.hip_source)}
         row = {"i": i, "group": rid, "choices": g["mechanisms"], "events": g["events"],
                "source_ref": ref, "bottleneck_profile": _decision_profile(g)}
+        if g.get("routes"):
+            row["routes"] = g["routes"]
         if g["unblocks"]:
             row["unblocks"] = g["unblocks"]
         if g["pending"]:
@@ -704,7 +720,7 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
     rid, mechanism = locked["regime"], locked["mechanism"]
     parent = variant_for(current, rid)
     catalog = mechanism.startswith("catalog/")
-    data = _hw_common(current, {rid: group}, history, helpers=not catalog)
+    data = _hw_common(current, {rid: group}, history, helpers=mechanism=="custom_hip_patch")
     tag, strategy = decision["bottleneck"], decision["strategy"]
     if tag in data["actions"] and strategy in data["actions"][tag]:
         data["actions"] = {tag: {strategy:data["actions"][tag][strategy]}}
@@ -735,7 +751,9 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
                 data["analytical_roofline"] = tiles
     elif mechanism.startswith("slot_patch/"):
         slot = mechanism.split("/", 1)[1]
+        from agent.hip_forge_local import edit_contract
         data["only_editable_body"] = _slot_text(parent.hip_source, slot)
+        data["edit_contract"] = edit_contract(data["only_editable_body"] or "")
         if slot.startswith(PREFIX):
             data["scope"] = ("Only replace straight-line statements INSIDE the indicated loop. Header, "
                              "index, guards and braces stay fixed. No control flow, barriers or shuffles.")

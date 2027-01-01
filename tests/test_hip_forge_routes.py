@@ -1,0 +1,170 @@
+"""Tests for hardware choices independent of task names or measurements from another run."""
+import inspect
+import re
+
+import pytest
+
+from agent import hip_forge_local as local
+from agent import hip_forge_roles as roles
+from agent import hip_forge_routes as routes
+from agent import hip_forge_schedule as schedule
+from agent import hip_forge_search as search
+
+
+def group():
+    work = dict(grid_blocks=100, terms_per_result=512, cancellation_possible=True)
+    return dict(weakest=.8, mechanisms=["catalog/a", "slot_patch/edit"], details=[dict(grid=[100,1,1])],
+                bottleneck_profile=dict(ranked_tags=["cu_underfilled","memory_or_coalescing_bound"],
+                                        shapes=[dict(metrics={"analytical_roofline":work,"measured":{"us":7}})]))
+
+
+def options():
+    data = {"64/1/8":[64,[200]], "128/1/8":[128,[200]], "64/2/8":[128,[100]],
+            "64/4/8":[256,[50]], "64/1/1":[64,[200]], "64/2/2":[128,[100]]}
+    return dict(launch_order=["threads_per_row","rows_per_block","vec_width"],launch_tuple=list(data),
+                analytical_roofline={"by_tuple":data},
+                source_syntax={k:dict(wide_types=[] if k.endswith("/2") else ["uint4"]) for k in data})
+
+
+def test_reachable_grid_packing_and_dead_width_are_joint_choices():
+    g = group()
+    o = options()
+    assert routes.select_keys(g,o,{},"more_blocks") == ["64/1/8"]
+    assert routes.select_keys(g,o,{},"pack_short_work") == ["64/2/8"]
+    assert routes.select_keys(g,o,{},"coalesce") == ["64/1/8","64/2/8"]
+    assert routes.select_keys(g,o,{},"localize") == ["64/1/8","64/2/8"]
+    assert not routes.more([101,79],[100,80])
+    assert routes.more([101,80],[100,80])
+    assert len(o["launch_tuple"]) == 6
+
+
+def test_joint_route_binds_strategy_without_redirecting_choice():
+    g = group()
+    g["routes"] = routes.menu(g,{"catalog/a":(options(),{})})
+    assert "cu_underfilled/more_blocks|slot_patch/edit" not in g["routes"]
+    assert "memory_or_coalescing_bound/coalesce|slot_patch/edit" in g["routes"]
+    chosen = "cu_underfilled/more_blocks|catalog/a"
+    raw = dict(rank_0=1, route_0=chosen, idea_0="more independent output blocks")
+    step, = roles.m2_steps({"g":g},raw,stage=1,hardware=True)
+    assert (step["choice"],step["strategy"]) == ("g::catalog/a","more_blocks")
+    with pytest.raises(ValueError):
+        roles.m2_steps({"g":g},dict(raw,route_0=chosen.replace("catalog/a","slot_patch/edit")),
+                       stage=1,hardware=True)
+
+
+def test_direction_filter_does_not_reopen_depleted_menu():
+    g = group()
+    g["details"][0]["grid"] = [200,1,1]
+    assert not routes.select_keys(g,options(),{},"more_blocks")
+    assert not any("more_blocks" in s for s in routes.menu(g,{"catalog/a":(options(),{})}))
+    assert "task_key" not in inspect.getsource(routes)
+    assert not re.search(r"\b[MSLD]\d\d\b",inspect.getsource(routes))
+
+
+def test_split_beats_old_paid_steps_and_is_only_revalidated_on_its_own_group():
+    g = dict(group(),split_options={"e":{}},mechanisms=["catalog/a","split/e"])
+    selected = schedule.hw_groups({"a":g,"b":group()},[],stage=2)
+    assert selected["a"]["mechanisms"] == ["split/e"]
+    assert "catalog/a" in selected["b"]["mechanisms"]
+    plan = [dict(choice="b::catalog/a"),dict(choice="a::split/e")]
+    assert search.hw_next(plan,[])["choice"]=="a::split/e"
+    assert plan == [dict(choice="b::catalog/a")]
+
+
+def test_numeric_miss_and_repeated_control_change_the_next_trial():
+    g = dict(group(),mechanisms=["catalog/a","catalog/b"])
+    trial = dict(target="a",action="instantiate_skeleton",mechanism="catalog/a",promote=False,round=1,
+                 numeric_failure={"stage":"gate2_published"})
+    active = schedule.hw_groups({"a":g},[trial],stage=2)
+    assert active["a"]["mechanisms"]==["catalog/b"]
+    assert g["mechanisms"]==["catalog/a","catalog/b"]
+    block = dict(target="b",promote=False,blocked_by=["a"],round=2)
+    trial = dict(trial,numeric_failure=None,strategy="coalesce")
+    active = schedule.hw_groups({"a":g},[trial,block],stage=2)
+    assert active["a"]["avoid_strategy"]=="coalesce"
+    assert not any("coalesce" in v for v in routes.menu(active["a"],{}))
+
+
+def test_slot_noop_is_lexical_and_projection_guidance_is_generic():
+    assert local.same_code("x += y;", " /* edit */ x+= y; // noop")
+    assert not local.same_code("x ++ + y;", "x + ++y;")
+    assert not local.same_code("x=1;", "x=2;")
+    assert not local.same_code('f("A");','f("B");')
+    assert "bijection" in local.edit_contract("return make_uint2(n / stride, n % stride);")
+    assert "bijection" not in local.edit_contract("a += p[j];")
+
+
+@pytest.mark.parametrize("task",["reduce_sum_v1","matmul_v1","residual_rmsnorm_v1","swiglu_fp16_v1"])
+def test_joint_plan_to_live_factory(task):
+    from agent.hip_forge_actions import decode_proposal
+    from optimization.hip_geometry_routing import group_shapes, variant_for
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    from agent.hip_forge_bottleneck import attach_profiles
+    from unittest.mock import patch
+    from pathlib import Path
+    portfolio = build_safe_portfolio(task)
+    groups, work = {}, {}
+    for rid, rows in group_shapes(portfolio).items():
+        details = []
+        for row in rows:
+            dims = row["values"]
+            details.append(dict(shape=row["shape_id"],dims=dims,grid=[80,1,1],threads=64,
+                                us=13.,vs_torch=.8,wall_iqr=.02,graph="g"))
+            work[row["shape_id"]] = dict(output_shape=dims[:2], terms_per_result=dims[-1],
+                                         cancellation_possible=True,aligned_vec_eligible=False)
+        groups[rid] = dict(weakest=.8,details=details,visits=0,
+                           mechanisms=search.hw_menu(portfolio,search.actions(portfolio,"M2"),[],stage=1)[rid])
+    offer = dict(groups=groups,planner="hw_bottleneck",remaining=10,parent_bundle="current",stall_cooldowns={})
+    attach_profiles(offer,work,{})
+    def decide(*args, **kw):
+        assert len(str(kw["payload"]).encode())<60000
+        assert len(kw["payload"]["groups"])==len(groups)
+        return {k:v["enum"][0] if "enum" in v else "try" for k,v in kw["spec"]["properties"].items()}
+    state = dict(stage=1,pending=[],plans=0)
+    with patch.object(search,"invoke",side_effect=decide), patch.object(search,"save"):
+        d = search.m2_decision(None,None,dict(planner="hw_bottleneck",model="test"),portfolio,
+                               offer,[],Path("."),state)
+    rid,m = roles.target_of(d["choice"])
+    locked = dict(regime=rid,mechanism=m,source=variant_for(portfolio,rid).source_sha256,
+                  round=1,parent_bundle="current")
+    spec,opt = search.hw_route_request(portfolio,locked,groups[rid],d,[],[],"ticket",0,True)
+    assert opt["launch_tuple"]
+    reply = {k:v["enum"][0] if "enum" in v else "test" for k,v in spec["properties"].items()}
+    actual = decode_proposal(reply,opt)
+    roles.validate(actual,search.proposal_schema(task,m,"ticket"))
+    payload = roles.hw_coder_payload(portfolio,locked,groups[rid],d,[],spec,options=opt)
+    assert set(payload["analytical_roofline"]["by_tuple"]) == set(opt["launch_tuple"])
+    if "accum_mode" in actual:
+        assert actual["accum_mode"] != "fp32"
+    if "bm" in actual:
+        assert actual["bm"] % (16*actual["wm"]) == 0
+
+
+def test_noop_repair_is_bounded_without_build(tmp_path,monkeypatch):
+    from unittest.mock import Mock
+    from types import SimpleNamespace
+    parent = SimpleNamespace(hip_source="unchanged",launch_spec=SimpleNamespace(to_dict=lambda:{}))
+    monkeypatch.setattr(search,"variant_for",lambda *_:parent)
+    monkeypatch.setattr(search,"verify_binding",lambda lock,**k:roles.digest(lock))
+    monkeypatch.setattr(search,"group_shapes",lambda p:{"g":[]})
+    monkeypatch.setattr(search,"proposal_identity",lambda *_:{"fingerprint":"same"})
+    monkeypatch.setattr(search,"read",lambda *_:locked)
+    monkeypatch.setattr(search,"hw_coder_payload",lambda *a,**k:dict(only_editable_body="x+=y;",
+                        edit_contract="preserve output",tried_knobs_by_target={"g":[]}))
+    def answer(*args,**kw):
+        if kw["role"]=="debugger":
+            assert "Unchanged" in args_payload[-1]["diagnostic"]
+        return dict(ticket=kw["payload"]["ticket"], action="slot_patch",slot_id="edit",replacement_code="x += y;")
+    args_payload = []
+    monkeypatch.setattr(search,"save",lambda p,data:args_payload.append(data))
+    monkeypatch.setattr(search,"invoke",Mock(side_effect=answer))
+    monkeypatch.setattr(search,"run_challenge",Mock(side_effect=AssertionError))
+    locked = dict(regime="g",mechanism="slot_patch/edit",source="live")
+    record = {}
+    search.implement(engine=None,transport=None,context=dict(arm="M2",planner="hw_bottleneck",model="test"),
+        current=SimpleNamespace(task_key="anonymous"),receipt={},anchor={},offer={"groups":{"g":{"bottleneck_profile":{}}}},
+        history=[],budget=None,folder=tmp_path,locked=locked,record=record,
+        decision=dict(bottleneck="unknown",strategy="inspect",stage=2,hypothesis="test",batch="held"))
+    assert record["reasons"][0]=="unchanged_route"
+    assert [x["role"] for x in record["attempts"]]==["coder","debugger"]
+    search.run_challenge.assert_not_called()

@@ -225,16 +225,28 @@ def hw_groups(groups, history, *, stage):
         # Headroom is a hypothesis, not a perpetual reason to retry a healthy group.
         # A genuine split or a fresh external dependency still reopens the discussion.
         refined = [r for r in recent if r.get("stage") == 2]
-        if (stage == 2 and refined and group["weakest"] >= 1.5 and rid not in due
+        if (stage == 2 and (refined or any(r.get("promote") for r in recent))
+                and group["weakest"] >= 1.5 and rid not in due
                 and not group.get("split_options")):
             continue
         if missed:
             events.append("two_parameter_misses")
         if group.get("stall_exhausted"):
             events.append("mechanism_stalled")
-        if group["mechanisms"]:
-            result[rid] = {**group, "events": events, "pending": pending,
+        options = group["mechanisms"]
+        split = [m for m in options if m.startswith("split/") and m[6:] in group.get("split_options", {})]
+        if stage == 2 and split:
+            options = split
+        elif recent and recent[-1].get("numeric_failure"):
+            alternate = [m for m in options if m != recent[-1]["mechanism"]]
+            if alternate:
+                options = alternate
+                events.append("change_arithmetic")
+        if options:
+            result[rid] = {**group, "mechanisms":options, "events": events, "pending": pending,
                            "unblocks": sorted(blockers[rid]) if rid in due else []}
+            if rid in due and recent and not recent[-1].get("promote"):
+                result[rid]["avoid_strategy"] = recent[-1].get("strategy")
     return result
 
 

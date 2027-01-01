@@ -10,6 +10,27 @@ from agent.hip_forge_runtime import require
 from optimization.hip_gfx936_library import _strip_cpp_comments_and_strings, apply_slot_patch
 
 PREFIX = "LOOP_BODY_"
+_LEXEME = re.compile(
+    r"""//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|"""
+    r"\w+|<<=|>>=|->\*|\+\+|--|&&|\|\||::|->|<<|>>|[+\-*/%&|^<>!=]=|##|\S")
+
+
+def same_code(before, after):
+    def tokens(code):
+        return [s for s in _LEXEME.findall(code) if not s.startswith(("//","/*"))]
+    return tokens(before) == tokens(after)
+
+
+def edit_contract(body):
+    if re.search(r"\bmake_\w+2\s*\(\s*(\w+)\s*/\s*(\w+)\s*,\s*\1\s*%\s*\2\s*\)",body):
+        return ("Preserve a bijection between the linear range and the two output axes. Find each "
+                "axis extent in the signature and uses. Divide and take remainder by the extent "
+                "of the new fastest axis. Preserve return axis order. Swapping fields alone fails.")
+    return ("Keep each read in bounds and each output uniquely written. Preserve live-out variables, "
+            "tail guards, dependent updates and rounding. Change executable operations inside the span "
+            "only. Grid and block are fixed.")
+
+
 # Only a single straight-line body. The header, enclosing guards, shared state and
 # synchronization stay outside the editable span, even for the generated starting point.
 _CONTROL = re.compile(r"[{}#?]|\b(?:if|else|for|while|do|switch|return|goto|break|continue|__shared__|"
