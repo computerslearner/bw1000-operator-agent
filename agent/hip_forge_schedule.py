@@ -94,6 +94,15 @@ def lineage(portfolio):
     return roots
 
 
+def m2_knobs(row):
+    """Show GEMM choices once. Pipeline lives in mechanism, derived fields stay on disk."""
+    knobs = row.get("knobs", {})
+    if "bm" not in knobs:
+        return knobs
+    return {k: knobs[k] for k in ("bm", "bn", "bk", "wm", "wn", "group_m", "kk_dbuf",
+                                  "pad_a", "pad_b", "b_layout", "precision", "inherited_slot") if k in knobs}
+
+
 def m2_pending(history, rid):
     """Keep a partial gain as a lead. Nothing in this pool selects the deployed kernel."""
     for row in reversed(history):
@@ -104,12 +113,12 @@ def m2_pending(history, rid):
         gains = row.get("local_gains")
         states = Counter(row.get("statuses", {}).values())
         if row.get("partial"):
-            return {"round": row["round"], "mechanism": row["mechanism"], "knobs": row.get("knobs", {}),
+            return {"round": row["round"], "mechanism": row["mechanism"], "knobs": m2_knobs(row),
                     "passes": {k: {s: len(v) for s, v in rows.items() if v}
                                for k, rows in row["partial"].items()}}
         if gains and (states["unstable"] or states["loss"]):
             return {"round": row["round"], "mechanism": row["mechanism"], "confirmed": len(gains),
-                    "unstable": states["unstable"], "loss": states["loss"], "knobs": row.get("knobs", {})}
+                    "unstable": states["unstable"], "loss": states["loss"], "knobs": m2_knobs(row)}
     return None
 
 
@@ -126,7 +135,7 @@ def m2_experience(history, rid):
         if not wins:
             continue
         notes[origin] = {"from_group": origin, "round": row["round"], "mechanism": row["mechanism"],
-                         "hypothesis": row.get("intent", "")[:160], "knobs": row.get("knobs", {}),
+                         "hypothesis": row.get("intent", "")[:160], "knobs": m2_knobs(row),
                          "gains": len(wins), "minimum_paired_gain": round(min(wins), 3)}
         if len(notes) == 3:
             break
@@ -142,6 +151,7 @@ def layout_class(mechanism):
 
 
 MASKED_B_SLOT = "slot_patch/GEMM_MASKED_B_ORDER"
+GFX936_CUS = 80
 
 
 def m2_groups(groups, history, *, stage):
@@ -184,15 +194,22 @@ def m2_groups(groups, history, *, stage):
                 menu.remove(MASKED_B_SLOT)
             else:
                 events.append("masked_b_stride")
-        # On underperforming GEMM groups compare operand layouts before
-        # tuning the same pipeline again. The Judge still chooses the implementation.
+        # A single tile can saturate the large grid while starving the smaller one.
+        # Keep the incumbent layout available for a joint retile in this case.
         contrast = None
         if stage == 2 and slow and any(layout_class(m) for m in menu):
+            grids = [math.prod(r["grid"]) for r in group["details"] if r.get("grid")]
+            uneven = bool(grids) and min(grids) < GFX936_CUS <= max(grids)
+            if uneven:
+                events.append("uneven_grid")
+            reused = group["implementation"].endswith("+slot:GEMM_MASKED_B_ORDER")
+            if reused:
+                events.append("retile_with_b_order")
             tested = {layout_class(r["mechanism"]) for r in history
                       if r.get("target") == rid and r.get("statuses")
                       and set(r["statuses"].values()) <= {"gain", "loss", "flat"}}
             unseen = {layout_class(m) for m in menu} - tested - {None}
-            if unseen and tested - {None}:
+            if unseen and tested - {None} and not (uneven or reused):
                 contrast = sorted(unseen)
                 menu = [m for m in menu if layout_class(m) in unseen or layout_class(m) is None]
         if menu:

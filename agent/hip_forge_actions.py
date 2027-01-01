@@ -11,7 +11,7 @@ from agent.hip_forge_roles import STRING, enum, m2_row_costs, proposal_memory, s
 from agent.hip_forge_runtime import require
 from agent.hip_skeleton_agent import build_gen_coder_payload, materialize_candidate_variant
 from optimization.hip_geometry_routing import group_shapes, variant_for
-from optimization.hip_gfx936_library import describe_skeleton_for_task, extract_slots
+from optimization.hip_gfx936_library import apply_slot_patch, describe_skeleton_for_task, extract_slots
 from optimization.hip_safe_baseline import SPEC
 
 
@@ -292,7 +292,16 @@ def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True)
             # If a leading dimension breaks vector alignment every K tile takes the masked loop.
             masked = arm == "M2" and slots and any(n % 8 or k % 8 for _, n, k in
                                                    (r["values"] for r in group_shapes(current)[rid]))
-            return kmajor(task, rid, locked, attempt, knobs, masked_slots=masked)
+            candidate, facts = kmajor(task, rid, locked, attempt, knobs, masked_slots=masked)
+            # A retile from the live parent keeps its measured indexing change. No other
+            # group, rejected proposal or trajectory is consulted. The trial is fully rechecked.
+            slot = "GEMM_MASKED_B_ORDER"
+            if masked and parent.primitive_id.endswith("+slot:" + slot):
+                mapping = extract_slots(parent.hip_source)[slot]["body"]
+                candidate = replace(candidate, hip_source=apply_slot_patch(candidate.hip_source, slot, mapping),
+                                    primitive_id=candidate.primitive_id + "+slot:" + slot)
+                facts["inherited_slot"] = slot
+            return candidate, facts
         if task == "reduce_sum_v1" and knobs["accum_mode"] in ("compensated_fp32", "bounded_split_fp32"):
             from optimization.hip_forge_reduction import wave_sum
             return wave_sum(rid=rid, turn=locked["round"], attempt=attempt,

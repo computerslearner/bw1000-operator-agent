@@ -357,7 +357,52 @@ class MultiStage(unittest.TestCase):
         group = dict(details=[row])
         self.assertEqual(roles.m2_geometry(group)[0]["spills"],0)
         hints = roles.m2_tiles(group,{"bm":[32,64],"bn":[32]})
-        self.assertEqual(hints["rows"],[[32,32,1,25.0],[64,32,1,12.5]])
+        self.assertEqual([r[:4] for r in hints["rows"]],[[32,32,1,25.0],[64,32,1,12.5]])
+
+    def test_uneven_gemm_grid_can_retile_the_measured_layout_without_a_forced_fallback(self):
+        mech = "catalog/pipeline=kmajor_double_buffer"
+        other = "catalog/pipeline=reg_prefetch"
+        rows = [dict(shape="private1", dims=[384,512,384], grid=[4,3,1], vs_torch=1.1, us=30),
+                dict(shape="private2", dims=[2048,1024,512], grid=[8,16,1], vs_torch=1.7, us=250)]
+        group = dict(weakest=1.1, mechanisms=[mech,other], details=rows, implementation="packed")
+        h = [self.sample(mechanism=mech,promote=True,statuses={"a":"gain"},
+                         knobs=dict(bm=128,bn=128,bk=32,wm=2,wn=2))]
+        active = sched.m2_groups({self.rid: group},h,stage=2)[self.rid]
+        self.assertIn("uneven_grid",active["events"])
+        self.assertEqual(active["mechanisms"],[mech,other])
+        table = roles.m2_tiles(group,dict(bm=[64,128],bn=[64,128]))
+        self.assertEqual(len(table["rows"]),4)
+        self.assertEqual(table["rows"][0],[64,64,48,100.,60.,32.])
+        self.assertEqual(table["rows"][-1],[128,128,12,100.,15.,64.])
+        self.assertNotIn("private",str(table))
+        rows[0]["grid"]=[8,12,1]
+        self.assertEqual(sched.m2_groups({self.rid:group},h,stage=2)[self.rid]["mechanisms"],[other])
+
+    def test_gemm_plan_and_coder_keep_the_installed_tile_after_failed_attempts(self):
+        current = build_safe_portfolio("matmul_v1")
+        rid = "large_square"
+        mech = "catalog/pipeline=kmajor_prefetch"
+        rows = [dict(shape="private",dims=[384,384,384],grid=[3,3,1],vs_torch=1.2,us=33)]
+        group = dict(weakest=1.2, mechanisms=[mech],details=rows,implementation="packed")
+        h = [self.sample(rid,mechanism=mech,promote=True,statuses={"private":"gain"},
+                         knobs=dict(bm=128,bn=128,bk=16,wm=2,wn=2,kk_dbuf=True,
+                                    static_lds_bytes=8192,tm=4,tn=4,menu_pipeline="kmajor_prefetch"))]
+        h.extend(self.sample(rid,round=i,mechanism=mech,knobs=dict(bm=32,bn=32,bk=32))
+                 for i in range(2,6))
+        offered = sched.m2_groups({rid:group},h,stage=2)
+        row = roles.m2_plan_payload(current,offered,h,2,10)["groups"][0]
+        self.assertEqual(row["installed"]["round"],1)
+        self.assertEqual(row["installed"]["knobs"]["bn"],128)
+        data = dict(binding=dict(regime=rid,mechanism=mech,context={"task_key":"matmul_v1"}),
+                    intent=dict(hypothesis="retile",batch="hidden",pending_gain={"round":2}),
+                    knobs={"bm":[32,64,128],"bn":[32,64,128]},parent={"source":"hidden"},contract={})
+        req = roles.m2_coder_payload(data,h,group)
+        self.assertEqual(req["evidence"]["installed"],row["installed"])
+        self.assertEqual(req["intent"],dict(hypothesis="retile",pending_gain={"round":2}))
+        self.assertEqual(row["installed"]["knobs"],dict(bm=128,bn=128,bk=16,wm=2,wn=2,kk_dbuf=True))
+        self.assertIn("tm",h[0]["knobs"])
+        self.assertNotIn("private",str(row))
+        self.assertNotIn("hidden",str(req))
 
     def test_packed_operand_selection_is_bound_to_the_judges_pipeline(self):
         from agent.hip_forge_actions import materialize_action, proposal_request
@@ -423,6 +468,17 @@ class MultiStage(unittest.TestCase):
             self.assertEqual(edited.launch_spec, variant.launch_spec)
             self.assertNotEqual(edited.source_sha256, variant.source_sha256)
             self.assertEqual(extract_slots(edited.hip_source)[name]["body"].strip(), edit["replacement_code"])
+            retile = dict(lock, round=3, parent_bundle="Q", source=edited.source_sha256)
+            after, facts = materialize_action(current.with_variant(edited),retile,dict(proposal,bm=32),
+                                              tag="test",arm="M2",attempt=0)
+            self.assertEqual(facts["inherited_slot"],name)
+            self.assertEqual(extract_slots(after.hip_source)[name]["body"].strip(),edit["replacement_code"])
+            self.assertNotEqual(after.launch_spec,edited.launch_spec)
+            self.assertTrue(after.primitive_id.endswith("+slot:"+name))
+            fresh, facts = materialize_action(current,dict(lock,source=variant.source_sha256),
+                                              dict(proposal,bm=32),tag="test",arm="M2",attempt=0)
+            self.assertNotIn("inherited_slot",facts)
+            self.assertNotEqual(extract_slots(fresh.hip_source)[name]["body"].strip(),edit["replacement_code"])
             h.append(self.sample(rid, round=2, mechanism=slot, action="slot_patch", promote=True))
             self.assertNotIn(slot, sched.m2_groups(groups, h, stage=2)[rid]["mechanisms"])
             groups[rid]["implementation"] = edited.primitive_id

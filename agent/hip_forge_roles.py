@@ -10,7 +10,7 @@ import time
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, sha
 from agent.hip_forge_schedule import (
-    MASKED_B_SLOT, StopBudget, m2_experience, stall_reason,
+    GFX936_CUS, MASKED_B_SLOT, StopBudget, m2_experience, m2_knobs, stall_reason,
 )
 from agent.hip_skeleton_agent import validate_xgrammar_schema
 from optimization.hip_forge_gates import NOISE
@@ -191,8 +191,26 @@ def m2_tiles(group, knobs):
                 count = math.ceil(m / bm) * math.ceil(n / bn)
                 blocks.append(count)
                 useful.append(100 * m * n / (count * bm * bn))
-            table.append([bm, bn, min(blocks), round(min(useful), 1)])
-    return {"columns": ["bm", "bn", "min_blocks", "min_useful_output_pct"], "rows": table}
+            reach = min(1., min(blocks) / GFX936_CUS)
+            # A full tile does 2*bm*bn flops per K and loads 2*(bm+bn) FP16 bytes.
+            table.append([bm, bn, min(blocks), round(min(useful), 1),
+                          round(100 * reach, 1), round(bm * bn / (bm + bn), 2)])
+    return {"columns": ["bm", "bn", "min_blocks", "min_useful_output_pct",
+                        "min_CU_reach_pct", "full_tile_flops_per_input_byte"], "rows": table,
+            "tradeoff": "One block runs on one CU. More waves in a block cannot reach idle CUs. "
+                        "For mixed grids, avoid starving the smaller grid to maximize reuse in the larger. "
+                        "Balance CU reach, useful output and reuse with a single tile for the entire group."}
+
+
+def m2_installed(history, rid):
+    """A failed comparison never replaces the live parent, even after it leaves recent history."""
+    for row in reversed(history):
+        if row.get("target") != rid or not row.get("promote"):
+            continue
+        if row.get("mechanism") == MASKED_B_SLOT:
+            continue  # The slot kept the existing tile and launch.
+        return {"round": row["round"], "mechanism": row["mechanism"], "knobs": m2_knobs(row)}
+    return {"round": 0, "mechanism": "C0"}
 
 
 def m2_row_costs(group, knobs):
@@ -221,8 +239,10 @@ def m2_costs(task):
             "kmajor_prefetch and kmajor_double_buffer use 8-deep FP32 MMAC with packed FP16 LDS. "
             "Conventional tiles also allow "
             "16-deep f16_mmac. Prefetch costs VGPRs. Double buffering doubles LDS. "
-            "Compare per-wave reuse (bm/(16*wm) by bn/(16*wn)) against grid coverage and wasted work. "
-            "A block with many waves reduces scheduling flexibility."
+            "The installed tile is still active after all rejections. Never restore it. "
+            "For uneven_grid, try retiling the installed layout to raise minimum block count "
+            "without losing throughput on the larger grid. More waves per block cannot fill idle CUs. "
+            "For retile_with_b_order, K-major keeps the promoted B mapping; other layouts discard it."
             + direct
             + (" Fused bias and SiLU need two FP16 rounding points. Accumulation order matters."
                if task == "matmul_bias_silu_v1" else ""))
@@ -259,7 +279,7 @@ def m2_recent(history, rid, group):
             timing = r.get("timing", {})
             direct = [[timing[s].get("median"), r["statuses"][s]] if s in timing else None for s in keys]
             rows.append({"round": r["round"], "mechanism": r["mechanism"], "promoted": r["promote"],
-                         "outcome": issue, "knobs": r.get("knobs", {}),
+                         "outcome": issue, "knobs": m2_knobs(r),
                          "max_iqr": max((d.get("max_iqr",0) for d in timing.values()), default=None),
                          "direct": direct if timing else []})
     return rows[-3:]
@@ -278,6 +298,8 @@ def m2_plan_payload(current, groups, history, stage, remaining):
                      "pmc": item.get("same_graph_initial_pmc", {}).get("metrics")})
         if item.get("unblocks"):
             rows[-1]["unblocks"] = item["unblocks"]
+        if stage == 2 and current.task_key.startswith("matmul"):
+            rows[-1]["installed"] = m2_installed(history, rid)
         if "masked_b_stride" in item["events"]:
             rows[-1]["source_opportunity"] = (
                 "Unaligned leading dimension disables vector loads. Consecutive lanes of the current "
@@ -334,6 +356,11 @@ def m2_coder_payload(data, history, group):
             data["knobs"][family] = [choice]
         if "bm" in data["knobs"]:
             data["tile_cost"] = m2_tiles(group, data["knobs"])
+            data["evidence"]["installed"] = m2_installed(history, rid)
+            data["intent"] = {k: v for k, v in data["intent"].items()
+                              if k in ("stage", "hypothesis", "pending_gain", "events")}
+            if group["implementation"].endswith("+slot:GEMM_MASKED_B_ORDER"):
+                data["evidence"]["retile_with_b_order"] = "K-major retains the installed B mapping."
         data["contract"] = {"task": task,
                             "units": "vs_torch=PyTorch/HIP, us=full call",
                             "device": "gfx936, 80 CUs, 64 lanes/wave, 65536 B LDS"}
