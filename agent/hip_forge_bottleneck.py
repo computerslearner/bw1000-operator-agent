@@ -116,6 +116,26 @@ def workloads(reference, input_names, cases):
     return result
 
 
+def pmc_extras(text, call, kernel_us):
+    """Supplement only the same hipprof base sample already paired by attach()."""
+    from optimization.hip_isa_pmc import _parse_float, _parse_int, _parse_pmc_blocks
+    sample = next((s for s in _parse_pmc_blocks(text) if s["kernel_name"] == call["symbol"]), None)
+    if not sample:
+        return {}
+    duration = _parse_float(sample.get("kernel time"))
+    threads = math.prod(call["block"])
+    if (duration is None or round(duration*1e6, 3) != kernel_us
+            or _parse_int(sample.get("work group size")) != threads
+            or _parse_int(sample.get("grid size")) != math.prod(call["grid"])*threads):
+        return {}
+    fields = {"processed_alu_instructions_pct": "processed ALU instructions",
+              "lds_bank_conflict_pct": "shared memory bank conflict",
+              "l1_active_pct": "L1 cache unit is active",
+              "l2_write_stall_pct": "L2 cache write unit is stalled"}
+    return {name: _parse_float(sample[key]) for name, key in fields.items()
+            if "%" in sample.get(key, "") and _parse_float(sample[key]) is not None}
+
+
 def matched_metrics(group, row):
     # attach() additionally checks the PCI and image against the live receipt.
     sample = group.get("same_graph_initial_pmc")
@@ -167,6 +187,7 @@ def bottleneck_profile(row, work, calibration, pmc):
     for key in ("us", "vs_torch", "wall_iqr", "grid", "threads", "dynamic_lds_bytes"):
         add("measured", key, row.get(key))
     for key in ("kernel_time_us", "l2_read_kb", "l2_write_kb", "l2_hit_pct", "l1_stall_pct",
+                "processed_alu_instructions_pct", "lds_bank_conflict_pct", "l1_active_pct", "l2_write_stall_pct",
                 "dram_bytes", "dynamic_mmac_pct", "occupancy_pct", "pipeline_stall_pct"):
         add("measured", key, pmc.get(key))
     for key in ("l2_read_amplification", "l2_write_amplification"):
@@ -187,6 +208,9 @@ def bottleneck_profile(row, work, calibration, pmc):
     waste = calc("tail_waste_pct", 100.*(slots-blocks)/slots)
     wave = static.get("wavefront_size") or hw["wavefront_size"]
     lanes = calc("active_lanes_pct", 100.*threads/(math.ceil(threads/wave)*wave))
+    # A grid may reach all CUs but supply very few waves. Never report this as occupancy.
+    supply = calc("grid_wave_supply_pct", min(100., 100.*blocks*math.ceil(threads/wave) /
+                                              (count * hw["max_waves_per_cu"])))
     bound, limiter = _residency(static, threads, row.get("dynamic_lds_bytes"), hw)
     calc("resident_waves_upper_bound", bound)
     calc("limiting_resource", limiter)
@@ -202,6 +226,13 @@ def bottleneck_profile(row, work, calibration, pmc):
     ridge = calc("ridge_flop_per_byte", peak*1000/peak_bw if peak and peak_bw else None)
     bp = calc("effective_bw_pct", 100.*bw/peak_bw if bw is not None and peak_bw else None)
     cp = calc("effective_compute_pct", 100.*rate/peak if rate is not None and peak else None)
+    # The empirical envelopes need not be hard bounds. Preserve the raw wall and logical rates.
+    io_us = calc("logical_transfer_us", volume/(peak_bw*1e3) if volume and peak_bw else None)
+    math_us = calc("logical_math_us", flops/(peak*1e6) if flops is not None and peak else None)
+    service = calc("roofline_service_us", max(floor, io_us, math_us)
+                   if floor and io_us and math_us is not None else None)
+    headroom = calc("wall_gap_us", max(0., us-service) if service else None)
+    possible = headroom/us if headroom is not None else 1.
 
     labels = {}
     def flag(tag, gap, *fields):
@@ -214,6 +245,9 @@ def bottleneck_profile(row, work, calibration, pmc):
     if blocks < count or waste >= THRESHOLDS["tail_waste_pct"]:
         flag("cu_underfilled", max(100-reach, waste)/100, "grid_blocks", "cu_reach_pct", "tail_waste_pct",
              "output_elements", "additional_independent_blocks")
+    if supply <= THRESHOLDS["resident_pct"]:
+        flag("cu_underfilled", 1-supply/100, "grid_wave_supply_pct", "grid_blocks", "threads",
+             "output_elements", "additional_independent_blocks")
     if bound and 100.*bound/hw["max_waves_per_cu"] <= THRESHOLDS["resident_pct"]:
         for tag in ("cu_underfilled", "resource_pressure"):
             flag(tag, 1-bound/hw["max_waves_per_cu"], "resident_waves_upper_bound", "limiting_resource",
@@ -224,11 +258,15 @@ def bottleneck_profile(row, work, calibration, pmc):
     if work.get("aligned_vec_eligible") is False or work.get("masked_stride") is True:
         flag("memory_or_coalescing_bound", .5, "aligned_vec_eligible", "masked_stride")
     if ridge is not None and ai is not None:
-        common = ("arithmetic_intensity", "ridge_flop_per_byte", "copy_gb_s", peak_key, "us")
+        common = ("arithmetic_intensity", "ridge_flop_per_byte", "copy_gb_s", peak_key, "us",
+                  "roofline_service_us", "wall_gap_us")
         if ai < ridge and bp is not None and bp < THRESHOLDS["effective_pct"]:
-            flag("memory_or_coalescing_bound", 1-bp/100, *common, "logical_gb_s", "effective_bw_pct")
+            flag("memory_or_coalescing_bound", min(possible, 1-bp/100), *common, "logical_gb_s", "effective_bw_pct")
         if ai >= ridge and cp is not None and cp < THRESHOLDS["effective_pct"]:
-            flag("compute_or_pipeline_bound", 1-cp/100, *common, "logical_tf_s", "effective_compute_pct")
+            flag("compute_or_pipeline_bound", min(possible, 1-cp/100), *common, "logical_tf_s", "effective_compute_pct")
+    for k in ("lds_bank_conflict_pct", "l2_write_stall_pct"):
+        if (measured.get(k) or 0) >= THRESHOLDS["stall_pct"]:
+            flag("memory_or_coalescing_bound", measured[k]/100, k)
     if (measured.get("pipeline_stall_pct") or 0) >= THRESHOLDS["stall_pct"]:
         flag("compute_or_pipeline_bound", measured["pipeline_stall_pct"]/100, "pipeline_stall_pct")
     if (bound and 100.*bound/hw["max_waves_per_cu"] <= THRESHOLDS["resident_pct"]

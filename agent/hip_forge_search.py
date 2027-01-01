@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+from itertools import product
+import math
 import time
 
 from agent.hip_forge_actions import (
@@ -227,6 +229,44 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
     return None, None
 
 
+def hw_launch_options(current, locked, spec, rejected, tried, *, tag, attempt, slots=True):
+    """Compact small integer grammars using the existing factory. No candidate timing or ranking."""
+    from agent.hip_forge_roles import enum, schema
+    mechanism = locked["mechanism"]
+    if action_of(mechanism) != "instantiate_skeleton":
+        return spec, {}
+    props = spec["properties"]
+    domains = {k: v["enum"] for k, v in props.items() if "enum" in v and k not in ("ticket", "action")}
+    fields = [k for k, values in domains.items() if len(values) > 1]
+    # Unbounded/large domains retain the original independent grammar and normal preflight.
+    if (not fields or math.prod(len(domains[k]) for k in fields) > 128
+            or any(type(v) is not int for k in fields for v in domains[k])):
+        return spec, {}
+    previous = [x["knobs"] for x in tried if x["mechanism"] == mechanism and "knobs" in x]
+    rows = group_shapes(current)[locked["regime"]]
+    geometry = {}
+    for values in product(*(domains[k] for k in fields)):
+        params = {**{k: v[0] for k, v in domains.items() if len(v) == 1}, **dict(zip(fields, values))}
+        if any(all(r.get(k) == v for k, v in params.items()) for r in [*previous, *rejected]):
+            continue
+        reply = dict(ticket=tag, action="instantiate_skeleton", steps="", risk="", **params)
+        try:
+            variant, _ = materialize_action(current, locked, reply, tag=tag, arm="M2", attempt=attempt, slots=slots)
+            launches = [variant.launch_spec.resolve_for_dims(current.abi.axes, r["values"], len(current.abi.args))
+                        for r in rows]
+        except (TypeError, ValueError, OverflowError):
+            continue
+        key = "/".join(map(str, values))
+        geometry[key] = [math.prod(launches[0]["block"]), [math.prod(v["grid"]) for v in launches]]
+    if not geometry:
+        return spec, {}
+    out = {k: v for k, v in props.items() if k not in fields and k not in ("steps", "risk")}
+    out.update(launch_tuple=enum(geometry), steps=props["steps"], risk=props["risk"])
+    return schema(out), {"launch_order": fields, "launch_tuple": list(geometry),
+                         "analytical_roofline": {"columns": ["block_threads", "grid_blocks_in_shape_order"],
+                                                 "by_tuple": geometry}}
+
+
 def implement(*, engine, transport, context, current, receipt, anchor, offer, history, budget,
               folder, locked, decision, record, slots=True):
     target, mechanism = locked["regime"], locked["mechanism"]
@@ -270,8 +310,9 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         tag = tag[:20]
         step = folder / f"code-{attempt}"
         if hardware:
-            spec, options = proposal_schema(current.task_key, mechanism, tag), {}
-            payload = hw_coder_payload(current, locked, group, decision, history, spec, failure)
+            spec, options = hw_launch_options(current, locked, proposal_schema(current.task_key, mechanism, tag),
+                                              rejected, tried, tag=tag, attempt=attempt, slots=slots)
+            payload = hw_coder_payload(current, locked, group, decision, history, spec, failure, options=options)
         else:
             spec, options = proposal_request(current.task_key, mechanism, tag, rejected, tried=tried,
                                              wave_rows=arm == "M2")
@@ -389,12 +430,23 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
     if m2 and not context.get("planner"):
         budget.build()  # Fresh C0 timing belongs to this arm's existing budget.
     if hardware:
-        from agent.hip_forge_bottleneck import HARDWARE, THRESHOLDS, attach_profiles, workloads
+        from agent.hip_forge_bottleneck import HARDWARE, THRESHOLDS, attach_profiles, pmc_extras, workloads
+        from agent.hip_forge_runtime import sha
         from runner.task_registry import get_task_adapter
         from scripts.hip_forge_roofline import calibration
         task = get_task_adapter(current.task_key).task
-        work = workloads(task.reference.reference, task.input_names, read(anchor["report"])["inputs"]["cases"].values())
+        raw = read(anchor["report"])
+        work = workloads(task.reference.reference, task.input_names, raw["inputs"]["cases"].values())
         roof = calibration(args["card"], context["pci"], context["commit"])
+        base = origin / "profile/base/out.txt"
+        if initial_profile.get("metrics") and base.is_file():
+            graph = verify_routes(current, raw)[initial_profile["shape_id"]]
+            if graph["graph_sha256"] == initial_profile["graph"]:
+                counters = initial_profile["metrics"]
+                extra = pmc_extras(base.read_text(encoding="utf8", errors="replace"), graph["calls"][0],
+                                   counters.get("kernel_time_us"))
+                initial_profile = {**initial_profile, "metrics": {**counters, **extra}}
+                roof["pmc_base_sha256"] = sha(base)
         save(out / "roofline.json", {"calibration": roof, "workloads": work, "limits": HARDWARE,
                                      "thresholds": THRESHOLDS, "anchor": anchor["report_sha256"],
                                      "formal_performance_eligible": False})

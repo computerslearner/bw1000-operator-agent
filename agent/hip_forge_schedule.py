@@ -171,6 +171,7 @@ def _blockers(history):
 
 def hw_groups(groups, history, *, stage):
     """Expose all currently legal mechanisms. Only the model decides whether knobs suffice."""
+    from agent.hip_forge_bottleneck import THRESHOLDS
     require(stage in (1, 2), "unknown planning stage")
     blockers = _blockers(history)
     result = {}
@@ -182,6 +183,12 @@ def hw_groups(groups, history, *, stage):
         events = []
         if group["weakest"] < 1.5:
             events.append("below_reference" if group["weakest"] < 1 else "below_target")
+        # A strong starting ratio can hide substantial service time on a fused call.
+        profile = group["bottleneck_profile"]
+        if profile["ranked_tags"] and any(
+                s["metrics"]["analytical_roofline"].get("wall_gap_us", 0) >
+                s["metrics"]["measured"]["us"]*(1-THRESHOLDS["effective_pct"]/100) for s in profile["shapes"]):
+            events.append("roofline_headroom")
         if group.get("split_options"):
             events.append("split_available")
         elif pending:

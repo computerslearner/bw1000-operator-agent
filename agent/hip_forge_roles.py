@@ -404,7 +404,7 @@ HW_PLAN = (
     "You are the hardware Judge. Rank all groups independently (distinct rank_i starting at 1). "
     "For each i choose one observed tag_i or unknown when absent, one legal choice_i and a testable idea_i "
     "under 24 words citing the signal and executable change. Inspect current source, launch and measured "
-    "deficits. Prioritize slow shapes and blockers. Stage 1 covers groups, stage 2 revisits unresolved gaps. "
+    "deficits. Rank by slow shapes, blockers and wall_gap_us. Stage 1 covers groups, stage 2 revisits gaps. "
     "Hypotheses can coexist. An estimate is never a dynamic counter. Test the physical cause, not a fixed recipe. "
     "Inspect catalog_knobs. A catalog choice fixes one knob, Coder selects the rest. Prefer an inexpensive "
     "catalog trial if its knobs cover your idea. If a required change is missing or after two_parameter_misses, "
@@ -467,15 +467,41 @@ def _hw_profile(group):
     return {"ranked_tags": source["ranked_tags"], "shapes": shapes}
 
 
+def share_hw_fields(profiles):
+    """Factor identical values under their original source, never across missing vs present."""
+    rows = [r for p in profiles for r in p["shapes"]]
+    common = {}
+    for source in ("measured", "static_elf", "analytical_roofline", "unknown"):
+        first = rows[0][source]
+        shared = {k: v for k, v in first.items()
+                  if all(k in r[source] and r[source][k] == v for r in rows[1:])}
+        common[source] = shared
+        for r in rows:
+            for k in shared:
+                del r[source][k]
+    return common
+
+
 def _hw_recent(group, rid, history):
+    from agent.hip_forge_bottleneck import ELF
     rows = []
     for item in [r for r in history if r.get("target") == rid][-3:]:
         direct = [[item.get("timing", {}).get(r["shape"], {}).get("median"),
                    item.get("statuses", {}).get(r["shape"])] for r in group["details"]]
         rows.append({"round": item["round"], "mechanism": item["mechanism"], "promoted": item["promote"],
                      "bottleneck": item.get("bottleneck"), "stall": stall_reason(item),
+                     "blocked_by": item.get("blocked_by", []),
+                     "rejections": sorted({r.split(":")[-1] for r in item.get("reasons", [])}),
                      "failed_stages": [a["stage"] for a in item.get("attempts", ()) if a.get("stage")],
                      "measured_parent_over_trial": direct if item.get("timing") else []})
+        changes = []
+        for detail in group["details"]:
+            change = item.get("isa_delta", {}).get(detail["shape"], {})
+            before, after = change.get("static_before") or {}, change.get("static_after") or {}
+            changes.append({k: [before[k], after[k]] for k in ELF
+                            if k in before and k in after and before[k] != after[k]})
+        if any(changes):
+            rows[-1]["static_elf_changes"] = changes
     return rows
 
 
@@ -484,10 +510,11 @@ def _hw_common(current, groups, history, *, helpers=False):
     tags = dict.fromkeys(t for g in groups.values() for t in g["bottleneck_profile"]["ranked_tags"])
     return {**proposal_memory(current, history, groups, m2=True), "actions": action_menu(tags),
             "contract": _hw_contract(current, helpers=helpers),
-            "units": "us=median full call. vs_torch=PyTorch/HIP. Target 1.5. Evidence keys resolve inside "
-                     "each shape by source. Gap is heuristic. Roofline uses logical IO, reference arithmetic "
-                     "and measured same-device sustained rates. Row alignment requires 16B pitch. "
-                     "Active lanes are block packing only. CU reach and wave bounds are not occupancy."}
+            "units": "us=median full call. vs_torch=PyTorch/HIP. Target 1.5. Evidence fields by source in "
+                     "each shape plus common_metrics shared by all shapes. Gap is heuristic. "
+                     "wall_gap_us=max(0,wall-max(launch,logical IO/copy,reference FLOPs/dense peak)). "
+                     "Row alignment requires 16B pitch. Active lanes mean block packing. Grid wave supply "
+                     "and static limits are not dynamic occupancy. ALU percentages are not MMAC utilization."}
 
 
 def hw_plan_payload(current, groups, history, stage, remaining):
@@ -511,7 +538,8 @@ def hw_plan_payload(current, groups, history, stage, remaining):
                      "unblocks": g["unblocks"], "pending_gain": g["pending"],
                      "source_ref": ref, "launch": parent.launch_spec.to_dict(),
                      "bottleneck_profile": _hw_profile(g), "recent": _hw_recent(g, rid, history)})
-    data.update(stage=stage, remaining=remaining, groups=rows, sources={})
+    data.update(stage=stage, remaining=remaining, groups=rows, sources={},
+                common_metrics=share_hw_fields([r["bottleneck_profile"] for r in rows]))
     # Multiple groups can share the same C0. Show it once. Large parents are excerpted for
     # planning only. The selected Coder always receives its complete current implementation.
     quota = max(0, 57000-len(json.dumps(data, ensure_ascii=False).encode())) // len(sources)
@@ -524,7 +552,7 @@ def hw_plan_payload(current, groups, history, stage, remaining):
     return data
 
 
-def hw_coder_payload(current, locked, group, decision, history, spec, failure=None):
+def hw_coder_payload(current, locked, group, decision, history, spec, failure=None, *, options=None):
     from optimization.hip_gfx936_library import extract_slots
     rid, mechanism = locked["regime"], locked["mechanism"]
     parent = variant_for(current, rid)
@@ -533,9 +561,15 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
                 intent={k: decision[k] for k in ("bottleneck", "hypothesis", "events", "stage")},
                 bottleneck_profile=_hw_profile(group), recent=_hw_recent(group, rid, history),
                 parent={"source": parent.hip_source, "launch": parent.launch_spec.to_dict()})
+    data["common_metrics"] = share_hw_fields([data["bottleneck_profile"]])
     if mechanism.startswith("catalog/"):
         data["knobs"] = {k: v["enum"] for k, v in spec["properties"].items()
                          if "enum" in v and k not in ("ticket", "action")}
+        if options:
+            data["launch_order"] = options["launch_order"]
+            data["format"] = "Pick one legal slash-separated launch_tuple in launch_order. The family is fixed."
+            data["analytical_roofline"] = options["analytical_roofline"]
+            del data["knobs"]["launch_tuple"]  # Each legal key appears once in by_tuple.
     elif mechanism.startswith("slot_patch/"):
         slot = mechanism.split("/", 1)[1]
         data["only_editable_body"] = extract_slots(parent.hip_source)[slot]["body"]

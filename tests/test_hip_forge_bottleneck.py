@@ -12,7 +12,7 @@ from agent import hip_forge_bottleneck as hw
 
 
 def example(**updates):
-    row = dict(dims=[32, 1024], grid=[160, 1, 1], threads=256, dynamic_lds_bytes=0,
+    row = dict(dims=[32, 1024], grid=[800, 1, 1], threads=256, dynamic_lds_bytes=0,
                us=10., vs_torch=1.2, wall_iqr=.01,
                static=dict(vgpr_count=32, sgpr_count=32, group_segment_fixed_size=0,
                            private_segment_fixed_size=0, wavefront_size=64, max_flat_workgroup_size=1024,
@@ -206,6 +206,131 @@ def test_latency_hiding_requires_real_counters_and_static_pressure():
     assert {e["source"] for e in d["evidence"]} == {"measured", "analytical_roofline", "static_elf"}
 
 
+def test_single_wave_per_cu_is_not_a_full_machine_even_at_full_grid_reach():
+    p = profile(example(threads=64, grid=[80, 1, 1]))
+    a = p["metrics"]["analytical_roofline"]
+    assert a["cu_reach_pct"] == 100 and a["grid_wave_supply_pct"] == 2.5
+    assert "cu_underfilled" in labels(p)
+    assert "resource_pressure" not in labels(p)
+    assert p["metrics"]["unknown"]["occupancy_pct"] is None
+
+
+def test_tiny_work_has_a_small_absolute_gap_even_at_near_zero_logical_bandwidth():
+    peaks = dict(copy_gb_s=1000., fp32_tf_s=20., launch_floor_us=3.)
+    work = dict(logical_bytes=512, flops=256, arithmetic="fp32")
+    p = profile(example(us=3.25), work=work, calibration=peaks)
+    a = p["metrics"]["analytical_roofline"]
+    assert a["effective_bw_pct"] < 1
+    assert a["roofline_service_us"] == 3 and a["wall_gap_us"] == .25
+    assert p["labels"][0]["tag"] == "sync_or_launch_bound"
+    assert "wall_gap_us" in profile(work=work)["metrics"]["unknown"]
+    q = profile(example(us=10.), work=dict(work, flops=160000000), calibration=peaks)
+    assert q["metrics"]["analytical_roofline"]["wall_gap_us"] == 2.
+
+
+def test_physical_pmc_fields_match_raw_percentages_and_dispatch():
+    text = ('kernel-name:"entry"\n grid size             256\n work group size       64\n'
+            ' kernel time            0.000011(s)\n processed ALU instructions   21.1(%)\n'
+            ' shared memory bank conflict      0.0(%)\n L1 cache unit is active   15.2(%)\n')
+    call = dict(symbol="entry", grid=[4, 1, 1], block=[64, 1, 1])
+    raw = hw.pmc_extras(text, call, 11.)
+    assert raw == {"processed_alu_instructions_pct":21.1, "lds_bank_conflict_pct":0., "l1_active_pct":15.2}
+    assert hw.pmc_extras(text, dict(call, symbol="other"), 11.) == {}
+    assert hw.pmc_extras(text, dict(call, grid=[2,1,1]), 11.) == {}
+    assert hw.pmc_extras(text, call, 12.) == {}
+    fields = profile(pmc=raw)["metrics"]
+    assert fields["measured"]["processed_alu_instructions_pct"] == 21.1
+    assert fields["unknown"]["dynamic_mmac_pct"] is None
+    assert fields["unknown"]["l2_write_stall_pct"] is None
+
+
+def test_compact_context_retains_exact_sources_without_repeating_constants():
+    from agent import hip_forge_roles as roles
+    from copy import deepcopy
+    p = profile(calibration={"launch_floor_us": 2.})
+    q = profile(example(us=7.), pmc={"kernel_time_us": 4.}, calibration={"launch_floor_us": 2.})
+    raw = roles._hw_profile(dict(bottleneck_profile=dict(shapes=[p,q], ranked_tags=[])))
+    compact = deepcopy(raw)
+    common = roles.share_hw_fields([compact])
+    assert common["measured"]["launch_floor_us"] == 2.
+    assert common["unknown"]["occupancy_pct"] is None
+    assert "kernel_time_us" not in common.get("unknown", {})
+    for old, new in zip(raw["shapes"], compact["shapes"]):
+        for source in ("measured", "analytical_roofline", "static_elf", "unknown"):
+            assert old[source] == {**common.get(source,{}), **new.get(source,{})}
+    assert len(json.dumps([common,compact])) < len(json.dumps(raw))
+
+
+def test_prior_invalid_combo_and_repair_do_not_reappear_in_hw_action_grammar():
+    from agent.hip_forge_search import hw_launch_options
+    from agent.hip_forge_actions import decode_proposal, proposal_schema
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    from optimization.hip_geometry_routing import group_shapes, variant_for
+    key, mech = "residual_rmsnorm_v1", "catalog/cache_mode=half_regs"
+    p = build_safe_portfolio(key)
+    rid = next(iter(group_shapes(p)))
+    locked = dict(regime=rid, source=variant_for(p,rid).source_sha256, parent_bundle="current",
+                  round=1, mechanism=mech)
+    prior = dict(threads_per_row=64, rows_per_block=2, vec_width=8, cache_mode="half_regs")
+    rejected = dict(prior, threads_per_row=128, rows_per_block=2)
+    spec, options = hw_launch_options(p, locked, proposal_schema(key,mech,"test"), [rejected],
+                                      [{"mechanism":mech,"knobs":prior}], tag="test", attempt=1)
+    assert options["launch_order"] and spec["properties"]["launch_tuple"]["enum"]
+    for item in options["launch_tuple"]:
+        proposal = decode_proposal({"launch_tuple":item, "cache_mode":"half_regs"}, options)
+        assert proposal not in (rejected, prior)
+        assert proposal["rows_per_block"] == 1 or proposal["threads_per_row"] == 64
+
+
+def test_refine_significant_roofline_gap_above_existing_speed_target():
+    from agent.hip_forge_schedule import hw_groups
+    peaks = dict(copy_gb_s=1000., fp32_tf_s=20., launch_floor_us=3.)
+    work = dict(logical_bytes=512, flops=256, arithmetic="fp32")
+    groups = {}
+    for name, us in (("large_gap", 12.), ("close_to_floor", 3.25)):
+        g = dict(weakest=3., mechanisms=["custom_hip_patch"], details=[dict(example(us=us),shape=name)])
+        hw.attach_profiles({"groups":{name:g}}, {name:work}, peaks)
+        groups[name] = g
+    selected = hw_groups(groups, [], stage=2)
+    assert list(selected) == ["large_gap"]
+    assert "roofline_headroom" in selected["large_gap"]["events"]
+
+
+def test_small_catalog_exposes_legal_launch_geometry_without_timing_or_winners():
+    from agent.hip_forge_search import hw_launch_options
+    from agent.hip_forge_actions import actions, decode_proposal, proposal_schema
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    from optimization.hip_geometry_routing import group_shapes, variant_for
+    p = build_safe_portfolio("residual_rmsnorm_v1")
+    rid = next(iter(group_shapes(p)))
+    mech = actions(p, "M2")[rid][0]
+    locked = dict(regime=rid, source=variant_for(p,rid).source_sha256, parent_bundle="current",
+                  round=1, mechanism=mech)
+    base = proposal_schema(p.task_key, mech, "x")
+    with patch("agent.hip_forge_search.run_challenge", side_effect=AssertionError), \
+         patch("agent.hip_forge_search.evaluate", side_effect=AssertionError):
+        spec, opt = hw_launch_options(p, locked, base, [], (), tag="x", attempt=0)
+    assert len(opt["launch_tuple"]) > 2 and "analytical_roofline" in opt
+    assert set(opt["launch_tuple"]) == set(spec["properties"]["launch_tuple"]["enum"])
+    assert set(opt["analytical_roofline"]["by_tuple"]) == set(opt["launch_tuple"])
+    for packet in opt["launch_tuple"]:
+        params = decode_proposal({"launch_tuple":packet}, opt)
+        assert params["rows_per_block"] == 1 or params["threads_per_row"] == 64
+        assert opt["analytical_roofline"]["by_tuple"][packet][0] == params["threads_per_row"]*params["rows_per_block"]
+    assert "winner" not in json.dumps(opt) and "measured" not in json.dumps(opt)
+
+
+def test_recent_feedback_retains_static_resource_deltas_and_actual_failed_stage():
+    from agent.hip_forge_roles import _hw_recent
+    group = {"details":[{"shape":"private"}]}
+    rows = [dict(round=1,target="g",mechanism="custom_hip_patch",promote=False,
+                 reasons=["private:current:loss"],attempts=[dict(stage="gate1_compile")],
+                 isa_delta={"private":{"static_before":{"vgpr_count": 32}, "static_after":{"vgpr_count":64}}})]
+    result = _hw_recent(group,"g",rows)[0]
+    assert result["static_elf_changes"] == [{"vgpr_count":[32,64]}]
+    assert "private" not in json.dumps(result)
+
+
 def test_explicit_planner_pair_shares_local_origin_caps_and_rejects_missing_c0(tmp_path):
     from agent.hip_forge_protocol import cohort, plan, stem
     from agent.hip_forge_generation import digest, save
@@ -289,7 +414,7 @@ def test_independent_current_source_hardware_payload_and_judge_choice(key):
         assert "atomic" in roles.HW_PLAN.lower()
         assert "atomic" in roles.HW_CODE.lower()
         assert "custom_hip_patch" in judge["groups"][0]["choices"]
-        assert judge["groups"][0]["bottleneck_profile"]["shapes"][0]["static_elf"]["vgpr_count"] == 32
+        assert judge["common_metrics"]["static_elf"]["vgpr_count"] == 32
         assert len(json.dumps(judge).encode()) < 59000
         locked = {"context":context, "regime":rid, "mechanism":menu[rid][0]}
         problem = {"stage":"gate1_compile", "diagnostic":"error "+members[rid][0]["shape_id"]}
