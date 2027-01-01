@@ -6,19 +6,20 @@ import time
 
 from agent.hip_forge_actions import (
     action_of, actions, code_payload, decode_proposal, implementation, materialize_action,
-    proposal_prompt, proposal_request,
+    proposal_prompt, proposal_request, proposal_schema,
 )
 from agent.hip_forge_generation import digest, save, _public
 from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
 from analysis.hip_forge_mechanism import difference
 from agent.hip_forge_promotion import challenge, checked_subset, inspect_unchanged, preserved
 from agent.hip_forge_roles import (
-    JUDGE, ModelFailure, binding, choices, duplicate_rejection, invoke, judge_payload, judge_schema,
+    HW_CODE, HW_PLAN, JUDGE, ModelFailure, binding, choices, duplicate_rejection, hw_coder_payload,
+    hw_plan_payload, invoke, judge_payload, judge_schema,
     M2_PLAN, m2_coder_payload, m2_plan_payload, m2_schema, m2_steps, proposal_identity, proposal_memory, repair_binding,
     target_of, verify_binding,
 )
 from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
-from agent.hip_forge_schedule import Ledger, Limits, StopBudget, m2_groups, selection, stop_reason
+from agent.hip_forge_schedule import Ledger, Limits, StopBudget, hw_groups, m2_groups, selection, stop_reason
 from agent.hip_skeleton_agent import GateOutcome, materialize_candidate_variant
 from optimization.hip_forge_gates import admit, measure, replay
 from optimization.hip_forge_profile import attach
@@ -97,7 +98,8 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
     if state["stage"] == 1 and state["plans"] and not state["pending"]:
         state["stage"] = 2
     stage = state["stage"]
-    groups = m2_groups(offer["groups"], history, stage=stage)
+    hardware = context.get("planner") == "hw_bottleneck"
+    groups = (hw_groups if hardware else m2_groups)(offer["groups"], history, stage=stage)
     legal = set(choices(groups))
     if not legal:
         return None
@@ -105,10 +107,16 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
     # the current batch, omitting resolved or no-longer-legal steps before requesting another.
     events = {(rid, m) for rid, items in offer["stall_cooldowns"].items() for m in items}
     events.update((rid, "split/" + key) for rid, g in groups.items() for key in g.get("split_options", {}))
+    if hardware:
+        events.update((rid, "two_parameter_misses") for rid, g in groups.items()
+                      if "two_parameter_misses" in g["events"])
     if stage == 2 and events - state.get("events", set()):
         state["pending"].clear()
     state["events"] = events
     state["pending"] = [s for s in state["pending"] if s["choice"] in legal]
+    if hardware:
+        state["pending"] = [s for s in state["pending"] if s["bottleneck"] in
+                            (groups[target_of(s["choice"])[0]]["bottleneck_profile"]["ranked_tags"] or ["unknown"])]
     if not state["pending"]:
         # A persistent deficit alone is not a new observation. A failed compile
         # can motivate a different algorithm, a repeated graph cannot.
@@ -117,11 +125,13 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
         signal = (stage, events, last_change)
         if state.get("signal") == signal:
             return None
-        payload = m2_plan_payload(current, groups, history, stage, offer["remaining"])
-        raw = invoke(transport, budget, role="judge", prompt=M2_PLAN, payload=payload,
-                     spec=m2_schema(groups), folder=folder / "judge-0", limit=1536, model=context["model"])
+        make_payload = hw_plan_payload if hardware else m2_plan_payload
+        payload = make_payload(current, groups, history, stage, offer["remaining"])
+        raw = invoke(transport, budget, role="judge", prompt=HW_PLAN if hardware else M2_PLAN, payload=payload,
+                     spec=m2_schema(groups, hardware=hardware), folder=folder / "judge-0",
+                     limit=1536, model=context["model"])
         try:
-            steps = m2_steps(groups, raw, stage=stage)
+            steps = m2_steps(groups, raw, stage=stage, hardware=hardware)
         except ValueError as exc:
             raise ModelFailure("invalid_group_plan") from exc
         batch = {"stage": stage, "turn": len(history)+1, "evidence": digest(payload),
@@ -225,10 +235,13 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     check = dict(context=context, current=current, receipt=receipt, offer=offer,
                  decision=decision, turn=len(history) + 1, target=target)
     group = offer["groups"][target]
+    hardware = context.get("planner") == "hw_bottleneck"
     recent = [] if arm == "M2" else judge_payload(context, current, receipt, offer, history)["groups"][target]["prior_attempts"]
     rows = group_shapes(current)[target]
     failure = None
     record.update(target=target, mechanism=mechanism, action=action, attempts=[])
+    if hardware:
+        record.update(bottleneck=decision["bottleneck"], profile_sha256=digest(group["bottleneck_profile"]))
     if arm == "M2":
         record.update(stage=decision["stage"], intent=decision["hypothesis"], batch=decision["batch"],
                       source_group=locked["source"],
@@ -256,16 +269,21 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
             tag = repair_binding(locked, failure, attempt)
         tag = tag[:20]
         step = folder / f"code-{attempt}"
-        spec, options = proposal_request(current.task_key, mechanism, tag, rejected, tried=tried,
-                                         wave_rows=arm == "M2")
-        payload = code_payload(current, locked, group, decision, recent, failure=failure, options=options,
-                               history=history)
-        if arm == "M2":
-            payload = m2_coder_payload(payload, history, group)
+        if hardware:
+            spec, options = proposal_schema(current.task_key, mechanism, tag), {}
+            payload = hw_coder_payload(current, locked, group, decision, history, spec, failure)
+        else:
+            spec, options = proposal_request(current.task_key, mechanism, tag, rejected, tried=tried,
+                                             wave_rows=arm == "M2")
+            payload = code_payload(current, locked, group, decision, recent, failure=failure, options=options,
+                                   history=history)
+            if arm == "M2":
+                payload = m2_coder_payload(payload, history, group)
         payload.update(ticket=tag, repairs_remaining=2-attempt)
         role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
         reply = invoke(transport, budget, role=role,
-                       prompt=proposal_prompt(action, repair=attempt > 0, single=arm == "S"),
+                       prompt=proposal_prompt(action, repair=attempt > 0, single=arm == "S") +
+                              (HW_CODE if hardware else ""),
                        payload=payload, spec=spec, folder=step, model=context["model"],
                        limit=4096 if action == "custom_hip_patch" else 2048 if action == "slot_patch" else 1024)
         check_id = verify_binding(locked, **check)
@@ -346,6 +364,7 @@ def pilot_actions(permissions, channel):
 
 def run_search(engine, transport, args, context, out, limits, *, pilot=False, start_time=None):
     m2 = context["arm"] == "M2"
+    hardware = context.get("planner") == "hw_bottleneck"
     current, anchor = shared_start(engine, context, args["start"], out, pilot=pilot and not args.get("calibrate"))
     initial_profile = None
     if not pilot or args.get("calibrate"):
@@ -365,8 +384,18 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         current, anchor = pilot_slot_start(engine, current, anchor, out, context)
         marker = out / "slot-start.json"
     budget = Ledger(limits, start_time=start_time)
-    if m2:
+    if m2 and not context.get("planner"):
         budget.build()  # Fresh C0 timing belongs to this arm's existing budget.
+    if hardware:
+        from agent.hip_forge_bottleneck import HARDWARE, THRESHOLDS, attach_profiles, workloads
+        from runner.task_registry import get_task_adapter
+        from scripts.hip_forge_roofline import calibration
+        task = get_task_adapter(current.task_key).task
+        work = workloads(task.reference.reference, task.input_names, read(anchor["report"])["inputs"]["cases"].values())
+        roof = calibration(args["card"], context["pci"], context["commit"])
+        save(out / "roofline.json", {"calibration": roof, "workloads": work, "limits": HARDWARE,
+                                     "thresholds": THRESHOLDS, "anchor": anchor["report_sha256"],
+                                     "formal_performance_eligible": False})
     history = []
     receipt = anchor
     stop = "round_limit"
@@ -382,8 +411,12 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         pool = split_pool(current, receipt, history, rebase=m2)
         permissions = pilot_actions(actions(current, context["arm"], splits=pool), channel)
         offer = selection(current, receipt, history, budget, permissions,
-                          dual=receipt["candidate_id"] != anchor["candidate_id"], include_spread=m2)
+                          dual=receipt["candidate_id"] != anchor["candidate_id"], include_spread=m2,
+                          hardware=hardware)
         attach(offer, initial_profile, receipt)
+        if hardware:
+            attach_profiles(offer, work, roof["rates"])
+            offer.update(planner=context["planner"], calibration_sha256=roof["sha256"])
         for rid, options in pool.items():
             if rid in offer["groups"] and any(m.startswith("split/") for m in offer["groups"][rid]["mechanisms"]):
                 offer["groups"][rid]["split_options"] = options
@@ -392,6 +425,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
             stop = stop_reason(offer["blocked"])
             break
         item = {"round": turn, "parent_id": receipt["candidate_id"], "promote": False}
+        before_tokens = budget.tokens
         installed = None
         try:
             if m2:
@@ -441,6 +475,8 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
                         == verify_routes(current, read(receipt["report"])), "invalid milestone")
             except StopBudget as exc:
                 stop = "budget:" + str(exc)
+        if context.get("planner"):
+            item["round_tokens"] = budget.tokens-before_tokens if not budget.unknown else None
         item.update(selected=receipt["candidate_id"], checkpoint=str(marker),
                     budget=budget.snapshot(), elapsed=time.monotonic() - begin)
         save(folder / "settled.json", item)

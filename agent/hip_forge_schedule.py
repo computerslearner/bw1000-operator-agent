@@ -154,9 +154,7 @@ MASKED_B_SLOT = "slot_patch/GEMM_MASKED_B_ORDER"
 GFX936_CUS = 80
 
 
-def m2_groups(groups, history, *, stage):
-    """Apply stage permissions after ordinary eligibility, including cooldown and coverage."""
-    require(stage in (1, 2), "unknown planning stage")
+def _blockers(history):
     blockers = defaultdict(set)
     for row in history:
         target = row.get("target")
@@ -168,6 +166,43 @@ def m2_groups(groups, history, *, stage):
             for other in row.get("blocked_by", ()):
                 if other != target:
                     blockers[other].add(target)
+    return blockers
+
+
+def hw_groups(groups, history, *, stage):
+    """Expose all currently legal mechanisms. Only the model decides whether knobs suffice."""
+    require(stage in (1, 2), "unknown planning stage")
+    blockers = _blockers(history)
+    result = {}
+    for rid, group in groups.items():
+        recent = [r for r in history if r.get("target") == rid]
+        missed = len(recent) >= 2 and all(r.get("action") == "instantiate_skeleton" and not r["promote"]
+                                          for r in recent[-2:])
+        pending = m2_pending(history, rid)
+        events = []
+        if group["weakest"] < 1.5:
+            events.append("below_reference" if group["weakest"] < 1 else "below_target")
+        if group.get("split_options"):
+            events.append("split_available")
+        elif pending:
+            events.append("partial_gain")
+        if blockers[rid]:
+            events.append("blocking_other_gains")
+        if stage == 2 and not events:
+            continue
+        if missed:
+            events.append("two_parameter_misses")
+        if group.get("stall_exhausted"):
+            events.append("mechanism_stalled")
+        if group["mechanisms"]:
+            result[rid] = {**group, "events": events, "pending": pending, "unblocks": sorted(blockers[rid])}
+    return result
+
+
+def m2_groups(groups, history, *, stage):
+    """Apply stage permissions after ordinary eligibility, including cooldown and coverage."""
+    require(stage in (1, 2), "unknown planning stage")
+    blockers = _blockers(history)
     result = {}
     for rid, group in groups.items():
         pending = m2_pending(history, rid)
@@ -333,7 +368,7 @@ def eligible(groups, roots, history, remaining, *, cooldowns=None):
     return available, blocked
 
 
-def observations(portfolio, receipt, *, include_spread=False):
+def observations(portfolio, receipt, *, include_spread=False, hardware=False):
     report = read(receipt["report"])
     graphs = verify_routes(portfolio, report)
     rows = {r["shape_id"]: r for r in report["timing"]["shapes"]}
@@ -348,9 +383,7 @@ def observations(portfolio, receipt, *, include_spread=False):
                     "incomplete timing evidence")
             call = graphs[sid]["calls"][0]
             dims = r["values"]
-            logical = sum(_logical_io_bytes(portfolio.task_key, dims))
             detail = {"shape": sid, "dims": dims, "vs_torch": round(speed, 5), "us": round(us, 4),
-                      "logical_GB_s": round(logical / us / 1000, 2),
                       "grid": call["grid"], "threads": math.prod(call["block"]),
                       "dynamic_lds_bytes": call["shared"]}
             if include_spread:
@@ -358,11 +391,16 @@ def observations(portfolio, receipt, *, include_spread=False):
                 q1, _, q3 = statistics.quantiles(samples, n=4, method="inclusive")
                 detail["wall_iqr"] = round((q3 - q1) / statistics.median(samples), 5)
             resources = graphs[sid].get("resources") or {}
-            detail["static"] = {k: resources.get(k) for k in (
-                "vgpr_count", "sgpr_count", "group_segment_fixed_size", "private_segment_fixed_size",
-                "vgpr_spill_count")}
-            if "K" in portfolio.abi.axes:
-                detail["logical_TF_s"] = round(2 * math.prod(dims) / us / 1e6, 3)
+            if hardware:
+                detail.update(graph=graphs[sid]["graph_sha256"], static=resources, us=us, vs_torch=speed)
+            else:
+                logical = sum(_logical_io_bytes(portfolio.task_key, dims))
+                detail["logical_GB_s"] = round(logical / us / 1000, 2)
+                detail["static"] = {k: resources.get(k) for k in (
+                    "vgpr_count", "sgpr_count", "group_segment_fixed_size", "private_segment_fixed_size",
+                    "vgpr_spill_count")}
+                if "K" in portfolio.abi.axes:
+                    detail["logical_TF_s"] = round(2 * math.prod(dims) / us / 1e6, 3)
             details.append(detail)
         variant = variant_for(portfolio, rid)
         facts = {"parent": receipt["candidate_id"], "source": variant.source_sha256,
@@ -373,12 +411,13 @@ def observations(portfolio, receipt, *, include_spread=False):
     return result
 
 
-def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_requests=2, include_spread=False):
-    groups = observations(portfolio, receipt, include_spread=include_spread)
+def selection(portfolio, receipt, history, budget, actions, *, dual, challenger_requests=2,
+              include_spread=False, hardware=False):
+    groups = observations(portfolio, receipt, include_spread=include_spread, hardware=hardware)
     total = sum(len(g["details"]) for g in groups.values())
     for rid, info in groups.items():
         info["mechanisms"] = list(actions[rid])
-        if portfolio.task_key == "reduce_sum_v1":
+        if not hardware and portfolio.task_key == "reduce_sum_v1":
             info["arithmetic"] = (
                 "Signed FP16 input, FP32 output and accumulation. Cancellation can dominate long rows. "
                 "fp32 discards local and cross-lane rounding residuals; compensated_fp32 carries both "

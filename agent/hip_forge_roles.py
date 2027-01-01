@@ -146,25 +146,29 @@ def m2_choices(group):
         0 if m.startswith("split/") else 1 if m == MASKED_B_SLOT else 2))
 
 
-def m2_schema(groups):
+def m2_schema(groups, *, hardware=False):
     fields = {}
-    for i, rid in enumerate(m2_order(groups)):
+    for i, rid in enumerate(sorted(groups) if hardware else m2_order(groups)):
         fields[f"rank_{i}"] = {"type": "integer", "enum": list(range(1, len(groups)+1))}
-        fields[f"choice_{i}"] = enum(m2_choices(groups[rid]))
+        if hardware:
+            fields[f"tag_{i}"] = enum(groups[rid]["bottleneck_profile"]["ranked_tags"] or ["unknown"])
+        fields[f"choice_{i}"] = enum(groups[rid]["mechanisms"] if hardware else m2_choices(groups[rid]))
         fields[f"idea_{i}"] = STRING
     return schema(fields)
 
 
-def m2_steps(groups, raw, *, stage):
+def m2_steps(groups, raw, *, stage, hardware=False):
     """Ranks order groups, never substitute a different target for a hypothesis."""
-    validate(raw, m2_schema(groups))
+    validate(raw, m2_schema(groups, hardware=hardware))
     steps = []
-    for i, rid in enumerate(m2_order(groups)):
+    for i, rid in enumerate(sorted(groups) if hardware else m2_order(groups)):
         hypothesis = raw[f"idea_{i}"].strip()
         require(hypothesis, "missing group hypothesis")
         steps.append({"choice": rid + "::" + raw[f"choice_{i}"], "hypothesis": hypothesis,
                       "rank": raw[f"rank_{i}"], "stage": stage,
                       "falsifier": "No direct full-call gain while preserving all affected branches."})
+        if hardware:
+            steps[-1]["bottleneck"] = raw[f"tag_{i}"]
     return sorted(steps, key=lambda r: (r["rank"], groups[target_of(r["choice"])[0]]["weakest"]))
 
 
@@ -393,6 +397,131 @@ def m2_coder_payload(data, history, group):
         data["contract"] = {"task": task,
                             "units": "vs_torch=PyTorch/HIP, us=full call",
                             "device": "gfx936, 80 CUs, 64 lanes/wave, 65536 B LDS"}
+    return data
+
+
+HW_PLAN = (
+    "You are the hardware Judge. Rank all groups independently (distinct rank_i starting at 1). "
+    "For each i choose one observed tag_i or unknown when absent, one legal choice_i and a testable idea_i "
+    "under 24 words citing the signal and executable change. Inspect current source, launch and measured "
+    "deficits. Prioritize slow shapes and blockers. Stage 1 covers groups, stage 2 revisits unresolved gaps. "
+    "Hypotheses can coexist. An estimate is never a dynamic counter. Test the physical cause, not a fixed recipe. "
+    "Use catalog knobs when they address it. If they cannot or after two_parameter_misses, actively consider "
+    "a core slot or custom HIP algorithm. A split/ choice only routes measured mixed gains. No cross-block "
+    "merge, new kernels or workspace. Never repeat tried_knobs_by_target, use last_stall_reason. "
+    "No shape IDs, exact-size branches or altered arithmetic. Only measured tests can promote."
+)
+
+HW_CODE = (
+    " Test the selected hardware hypothesis against the live source and tagged observations. "
+    "Use all shapes in the group. Reason about mapping, bounds, resources and data movement. "
+    "Unknown metrics are unavailable. Do not assert a speedup before measurement."
+)
+
+
+def _hw_contract(current, *, helpers=False):
+    from agent.hip_forge_bottleneck import HARDWARE
+    from agent.hip_forge_generation import public_helpers
+    from agent.hip_skeleton_agent import build_gen_coder_payload
+    from optimization.hip_safe_baseline import SPEC
+    from runner.task_registry import get_task_adapter
+
+    raw = build_gen_coder_payload(task_key=current.task_key, required_symbol="forge_custom",
+                                  abi=current.abi, shapes=())
+    _, policy = get_task_adapter(current.task_key).load_contract("all", shape_spec=SPEC)
+    contract = {k: raw[k] for k in ("required_signature", "axes", "args", "precision_rules")}
+    contract["tolerance"] = {k: policy["tolerance"][k] for k in ("atol", "rtol")}
+    contract["device_limits"] = {k: HARDWARE[k] for k in (
+        "arch", "compute_units", "wavefront_size", "max_threads_per_block",
+        "lds_bytes_per_block", "lds_bytes_per_cu", "vgpr_max", "sgpr_max", "max_waves_per_cu")}
+    if helpers:
+        contract["helpers"] = public_helpers(raw["helpers"])
+    return contract
+
+
+def _hw_profile(group):
+    """Compact evidence links for the model. The full raw values remain in the bound offer."""
+    source = group["bottleneck_profile"]
+    shapes = []
+    for row in source["shapes"]:
+        visible = {origin: {k: round(v, 5) if isinstance(v, float) else v for k, v in fields.items()}
+                   for origin, fields in row["metrics"].items()}
+        links = [{"tag": item["tag"], "gap": item["gap"], "evidence": [e["field"] for e in item["evidence"]]}
+                 for item in row["labels"]]
+        shapes.append({"dims": row["dims"], **visible, "labels": links})
+    return {"ranked_tags": source["ranked_tags"], "shapes": shapes}
+
+
+def _hw_recent(group, rid, history):
+    rows = []
+    for item in [r for r in history if r.get("target") == rid][-3:]:
+        direct = [[item.get("timing", {}).get(r["shape"], {}).get("median"),
+                   item.get("statuses", {}).get(r["shape"])] for r in group["details"]]
+        rows.append({"round": item["round"], "mechanism": item["mechanism"], "promoted": item["promote"],
+                     "bottleneck": item.get("bottleneck"), "stall": stall_reason(item),
+                     "failed_stages": [a["stage"] for a in item.get("attempts", ()) if a.get("stage")],
+                     "measured_parent_over_trial": direct if item.get("timing") else []})
+    return rows
+
+
+def _hw_common(current, groups, history, *, helpers=False):
+    from agent.hip_forge_bottleneck import action_menu
+    tags = dict.fromkeys(t for g in groups.values() for t in g["bottleneck_profile"]["ranked_tags"])
+    return {**proposal_memory(current, history, groups, m2=True), "actions": action_menu(tags),
+            "contract": _hw_contract(current, helpers=helpers),
+            "units": "us=median full call. vs_torch=PyTorch/HIP. Target 1.5. Evidence keys resolve inside "
+                     "each shape by source. Gap is heuristic. Roofline uses logical IO, reference arithmetic "
+                     "and measured same-device sustained rates. Row alignment requires 16B pitch. "
+                     "Active lanes are block packing only. CU reach and wave bounds are not occupancy."}
+
+
+def hw_plan_payload(current, groups, history, stage, remaining):
+    data = _hw_common(current, groups, history)
+    rows, sources = [], {}
+    for i, rid in enumerate(sorted(groups)):
+        g = groups[rid]
+        parent = variant_for(current, rid)
+        ref = parent.source_sha256[:16]
+        sources[ref] = parent.hip_source
+        rows.append({"i": i, "group": rid, "choices": g["mechanisms"], "events": g["events"],
+                     "unblocks": g["unblocks"], "pending_gain": g["pending"],
+                     "source_ref": ref, "launch": parent.launch_spec.to_dict(),
+                     "bottleneck_profile": _hw_profile(g), "recent": _hw_recent(g, rid, history)})
+    data.update(stage=stage, remaining=remaining, groups=rows, sources={})
+    # Multiple groups can share the same C0. Show it once. Large parents are excerpted for
+    # planning only. The selected Coder always receives its complete current implementation.
+    quota = max(0, 57000-len(json.dumps(data, ensure_ascii=False).encode())) // len(sources)
+    for ref, src in sources.items():
+        raw = src.encode()
+        if len(raw) > quota:
+            n = max(1, quota//2)
+            src = raw[:n].decode(errors="ignore") + "\n/* excerpt */\n" + raw[-n:].decode(errors="ignore")
+        data["sources"][ref] = src
+    return data
+
+
+def hw_coder_payload(current, locked, group, decision, history, spec, failure=None):
+    from optimization.hip_gfx936_library import extract_slots
+    rid, mechanism = locked["regime"], locked["mechanism"]
+    parent = variant_for(current, rid)
+    data = _hw_common(current, {rid: group}, history, helpers=not mechanism.startswith("catalog/"))
+    data.update(binding={"regime": rid, "mechanism": mechanism, "identity": digest(locked)},
+                intent={k: decision[k] for k in ("bottleneck", "hypothesis", "events", "stage")},
+                bottleneck_profile=_hw_profile(group), recent=_hw_recent(group, rid, history),
+                parent={"source": parent.hip_source, "launch": parent.launch_spec.to_dict()})
+    if mechanism.startswith("catalog/"):
+        data["knobs"] = {k: v["enum"] for k, v in spec["properties"].items()
+                         if "enum" in v and k not in ("ticket", "action")}
+    elif mechanism.startswith("slot_patch/"):
+        slot = mechanism.split("/", 1)[1]
+        data["only_editable_body"] = extract_slots(parent.hip_source)[slot]["body"]
+    if failure:
+        diagnostic = failure["diagnostic"]
+        for rows in group_shapes(current).values():
+            for row in rows:
+                diagnostic = diagnostic.replace(row["shape_id"], str(row["values"]))
+        data["current_failure"] = {"diagnostic": diagnostic,
+                                   **{k: failure[k] for k in ("stage", "response", "previous_round") if k in failure}}
     return data
 
 

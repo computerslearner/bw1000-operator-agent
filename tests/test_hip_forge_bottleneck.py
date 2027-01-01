@@ -3,6 +3,7 @@ import inspect
 import json
 import operator
 import re
+from unittest.mock import patch
 
 import pytest
 import torch
@@ -181,3 +182,97 @@ def test_latency_hiding_requires_real_counters_and_static_pressure():
     assert "compute_or_pipeline_bound" not in labels(profile(pmc={"l1_stall_pct": 75.}))
     d = labels(profile(row, pmc={"l1_stall_pct": 75.}))["compute_or_pipeline_bound"]
     assert {e["source"] for e in d["evidence"]} == {"measured", "analytical_roofline", "static_elf"}
+
+
+def test_explicit_planner_pair_shares_local_origin_caps_and_rejects_missing_c0(tmp_path):
+    from agent.hip_forge_protocol import cohort, plan, stem
+    from agent.hip_forge_generation import digest, save
+    root = tmp_path / "independent" / "repo"
+    key = "swiglu_fp16_v1"
+    config = cohort()
+    place = config["tasks"][key]
+    prefix = stem(key, 0)
+    panel = root.parent / "observations/q07"
+    origin = panel / (prefix+"origin")
+    args = dict(task=key, index=0, experiment="search", arm="M2", mode="body", max_tokens=4096,
+                card=place["card"], start=origin, profile_initial=False, commit="fresh",
+                safety=tmp_path / place["safety"])
+    details = dict(task_key=key, index=0, seed=1, pci=place["pci"], cohort=digest(config), commit="fresh")
+    record = dict(context=details, within_budget=True, initial=dict(autonomous=True, origin="C0"))
+    with patch("agent.hip_forge_protocol.private_draws", return_value=[1, 2, 3]):
+        save(origin / "result.json", record)
+        def get(which, suffix, **opts):
+            return plan(dict({**args, "planner": which, "out": panel / (prefix+suffix)}, **opts), root)
+        old = get("m2", "M2")
+        new = get("hw_bottleneck", "HW")
+        assert new["allowances"] == old["allowances"] and old["start"] == new["start"]
+        for opts in [dict(arm="K"), dict(start=panel / (prefix+"M2")), dict(card=0)]:
+            with pytest.raises(ValueError):
+                get("hw_bottleneck", "HW", **opts)
+        with pytest.raises(ValueError):
+            get("hw_bottleneck", "M2")
+        with pytest.raises(ValueError):
+            get(None, "M2")
+        with patch("agent.hip_forge_protocol.read", return_value=dict(record, initial=dict(autonomous=False, origin="B"))), \
+             patch("agent.hip_forge_protocol.cohort", return_value=config), pytest.raises(ValueError):
+            get("hw_bottleneck", "HW")
+
+
+@pytest.mark.parametrize("key", ["matmul_v1", "reduce_sum_v1", "swiglu_fp16_v1", "residual_rmsnorm_v1"])
+def test_independent_current_source_hardware_payload_and_judge_choice(key):
+    from agent import hip_forge_roles as roles
+    from agent import hip_forge_schedule as schedule
+    from agent.hip_forge_actions import actions, proposal_schema
+    from agent.hip_forge_search import m2_decision
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    from optimization.hip_geometry_routing import group_shapes, variant_for
+
+    p = build_safe_portfolio(key)
+    members = group_shapes(p)
+    menu = actions(p, "M2")
+    groups = {rid: dict(details=[dict(example(grid=[16, 1, 1]), shape=x["shape_id"], dims=x["values"],
+                                    graph="g") for x in rows], weakest=.7,
+                        implementation="live", visits=0, mechanisms=menu[rid]) for rid, rows in members.items()}
+    offer = {"groups": groups, "remaining": 12, "stall_cooldowns": {}}
+    hw.attach_profiles(offer, {}, {})
+    rid = next(iter(groups))
+    groups[rid]["mechanisms"].append("slot_patch/EDIT")
+    failures = [dict(round=i, target=rid, action="instantiate_skeleton", mechanism=menu[rid][0],
+                     promote=False, reasons=["repair_exhausted"], attempts=[]) for i in (1, 2)]
+    active = schedule.hw_groups(groups, failures, stage=2)
+    assert "two_parameter_misses" in active[rid]["events"]
+    assert set(active[rid]["mechanisms"]) == set(menu[rid])
+    assert not any("masked_b_stride" in g["events"] for g in active.values())
+    with patch.object(roles, "m2_costs", side_effect=AssertionError), \
+         patch("agent.hip_forge_search.m2_groups", side_effect=AssertionError), \
+         patch("agent.hip_forge_search.invoke") as invoke, patch("agent.hip_forge_search.save"):
+        raw = {}
+        for i, _ in enumerate(groups):
+            raw.update({f"rank_{i}":len(groups)-i, f"idea_{i}":"Edit thread mapping",
+                        f"tag_{i}":"cu_underfilled", f"choice_{i}":"custom_hip_patch"})
+        invoke.return_value = raw
+        context = dict(arm="M2", planner="hw_bottleneck", model="test", task_key=key)
+        state = dict(stage=1, plans=0, pending=[])
+        from pathlib import Path
+        d = m2_decision(None, None, context, p, offer, [], Path("."), state)
+        judge = invoke.call_args.kwargs["payload"]
+        assert d["choice"] == judge["groups"][-1]["group"]+"::custom_hip_patch"
+        assert d["bottleneck"] == "cu_underfilled"
+        assert judge["sources"] and "more_blocks" in judge["actions"]["cu_underfilled"]
+        assert "custom_hip_patch" in judge["groups"][0]["choices"]
+        assert judge["groups"][0]["bottleneck_profile"]["shapes"][0]["static_elf"]["vgpr_count"] == 32
+        assert len(json.dumps(judge).encode()) < 59000
+        locked = {"context":context, "regime":rid, "mechanism":menu[rid][0]}
+        problem = {"stage":"gate1_compile", "diagnostic":"error "+members[rid][0]["shape_id"]}
+        spec = proposal_schema(key, menu[rid][0], "ticket")
+        coder = roles.hw_coder_payload(p, locked, groups[rid], d, failures, spec, problem)
+        assert coder["parent"]["source"] == variant_for(p,rid).hip_source
+        assert coder["last_stall_reason"][rid] == "repair_stall"
+        assert coder["knobs"] and coder["current_failure"]["stage"] == "gate1_compile"
+        for body in (judge, coder):
+            text = json.dumps(body)
+            assert not re.search(r"\b[MSLD]\d\d\b", text)
+            for token in ("tradeoffs", "accumulation_comparison", "tile_cost", "masked_b_stride",
+                          "task_key", "row_cost", "retile_with_b_order"):
+                assert token not in text
+            assert "tried_knobs_by_target" in body and "last_stall_reason" in body

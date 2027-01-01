@@ -308,6 +308,8 @@ def worker(args):
         context.update(cohort=args["cohort"], index=args["index"])
         if args["experiment"] == "search":
             context["arm"] = args["arm"]
+            if args.get("planner"):
+                context["planner"] = args["planner"]
             if args.get("c0_separation"):
                 context["c0_separation"] = True
     elif args["experiment"] == "calibrate":
@@ -389,6 +391,8 @@ def main(argv=None):
     sampling.add_argument("--seed", type=int)
     sampling.add_argument("--index", type=int, choices=(0, 1, 2))
     parser.add_argument("--arm", choices=("M", "K", "F", "M2"))
+    parser.add_argument("--planner", choices=("m2", "hw_bottleneck"),
+                        help="Pair the legacy and hardware planners on this panel's one autonomous C0")
     parser.add_argument("--c0-separation", action="store_true",
                         help="M2 experimental full-sample comparison against a noisy original graph")
     parser.add_argument("--safety", type=Path, required=True)
@@ -406,7 +410,7 @@ def main(argv=None):
         from agent.hip_forge_protocol import plan
         request = plan(request)
     else:
-        require(args.experiment != "search" and not args.arm, "panel requires a sealed sample")
+        require(args.experiment != "search" and not args.arm and not args.planner, "panel requires a sealed sample")
     out.mkdir(parents=True, exist_ok=False)
     save(out / "request-plan.json", request)
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",

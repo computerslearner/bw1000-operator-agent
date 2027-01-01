@@ -84,9 +84,24 @@ def plan(args, root=ROOT):
     panel = run / "observations/q07"
     prefix = stem(key, index)
     origin = panel / (prefix + "origin")
+    planner = args.get("planner")
+    require(planner is None or (planner in ("m2", "hw_bottleneck") and mode == "search" and arm == "M2"),
+            "planner comparison requires a registered M2 search")
     if mode == "generation":
         require(not arm and not args.get("start") and args["profile_initial"], "invalid generation")
         expected = origin
+    elif planner:
+        # Explicit paired mode: one local autonomous draw for both planners, also on unseen tasks.
+        require(not args["profile_initial"] and args.get("start") and Path(args["start"]).resolve() == origin,
+                "planner comparison requires this deployment's shared draw")
+        result = read(origin / "result.json")
+        ctx = result["context"]
+        require(ctx["task_key"] == key and ctx["index"] == index and ctx["seed"] == samples[index]
+                and ctx["pci"] == placement["pci"] and ctx["cohort"] == digest(config) and "arm" not in ctx
+                and ctx["commit"] == args["commit"] and result["within_budget"]
+                and result["initial"]["autonomous"] and result["initial"]["origin"] == "C0",
+                "incompatible paired draw")
+        expected = panel / (prefix + ("HW" if planner == "hw_bottleneck" else "M2"))
     elif arm == "M2":
         # Only the original body-scaffold draw is shared. No previous search arm is opened.
         source = run.parent / "cohort-015d34298/observations/q07" / (prefix + "origin")
