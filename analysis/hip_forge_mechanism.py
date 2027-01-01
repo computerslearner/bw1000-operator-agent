@@ -6,6 +6,7 @@ import difflib
 from pathlib import Path
 
 from agent.hip_forge_generation import digest, save
+from agent.hip_forge_local import PREFIX, replay_loop
 from agent.hip_forge_runtime import evaluate, read, require, sha
 from optimization.hip_forge_gates import measure, replay
 from optimization.hip_geometry_routing import group_shapes, variant_for, verify_routes
@@ -79,8 +80,11 @@ def difference(parent, trial, *, left, right, rid, action, before=None, after=No
     if slot:
         require(prior.launch_spec == variant.launch_spec and parent.custom_splits == trial.custom_splits,
                 "slot changed dispatch")
-        patched = apply_slot_patch(prior.hip_source, slot, extract_slots(variant.hip_source)[slot]["body"])
-        require(patched == variant.hip_source, "nonlocal slot edit")
+        if slot.startswith(PREFIX):
+            replay_loop(prior.hip_source, variant.hip_source, slot)
+        else:
+            patched = apply_slot_patch(prior.hip_source, slot, extract_slots(variant.hip_source)[slot]["body"])
+            require(patched == variant.hip_source, "nonlocal slot edit")
     label = classify(action=action, same_code=same_code, same_launch=same_launch, before=before,
                      after=after, slot=slot)
     return {"category": label, "action": action, "parent": left["candidate_id"],
@@ -98,7 +102,8 @@ def reversal(engine, parent, trial, left, right, rid, folder: Path, *, slot=None
     require(fields(before) == fields(after) and trial.custom_splits == parent.custom_splits,
             "mixed launch and source changes require a separate matched experiment")
     if slot:
-        src = apply_slot_patch(after.hip_source, slot, extract_slots(before.hip_source)[slot]["body"])
+        src = (replay_loop(before.hip_source, after.hip_source, slot) if slot.startswith(PREFIX)
+               else apply_slot_patch(after.hip_source, slot, extract_slots(before.hip_source)[slot]["body"]))
         require(src == before.hip_source, "slot reversal changed unrelated code")
     ids = [r["shape_id"] for r in group_shapes(trial)[rid]]
     graphs = verify_routes(parent, read(left["report"]))

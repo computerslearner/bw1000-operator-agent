@@ -404,31 +404,28 @@ def m2_coder_payload(data, history, group):
 
 
 HW_PLAN = (
-    "You are the hardware Judge. Rank all groups independently (distinct rank_i starting at 1). "
-    "Choose a physical tag_i (bottleneck/strategy), then a legal implementation choice_i. Write a testable "
-    "idea_i under 24 words naming a numeric signal and a change that can affect it. Inspect current source and "
-    "deficits. Rank by slow shapes, blockers and wall_gap_us. Stage 1 covers groups, stage 2 revisits gaps. "
-    "Hypotheses can coexist. An estimate is never a dynamic counter. Test the physical cause, not a fixed recipe. "
-    "Inspect catalog_knobs. A catalog choice fixes one knob, Coder selects the rest. "
-    "Check untried_grid_blocks_min_max per shape against grid_blocks. If maxima never exceed the live "
-    "grid, this family cannot increase block count. Missing ranges mean unknown. Prefer a low-cost "
-    "catalog trial if its knobs cover your idea. If a required change is missing or after two_parameter_misses, "
-    "consider a core slot or custom HIP. Cite the knob or missing capability. A split/ choice only routes "
-    "measured mixed gains. Output starts undefined. One writer per output. No atomic accumulation, cross-block "
-    "merge, split-K, new kernels or workspace. With zero additional_independent_blocks, improve local latency. "
-    "Never repeat tried_knobs_by_target, use last_stall_reason. "
-    "Prior hypotheses are unverified. Compare their outcomes before repeating a source strategy. "
-    "No shape IDs, exact-size branches or altered arithmetic. Only measured tests can promote."
+    "Hardware Judge. Rank each numbered group once (rank_i starts at 1). Choose tag_i=physical tag/strategy, "
+    "choice_i=legal mechanism and idea_i=one numeric reason and change in <20 words. Coder sets free knobs. "
+    "First cover weak, high-IQR controls and large wall gaps. Resolve unblocks and measured split/ conflicts. "
+    "For refinement prefer a relevant slot_patch/ for local code, e.g. lane indexing or load scheduling. "
+    "If the layout is sound, test a relevant slot before another parameter retry. It keeps launch fixed. "
+    "Reserve the single custom_hip_patch for a missing capability and name it. "
+    "Check source_syntax: a width knob without wide types may do nothing. Aligned wide packets reduce load "
+    "instructions. Caching avoids rereads but costs live state. Dependent work spanning waves pays for "
+    "coordination; independent waves in a block do not share that cost. For long signed sums, preserve "
+    "rounding residuals through merges; independent partials can shorten serial chains. Do not retry a "
+    "failed numerical family blindly. Compare available grids with grid_blocks before requesting more blocks. "
+    "One writer per output. No atomic accumulation, split-K, shape IDs, new kernels or exact-size routing. "
+    "Avoid tried_knobs_by_target, inspect last_stall_reason. Only measured tests can promote."
 )
 
 HW_CODE = (
-    " Test the selected hardware hypothesis against the live source and tagged observations. "
-    "Use all shapes in the group. Reason about mapping, bounds, resources and data movement. "
-    "Compare measured peer trials only when the physical bottlenecks agree. "
-    "Check that your launch geometry or executable code changes the selected physical factor. "
-    "Compare grid_blocks_before with the proposed grid in the same shape order. "
-    "No output initialization or partial merge exists. Never use atomic output updates or split a dependent "
-    "result across blocks. Give every result one writer. Unknown metrics are unavailable."
+    " Test the selected physical idea across all shapes. Check actual proposed grids, not thread count. "
+    "One wave per dependent result avoids cross-wave communication. Extra waves only help if they shorten "
+    "long serial work with enough occupied lanes. Pack independent waves when many blocks remain; packing "
+    "a short grid can starve CUs. Use wide aligned packets when supported with a safe tail. A flat contiguous "
+    "stream can vectorize across row boundaries; a row-dependent mapping must check each row. Balance reuse "
+    "against spills. Preserve rounding and signed cancellation accuracy. No atomic output or cross-block merge."
 )
 
 
@@ -474,6 +471,32 @@ def _hw_profile(group):
                  for item in row["labels"]]
         shapes.append({"dims": row["dims"], **visible, "labels": links})
     return {"ranked_tags": source["ranked_tags"], "shapes": shapes}
+
+
+def _decision_profile(group):
+    """Send the relevant fields by origin. The offer retains the unabridged linked evidence."""
+    p = _hw_profile(group)
+    keep = {
+        "measured": {"us", "vs_torch", "threads", "wall_iqr", "launch_floor_us", "kernel_time_us",
+                     "l1_stall_pct", "lds_bank_conflict_pct", "l2_write_stall_pct"},
+        "static_elf": {"vgpr_count", "sgpr_count", "group_segment_fixed_size", "vgpr_spill_count",
+                       "sgpr_spill_count", "private_segment_fixed_size", "s_barrier_count"},
+        "analytical_roofline": {"grid_blocks", "wall_gap_us", "grid_waves_per_cu", "limiting_resource",
+                                 "waves_per_result_estimate", "terms_per_result", "results_per_block_mean",
+                                 "aligned_vec_eligible", "cancellation_possible", "effective_bw_pct", "effective_compute_pct",
+                                 "tail_waste_pct", "arithmetic_intensity", "ridge_flop_per_byte",
+                                 "resource_relief_waves_per_cu", "l2_read_amplification"},
+        "unknown": {"dram_bytes", "occupancy_pct", "dynamic_mmac_pct"},
+    }
+    for row, full in zip(p["shapes"], group["bottleneck_profile"]["shapes"], strict=True):
+        for origin, fields in keep.items():
+            row[origin] = {k: v for k, v in row[origin].items() if k in fields}
+        present = set().union(*(row[t] for t in keep if t != "unknown"))
+        for label in row["labels"]:
+            label["evidence"] = [f for f in label["evidence"] if f in present]
+        if full.get("signals"):
+            row["signals"] = list(full["signals"])
+    return p
 
 
 def share_hw_fields(profiles):
@@ -525,6 +548,8 @@ def _hw_recent(group, rid, history):
                      "rejections": sorted({r.split(":")[-1] for r in item.get("reasons", [])}),
                      "failed_stages": [a["stage"] for a in item.get("attempts", ()) if a.get("stage")],
                      "measured_parent_over_trial": direct if item.get("timing") else []})
+        if item.get("numeric_failure"):
+            rows[-1]["numeric_failure"] = item["numeric_failure"]
         if item.get("measured_launch"):
             rows[-1]["strategy"] = item.get("strategy")
             rows[-1]["measured_launch"] = [item["measured_launch"].get(d["shape"]) for d in group["details"]]
@@ -572,81 +597,148 @@ def hw_peer_feedback(history, target):
 def _hw_common(current, groups, history, *, helpers=False):
     from agent.hip_forge_bottleneck import action_menu
     tags = dict.fromkeys(t for g in groups.values() for t in g["bottleneck_profile"]["ranked_tags"])
-    return {**proposal_memory(current, history, groups, m2=True), "actions": action_menu(tags),
-            "contract": _hw_contract(current, helpers=helpers),
-            "units": "us=median full call. vs_torch=PyTorch/HIP. Target 1.5. Evidence fields by source in "
-                     "each shape plus common_metrics shared by all shapes. Arrays follow metric_columns by "
-                     "source. ref indexes label_evidence from zero. measured_launch pairs are [parent,trial]. "
-                     "Gap is heuristic. "
-                     "wall_gap_us=max(0,wall-max(launch,logical IO/copy,reference FLOPs/dense peak)). "
-                     "Independent work excludes duplicated reductions. Waves/result assumes uniform mapping. "
-                     "Check source for cross-wave communication. Low logical BW can reflect launch latency. "
-                     "With resource_relief_waves_per_cu=0, reducing registers or LDS alone cannot raise the wave "
-                     "cap at this launch. Check spills separately. 16B alignment assumes aligned base. "
-                     "Active lanes=block packing. Grid supply and static "
-                     "limits do not measure occupancy. ALU percentage does not measure MMAC utilization."}
+    contract = _hw_contract(current, helpers=helpers)
+    if not helpers:
+        contract.pop("args")
+        contract.pop("required_signature")
+    data = {**proposal_memory(current, history, groups, m2=True), "actions": action_menu(tags),
+            "contract": contract,
+            "units": "us=full call, vs_torch=Torch/HIP, target 1.5. Common fields plus metric_columns by "
+                     "source. ref indexes label_evidence. Grids and packets are analytical. "
+                     "Syntax is lexical, including conditional paths. No dynamic occupancy inferred."}
+    failures = [r["numeric_failure"] for r in history if r.get("numeric_failure")]
+    if failures:
+        data["recent_numeric_failures"] = failures[-2:]
+    return data
+
+
+def _excerpt(source, size):
+    if len(source) <= size:
+        return source
+    return source[:size//2] + "\n/* excerpt */\n" + source[-size//2:]
+
+
+def _recent_summary(group, rid, history):
+    records = _hw_recent(group, rid, history)
+    return [{k: v for k, v in r.items() if v not in (None, [], {})} for r in records[-2:]]
+
+
+def _slot_text(source, name):
+    from agent.hip_forge_local import PREFIX, loop_slots
+    from optimization.hip_gfx936_library import extract_slots
+    entry = (loop_slots(source) if name.startswith(PREFIX) else extract_slots(source)).get(name)
+    return entry["body"] if entry else None
 
 
 def hw_plan_payload(current, groups, history, stage, remaining, *, preview=None):
     from agent.hip_forge_actions import proposal_schema
+    from agent.hip_forge_bottleneck import source_traits
     data = _hw_common(current, groups, history)
-    # Derive legal capabilities from the very same grammar as the Coder. The union is an
-    # overview, never a Cartesian product or a list of selected configurations.
     domains = {}
     for m in sorted({m for g in groups.values() for m in g["mechanisms"] if m.startswith("catalog/")}):
         for name, field in proposal_schema(current.task_key, m, "plan")["properties"].items():
             if "enum" in field and name not in ("ticket", "action"):
                 domains.setdefault(name, set()).update(field["enum"])
     data["catalog_knobs"] = {name: sorted(values) for name, values in domains.items()}
-    rows, sources = [], {}
+    rows, sources, syntax = [], {}, {}
     for i, rid in enumerate(sorted(groups)):
         g = groups[rid]
         parent = variant_for(current, rid)
         ref = parent.source_sha256[:16]
-        sources[ref] = parent.hip_source
-        rows.append({"i": i, "group": rid, "choices": g["mechanisms"], "events": g["events"],
-                     "unblocks": g["unblocks"], "pending_gain": g["pending"],
-                     "source_ref": ref, "launch": parent.launch_spec.to_dict(),
-                     "bottleneck_profile": _hw_profile(g), "recent": _hw_recent(g, rid, history)})
-        if preview and (ranges := preview(rid, g["mechanisms"], data["tried_knobs_by_target"][rid])):
-            rows[-1]["analytical_roofline"] = {"untried_grid_blocks_min_max": ranges}
-    data.update(stage=stage, remaining=remaining, groups=rows, sources={}, peers=hw_peer_feedback(history, None),
+        sources[ref] = {"source": _excerpt(parent.hip_source, 480), "source_syntax": source_traits(parent.hip_source)}
+        row = {"i": i, "group": rid, "choices": g["mechanisms"], "events": g["events"],
+               "source_ref": ref, "bottleneck_profile": _decision_profile(g)}
+        if g["unblocks"]:
+            row["unblocks"] = g["unblocks"]
+        if g["pending"]:
+            row["pending_gain"] = g["pending"]
+        if recent := _recent_summary(g, rid, history):
+            row["recent"] = recent
+        if preview:
+            ranges, traits = preview(rid, g["mechanisms"], data["tried_knobs_by_target"][rid])
+            if ranges:
+                row["analytical_roofline"] = {"untried_grid_blocks_min_max": ranges}
+            for family, types in traits.items():
+                syntax.setdefault(family, set()).update(types)
+        for m in g["mechanisms"]:
+            if m.startswith("slot_patch/"):
+                body = _slot_text(parent.hip_source, m.split("/",1)[1])
+                if body:
+                    row.setdefault("fixed_launch_edits", {})[m] = _excerpt(body.strip(), 240)
+        rows.append(row)
+    if syntax:
+        data["source_syntax"] = {"possible_wide_types_by_family": {k:sorted(v) for k,v in syntax.items()}}
+    data.update(stage=stage, remaining=remaining, groups=rows, sources=sources, peers=hw_peer_feedback(history, None),
                 **hw_tables([r["bottleneck_profile"] for r in rows]))
-    # Multiple groups can share the same C0. Show it once. Large parents are excerpted for
-    # planning only. The selected Coder always receives its complete current implementation.
-    quota = max(0, 57000-len(json.dumps(data, ensure_ascii=False).encode())) // len(sources)
-    for ref, src in sources.items():
-        raw = src.encode()
-        if len(raw) > quota:
-            n = max(1, quota//2)
-            src = raw[:n].decode(errors="ignore") + "\n/* excerpt */\n" + raw[-n:].decode(errors="ignore")
-        data["sources"][ref] = src
     return data
 
 
+def _packet_options(group, options, knobs):
+    """Factor the per-lane model across identical thread/width pairs, retaining all joint choices."""
+    from agent.hip_forge_bottleneck import packet_cost
+    costs = {}
+    shapes = [s["metrics"]["analytical_roofline"] for s in group["bottleneck_profile"]["shapes"]]
+    if not all(s.get("terms_per_result") for s in shapes):
+        return {}
+    for key in options["launch_tuple"]:
+        args = {k:v[0] for k,v in knobs.items() if len(v)==1}
+        args.update(zip(options["launch_order"], map(int, key.split("/")), strict=True))
+        if "threads_per_row" not in args or "vec_width" not in args:
+            return {}
+        threads, width = args["threads_per_row"], args["vec_width"]
+        if width > 1 and not options["source_syntax"][key]["wide_types"]:
+            continue
+        ref = f"{threads}/{width}"
+        if ref not in costs:
+            per = [packet_cost(s, threads_per_row=threads, vec_width=width) for s in shapes]
+            costs[ref] = [per[0]["waves_per_result"], min((x["packet_lane_fill_pct"] for x in per
+                                                         if x["packet_lane_fill_pct"] is not None), default=None),
+                          max(x["packet_iterations"] for x in per), max(x["tail_elements"] for x in per)]
+    return {"packet_columns":["waves_per_result","min_full_packet_lane_fill_pct","max_packet_iterations",
+                              "max_tail_elements"],"packet_by_threads_width":costs}
+
+
 def hw_coder_payload(current, locked, group, decision, history, spec, failure=None, *, options=None):
-    from optimization.hip_gfx936_library import extract_slots
+    from agent.hip_forge_bottleneck import source_traits, tile_costs
+    from agent.hip_forge_local import PREFIX
     rid, mechanism = locked["regime"], locked["mechanism"]
     parent = variant_for(current, rid)
-    data = _hw_common(current, {rid: group}, history, helpers=not mechanism.startswith("catalog/"))
-    data.update(binding={"regime": rid, "mechanism": mechanism, "identity": digest(locked)},
+    catalog = mechanism.startswith("catalog/")
+    data = _hw_common(current, {rid: group}, history, helpers=not catalog)
+    tag, strategy = decision["bottleneck"], decision["strategy"]
+    if tag in data["actions"] and strategy in data["actions"][tag]:
+        data["actions"] = {tag: {strategy:data["actions"][tag][strategy]}}
+    data.update(binding={"regime":rid, "mechanism":mechanism, "identity":digest(locked)[:16]},
                 intent={k: decision[k] for k in ("bottleneck", "strategy", "hypothesis", "events", "stage")},
-                bottleneck_profile=_hw_profile(group), recent=_hw_recent(group, rid, history),
+                bottleneck_profile=_decision_profile(group), recent=_recent_summary(group, rid, history),
                 peers=hw_peer_feedback(history, rid),
-                parent={"source": parent.hip_source, "launch": parent.launch_spec.to_dict()})
+                parent={"source":parent.hip_source, "launch":parent.launch_spec.to_dict()})
     data.update(hw_tables([data["bottleneck_profile"]]))
-    if mechanism.startswith("catalog/"):
+    if catalog:
+        if options is not None:
+            data["parent"] = {"source":_excerpt(parent.hip_source, 320),
+                              "source_syntax":source_traits(parent.hip_source)}
         data["knobs"] = {k: v["enum"] for k, v in spec["properties"].items()
-                         if "enum" in v and k not in ("ticket", "action")}
+                         if "enum" in v and k not in ("ticket", "action", "launch_tuple")}
         if options:
             data["launch_order"] = options["launch_order"]
-            data["format"] = "Pick one legal slash-separated launch_tuple in launch_order. The family is fixed."
+            data["format"] = "Pick one slash-separated launch_tuple from by_tuple in launch_order. Family fixed."
+            data["source_syntax"] = {"wide_types":sorted({t for x in options["source_syntax"].values()
+                                                         for t in x["wide_types"]})}
             data["analytical_roofline"] = {**options["analytical_roofline"],
+                                           **_packet_options(group, options, data["knobs"]),
                                            "grid_blocks_before": [math.prod(r["grid"]) for r in group["details"]]}
-            del data["knobs"]["launch_tuple"]  # Each legal key appears once in by_tuple.
+        else:
+            outputs = [s["metrics"]["analytical_roofline"].get("output_shape")
+                       for s in group["bottleneck_profile"]["shapes"]]
+            if tiles := tile_costs(outputs, data["knobs"]):
+                data["analytical_roofline"] = tiles
     elif mechanism.startswith("slot_patch/"):
         slot = mechanism.split("/", 1)[1]
-        data["only_editable_body"] = extract_slots(parent.hip_source)[slot]["body"]
+        data["only_editable_body"] = _slot_text(parent.hip_source, slot)
+        if slot.startswith(PREFIX):
+            data["scope"] = ("Only replace straight-line statements INSIDE the indicated loop. Header, "
+                             "index, guards and braces stay fixed. No control flow, barriers or shuffles.")
     if failure:
         diagnostic = failure["diagnostic"]
         for rows in group_shapes(current).values():

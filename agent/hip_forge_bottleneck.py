@@ -6,6 +6,7 @@ import json
 import math
 import operator
 from pathlib import Path
+import re
 
 
 def _hardware():
@@ -55,6 +56,43 @@ def action_menu(tags, *, reduction=None):
     return menu
 
 
+def source_traits(source):
+    """Lexical opportunities only. A type in an inactive branch is not a device event."""
+    from optimization.hip_gfx936_library import _strip_cpp_comments_and_strings
+    code = _strip_cpp_comments_and_strings(source)
+    return {"wide_types": sorted(set(re.findall(r"\b(?:u?int[24]|float[24]|__half2|double2)\b", code))),
+            "block_sync": bool(re.search(r"\b(?:__syncthreads|hlk_block_\w+)\s*\(", code)),
+            "wave_ops": bool(re.search(r"\b(?:__shfl\w*|hlk_wave\w+)\s*\(", code))}
+
+
+def packet_cost(work, *, threads_per_row, vec_width):
+    """Uniform row assignment, full vector packets only. The scalar tail is separate."""
+    terms = work.get("terms_per_result")
+    count = terms // vec_width if terms else None
+    passes = math.ceil(count/threads_per_row) if count is not None else None
+    pitches = work.get("row_pitch_bytes")
+    return {"waves_per_result": math.ceil(threads_per_row / HARDWARE["wavefront_size"]),
+            "packet_iterations": passes,
+            "packet_lane_fill_pct": round(100*count/(passes*threads_per_row), 1) if passes else None,
+            "tail_elements": terms % vec_width if terms else None,
+            "row_pitch_aligned_16B": all(p % 16 == 0 for p in pitches) if pitches else None}
+
+
+def tile_costs(outputs, domains):
+    """Analytical full tiles before edge masks. Never treat fragments as VGPRs."""
+    from itertools import product
+    if (not outputs or not all(shape and len(shape) == 2 for shape in outputs)
+            or not all(domains.get(k) for k in ("bm", "bn", "wm", "wn"))):
+        return {}
+    waves = sorted({i*j for i, j in product(domains["wm"], domains["wn"])})
+    grids, slots = {}, {}
+    for h, w in product(domains["bm"], domains["bn"]):
+        key = f"{h}/{w}"
+        grids[key] = [math.ceil(m/h)*math.ceil(n/w) for m, n in outputs]
+        slots[key] = [h*w/(x*HARDWARE["wavefront_size"]) for x in waves]
+    return dict(tile_order="bm/bn", grid_blocks=grids, waves_per_block=waves, output_slots_per_lane=slots)
+
+
 def logical_work(reference, inputs):
     """Count logical tensor traffic and arithmetic on a public reference FX graph, on meta only.
 
@@ -76,11 +114,16 @@ def logical_work(reference, inputs):
     read = sum(x.numel()*x.element_size() for x in inputs)
     write = result.numel()*result.element_size()
     ops, precision = defaultdict(int), set()
-    unknown, reductions = [], []
+    unknown, reductions, nonnegative = [], [], set()
     for node in graph.graph.nodes:
         if node.op in ("placeholder", "output"):
             continue
         name = getattr(node.target, "__name__", node.target)
+        if (name in ("square", "exp", "relu", "sqrt", "rsqrt", "sigmoid")
+                or name == "mul" and node.args[0] is node.args[1]
+                or name in ("half", "float", "to", "reshape", "view", "contiguous")
+                and node.args[0] in nonnegative):
+            nonnegative.add(node)
         if name in ("half", "float", "to", "type_as", "reshape", "view", "contiguous"):
             continue
         out = node.meta["tensor_meta"]
@@ -92,7 +135,7 @@ def logical_work(reference, inputs):
             size = math.prod(node.args[0].meta["tensor_meta"].shape)
             cost = size - (n if name == "sum" else 0)
             if n and size > n and size % n == 0:
-                reductions.append((n, size // n))
+                reductions.append((n, size // n, node.args[0] not in nonnegative))
         elif name in ("add", "sub", "mul", "div", "truediv", "neg", "exp", "square", "rsqrt", "sqrt",
                       "reciprocal", "relu", "sigmoid", "silu"):
             cost = n * {"sigmoid": 3, "silu": 4}.get(name, 1)
@@ -103,7 +146,7 @@ def logical_work(reference, inputs):
     dtype = {torch.float32: "fp32", torch.float16: "fp16"}.get(next(iter(precision))) if len(precision) == 1 else None
     # A broadcast consumer may have many more elements than the distinct statistics it needs.
     # Count independent units without duplicating that work. Multiple reductions are ambiguous.
-    results, terms = reductions[0] if len(reductions) == 1 and not unknown else (None, None)
+    results, terms, risk = reductions[0] if len(reductions) == 1 and not unknown else (None, None, None)
     units = None if reductions or unknown else result.numel()
     if results:
         units = min(results, result.numel())
@@ -111,7 +154,8 @@ def logical_work(reference, inputs):
     if strided or misaligned:
         eligible = False
     return {"logical_bytes": read+write, "logical_input_bytes": read, "logical_output_bytes": write,
-            "output_elements": result.numel(), "independent_work_items": units,
+            "output_elements": result.numel(), "output_shape": list(result.shape), "independent_work_items": units,
+            "cancellation_possible": risk,
             "reduction_results": results, "terms_per_result": terms, "flops": None if unknown else sum(ops.values()),
             "arithmetic": dtype, "flop_terms": dict(ops), "unsupported": unknown,
             "row_pitch_bytes": pitches, "strided_last_axis": strided, "aligned_vec_eligible": eligible}
@@ -215,7 +259,7 @@ def bottleneck_profile(row, work, calibration, pmc):
     for key in ("copy_gb_s", "fp32_tf_s", "fp16_tf_s", "launch_floor_us"):
         add("measured", key, calibration.get(key))
     for key in ("logical_bytes", "flops", "arithmetic", "aligned_vec_eligible", "masked_stride",
-                "strided_last_axis", "terms_per_result"):
+                "strided_last_axis", "terms_per_result", "cancellation_possible", "row_pitch_bytes", "output_shape"):
         calc(key, work.get(key))
     us = row["us"]
     threads = row["threads"]
@@ -232,6 +276,7 @@ def bottleneck_profile(row, work, calibration, pmc):
     results = calc("reduction_results", work.get("reduction_results"))
     waves = math.ceil(threads/wave)
     per_result = calc("waves_per_result_estimate", blocks*waves/results if results and blocks <= results else None)
+    calc("results_per_block_mean", results/blocks if results and blocks <= results else None)
     lanes = calc("active_lanes_pct", 100.*threads/(waves*wave))
     # A grid may reach all CUs but supply very few waves. Never report this as occupancy.
     issued = calc("grid_waves_per_cu", blocks*waves/count)
@@ -334,7 +379,22 @@ def bottleneck_profile(row, work, calibration, pmc):
     if (floor and us <= floor*THRESHOLDS["short_barrier_multiple"] and threads > wave
             and (static.get("s_barrier_count") or 0) > 0):
         flag("sync_or_launch_bound", min(1., floor/us), "threads", "us", "launch_floor_us", "s_barrier_count")
-    return {"dims": row["dims"], "metrics": metrics,
+    # Each narrower hypothesis links back to reported fields. These are not verdicts.
+    signals = {}
+    def signal(key, *fields):
+        signals[key] = [evidence[f] for f in fields if evidence[f]["value"] is not None]
+
+    if per_result and per_result > 1:
+        signal("cross_wave_risk", "waves_per_result_estimate", "terms_per_result", "threads",
+               "group_segment_fixed_size", "s_barrier_count")
+    if results and results >= 2*count and blocks == results:
+        signal("independent_packing_room", "results_per_block_mean", "grid_blocks", "cu_reach_pct")
+    if work.get("cancellation_possible"):
+        signal("cancellation_risk", "terms_per_result", "cancellation_possible", "arithmetic")
+    if work.get("aligned_vec_eligible") is not None:
+        signal("aligned_pitch" if work["aligned_vec_eligible"] else "check_row_or_flat_tail",
+               "aligned_vec_eligible", "row_pitch_bytes", "strided_last_axis")
+    return {"dims": row["dims"], "metrics": metrics, "signals": signals,
             "labels": sorted(labels.values(), key=lambda item: -item["gap"])}
 
 

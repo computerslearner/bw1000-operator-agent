@@ -1,6 +1,7 @@
 """Run feedback-driven HIP-Forge rounds against a locked, tested starting point."""
 from __future__ import annotations
 
+import ast
 import json
 from itertools import product
 import math
@@ -11,6 +12,7 @@ from agent.hip_forge_actions import (
     proposal_prompt, proposal_request, proposal_schema,
 )
 from agent.hip_forge_generation import digest, save, _public
+from agent.hip_forge_local import PREFIX, local_variant, loop_slots
 from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
 from analysis.hip_forge_mechanism import difference
 from agent.hip_forge_promotion import challenge, checked_subset, inspect_unchanged, preserved
@@ -18,10 +20,12 @@ from agent.hip_forge_roles import (
     HW_CODE, HW_PLAN, JUDGE, ModelFailure, binding, choices, duplicate_rejection, hw_coder_payload,
     hw_plan_payload, hw_write_feedback, invoke, judge_payload, judge_schema,
     M2_PLAN, m2_coder_payload, m2_plan_payload, m2_schema, m2_steps, proposal_identity, proposal_memory, repair_binding,
-    target_of, verify_binding,
+    target_of, validate, verify_binding,
 )
 from agent.hip_forge_runtime import evaluate, read, require, restore, shared_start, snapshot
-from agent.hip_forge_schedule import Ledger, Limits, StopBudget, hw_groups, m2_groups, selection, stop_reason
+from agent.hip_forge_schedule import (
+    Ledger, Limits, StopBudget, control_due, hw_groups, m2_groups, parameter_misses, selection, stop_reason,
+)
 from agent.hip_skeleton_agent import GateOutcome, materialize_candidate_variant
 from optimization.hip_forge_gates import admit, measure, replay
 from optimization.hip_forge_profile import attach
@@ -95,6 +99,44 @@ def request_decision(*, transport, budget, context, current, receipt, offer, his
     return None, None
 
 
+def hw_menu(current, permissions, history, *, stage):
+    """Charge source experiments to this trajectory. Do not change the other arms' menu."""
+    custom_spent = any(r.get("action") == "custom_hip_patch" for r in history)
+    edited = [r.get("target") for r in history if r.get("action") == "slot_patch"]
+    result = {}
+    for rid, legal in permissions.items():
+        trials = [r for r in history if r.get("target") == rid]
+        catalog = [m for m in legal if m.startswith("catalog/")]
+        if stage == 1 and catalog:
+            result[rid] = catalog
+            continue
+        menu = [m for m in legal if m.startswith("split/")]
+        slots = [m for m in legal if m.startswith("slot_patch/")]
+        if len(edited) < 2 and rid not in edited:
+            parent = variant_for(current, rid)
+            if parent.primitive_id in ("generated_c0_body_scaffold", "custom_hip_patch"):
+                slots.extend("slot_patch/"+k for k in loop_slots(parent.hip_source))
+            menu.extend(slots)
+        menu.extend(catalog)
+        # A source-only gap may have no legal alternative. Otherwise pay for
+        # one full rewrite only after actual parameter trials on this branch.
+        if (not custom_spent and "custom_hip_patch" in legal
+                and (not menu or parameter_misses(trials) >= 2
+                     or rid in edited and not trials[-1].get("promote"))):
+            menu.append("custom_hip_patch")
+        result[rid] = menu
+    return result
+
+
+def hw_next(plan, history):
+    """Bring the model's own step for a blocking control forward. Never redirect a proposal."""
+    for rid in control_due(history):
+        for i, step in enumerate(plan):
+            if target_of(step["choice"])[0] == rid:
+                return plan.pop(i)
+    return plan.pop(0)
+
+
 def m2_decision(transport, budget, context, current, offer, history, folder, state):
     """Consume the plan until evidence invalidates it. Never redirect a pending hypothesis."""
     if state["stage"] == 1 and state["plans"] and not state["pending"]:
@@ -126,11 +168,22 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
     if hardware:
         state["pending"] = [s for s in state["pending"] if s["bottleneck"] in
                             (groups[target_of(s["choice"])[0]]["bottleneck_profile"]["ranked_tags"] or ["unknown"])]
+    held = []
+    if hardware and stage == 2 and state["pending"]:
+        due = set(control_due(history)).intersection(groups)
+        planned = {target_of(s["choice"])[0] for s in state["pending"]}
+        if due and not due.intersection(planned):
+            # The responsible control was already visited. Keep paid hypotheses for
+            # other groups, with the original batch binding, and request only the gap.
+            held = [dict(s, batch=s.get("batch", state["batch"])) for s in state["pending"]]
+            groups = {k: v for k, v in groups.items() if k in due}
+            state["pending"] = []
     if not state["pending"]:
         # A persistent deficit alone is not a new observation. A failed compile
         # can motivate a different algorithm, a repeated graph cannot.
         last_change = next((r["round"] for r in reversed(history)
-                            if r.get("statuses") or "repair_exhausted" in r.get("reasons", [])), 0)
+                            if r.get("statuses") or "repair_exhausted" in r.get("reasons", [])
+                            or hardware and r.get("numeric_failure")), 0)
         signal = (stage, events, last_change)
         if state.get("signal") == signal:
             return None
@@ -138,7 +191,9 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
             def preview(rid, mechanisms, tried):
                 parent = dict(regime=rid, source=variant_for(current, rid).source_sha256,
                               parent_bundle=offer["parent_bundle"], round=len(history)+1)
-                return hw_grid_ranges(current, parent, mechanisms, tried)
+                syntax = {}
+                ranges = hw_grid_ranges(current, parent, mechanisms, tried, syntax=syntax)
+                return ranges, syntax
             payload = hw_plan_payload(current, groups, history, stage, offer["remaining"], preview=preview)
         else:
             payload = m2_plan_payload(current, groups, history, stage, offer["remaining"])
@@ -152,10 +207,10 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
         batch = {"stage": stage, "turn": len(history)+1, "evidence": digest(payload),
                  "last_observation": last_change, "steps": steps}
         save(folder / "batch.json", batch)
-        state.update(plans=state["plans"]+1, pending=steps[:], batch=digest(batch), signal=signal)
-    selected = state["pending"].pop(0)
+        state.update(plans=state["plans"]+1, pending=steps+held, batch=digest(batch), signal=signal)
+    selected = hw_next(state["pending"], history) if hardware else state["pending"].pop(0)
     rid, _ = target_of(selected["choice"])
-    return {**selected, "batch": state["batch"], "events": groups[rid]["events"],
+    return {**selected, "batch": selected.get("batch", state["batch"]), "events": groups[rid]["events"],
             "pending_gain": groups[rid]["pending"]}
 
 
@@ -249,7 +304,7 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
     return None, None
 
 
-def hw_grid_ranges(current, parent, mechanisms, tried):
+def hw_grid_ranges(current, parent, mechanisms, tried, *, syntax=None):
     """Grid bounds per shape. A joint trial must still resolve one actual tuple."""
     ranges = {}
     for m in mechanisms:
@@ -262,12 +317,16 @@ def hw_grid_ranges(current, parent, mechanisms, tried):
             table = options["analytical_roofline"]["by_tuple"]
             counts = zip(*(grid for _, grid in table.values()), strict=True)
             ranges[m] = [[min(v), max(v)] for v in counts]
+            if syntax is not None:
+                syntax[m] = sorted({t for traits in options["source_syntax"].values()
+                                    for t in traits["wide_types"]})
     return ranges
 
 
 def hw_launch_options(current, locked, spec, rejected, tried, *, tag, attempt, slots=True):
     """Compact small integer grammars using the existing factory. No candidate timing or ranking."""
     from agent.hip_forge_roles import enum, schema
+    from agent.hip_forge_bottleneck import source_traits
     mechanism = locked["mechanism"]
     if action_of(mechanism) != "instantiate_skeleton":
         return spec, {}
@@ -280,7 +339,7 @@ def hw_launch_options(current, locked, spec, rejected, tried, *, tag, attempt, s
         return spec, {}
     previous = [x["knobs"] for x in tried if x["mechanism"] == mechanism and "knobs" in x]
     rows = group_shapes(current)[locked["regime"]]
-    geometry = {}
+    geometry, traits = {}, {}
     for values in product(*(domains[k] for k in fields)):
         params = {**{k: v[0] for k, v in domains.items() if len(v) == 1}, **dict(zip(fields, values))}
         if any(all(r.get(k) == v for k, v in params.items()) for r in [*previous, *rejected]):
@@ -288,19 +347,42 @@ def hw_launch_options(current, locked, spec, rejected, tried, *, tag, attempt, s
         reply = dict(ticket=tag, action="instantiate_skeleton", steps="", risk="", **params)
         try:
             variant, _ = materialize_action(current, locked, reply, tag=tag, arm="M2", attempt=attempt, slots=slots)
+            if not preflight_hip_variant_v7(current.abi, variant, rows, custom_splits=current.custom_splits).passed:
+                continue
             launches = [variant.launch_spec.resolve_for_dims(current.abi.axes, r["values"], len(current.abi.args))
                         for r in rows]
         except (TypeError, ValueError, OverflowError):
             continue
         key = "/".join(map(str, values))
         geometry[key] = [math.prod(launches[0]["block"]), [math.prod(v["grid"]) for v in launches]]
+        traits[key] = source_traits(variant.hip_source)
     if not geometry:
         return spec, {}
     out = {k: v for k, v in props.items() if k not in fields and k not in ("steps", "risk")}
     out.update(launch_tuple=enum(geometry), steps=props["steps"], risk=props["risk"])
-    return schema(out), {"launch_order": fields, "launch_tuple": list(geometry),
+    return schema(out), {"launch_order": fields, "launch_tuple": list(geometry), "source_syntax": traits,
                          "analytical_roofline": {"columns": ["block_threads", "grid_blocks_in_shape_order"],
                                                  "by_tuple": geometry}}
+
+
+def hw_numeric_feedback(group, status, mechanism, knobs):
+    """Only the public Gate 2 error summary. Never forward case names or test patterns."""
+    info = {"stage": status.failed_stage, "mechanism": mechanism, "knobs": knobs}
+    shapes = {d["shape"]: d["dims"] for d in group["details"]}
+    try:
+        cases = ast.literal_eval(status.diagnostic.removeprefix("numeric_fail "))
+    except (SyntaxError, ValueError):
+        return info
+    errors = []
+    for case in cases if isinstance(cases, list) else []:
+        if not isinstance(case, dict) or case.get("shape_id") not in shapes:
+            continue
+        fields = {k: case[k] for k in ("bad_element_count", "max_abs_error")
+                  if type(case.get(k)) in (int, float) and math.isfinite(case[k])}
+        errors.append({"dims": shapes[case["shape_id"]], **fields})
+    if errors:
+        info["measured"] = errors
+    return info
 
 
 def implement(*, engine, transport, context, current, receipt, anchor, offer, history, budget,
@@ -340,7 +422,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     corrected_duplicate = False
     tried = (proposal_memory(current, history, [target], m2=True)["tried_knobs_by_target"][target]
              if arm == "M2" and action == "instantiate_skeleton" else ())
-    for attempt in range(3):
+    repairs = 1 if hardware and action in ("slot_patch", "custom_hip_patch") else 2
+    for attempt in range(repairs+1):
         tag = verify_binding(locked, **check)
         if attempt:
             tag = repair_binding(locked, failure, attempt)
@@ -357,7 +440,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
                                    history=history)
             if arm == "M2":
                 payload = m2_coder_payload(payload, history, group)
-        payload.update(ticket=tag, repairs_remaining=2-attempt)
+        payload.update(ticket=tag, repairs_remaining=repairs-attempt)
         role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
         reply = invoke(transport, budget, role=role,
                        prompt=proposal_prompt(action, repair=attempt > 0, single=arm == "S") +
@@ -375,7 +458,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         if duplicate:
             log["stage"] = duplicate["stage"]
             save(step / "rejection.json", duplicate)
-            if arm == "F" or corrected_duplicate or attempt == 2:
+            if arm == "F" or corrected_duplicate or attempt == repairs:
                 record["reasons"] = [log["stage"]] + (["scheduled_skip"] if arm == "F" else [])
                 return None
             # The correction spends one of the original two repairs. No extra call or build allowance.
@@ -393,8 +476,12 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         try:
             if hardware:
                 hw_write_feedback(decoded)
-            variant, knobs = materialize_action(current, locked, decoded, tag=tag, arm=arm, attempt=attempt,
-                                                slots=slots)
+            if hardware and mechanism.startswith("slot_patch/"+PREFIX):
+                validate(decoded, spec)
+                variant, knobs = local_variant(variant_for(current, target), locked, decoded)
+            else:
+                variant, knobs = materialize_action(current, locked, decoded, tag=tag, arm=arm, attempt=attempt,
+                                                    slots=slots)
             save(step / "variant.json", variant.to_dict())
             log.update(source=variant.source_sha256, knobs=knobs)
             gate = preflight_hip_variant_v7(current.abi, variant, rows, custom_splits=current.custom_splits)
@@ -413,6 +500,13 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         rejected.append(actual)
         log["stage"] = status.failed_stage
         save(step / "rejection.json", failure)
+        if (hardware and action == "instantiate_skeleton" and status.failed_stage.startswith("gate2")
+                and "numeric_fail" in str(status.diagnostic)):
+            # The Coder is locked to this arithmetic family. Give the failure
+            # back to the Judge instead of retrying it twice with new launch knobs.
+            record.update(numeric_failure=hw_numeric_feedback(group, status, mechanism, log["proposal"]["knobs"]),
+                          reasons=["numeric_replan", status.failed_stage])
+            return None
     record["reasons"] = ["repair_exhausted", failure["stage"]]
     return None
 
@@ -501,6 +595,10 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         current, receipt = restore(marker, engine.store, context=context)
         pool = split_pool(current, receipt, history, rebase=m2)
         permissions = pilot_actions(actions(current, context["arm"], splits=pool), channel)
+        if hardware and channel is None:
+            if planning["stage"] == 1 and planning["plans"] and not planning["pending"]:
+                planning["stage"] = 2
+            permissions = hw_menu(current, permissions, history, stage=planning["stage"])
         offer = selection(current, receipt, history, budget, permissions,
                           dual=receipt["candidate_id"] != anchor["candidate_id"], include_spread=m2,
                           hardware=hardware)

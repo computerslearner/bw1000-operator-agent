@@ -169,16 +169,41 @@ def _blockers(history):
     return blockers
 
 
+def control_due(history):
+    """One priority visit per observed dependency. Do not alternate forever on a stale flag."""
+    owed = {}
+    for row in history:
+        target = row.get("target")
+        owed.pop(target, None)
+        if row.get("promote"):
+            for pending in owed.values():
+                pending.discard(target)
+        else:
+            for control in row.get("blocked_by", ()):
+                if control != target:
+                    owed.setdefault(control, set()).add(target)
+    return sorted((k for k in owed if owed[k]), key=lambda k: -len(owed[k]))
+
+
+def parameter_misses(recent):
+    n = 0
+    for row in reversed(recent):
+        if row.get("promote") or row.get("blocked_by"):
+            break
+        if row.get("action") == "instantiate_skeleton":
+            n += 1
+    return n
+
+
 def hw_groups(groups, history, *, stage):
     """Expose all currently legal mechanisms. Only the model decides whether knobs suffice."""
     from agent.hip_forge_bottleneck import THRESHOLDS
     require(stage in (1, 2), "unknown planning stage")
-    blockers = _blockers(history)
+    blockers, due = _blockers(history), control_due(history)
     result = {}
     for rid, group in groups.items():
         recent = [r for r in history if r.get("target") == rid]
-        missed = len(recent) >= 2 and all(r.get("action") == "instantiate_skeleton" and not r["promote"]
-                                          for r in recent[-2:])
+        missed = parameter_misses(recent) >= 2
         pending = m2_pending(history, rid)
         events = []
         if group["weakest"] < 1.5:
@@ -193,16 +218,23 @@ def hw_groups(groups, history, *, stage):
             events.append("split_available")
         elif pending:
             events.append("partial_gain")
-        if blockers[rid]:
+        if rid in due:
             events.append("blocking_other_gains")
         if stage == 2 and not events:
+            continue
+        # Headroom is a hypothesis, not a perpetual reason to retry a healthy group.
+        # A genuine split or a fresh external dependency still reopens the discussion.
+        refined = [r for r in recent if r.get("stage") == 2]
+        if (stage == 2 and refined and group["weakest"] >= 1.5 and rid not in due
+                and not group.get("split_options")):
             continue
         if missed:
             events.append("two_parameter_misses")
         if group.get("stall_exhausted"):
             events.append("mechanism_stalled")
         if group["mechanisms"]:
-            result[rid] = {**group, "events": events, "pending": pending, "unblocks": sorted(blockers[rid])}
+            result[rid] = {**group, "events": events, "pending": pending,
+                           "unblocks": sorted(blockers[rid]) if rid in due else []}
     return result
 
 
