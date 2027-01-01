@@ -1,0 +1,255 @@
+"""Evidence and physical hypotheses for one device launch. No routing or promotion policy."""
+from __future__ import annotations
+
+from collections import defaultdict
+import json
+import math
+import operator
+from pathlib import Path
+
+
+def _hardware():
+    path = Path(__file__).resolve().parents[1] / "configs/hip_multishape_regimes_v1.json"
+    cfg = json.loads(path.read_text(encoding="utf8"))["hardware_microarch"]
+    return {k: cfg[k] for k in (
+        "arch", "compute_units", "wavefront_size", "max_threads_per_block",
+        "lds_bytes_per_block", "lds_bytes_per_cu", "simds_per_cu", "max_waves_per_cu",
+        "max_waves_per_simd", "vgpr_max", "vgpr_granule", "vgpr_occupancy_ladder",
+        "sgpr_max", "sgpr_per_simd", "sgpr_granule")}
+
+
+HARDWARE = _hardware()
+# Screening heuristics only. These never participate in correctness or promotion.
+THRESHOLDS = dict(tail_waste_pct=25, resident_pct=25, effective_pct=50, stall_pct=50,
+                  launch_multiple=1.5, active_lanes_pct=50, short_barrier_multiple=2)
+ELF = ("vgpr_count", "sgpr_count", "vgpr_spill_count", "sgpr_spill_count",
+       "group_segment_fixed_size", "private_segment_fixed_size", "max_flat_workgroup_size",
+       "wavefront_size", "s_barrier_count")
+ACTIONS = {
+    "cu_underfilled": {
+        "more_blocks": "Reduce tile size or distribute independent work over more blocks. Balance reuse.",
+        "partition_work": "Repartition work across blocks without inter-block dependencies."},
+    "resource_pressure": {
+        "trim_live_state": "Reduce per-thread caching, unrolling, tile size or live prefetch depth.",
+        "shrink_lds": "Stage smaller tiles or fewer buffers. Check the next image for spills."},
+    "memory_or_coalescing_bound": {
+        "coalesce": "Remap adjacent lanes to adjacent addresses. Widen aligned loads with a safe tail.",
+        "reuse": "Reduce redundant traffic with register/LDS reuse within the resource envelope."},
+    "compute_or_pipeline_bound": {
+        "overlap": "Overlap independent arithmetic and loads via prefetch, unrolling or double buffering.",
+        "arithmetic": "Use higher-throughput instructions if the precision contract permits them."},
+    "sync_or_launch_bound": {
+        "pack_short_work": "Pack independent short work in a block and reduce inactive lanes.",
+        "localize": "Minimize barriers or use wave-local communication when dependencies allow it."},
+}
+
+
+def action_menu(tags, *, reduction=None):
+    """A split of a reduction is distinct from routing independent geometry groups."""
+    menu = {tag: dict(ACTIONS[tag]) for tag in tags}
+    if ("cu_underfilled" in menu and reduction and reduction.get("parallel_merge_legal") is True
+            and reduction.get("precision_verified") is True
+            and reduction.get("axis_extent", 0) >= 2 * HARDWARE["wavefront_size"]
+            and 0 <= reduction.get("merge_us", -1) < reduction.get("recoverable_us", 0)):
+        menu["cu_underfilled"]["split_k"] = "Partition the long reduction and recheck merge cost and accuracy."
+    return menu
+
+
+def logical_work(reference, inputs):
+    """Count logical tensor traffic and arithmetic on a public reference FX graph, on meta only.
+
+    FMA counts as two FLOPs. Each scalar transcendental counts as one equivalent
+    operation. Casts and views cost zero mathematical FLOPs. Unknown math invalidates
+    the whole FLOP estimate, while exact tensor bytes remain available.
+    """
+    import torch
+    from torch.fx.passes.shape_prop import ShapeProp
+
+    if not all(x.is_meta for x in inputs):
+        raise ValueError("tensor metadata only")
+    graph = torch.fx.symbolic_trace(reference)
+    result = ShapeProp(graph).propagate(*inputs)
+    tensors = (*inputs, result)
+    pitches = [x.stride(-2)*x.element_size() for x in tensors if x.ndim >= 2 and x.shape[-1] > 1]
+    logical = sum(x.numel()*x.element_size() for x in tensors)
+    ops, precision = defaultdict(int), set()
+    unknown = []
+    for node in graph.graph.nodes:
+        if node.op in ("placeholder", "output"):
+            continue
+        name = getattr(node.target, "__name__", node.target)
+        if name in ("half", "float", "to", "type_as", "reshape", "view", "contiguous"):
+            continue
+        out = node.meta["tensor_meta"]
+        n = math.prod(out.shape)
+        precision.add(out.dtype)
+        if name in (operator.matmul.__name__, "mm", "bmm"):
+            cost = 2*n*node.args[0].meta["tensor_meta"].shape[-1]
+        elif name in ("sum", "mean"):
+            cost = math.prod(node.args[0].meta["tensor_meta"].shape) - (n if name == "sum" else 0)
+        elif name in ("add", "sub", "mul", "div", "truediv", "neg", "exp", "square", "rsqrt", "sqrt",
+                      "reciprocal", "relu", "sigmoid", "silu"):
+            cost = n * {"sigmoid": 3, "silu": 4}.get(name, 1)
+        else:
+            unknown.append(str(name))
+            continue
+        ops[str(name)] += cost
+    dtype = {torch.float32: "fp32", torch.float16: "fp16"}.get(next(iter(precision))) if len(precision) == 1 else None
+    return {"logical_bytes": logical, "flops": None if unknown else sum(ops.values()),
+            "arithmetic": dtype, "flop_terms": dict(ops), "unsupported": unknown,
+            "row_pitch_bytes": pitches, "aligned_vec_eligible": all(p % 16 == 0 for p in pitches) if pitches else None}
+
+
+def workloads(reference, input_names, cases):
+    """Once per run. No tensor values, patterns, seeds or paths enter a proposal."""
+    import torch
+    result = {}
+    for row in cases:
+        if row.get("pattern") != "uniform" or row["shape_id"] in result:
+            continue
+        try:
+            meta = torch.load(row["file"], map_location="meta", mmap=True, weights_only=True)
+            work = logical_work(reference, tuple(meta[k] for k in input_names))
+        except (OSError, TypeError, KeyError, AttributeError, RuntimeError, ValueError, IndexError) as exc:
+            work = {"unavailable": type(exc).__name__}
+        result[row["shape_id"]] = work
+    return result
+
+
+def matched_metrics(group, row):
+    # attach() additionally checks the PCI and image against the live receipt.
+    sample = group.get("same_graph_initial_pmc")
+    if sample and sample["shape_id"] == row["shape"] and sample["graph"] == row["graph"]:
+        return sample.get("metrics") or {}
+    return {}
+
+
+def _residency(static, threads, shared, hw):
+    """Upper bound only. Round to whole workgroups after applying per-SIMD limits."""
+    waves = math.ceil(threads / hw["wavefront_size"])
+    caps = {"block": hw["max_waves_per_cu"]}
+    vgpr, sgpr = static.get("vgpr_count"), static.get("sgpr_count")
+    fixed = static.get("group_segment_fixed_size")
+    if vgpr:
+        caps["vgpr"] = next((r["waves_per_cu"] for r in hw["vgpr_occupancy_ladder"]
+                             if vgpr <= r["max_vgpr"]), None)
+    if sgpr:
+        alloc = math.ceil(sgpr / hw["sgpr_granule"]) * hw["sgpr_granule"]
+        caps["sgpr"] = min(hw["max_waves_per_simd"], hw["sgpr_per_simd"] // alloc) * hw["simds_per_cu"]
+    if fixed is not None and shared is not None and fixed + shared > 0:
+        caps["lds"] = (hw["lds_bytes_per_cu"] // (fixed + shared)) * waves
+    valid = {k: v for k, v in caps.items() if v is not None}
+    if len(valid) == 1 and (not vgpr or not sgpr or fixed is None or shared is None):
+        return None, None
+    limited = min(valid, key=valid.get)
+    bound = valid[limited] // waves * waves
+    return (bound, limited) if bound else (None, None)
+
+
+def bottleneck_profile(row, work, calibration, pmc):
+    """Per-shape hypotheses. Every numeric observation is grouped by provenance."""
+    metrics = {k: {} for k in ("measured", "static_elf", "analytical_roofline", "unknown")}
+    evidence = {}
+    def add(source, key, value):
+        if value is None or isinstance(value, float) and not math.isfinite(value):
+            source, value = "unknown", None
+        metrics[source][key] = value
+        evidence[key] = dict(field=key, value=value, source=source)
+        return value
+
+    def calc(key, value):
+        return add("analytical_roofline", key, value)
+
+    hw = HARDWARE
+    static = row.get("static") or {}
+    for key in ELF:
+        add("static_elf", key, static.get(key))
+    for key in ("us", "vs_torch", "wall_iqr", "grid", "threads", "dynamic_lds_bytes"):
+        add("measured", key, row.get(key))
+    for key in ("kernel_time_us", "l2_read_kb", "l2_write_kb", "l2_hit_pct", "l1_stall_pct",
+                "dram_bytes", "dynamic_mmac_pct", "occupancy_pct", "pipeline_stall_pct"):
+        add("measured", key, pmc.get(key))
+    for key in ("l2_read_amplification", "l2_write_amplification"):
+        calc(key, pmc.get(key))
+    for key in ("copy_gb_s", "fp32_tf_s", "fp16_tf_s", "launch_floor_us"):
+        add("measured", key, calibration.get(key))
+    for key in ("logical_bytes", "flops", "arithmetic", "aligned_vec_eligible", "masked_stride"):
+        calc(key, work.get(key))
+    us = row["us"]
+    threads = row["threads"]
+    blocks = calc("grid_blocks", math.prod(row["grid"]))
+    count = hw["compute_units"]
+    reach = calc("cu_reach_pct", min(100., 100.*blocks/count))
+    calc("blocks_per_cu", blocks/count)
+    slots = math.ceil(blocks/count)*count
+    waste = calc("tail_waste_pct", 100.*(slots-blocks)/slots)
+    wave = static.get("wavefront_size") or hw["wavefront_size"]
+    lanes = calc("active_lanes_pct", 100.*threads/(math.ceil(threads/wave)*wave))
+    bound, limiter = _residency(static, threads, row.get("dynamic_lds_bytes"), hw)
+    calc("resident_waves_upper_bound", bound)
+    calc("limiting_resource", limiter)
+    volume, flops = work.get("logical_bytes"), work.get("flops")
+    bw = calc("logical_gb_s", volume/us/1e3 if volume else None)
+    rate = calc("logical_tf_s", flops/us/1e6 if flops is not None else None)
+    ai = calc("arithmetic_intensity", flops/volume if volume and flops is not None else None)
+    measured = metrics["measured"]
+    peak_bw = measured.get("copy_gb_s")
+    peak_key = str(work.get("arithmetic")) + "_tf_s"
+    peak = measured.get(peak_key)
+    floor = measured.get("launch_floor_us")
+    ridge = calc("ridge_flop_per_byte", peak*1000/peak_bw if peak and peak_bw else None)
+    bp = calc("effective_bw_pct", 100.*bw/peak_bw if bw is not None and peak_bw else None)
+    cp = calc("effective_compute_pct", 100.*rate/peak if rate is not None and peak else None)
+
+    labels = {}
+    def flag(tag, gap, *fields):
+        item = labels.setdefault(tag, {"tag": tag, "gap": 0., "evidence": []})
+        item["gap"] = round(max(item["gap"], gap), 5)
+        for k in fields:
+            if evidence[k]["value"] is not None and evidence[k] not in item["evidence"]:
+                item["evidence"].append(evidence[k])
+
+    if blocks < count or waste >= THRESHOLDS["tail_waste_pct"]:
+        flag("cu_underfilled", max(100-reach, waste)/100, "grid_blocks", "cu_reach_pct", "tail_waste_pct")
+    if bound and 100.*bound/hw["max_waves_per_cu"] <= THRESHOLDS["resident_pct"]:
+        for tag in ("cu_underfilled", "resource_pressure"):
+            flag(tag, 1-bound/hw["max_waves_per_cu"], "resident_waves_upper_bound", "limiting_resource",
+                 "threads", "vgpr_count", "sgpr_count", "group_segment_fixed_size", "dynamic_lds_bytes")
+    for k in ("vgpr_spill_count", "sgpr_spill_count", "private_segment_fixed_size"):
+        if (static.get(k) or 0) > 0:
+            flag("resource_pressure", 1., k)
+    if work.get("aligned_vec_eligible") is False or work.get("masked_stride") is True:
+        flag("memory_or_coalescing_bound", .5, "aligned_vec_eligible", "masked_stride")
+    if ridge is not None and ai is not None:
+        common = ("arithmetic_intensity", "ridge_flop_per_byte", "copy_gb_s", peak_key, "us")
+        if ai < ridge and bp is not None and bp < THRESHOLDS["effective_pct"]:
+            flag("memory_or_coalescing_bound", 1-bp/100, *common, "logical_gb_s", "effective_bw_pct")
+        if ai >= ridge and cp is not None and cp < THRESHOLDS["effective_pct"]:
+            flag("compute_or_pipeline_bound", 1-cp/100, *common, "logical_tf_s", "effective_compute_pct")
+    if (measured.get("pipeline_stall_pct") or 0) >= THRESHOLDS["stall_pct"]:
+        flag("compute_or_pipeline_bound", measured["pipeline_stall_pct"]/100, "pipeline_stall_pct")
+    if (bound and 100.*bound/hw["max_waves_per_cu"] <= THRESHOLDS["resident_pct"]
+            and (measured.get("l1_stall_pct") or 0) >= THRESHOLDS["stall_pct"]):
+        flag("compute_or_pipeline_bound", measured["l1_stall_pct"]/100, "l1_stall_pct",
+             "resident_waves_upper_bound", "vgpr_count", "sgpr_count", "group_segment_fixed_size")
+    if floor and us <= floor*THRESHOLDS["launch_multiple"]:
+        flag("sync_or_launch_bound", min(1., floor/us), "us", "launch_floor_us")
+    if lanes < THRESHOLDS["active_lanes_pct"]:
+        flag("sync_or_launch_bound", 1-lanes/100, "threads", "active_lanes_pct")
+    if (floor and us <= floor*THRESHOLDS["short_barrier_multiple"] and threads > wave
+            and (static.get("s_barrier_count") or 0) > 0):
+        flag("sync_or_launch_bound", min(1., floor/us), "threads", "us", "launch_floor_us", "s_barrier_count")
+    return {"dims": row["dims"], "metrics": metrics,
+            "labels": sorted(labels.values(), key=lambda item: -item["gap"])}
+
+
+def attach_profiles(offer, workloads, calibration):
+    """Keep per-geometry evidence. A group rank is its largest observed deficit per tag."""
+    for group in offer["groups"].values():
+        profiles = [bottleneck_profile(row, workloads.get(row["shape"], {}), calibration,
+                                       matched_metrics(group, row)) for row in group["details"]]
+        gaps = defaultdict(float)
+        for profile in profiles:
+            for item in profile["labels"]:
+                gaps[item["tag"]] = max(gaps[item["tag"]], item["gap"])
+        group["bottleneck_profile"] = {"shapes": profiles, "ranked_tags": sorted(gaps, key=gaps.get, reverse=True)}
