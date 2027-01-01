@@ -112,8 +112,15 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
     if hardware:
         events.update((rid, "two_parameter_misses") for rid, g in groups.items()
                       if "two_parameter_misses" in g["events"])
-    if stage == 2 and events - state.get("events", set()):
-        state["pending"].clear()
+    new_events = events - state.get("events", set())
+    if stage == 2 and new_events:
+        if hardware:
+            # A changed hypothesis in one group does not invalidate paid work in other
+            # groups. They still have to pass the current legality and signal checks.
+            changed = {rid for rid, _ in new_events}
+            state["pending"] = [s for s in state["pending"] if target_of(s["choice"])[0] not in changed]
+        else:
+            state["pending"].clear()
     state["events"] = events
     state["pending"] = [s for s in state["pending"] if s["choice"] in legal]
     if hardware:
@@ -127,8 +134,14 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
         signal = (stage, events, last_change)
         if state.get("signal") == signal:
             return None
-        make_payload = hw_plan_payload if hardware else m2_plan_payload
-        payload = make_payload(current, groups, history, stage, offer["remaining"])
+        if hardware:
+            def preview(rid, mechanisms, tried):
+                parent = dict(regime=rid, source=variant_for(current, rid).source_sha256,
+                              parent_bundle=offer["parent_bundle"], round=len(history)+1)
+                return hw_grid_ranges(current, parent, mechanisms, tried)
+            payload = hw_plan_payload(current, groups, history, stage, offer["remaining"], preview=preview)
+        else:
+            payload = m2_plan_payload(current, groups, history, stage, offer["remaining"])
         raw = invoke(transport, budget, role="judge", prompt=HW_PLAN if hardware else M2_PLAN, payload=payload,
                      spec=m2_schema(groups, hardware=hardware), folder=folder / "judge-0",
                      limit=1536, model=context["model"])
@@ -220,6 +233,13 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
         record["category"] = facts["category"]
         record["isa_delta"] = {sid: {k: f[k] for k in ("same_launch", "same_text", "static_before",
                                                        "static_after")} for sid, f in facts["changes"].items()}
+        if context.get("planner") == "hw_bottleneck" and facts["changes"]:
+            # difference() verified both executed reports, including the actual dispatch.
+            from optimization.hip_geometry_routing import graph_map
+            graphs = [graph_map(read(side["report"])) for side in (receipt, result["candidate"])]
+            record["measured_launch"] = {
+                sid: {k: [g[sid]["calls"][0][k] for g in graphs] for k in ("grid", "block")}
+                for sid in facts["changes"]}
     if result["promote"]:
         verify()
         record["confirmed_speed"] = {
@@ -227,6 +247,22 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
             for sid in result["affected"]}
         return path / "confirmed.json", None
     return None, None
+
+
+def hw_grid_ranges(current, parent, mechanisms, tried):
+    """Grid bounds per shape. A joint trial must still resolve one actual tuple."""
+    ranges = {}
+    for m in mechanisms:
+        if action_of(m) != "instantiate_skeleton":
+            continue
+        spec = proposal_schema(current.task_key, m, "preview")
+        _, options = hw_launch_options(current, {**parent, "mechanism": m}, spec, [], tried,
+                                       tag="preview", attempt=0)
+        if options:
+            table = options["analytical_roofline"]["by_tuple"]
+            counts = zip(*(grid for _, grid in table.values()), strict=True)
+            ranges[m] = [[min(v), max(v)] for v in counts]
+    return ranges
 
 
 def hw_launch_options(current, locked, spec, rejected, tried, *, tag, attempt, slots=True):
@@ -471,7 +507,8 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         attach(offer, initial_profile, receipt)
         if hardware:
             attach_profiles(offer, work, roof["rates"])
-            offer.update(planner=context["planner"], calibration_sha256=roof["sha256"])
+            offer.update(planner=context["planner"], calibration_sha256=roof["sha256"],
+                         parent_bundle=receipt["candidate_id"])
         for rid, options in pool.items():
             if rid in offer["groups"] and any(m.startswith("split/") for m in offer["groups"][rid]["mechanisms"]):
                 offer["groups"][rid]["split_options"] = options

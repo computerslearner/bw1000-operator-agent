@@ -409,7 +409,9 @@ HW_PLAN = (
     "idea_i under 24 words naming a numeric signal and a change that can affect it. Inspect current source and "
     "deficits. Rank by slow shapes, blockers and wall_gap_us. Stage 1 covers groups, stage 2 revisits gaps. "
     "Hypotheses can coexist. An estimate is never a dynamic counter. Test the physical cause, not a fixed recipe. "
-    "Inspect catalog_knobs. A catalog choice fixes one knob, Coder selects the rest. Prefer an inexpensive "
+    "Inspect catalog_knobs. A catalog choice fixes one knob, Coder selects the rest. "
+    "Check untried_grid_blocks_min_max per shape against grid_blocks. If maxima never exceed the live "
+    "grid, this family cannot increase block count. Missing ranges mean unknown. Prefer a low-cost "
     "catalog trial if its knobs cover your idea. If a required change is missing or after two_parameter_misses, "
     "consider a core slot or custom HIP. Cite the knob or missing capability. A split/ choice only routes "
     "measured mixed gains. Output starts undefined. One writer per output. No atomic accumulation, cross-block "
@@ -424,6 +426,7 @@ HW_CODE = (
     "Use all shapes in the group. Reason about mapping, bounds, resources and data movement. "
     "Compare measured peer trials only when the physical bottlenecks agree. "
     "Check that your launch geometry or executable code changes the selected physical factor. "
+    "Compare grid_blocks_before with the proposed grid in the same shape order. "
     "No output initialization or partial merge exists. Never use atomic output updates or split a dependent "
     "result across blocks. Give every result one writer. Unknown metrics are unavailable."
 )
@@ -522,6 +525,9 @@ def _hw_recent(group, rid, history):
                      "rejections": sorted({r.split(":")[-1] for r in item.get("reasons", [])}),
                      "failed_stages": [a["stage"] for a in item.get("attempts", ()) if a.get("stage")],
                      "measured_parent_over_trial": direct if item.get("timing") else []})
+        if item.get("measured_launch"):
+            rows[-1]["strategy"] = item.get("strategy")
+            rows[-1]["measured_launch"] = [item["measured_launch"].get(d["shape"]) for d in group["details"]]
         changes, identical, launches = [], [], []
         idea = item.get("intent", "")
         for detail in group["details"]:
@@ -570,7 +576,8 @@ def _hw_common(current, groups, history, *, helpers=False):
             "contract": _hw_contract(current, helpers=helpers),
             "units": "us=median full call. vs_torch=PyTorch/HIP. Target 1.5. Evidence fields by source in "
                      "each shape plus common_metrics shared by all shapes. Arrays follow metric_columns by "
-                     "source. ref indexes label_evidence from zero. Gap is heuristic. "
+                     "source. ref indexes label_evidence from zero. measured_launch pairs are [parent,trial]. "
+                     "Gap is heuristic. "
                      "wall_gap_us=max(0,wall-max(launch,logical IO/copy,reference FLOPs/dense peak)). "
                      "Independent work excludes duplicated reductions. Waves/result assumes uniform mapping. "
                      "Check source for cross-wave communication. Low logical BW can reflect launch latency. "
@@ -580,7 +587,7 @@ def _hw_common(current, groups, history, *, helpers=False):
                      "limits do not measure occupancy. ALU percentage does not measure MMAC utilization."}
 
 
-def hw_plan_payload(current, groups, history, stage, remaining):
+def hw_plan_payload(current, groups, history, stage, remaining, *, preview=None):
     from agent.hip_forge_actions import proposal_schema
     data = _hw_common(current, groups, history)
     # Derive legal capabilities from the very same grammar as the Coder. The union is an
@@ -601,6 +608,8 @@ def hw_plan_payload(current, groups, history, stage, remaining):
                      "unblocks": g["unblocks"], "pending_gain": g["pending"],
                      "source_ref": ref, "launch": parent.launch_spec.to_dict(),
                      "bottleneck_profile": _hw_profile(g), "recent": _hw_recent(g, rid, history)})
+        if preview and (ranges := preview(rid, g["mechanisms"], data["tried_knobs_by_target"][rid])):
+            rows[-1]["analytical_roofline"] = {"untried_grid_blocks_min_max": ranges}
     data.update(stage=stage, remaining=remaining, groups=rows, sources={}, peers=hw_peer_feedback(history, None),
                 **hw_tables([r["bottleneck_profile"] for r in rows]))
     # Multiple groups can share the same C0. Show it once. Large parents are excerpted for
@@ -632,7 +641,8 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
         if options:
             data["launch_order"] = options["launch_order"]
             data["format"] = "Pick one legal slash-separated launch_tuple in launch_order. The family is fixed."
-            data["analytical_roofline"] = options["analytical_roofline"]
+            data["analytical_roofline"] = {**options["analytical_roofline"],
+                                           "grid_blocks_before": [math.prod(r["grid"]) for r in group["details"]]}
             del data["knobs"]["launch_tuple"]  # Each legal key appears once in by_tuple.
     elif mechanism.startswith("slot_patch/"):
         slot = mechanism.split("/", 1)[1]

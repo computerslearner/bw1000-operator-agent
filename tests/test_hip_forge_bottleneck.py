@@ -455,6 +455,57 @@ def test_small_catalog_exposes_legal_launch_geometry_without_timing_or_winners()
     assert "winner" not in json.dumps(opt) and "measured" not in json.dumps(opt)
 
 
+def test_judge_sees_reachable_grid_ranges_without_performance_ranking_or_compilation():
+    from agent.hip_forge_search import hw_grid_ranges, hw_launch_options
+    from agent.hip_forge_actions import actions, proposal_schema
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    from optimization.hip_geometry_routing import group_shapes, variant_for
+    p = build_safe_portfolio("swiglu_fp16_v1")
+    rid = next(iter(group_shapes(p)))
+    choices = actions(p, "M2")[rid]
+    locked = dict(regime=rid, source=variant_for(p, rid).source_sha256, round=1, parent_bundle="current")
+    with patch("agent.hip_forge_search.evaluate", side_effect=AssertionError), \
+         patch("agent.hip_forge_search.run_challenge", side_effect=AssertionError):
+        ranges = hw_grid_ranges(p, locked, choices, [])
+    assert ranges and ranges.keys() == {m for m in choices if m.startswith("catalog/")}
+    for key, bounds in ranges.items():
+        _, opt = hw_launch_options(p, dict(locked,mechanism=key), proposal_schema(p.task_key,key,"probe"),
+                                   [], [], tag="probe", attempt=0)
+        blocks = [v[1] for v in opt["analytical_roofline"]["by_tuple"].values()]
+        assert bounds == [[min(ns),max(ns)] for ns in zip(*blocks, strict=True)]
+    assert not any(k in json.dumps(ranges) for k in ("winner","speedup","measured","score"))
+    big = build_safe_portfolio("matmul_v1")
+    group = next(iter(group_shapes(big)))
+    assert hw_grid_ranges(big, dict(locked,regime=group,source=variant_for(big,group).source_sha256),
+                          actions(big, "M2")[group], []) == {}
+
+
+def test_trial_feedback_exposes_actual_grid_direction_without_private_row_keys():
+    from agent.hip_forge_roles import _hw_recent
+    group = dict(details=[dict(shape="local",dims=[3,256])])
+    trial = dict(round=2, target="g", strategy="more_blocks", action="instantiate_skeleton",
+                 mechanism="catalog/mapping=compact", promote=False, reasons=["loss"],
+                 measured_launch={"local":{"grid":[[12,1,1],[3,1,1]],"block":[[128,1,1],[128,1,1]]}})
+    feedback = _hw_recent(group, "g", [trial])[0]
+    assert feedback["strategy"] == "more_blocks"
+    assert feedback["measured_launch"] == list(trial["measured_launch"].values())
+    assert "local" not in json.dumps(feedback)
+
+
+def test_unrelated_hardware_signal_preserves_other_pending_hypotheses():
+    from agent.hip_forge_search import m2_decision
+    profile = dict(ranked_tags=["cu_underfilled"],shapes=[])
+    g = dict(weakest=.5,mechanisms=["custom_hip_patch"],bottleneck_profile=profile)
+    offer = dict(groups={"g":g,"h":g},stall_cooldowns={"h":{"old":"repeat_stall"}},remaining=2)
+    plan = [dict(choice=rid+"::custom_hip_patch", hypothesis="remap",rank=i,stage=2,
+                 bottleneck="cu_underfilled",strategy="partition_work") for i,rid in enumerate(("h","g"),1)]
+    state = dict(stage=2,plans=1,pending=plan,batch="same")
+    with patch("agent.hip_forge_search.invoke",side_effect=AssertionError):
+        step=m2_decision(None,None,dict(planner="hw_bottleneck"),None,offer,[],None,state)
+    assert step["choice"]=="g::custom_hip_patch" and step["batch"]=="same"
+    assert state["pending"] == []
+
+
 def test_recent_feedback_retains_static_resource_deltas_and_actual_failed_stage():
     from agent.hip_forge_roles import _hw_recent
     group = {"details":[{"shape":"private"}]}
@@ -529,7 +580,7 @@ def test_independent_current_source_hardware_payload_and_judge_choice(key):
     groups = {rid: dict(details=[dict(example(grid=[16, 1, 1]), shape=x["shape_id"], dims=x["values"],
                                     graph="g") for x in rows], weakest=.7,
                         implementation="live", visits=0, mechanisms=menu[rid]) for rid, rows in members.items()}
-    offer = {"groups": groups, "remaining": 12, "stall_cooldowns": {}}
+    offer = {"groups": groups, "remaining": 12, "stall_cooldowns": {}, "parent_bundle":"current"}
     hw.attach_profiles(offer, {}, {})
     rid = next(iter(groups))
     groups[rid]["mechanisms"].append("slot_patch/EDIT")
@@ -557,6 +608,11 @@ def test_independent_current_source_hardware_payload_and_judge_choice(key):
         assert d["strategy"] == "more_blocks"
         assert judge["sources"] and "more_blocks" in judge["actions"]["cu_underfilled"]
         assert judge["catalog_knobs"]
+        for row in judge["groups"]:
+            if "analytical_roofline" in row:
+                forecast = row["analytical_roofline"]["untried_grid_blocks_min_max"]
+                assert forecast and set(forecast) <= set(row["choices"])
+                assert all(len(bounds) == len(row["bottleneck_profile"]["shapes"]) for bounds in forecast.values())
         assert judge["contract"]["output_initialization"] == "unspecified"
         assert judge["contract"]["partial_merge"] == "unavailable"
         expected = proposal_schema(key, menu[rid][0], "ticket")["properties"]
