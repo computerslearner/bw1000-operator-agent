@@ -48,6 +48,22 @@ def knob_family(task):
     return next((k for k in ("pipeline", "cache_mode", "accum_mode", "vec_width") if k in menu), None)
 
 
+JOINT = "custom_hip_patch/launch_body"
+
+
+def joint_helpers(parent):
+    """Return only trusted helper definitions from a single-entry scaffold."""
+    if not parent.primitive_id.startswith(("generated_c0_body_scaffold", "custom_hip_patch", "safe_baseline:")):
+        return None
+    parts = re.split(r'extern\s+"C"\s+__global__\s+void\s+', parent.hip_source)
+    if len(parts) != 2:
+        return None
+    try:
+        return _fragment(parts[0], helpers=True)
+    except ValueError:
+        return None
+
+
 def actions(portfolio, arm, *, slots=True, splits=None, hardware=False):
     require(arm in ("M", "M2", "K", "F", "S"), "unsupported arm")
     task = portfolio.task_key
@@ -58,6 +74,8 @@ def actions(portfolio, arm, *, slots=True, splits=None, hardware=False):
         if arm != "K":
             menu += ["custom_hip_patch"]
             parent = variant_for(portfolio, rid)
+            if hardware and arm != "M2" and joint_helpers(parent) is not None:
+                menu.append(JOINT)
             if slots and parent.primitive_id not in ("custom_hip_patch",) and not rid.startswith("__"):
                 menu.extend("slot_patch/" + k for k, v in extract_slots(parent.hip_source).items()
                             if v["tier"] == "core")
@@ -83,6 +101,8 @@ def proposal_schema(task, mechanism, tag):
         fields.update(slot_id=enum([mechanism.split("/", 1)[1]]), replacement_code=STRING)
     elif action == "custom_hip_patch":
         fields.update({k: v for k, v in schema_for("body")["properties"].items() if k != "hypothesis"})
+        if mechanism == JOINT:
+            del fields["device_helpers"]
     else:
         raise ValueError("route-only choices do not request code")
     fields.update(steps=STRING, risk=STRING)
@@ -281,6 +301,8 @@ def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True)
     require(parent.source_sha256 == locked["source"], "stale action parent")
     action = reply["action"]
     if action == "custom_hip_patch":
+        if mechanism == JOINT:
+            reply = dict(reply, device_helpers=joint_helpers(parent))
         variant = materialize(current.abi, reply, "body", "forge_custom")
         require(not re.search(r"\b(?:double|hlk_\w*_f64)\b|@(?:END_)?SLOT:", variant.hip_source),
                 "unauthorized precision or slot marker")

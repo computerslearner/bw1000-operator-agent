@@ -71,14 +71,16 @@ def hardware_schedule(current, offer, rounds):
             if site:
                 step.update(edit_anchor=g["edit_sites"][mechanism][site[0]])
             entries[key] = step
-            for conditional in ("core_if_present", "split_if_legal", "custom_hip_patch"):
+            for conditional in ("core_if_present", "split_if_legal", "custom_hip_patch", "custom_hip_patch/launch_body"):
+                if key == rid+"::"+goal+"|"+conditional:
+                    continue
                 if conditional == "split_if_legal" and len(g["details"]) < 4:
                     continue
                 if conditional == "core_if_present" and strategy in (
                         "more_blocks", "pack_short_work", "partition_work", "shrink_lds", "localize"):
                     continue
-                entries[rid+"::"+goal+"|"+conditional] = dict(
-                    choice=rid+"::"+conditional, bottleneck=tag, strategy=strategy, events=g["events"])
+                entries.setdefault(rid+"::"+goal+"|"+conditional, dict(
+                    choice=rid+"::"+conditional, bottleneck=tag, strategy=strategy, events=g["events"]))
     require(entries, "no initial hardware routes")
     fields = {}
     for n in range(1, rounds+1):

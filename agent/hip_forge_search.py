@@ -105,7 +105,8 @@ def hw_menu(current, permissions, history, *, stage, arm="M2"):
     if arm == "K":
         return {rid:[m for m in choices if m.startswith(("catalog/","split/"))]
                 for rid,choices in permissions.items()}
-    custom_spent = any(r.get("action") == "custom_hip_patch" for r in history)
+    from agent.hip_forge_actions import JOINT
+    custom_spent = any(r.get("action") == "custom_hip_patch" and r.get("mechanism") != JOINT for r in history)
     edited = [r.get("target") for r in history if r.get("action") == "slot_patch"]
     result = {}
     for rid, legal in permissions.items():
@@ -122,6 +123,9 @@ def hw_menu(current, permissions, history, *, stage, arm="M2"):
                 slots.extend("slot_patch/"+k for k in loop_slots(parent.hip_source))
             menu.extend(slots)
         menu.extend(catalog)
+        if (JOINT in legal and not any(r.get("mechanism") == JOINT for r in trials)
+                and (not catalog or parameter_misses(trials) >= 2 or rid in edited)):
+            menu.append(JOINT)
         # A source-only gap may have no legal alternative. Otherwise pay for
         # one full rewrite only after actual parameter trials on this branch.
         if (not custom_spent and "custom_hip_patch" in legal
@@ -588,9 +592,13 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
                 payload = m2_coder_payload(payload, history, group)
         payload.update(ticket=tag, repairs_remaining=repairs-attempt)
         role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
+        prompt = proposal_prompt(action, repair=attempt > 0, single=arm == "S")
+        if mechanism == "custom_hip_patch/launch_body":
+            prompt = prompt.replace("Write complete new device_helpers (empty if not needed) and kernel_body.",
+                                    "Reuse the unchanged parent device helpers. Rewrite only kernel_body together "
+                                    "with grid, block and shared memory. Match indexing to the new launch.")
         reply = invoke(transport, budget, role=role,
-                       prompt=proposal_prompt(action, repair=attempt > 0, single=arm == "S") +
-                              (HW_CODE if hardware else ""),
+                       prompt=prompt + (HW_CODE if hardware else ""),
                        payload=payload, spec=spec, folder=step, model=context["model"],
                        limit=4096 if action == "custom_hip_patch" else 2048 if action == "slot_patch" else 1024)
         check_id = verify_binding(locked, **check)

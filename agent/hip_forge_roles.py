@@ -758,7 +758,7 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
     rid, mechanism = locked["regime"], locked["mechanism"]
     parent = variant_for(current, rid)
     catalog = mechanism.startswith("catalog/")
-    data = _hw_common(current, {rid: group}, history, helpers=mechanism=="custom_hip_patch")
+    data = _hw_common(current, {rid: group}, history, helpers=mechanism.startswith("custom_hip_patch"))
     tag, strategy = decision["bottleneck"], decision["strategy"]
     if tag in data["actions"] and strategy in data["actions"][tag]:
         data["actions"] = {tag: {strategy:data["actions"][tag][strategy]}}
@@ -818,7 +818,7 @@ def proposal_identity(locked, actual):
     """Use decoded knobs, exact body and launch, or a replacement on its actual slot parent."""
     scope = {"task": locked["context"]["task_key"], "target": locked["regime"],
              "version": locked["regime_version"], "mechanism": locked["mechanism"]}
-    if actual["action"] == "slot_patch":
+    if actual["action"] == "slot_patch" or locked["mechanism"] == "custom_hip_patch/launch_body":
         scope["slot_parent"] = locked["source"]
     item = {"fingerprint": digest([scope, actual]), "version": scope["version"]}
     if actual["action"] == "instantiate_skeleton":
