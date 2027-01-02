@@ -1,6 +1,10 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
-## Step 3 已执行，验收未通过
+## Step 3 定向守门已停止，D 未锁
+
+系统 `47e26ed` 的[回执和成本](../../流程/实施证据/README.md#step35-47e26ed)与[停止条件](../../tasks/todo.md#hip-forge-step3-recovery)已登记。主集融合题 4 个 <1×，扩形已测 48 个均正确但 3 个 <0.5×。4、5 号卡中途被其他 vLLM 占用。MatMul 和 ReduceSum 仅能核验到已结算父版，未终验，LogSoftmax 修复超时且用量未知。无续跑进程，禁止直接重抽或换卡拼接，未启动 Step 4。新代码和批次不得回写本轮。以下保留此前交接。
+
+## Step 3 前次验收未通过
 
 系统提交 `91dec3a`，[原始结果索引](../../流程/实施证据/README.md#step3-hardware)登记于 `c4bfd60`。本次仅制定[针对性修复方案](../../tasks/plan.md#hip-forge-step3-recovery)与[待办](../../tasks/todo.md#hip-forge-step3-recovery)，未修改系统或派卡。后续先复现融合题扩形数值超差，再核验目录相容性、无目录源码动作和包内回退。未锁定，禁止把跨版本试点拼入正式主表。下方为早期交接记录。
 

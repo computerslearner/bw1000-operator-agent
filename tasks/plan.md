@@ -5,7 +5,7 @@
 
 **冻结前收口方案 · 工程基线 cd40ebc**　承接本计划 P2、P4–P6。[实施清单](todo.md#hip-forge-closeout) 与本文同一范围。以[第 6 节](#hip-forge-freeze-criteria)为结果验收条件，保留历史协议和 P7/P8 状态。
 
-**Step 3 定向守门已批准。** 本轮按[修复与验证方案](#hip-forge-step3-recovery)和[清单](todo.md#hip-forge-step3-recovery)执行。原十题主集硬门槛不变。下文此前试点中的扩形和无目录题零负加速要求及十二题重搜范围，由 3.4、3.5 的新口径取代。
+**Step 3 定向守门未通过，停在 D 前。** 系统 `47e26ed` 的[实卡证据](../流程/实施证据/README.md#step35-47e26ed)显示融合题主集仍有 4 个 <1×，扩形有 3 个 <0.5×。另有设备争用和修复超时，详见[清单](todo.md#hip-forge-step3-recovery)。按[停止规则](#hip-forge-step3-recovery)保留原抽样，未启动 Step 4。原十题主集硬门槛不变。此前试点中的扩形和无目录题零负加速要求及十二题重搜范围，由 3.4、3.5 的新口径取代。
 
 <a id="hip-forge-closeout"></a>
 ### 系统收口与论文实验的四步执行方案
