@@ -932,7 +932,8 @@ def binding(context, current, receipt, offer, decision, *, turn, target=None):
             "report": receipt["report_sha256"], "group": rid, "details": group["details"]}),
             "foreign evidence")
     return {"context": context, "round": turn, "regime": rid, "mechanism": mechanism,
-            "regime_version": proposal_version(rows, current.custom_splits, m2=context.get("arm") == "M2"),
+            "regime_version": proposal_version(rows, current.custom_splits,
+                                              m2=context.get("arm") == "M2" or context.get("planner") == "hw_bottleneck"),
             "parent_bundle": receipt["candidate_id"], "source": var.source_sha256,
             "route": offer["route"], "report": receipt["report_sha256"],
             "input": receipt["input_hash"], "environment": receipt["environment_id"],

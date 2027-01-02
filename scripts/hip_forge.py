@@ -64,6 +64,7 @@ def run_generation(engine, args, out, context, transport, safety):
     second, result = evaluate(engine, locked, out / "reload", timed=False, reference=read(receipt["report"]))
     require(result.passed and second["candidate_id"] == receipt["candidate_id"], "initial reload failed")
     summary = {"origin": "B" if assisted else "C0", "generation": generation["status"],
+               "autonomous_c0_pass": not assisted,
                "attempts": len(generation["attempts"]), "autonomous": not assisted,
                "candidate_id": receipt["candidate_id"], "snapshot_id": identity["snapshot_id"],
                "initial_receipt": receipt, "reload": second, "elapsed": time.monotonic() - begin}
@@ -315,6 +316,8 @@ def worker(args):
         context.update(cohort=args["cohort"], index=args["index"])
         if args["experiment"] == "search":
             context["arm"] = args["arm"]
+            if args.get("p0"):
+                context.update(p0=args["p0"],origin_thinking=args["origin_thinking"])
             if args.get("planner"):
                 context["planner"] = args["planner"]
             if args.get("c0_separation"):
@@ -345,7 +348,7 @@ def worker(args):
         from agent.hip_forge_search import run_search
         from agent.hip_forge_schedule import Limits
         from agent.hip_forge_runtime import shared_start
-        if read(Path(args["start"]) / "origin.json")["origin"] != "C0":
+        if not args.get("p0") and read(Path(args["start"]) / "origin.json")["origin"] != "C0":
             _, baseline = shared_start(engine, context, args["start"], out)
             summary = {"origin": "B", "eligible": False, "receipt": baseline,
                        "ledger": dict(unknown_usage=False, requests=0, tokens=0, builds=0, shape_windows=0)}
@@ -397,7 +400,8 @@ def main(argv=None):
     sampling = parser.add_mutually_exclusive_group(required=True)
     sampling.add_argument("--seed", type=int)
     sampling.add_argument("--index", type=int, choices=(0, 1, 2))
-    parser.add_argument("--arm", choices=("M", "K", "F", "M2"))
+    parser.add_argument("--arm", choices=("M", "K", "F", "S", "M2"))
+    parser.add_argument("--origin-thinking", choices=("on","off"), help="explicit shared generation for ablation")
     parser.add_argument("--planner", choices=("m2", "hw_bottleneck"),
                         help="Pair the legacy and hardware planners on this panel's one autonomous C0")
     parser.add_argument("--c0-separation", action="store_true",
@@ -409,6 +413,10 @@ def main(argv=None):
     parser.add_argument("--model-profile", help="entry in configs/hip_forge_models.json")
     parser.add_argument("--max-tokens", type=int)
     args = parser.parse_args(argv)
+    if args.experiment == "search" and args.arm != "M2":
+        require(args.planner == "hw_bottleneck" and args.thinking, "explicit hardware search required")
+    require(not args.origin_thinking or args.experiment == "search" and args.arm != "M2",
+            "origin override only applies to paired mainline search")
     if args.max_tokens is None:
         args.max_tokens = 12288 if args.thinking else 4096
     if args.model_profile:

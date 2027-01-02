@@ -127,7 +127,8 @@ def local_variant(parent, locked, reply):
     """Called only for a validated hardware-arm slot reply against the live source."""
     slot, code = reply["slot_id"], reply["replacement_code"]
     require(locked["source"] == parent.source_sha256 and locked["mechanism"] == "slot_patch/"+slot
-            and locked["context"].get("planner") == "hw_bottleneck" and locked["context"]["arm"] == "M2"
+            and locked["context"].get("planner") == "hw_bottleneck"
+            and locked["context"]["arm"] in ("M2", "M", "F", "S")
             and parent.primitive_id in ("generated_c0_body_scaffold", "custom_hip_patch"), "stale loop parent")
     variant = replace(parent, regime_id=locked["regime"], hip_source=patch_loop(parent.hip_source, slot, code),
                       primitive_id=parent.primitive_id+"+slot:"+slot,

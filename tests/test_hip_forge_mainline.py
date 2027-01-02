@@ -1,0 +1,83 @@
+from unittest.mock import patch
+import pytest
+from agent.hip_forge_generation import save,digest
+from agent.hip_forge_protocol import plan,cohort
+from agent.hip_forge_search import hw_menu
+
+
+@pytest.mark.parametrize("arm", ["M","K","F","S"])
+@pytest.mark.parametrize("thinking",["on","off"])
+@pytest.mark.parametrize("origin",["C0","B"])
+def test_mainline_accepts_exact_start_and_mode(tmp_path, arm, thinking, origin):
+    cfg=cohort()
+    key=cfg["core"][0]
+    placement=cfg["tasks"][key]
+    root=tmp_path/"batch/repo"
+    prefix=root.parent/"observations/q07"/(key+"-d0-")
+    start=prefix.with_name(prefix.name+("origin-on" if thinking=="on" else "origin"))
+    context=dict(commit="new",task_key=key,seed=1,pci=placement["pci"],cohort=digest(cfg),index=0,thinking=thinking)
+    save(start/"result.json",dict(context=context,within_budget=True,initial=dict(
+        autonomous=origin=="C0",origin=origin)))
+    args=dict(mode="body",commit="new",task=key,index=0,card=placement["card"],arm=arm,thinking=thinking,
+              experiment="search",max_tokens=12288,planner="hw_bottleneck",start=str(start),profile_initial=False,
+              safety=str(tmp_path/placement["safety"]),out=str(prefix)+arm+"-"+thinking)
+    with patch("agent.hip_forge_protocol.private_draws",return_value=[1,2,3]):
+        r=plan(args,root)
+        assert r["p0"]==origin and r["allowances"]["search"]["requests"]>0
+        for changes in [dict(planner=None),dict(planner="m2"),dict(out=str(prefix)+"HW"),dict(start=str(prefix))]:
+            with pytest.raises((ValueError,FileNotFoundError)):
+                plan({**args,**changes},root)
+
+
+def test_restricted_menu_never_discovers_loop_edit():
+    perms={"family":["catalog/vec_width=4","slot_patch/test","custom_hip_patch"]}
+    assert hw_menu(None,perms,[],stage=2,arm="K")=={"family":["catalog/vec_width=4"]}
+
+
+@pytest.mark.parametrize("task", ["matmul_v1", "reduce_sum_v1", "swiglu_fp16_v1", "residual_rmsnorm_v1"])
+def test_frozen_hardware_choices_and_separate_roles(task, tmp_path):
+    from types import SimpleNamespace
+    from agent import hip_forge_arms as fixed, hip_forge_search as search
+    from agent.hip_forge_bottleneck import attach_profiles
+    from agent.hip_forge_roles import choices
+    from optimization.hip_geometry_routing import group_shapes
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    portfolio = build_safe_portfolio(task)
+    groups, work = {}, {}
+    menus = {}
+    for arm in ("M", "K", "F", "S"):
+        menus[arm] = hw_menu(portfolio, search.actions(portfolio, arm, hardware=True), [], stage=1, arm=arm)
+    assert all(menu == menus["M"] for menu in menus.values())
+    for rid, rows in group_shapes(portfolio).items():
+        details = []
+        for row in rows:
+            dims = row["values"]
+            details.append(dict(shape=row["shape_id"], dims=dims, grid=[80,1,1], threads=64,
+                                us=13., vs_torch=.8, wall_iqr=.02, graph="g"))
+            work[row["shape_id"]] = dict(output_shape=dims[:2], terms_per_result=dims[-1],
+                                         cancellation_possible=True, aligned_vec_eligible=False)
+        groups[rid] = dict(weakest=.8, details=details, visits=0, mechanisms=menus["M"][rid])
+    offer = dict(groups=groups, planner="hw_bottleneck", remaining=10, parent_bundle="start", stall_cooldowns={})
+    attach_profiles(offer,work,{})
+    def respond(*args, **kw):
+        assert len(str(kw["payload"]).encode()) < 53000
+        return {k:v["enum"][0] if "enum" in v else "test" for k,v in kw["spec"]["properties"].items()}
+    ctx = dict(planner="hw_bottleneck", arm="F", model="test")
+    budget = SimpleNamespace(limits=SimpleNamespace(rounds=10), snapshot=lambda: {})
+    with patch.object(fixed, "invoke", side_effect=respond) as llm:
+        stamp = fixed.freeze_plan(None,budget,ctx,portfolio,{"candidate_id":"start"},offer,tmp_path)
+        assert llm.call_count == 1 and llm.call_args.kwargs["role"] == "fixed_judge"
+    path = tmp_path/"fixed-plan.json"
+    step = fixed.read_step(path,stamp,ctx,1,choices(groups))
+    assert step["batch"] == stamp and step["stage"] == 1 and step["strategy"]
+    assert fixed.read_step(path,stamp,ctx,1,[]) is None
+    with pytest.raises(ValueError):
+        fixed.read_step(path,"forged",ctx,1,choices(groups))
+    for arm in ("M", "K", "S"):
+        state = dict(stage=1,pending=[],plans=0)
+        with patch.object(search,"invoke",side_effect=respond) as llm, patch.object(search,"save"):
+            decision = search.m2_decision(None,None,dict(ctx,arm=arm),portfolio,offer,[],tmp_path,state)
+            assert llm.call_args.kwargs["role"] == ("single_agent" if arm == "S" else "judge")
+            assert decision["choice"] in choices(groups)
+            if arm == "K":
+                assert "::catalog/" in decision["choice"]

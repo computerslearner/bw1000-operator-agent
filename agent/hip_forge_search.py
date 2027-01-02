@@ -100,8 +100,11 @@ def request_decision(*, transport, budget, context, current, receipt, offer, his
     return None, None
 
 
-def hw_menu(current, permissions, history, *, stage):
+def hw_menu(current, permissions, history, *, stage, arm="M2"):
     """Charge source experiments to this trajectory. Do not change the other arms' menu."""
+    if arm == "K":
+        return {rid:[m for m in choices if m.startswith(("catalog/","split/"))]
+                for rid,choices in permissions.items()}
     custom_spent = any(r.get("action") == "custom_hip_patch" for r in history)
     edited = [r.get("target") for r in history if r.get("action") == "slot_patch"]
     result = {}
@@ -122,7 +125,7 @@ def hw_menu(current, permissions, history, *, stage):
         # A source-only gap may have no legal alternative. Otherwise pay for
         # one full rewrite only after actual parameter trials on this branch.
         if (not custom_spent and "custom_hip_patch" in legal
-                and (not menu or parameter_misses(trials) >= 2
+                and (not catalog or parameter_misses(trials) >= 2
                      or rid in edited and not trials[-1].get("promote"))):
             menu.append("custom_hip_patch")
         result[rid] = menu
@@ -221,7 +224,12 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
             payload = hw_plan_payload(current, groups, history, stage, offer["remaining"], preview=preview)
         else:
             payload = m2_plan_payload(current, groups, history, stage, offer["remaining"])
-        raw = invoke(transport, budget, role="judge", prompt=HW_PLAN if hardware else M2_PLAN, payload=payload,
+        single = context.get("arm") == "S"
+        prompt = HW_PLAN if hardware else M2_PLAN
+        if single:
+            prompt = prompt.replace("Hardware Judge.", "You plan, implement and repair your own optimizations.").replace(
+                "Coder sets free knobs.", "You will set the knobs in your next call.")
+        raw = invoke(transport, budget, role="single_agent" if single else "judge", prompt=prompt, payload=payload,
                      spec=m2_schema(groups, hardware=hardware), folder=folder / "judge-0",
                      limit=1536, model=context["model"])
         try:
@@ -284,7 +292,7 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
     verify()
     # M2 holds the second recheck for the terminal comparison. Earlier alerts
     # can still be included in the next paid pair, without additional retries.
-    m2 = context["arm"] == "M2"
+    m2 = context["arm"] == "M2" or context.get("planner") == "hw_bottleneck"
     can_repeat = budget.rechecks < (1 if m2 else 2)
     watch = control_watch(history) if m2 and not can_repeat else ()
     result = challenge(
@@ -296,11 +304,11 @@ def run_challenge(*, engine, current, receipt, anchor, trial, context, history, 
     if "diagnostic" in result:
         return None, GateOutcome(False, result["reasons"][0], result["diagnostic"])
     record.update(**summarize(result), knobs=knobs, challenge=str(path))
-    if context["arm"] == "M2" and (blocked := blocking_groups(current, result)):
+    if m2 and (blocked := blocking_groups(current, result)):
         record["blocked_by"] = blocked
-    if context["arm"] == "M2" and (result.get("early_flags") or result.get("unchanged_flags")):
+    if m2 and (result.get("early_flags") or result.get("unchanged_flags")):
         record["control_alerts"] = sorted(set(result["early_flags"]) | set(result.get("unchanged_flags", {})))
-    if context["arm"] == "M2" and (partial := pending_evidence(result)):
+    if m2 and (partial := pending_evidence(result)):
         record["partial"] = partial
         save(path / "pending-gain.json", {"parent": result["parent_id"], "source": record["source_group"],
              "candidate": result["candidate"]["candidate_id"], "graph": result["graph_key"],
@@ -373,7 +381,9 @@ def hw_launch_options(current, locked, spec, rejected, tried, *, tag, attempt, s
             continue
         reply = dict(ticket=tag, action="instantiate_skeleton", steps="", risk="", **params)
         try:
-            variant, _ = materialize_action(current, locked, reply, tag=tag, arm="M2", attempt=attempt, slots=slots)
+            variant, _ = materialize_action(current, locked, reply, tag=tag,
+                                             arm=locked.get("context", {}).get("arm", "M2"),
+                                             attempt=attempt, slots=slots)
             if not preflight_hip_variant_v7(current.abi, variant, rows, custom_splits=current.custom_splits).passed:
                 continue
             launches = [variant.launch_spec.resolve_for_dims(current.abi.axes, r["values"], len(current.abi.args))
@@ -516,14 +526,17 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
                  decision=decision, turn=len(history) + 1, target=target)
     group = offer["groups"][target]
     hardware = context.get("planner") == "hw_bottleneck"
-    recent = [] if arm == "M2" else judge_payload(context, current, receipt, offer, history)["groups"][target]["prior_attempts"]
+    require(arm != "K" or action in ("instantiate_skeleton","split"), "K cannot edit source")
+    recent = [] if hardware or arm == "M2" else judge_payload(context, current, receipt, offer, history)["groups"][target]["prior_attempts"]
     rows = group_shapes(current)[target]
     failure = None
     record.update(target=target, mechanism=mechanism, action=action, attempts=[])
     if hardware:
+        if arm == "F":
+            group = read(folder.parent/"round-01/offer.json")["groups"][target]
         record.update(bottleneck=decision["bottleneck"], strategy=decision["strategy"],
                       profile_sha256=digest(group["bottleneck_profile"]))
-    if arm == "M2":
+    if arm == "M2" or hardware:
         record.update(stage=decision["stage"], intent=decision["hypothesis"], batch=decision["batch"],
                       source_group=locked["source"],
                       group_launch=digest(variant_for(current, target).launch_spec.to_dict()))
@@ -544,7 +557,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     rejected = []
     corrected_duplicate = False
     tried = (proposal_memory(current, history, [target], m2=True)["tried_knobs_by_target"][target]
-             if arm == "M2" and action == "instantiate_skeleton" else ())
+             if (hardware or arm == "M2") and action == "instantiate_skeleton" else ())
     repairs = 1 if hardware and action in ("slot_patch", "custom_hip_patch") else 2
     for attempt in range(repairs+1):
         tag = verify_binding(locked, **check)
@@ -561,7 +574,11 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
             else:
                 spec, options = hw_launch_options(current, locked, proposal_schema(current.task_key, mechanism, tag),
                                                   rejected, tried, tag=tag, attempt=attempt, slots=slots)
-            payload = hw_coder_payload(current, locked, group, decision, history, spec, failure, options=options)
+            payload = hw_coder_payload(current, locked, group, decision, [] if arm=="F" else history,
+                                       spec, failure, options=options)
+            if arm == "F":
+                payload["tried_knobs_by_target"] = proposal_memory(
+                    current, history, [target], m2=True)["tried_knobs_by_target"]
         else:
             spec, options = proposal_request(current.task_key, mechanism, tag, rejected, tried=tried,
                                              wave_rows=arm == "M2")
@@ -681,8 +698,8 @@ def pilot_actions(permissions, channel):
 
 
 def run_search(engine, transport, args, context, out, limits, *, pilot=False, start_time=None):
-    m2 = context["arm"] == "M2"
     hardware = context.get("planner") == "hw_bottleneck"
+    m2 = context["arm"] == "M2" or hardware
     current, anchor = shared_start(engine, context, args["start"], out, pilot=pilot and not args.get("calibrate"))
     initial_profile = None
     if not pilot or args.get("calibrate"):
@@ -694,7 +711,10 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
                 and initial_profile["candidate_id"] == anchor["candidate_id"]
                 and initial_profile["report"] == (shared["initial_receipt"] if m2 else anchor)["report_sha256"]
                 and initial_profile["pci"] == context["pci"], "incorrect shared profile")
-    require(read(out / "provenance.json")["origin"] == "C0", "B cannot enter the autonomous optimizer")
+    p0 = read(out / "provenance.json")["origin"]
+    assisted = p0 == "B"
+    require(p0 == context.get("p0","C0") and (not assisted or hardware and context["arm"]!="M2"),
+            "unregistered or assisted search start")
     channel = context.get("test_channel")
     require(channel is None or pilot, "no forced mechanism in experimental search")
     marker = out / "start.json"
@@ -736,13 +756,15 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         folder = out / f"round-{turn:02d}"
         card = admit(folder, engine.selected_card["runtime_index"])
         require(card["pci_bus_id"] == context["pci"], "changed physical card")
-        current, receipt = restore(marker, engine.store, context=context)
+        current, receipt = restore(marker, engine.store, context=context, allow_assisted=assisted)
         pool = split_pool(current, receipt, history, rebase=m2)
-        permissions = pilot_actions(actions(current, context["arm"], splits=pool), channel)
+        permissions = pilot_actions(actions(current, context["arm"], splits=pool, hardware=hardware), channel)
         if hardware and channel is None:
-            if planning["stage"] == 1 and planning["plans"] and not planning["pending"]:
+            if context["arm"] == "F" and turn > 1:
+                planning["stage"] = 1 if turn <= len(read(out/"round-01/offer.json")["groups"]) else 2
+            elif planning["stage"] == 1 and planning["plans"] and not planning["pending"]:
                 planning["stage"] = 2
-            permissions = hw_menu(current, permissions, history, stage=planning["stage"])
+            permissions = hw_menu(current, permissions, history, stage=planning["stage"],arm=context["arm"])
         offer = selection(current, receipt, history, budget, permissions,
                           dual=receipt["candidate_id"] != anchor["candidate_id"], include_spread=m2,
                           hardware=hardware)
@@ -762,7 +784,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         before_tokens = budget.tokens
         installed = None
         try:
-            if m2:
+            if m2 and context["arm"] != "F":
                 decision = m2_decision(transport, budget, context, current, offer, history, folder, planning)
                 if decision is None:
                     stop = "no_refinement_event"
@@ -796,7 +818,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
             stop = "budget:" + str(exc)
             item["reasons"] = [stop]
         if installed:
-            current, receipt = restore(installed, engine.store, context=context)
+            current, receipt = restore(installed, engine.store, context=context, allow_assisted=assisted)
             marker = installed
         if turn == 8 and not pilot and not stop.startswith("budget:") and stop != "model_failure":
             # An independent read-only milestone. Scores must not feed the next decision.
@@ -818,14 +840,14 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         if stop.startswith("budget:") or stop == "model_failure":
             break
     begin = time.monotonic()
-    selected, receipt = restore(marker, engine.store, context=context)
+    selected, receipt = restore(marker, engine.store, context=context, allow_assisted=assisted)
     budget.build(final=True)
     last, status = evaluate(engine, selected, out / "final", reference=read(receipt["report"]))
     require(status.passed and last["candidate_id"] == receipt["candidate_id"]
             and verify_routes(selected, read(last["report"])) == verify_routes(selected, read(receipt["report"])),
             "independent final verification failed")
     guard = final_guard(engine, out, selected, anchor, last, history, budget) if not pilot else None
-    origin = "controlled_template" if channel == "slot" else "C0"
+    origin = "controlled_template" if channel == "slot" else p0
     return {"origin": origin, "controlled": bool(channel), "arm": context["arm"], "plan_hash": plan_hash,
             "terminal": guard, "release": bool(guard and guard["state"].startswith("verified")),
             "pilot": pilot, "baseline": anchor, "prefix": prefix,

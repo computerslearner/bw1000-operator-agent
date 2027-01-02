@@ -48,13 +48,13 @@ def knob_family(task):
     return next((k for k in ("pipeline", "cache_mode", "accum_mode", "vec_width") if k in menu), None)
 
 
-def actions(portfolio, arm, *, slots=True, splits=None):
+def actions(portfolio, arm, *, slots=True, splits=None, hardware=False):
     require(arm in ("M", "M2", "K", "F", "S"), "unsupported arm")
     task = portfolio.task_key
     family = knob_family(task)
     available = {}
     for rid in group_shapes(portfolio):
-        menu = [f"catalog/{family}={value}" for value in catalog(task, m2=arm == "M2").get(family, ())]
+        menu = [f"catalog/{family}={value}" for value in catalog(task, m2=hardware or arm == "M2").get(family, ())]
         if arm != "K":
             menu += ["custom_hip_patch"]
             parent = variant_for(portfolio, rid)
@@ -272,7 +272,10 @@ def kmajor(task, rid, locked, attempt, knobs, *, masked_slots=False):
 def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True):
     rid, mechanism = locked["regime"], locked["mechanism"]
     task = current.task_key
-    require(mechanism in actions(current, arm, slots=slots)[rid], "arm or slot denied")
+    context = locked.get("context", {})
+    hardware = context.get("planner") == "hw_bottleneck"
+    require(context.get("arm", arm) == arm and
+            mechanism in actions(current, arm, slots=slots, hardware=hardware)[rid], "arm or slot denied")
     validate(reply, proposal_schema(task, mechanism, tag))
     parent = variant_for(current, rid)
     require(parent.source_sha256 == locked["source"], "stale action parent")
@@ -292,13 +295,13 @@ def materialize_action(current, locked, reply, *, tag, arm, attempt, slots=True)
         knobs = {k: reply[k] for k in knobs_for(task, mechanism)}
         if "kk_dbuf" in knobs:
             # If a leading dimension breaks vector alignment every K tile takes the masked loop.
-            masked = arm == "M2" and slots and any(n % 8 or k % 8 for _, n, k in
+            masked = (hardware or arm == "M2") and slots and any(n % 8 or k % 8 for _, n, k in
                                                    (r["values"] for r in group_shapes(current)[rid]))
             candidate, facts = kmajor(task, rid, locked, attempt, knobs, masked_slots=masked)
             # A retile from the live parent keeps its measured indexing change. No other
             # group, rejected proposal or trajectory is consulted. The trial is fully rechecked.
             slot = "GEMM_MASKED_B_ORDER"
-            if masked and parent.primitive_id.endswith("+slot:" + slot):
+            if masked and arm != "K" and parent.primitive_id.endswith("+slot:" + slot):
                 mapping = extract_slots(parent.hip_source)[slot]["body"]
                 candidate = replace(candidate, hip_source=apply_slot_patch(candidate.hip_source, slot, mapping),
                                     primitive_id=candidate.primitive_id + "+slot:" + slot)

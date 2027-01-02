@@ -52,19 +52,66 @@ def fixed_prompt(rounds):
     )
 
 
+def hardware_schedule(current, offer, rounds):
+    """Only initial measurements enter the fixed planner. Each later choice is conditional."""
+    from agent.hip_forge_roles import hw_plan_payload, HW_CODE
+    from agent.hip_forge_schedule import hw_groups
+    from agent.hip_forge_search import hw_routes
+    groups, previews = hw_routes(current, hw_groups(offer["groups"], [], stage=1), [], offer["parent_bundle"])
+    payload = hw_plan_payload(current, groups, [], 1, rounds, preview=lambda rid, *_: previews[rid])
+    sweep = len(offer["groups"])
+    entries = {}
+    for rid, g in groups.items():
+        for route in g["routes"]:
+            goal, mechanism, *site = route.split("|")
+            tag, strategy = goal.split("/")
+            key = rid+"::"+route
+            step = dict(choice=rid+"::"+mechanism, bottleneck=tag, strategy=strategy,
+                        events=g["events"], route=route)
+            if site:
+                step.update(edit_anchor=g["edit_sites"][mechanism][site[0]])
+            entries[key] = step
+            for conditional in ("core_if_present", "split_if_legal", "custom_hip_patch"):
+                if conditional == "split_if_legal" and len(g["details"]) < 4:
+                    continue
+                if conditional == "core_if_present" and strategy in (
+                        "more_blocks", "pack_short_work", "partition_work", "shrink_lds", "localize"):
+                    continue
+                entries[rid+"::"+goal+"|"+conditional] = dict(
+                    choice=rid+"::"+conditional, bottleneck=tag, strategy=strategy, events=g["events"])
+    require(entries, "no initial hardware routes")
+    fields = {}
+    for n in range(1, rounds+1):
+        options = [key for key, step in entries.items() if n > sweep or "route" in step]
+        fields[f"step_{n:02d}"] = enum(options)
+        fields[f"hypothesis_{n:02d}"] = STRING
+    payload["fixed_choices"] = list(entries)
+    prompt = (fixed_prompt(rounds) + f" Choose group::tag/strategy|mechanism from fixed_choices. "
+              f"Cover groups once in steps 1 through {sweep} using initial routes. Later conditional "
+              "edits require an available slot or rewrite budget. An illegal step is skipped." + HW_CODE)
+    return payload, prompt, schema(fields), entries
+
+
 def freeze_plan(transport, budget, context, current, receipt, offer, out):
     require(context["arm"] == "F" and receipt["candidate_id"] and not current.custom_splits,
             "F requires intact common start")
     path = out / "fixed-plan.json"
     require(not path.exists() and not list(out.glob("round-*/code-*")), "late planning")
-    payload = judge_payload(context, current, receipt, offer, [])
     limit = budget.limits.rounds
-    raw = invoke(transport, budget, role="fixed_judge", prompt=fixed_prompt(limit), payload=payload,
-                 spec=planned_steps(offer["groups"], limit), folder=out / "planner",
+    if context.get("planner") == "hw_bottleneck":
+        payload, prompt, spec, entries = hardware_schedule(current, offer, limit)
+    else:
+        payload = judge_payload(context, current, receipt, offer, [])
+        prompt, spec, entries = fixed_prompt(limit), planned_steps(offer["groups"], limit), {}
+    raw = invoke(transport, budget, role="fixed_judge", prompt=prompt, payload=payload,
+                 spec=spec, folder=out / "planner",
                  limit=4096, model=context["model"])
     steps = [{"choice": raw[f"step_{n:02d}"], "hypothesis": raw[f"hypothesis_{n:02d}"],
               "falsifier": "No reproducible full-call gain with preserved correctness and protected shapes."}
              for n in range(1, limit + 1)]
+    if entries:
+        for i, step in enumerate(steps):
+            step.update(entries[step["choice"]], stage=1 if i < len(offer["groups"]) else 2)
     data = {"context": context, "input": digest(payload), "anchor": receipt["candidate_id"],
             "steps": steps, "fallback": "conditional channel if authorized, otherwise skip",
             "charged": budget.snapshot()}
@@ -86,7 +133,10 @@ def read_step(path, stamp, context, number, allowed):
         choice = intent["choice"]
     if choice not in allowed or not intent["hypothesis"].strip():
         return None
-    return {**intent, "choice": choice, "fixed_step": number, "plan_hash": stamp}
+    decision = {**intent, "choice": choice, "fixed_step": number, "plan_hash": stamp}
+    if context.get("planner") == "hw_bottleneck":
+        decision["batch"] = stamp
+    return decision
 
 
 def split_pool(current, receipt, history, *, rebase=False):
@@ -123,7 +173,8 @@ def build_split(current, receipt, locked, history, *, arm):
     from optimization.hip_forge_gates import replay
     rid = locked["regime"]
     key = locked["mechanism"].split("/", 1)[1]
-    option = split_pool(current, receipt, history, rebase=arm == "M2")[rid][key]
+    staged = arm == "M2" or locked.get("context", {}).get("planner") == "hw_bottleneck"
+    option = split_pool(current, receipt, history, rebase=staged)[rid][key]
     original = history[option["round"] - 1]
     root = Path(original["challenge"])
     result = read(root / "outcome.json")

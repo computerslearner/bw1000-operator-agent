@@ -95,11 +95,32 @@ def plan(args, root=ROOT):
     prefix = stem(key, index)
     origin = panel / (prefix + "origin")
     planner = args.get("planner")
-    require(planner is None or (planner in ("m2", "hw_bottleneck") and mode == "search" and arm == "M2"),
-            "planner comparison requires a registered M2 search")
+    mainline = mode == "search" and arm in ("M","K","F","S") and (thinking or planner)
+    if mainline:
+        require(planner == "hw_bottleneck" and thinking and not args["profile_initial"],
+                "mainline requires hardware planning and explicit thinking")
+    else:
+        require(planner is None or (planner in ("m2", "hw_bottleneck") and mode == "search" and arm == "M2"),
+                "invalid comparison planner")
     if mode == "generation":
         require(not arm and not args.get("start") and args["profile_initial"], "invalid generation")
         expected = panel / (prefix + "origin-on") if thinking == "on" else origin
+    elif mainline:
+        origin_mode = args.get("origin_thinking") or thinking
+        require(origin_mode in ("off","on"),"invalid origin mode")
+        if origin_mode == "on":
+            origin = panel / (prefix + "origin-on")
+        require(args.get("start") and Path(args["start"]).resolve() == origin, "not this draw")
+        result = read(origin / "result.json")
+        ctx = result["context"]
+        p0 = result["initial"]["origin"]
+        require(ctx["task_key"] == key and ctx["index"] == index and ctx["seed"] == samples[index]
+                and ctx["pci"] == placement["pci"] and ctx["cohort"] == digest(config) and "arm" not in ctx
+                and ctx["commit"] == args["commit"] and ctx["thinking"] == origin_mode and result["within_budget"]
+                and ctx.get("model_profile") == args.get("model_profile") and p0 in ("B","C0")
+                and (p0=="C0") == result["initial"]["autonomous"], "unverified start")
+        args = dict(args,p0=p0,origin_thinking=origin_mode,c0_separation=True)
+        expected = panel / (prefix + arm + "-" + thinking)
     elif planner:
         # Explicit paired mode: one local autonomous draw for both planners, also on unseen tasks.
         require(not args["profile_initial"] and args.get("start") and Path(args["start"]).resolve() == origin,

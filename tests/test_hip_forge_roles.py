@@ -234,7 +234,7 @@ class BindingTests(unittest.TestCase):
                 repair_binding(self.lock, {**failure, **x}, n)
 
     def make(self, current, arm, mechanism, reply, slots=True):
-        lock = {**self.lock, "mechanism": mechanism,
+        lock = {**self.lock, "context": {**self.lock["context"], "arm": arm}, "mechanism": mechanism,
                 "source": variant_for(current, self.rid).source_sha256}
         return materialize_action(current, lock, {"ticket": "tag", "steps": "a", "risk": "b", **reply},
                                   arm=arm, tag="tag", attempt=1, slots=slots)[0]
@@ -366,6 +366,11 @@ class BindingTests(unittest.TestCase):
             self.assertEqual(v.primitive_id, "custom_hip_patch")
         with self.assertRaises(ValueError):
             self.make(self.p, "K", "custom_hip_patch", custom)
+        restricted = {**self.lock, "mechanism": "custom_hip_patch",
+                      "context": {"arm": "K", "planner": "hw_bottleneck"}}
+        with self.assertRaisesRegex(ValueError, "arm or slot denied"):
+            materialize_action(self.p, restricted, dict(custom, ticket="tag", steps="a", risk="b"),
+                               arm="M", tag="tag", attempt=1)
         v = self.make(self.p, "M", self.mech, dict(action="instantiate_skeleton", cache_mode="two_pass",
                                                    threads_per_row=64, rows_per_block=2, vec_width=8))
         current = self.p.with_variant(v)

@@ -138,7 +138,8 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
     # before the first pair. Identical paths cannot supply gains or new thresholds.
     domain = ids
     inherited = set()
-    if context.get("arm") == "M2" and parent.custom_splits != trial.custom_splits:
+    staged = context.get("arm") == "M2" or context.get("planner") == "hw_bottleneck"
+    if staged and parent.custom_splits != trial.custom_splits:
         inherited = {s for s in domain if graphs[s]["graph_sha256"] == parent_graphs[s]["graph_sha256"]}
         ids = domain - inherited
         if not ids:
@@ -172,7 +173,7 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
         needs_check = any(v["status"] == "unstable" and s not in observers
                           for s, v in first["shapes"].items())
         if (needs_check and not classes.intersection(("loss", "unconfirmed"))
-                and (context.get("arm") != "M2" or promising(first["shapes"], ids))
+                and (not staged or promising(first["shapes"], ids))
                 and observation["rechecks"] < rechecks):
             observation["rechecks"] += 1
             observation[name + "_first"] = first
@@ -185,7 +186,7 @@ def challenge(*, engine, parent, parent_eval, anchor_eval, trial, folder: Path, 
         observation["local_gains"] = sorted(sid for sid in ids if parent_pair["shapes"][sid]["status"] == "gain")
         return finish("early_cross_branch_not_preserved")
     def scoring_view(raw, name):
-        if context.get("arm") != "M2" or not context.get("c0_separation"):
+        if not staged or not context.get("c0_separation"):
             return raw
         at_origin = ids
         if name == "vs-parent":
