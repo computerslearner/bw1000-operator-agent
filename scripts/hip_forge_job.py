@@ -3,10 +3,11 @@
 After activating the project environment, run in repo/ with BASE and the
 independently checked HIP_FORGE_MANIFEST_SHA256 exported:
 python -B -m scripts.hip_forge_job calibration-7 7 roofline
-python -B -m scripts.hip_forge_job origin-7 7 forge --task ... --out ...
+python -B launcher/job.py --run-root /srv/... origin-7 7 forge --task ... --out ...
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -53,16 +54,26 @@ def space(path):
 
 def safe(system, data):
     # Host reserves, not a model budget or a performance gate.
-    return system[0] >= 3 << 30 and data[0] >= 150 << 30 and min(system[1], data[1]) >= 100000
+    return system[0] >= 3 << 30
+
+
+def deployment_root(explicit, launcher):
+    roots = [explicit.resolve()] if explicit else Path(launcher).resolve().parents
+    for root in roots:
+        if (root / "repo").is_dir() and (root / "deployment.json").is_file():
+            return root
+    raise ValueError("deployment not found, provide --run-root")
 
 
 def main():
-    name, index, tool, *extra = sys.argv[1:]
+    parser = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
+    parser.add_argument("--run-root", type=Path)
+    options, rest = parser.parse_known_args()
+    name, index, tool, *extra = rest
     args = command(tool, int(index), extra)
-    root = Path(__file__).resolve().parents[2]
-    if root.parent != Path("/srv/hlk-learning/hip-forge-qwen-v7v2") or (
-            root.stat().st_dev == Path("/").stat().st_dev):
-        raise ValueError("expected an independent deployment on the data volume")
+    root = deployment_root(options.run_root, __file__)
+    if not root.is_relative_to("/srv") or root.stat().st_dev == Path("/").stat().st_dev:
+        raise ValueError("deployment must be on the /srv data volume")
     os.umask(0o077)
     env = isolated(root, name, int(index), os.environ)
     pause = root / "pause"

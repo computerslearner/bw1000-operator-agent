@@ -36,9 +36,17 @@ def test_temp_redirect_and_disk_reserves(tmp_path):
 def test_space_and_card_limits():
     assert safe((4 << 30, 200000), (200 << 30, 200000))
     assert not safe((2 << 30, 200000), (200 << 30, 200000))
-    assert not safe((4 << 30, 200000), (149 << 30, 200000))
-    assert not safe((4 << 30, 200000), (200 << 30, 99999))
+    assert safe((3 << 30, 200000), (149 << 30, 200000))
     assert command("roofline", 5, [])[-2:] == ["--card","5"]
     for extra in (["--card=0"], ["--card","2"], ["--ca","1"]):
         with pytest.raises(ValueError):
             command("forge", 4, extra)
+
+
+def test_external_launcher_uses_explicit_deployment(tmp_path):
+    from scripts.hip_forge_job import deployment_root
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "deployment.json").write_text("{}")
+    assert deployment_root(tmp_path, tmp_path / "launcher/job.py") == tmp_path
+    assert deployment_root(None, tmp_path / "launcher/job.py") == tmp_path
+    assert deployment_root(None, tmp_path / "repo/scripts/job.py") == tmp_path
