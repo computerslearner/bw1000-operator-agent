@@ -168,3 +168,34 @@ def test_noop_repair_is_bounded_without_build(tmp_path,monkeypatch):
     assert record["reasons"][0]=="unchanged_route"
     assert [x["role"] for x in record["attempts"]]==["coder","debugger"]
     search.run_challenge.assert_not_called()
+
+
+def failed_split():
+    return dict(target="g", action="split", stage=2, round=3, promote=False,
+                mechanism="split/e", source_group="active", group_launch="launch",
+                reasons=["inherited_anchor_not_preserved"], local_gains=[],
+                statuses={"p":"gain", "q":"gain"}, split_evidence={"round":1,"graph":"tested"})
+
+
+def test_recover_measured_split_once_on_same_source_only():
+    prior = dict(round=1, target="g", action="instantiate_skeleton", mechanism="catalog/a",
+                 source_group="active", group_launch="launch", graph_key="tested", promote=False,
+                 local_gains=["p","q"], knobs={"width":4})
+    g = dict(group(), weakest=2.1, visits=2)
+    history = [prior, dict(round=2,target="other",promote=False), failed_split()]
+    active = schedule.hw_groups({"g":g},history,stage=2)
+    assert active["g"]["mechanisms"] == ["catalog/a"]
+    assert "retry_whole_group" in active["g"]["events"]
+    assert active["g"]["pending"]["knobs"] == prior["knobs"]
+    history.append(dict(round=4,target="g",stage=2,promote=False,action="instantiate_skeleton"))
+    assert not schedule.hw_groups({"g":g},history,stage=2)
+    for change in [dict(source_group="changed"),dict(group_launch="changed"),dict(promote=True),
+                   dict(statuses={"p":"gain","q":"unstable"}),dict(reasons=["split_validation_failed"])]:
+        assert not schedule.hw_groups({"g":g},history[:2]+[dict(failed_split(),**change)],stage=2)
+    assert not schedule.hw_groups({"g":dict(g,mechanisms=["slot_patch/edit"])}, history[:3],stage=2)
+
+
+def test_recovery_uses_existing_paid_work_without_changing_hypotheses():
+    plan = [dict(choice="other::catalog/a"),dict(choice="g::catalog/b", events=["retry_whole_group"])]
+    assert search.hw_next(plan,[])["choice"]=="g::catalog/b"
+    assert plan==[dict(choice="other::catalog/a")]

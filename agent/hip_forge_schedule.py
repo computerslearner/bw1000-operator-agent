@@ -195,6 +195,28 @@ def parameter_misses(recent):
     return n
 
 
+def split_recovery(recent):
+    """One full-group experiment after a split failed to preserve the inherited path."""
+    if not recent:
+        return None
+    last = recent[-1]
+    if (last.get("action") != "split" or last.get("promote")
+            or "inherited_anchor_not_preserved" not in last.get("reasons", ())):
+        return None
+    # This exit precedes decide(), so local_gains may still be empty. Count the
+    # raw affected-shape statuses of this pass, never a best-of-window subset.
+    gains = {sid for sid, status in last.get("statuses", {}).items() if status == "gain"}
+    proof = last.get("split_evidence", {})
+    parent = next((r for r in recent[:-1] if r.get("round") == proof.get("round")), None)
+    if (not parent or parent.get("promote") or not proof.get("graph")
+            or proof["graph"] != parent.get("graph_key")
+            or any(not last.get(k) or last[k] != parent.get(k) for k in ("source_group", "group_launch"))
+            or len(gains.intersection(parent.get("local_gains", ()))) < 2):
+        return None
+    return dict(round=parent["round"], mechanism=parent["mechanism"], knobs=m2_knobs(parent),
+                split_round=last["round"], confirmed=len(gains), rejected="inherited_anchor_not_preserved")
+
+
 def hw_groups(groups, history, *, stage):
     """Expose all currently legal mechanisms. Only the model decides whether knobs suffice."""
     from agent.hip_forge_bottleneck import THRESHOLDS
@@ -214,7 +236,12 @@ def hw_groups(groups, history, *, stage):
                 s["metrics"]["analytical_roofline"].get("wall_gap_us", 0) >
                 s["metrics"]["measured"]["us"]*(1-THRESHOLDS["effective_pct"]/100) for s in profile["shapes"]):
             events.append("roofline_headroom")
-        if group.get("split_options"):
+        recovery = split_recovery(recent) if stage == 2 else None
+        catalog = [m for m in group["mechanisms"] if m.startswith("catalog/")]
+        if recovery and catalog:
+            pending = recovery
+            events.append("retry_whole_group")
+        elif group.get("split_options"):
             events.append("split_available")
         elif pending:
             events.append("partial_gain")
@@ -227,7 +254,7 @@ def hw_groups(groups, history, *, stage):
         refined = [r for r in recent if r.get("stage") == 2]
         if (stage == 2 and (refined or any(r.get("promote") for r in recent))
                 and group["weakest"] >= 1.5 and rid not in due
-                and not group.get("split_options")):
+                and not group.get("split_options") and "retry_whole_group" not in events):
             continue
         if missed:
             events.append("two_parameter_misses")
@@ -235,7 +262,9 @@ def hw_groups(groups, history, *, stage):
             events.append("mechanism_stalled")
         options = group["mechanisms"]
         split = [m for m in options if m.startswith("split/") and m[6:] in group.get("split_options", {})]
-        if stage == 2 and split:
+        if "retry_whole_group" in events:
+            options = catalog
+        elif stage == 2 and split:
             options = split
         elif recent and recent[-1].get("numeric_failure"):
             alternate = [m for m in options if m != recent[-1]["mechanism"]]

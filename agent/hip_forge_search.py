@@ -138,6 +138,9 @@ def hw_next(plan, history):
         for i, step in enumerate(plan):
             if target_of(step["choice"])[0] == rid:
                 return plan.pop(i)
+    for i, step in enumerate(plan):
+        if "retry_whole_group" in step.get("events", ()):
+            return plan.pop(i)
     return plan.pop(0)
 
 
@@ -158,6 +161,8 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
     if hardware:
         events.update((rid, "two_parameter_misses") for rid, g in groups.items()
                       if "two_parameter_misses" in g["events"])
+        events.update((rid, "retry_whole_group") for rid, g in groups.items()
+                      if "retry_whole_group" in g["events"])
     new_events = events - state.get("events", set())
     if stage == 2 and new_events:
         if hardware:
@@ -175,7 +180,8 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
     held = []
     if hardware and stage == 2 and state["pending"]:
         due = ({k for k, g in groups.items() if all(m.startswith("split/") for m in g["mechanisms"])}
-               or set(control_due(history)).intersection(groups))
+               or set(control_due(history)).intersection(groups)
+               or {k for k, g in groups.items() if "retry_whole_group" in g["events"]})
         planned = {target_of(s["choice"])[0] for s in state["pending"]}
         if due and not due.intersection(planned):
             # The responsible control was already visited. Keep paid hypotheses for
@@ -220,6 +226,9 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
                      limit=1536, model=context["model"])
         try:
             steps = m2_steps(groups, raw, stage=stage, hardware=hardware)
+            if hardware:
+                for step in steps:
+                    step["events"] = groups[target_of(step["choice"])[0]]["events"]
         except ValueError as exc:
             raise ModelFailure("invalid_group_plan") from exc
         batch = {"stage": stage, "turn": len(history)+1, "evidence": digest(payload),

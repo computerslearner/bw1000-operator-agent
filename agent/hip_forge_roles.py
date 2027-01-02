@@ -668,6 +668,9 @@ def hw_plan_payload(current, groups, history, stage, remaining, *, preview=None)
             row["unblocks"] = g["unblocks"]
         if g["pending"]:
             row["pending_gain"] = g["pending"]
+        if "retry_whole_group" in g["events"]:
+            row["retry"] = ("Split failed to preserve the inherited branch. Pick a fresh whole-group "
+                            "configuration to stabilize the slower members while keeping the observed gains.")
         if recent := _recent_summary(g, rid, history):
             row["recent"] = recent
         if preview:
