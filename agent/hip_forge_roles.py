@@ -777,11 +777,6 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
         if options:
             data["launch_order"] = options["launch_order"]
             data["format"] = "Pick one slash-separated launch_tuple from by_tuple in launch_order. Family fixed."
-            if "layout_pairs" in options:
-                data["format"] = ("launch_tuple = tileIndex/layoutIndex, both zero-based. tiles[tileIndex] "
-                                  "gives [key in by_tuple, setIndex]. Pick layoutIndex from layout_sets[setIndex]. "
-                                  "Read layouts[layoutIndex] in layout_order. Choose free knobs separately. "
-                                  "Balance edge waste, CU reach, LDS staging and reuse.")
             data["source_syntax"] = {"wide_types":sorted({t for x in options["source_syntax"].values()
                                                          for t in x["wide_types"]})}
             data["analytical_roofline"] = {**options["analytical_roofline"],

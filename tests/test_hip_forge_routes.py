@@ -129,7 +129,7 @@ def test_joint_plan_to_live_factory(task):
     spec,opt = search.hw_route_request(portfolio,locked,groups[rid],d,[],[],"ticket",0,True)
     assert opt["launch_tuple"]
     reply = {k:v["enum"][0] if "enum" in v else "test" for k,v in spec["properties"].items()}
-    actual = search.decode_hw(reply,opt)
+    actual = search.decode_proposal(reply,opt)
     roles.validate(actual,search.proposal_schema(task,m,"ticket"))
     payload = roles.hw_coder_payload(portfolio,locked,groups[rid],d,[],spec,options=opt)
     assert set(payload["analytical_roofline"]["by_tuple"]) == set(opt["launch_tuple"])
@@ -138,7 +138,14 @@ def test_joint_plan_to_live_factory(task):
     if "bm" in actual:
         assert actual["bm"] % (16*actual["wm"]) == 0
         assert len(str(payload).encode()) < 24000
-        assert "layout_order" in payload["analytical_roofline"]
+        assert "layout_order" not in payload["analytical_roofline"]
+        if "pad_b" in actual:
+            # Independent layout choices include invalid combinations. Gate 0 must still reject them.
+            if actual["b_layout"] == "transposed_vec4" and actual["pad_b"] % 4:
+                with pytest.raises(ValueError, match="pad_b"):
+                    search.materialize_action(portfolio,locked,actual,tag="ticket",arm="M2",attempt=0)
+            actual["pad_b"] = next(p for p in spec["properties"]["pad_b"]["enum"] if p%4==0)
+            actual["pad_a"] = next(p for p in spec["properties"]["pad_a"]["enum"] if (p+actual["bk"])%4==0)
         search.materialize_action(portfolio,locked,actual,tag="ticket",arm="M2",attempt=0)
 
 
@@ -229,11 +236,9 @@ def test_bound_edit_anchor_and_local_context():
 
 
 @pytest.mark.parametrize("pipeline",["sync","reg_prefetch","double_buffer","kmajor_double_buffer"])
-def test_joint_layout_matches_factory_for_every_offered_tuple(pipeline):
+def test_layout_depth_is_an_explicit_model_choice(pipeline):
     from optimization.hip_safe_baseline import build_safe_portfolio
     from optimization.hip_geometry_routing import group_shapes, variant_for
-    from optimization.hip_gfx936_library import instantiate_skeleton
-    from agent.hip_forge_actions import kmajor
     port = build_safe_portfolio("matmul_v1")
     rid = next(iter(group_shapes(port)))
     lock = dict(regime=rid,mechanism="catalog/pipeline="+pipeline,round=1,parent_bundle="live",
@@ -243,18 +248,17 @@ def test_joint_layout_matches_factory_for_every_offered_tuple(pipeline):
     spec,opt = search.hw_route_request(port,lock,g,dict(events=[],strategy="reuse"),[],[],"a",0,True)
     values = spec["properties"]["launch_tuple"]["enum"]
     assert len(values)>20
-    assert "pad_a" not in spec["properties"] and "bk" not in spec["properties"]
-    for key in values:
-        params = search.decode_hw(dict(launch_tuple=key,pipeline=pipeline,group_m=1),opt)
-        if "kk_dbuf" in params:
-            _, facts = kmajor(port.task_key,rid,lock,0,params)
-        else:
-            facts = instantiate_skeleton(port.task_key,"example",params).knobs
-        assert 0 < facts["static_lds_bytes"] <= routes.HARDWARE["lds_bytes_per_block"]
-    with pytest.raises(ValueError):
-        search.decode_hw(dict(launch_tuple="999/999"),opt)
+    # The factory still validates the submission. The model owns the independent fields.
+    assert spec["properties"]["bk"]["enum"] == list(search.proposal_schema(
+        port.task_key,lock["mechanism"],"a")["properties"]["bk"]["enum"])
+    assert len(spec["properties"]["bk"]["enum"]) > 1
+    assert "layout_pairs" not in opt and "layout_order" not in opt["analytical_roofline"]
+    assert all(len(t.split("/"))==4 for t in values)
+    for bk in spec["properties"]["bk"]["enum"]:
+        answer = {k:v["enum"][0] if "enum" in v else "test" for k,v in spec["properties"].items()}
+        actual = search.decode_proposal(dict(answer,bk=bk),opt)
+        assert actual["bk"] == bk
     assert min(opt["analytical_roofline"]["min_useful_output_pct"].values()) < 100
-    assert all(0 < a <= b <= 65536 for a,b in opt["analytical_roofline"]["lds_range_bytes"].values())
 
 
 def test_packing_costs_are_geometry_not_measured_occupancy():
@@ -262,15 +266,3 @@ def test_packing_costs_are_geometry_not_measured_occupancy():
     assert table["by_rows_per_block"]["1"] == [200,100.,16.7]
     assert table["by_rows_per_block"]["4"] == [50,62.5,37.5]
     assert "occupancy" not in str(table)
-
-
-def test_layout_rejection_removes_failed_pair_even_if_indices_would_shift():
-    g = group()
-    g["bottleneck_profile"]["shapes"][0]["metrics"]["analytical_roofline"]["output_shape"]=[65,129]
-    domains = dict(bm=[32],bn=[64],wm=[1],wn=[1],bk=[16,32])
-    bad = dict(bm=32,bn=64,wm=1,wn=1,bk=16)
-    opt = routes.tile_options(g,domains)
-    assert routes.layout_pairs(opt,domains,lambda p: p["bk"]*100,[bad])==["0/0"]
-    assert search.decode_hw({"launch_tuple":"0/0"},opt)["bk"] == 32
-    opt = routes.tile_options(g,domains)
-    assert not routes.layout_pairs(opt,domains,lambda p: 4000,[bad,dict(bad,bk=32)])

@@ -35,49 +35,6 @@ def tile_options(group, domains):
                                      "basis":"2D output tiling before padding, staging and LDS checks"})
 
 
-def layout_pairs(options, domains, probe, rejected):
-    """Factor the joint menu into two small tables. Only legal pairs enter the grammar.
-
-    Probe the installed factory, without compiling or scoring. Group swizzling
-    permutes block order only, so stays an independent model choice.
-    """
-    fields = [k for k in ("bk", "precision", "b_layout", "pad_a", "pad_b", "kk_dbuf") if k in domains]
-    fixed = {k: values[0] for k, values in domains.items() if k not in fields}
-    layouts, tiles, sets, pairs = [], [], [], []
-    bounds = {}
-    for key in options["launch_tuple"]:
-        shape = dict(zip(options["launch_order"], map(int, key.split("/")), strict=True))
-        legal, sizes = [], []
-        for values in product(*(domains[k] for k in fields)):
-            layout = dict(zip(fields, values, strict=True))
-            joint = {**shape, **layout}
-            if any(all(row.get(k) == v for k,v in joint.items()) for row in rejected):
-                continue
-            try:
-                size = probe({**fixed, **joint})
-            except (ValueError, OverflowError):
-                continue
-            if values not in layouts:
-                layouts.append(values)
-            legal.append(layouts.index(values))
-            sizes.append(size)
-        if not legal:
-            continue
-        if legal not in sets:
-            sets.append(legal)
-        pairs.extend(f"{len(tiles)}/{i}" for i in legal)
-        tiles.append([key, sets.index(legal)])
-        footprint = key.rsplit("/",2)[0]
-        low, high = bounds.get(footprint, (min(sizes), max(sizes)))
-        bounds[footprint] = [min(low, min(sizes)), max(high, max(sizes))]
-    options["analytical_roofline"].update(
-        layout_order=fields, layouts=[list(row) for row in layouts], tiles=tiles, layout_sets=sets,
-        lds_range_bytes=bounds, basis="Factory-legal layouts. Estimated LDS range and useful output by bm/bn.")
-    options["launch_tuple"] = [key for key,_ in tiles]
-    options["layout_pairs"] = pairs
-    return pairs
-
-
 def packing_costs(options, domains):
     """Compare independent packing with remaining grid reach, never measured occupancy."""
     if "rows_per_block" not in domains:

@@ -446,21 +446,6 @@ def hw_routes(current, groups, history, bundle):
     return planned, previews
 
 
-def decode_hw(reply, options):
-    if "layout_pairs" not in options:
-        return decode_proposal(reply, options)
-    pair = reply["launch_tuple"]
-    require(pair in options["layout_pairs"], "unoffered tile/layout pair")
-    tile, layout = map(int, pair.split("/"))
-    table = options["analytical_roofline"]
-    key, set_id = table["tiles"][tile]
-    require(layout in table["layout_sets"][set_id] and not set(table["layout_order"]).intersection(reply),
-            "incompatible tile/layout")
-    result = decode_proposal(dict(reply, launch_tuple=key), options)
-    result.update(zip(table["layout_order"], table["layouts"][layout], strict=True))
-    return result
-
-
 def hw_route_request(current, locked, group, decision, tried, rejected, tag, attempt, slots):
     from agent.hip_forge_roles import enum, schema
     spec = proposal_schema(current.task_key,locked["mechanism"],tag)
@@ -474,27 +459,8 @@ def hw_route_request(current, locked, group, decision, tried, rejected, tag, att
     props = spec["properties"]
     out = {k:v for k,v in props.items() if k not in opts["launch_order"] and k not in ("steps","risk")}
     opts["launch_tuple"] = keys
-    if "bm" in opts["launch_order"] and "bk" in domains:
-        from agent.hip_forge_actions import kmajor
-        from optimization.hip_gfx936_library import instantiate_skeleton
-
-        def probe(params):
-            if "kk_dbuf" in params:
-                _, facts = kmajor(current.task_key, locked["regime"], locked, attempt, params)
-            else:
-                facts = instantiate_skeleton(current.task_key, "layout_preview", params).knobs
-            return facts["static_lds_bytes"]
-
-        offered = routes.layout_pairs(opts, domains, probe, rejected)
-        if not offered:
-            return None, {}
-        for name in opts["analytical_roofline"]["layout_order"]:
-            del out[name]
-        keys = opts["launch_tuple"]
-    else:
-        offered = keys
-        opts["analytical_roofline"].update(routes.packing_costs(opts, domains))
-    out.update(launch_tuple=enum(offered), steps=props["steps"],risk=props["risk"])
+    opts["analytical_roofline"].update(routes.packing_costs(opts, domains))
+    out.update(launch_tuple=enum(keys), steps=props["steps"],risk=props["risk"])
     table = opts["analytical_roofline"]["by_tuple"]
     opts["analytical_roofline"]["by_tuple"] = {k:table[k] for k in keys}
     opts["source_syntax"] = {k:v for k,v in opts["source_syntax"].items() if k in keys}
@@ -606,7 +572,7 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         require(reply["ticket"] == tag and read(folder / "binding.json") == locked, "late response")
         log = {"response": digest(reply), "role": role, "ticket": tag}
         record["attempts"].append(log)
-        decoded = decode_hw(reply, options) if hardware else decode_proposal(reply, options)
+        decoded = decode_proposal(reply, options)
         actual = implementation(decoded)
         log["proposal"] = proposal_identity(locked, actual)
         duplicate = duplicate_rejection(locked, reply, log["proposal"], payload["tried_knobs_by_target"][target])

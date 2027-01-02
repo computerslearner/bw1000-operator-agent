@@ -219,13 +219,13 @@ def audit(out, *, pilot=False):
                     if arm=="K" and (path/"variant.json").is_file():
                         from agent.hip_forge_actions import materialize_action
                         from agent.hip_forge_roles import proposal_memory
-                        from agent.hip_forge_search import hw_route_request,decode_hw
+                        from agent.hip_forge_search import hw_route_request,decode_proposal
                         rid = item["target"]
                         tried = proposal_memory(current,s["rounds"][:n-1],[rid],m2=True)["tried_knobs_by_target"][rid]
                         rejected = [{k:v for k,v in a["proposal"]["knobs"].items()} for a in item["attempts"][:j]]
                         _,options = hw_route_request(current,lock,offer["groups"][rid],dec,tried,rejected,
                                                      attempt["ticket"],j,True)
-                        v,_ = materialize_action(current,lock,decode_hw(reply,options),tag=attempt["ticket"],
+                        v,_ = materialize_action(current,lock,decode_proposal(reply,options),tag=attempt["ticket"],
                                                  arm="K",attempt=j)
                         require(digest(v.to_dict())==digest(read(path/"variant.json")), "K non-catalog source")
                 if arm=="F":
