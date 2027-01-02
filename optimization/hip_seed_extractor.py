@@ -173,7 +173,10 @@ def load_frozen_g0_bundle(
     }
 
 
-def _arg_ndim(task_key: str, arg_name: str, default_ndim: int) -> int:
+def _arg_ndim(task_key: str, arg_name: str, default_ndim: int, *,
+              declared_axes: Sequence[str] | None = None) -> int:
+    if declared_axes is not None:
+        return len(declared_axes)
     if task_key in ("layernorm_compat_v1", "rmsnorm_v1", "residual_rmsnorm_v1") and arg_name in (
         "gamma", "beta", "weight"
     ):
@@ -199,9 +202,15 @@ def build_task_abi_contract(
     task_hash = adapter.contract_hash(spec_arg)
     axes = tuple(str(ax) for ax in task.dimensions)
     default_ndim = len(axes)
+    input_axes = getattr(task.reference, "tensor_layout", {}).get("input_axes")
+    if input_axes is not None:
+        if (not isinstance(input_axes, (list, tuple)) or len(input_axes) != len(task.input_names)
+                or any(not isinstance(row, (list, tuple)) or not row
+                       or any(axis not in axes for axis in row) for row in input_axes)):
+            raise ValueError("input_axes must describe each input using declared dimensions")
 
     args: list[TensorArgSpec] = []
-    for name in task.input_names:
+    for i, name in enumerate(task.input_names):
         c_type = _DTYPE_TO_CTYPE[(task.input_dtype, True)]
         args.append(
             TensorArgSpec(
@@ -210,7 +219,8 @@ def build_task_abi_contract(
                 dtype=str(task.input_dtype),
                 c_type=c_type,
                 is_const=True,
-                ndim=_arg_ndim(task_key, str(name), default_ndim),
+                ndim=_arg_ndim(task_key, str(name), default_ndim,
+                               declared_axes=input_axes[i] if input_axes is not None else None),
             )
         )
     out_c_type = _DTYPE_TO_CTYPE[(task.output_dtype, False)]

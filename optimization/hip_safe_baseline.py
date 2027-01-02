@@ -402,7 +402,7 @@ def build_safe_baseline_variant(
 def tail_dims(abi: ABIContract) -> tuple[int, ...]:
     """Extra public correctness probe, outside the registered timing set."""
     return {("N",): (257,), ("M", "N"): (3, 259), ("T", "I"): (3, 259),
-            ("M", "N", "K"): (17, 19, 23)}[abi.axes]
+            ("M", "N", "K"): (17, 19, 23), ("B", "S", "D"): (2, 17, 33)}[abi.axes]
 
 
 def build_safe_portfolio(task_key: str) -> MultiShapePortfolio:

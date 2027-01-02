@@ -10,7 +10,8 @@ from runner.contract import ROOT
 def test_public_extension_deployment(tmp_path):
     from scripts.hip_forge_extension import stage
     dest = tmp_path/"independent"/"repo"
-    stage(dest)
+    placements = stage(dest)
+    assert {"fused_residual_layernorm_fp16_public","sdpa_fp16_public"} <= placements.keys()
     for name in ("device_mapping.json","environment.json","packages.txt","activate.sh"):
         assert (dest/"env"/name).read_bytes()==(ROOT/"env"/name).read_bytes()
     script = """
@@ -54,6 +55,48 @@ for key, family in (("gelu_fp16_public","elementwise"),("logsoftmax_fp16_public"
         menu = hw_menu(port,actions(port,arm,hardware=True),[],stage=1,arm=arm)
         assert all(("custom_hip_patch/launch_body" in v) == (arm!="K") for v in menu.values())
         assert not any(m.startswith("catalog/") for v in menu.values() for m in v)
+"""
+    script += """
+from optimization.hip_forge_envelope import extra_shapes
+from optimization.hip_seed_extractor import build_task_abi_contract
+from optimization.hip_v7_preflight import preflight_hip_variant_v7
+for key, ranks in (("fused_residual_layernorm_fp16_public",[2,2,1,1,2]),("sdpa_fp16_public",[3,3,3,3])):
+    abi = build_task_abi_contract(key)
+    assert [a.ndim for a in abi.args] == ranks
+    task = get_task_adapter(key)
+    ref = task.task.reference
+    base = [tuple(r["values"]) for r in task_shapes(key)]
+    extra = extra_shapes(key)
+    assert len(set(base)) == 10 and len(set(extra)) == 7 and not set(base).intersection(extra)
+    if len(abi.axes)==2:
+        assert extra == extra_shapes("logsoftmax_fp16_public")
+    else:
+        assert len({s for _,s,_ in extra}) > 1 and any(d%8 for _,_,d in extra)
+    cases, policy = task.load_contract("all",shape_spec=SPEC)
+    assert len(cases)==22 and policy["tolerance"]["atol"]==task.task.atol
+    for case in [cases[0],cases[-2],cases[-1],dict(zip(abi.axes,extra[0]),pattern="tail_probe")]:
+        xs = ref.make_inputs(case)
+        ref.validate_inputs(*xs)
+        y = ref.reference(*xs)
+        assert y.dtype==torch.float16 and y.shape==xs[0].shape and torch.isfinite(y).all()
+        if len(xs)==4:
+            x,res,g,b=xs
+            expected=torch.nn.functional.layer_norm((x+res).float(),(x.shape[-1],),g.float(),b.float(),1e-5)
+        else:
+            expected=torch.nn.functional.scaled_dot_product_attention(*(t.float() for t in xs))
+        torch.testing.assert_close(y,expected.half(),atol=task.task.atol,rtol=task.task.rtol)
+        try:
+            ref.validate_inputs(*xs[:-1],xs[-1].reshape(-1)[:-1])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid operand shape accepted")
+    port = build_safe_portfolio(key)
+    assert all(not m.startswith("catalog/") for opts in hw_menu(port,actions(port,"M",hardware=True),[],stage=1,arm="M").values() for m in opts)
+    result = prepare(key,Path("../sealed")/key)
+    assert result["gate0"]=="passed" and result["gate1"]==result["gate2"]=="not_run"
+    assert not result["ready"] and not result["formal_performance_eligible"]
+    assert preflight_hip_variant_v7(abi,port.variants["__default__"],task_shapes(key),extra_probe_dims=extra).passed
 """
     subprocess.run([sys.executable,"-B","-c",script],check=True,cwd=dest,
                    env=dict(os.environ,PYTHONPATH=str(dest),OMP_NUM_THREADS="1"))
