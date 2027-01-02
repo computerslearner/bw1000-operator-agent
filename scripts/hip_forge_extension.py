@@ -37,12 +37,14 @@ def stage(dest: Path):
     cfg = json.loads((ROOT/"configs/hip_forge_q07.json").read_bytes())
     cards = {v["card"]:v["pci"] for v in cfg["tasks"].values()}
     panel, catalog, placements = [], [], {}
+    identities = {}
     for i, ref in enumerate(sorted((ROOT/"configs/hip_forge_public").glob("*/reference.py"))):
         spec = importlib.util.spec_from_file_location("public_reference",ref)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         task = module.TASK
         key = ref.parent.name
+        identities[key] = dict(task_id=task.task_id,spec_version=task.spec_version,numeric_profile=task.numeric_profile)
         if key != task.key or key in cfg["tasks"] or len(set(module.public_shapes)) != 10:
             raise ValueError("expected a new contract and ten distinct public rows")
         card = 4 + i%4
@@ -68,7 +70,15 @@ def stage(dest: Path):
                              layout="contiguous",stage=bucket,axes=list(task.dimensions),values=list(dims)))
         panel.append(dict(task_key=key,shapes=rows))
     write(dest/"tasks/task_catalog.json",dict(schema_version="1.0",tasks=catalog))
-    write(dest/"configs/thesis_dev_v2_shapes.json",dict(spec_version=PUBLIC_SHAPE_SPEC_VERSION,tasks=panel))
+    spec = dict(spec_version=PUBLIC_SHAPE_SPEC_VERSION,tasks=panel)
+    write(dest/"configs/thesis_dev_v2_shapes.json",spec)
+    # The runner reads the base contract before applying the supplied shape specification.
+    from optimization.v2_contract import contract_manifest
+    from runner.weekly import performance_shapes
+    for key, identity in identities.items():
+        cases = contract_manifest(key,spec=spec)
+        write(dest/"tasks"/key/"cases.json",dict(identity,shapes=performance_shapes(cases["rows"]),
+                                                  seeds=cases["seeds"],specials=cases["specials"]))
     write(dest/"configs/hip_forge_public_panel.json",placements)
     return placements
 

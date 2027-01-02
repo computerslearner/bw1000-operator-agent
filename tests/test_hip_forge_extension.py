@@ -33,6 +33,8 @@ for key, family in (("gelu_fp16_public","elementwise"),("logsoftmax_fp16_public"
     assert allowances(cfg,key)["search"]["requests"] > 0
     task = get_task_adapter(key)
     cases, policy = task.load_contract("all",shape_spec=SPEC)
+    from runner.contract import evaluation_task
+    assert evaluation_task(key,"all")[0]==cases
     assert len(cases) >= 22 and policy["tolerance"]["atol"] == task.task.atol
     assert policy["tolerance"]["version"] and policy["tolerance"]["state"] == "provisional"
     ref = task.task.reference
