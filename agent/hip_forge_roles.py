@@ -84,6 +84,8 @@ def _once(transport, ledger, *, role, prompt, payload, spec, folder, limit, mode
     if ledger.thinking is not None:
         from agent.hip_forge_usage import COMPLETION_CAP, request_thinking
         if request_thinking(ledger.thinking, role, spec, payload) == "on":
+            # Leave room for the long request and the existing independent terminal reload.
+            ledger.ensure(seconds=600)
             limit = COMPLETION_CAP
         else:
             limit = min(COMPLETION_CAP, 12288 if role in ("coder","debugger","single_agent") else limit + 4096)

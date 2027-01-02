@@ -60,7 +60,7 @@ def arms(config, task, index):
     return list(config["arm_order"][index]) if task in config["core"] else ["M"]
 
 
-def allowances(config, task, *, groups=None):
+def allowances(config, task, *, groups=None, mainline=False):
     if groups is None:
         groups = partition_task_shapes(task, task_shapes(task))
     require(groups and all(groups.values()), "empty initial grouping")
@@ -71,13 +71,16 @@ def allowances(config, task, *, groups=None):
     from optimization.shape_registry import load_shape_spec
     scale = sum(map(len,groups.values())) / len(load_shape_spec()["tasks"][0]["shapes"])
     cap = round_limit(len(groups))
+    # The 8K reasoning channel can exceed the old 300s timeout. Move time, never add it.
+    # Same split for On, Off and selective, including a shared C0 across arms.
+    transfer = max(0, 600 + 120 - band["origin_seconds"]) if mainline else 0
     limit = Limits(cap, band["requests"], band["tokens"],
-                   cap * band["round_seconds"] + math.ceil(band["final_seconds"]*scale),
+                   cap * band["round_seconds"] + math.ceil(band["final_seconds"]*scale) - transfer,
                    math.ceil(band["final_seconds"]*scale), band["round_seconds"],
                    math.ceil(band["shape_windows"]*scale), math.ceil(band["builds"]*scale))
     return {"config": digest(config), "groups": len(groups), "search": asdict(limit),
             "generation": {"requests": config["origin_requests"], "tokens": config["origin_tokens"],
-                           "seconds": band["origin_seconds"]}}
+                           "seconds": band["origin_seconds"] + transfer}}
 
 
 def stem(task, index):
@@ -182,7 +185,7 @@ def plan(args, root=ROOT):
                     and result["within_budget"], "incomplete preceding arm")
     require(Path(args["out"]).resolve() == expected, "duplicate or foreign trajectory")
     return {**args, "seed": samples[index], "cohort": digest(config), "pci": placement["pci"],
-            "allowances": allowances(config, key)}
+            "allowances": allowances(config, key, mainline=bool(thinking and arm!="M2"))}
 
 
 class ChargedGenerator(TokenAccount):

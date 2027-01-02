@@ -197,7 +197,7 @@ def audit(out, *, pilot=False):
     else:
         require(b==initial["initial_receipt"], "changed initial receipt")
         verify_measurement(initial["reload"],current,previous=raw0,timed=False)
-    bounds = allowances(cfg,key)
+    bounds = allowances(cfg,key,mainline=not pilot)
     cost0 = ledger(origin,first,start,bounds["generation"],len(b["wall"]))
     cost = ledger(out,ctx,run,bounds["search"],len(b["wall"]))
     offers, batches, seen = [], {}, set()

@@ -96,3 +96,18 @@ def test_unregistered_shape_population_budget():
     limits=allowances(cfg,"development_contract",groups={"generic":list(range(17))})
     assert limits["groups"]==1 and limits["search"]["rounds"]==6
     assert limits["search"]["builds"] >= 17*5*2
+
+
+@pytest.mark.parametrize("n",[2,3,4,5,6])
+def test_mainline_c0_reserve_is_funded_by_search_even_for_the_off_arm(n):
+    from agent.hip_forge_protocol import allowances,cohort
+    cfg=cohort()
+    groups={str(i):[i] for i in range(n)}
+    old=allowances(cfg,"public",groups=groups)
+    new=allowances(cfg,"public",groups=groups,mainline=True)
+    assert new["generation"]["seconds"]-120 >= 600
+    assert new["search"]["seconds"] > new["search"]["challenge_seconds"] + new["search"]["final_seconds"]
+    for k in ("seconds","tokens","requests"):
+        assert sum(new[x][k] for x in ("search","generation"))==sum(old[x][k] for x in ("search","generation"))
+    for k in ("rounds","shape_windows","builds"):
+        assert new["search"][k]==old["search"][k]

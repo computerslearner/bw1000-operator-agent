@@ -184,7 +184,7 @@ def execution(out, *, arm=None):
     req = read(out / "request-plan.json")
     expected = plan({**req, "seed": None})
     deployment = read(ROOT.parent / "deployment.json")
-    caps = allowances(cfg, key)["search" if arm else "generation"]
+    caps = allowances(cfg, key,mainline=bool(ctx.get("thinking") and arm!="M2"))["search" if arm else "generation"]
     require(req == expected and ctx["commit"] == deployment["commit"] == req["commit"]
             and req["task"] == key and ctx["pci"] == req["pci"] and ctx["seed"] == req["seed"]
             and ctx["run_id"] == "q07/" + out.name and req["out"] == str(out.resolve())
