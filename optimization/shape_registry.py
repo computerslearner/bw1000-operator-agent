@@ -17,9 +17,11 @@ from runner.contract import ROOT
 
 
 SHAPE_SPEC_VERSION = "thesis-dev-v2-shapes"
+PUBLIC_SHAPE_SPEC_VERSION = "hip-forge-public-v1"
 PAIRED_AGENT_SHAPE_SPEC_VERSION = "paired-agent-holdout-v1"
 HIP_V7_PILOT_HOLDOUT_SPEC_VERSION = "hip-v7-pilot-holdout-v1"
 SUPPORTED_SHAPE_SPEC_VERSIONS = {
+    PUBLIC_SHAPE_SPEC_VERSION,
     SHAPE_SPEC_VERSION,
     PAIRED_AGENT_SHAPE_SPEC_VERSION,
     HIP_V7_PILOT_HOLDOUT_SPEC_VERSION,
@@ -55,6 +57,11 @@ def validate_shape_set(spec: Mapping[str, Any], *, task_key: str | None = None) 
     if version not in SUPPORTED_SHAPE_SPEC_VERSIONS:
         raise ValueError("unsupported shape specification version")
     rules = {
+        PUBLIC_SHAPE_SPEC_VERSION: {
+            "task_count": None,
+            "shape_count": 10,
+            "bucket_counts": {"small": 2, "medium": 4, "large": 4},
+        },
         SHAPE_SPEC_VERSION: {
             "task_count": 10,
             "shape_count": 10,
@@ -74,7 +81,7 @@ def validate_shape_set(spec: Mapping[str, Any], *, task_key: str | None = None) 
     tasks = spec.get("tasks")
     if not isinstance(tasks, list) or not tasks:
         raise ValueError("shape specification must contain task records")
-    if task_key is None and len(tasks) != rules["task_count"]:
+    if task_key is None and rules["task_count"] is not None and len(tasks) != rules["task_count"]:
         raise ValueError(f"{version} must contain exactly {rules['task_count']} tasks")
     selected = [row for row in tasks if task_key is None or row.get("task_key") == task_key]
     if task_key is not None and len(selected) != 1:

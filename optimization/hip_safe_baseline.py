@@ -11,7 +11,7 @@ from typing import Callable
 from optimization.hip_multishape import ABIContract, HIPLaunchSpec, HIPRegimeVariant, MultiShapePortfolio
 from optimization.hip_seed_extractor import build_task_abi_contract
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
-from optimization.shape_registry import SHAPE_SPEC_VERSION, load_shape_spec, task_shapes
+from optimization.shape_registry import PUBLIC_SHAPE_SPEC_VERSION, SHAPE_SPEC_VERSION, load_shape_spec, task_shapes
 
 
 SPEC = "configs/thesis_dev_v2_shapes.json"
@@ -371,14 +371,18 @@ def build_safe_baseline_variant(
     symbol: str | None = None,
 ) -> tuple[HIPRegimeVariant, str]:
     """Return an unoptimized, contract-clean HIP fallback variant and its source label."""
-    if task_key not in SAFE_BASELINE_BUILDERS:
+    builder = SAFE_BASELINE_BUILDERS.get(task_key)
+    if builder is None and load_shape_spec()["spec_version"] == PUBLIC_SHAPE_SPEC_VERSION:
+        from runner.task_registry import get_task_adapter
+        builder = getattr(get_task_adapter(task_key).task.reference, "safe_baseline", None)
+    if builder is None:
         raise KeyError(f"no naive safe baseline registered for {task_key!r}")
     if abi != build_task_abi_contract(task_key, shape_spec=SPEC):
         raise ValueError("safety baseline requires the current registered ABI and task hash")
     if symbol is not None and not re.fullmatch(r"[A-Za-z_]\w{0,127}", symbol, re.ASCII):
         raise ValueError("invalid kernel symbol")
     sym = symbol or f"{task_key}_safe_baseline_hip"
-    src, launch = SAFE_BASELINE_BUILDERS[task_key](sym)
+    src, launch = builder(sym)
     # Gate 0 checks pointer arity and constness. Also check exact types and order.
     signature = " ".join(src.split("{", 1)[0].split())
     if signature.replace("( ", "(").replace(" )", ")") != abi.expected_signature(sym):
@@ -407,7 +411,7 @@ def build_safe_portfolio(task_key: str) -> MultiShapePortfolio:
     variant, source_id = build_safe_baseline_variant(task_key, abi)
     spec = load_shape_spec()
     rows = task_shapes(task_key, spec=spec)
-    if spec["spec_version"] != SHAPE_SPEC_VERSION or any(
+    if spec["spec_version"] not in (SHAPE_SPEC_VERSION, PUBLIC_SHAPE_SPEC_VERSION) or any(
         tuple(row["axes"]) != abi.axes or row["dtype"] != abi.args[0].dtype
         or row["layout"] != ("row_major" if "K" in abi.axes else "contiguous")
         for row in rows
@@ -417,7 +421,7 @@ def build_safe_portfolio(task_key: str) -> MultiShapePortfolio:
     if not gate.passed:
         raise ValueError(f"{task_key}: gate0_preflight {gate.errors}")
     return MultiShapePortfolio(
-        task_key=task_key, task_hash=abi.task_hash, shape_spec_version=SHAPE_SPEC_VERSION,
+        task_key=task_key, task_hash=abi.task_hash, shape_spec_version=spec["spec_version"],
         g0_candidate_id=source_id, abi=abi, variants={"__default__": variant},
         g0_source_py='def build(*args, **kwargs):\n    raise RuntimeError("B must use its own HIP source")\n',
     )

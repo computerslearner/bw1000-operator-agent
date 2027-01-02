@@ -33,6 +33,9 @@ def deployment(root):
         for name, digest in info[group].items():
             path = directory / name
             require(path.is_file() and not path.is_symlink() and sha(path) == digest, f"file drift: {name}")
+    if "configs/hip_forge_public_panel.json" in info["source"]:
+        from scripts.hip_forge_extension import public_contracts
+        return info["commit"], public_contracts()
     record = Path(os.environ["BASE"]) / "protocol_record.json"
     require(sha(record) == PROTOCOL_SHA, "frozen contract drift")
     return info["commit"], contracts(read(record))

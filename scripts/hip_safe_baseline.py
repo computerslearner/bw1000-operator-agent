@@ -13,7 +13,7 @@ from optimization.hip_multishape import (
     MultiShapePortfolio, classify_operator_shape, register_portfolio_bundle, synthesize_candidate_files,
 )
 from optimization.hip_safe_baseline import (
-    SAFE_BASELINE_BUILDERS, SPEC, build_safe_portfolio, tail_dims,
+    SPEC, build_safe_portfolio, tail_dims,
 )
 from optimization.shape_registry import task_shapes
 from runner.contract import ROOT
@@ -283,7 +283,8 @@ def verify_on_card(key: str, folder: Path, out: Path, *, card_index: int | None 
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", choices=sorted(SAFE_BASELINE_BUILDERS), required=True)
+    from optimization.shape_registry import load_shape_spec
+    parser.add_argument("--task", choices=[r["task_key"] for r in load_shape_spec()["tasks"]], required=True)
     parser.add_argument("--out", type=Path, required=True, help="new, unused output directory")
     parser.add_argument("--verify-on-card", type=Path, metavar="SEALED_FOLDER",
                         help="explicitly use BW1000 for a previously prepared source package")

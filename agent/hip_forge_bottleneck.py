@@ -150,6 +150,16 @@ def logical_work(reference, inputs):
             cost = 2*n*node.args[0].meta["tensor_meta"].shape[-1]
         elif name in ("min","max") and len(node.args)>1 and hasattr(node.args[1],"meta"):
             cost = n
+        elif name == "log_softmax":
+            axis = node.kwargs.get("dim", node.args[1] if len(node.args) > 1 else None)
+            if type(axis) is not int or not out.shape[axis]:
+                unknown.append(str(name))
+                continue
+            width = out.shape[axis]
+            # Shift by maximum, exponentiate, reduce and subtract the log.
+            rows = n // width
+            cost = 5*n - rows
+            reductions.append((rows, width, False))
         elif name in ("sum", "mean", "amax", "amin", "max", "min", "var"):
             size = math.prod(node.args[0].meta["tensor_meta"].shape)
             # Analytical equivalents. Variance uses a two-pass mean and squared deviations.

@@ -40,7 +40,8 @@ def isolated(root, name, card, base):
 
 
 def command(tool, card, extra):
-    modules = {"forge": "scripts.hip_forge", "roofline": "scripts.hip_forge_roofline"}
+    modules = {"forge": "scripts.hip_forge", "roofline": "scripts.hip_forge_roofline",
+               "safety": "scripts.hip_safe_baseline"}
     if card not in range(4, 8) or any(
             arg.startswith("--") and "--card".startswith(arg.split("=", 1)[0]) for arg in extra):
         raise ValueError("supply card only once")

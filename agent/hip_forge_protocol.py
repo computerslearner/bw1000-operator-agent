@@ -35,6 +35,13 @@ def cohort():
     order = config["arm_order"]
     require(len(order) == 3 and all(sorted(row) == ["F", "K", "M"] for row in order)
             and all(len(set(col)) == 3 for col in zip(*order)), "unbalanced order")
+    public = CONFIG.with_name("hip_forge_public_panel.json")
+    if public.is_file():
+        from scripts.hip_forge_extension import public_contracts
+        extension = read(public)
+        require(set(extension) == set(public_contracts()) and not set(extension).intersection(config["tasks"]),
+                "independent public panel only")
+        config["tasks"].update(extension)
     return config
 
 
@@ -61,7 +68,8 @@ def allowances(config, task, *, groups=None):
     group_band = min(map(int,bands), key=lambda k: abs(k-len(groups)))
     band = bands[str(group_band)]
     # Existing bands are calibrated on the public panel. Scale only shape-dependent costs.
-    scale = sum(map(len,groups.values())) / len(task_shapes(config["core"][0]))
+    from optimization.shape_registry import load_shape_spec
+    scale = sum(map(len,groups.values())) / len(load_shape_spec()["tasks"][0]["shapes"])
     cap = round_limit(len(groups))
     limit = Limits(cap, band["requests"], band["tokens"],
                    cap * band["round_seconds"] + math.ceil(band["final_seconds"]*scale),
