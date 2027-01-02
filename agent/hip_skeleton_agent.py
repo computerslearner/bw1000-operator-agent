@@ -444,7 +444,7 @@ class OpenAICompatTransport:
             timeout_s, max_retries = profile.timeout_s, profile.retries
             if thinking is None:
                 raise ValueError("registered profiles require explicit thinking mode")
-        if thinking not in (None, "on", "off"):
+        if thinking not in (None, "on", "off", "selective"):
             raise ValueError("invalid thinking mode")
         self.thinking = thinking
         self.base_url = base_url.rstrip("/")
@@ -478,16 +478,18 @@ class OpenAICompatTransport:
                 "json_schema": {"name": f"hip_skeleton_{role}", "strict": True, "schema": dict(schema)},
             },
         }
-        if self.thinking is not None:
-            body["chat_template_kwargs"] = {"enable_thinking": self.thinking == "on"}
+        from agent.hip_forge_usage import request_thinking
+        active = request_thinking(self.thinking, role, schema)
+        if active is not None:
+            body["chat_template_kwargs"] = {"enable_thinking": active == "on"}
             body["max_completion_tokens"] = body.pop("max_tokens")
-            if self.thinking == "on":
+            if active == "on":
                 body["thinking_token_budget"] = 4096
         if self.seed is not None:
             body["seed"] = int(self.seed)
         if self.profile is not None:
             body = self.profile.request(role, system_prompt, user_payload, schema, seed=self.seed,
-                                        temperature=self.temperature, max_tokens=max_tokens, thinking=self.thinking)
+                                        temperature=self.temperature, max_tokens=max_tokens, thinking=active)
         req_sha = _write_json(receipt_dir / "request.json", body)
         state: dict[str, Any] = {
             "role": role,
@@ -497,6 +499,8 @@ class OpenAICompatTransport:
             "base_url": self.base_url,
             "timestamp_start": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         }
+        if active is not None:
+            state.update(thinking=active, thinking_policy=self.thinking)
         _write_json(receipt_dir / "request-state.json", state)
 
         t0 = time.monotonic()
@@ -546,7 +550,7 @@ class OpenAICompatTransport:
                     msg["content"] = strip_reasoning(msg.get("content"))
                 except FormatError:
                     msg["content"] = ""
-            state.update(thinking=self.thinking, max_completion_tokens=body.get("max_completion_tokens",body.get("max_tokens")),
+            state.update(max_completion_tokens=body.get("max_completion_tokens",body.get("max_tokens")),
                          **split_usage(resp_obj.get("usage") or {}))
         resp_sha = _write_json(receipt_dir / "response.json", resp_obj)
         choice = resp_obj["choices"][0]

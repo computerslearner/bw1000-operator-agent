@@ -412,7 +412,7 @@ def main(argv=None):
     sampling.add_argument("--seed", type=int)
     sampling.add_argument("--index", type=int, choices=(0, 1, 2))
     parser.add_argument("--arm", choices=("M", "K", "F", "S", "M2"))
-    parser.add_argument("--origin-thinking", choices=("on","off"), help="explicit shared generation for ablation")
+    parser.add_argument("--origin-thinking", choices=("on","off","selective"), help="explicit shared generation for ablation")
     parser.add_argument("--planner", choices=("m2", "hw_bottleneck"),
                         help="Pair the legacy and hardware planners on this panel's one autonomous C0")
     parser.add_argument("--c0-separation", action="store_true",
@@ -420,10 +420,12 @@ def main(argv=None):
     parser.add_argument("--safety", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--profile-initial", action="store_true")
-    parser.add_argument("--thinking", choices=("on", "off"))
+    parser.add_argument("--thinking", choices=("on", "off","selective"))
     parser.add_argument("--model-profile", help="entry in configs/hip_forge_models.json")
     parser.add_argument("--max-tokens", type=int)
     args = parser.parse_args(argv)
+    if args.index is not None and args.arm != "M2" and args.thinking is None:
+        args.thinking = "selective"
     if args.experiment == "search" and args.arm != "M2":
         require(args.planner == "hw_bottleneck" and args.thinking, "explicit hardware search required")
     require(not args.origin_thinking or args.experiment == "search" and args.arm != "M2",

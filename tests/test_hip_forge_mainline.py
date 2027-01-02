@@ -6,7 +6,7 @@ from agent.hip_forge_search import hw_menu
 
 
 @pytest.mark.parametrize("arm", ["M","K","F","S"])
-@pytest.mark.parametrize("thinking",["on","off"])
+@pytest.mark.parametrize("thinking",["on","off","selective"])
 @pytest.mark.parametrize("origin",["C0","B"])
 def test_mainline_accepts_exact_start_and_mode(tmp_path, arm, thinking, origin):
     cfg=cohort()
@@ -14,7 +14,7 @@ def test_mainline_accepts_exact_start_and_mode(tmp_path, arm, thinking, origin):
     placement=cfg["tasks"][key]
     root=tmp_path/"batch/repo"
     prefix=root.parent/"observations/q07"/(key+"-d0-")
-    start=prefix.with_name(prefix.name+("origin-on" if thinking=="on" else "origin"))
+    start=prefix.with_name(prefix.name+("origin-"+thinking if thinking!="off" else "origin"))
     context=dict(commit="new",task_key=key,seed=1,pci=placement["pci"],cohort=digest(cfg),index=0,thinking=thinking)
     save(start/"result.json",dict(context=context,within_budget=True,initial=dict(
         autonomous=origin=="C0",origin=origin)))

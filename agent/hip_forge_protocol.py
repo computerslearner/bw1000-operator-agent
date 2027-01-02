@@ -8,7 +8,7 @@ from pathlib import Path
 import time
 
 from agent.hip_forge_generation import digest
-from agent.hip_forge_usage import TokenAccount
+from agent.hip_forge_usage import MODES, TokenAccount
 from agent.hip_forge_runtime import read, require, sha
 from agent.hip_forge_schedule import Limits, StopBudget, round_limit
 from optimization.hip_multishape import partition_task_shapes
@@ -94,7 +94,7 @@ def plan(args, root=ROOT):
     samples = private_draws(config, run.parent / "q07-protocol/draws.json")
     mode, arm = args["experiment"], args.get("arm")
     thinking = args.get("thinking")
-    require(thinking in (None, "on", "off"), "invalid thinking setting")
+    require(thinking is None or thinking in MODES, "invalid thinking setting")
     require(args.get("seed") is None and args["mode"] == "body" and args["max_tokens"] == (12288 if thinking else 4096)
             and args["card"] == placement["card"] and mode in ("search", "generation")
             and Path(args["safety"]).resolve() == (run.parent / placement["safety"]).resolve(),
@@ -112,12 +112,12 @@ def plan(args, root=ROOT):
                 "invalid comparison planner")
     if mode == "generation":
         require(not arm and not args.get("start") and args["profile_initial"], "invalid generation")
-        expected = panel / (prefix + "origin-on") if thinking == "on" else origin
+        expected = panel / (prefix + "origin-" + thinking) if thinking in ("on","selective") else origin
     elif mainline:
         origin_mode = args.get("origin_thinking") or thinking
-        require(origin_mode in ("off","on"),"invalid origin mode")
-        if origin_mode == "on":
-            origin = panel / (prefix + "origin-on")
+        require(origin_mode in MODES,"invalid origin mode")
+        if origin_mode != "off":
+            origin = panel / (prefix + "origin-" + origin_mode)
         require(args.get("start") and Path(args["start"]).resolve() == origin, "not this draw")
         result = read(origin / "result.json")
         ctx = result["context"]
@@ -141,7 +141,7 @@ def plan(args, root=ROOT):
                 and result["initial"]["autonomous"] and result["initial"]["origin"] == "C0",
                 "incompatible paired draw")
         if thinking:
-            require(ctx.get("thinking") == "off" and (planner != "m2" or thinking == "off"),
+            require(ctx.get("thinking") == "off" and thinking != "selective" and (planner != "m2" or thinking == "off"),
                     "pilot needs the shared off origin and M2 off")
         expected = panel / (prefix + ("HW-on" if thinking == "on" else
                                      "HW" if planner == "hw_bottleneck" else "M2"))
@@ -181,7 +181,7 @@ class ChargedGenerator(TokenAccount):
         self.inner, self.bounds, self.begin, self.clock = transport, bounds, begin, clock
         self.requests = self.tokens = 0
         mode = getattr(transport, "thinking", None)
-        self.init_tokens(mode if mode in ("on", "off") else None)
+        self.init_tokens(mode if mode in MODES else None)
 
     def invoke(self, **kwargs):
         from agent.hip_forge_model import FormatError, correction
@@ -215,7 +215,7 @@ class ChargedGenerator(TokenAccount):
 def within_budget(plan, usage, duration):
     if usage["unknown_usage"] or not 0 <= duration <= plan["seconds"]:
         return False
-    if usage.get("thinking") in ("on", "off"):
+    if usage.get("thinking") in MODES:
         usage = {**usage, "tokens": usage["charged_tokens"]}
     return all(type(usage.get(k)) is int and 0 <= usage[k] <= plan[k]
                for k in ("requests", "tokens", "builds", "shape_windows") if k in plan)

@@ -1,6 +1,18 @@
 """Keep actual cost and the body-only experimental allowance separate."""
 
 
+MODES = ("on","off","selective")
+
+
+def request_thinking(policy, role, schema):
+    """Classify a request from its executable permission, including the single-agent arm."""
+    if policy != "selective":
+        return policy
+    action = schema.get("properties",{}).get("action",{}).get("enum",[])
+    rewrite = role in ("coder","debugger","single_agent") and action in (["slot_patch"],["custom_hip_patch"])
+    return "on" if role == "gen_debugger" or rewrite else "off"
+
+
 def split_usage(usage):
     completion = usage.get("completion_tokens")
     details = usage.get("completion_tokens_details") or {}

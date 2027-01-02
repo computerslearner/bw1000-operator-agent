@@ -9,6 +9,30 @@ from agent.hip_skeleton_agent import OpenAICompatTransport
 from agent.hip_forge_schedule import Ledger, Limits
 
 
+@pytest.mark.parametrize("role,action,active",[
+    ("judge",None,False),("fixed_judge",None,False),("gen_coder",None,False),
+    ("gen_debugger",None,True),("coder","instantiate_skeleton",False),
+    ("debugger","instantiate_skeleton",False),("coder","custom_hip_patch",True),
+    ("single_agent",None,False),("single_agent","slot_patch",True),("format","slot_patch",False)])
+def test_selective_is_per_request_and_not_per_model(tmp_path,role,action,active):
+    from agent.hip_forge_model import registered
+    spec = {"properties":{"action":{"enum":[action]}}} if action else {}
+    for label,profile in (("default",None),("profile",registered("qwen-local"))):
+        path = tmp_path/label
+        model = OpenAICompatTransport(thinking="selective",profile=profile)
+        raw = dict(usage=dict(prompt_tokens=1,completion_tokens=2,reasoning_tokens=int(active)),
+                   choices=[dict(finish_reason="stop",message=dict(content="{}"))])
+        with patch("urllib.request.urlopen",return_value=io.BytesIO(json.dumps(raw).encode())):
+            model.invoke(role=role,system_prompt="request",user_payload={},schema=spec,
+                         receipt_dir=path,max_tokens=12288)
+        payload=json.loads((path/"request.json").read_text())
+        assert payload["chat_template_kwargs"]["enable_thinking"] == active
+        state=json.loads((path/"request-state.json").read_text())
+        assert state["thinking"] == ("on" if active else "off")
+        assert state["thinking_policy"] == "selective"
+        assert ("thinking_token_budget" in payload) == active
+
+
 @pytest.mark.parametrize("mode,reason", [("on", 80), ("off", 0), ("on", None)])
 def test_thinking_transport_and_charges(tmp_path, mode, reason):
     usage = dict(prompt_tokens=250, completion_tokens=100,

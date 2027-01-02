@@ -10,7 +10,7 @@ from agent.hip_forge_generation import digest
 from agent.hip_forge_protocol import allowances, cohort, stem, within_budget
 from agent.hip_forge_roles import choices, verify_binding
 from agent.hip_forge_runtime import read, require, restore, sha
-from agent.hip_forge_usage import TokenAccount, split_usage
+from agent.hip_forge_usage import TokenAccount, request_thinking, split_usage
 from analysis.hip_forge_evidence import call_times, device, verify_measurement
 from analysis.hip_forge_panel import ratio, shape_metrics
 from analysis.hip_forge_pilot import outcome
@@ -48,18 +48,20 @@ def account(folder,ctx,count):
         role = state["role"]
         cap = state["max_completion_tokens"]
         system, payload, schema = message(req)
+        active = request_thinking(ctx["thinking"],role,schema)
         require(res["model"] == req["model"] == state["model"] == ctx["model"]
-                and state["thinking"] == ctx["thinking"] and 0 < cap <= 16384
+                and state.get("thinking_policy",state["thinking"]) == ctx["thinking"]
+                and state["thinking"] == active and 0 < cap <= 16384
                 and res["choices"][0]["finish_reason"] == state["finish_reason"]
                 and all(raw[k] == state[k] for k in ("prompt_tokens","completion_tokens"))
                 and all(state[k] == v for k,v in split_usage(raw).items()),"usage mismatch")
         if profile:
             expected = profile.request(role,system,payload,schema,seed=ctx["seed"],temperature=0.2,
-                                       max_tokens=cap,thinking=ctx["thinking"])
+                                       max_tokens=cap,thinking=active)
             require(req == expected and state["base_url"] == profile.base_url.rstrip("/"),"provider mismatch")
         else:
             require(req["seed"] == ctx["seed"] and req["max_completion_tokens"] == cap
-                    and req["chat_template_kwargs"]["enable_thinking"] == (ctx["thinking"] == "on"),"mode mismatch")
+                    and req["chat_template_kwargs"]["enable_thinking"] == (active == "on"),"mode mismatch")
         if arm:
             call = read(file.with_name("call.json"))
             name = file.parent.name
@@ -154,7 +156,7 @@ def audit(out, *, pilot=False):
             and ctx["commit"]==read(root/"deployment.json")["commit"],"wrong run identity")
     device(out/"device-selection.json",place)
     provenance = read(out/"provenance.json")
-    origin = root/"observations/q07"/(prefix+("origin-on" if mode=="on" else "origin"))
+    origin = root/"observations/q07"/(prefix+("origin-"+mode if mode!="off" else "origin"))
     start = read(origin/"result.json")
     first, initial = start["context"],start["initial"]
     device(origin/"device-selection.json",place)
@@ -297,7 +299,7 @@ if __name__ == "__main__":
     cli.add_argument("deployment", type=Path)
     cli.add_argument("task")
     cli.add_argument("--index", type=int, required=True)
-    cli.add_argument("--thinking", required=True, choices=("on","off"))
+    cli.add_argument("--thinking", required=True, choices=("on","off","selective"))
     cli.add_argument("--arms", nargs="+", choices=("M","K","F","S"), default=["M","K","F","S"])
     args = cli.parse_args()
     rows = joined_panel(args.deployment.resolve(),args.task,args.index,[(a,args.thinking) for a in args.arms])
