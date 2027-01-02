@@ -13,7 +13,7 @@ from agent.hip_forge_runtime import read, require, restore, sha
 from agent.hip_forge_usage import COMPLETION_CAP, REASONING_CAP, TokenAccount, request_thinking, split_usage
 from analysis.hip_forge_evidence import call_times, device, verify_measurement
 from analysis.hip_forge_panel import ratio, shape_metrics
-from analysis.hip_forge_pilot import outcome
+from analysis.hip_forge_pilot import outcome, unfinished
 from optimization.candidates import CandidateStore
 from optimization.hip_forge_gates import LABELS
 from optimization.hip_geometry_routing import verify_routes
@@ -106,8 +106,8 @@ def joined_panel(root,task,index,arms):
     for arm,mode in arms:
         path = root/"observations/q07"/(stem(task,index)+arm+"-"+mode)
         if not (path/"result.json").exists():
-            status = "budget_stop" if (path/"budget-stop.json").exists() else "missing"
-            rows.append(dict(task=task,index=index,arm=arm,thinking=mode,status=status))
+            info = unfinished(path,cohort()["tasks"].get(task,{}).get("card"))
+            rows.append(dict(task=task,index=index,arm=arm,thinking=mode,**info))
             continue
         result = audit(path)
         require((result["task"],result["index"],result["arm"],result["thinking"])==(task,index,arm,mode),
@@ -160,22 +160,43 @@ def audit(out, *, pilot=False):
     device(out/"device-selection.json",place)
     provenance = read(out/"provenance.json")
     origin = root/"observations/q07"/(prefix+("origin-"+mode if mode!="off" else "origin"))
+    pinned = ctx.get("paired_origin_sha256")
+    if pinned is not None:
+        origin = Path(provenance["path"]).resolve(strict=True)
+        require(pilot and ctx["thinking"]=="off" and not provenance["identical_deployment"]
+                and origin.parents[2].parent==root.parent and origin.parents[2]!=root
+                and origin==origin.parents[2]/"observations/q07"/(prefix+"origin")
+                and sha(origin/"result.json")==pinned and sha(origin/"C0.json")==provenance["source_hash"],
+                "changed developer comparison")
     start = read(origin/"result.json")
     first, initial = start["context"],start["initial"]
     device(origin/"device-selection.json",place)
     require(provenance["path"]==str(origin) and provenance["snapshot_id"]==initial["snapshot_id"]
             and first["thinking"]==mode and first==read(origin/"context.json") and initial==read(origin/"origin.json")
             and all(ctx.get(k)==first.get(k) for k in ("task_key","task_hash","pci","seed","index","cohort",
-                    "shape_set_sha256","model","profile_hash","commit")) and initial["origin"]==s["origin"]
+                    "shape_set_sha256","model","profile_hash"))
+            and first["commit"] == (read(origin.parents[2]/"deployment.json")["commit"] if pinned else ctx["commit"])
+            and initial["origin"]==s["origin"]
             and bool(initial["autonomous"])==(s["origin"]=="C0"),"unpaired initial draw")
     def reopen(path):
         return restore(path,CandidateStore(root/"repo/results/source_candidates"),context=ctx,
                        read_only=True,allow_assisted=s["origin"]=="B")
     marker = out/"start.json"
     current,b = reopen(marker)
-    require(b==s["baseline"]==initial["initial_receipt"] and s["ledger"]==run["usage"],"wrong baseline or cost")
+    require(b==s["baseline"] and s["ledger"]==run["usage"],"wrong baseline or cost")
     raw0 = verify_measurement(b,current)
-    verify_measurement(initial["reload"],current,previous=raw0,timed=False)
+    if pinned:
+        from agent.hip_forge_runtime import portable_inputs, check_repeat
+        original = initial["initial_receipt"]
+        old, reload = (read(side["report"]) for side in (original, initial["reload"]))
+        require(initial["autonomous"] and original["candidate_id"]==b["candidate_id"]
+                and all(sha(side["report"])==side["report_sha256"] for side in (original,initial["reload"]))
+                and portable_inputs(old["inputs"])==portable_inputs(raw0["inputs"])
+                and verify_routes(current,old)==verify_routes(current,raw0), "unmatched developer C0")
+        check_repeat(old,reload)
+    else:
+        require(b==initial["initial_receipt"], "changed initial receipt")
+        verify_measurement(initial["reload"],current,previous=raw0,timed=False)
     bounds = allowances(cfg,key)
     cost0 = ledger(origin,first,start,bounds["generation"],len(b["wall"]))
     cost = ledger(out,ctx,run,bounds["search"],len(b["wall"]))

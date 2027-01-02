@@ -34,6 +34,33 @@ def test_restricted_menu_never_discovers_loop_edit():
     assert hw_menu(None,perms,[],stage=2,arm="K")=={"family":["catalog/vec_width=4"]}
 
 
+def test_q08_rejects_synthetic_holdout_before_opening_or_admitting(tmp_path,capsys):
+    from scripts.hip_forge import main
+    fake=tmp_path/"synthetic-blind.json"
+    args=["--task",cohort()["core"][0],"--card","4","--index","0","--safety",str(tmp_path),
+          "--out",str(tmp_path/"run"),"--holdout-spec",str(fake)]
+    with patch("scripts.hip_forge.admit_bw1000_compute_card") as admit, \
+         patch("scripts.hip_forge.deployment") as lookup, pytest.raises(SystemExit) as err:
+        main(args)
+    assert err.value.code==2 and "--holdout-spec" in capsys.readouterr().err
+    admit.assert_not_called()
+    lookup.assert_not_called()
+    assert not (tmp_path/"run").exists()
+
+
+@pytest.mark.parametrize("mechanism",["custom_hip_patch","custom_hip_patch/launch_body","slot_patch/LOOP_BODY_0"])
+@pytest.mark.parametrize("attempt",[0,1])
+def test_q08_no_code_in_directory_arm_even_during_repair(mechanism,attempt):
+    from agent.hip_forge_actions import materialize_action
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    from optimization.hip_geometry_routing import group_shapes
+    portfolio=build_safe_portfolio(cohort()["core"][0])
+    locked=dict(regime=next(iter(group_shapes(portfolio))),mechanism=mechanism,
+                context=dict(planner="hw_bottleneck",arm="K"))
+    with pytest.raises(ValueError,match="arm or slot denied"):
+        materialize_action(portfolio,locked,{},tag="tampered",arm="K",attempt=attempt)
+
+
 def test_rollback_confirmation_needs_pinned_generation_and_exact_device(tmp_path):
     from agent.hip_forge_runtime import sha
     cfg = cohort()

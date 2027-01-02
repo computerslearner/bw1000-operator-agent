@@ -12,6 +12,17 @@ from analysis.hip_forge_evidence import call_times, device
 from analysis.hip_forge_panel import ratio, shape_metrics
 
 
+def unfinished(folder, card):
+    marker = folder.parents[2]/"temp"/("interruption-"+folder.name+".json")
+    if marker.is_file():
+        row = read(marker)
+        require(row["status"] == "operator_aborted" and row["worker_stopped"] is True
+                and row["card"] == card and row["path"] == str(folder)
+                and row["formal_performance_eligible"] is False, "unbound interruption")
+        return dict(source=sha(marker),**{k:row[k] for k in ("status","reason","settled","requests")})
+    return {"status":"budget_stop" if (folder/"budget-stop.json").is_file() else "missing"}
+
+
 def outcome(initial, *, blocked=None):
     if initial is None:
         return "missing"
@@ -88,7 +99,7 @@ def pilot(root: Path, task: str, index: int):
         folder = prefix.with_name(prefix.name+label)
         path = folder/"result.json"
         if not path.is_file():
-            rows[label] = {"status":"missing"}
+            rows[label] = unfinished(folder,place["card"])
             continue
         run = read(path)
         ctx, s = run["context"],run["initial"]
