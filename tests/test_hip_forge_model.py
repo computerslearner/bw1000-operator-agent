@@ -14,6 +14,52 @@ def test_profile_registry():
         assert ("temperature" in req) == (name=="deepseek-chat")
 
 
+@pytest.mark.parametrize("name", ["qwen4-max", "deepseek-v4-pro", "qwen3.8-27b"])
+def test_dashscope_wire(name, tmp_path, monkeypatch):
+    import io
+    from agent.hip_forge_model import registered
+    from agent.hip_skeleton_agent import OpenAICompatTransport
+    from agent.hip_forge_protocol import ChargedGenerator
+    profile = registered(name)
+    endpoint = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    assert profile.base_url == endpoint and profile.model_id == name
+    assert profile.api_key_env == "DASHSCOPE_API_KEY" and profile.thinking_channel == "dashscope"
+    monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
+    with pytest.raises(KeyError):
+        profile.headers()
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "offline-placeholder")
+    def body(mode, limit):
+        return profile.request("coder", "system", {}, SPEC, seed=9, temperature=.2,
+                               max_tokens=limit, thinking=mode)
+    short = body("on", 4095)
+    assert short["thinking_budget"] == 2047 and short["enable_thinking"] is True
+    assert body("on", 65536)["max_tokens"] == 16384
+    off = body("off", 4096)
+    assert off["enable_thinking"] is False and "thinking_budget" not in off
+    def post(request, timeout):
+        payload = json.loads(request.data)
+        assert request.full_url == endpoint + "/chat/completions"
+        assert request.get_header("Authorization") == "Bearer offline-placeholder"
+        assert payload["enable_thinking"] and payload["thinking_budget"] == 8192
+        assert not {"chat_template_kwargs", "thinking_token_budget", "thinking"} & payload.keys()
+        fmt = payload["response_format"]
+        assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
+        assert fmt["json_schema"]["schema"] == SPEC
+        msg = dict(content='{"choice":"write"}', reasoning_content="private-trace")
+        usage = dict(prompt_tokens=20, completion_tokens=105, completion_tokens_details=dict(reasoning_tokens=98))
+        return io.BytesIO(json.dumps(dict(choices=[dict(message=msg, finish_reason="stop")], usage=usage)).encode())
+    monkeypatch.setattr("urllib.request.urlopen", post)
+    transport = OpenAICompatTransport(profile=profile, thinking="selective")
+    gen = ChargedGenerator(transport, dict(tokens=96000, requests=5, seconds=900), 0, clock=lambda:0)
+    result = gen.invoke(role="gen_coder", system_prompt="test", user_payload={}, schema=SPEC,
+                        receipt_dir=tmp_path, max_tokens=16384)
+    assert result.parsed == {"choice":"write"}
+    cost = gen.accounting()
+    assert [cost[k+"_tokens"] for k in ("prompt","content","reasoning")] == [20,7,98]
+    for f in tmp_path.rglob("*.json"):
+        assert "offline-placeholder" not in f.read_text() and "private-trace" not in f.read_text()
+
+
 def test_native_reasoner_accounting_and_output_cap(tmp_path,monkeypatch):
     import io
     from agent.hip_forge_model import registered

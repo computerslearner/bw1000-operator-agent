@@ -7,6 +7,33 @@
     "thinking_channel": "vllm",
     "token_field": "max_completion_tokens"
   },
+  "qwen4-max": {
+    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model_id": "qwen4-max",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "format": "strict_json_schema",
+    "sampling": ["temperature"],
+    "thinking_channel": "dashscope",
+    "token_field": "max_tokens"
+  },
+  "deepseek-v4-pro": {
+    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model_id": "deepseek-v4-pro",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "format": "strict_json_schema",
+    "sampling": ["temperature"],
+    "thinking_channel": "dashscope",
+    "token_field": "max_tokens"
+  },
+  "qwen3.8-27b": {
+    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model_id": "qwen3.8-27b",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "format": "strict_json_schema",
+    "sampling": ["temperature"],
+    "thinking_channel": "dashscope",
+    "token_field": "max_tokens"
+  },
   "deepseek-chat": {
     "base_url": "https://api.deepseek.com",
     "model_id": "deepseek-chat",

@@ -39,8 +39,10 @@ class ModelProfile:
             raise ValueError("use a credential-free endpoint")
         if self.format not in ("strict_json_schema","json_object","prompt_json_extract"):
             raise ValueError("unknown JSON protocol")
-        if self.thinking_channel not in ("vllm","native","deepseek"):
+        if self.thinking_channel not in ("vllm","native","deepseek","dashscope"):
             raise ValueError("unknown thinking protocol")
+        if self.thinking_channel == "dashscope" and self.api_key_env != "DASHSCOPE_API_KEY":
+            raise ValueError("DashScope requires DASHSCOPE_API_KEY")
         if set(self.sampling)-{"seed","temperature"} or self.token_field not in ("max_tokens","max_completion_tokens"):
             raise ValueError("invalid provider parameters")
         if self.timeout_s <= 0 or self.retries < 0 or not 0 < self.completion_cap <= COMPLETION_CAP:
@@ -63,6 +65,10 @@ class ModelProfile:
             body["chat_template_kwargs"]={"enable_thinking":thinking=="on"}
             if thinking=="on":
                 body["thinking_token_budget"]=min(REASONING_CAP,body[self.token_field]//2)
+        elif self.thinking_channel=="dashscope":
+            body["enable_thinking"] = thinking == "on"
+            if body["enable_thinking"]:
+                body["thinking_budget"] = min(REASONING_CAP, body[self.token_field] // 2)
         elif self.thinking_channel=="deepseek":
             body["thinking"]={"type":"enabled" if thinking=="on" else "disabled"}
         if self.format=="strict_json_schema":
