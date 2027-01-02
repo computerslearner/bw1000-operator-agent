@@ -856,8 +856,13 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
             "independent final verification failed")
     guard = final_guard(engine, out, selected, anchor, last, history, budget) if not pilot else None
     origin = "controlled_template" if channel == "slot" else p0
+    release = bool(guard and guard["state"].startswith("verified"))
+    delivery = {}
+    if context.get("p0"):
+        delivery = dict(autonomous_c0_pass=not assisted, package_correct=status.passed,
+                        delivery_ready=release and min(last["wall"].values()) >= 1)
     return {"origin": origin, "controlled": bool(channel), "arm": context["arm"], "plan_hash": plan_hash,
-            "terminal": guard, "release": bool(guard and guard["state"].startswith("verified")),
+            "terminal": guard, "release": release, **delivery,
             "pilot": pilot, "baseline": anchor, "prefix": prefix,
             "rounds": history, "selected": str(marker), "final": last, "final_seconds": time.monotonic()-begin,
             "ledger": budget.snapshot(), "stop": stop}

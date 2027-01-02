@@ -22,7 +22,7 @@ from scripts.hip_v7_qwen_baseline import CPU, MODEL, URL, contracts, PROTOCOL_SH
 
 
 ROLE_PROBES = ("roles", "rewrite", "slot", "live", "fixed")
-START_PROBES = ("search", "calibrate", "schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
+START_PROBES = ("search", "expand", "calibrate", "schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
 
 
 def deployment(root):
@@ -360,6 +360,9 @@ def worker(args):
         else:
             limits = Limits(2, 10, 140000, 2700, 240, 450, 300, 800)
             summary = run_search(engine, transport, dict(args, calibrate=True), context, out, limits, pilot=True)
+    elif args["experiment"] == "expand":
+        from scripts.hip_forge_expand import expand
+        summary = expand(engine, safety, args["start"], context, out)
     elif args["experiment"] == "reference":
         from analysis.hip_forge_reference import remeasure
         summary = remeasure(engine, Path(os.environ["BASE"]), out)

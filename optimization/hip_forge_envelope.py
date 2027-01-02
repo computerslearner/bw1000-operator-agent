@@ -1,0 +1,140 @@
+"""A sealed HIP portfolio for public geometry extension. No model calls, tuning or timing selection."""
+from __future__ import annotations
+
+import math
+import subprocess
+
+from agent.hip_forge_generation import digest
+from agent.hip_forge_runtime import require
+from optimization.hip_multishape import HIPLaunchSpec, HIPRegimeVariant, classify_operator_shape
+from optimization.hip_seed_extractor import build_task_abi_contract
+from optimization.hip_v7_preflight import preflight_hip_variant_v7
+from optimization.shape_registry import task_shapes
+from runner.task_registry import get_task_adapter
+
+
+def extra_shapes(key):
+    """Public synthetic geometry panel. Exclude duplicates of the development domain."""
+    old = task_shapes(key)
+    axes = tuple(old[0]["axes"])
+    tests = {
+        ("N",): [(3073,), (65528,), (65536,), (1048583,), (3145728,), (12582912,), (16777219,)],
+        ("M","N"): [(19,255), (127,1000), (513,1024), (192,2053), (128,16384), (64,32768), (511,4096)],
+        ("T","I"): [(3,1031), (33,1016), (129,1024), (193,2051), (64,16384), (32,32768), (1025,4096)],
+        ("M","N","K"): [(63,256,255), (128,504,512), (264,512,1024), (511,1025,1031),
+                        (768,1536,1024), (1024,2048,2048), (1536,1024,1024)],
+    }
+    occupied = {tuple(r["values"]) for r in old}
+    pool = tests.get(axes, [tuple([64]*(len(axes)-1)+[n]) for n in (255,512,1000,2053,4096,16384,32768)])
+    return [dims for dims in pool if dims not in occupied]
+
+
+def static_failure(elf, block, dynamic):
+    fields = ("wavefront_size","max_flat_workgroup_size","vgpr_spill_count","sgpr_spill_count",
+              "group_segment_fixed_size")
+    if not elf or any(type(elf.get(k)) is not int or elf[k] < 0 for k in fields):
+        return "unknown_elf"
+    if elf["vgpr_spill_count"] or elf["sgpr_spill_count"]:
+        return "spill"
+    if dynamic < 0 or elf["group_segment_fixed_size"] + dynamic > 64*1024:
+        return "lds"
+    if (len(block) != 3 or min(block) < 1 or block[2] > 64 or elf["wavefront_size"] != 64
+            or math.prod(block)%64 or math.prod(block) > min(1024, elf["max_flat_workgroup_size"])):
+        return "block"
+    return None
+
+
+def geometry_failure(elements, byte_extent, sensitive_terms, compensated):
+    # A cast seen in one expression is insufficient proof of end-to-end 64-bit addressing.
+    if max(elements,byte_extent) > 2**31-1:
+        return "index_range"
+    if sensitive_terms > 8192 and not compensated:
+        return "long_reduction"
+    return None
+
+
+def pack(portfolio, safe, context, candidate, origin):
+    require(portfolio.abi == safe.abi and portfolio.task_hash == context["task_hash"]
+            and portfolio.task_key == context["task_key"] and origin in ("C0","B"), "foreign safety package")
+    default = safe.variants["__default__"]
+    require(origin != "B" or portfolio.variants["__default__"] == default, "wrong fallback")
+    return dict(version="public-reload-v1",context=context,candidate=candidate,origin=origin,
+                variants={r:v.to_dict() for r,v in portfolio.variants.items()},safety=default.to_dict(),
+                splits=list(portfolio.custom_splits),mode=portfolio.regime_mode,
+                route_sha256=digest([portfolio.regime_mode,portfolio.custom_splits]),
+                formal_performance_eligible=False)
+
+
+def unpack(item):
+    variant = HIPRegimeVariant(item["regime_id"],item["hip_source"],HIPLaunchSpec.from_dict(item["launch_spec"]),
+                               item["primitive_id"],item["parent_regime_source"],item["round_index"])
+    require(variant.source_sha256 == item["source_sha256"],"sealed source drift")
+    return variant
+
+
+def build_shape(abi, variant, dims):
+    from optimization.hip_compiler import build_live_hip_callable
+    from runner.compiler import graph_record
+    fn = build_live_hip_callable(abi=abi,dims=dims,hip_source=variant.hip_source,launch_spec=variant.launch_spec)
+    require(fn.__hcu_launch_backend__ == "prepared", "unprepared launch")
+    return fn, graph_record(fn.__hcu_device_graph__)
+
+
+def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_sizes=None):
+    """The callback can only approve correctness. Timing starts after this function returns."""
+    require(digest(data) == stamp and data["context"] == context and data["version"] == "public-reload-v1"
+            and data["route_sha256"] == digest([data["mode"],data["splits"]]),"unbound portfolio or route")
+    key = context["task_key"]
+    abi = build_task_abi_contract(key)
+    require(abi.task_hash == context["task_hash"],"changed contract")
+    task = get_task_adapter(key).task
+    geom = classify_operator_shape(key,dims,custom_splits=data["splits"],regime_mode=data["mode"])
+    variants = data["variants"]
+    rid = geom["regime_id"]
+    candidates = []
+    if rid in variants:
+        candidates.append(("route",variants[rid]))
+    # Only use a separately sealed general stream if present. Never borrow a different family's winner.
+    if "__stream__" in variants:
+        candidates.append(("stream",variants["__stream__"]))
+    candidates.extend([(data["origin"],variants["__default__"]),("B",data["safety"])])
+    if tensor_sizes is None:
+        # Product is a conservative upper bound for the supported dense tensor layouts.
+        tensor_sizes = (math.prod(dims),math.prod(dims)*4)
+    layout = getattr(task.reference,"tensor_layout",{})
+    sensitive = task.row_output or bool(layout.get("reduction_axes")) or (
+        len(task.dimensions) > 1 and min(task.atol, task.rtol) <= 1e-5)
+    terms = dims[-1] if sensitive else 0
+    trace, seen = [], set()
+    for label, item in candidates:
+        variant = unpack(item)
+        identity = digest([variant.source_sha256,item["launch_spec"]])
+        if identity in seen:
+            continue
+        seen.add(identity)
+        row = dict(path=label,regime=rid,variant=identity,source=variant.source_sha256,reason=None)
+        trace.append(row)
+        # For long sensitive rows only the reviewed safety implementation is trusted.
+        row["reason"] = geometry_failure(*tensor_sizes,terms,identity == digest(
+            [data["safety"]["source_sha256"],data["safety"]["launch_spec"]]))
+        if row["reason"]:
+            continue
+        try:
+            resolved = variant.launch_spec.resolve_for_dims(abi.axes,dims,len(abi.args))
+            gate = preflight_hip_variant_v7(abi,variant,[dict(values=list(dims),axes=list(abi.axes))],
+                                            custom_splits=data["splits"])
+            if not gate.passed:
+                row.update(reason="gate0",errors=gate.errors)
+                continue
+            kernel, graph = build(abi,variant,dims)
+        except (ValueError,RuntimeError,OverflowError,subprocess.TimeoutExpired) as exc:
+            row.update(reason="compile_or_launch",error=str(exc)[-400:])
+            continue
+        row.update(graph=graph,reason=static_failure(graph.get("resources"),resolved["block"],resolved["shared"]))
+        if row["reason"]:
+            continue
+        row["checks"] = check(kernel)
+        if row["checks"]["passed"] is True:
+            return kernel, trace
+        row["reason"] = "numeric_failure"
+    return None, trace
