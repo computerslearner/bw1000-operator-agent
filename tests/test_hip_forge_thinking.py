@@ -9,6 +9,32 @@ from agent.hip_skeleton_agent import OpenAICompatTransport
 from agent.hip_forge_schedule import Ledger, Limits
 
 
+def test_selective_origin_leaves_a_real_repair_and_does_not_shrink_body(tmp_path):
+    from agent.hip_forge_model import registered
+    from agent.hip_forge_schedule import StopBudget
+    now = [0.]
+    transport = OpenAICompatTransport(thinking="selective",profile=registered("qwen-local"))
+    gen = ChargedGenerator(transport,dict(seconds=720,requests=5,tokens=96000),0,clock=lambda:now[0])
+    def send(role):
+        raw = dict(usage=dict(prompt_tokens=11,completion_tokens=8,reasoning_tokens=5),
+                   choices=[dict(finish_reason="stop",message=dict(content="{}"))])
+        with patch("urllib.request.urlopen",return_value=io.BytesIO(json.dumps(raw).encode())):
+            gen.invoke(role=role,system_prompt="request",user_payload={},schema={},
+                       receipt_dir=tmp_path/role,max_tokens=16384)
+        return json.loads((tmp_path/role/"request.json").read_text())
+    primary=send("gen_coder")
+    assert 2048 <= primary["thinking_token_budget"] < 8192
+    now[0]=390
+    repair=send("gen_debugger")
+    assert 512 <= repair["thinking_token_budget"] < primary["thinking_token_budget"]
+    assert repair["max_completion_tokens"]==primary["max_completion_tokens"]==16384
+    assert repair["chat_template_kwargs"]["enable_thinking"]
+    now[0]=554
+    with pytest.raises(StopBudget):
+        send("gen_debugger")
+    assert gen.requests==2 and not gen.unknown
+
+
 @pytest.mark.parametrize("role,action,active",[
     ("judge",None,False),("fixed_judge",None,False),("gen_coder",None,True),
     ("gen_debugger",None,True),("coder","instantiate_skeleton",False),

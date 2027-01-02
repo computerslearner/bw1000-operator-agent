@@ -6,6 +6,19 @@ COMPLETION_CAP = 16384
 REASONING_CAP = 8192
 
 
+def generation_reserve(seconds, elapsed, first):
+    """Estimate only the reasoning channel. The completion cap stays at 16K.
+
+    The slow first draft measured 8732 completions in 554s. Use 14 tokens/s,
+    reserve 120s for delivery, 30s per check and 1024 content tokens per call.
+    A first draft gets 60% of the two-call time. Unused time goes to repair.
+    """
+    free = seconds - elapsed - 120
+    usable = (free - 60) * .6 if first else free - 30
+    reason = min(REASONING_CAP, int((usable * 14 - 1024) // 128) * 128)
+    return dict(seconds=seconds,elapsed=elapsed,first=first,reasoning_cap=max(0,reason))
+
+
 def panel_limit(policy, arm):
     if policy is None:
         return 4096

@@ -49,9 +49,20 @@ def account(folder,ctx,count):
         cap = state["max_completion_tokens"]
         system, payload, schema = message(req)
         active = request_thinking(ctx["thinking"],role,schema,payload)
+        reserve = state.get("generation_plan")
+        reason_cap = REASONING_CAP
+        if reserve is not None:
+            from agent.hip_forge_usage import generation_reserve
+            initial = file.parent.name=="proposal-0" and file.parent.parent.name=="chain-0"
+            require(ctx["thinking"]=="selective" and role in ("gen_coder","gen_debugger")
+                    and not arm and (not profile or profile.thinking_channel=="vllm")
+                    and 0<=reserve["elapsed"]<=reserve["seconds"]
+                    and reserve==generation_reserve(reserve["seconds"],reserve["elapsed"],initial)
+                    and reserve["reasoning_cap"]>=512, "incorrect generation reserve")
+            reason_cap = reserve["reasoning_cap"]
         if "thinking_policy" in state and active == "on":
             require(cap == COMPLETION_CAP and (profile and profile.thinking_channel != "vllm"
-                    or req.get("thinking_token_budget") == REASONING_CAP), "thinking budget drift")
+                    or req.get("thinking_token_budget") == reason_cap), "thinking budget drift")
         require(res["model"] == req["model"] == state["model"] == ctx["model"]
                 and state.get("thinking_policy",state["thinking"]) == ctx["thinking"]
                 and state["thinking"] == active and 0 < cap <= COMPLETION_CAP
@@ -61,6 +72,8 @@ def account(folder,ctx,count):
         if profile:
             expected = profile.request(role,system,payload,schema,seed=ctx["seed"],temperature=0.2,
                                        max_tokens=cap,thinking=active)
+            if reserve is not None:
+                expected["thinking_token_budget"] = reason_cap
             require(req == expected and state["base_url"] == profile.base_url.rstrip("/"),"provider mismatch")
         else:
             require(req["seed"] == ctx["seed"] and req["max_completion_tokens"] == cap
@@ -88,6 +101,12 @@ def account(folder,ctx,count):
 
 def ledger(folder, ctx, run, expected, count):
     cost = account(folder,ctx,count)
+    if not ctx.get("arm"):
+        for f in folder.rglob("request-state.json"):
+            plan = read(f).get("generation_plan")
+            if plan is not None:
+                require(plan["seconds"] == expected["seconds"] and plan["elapsed"] <= run["elapsed"]+.001,
+                        "unbound generation reserve")
     require(run["limits"] == expected and all(run["usage"][k] == v for k,v in cost.items())
             and run["within_budget"] == within_budget(expected,run["usage"],run["elapsed"]), "cost ledger drift")
     return cost

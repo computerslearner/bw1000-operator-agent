@@ -463,6 +463,7 @@ class OpenAICompatTransport:
         schema: Mapping[str, Any],
         receipt_dir: Path,
         max_tokens: int = 4096,
+        generation_plan: dict | None = None,
     ) -> LLMCallResult:
         receipt_dir.mkdir(parents=True, exist_ok=True)
         body: dict[str, Any] = {
@@ -490,6 +491,11 @@ class OpenAICompatTransport:
         if self.profile is not None:
             body = self.profile.request(role, system_prompt, user_payload, schema, seed=self.seed,
                                         temperature=self.temperature, max_tokens=max_tokens, thinking=active)
+        if generation_plan is not None:
+            if (self.thinking!="selective" or role not in ("gen_coder","gen_debugger")
+                    or not 512 <= generation_plan["reasoning_cap"] <= body.get("thinking_token_budget",0)):
+                raise ValueError("invalid generation reasoning allocation")
+            body["thinking_token_budget"] = generation_plan["reasoning_cap"]
         req_sha = _write_json(receipt_dir / "request.json", body)
         state: dict[str, Any] = {
             "role": role,
@@ -501,6 +507,8 @@ class OpenAICompatTransport:
         }
         if active is not None:
             state.update(thinking=active, thinking_policy=self.thinking)
+        if generation_plan is not None:
+            state["generation_plan"] = generation_plan
         _write_json(receipt_dir / "request-state.json", state)
 
         t0 = time.monotonic()

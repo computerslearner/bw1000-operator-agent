@@ -211,10 +211,18 @@ class ChargedGenerator(TokenAccount):
         worst = len(payload.encode()) + len(kwargs["system_prompt"].encode()) + 512 + kwargs["max_tokens"]
         if self.thinking is not None:
             worst = kwargs["max_tokens"]
-        remaining = self.bounds["seconds"] - (self.clock() - self.begin)
+        elapsed = self.clock() - self.begin
+        remaining = self.bounds["seconds"] - elapsed
         if (self.unknown or self.requests >= self.bounds["requests"]
                 or self.charged_tokens + worst > self.bounds["tokens"] or remaining <= 150):
             raise StopBudget("origin reserve")
+        if (self.thinking == "selective" and kwargs["role"] in ("gen_coder","gen_debugger")
+                and getattr(getattr(self.inner,"profile",None),"thinking_channel","vllm")=="vllm"):
+            from agent.hip_forge_usage import generation_reserve
+            reserve = generation_reserve(self.bounds["seconds"],round(elapsed,3),self.requests==0)
+            if reserve["reasoning_cap"] < 512:
+                raise StopBudget("insufficient generation repair time")
+            kwargs["generation_plan"] = reserve
         self.inner.timeout_s = min(self.inner.timeout_s, remaining - 120)
         self.requests += 1
         try:
