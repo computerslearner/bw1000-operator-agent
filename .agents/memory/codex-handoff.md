@@ -1,8 +1,8 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
-## 冻结前最后一轮，方案已登记，实卡暂停
+## 冻结前最后一轮，已恢复分阶段实卡验证
 
-基线 `cd40ebc`。按[执行清单](../../tasks/todo.md#hip-forge-closeout)从 R0 开始，首项为根盘、运行环境与模型身份只读核查。[收口方案](../../tasks/plan.md#hip-forge-closeout)区分 R1 回归四题和 Q07a 核心四题，最终验收独立锁定 30 个起点、最多 54 条搜索。[第 6 节](../../tasks/plan.md#hip-forge-freeze-criteria)逐抽样要求零负加速。当前代码中的 M2 限制和旧面板判定仍待 R2/R3 实施，不能直接用旧汇总结论签发检查点 D。
+基于 `ca975c6` 补充 Thinking、无目录泛化、扩形包络和多模型适配。用户已授权 4–7 空闲卡并行，同组锁 PCI，0–3 留给模型。R1 仅新 HW/M2 全程配对，旧 HW 定向复核。按[执行清单](../../tasks/todo.md#hip-forge-closeout)从 R0 开始，首项为根盘、运行环境与模型身份只读核查。[收口方案](../../tasks/plan.md#hip-forge-closeout)区分 R1 回归四题和 Q07a 核心四题，最终验收独立锁定 30 个起点、最多 54 条搜索。[第 6 节](../../tasks/plan.md#hip-forge-freeze-criteria)逐抽样要求零负加速。当前代码中的 M2 限制和旧面板判定仍待 R2/R3 实施，不能直接用旧汇总结论签发检查点 D。
 
 ## Q07a 硬件规划器收敛，实卡暂停
 
