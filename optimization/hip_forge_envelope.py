@@ -128,6 +128,10 @@ def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_siz
     if reviewed:
         require(data["recovery_sha256"]==digest([abi.task_hash,variants.get("__stream__"),recovery,*extra]),
                 "changed recovery evidence")
+    # Try the sealed parallel variant before C0 only after a routed ELF spill.
+    # Its normal post-B position remains available for numerical recovery.
+    if extra and rid in variants and context.get("arm") in ("M","S"):
+        candidates.append(("route_spill",extra[0]))
     if "__stream__" in variants and (not reviewed or dims[-1]>8192 or rid in variants):
         candidates.append(("stream",variants["__stream__"]))
     candidates.extend([(data["origin"],variants["__default__"]),("B",data["safety"])])
@@ -147,7 +151,11 @@ def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_siz
     terms = dims[-1] if sensitive else 0
     trace, seen = [], set()
     for label, item in candidates:
-        if label in ("numeric_recovery","parallel_recovery") and not any(
+        if label == "route_spill":
+            if not trace or trace[-1]["path"] != "route" or trace[-1]["reason"] != "spill":
+                continue
+            label = "parallel_recovery"
+        elif label in ("numeric_recovery","parallel_recovery") and not any(
                 t["source"]==data["safety"]["source_sha256"] and t["reason"]=="numeric_failure" for t in trace):
             continue
         variant = unpack(item)

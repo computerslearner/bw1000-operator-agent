@@ -86,6 +86,46 @@ def test_no_research_or_timing_selection():
     assert len(calls) == 3
 
 
+@pytest.mark.parametrize("failure", ["vgpr_spill_count", "sgpr_spill_count"])
+def test_sealed_parallel_before_origin_only_after_route_spill(failure):
+    from optimization.hip_forge_envelope import dispatch, pack
+    from optimization.hip_multishape import classify_operator_shape
+    safe = build_safe_portfolio("matmul_v1")
+    base = safe.variants["__default__"]
+    dims = task_shapes(safe.task_key)[0]["values"]
+    rid = classify_operator_shape(safe.task_key,dims)["regime_id"]
+    origin = replace(base,hip_source=base.hip_source+"\n// origin")
+    route = replace(base,regime_id=rid,hip_source=base.hip_source+"\n// route")
+    trial = replace(safe,variants={"__default__":origin,rid:route})
+    ctx = dict(task_key=safe.task_key,task_hash=safe.task_hash,pci="test",arm="M")
+    data = pack(trial,safe,ctx,"id","C0")
+    stamp = digest(data)
+    def run(first, parallel=None):
+        checked = []
+        def build(abi,v,shape):
+            info = first if v==route else resources()
+            if v.primitive_id=="parallel_cyclic_order" and parallel=="spill":
+                info = resources(**{failure:1})
+            return v, {"resources":info}
+        def check(v):
+            checked.append(v.primitive_id)
+            return dict(passed=not (v.primitive_id=="parallel_cyclic_order" and parallel=="wrong"))
+        kernel, trace = dispatch(data,stamp,ctx,dims,build=build,check=check)
+        assert digest(data)==stamp
+        return kernel,[(r["path"],r["reason"]) for r in trace],checked
+    spill = resources(**{failure:1})
+    kernel, trace, checked = run(spill)
+    assert kernel.source_sha256 == data["parallel_recovery"]["source_sha256"]
+    assert trace == [("route","spill"),("parallel_recovery",None)]
+    assert checked == ["parallel_cyclic_order"]
+    for case,reason in [("spill","spill"),("wrong","numeric_failure")]:
+        kernel, trace, checked = run(spill,case)
+        assert kernel==origin and trace==[("route","spill"),("parallel_recovery",reason),("C0",None)]
+        assert len(checked)==(1 if case=="spill" else 2)
+    assert run({})[1]==[("route","unknown_elf"),("C0",None)]
+    assert run(resources())[1]==[("route",None)]
+
+
 def test_expansion_disjoint_and_routable():
     from optimization.hip_forge_envelope import extra_shapes
     from optimization.hip_multishape import classify_operator_shape
