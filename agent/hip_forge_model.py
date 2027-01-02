@@ -85,6 +85,13 @@ def strip_reasoning(content):
 
 
 def check_schema(value,schema):
+    if set(schema)=={"anyOf"}:
+        for branch in schema["anyOf"]:
+            try:
+                return check_schema(value,branch)
+            except ValueError:
+                continue
+        raise ValueError("not a legal enum combination")
     types={"object":(dict,), "string":(str,), "integer":(int,), "array":(list,),
            "boolean":(bool,), "number":(float,int),"null":(type(None),)}
     if "type" in schema and type(value) not in types[schema["type"]]:

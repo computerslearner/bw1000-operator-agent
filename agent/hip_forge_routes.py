@@ -73,6 +73,38 @@ def tile_domain(keys, domains, rejected=None):
                 one_field_repairs={k:sorted(v) for k,v in repairs.items()})
 
 
+def conditional_tiles(spec):
+    """Union of exact rectangular subsets, with ordinary named fields in every reply.
+
+    Merge rows along one axis only if every other axis is identical. Grouping
+    does not fill holes in the legal set or resolve a proposal for the model.
+    """
+    from agent.hip_forge_roles import schema
+    props = spec["properties"]
+    fields = tuple((k,tuple(props[k]["enum"])) for k in
+                   ("pipeline","bk","precision","b_layout","pad_a","pad_b") if k in props)
+    keys = props["launch_tuple"]["enum"]
+    axes = ["launch_tuple",*(k for k,_ in fields)]
+    boxes = [((key,),*((v[name],) for name,_ in fields))
+             for key in keys for v in _tile_completions(key,fields)]
+    if not boxes:
+        raise ValueError("empty tile grammar")
+    for i in [0,*range(len(axes)-1,0,-1)]:
+        groups = {}
+        for row in boxes:
+            groups.setdefault(row[:i]+row[i+1:],[]).extend(row[i])
+        boxes = [rest[:i]+(tuple(values),)+rest[i:] for rest,values in groups.items()]
+    branches = []
+    for row in boxes:
+        sub = dict(props)
+        for name,values in zip(axes,row,strict=True):
+            sub[name] = dict(props[name],enum=list(values))
+        # Determine the geometry before narrowing bank layout or depth.
+        order = ["ticket","action","launch_tuple","bk"]
+        branches.append(schema({k:sub[k] for k in dict.fromkeys(order+list(sub))}))
+    return {"anyOf":branches}
+
+
 def tile_options(group, domains):
     """Correlate tile and wave grid using the existing 16x16 fragment geometry.
 

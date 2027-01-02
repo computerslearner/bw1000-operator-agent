@@ -262,6 +262,46 @@ def test_layout_depth_is_an_explicit_model_choice(pipeline):
     assert min(opt["analytical_roofline"]["min_useful_output_pct"].values()) < 100
 
 
+@pytest.mark.parametrize("pipe",["reg_prefetch","double_buffer","kmajor_prefetch"])
+def test_wire_grammar_exactly_preserves_legal_multifield_choices(pipe):
+    from itertools import product
+    from agent.hip_forge_model import check_schema
+    from agent.hip_forge_routes import check_tile, conditional_tiles
+    from agent.hip_forge_actions import proposal_schema,decode_proposal
+    props=proposal_schema("matmul_v1","catalog/pipeline="+pipe,"challenge")["properties"]
+    options=dict(launch_order=["bm","bn","wm","wn"],
+                 launch_tuple=["128/128/2/2","64/64/4/4","128/128/1/1"])
+    for field in options["launch_order"]:
+        del props[field]
+    props["launch_tuple"]=roles.enum(options["launch_tuple"])
+    wire=conditional_tiles(roles.schema(props))
+    fields=[k for k in props if k in ("pipeline","bk","b_layout","pad_a","pad_b","precision","launch_tuple")]
+    def combos(p):
+        return set(product(*(p[k]["enum"] for k in fields)))
+    valid=set()
+    all_options=combos(props)
+    for values in all_options:
+        try:
+            check_tile(decode_proposal(dict(zip(fields,values)),options))
+            valid.add(values)
+        except ValueError:
+            pass
+    assert valid and all_options-valid
+    allowed=set()
+    for block in wire["anyOf"]:
+        p=block["properties"]
+        assert set(p)==set(props) and p["action"]==props["action"]
+        allowed.update(combos(p))
+        example={k:v["enum"][0] if "enum" in v else "ok" for k,v in p.items()}
+        roles.validate(example,wire)
+        check_schema(example,wire)
+    assert allowed==valid
+    bad=dict(example,**dict(zip(fields,next(iter(all_options-valid)))))
+    for fn in [roles.validate,check_schema]:
+        with pytest.raises(ValueError):
+            fn(bad,wire)
+
+
 def test_packing_costs_are_geometry_not_measured_occupancy():
     table = routes.packing_costs(options(), {"rows_per_block":[1,2,4]})
     assert table["by_rows_per_block"]["1"] == [200,100.,16.7]

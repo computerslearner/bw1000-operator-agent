@@ -49,6 +49,9 @@ def schema(props):
 
 
 def validate(record, spec):
+    if set(spec)=={"anyOf"}:
+        from agent.hip_forge_model import check_schema
+        return check_schema(record,spec)
     props = spec["properties"]
     require(isinstance(record, dict) and record.keys() == props.keys(), "missing or extra response fields")
     for key, sub in props.items():

@@ -631,6 +631,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
             if arm == "M2":
                 payload = m2_coder_payload(payload, history, group)
         payload.update(ticket=tag, repairs_remaining=repairs-attempt)
+        if hardware and arm != "M2" and options.get("constraints"):
+            spec = routes.conditional_tiles(spec)
         role = "single_agent" if arm == "S" else ("debugger" if attempt else "coder")
         prompt = proposal_prompt(action, repair=attempt > 0, single=arm == "S")
         if mechanism == "custom_hip_patch/launch_body":

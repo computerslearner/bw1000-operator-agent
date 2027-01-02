@@ -88,7 +88,9 @@ def account(folder,ctx,count):
             require(role == call["role"] == expected and call["payload"] == digest(payload)
                     and call["prompt"] == digest(system) and call["schema"] == digest(schema), "role or payload drift")
             if arm=="K" and name.startswith("code-"):
-                require(schema["properties"]["action"]["enum"]==["instantiate_skeleton"],"K source override")
+                branches = schema.get("anyOf",[schema])
+                require(branches and all(b["properties"]["action"]["enum"]==["instantiate_skeleton"]
+                                         for b in branches),"K source override")
         total.charge(state)
         requests += 1
     usage = dict(total.token_snapshot(),requests=requests,tokens=total.tokens,unknown_usage=total.unknown)
