@@ -146,6 +146,20 @@ def m2_choices(group):
         0 if m.startswith("split/") else 1 if m == MASKED_B_SLOT else 2))
 
 
+def bind_edits(group, bodies):
+    """Joint route grammar names an actual operation, never an arbitrary line in the file."""
+    from agent.hip_forge_local import edit_anchors
+    sites = {m: edit_anchors(body) for m, body in bodies.items() if body}
+    expanded = []
+    for route in group["routes"]:
+        mechanism = route.split("|", 1)[1]
+        if mechanism.startswith("slot_patch/"):
+            expanded.extend(route+"|"+key for key in sites.get(mechanism, {}))
+        else:
+            expanded.append(route)
+    group.update(routes=expanded, edit_sites=sites)
+
+
 def m2_schema(groups, *, hardware=False):
     fields = {}
     for i, rid in enumerate(sorted(groups) if hardware else m2_order(groups)):
@@ -173,7 +187,7 @@ def m2_steps(groups, raw, *, stage, hardware=False):
         require(hypothesis, "missing group hypothesis")
         joint = hardware and groups[rid].get("routes")
         if joint:
-            tag, choice = raw[f"route_{i}"].split("|",1)
+            tag, choice, *site = raw[f"route_{i}"].split("|")
         else:
             choice = raw[f"choice_{i}"]
         steps.append({"choice": rid + "::" + choice, "hypothesis": hypothesis,
@@ -183,6 +197,8 @@ def m2_steps(groups, raw, *, stage, hardware=False):
             steps[-1]["bottleneck"], steps[-1]["strategy"] = (tag if joint else raw[f"tag_{i}"]).split("/")
             if joint:
                 steps[-1]["route"] = raw[f"route_{i}"]
+                if site:
+                    steps[-1]["edit_anchor"] = groups[rid]["edit_sites"][choice][site[0]]
     return sorted(steps, key=lambda r: (r["rank"], groups[target_of(r["choice"])[0]]["weakest"]))
 
 
@@ -419,7 +435,8 @@ HW_PLAN = (
     "from the joint routes and idea_i=one numeric reason and change in <20 words. Coder sets free knobs. "
     "First cover weak, high-IQR controls and large wall gaps. Resolve unblocks and measured split/ conflicts. "
     "For refinement prefer a relevant slot_patch/ for local code, e.g. lane indexing or load scheduling. "
-    "Use a fixed-launch edit only if you can name a concrete executable change inside that body. "
+    "A slot route ends in |line from edit_sites. In idea_i name the expression and its concrete "
+    "replacement or reordering. If you cannot state a different implementation, choose a catalog route. "
     "Reserve the single custom_hip_patch for a missing capability and name it. "
     "Check source_syntax: a width knob without wide types may do nothing. Aligned wide packets reduce load "
     "instructions. Caching avoids rereads but costs live state. Dependent work spanning waves pays for "
@@ -664,6 +681,8 @@ def hw_plan_payload(current, groups, history, stage, remaining, *, preview=None)
                "source_ref": ref, "bottleneck_profile": _decision_profile(g)}
         if g.get("routes"):
             row["routes"] = g["routes"]
+        if g.get("edit_sites"):
+            row["edit_sites"] = g["edit_sites"]
         if g["unblocks"]:
             row["unblocks"] = g["unblocks"]
         if g["pending"]:
@@ -680,7 +699,7 @@ def hw_plan_payload(current, groups, history, stage, remaining, *, preview=None)
             for family, types in traits.items():
                 syntax.setdefault(family, set()).update(types)
         for m in g["mechanisms"]:
-            if m.startswith("slot_patch/"):
+            if m.startswith("slot_patch/") and m not in g.get("edit_sites", {}):
                 body = _slot_text(parent.hip_source, m.split("/",1)[1])
                 if body:
                     row.setdefault("fixed_launch_edits", {})[m] = _excerpt(body.strip(), 240)
@@ -754,9 +773,13 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
                 data["analytical_roofline"] = tiles
     elif mechanism.startswith("slot_patch/"):
         slot = mechanism.split("/", 1)[1]
-        from agent.hip_forge_local import edit_contract
+        from agent.hip_forge_local import edit_contract, edit_context
         data["only_editable_body"] = _slot_text(parent.hip_source, slot)
         data["edit_contract"] = edit_contract(data["only_editable_body"] or "")
+        if "edit_anchor" in decision:
+            data["intent"]["edit_anchor"] = decision["edit_anchor"]
+            data["parent"]["source"] = edit_context(parent.hip_source, data["only_editable_body"])
+            data["edit_contract"] += " Return the entire edited body. Identical tokens end the turn."
         if slot.startswith(PREFIX):
             data["scope"] = ("Only replace straight-line statements INSIDE the indicated loop. Header, "
                              "index, guards and braces stay fixed. No control flow, barriers or shuffles.")

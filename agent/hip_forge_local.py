@@ -21,6 +21,38 @@ def same_code(before, after):
     return tokens(before) == tokens(after)
 
 
+def edit_anchors(body):
+    """Reference executable lines in the current span. The Judge names one change site."""
+    clean = _strip_cpp_comments_and_strings(body)
+    candidates = [(i, line.strip()) for i, line in enumerate(clean.splitlines(), 1)
+                  if not line.lstrip().startswith("#") and re.search(r"\w", line)
+                  and re.search(r"[=;(]", line)]
+    # Bound the grammar even for long unrolled bodies. Prefer address and arithmetic sites.
+    candidates.sort(key=lambda item: ("[" not in item[1] and "return" not in item[1],
+                                      "=" not in item[1]))
+    return {str(i): line[:180] for i, line in candidates[:3]}
+
+
+def edit_context(source, body):
+    """Small read-only slice around a unique editable span, plus referenced definitions."""
+    if not body or source.count(body) != 1 or len(source) <= 1800:
+        return source
+    left, _, right = source.partition(body)
+    before, after = left.splitlines(), right.splitlines()
+    names = set(re.findall(r"\b[A-Za-z_]\w*\b", _strip_cpp_comments_and_strings(body)))
+    names.difference_update("int float const auto unsigned for if return else static_cast reinterpret_cast".split())
+    relevant = []
+    for line in reversed(before[:-6]):
+        tokens = names.intersection(re.findall(r"\b[A-Za-z_]\w*\b", line))
+        if tokens and not line.strip().startswith("//") and len(line) <= 200:
+            relevant.append(line)
+            names.difference_update(tokens)
+            if not names or len(relevant) >= 8:
+                break
+    return "\n".join([*reversed(relevant), "/* surrounding context */", *before[-6:],
+                      "/* editable body omitted */", *after[:6]])
+
+
 def edit_contract(body):
     if re.search(r"\bmake_\w+2\s*\(\s*(\w+)\s*/\s*(\w+)\s*,\s*\1\s*%\s*\2\s*\)",body):
         return ("Preserve a bijection between the linear range and the two output axes. Find each "

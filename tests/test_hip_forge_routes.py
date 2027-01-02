@@ -140,7 +140,8 @@ def test_joint_plan_to_live_factory(task):
         assert actual["bm"] % (16*actual["wm"]) == 0
 
 
-def test_noop_repair_is_bounded_without_build(tmp_path,monkeypatch):
+@pytest.mark.parametrize("changed",[False, True])
+def test_noop_ends_turn_but_real_error_gets_one_repair(tmp_path,monkeypatch,changed):
     from unittest.mock import Mock
     from types import SimpleNamespace
     parent = SimpleNamespace(hip_source="unchanged",launch_spec=SimpleNamespace(to_dict=lambda:{}))
@@ -153,11 +154,14 @@ def test_noop_repair_is_bounded_without_build(tmp_path,monkeypatch):
                         edit_contract="preserve output",tried_knobs_by_target={"g":[]}))
     def answer(*args,**kw):
         if kw["role"]=="debugger":
-            assert "Unchanged" in args_payload[-1]["diagnostic"]
+            assert "bad type" in args_payload[-1]["diagnostic"]
+        elif changed:
+            return dict(ticket=kw["payload"]["ticket"], action="slot_patch",slot_id="edit",replacement_code="x+=z;")
         return dict(ticket=kw["payload"]["ticket"], action="slot_patch",slot_id="edit",replacement_code="x += y;")
     args_payload = []
     monkeypatch.setattr(search,"save",lambda p,data:args_payload.append(data))
     monkeypatch.setattr(search,"invoke",Mock(side_effect=answer))
+    monkeypatch.setattr(search,"materialize_action",Mock(side_effect=ValueError("bad type")))
     monkeypatch.setattr(search,"run_challenge",Mock(side_effect=AssertionError))
     locked = dict(regime="g",mechanism="slot_patch/edit",source="live")
     record = {}
@@ -166,7 +170,9 @@ def test_noop_repair_is_bounded_without_build(tmp_path,monkeypatch):
         history=[],budget=None,folder=tmp_path,locked=locked,record=record,
         decision=dict(bottleneck="unknown",strategy="inspect",stage=2,hypothesis="test",batch="held"))
     assert record["reasons"][0]=="unchanged_route"
-    assert [x["role"] for x in record["attempts"]]==["coder","debugger"]
+    assert [x["role"] for x in record["attempts"]]==(["coder","debugger"] if changed else ["coder"])
+    assert search.materialize_action.call_count == int(changed)
+    assert args_payload[-1]["stage"] == "gate0_unchanged_slot"
     search.run_challenge.assert_not_called()
 
 
@@ -199,3 +205,22 @@ def test_recovery_uses_existing_paid_work_without_changing_hypotheses():
     plan = [dict(choice="other::catalog/a"),dict(choice="g::catalog/b", events=["retry_whole_group"])]
     assert search.hw_next(plan,[])["choice"]=="g::catalog/b"
     assert plan==[dict(choice="other::catalog/a")]
+
+
+def test_bound_edit_anchor_and_local_context():
+    body = "    total += values[i];\n"
+    prefix = "float total = 0;\n" + "    unrelated();\n"*450
+    source = prefix + "for (int i=0; i<n; ++i) {\n" + body + "}\nwrite(total);\n"
+    ctx = local.edit_context(source, body)
+    assert "float total" in ctx and "i<n" in ctx and "write(total)" in ctx
+    assert len(ctx) < 2000 and body.strip() not in ctx
+    g = group()
+    g["routes"] = ["memory_or_coalescing_bound/coalesce|slot_patch/edit"]
+    roles.bind_edits(g, {"slot_patch/edit":body})
+    assert len(g["routes"])==1
+    raw = dict(route_0=g["routes"][0],rank_0=1,idea_0="reorder independent reads at values[i]")
+    step, = roles.m2_steps({"g":g},raw,stage=2,hardware=True)
+    assert step["choice"]=="g::slot_patch/edit"
+    assert step["edit_anchor"]==body.strip()
+    assert not local.edit_anchors("  // a = b;\n#pragma unroll\n{}")
+    assert local.edit_anchors("return make_uint2(k / n, k % n);")

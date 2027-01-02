@@ -18,7 +18,7 @@ from agent.hip_forge_arms import build_split, freeze_plan, read_step, split_pool
 from analysis.hip_forge_mechanism import difference
 from agent.hip_forge_promotion import challenge, checked_subset, inspect_unchanged, preserved
 from agent.hip_forge_roles import (
-    HW_CODE, HW_PLAN, JUDGE, ModelFailure, binding, choices, duplicate_rejection, hw_coder_payload,
+    HW_CODE, HW_PLAN, JUDGE, ModelFailure, _slot_text, bind_edits, binding, choices, duplicate_rejection, hw_coder_payload,
     hw_plan_payload, hw_write_feedback, invoke, judge_payload, judge_schema,
     M2_PLAN, m2_coder_payload, m2_plan_payload, m2_schema, m2_steps, proposal_identity, proposal_memory, repair_binding,
     target_of, validate, verify_binding,
@@ -421,10 +421,13 @@ def hw_routes(current, groups, history, bundle):
                 ranges[mechanism] = [[min(v),max(v)] for v in counts]
                 if opt["source_syntax"]:
                     syntax[mechanism] = sorted({t for x in opt["source_syntax"].values() for t in x["wide_types"]})
-        choices = routes.menu(group,domains)
-        if choices:
-            allowed = list(dict.fromkeys(c.split("|",1)[1] for c in choices))
-            planned[rid] = dict(group, routes=choices, mechanisms=allowed)
+        item = dict(group, routes=routes.menu(group,domains))
+        source = variant_for(current, rid).hip_source
+        bind_edits(item, {m: _slot_text(source, m.split("/",1)[1]) for m in group["mechanisms"]
+                          if m.startswith("slot_patch/")})
+        if item["routes"]:
+            allowed = list(dict.fromkeys(c.split("|")[1] for c in item["routes"]))
+            planned[rid] = dict(item, mechanisms=allowed)
             previews[rid] = tuple({k:v for k,v in d.items() if k in allowed} for d in (ranges,syntax))
     return planned, previews
 
@@ -563,10 +566,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
                            diagnostic="Unchanged executable tokens. Edit this span, preserving its contract. "
                                       + payload["edit_contract"])
             save(step / "rejection.json", failure)
-            if attempt == repairs:
-                record["reasons"] = ["unchanged_route",log["stage"]]
-                return None
-            continue
+            record["reasons"] = ["unchanged_route",log["stage"]]
+            return None
         if actual in rejected:
             log["stage"] = "gate0_repeated_failure"
             save(step / "rejection.json", {"stage": log["stage"], "binding": check_id,
