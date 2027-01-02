@@ -492,10 +492,11 @@ class OpenAICompatTransport:
             body = self.profile.request(role, system_prompt, user_payload, schema, seed=self.seed,
                                         temperature=self.temperature, max_tokens=max_tokens, thinking=active)
         if generation_plan is not None:
+            field = "thinking_budget" if self.profile and self.profile.thinking_channel == "dashscope" else "thinking_token_budget"
             if (self.thinking!="selective" or role not in ("gen_coder","gen_debugger")
-                    or not 512 <= generation_plan["reasoning_cap"] <= body.get("thinking_token_budget",0)):
+                    or not 512 <= generation_plan["reasoning_cap"] <= body.get(field,0)):
                 raise ValueError("invalid generation reasoning allocation")
-            body["thinking_token_budget"] = generation_plan["reasoning_cap"]
+            body[field] = generation_plan["reasoning_cap"]
         req_sha = _write_json(receipt_dir / "request.json", body)
         state: dict[str, Any] = {
             "role": role,

@@ -12,6 +12,13 @@ from agent.hip_forge_search import protection
 
 
 class CohortTests(unittest.TestCase):
+    def test_registered_main_placements(self):
+        cfg=cohort()
+        self.assertEqual(cfg["separation"],"checkpoint_d")
+        for row in cfg["tasks"].values():
+            self.assertEqual(row["pci"],{6:"0000:bf:00.0",7:"0000:9e:00.0"}[row["card"]])
+            self.assertEqual(row["safety"],"q08-d-main/observations/q02")
+
     def test_sealed_panel_order_and_budget(self):
         config = cohort()
         self.assertNotIn("draws", config)

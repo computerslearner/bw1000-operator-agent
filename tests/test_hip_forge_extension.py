@@ -12,6 +12,8 @@ def test_public_extension_deployment(tmp_path):
     dest = tmp_path/"independent"/"repo"
     placements = stage(dest)
     assert {"fused_residual_layernorm_fp16_public","sdpa_fp16_public"} <= placements.keys()
+    assert sorted(r["card"] for r in placements.values())==[6,6,7,7]
+    assert all(r["safety"]=="q08-d-public/observations/q02" for r in placements.values())
     for name in ("device_mapping.json","environment.json","packages.txt","activate.sh"):
         assert (dest/"env"/name).read_bytes()==(ROOT/"env"/name).read_bytes()
     script = """

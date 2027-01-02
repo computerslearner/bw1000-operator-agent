@@ -40,10 +40,12 @@ def seal(engine, safety, start, context, out):
         require(ctx.get("arm") in ("M","K","F","S") and ctx["commit"]==context["commit"],
                 "foreign mainline search")
         store, origin = engine.store, ctx["p0"]
+    from agent.hip_forge_checkpoint import verify_record
+    seal_pin = verify_record(root,run,"search")
     require(ctx == read(root/"context.json") and ctx.get("planner") == "hw_bottleneck"
             and result["origin"] == origin
             and all(ctx[k] == context[k] for k in ("pci","task_key","task_hash","shape_set_sha256"))
-            and run["within_budget"] and not run["formal_performance_eligible"], "foreign search")
+            and run["within_budget"] and (not seal_pin or pin is None), "foreign search")
     marker = Path(result["selected"]).resolve(strict=True)
     require(marker.is_relative_to(root), "wrong terminal marker")
     selected, prev = restore(marker,store,context=ctx,read_only=True,allow_assisted=origin=="B")

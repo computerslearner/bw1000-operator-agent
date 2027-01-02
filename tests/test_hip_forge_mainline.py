@@ -29,6 +29,42 @@ def test_mainline_accepts_exact_start_and_mode(tmp_path, arm, thinking, origin):
                 plan({**args,**changes},root)
 
 
+def test_d_registration_only_releases_verified_members(tmp_path):
+    from agent.hip_forge_checkpoint import checkpoint, eligible
+    from agent.hip_forge_runtime import sha
+    root=tmp_path/"formal"
+    out=root/"observations/q07/task-d0-M-selective"
+    ctx=dict(commit="frozen",task_key="task",pci="pci",index=0,arm="M",
+             model_profile="qwen-local",thinking="selective",origin_thinking="selective")
+    save(root/"deployment.json",{"commit":"frozen"})
+    seal=tmp_path/"checkpoint-d/manifest.json"
+    row=dict(ctx,experiment="search")
+    manifest=dict(commit="frozen",q08_passed=True,
+                  deployments={"formal":dict(sha256=sha(root/"deployment.json"),members={
+                      "observations/q07/task-d0-M-selective":row})})
+    save(seal,manifest)
+    pin=sha(seal)
+    with pytest.raises(ValueError):
+        checkpoint(root,out,ctx,"search",pin)
+    seal.chmod(0o444)
+    assert checkpoint(root,out,ctx,"search",pin)==pin
+    assert eligible("search",{"release":True},True,pin)
+    assert not eligible("search",{"release":False},True,pin)
+    assert not eligible("search",{"release":True},False,pin)
+    assert not eligible("generation",{"release":True},True,pin)
+    assert not eligible("search",{"release":True},True,None)
+    for change in (dict(pci="wrong"),dict(commit="changed"),dict(arm="K"),
+                   dict(index=2),dict(model_profile="remote"),dict(origin_thinking="on")):
+        with pytest.raises(ValueError):
+            checkpoint(root,out,dict(ctx,**change),"search",pin)
+    for digest_ in [None,"tampered"]:
+        with pytest.raises(ValueError):
+            checkpoint(root,out,ctx,"search",digest_)
+    with pytest.raises(ValueError):
+        checkpoint(root,out.with_name("other"),ctx,"search",pin)
+    seal.chmod(0o600)
+
+
 def test_restricted_menu_never_discovers_loop_edit():
     perms={"family":["catalog/vec_width=4","slot_patch/test","custom_hip_patch"]}
     assert hw_menu(None,perms,[],stage=2,arm="K")=={"family":["catalog/vec_width=4"]}

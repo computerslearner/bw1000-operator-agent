@@ -47,8 +47,8 @@ def stage(dest: Path):
         identities[key] = dict(task_id=task.task_id,spec_version=task.spec_version,numeric_profile=task.numeric_profile)
         if key != task.key or key in cfg["tasks"] or len(set(module.public_shapes)) != 10:
             raise ValueError("expected a new contract and ten distinct public rows")
-        card = 4 + i%4
-        placements[key] = dict(card=card,pci=cards[card],safety=dest.parent.name+"/observations/q02")
+        card = (6,7)[i%2]
+        placements[key] = dict(card=card,pci=cards[card],safety="q08-d-public/observations/q02")
         directory = dest/"tasks"/key
         directory.mkdir(parents=True)
         shutil.copyfile(ref,directory/"reference.py")

@@ -340,6 +340,15 @@ def worker(args):
         context["arm"] = "M"
         if args["experiment"] != "live":
             context["test_channel"] = args["experiment"]
+    from agent.hip_forge_checkpoint import checkpoint, eligible, verify_record
+    pin = checkpoint(ROOT.parent, out, context, args["experiment"],
+                     os.environ.get("HIP_FORGE_CHECKPOINT_SHA256"))
+    if pin and args["experiment"] in ("search", "expand", "undo"):
+        parent = Path(args["start"]).resolve(strict=True)
+        kind = "generation" if args["experiment"] == "search" else "search"
+        require(parent.parents[2] == ROOT.parent and
+                verify_record(parent, read(parent/"result.json"), kind) == pin,
+                "foreign checkpoint D parent")
     save(out / "context.json", context)
     begin = time.monotonic()
     if panel:
@@ -401,7 +410,9 @@ def worker(args):
         extra.update(usage=usage, within_budget=within_budget(bounds, usage, spent), limits=bounds)
     save(out / "result.json", {"context": context, "initial": summary, "safety_id": safety_id,
                                "safety_verification": sha(verification),
-                               "elapsed": spent, "formal_performance_eligible": False, **extra})
+                               "elapsed": spent, "checkpoint_d": pin,
+                               "formal_performance_eligible": eligible(args["experiment"], summary,
+                                                                    extra.get("within_budget",True),pin), **extra})
     require(extra.get("within_budget", True), "unaccounted cost or budget exceeded")
     print(key, args["experiment"], summary.get("origin"), summary.get("attempts"), flush=True)
 

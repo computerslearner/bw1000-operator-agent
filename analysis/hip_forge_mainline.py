@@ -55,7 +55,7 @@ def account(folder,ctx,count):
             from agent.hip_forge_usage import generation_reserve
             initial = file.parent.name=="proposal-0" and file.parent.parent.name=="chain-0"
             require(ctx["thinking"]=="selective" and role in ("gen_coder","gen_debugger")
-                    and not arm and (not profile or profile.thinking_channel=="vllm")
+                    and not arm and (not profile or profile.thinking_channel in ("vllm","dashscope"))
                     and 0<=reserve["elapsed"]<=reserve["seconds"]
                     and reserve==generation_reserve(reserve["seconds"],reserve["elapsed"],initial)
                     and reserve["reasoning_cap"]>=512, "incorrect generation reserve")
@@ -73,7 +73,8 @@ def account(folder,ctx,count):
             expected = profile.request(role,system,payload,schema,seed=ctx["seed"],temperature=0.2,
                                        max_tokens=cap,thinking=active)
             if reserve is not None:
-                expected["thinking_token_budget"] = reason_cap
+                field = "thinking_budget" if profile.thinking_channel=="dashscope" else "thinking_token_budget"
+                expected[field] = reason_cap
             require(req == expected and state["base_url"] == profile.base_url.rstrip("/"),"provider mismatch")
         else:
             require(req["seed"] == ctx["seed"] and req["max_completion_tokens"] == cap
@@ -163,6 +164,7 @@ def verify_fixed(out, plan, portfolio, bounds):
 
 
 def audit(out, *, pilot=False):
+    from agent.hip_forge_checkpoint import verify_record
     from analysis.hip_forge_search_audit import verify_pair, stall_counts
     run = read(out/"result.json")
     ctx, s = run["context"],run["initial"]
@@ -176,7 +178,7 @@ def audit(out, *, pilot=False):
     require(ctx==read(out/"context.json") and ctx["planner"]=="hw_bottleneck"
             and ctx["cohort"]==digest(cfg) and ctx["pci"]==place["pci"]
             and arm in (("M2",) if pilot else ("M","K","F","S"))
-            and out==root/"observations/q07"/(prefix+expected) and not run["formal_performance_eligible"]
+            and out==root/"observations/q07"/(prefix+expected)
             and ctx["commit"]==read(root/"deployment.json")["commit"],"wrong run identity")
     device(out/"device-selection.json",place)
     provenance = read(out/"provenance.json")
@@ -190,6 +192,8 @@ def audit(out, *, pilot=False):
                 and sha(origin/"result.json")==pinned and sha(origin/"C0.json")==provenance["source_hash"],
                 "changed developer comparison")
     start = read(origin/"result.json")
+    seal = verify_record(out,run,"search")
+    require(verify_record(origin,start,"generation")==seal, "different checkpoint D origins")
     first, initial = start["context"],start["initial"]
     device(origin/"device-selection.json",place)
     require(provenance["path"]==str(origin) and provenance["snapshot_id"]==initial["snapshot_id"]
@@ -339,7 +343,8 @@ def audit(out, *, pilot=False):
                 end_to_end=stats["geomean"],vs_p0=ratio(call_times(raw0),times),full_call_us=times,
                 cost=cost,origin_cost=cost0,seconds=run["elapsed"],windows=len(seen),plan=stamp,
                 promotions=sum(r["promote"] for r in s["rounds"]),stop=s["stop"],
-                actions=dict(Counter(r.get("action","none") for r in s["rounds"])),formal_performance_eligible=False,
+                actions=dict(Counter(r.get("action","none") for r in s["rounds"])),
+                formal_performance_eligible=run["formal_performance_eligible"],checkpoint_d=seal,
                 **stats,**stall_counts(offers,s["rounds"],s["stop"]))
 
 

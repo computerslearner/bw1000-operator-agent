@@ -28,7 +28,7 @@ def cohort():
     config = read(CONFIG)
     require(config["model"] == MODEL and config["temperature"] == 0.2
             and config["generation"] == "body" and config["completion_limit"] == 4096
-            and config["prefix"] == 8 and config["separation"] == "development_only",
+            and config["prefix"] == 8 and config["separation"] in ("development_only","checkpoint_d"),
             "changed model or cohort")
     require(len(config["tasks"]) == 10 and len(set(config["core"])) == 4
             and set(config["core"]) < set(config["tasks"]), "changed panel")
@@ -217,7 +217,7 @@ class ChargedGenerator(TokenAccount):
                 or self.charged_tokens + worst > self.bounds["tokens"] or remaining <= 150):
             raise StopBudget("origin reserve")
         if (self.thinking == "selective" and kwargs["role"] in ("gen_coder","gen_debugger")
-                and getattr(getattr(self.inner,"profile",None),"thinking_channel","vllm")=="vllm"):
+                and getattr(getattr(self.inner,"profile",None),"thinking_channel","vllm") in ("vllm","dashscope")):
             from agent.hip_forge_usage import generation_reserve
             reserve = generation_reserve(self.bounds["seconds"],round(elapsed,3),self.requests==0)
             if reserve["reasoning_cap"] < 512:
