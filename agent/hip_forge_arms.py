@@ -141,6 +141,16 @@ def read_step(path, stamp, context, number, allowed):
     return decision
 
 
+def fixed_profile(initial, rows):
+    """After a split use only the initial evidence for the remaining public geometry."""
+    ids = {r["shape_id"] for r in rows}
+    profile = initial["bottleneck_profile"]
+    keep = [(r,s) for r,s in zip(initial["details"],profile["shapes"],strict=True) if r["shape"] in ids]
+    require(len(keep)==len(ids) and keep,"changed fixed geometry")
+    return dict(initial, details=[r for r,_ in keep],
+                bottleneck_profile=dict(profile,shapes=[s for _,s in keep]))
+
+
 def split_pool(current, receipt, history, *, rebase=False):
     """A prior partial success can only propose a new whole challenge, never install a result."""
     pool = {}

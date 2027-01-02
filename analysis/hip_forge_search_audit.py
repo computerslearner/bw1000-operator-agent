@@ -414,6 +414,12 @@ def trajectory(out, *, partial=False):
     require(complete or partial, "incomplete trajectory")
     ctx = read(out / "context.json")
     arm, task = ctx["arm"], ctx["task_key"]
+    if ctx.get("planner") == "hw_bottleneck" and arm in ("M","K","F","S"):
+        from analysis.hip_forge_mainline import audit
+        if partial:
+            return dict(partial=True,arm=arm,task=task,index=ctx["index"],
+                        settled=len(list(out.glob("round-*/settled.json"))),eligible=False)
+        return audit(out)
     from_dir = out.parent / (stem(task, ctx["index"]) + "origin")
     initial = origin(from_dir)
     placement = cohort()["tasks"][task]

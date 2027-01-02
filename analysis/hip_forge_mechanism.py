@@ -94,6 +94,45 @@ def difference(parent, trial, *, left, right, rid, action, before=None, after=No
                                         and action in ("slot_patch", "custom_hip_patch"))}, diff
 
 
+def undo_candidates(rows):
+    """Only promoted, executable edits at unchanged launch geometry admit a local inverse."""
+    return [r for r in rows if r.get("promote") and r.get("action") in ("slot_patch","custom_hip_patch")
+            and r.get("isa_delta") and all(v["same_launch"] for v in r["isa_delta"].values())
+            and any(not v["same_text"] for v in r["isa_delta"].values())]
+
+
+def undo_run(engine, start, context, out):
+    from agent.hip_forge_runtime import restore
+    from analysis.hip_forge_mainline import audit
+    audited = audit(start)
+    run = read(start/"result.json")
+    ctx, result = run["context"],run["initial"]
+    require(ctx["arm"]=="M" and all(ctx[k]==context[k] for k in ("task_key","pci","commit","task_hash")),
+            "foreign undo parent or PCI")
+    def load(marker):
+        return restore(Path(marker),engine.store,context=ctx,allow_assisted=ctx["p0"]=="B",read_only=True)
+    final,_ = load(result["selected"])
+    rows = result["rounds"]
+    eligible = []
+    for record in undo_candidates(rows):
+        i, rid = record["round"],record["target"]
+        trial,right = load(record["checkpoint"])
+        if variant_for(final,rid) != variant_for(trial,rid):
+            continue
+        parent,left = load(rows[i-2]["checkpoint"] if i>1 else start/"start.json")
+        require(record["parent_id"] == left["candidate_id"] and left["pci"] == right["pci"] == ctx["pci"],
+                "unpaired source edit")
+        facts,_ = difference(parent,trial,left=left,right=right,rid=rid,action=record["action"])
+        if facts["eligible_for_review"]:
+            eligible.append((i,parent,trial,left,right,rid,facts["slot"]))
+    summary = dict(origin="local_undo",source=audited["source"],eligible=len(eligible),
+                   model_requests=0,search_writeback=False,formal_performance_eligible=False)
+    if eligible:
+        i,parent,trial,left,right,rid,slot = eligible[0]
+        summary.update(round=i,comparison=reversal(engine,parent,trial,left,right,rid,out/"comparison",slot=slot))
+    return summary
+
+
 def reversal(engine, parent, trial, left, right, rid, folder: Path, *, slot=None):
     """Compile an actual revert. Fixed-launch edits only. Never return an installable portfolio."""
     before, after = variant_for(parent, rid), variant_for(trial, rid)

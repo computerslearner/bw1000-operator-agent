@@ -99,9 +99,70 @@ def classify(calls):
     return "changed_with_mask" if a != masked else "same_action"
 
 
+def mask_hardware(payload):
+    """Keep geometry, source and the legal route grammar. Remove observations and their derivatives."""
+    masked = deepcopy(payload)
+    for key in ("common_metrics","label_evidence","peers","recent_numeric_failures","last_stall_reason"):
+        masked.pop(key,None)
+    for g in masked["groups"]:
+        for key in ("recent","pending_gain","retry","unblocks","events","analytical_roofline"):
+            g.pop(key,None)
+        profile = g["bottleneck_profile"]
+        g["bottleneck_profile"] = {"shapes":[{"dims":s["dims"]} for s in profile["shapes"]]}
+    return masked
+
+
+def hardware_replay(out, dest, audited):
+    from analysis.hip_forge_mainline import message
+    ctx = read(out/"context.json")
+    require(audited["eligible"] and ctx["arm"] in ("M","M2") and ctx["planner"]=="hw_bottleneck"
+            and not dest.exists() and not dest.resolve().is_relative_to(out.resolve()), "ineligible replay")
+    # First event-driven plan, or the opening plan if no second plan was needed.
+    paths = sorted(p.parent/"judge-0/request.json" for p in out.glob("round-*/batch.json"))
+    if not paths:
+        return {"result":"no_qualifying_observation","requests":0}
+    path = paths[min(1,len(paths)-1)]
+    prompt,payload,spec = message(read(path))
+    masked = mask_hardware(payload)
+    profile = None
+    if ctx.get("model_profile"):
+        from agent.hip_forge_model import registered
+        profile = registered(ctx["model_profile"])
+        require(digest(vars(profile))==ctx["profile_hash"], "provider drift")
+    else:
+        model_check()
+    budget = Ledger(Limits(1,3,192000,900,10,30,1,20),thinking=ctx["thinking"])
+    transport = OpenAICompatTransport(base_url=URL,model=ctx["model"],seed=ctx["seed"],temperature=0.2,
+                                     timeout_s=270,max_retries=0,thinking=ctx["thinking"],profile=profile)
+    order = ORDER[ctx["index"]]
+    save(dest/"branch.json",dict(path=str(path),source=sha(path),original=digest(payload),masked=digest(masked),
+                                 schema=digest(spec),order=order,grammar_kept=True))
+    calls,errors = {},{}
+    for label in order:
+        try:
+            reply = invoke(transport,budget,role="judge",prompt=prompt,
+                           payload=masked if label=="masked" else payload,spec=spec,folder=dest/label,
+                           limit=1536,model=ctx["model"])
+            validate(reply,spec)
+            ordered = sorted((reply[f"rank_{g['i']}"],g["i"],g["group"],reply[f"route_{g['i']}"])
+                             for g in payload["groups"])
+            calls[label] = dict(choice=[[g,r] for _,_,g,r in ordered],reply=digest(reply))
+        except (ModelFailure,StopBudget,ValueError) as exc:
+            errors[label]=type(exc).__name__
+            if budget.unknown:
+                break
+    require(sha(out/"result.json")==audited["source"],"changed original trajectory")
+    result = dict(result=classify(calls),choices=calls,errors=errors,parent_run=audited["source"],
+                  cost=budget.snapshot(),requests=budget.requests,writeback=False,formal_performance_eligible=False)
+    save(dest/"summary.json",result)
+    return result
+
+
 def run(out: Path, dest: Path):
     audited = trajectory(out)
     ctx = read(out / "context.json")
+    if ctx.get("planner")=="hw_bottleneck":
+        return hardware_replay(out,dest,audited)
     require(audited["eligible"] and audited["arm"] == "M" and ctx["task_key"] in cohort()["core"],
             "only complete paired M trajectories")
     require(not dest.exists() and not dest.resolve().is_relative_to(out.resolve()), "unsafe replay directory")

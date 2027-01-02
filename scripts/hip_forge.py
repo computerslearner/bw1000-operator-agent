@@ -22,7 +22,7 @@ from scripts.hip_v7_qwen_baseline import CPU, MODEL, URL, contracts, PROTOCOL_SH
 
 
 ROLE_PROBES = ("roles", "rewrite", "slot", "live", "fixed")
-START_PROBES = ("search", "expand", "calibrate", "schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
+START_PROBES = ("search", "expand", "undo", "calibrate", "schedule", "catalog", "reduction", "reversal", *ROLE_PROBES)
 
 
 def deployment(root):
@@ -342,6 +342,8 @@ def worker(args):
         from agent.hip_forge_protocol import BudgetExpired
         bounds = args["allowances"][args["experiment"]]
         def expired(signum, frame):
+            save(out / "budget-stop.json", dict(context=context,reason="time",limits=bounds,
+                                                formal_performance_eligible=False))
             raise BudgetExpired("maximum card reservation reached")
         signal.signal(signal.SIGALRM, expired)
         signal.setitimer(signal.ITIMER_REAL, bounds["seconds"])
@@ -360,6 +362,9 @@ def worker(args):
         else:
             limits = Limits(2, 10, 140000, 2700, 240, 450, 300, 800)
             summary = run_search(engine, transport, dict(args, calibrate=True), context, out, limits, pilot=True)
+    elif args["experiment"] == "undo":
+        from analysis.hip_forge_mechanism import undo_run
+        summary = undo_run(engine, Path(args["start"]).resolve(strict=True), context, out)
     elif args["experiment"] == "expand":
         from scripts.hip_forge_expand import expand
         summary = expand(engine, safety, args["start"], context, out)

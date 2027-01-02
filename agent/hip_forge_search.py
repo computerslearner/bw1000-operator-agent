@@ -537,7 +537,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     record.update(target=target, mechanism=mechanism, action=action, attempts=[])
     if hardware:
         if arm == "F":
-            group = read(folder.parent/"round-01/offer.json")["groups"][target]
+            from agent.hip_forge_arms import fixed_profile
+            group = fixed_profile(read(folder.parent/"round-01/offer.json")["groups"][target], rows)
         record.update(bottleneck=decision["bottleneck"], strategy=decision["strategy"],
                       profile_sha256=digest(group["bottleneck_profile"]))
     if arm == "M2" or hardware:
