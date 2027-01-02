@@ -13,6 +13,26 @@ def resources(**kw):
                      sgpr_spill_count=0,group_segment_fixed_size=0), **kw)
 
 
+def test_development_expansion_is_read_only_and_pinned_to_terminal_receipt(tmp_path):
+    from scripts.hip_forge_expand import reload_store
+    from agent.hip_forge_generation import save
+    from agent.hip_forge_runtime import sha
+    root=tmp_path/"first/observations/q07/key-d0-HW"
+    ctx=dict(arm="M2",task_key="key",index=0,commit="original",thinking="off")
+    save(tmp_path/"first/deployment.json",dict(commit=ctx["commit"]))
+    save(root/"result.json",dict(context=ctx))
+    pin=sha(root/"result.json")
+    store=reload_store(root,ctx,pin,tmp_path/"independent/repo")
+    assert store.directory==tmp_path/"first/repo/results/source_candidates"
+    assert not store.directory.exists()
+    for meta,stamp in [(ctx,"wrong"),(dict(ctx,arm="M"),pin),(dict(ctx,commit="wrong"),pin),
+                        (dict(ctx,task_key="other"),pin),(dict(ctx,thinking="on"),pin)]:
+        with pytest.raises(ValueError):
+            reload_store(root,meta,stamp,tmp_path/"independent/repo")
+    with pytest.raises(ValueError):
+        reload_store(root,ctx,pin,tmp_path/"foreign/independent/repo")
+
+
 def test_elf_and_offset_boundaries():
     from optimization.hip_forge_envelope import static_failure, geometry_failure
     assert static_failure(resources(), [256,1,1],65536) is None

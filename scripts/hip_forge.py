@@ -311,6 +311,8 @@ def worker(args):
                "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
     if args.get("thinking"):
         context["thinking"] = args["thinking"]
+    if args["experiment"]=="expand" and args.get("reload_hw_sha256"):
+        context["reload_hw_sha256"] = args["reload_hw_sha256"]
     if profile:
         from agent.hip_forge_generation import digest
         context.update(model=profile.model_id, model_profile=args["model_profile"], profile_hash=digest(vars(profile)))
@@ -410,6 +412,7 @@ def main(argv=None):
     parser.add_argument("--experiment", choices=["generation", "reference", "windows", "routing", *START_PROBES], default="generation")
     parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
     parser.add_argument("--paired-origin-sha256", help="Pin original generation for a developer rollback control")
+    parser.add_argument("--reload-hw-sha256", help="Expand an exact developer terminal package without search")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
     sampling = parser.add_mutually_exclusive_group(required=True)
@@ -428,6 +431,7 @@ def main(argv=None):
     parser.add_argument("--model-profile", help="entry in configs/hip_forge_models.json")
     parser.add_argument("--max-tokens", type=int)
     args = parser.parse_args(argv)
+    require(args.reload_hw_sha256 is None or args.experiment=="expand", "terminal packages only for expansion")
     if args.index is not None and args.arm != "M2" and args.thinking is None:
         args.thinking = "selective"
     if args.experiment == "search" and args.arm != "M2":

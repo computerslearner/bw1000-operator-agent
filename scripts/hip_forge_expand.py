@@ -10,6 +10,20 @@ from optimization.hip_forge_envelope import dispatch, extra_shapes, pack
 from optimization.hip_geometry_routing import verify_routes
 from optimization.hip_safe_baseline import SPEC
 from runner.task_registry import get_task_adapter
+from runner.contract import ROOT
+
+
+def reload_store(root, ctx, stamp, repo=ROOT):
+    """Only the independent expansion evaluator can consume a pilot's final package."""
+    from optimization.candidates import CandidateStore
+    from agent.hip_forge_protocol import stem
+    source = root.parents[2]
+    require(source.parent==repo.parent.parent and source!=repo.parent
+            and root==source/"observations/q07"/(stem(ctx["task_key"],ctx["index"])+"HW")
+            and ctx["arm"]=="M2" and ctx["thinking"]=="off"
+            and ctx["commit"]==read(source/"deployment.json")["commit"]
+            and sha(root/"result.json")==stamp, "unbound pilot reload")
+    return CandidateStore(source/"repo/results/source_candidates")
 
 
 def seal(engine, safety, start, context, out):
@@ -17,23 +31,32 @@ def seal(engine, safety, start, context, out):
     root = Path(start).resolve(strict=True)
     run = read(root/"result.json")
     ctx, result = run["context"],run["initial"]
+    pin = context.get("reload_hw_sha256")
+    if pin is not None:
+        store = reload_store(root,ctx,pin)
+        origin = "C0"
+    else:
+        require(ctx.get("arm") in ("M","K","F","S") and ctx["commit"]==context["commit"],
+                "foreign mainline search")
+        store, origin = engine.store, ctx["p0"]
     require(ctx == read(root/"context.json") and ctx.get("planner") == "hw_bottleneck"
-            and ctx.get("arm") in ("M","K","F","S") and result["origin"] == ctx["p0"]
-            and all(ctx[k] == context[k] for k in ("commit","pci","task_key","task_hash","shape_set_sha256"))
+            and result["origin"] == origin
+            and all(ctx[k] == context[k] for k in ("pci","task_key","task_hash","shape_set_sha256"))
             and run["within_budget"] and not run["formal_performance_eligible"], "foreign search")
     marker = Path(result["selected"]).resolve(strict=True)
     require(marker.is_relative_to(root), "wrong terminal marker")
-    selected, prev = restore(marker,engine.store,context=ctx,read_only=True,allow_assisted=ctx["p0"]=="B")
+    selected, prev = restore(marker,store,context=ctx,read_only=True,allow_assisted=origin=="B")
     last = result["final"]
     require(last["status"] == "provisional_pass" and last["pci"] == ctx["pci"]
             and last["candidate_id"] == prev["candidate_id"] and sha(last["report"]) == last["report_sha256"]
             and verify_routes(selected,read(last["report"])) == verify_routes(selected,read(prev["report"])),
             "unverified terminal graph")
-    data = pack(selected,safety,ctx,last["candidate_id"],ctx["p0"])
-    require(result["delivery_ready"] == (result["release"] and min(last["wall"].values()) >= 1),
+    data = pack(selected,safety,ctx,last["candidate_id"],origin)
+    ready = result["release"] and min(last["wall"].values()) >= 1
+    require((pin is not None and "delivery_ready" not in result) or result["delivery_ready"] == ready,
             "invalid performance floor")
     data.update(search=sha(root/"result.json"), source_verified=result["release"],
-                delivery_ready=result["delivery_ready"])
+                delivery_ready=ready)
     save(out/"package.json",data)
     save(out/"binding.json",dict(package=digest(data),route=data["route_sha256"],parent=sha(marker)))
     return ctx,digest(data)
