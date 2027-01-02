@@ -194,6 +194,37 @@ def _match_split(split: Mapping[str, Any], symbols: Mapping[str, int]) -> bool:
     raise ValueError(f"unsupported split op: {op!r}")
 
 
+def contract_geometry(task_key, dims, contract):
+    """Infer geometry from named tensor axes, without consulting a tuning catalog."""
+    if contract is None:
+        from runner.task_registry import get_task_adapter
+        try:
+            task = get_task_adapter(task_key).task
+        except ValueError:
+            task = None
+        contract = dict(axes=task.dimensions, **getattr(task.reference, "tensor_layout", {})) if task else {}
+    axes = tuple(contract.get("axes", [f"D{i}" for i in range(len(dims))]))
+    symbols = shape_symbol_map(axes, dims)
+    inputs = [tuple(t) for t in contract.get("input_axes", ())]
+    output = tuple(contract.get("output_axes", ()))
+    reduced = tuple(contract.get("reduction_axes", ()))
+    family = "generic"
+    regime = "whole"
+    if inputs and contract.get("contiguous") is True:
+        if (len(output)==2 and len(reduced)==1 and len(inputs)>=2
+                and inputs[:2]==[(output[0],reduced[0]),(reduced[0],output[1])]):
+            family = "gemm_2d"
+            regime = "tile_aligned" if all(symbols[k]%16==0 for k in (*output,*reduced)) else "tile_tail"
+        elif reduced and reduced==inputs[0][-len(reduced):]:
+            family = "row_reduction"
+            width = math.prod(symbols[k] for k in reduced)
+            regime = "row_tail" if width%8 else "row_wide" if width>=2048 else "row_aligned"
+        elif not reduced and output and all(t==output for t in inputs):
+            family = "elementwise"
+            regime = "linear_aligned" if symbols["NUMEL"]%8==0 else "linear_tail"
+    return family, axes, regime
+
+
 def classify_operator_shape(
     task_key: str,
     dims: Sequence[int],
@@ -201,17 +232,19 @@ def classify_operator_shape(
     custom_splits: Sequence[Mapping[str, Any]] = (),
     config: Mapping[str, Any] | None = None,
     regime_mode: str = "prior",
+    contract: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Classify any known or unseen operator shape into a BW1000 geometric regime."""
     if regime_mode not in ("prior", "single"):
         raise ValueError(f"unsupported regime_mode: {regime_mode!r}; expected 'prior' or 'single'")
     cfg = config if config is not None else load_hip_regime_config()
     task_map = cfg["task_family_map"]
-    if task_key not in task_map:
-        raise ValueError(f"unregistered task_key for HIP multi-shape routing: {task_key!r}")
-    family = str(task_map[task_key])
-    fam_cfg = cfg["operator_families"][family]
-    axes = tuple(fam_cfg["axes"])
+    if task_key in task_map:
+        family = str(task_map[task_key])
+        fam_cfg = cfg["operator_families"][family]
+        axes = tuple(fam_cfg["axes"])
+    else:
+        family, axes, inferred = contract_geometry(task_key, dims, contract)
     values = tuple(int(v) for v in dims)
     symbols = shape_symbol_map(axes, values)
 
@@ -221,6 +254,9 @@ def classify_operator_shape(
             "skip_default_search": False,
             "bottleneck_prior": "auto_discovered_from_single_root",
         }
+    elif task_key not in task_map:
+        base_regime = inferred
+        meta = {"skip_default_search":False, "bottleneck_prior":"unknown"}
     else:
         if family == "elementwise":
             numel = symbols["NUMEL"]
@@ -900,9 +936,6 @@ def initialize_portfolio_from_generated_hip(
     """
     if regime_mode not in ("prior", "single"):
         raise ValueError(f"unsupported regime_mode: {regime_mode!r}; expected 'prior' or 'single'")
-    cfg = load_hip_regime_config()
-    if task_key not in cfg["task_family_map"]:
-        raise ValueError(f"task {task_key!r} is not registered in hip_multishape_regimes_v1.json")
     spec_version = "thesis-dev-v2-shapes"
     if shape_spec:
         sp_path = Path(shape_spec)

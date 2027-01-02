@@ -17,6 +17,9 @@ from optimization.hip_safe_baseline import SPEC
 
 def catalog(task, *, m2=False):
     # No defaults, hardware notes, examples or task-specific winners.
+    from optimization.hip_gfx936_library import SKELETON_CATALOG
+    if task not in SKELETON_CATALOG:
+        return {}
     knobs = dict(describe_skeleton_for_task(task)["allowed_knobs"])
     if "pipeline" in knobs:
         knobs["pipeline"] = [*knobs["pipeline"], "kmajor_prefetch", "kmajor_double_buffer"]
@@ -42,7 +45,7 @@ def knobs_for(task, mechanism):
 
 def knob_family(task):
     menu = catalog(task)
-    return next(k for k in ("pipeline", "cache_mode", "accum_mode", "vec_width") if k in menu)
+    return next((k for k in ("pipeline", "cache_mode", "accum_mode", "vec_width") if k in menu), None)
 
 
 def actions(portfolio, arm, *, slots=True, splits=None):
@@ -51,7 +54,7 @@ def actions(portfolio, arm, *, slots=True, splits=None):
     family = knob_family(task)
     available = {}
     for rid in group_shapes(portfolio):
-        menu = [f"catalog/{family}={value}" for value in catalog(task, m2=arm == "M2")[family]]
+        menu = [f"catalog/{family}={value}" for value in catalog(task, m2=arm == "M2").get(family, ())]
         if arm != "K":
             menu += ["custom_hip_patch"]
             parent = variant_for(portfolio, rid)

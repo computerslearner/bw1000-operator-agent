@@ -105,8 +105,17 @@ def logical_work(reference, inputs):
 
     if not all(x.is_meta for x in inputs):
         raise ValueError("tensor metadata only")
-    graph = torch.fx.symbolic_trace(reference)
-    result = ShapeProp(graph).propagate(*inputs)
+    fallback = []
+    try:
+        graph = torch.fx.symbolic_trace(reference)
+        result = ShapeProp(graph).propagate(*inputs)
+        nodes = graph.graph.nodes
+    except (RuntimeError, TypeError, ValueError, AttributeError, KeyError, IndexError,
+            torch.fx.proxy.TraceError) as exc:
+        # Tensor metadata may still be fully determined without a traceable Python branch.
+        result = reference(*inputs)
+        nodes = ()
+        fallback.append(type(exc).__name__)
     tensors = (*inputs, result)
     pitches = [x.stride(-2)*x.element_size() for x in tensors if x.ndim >= 2 and x.shape[-1] > 1]
     strided = any(x.stride(-1) != 1 for x in tensors if x.ndim and x.shape[-1] > 1)
@@ -114,8 +123,8 @@ def logical_work(reference, inputs):
     read = sum(x.numel()*x.element_size() for x in inputs)
     write = result.numel()*result.element_size()
     ops, precision = defaultdict(int), set()
-    unknown, reductions, nonnegative = [], [], set()
-    for node in graph.graph.nodes:
+    unknown, reductions, nonnegative = fallback, [], set()
+    for node in nodes:
         if node.op in ("placeholder", "output"):
             continue
         name = getattr(node.target, "__name__", node.target)
@@ -126,19 +135,34 @@ def logical_work(reference, inputs):
             nonnegative.add(node)
         if name in ("half", "float", "to", "type_as", "reshape", "view", "contiguous"):
             continue
-        out = node.meta["tensor_meta"]
+        out = node.meta.get("tensor_meta")
+        if name in ("getattr","getitem") and getattr(node.args[0].target,"__name__",node.args[0].target) in ("max","min"):
+            continue
+        if name in ("max","min") and isinstance(out,tuple) and not hasattr(out,"shape"):
+            out=out[0]
+        if not hasattr(out,"shape"):
+            unknown.append(str(name))
+            continue
         n = math.prod(out.shape)
-        precision.add(out.dtype)
+        if out.dtype.is_floating_point:
+            precision.add(out.dtype)
         if name in (operator.matmul.__name__, "mm", "bmm"):
             cost = 2*n*node.args[0].meta["tensor_meta"].shape[-1]
-        elif name in ("sum", "mean"):
+        elif name in ("min","max") and len(node.args)>1 and hasattr(node.args[1],"meta"):
+            cost = n
+        elif name in ("sum", "mean", "amax", "amin", "max", "min", "var"):
             size = math.prod(node.args[0].meta["tensor_meta"].shape)
-            cost = size - (n if name == "sum" else 0)
+            # Analytical equivalents. Variance uses a two-pass mean and squared deviations.
+            cost = 4*size if name == "var" else size if name == "mean" else size-n
             if n and size > n and size % n == 0:
                 reductions.append((n, size // n, node.args[0] not in nonnegative))
         elif name in ("add", "sub", "mul", "div", "truediv", "neg", "exp", "square", "rsqrt", "sqrt",
                       "reciprocal", "relu", "sigmoid", "silu"):
             cost = n * {"sigmoid": 3, "silu": 4}.get(name, 1)
+        elif name in ("tanh","erf","gelu","pow","clamp","where","sin","cos","log","abs",
+                      "lt","le","gt","ge","eq","ne","minimum","maximum","masked_fill"):
+            # One logical selection/comparison per element. GELU is the erf formulation.
+            cost = n * {"gelu":5,"clamp":2}.get(name,1)
         else:
             unknown.append(str(name))
             continue
