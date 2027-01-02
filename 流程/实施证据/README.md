@@ -3,10 +3,38 @@
 <a id="hip-forge-qwen-acceptance"></a>
 ## HIP-Forge Qwen3.8 连续开发验收
 
+<a id="step3-hardware"></a>
+### Step 3 分级思考与硬件规划实卡复核
+
+截至系统提交 `91dec3a`，本轮开发验收未通过。全部批次保持 `formal_performance_eligible=false`。六题和无目录两题最终返回的 8 个自主首稿均开思考。共 17 个 Judge 请求、59 个目录请求关闭思考，8 个槽位和 1 个协同核体请求开启思考，9 次均用到 8191 推理 token，未产生源码晋升。初版两次超时单列，用量未知。默认选择按动作分级，尚无证据证明源码环节开思考具有净收益。
+
+| 实卡轨迹 | 完整调用几何平均 | ≥1.5× | <1× | 搜索 token | 扩形正确数 | 扩形 <1× |
+|---|---:|---:|---:|---:|---:|---:|
+| MatMul 同起点 Off 回归 | 1.9723× | 8 | 1 | 150211 | 7/7 | 4 |
+| Softmax | 3.3137× | 10 | 0 | 14310 | 7/7 | 1 |
+| MatMul+Bias+SiLU | 0.5681× | 2 | 8 | 198028 | 6/7 | 5 |
+| RMSNorm | 8.0109× | 10 | 0 | 44892 | 7/7 | 0 |
+| LayerNorm | 2.9506× | 9 | 0 | 48152 | 7/7 | 1 |
+| Add+ReLU 重验 | 4.2950× | 10 | 0 | 25549 | 6/6 | 0 |
+| SiLU | 3.6333× | 10 | 0 | 18660 | 6/6 | 0 |
+| GELU 预算停止后终验 | 1.5276× | 6 | 2 | 15629 | 7/7 | 1 |
+| LogSoftmax 重验 | 1.6848× | 7 | 0 | 27983 | 7/7 | 2 |
+
+每条主面板 10 个形状。新六题 C0 与搜索分别耗用 57596、349591 token，新两题分别为 18303、43612。未含两次超时未知用量、MatMul 回归、握手及受控验证。不得将这个跨版本覆盖表当作同版十题成绩。原始回执按下列相对目录定位。
+
+- `step3-7623b62-01` 执行 MatMul 同卡确认及未测六题。MatMul 的 24 个含修复目录提案中 11 个选到深度 32。融合题有 11 次布局与算术路径冲突、9 次预取资源超限。Add+ReLU 首次超时，B 正确重载，账单未知。Softmax 三次遮蔽回放耗用 11148 token，原输入重复决策有变化。
+- `step3-7623b62-public-01` 缺设备映射，`step3-99a4275-public-02` 缺基础用例。修复部署后 `step3-42fe197-public-03` 通过安全包核验，LogSoftmax 生成 300 秒超时，B 恢复但用量未知。所有初始记录保留。按[新时限](../../tasks/plan.md#hip-forge-closeout)等额重分配，未追加总时长。
+- `step3-91dec3a-stage-03` 重验 Add+ReLU，`step3-91dec3a-public-04` 验两道公开任务。GELU 自主协同改写实测 5 窗口，3 个增益、4 个损失、1 个不稳，拒绝晋升。第二次仅调度，预算不足未派发模型。LogSoftmax 两次槽位编辑均生成重复设备代码。另见 `observations/controlled-joint` 和 `temp/controlled-joint.py` 的独立验证。只开放启动与核体协同改写，2 次请求、16938 token，启动和设备代码均有变化，5 窗口证实 4 个形状损失，未晋升，不回写搜索。
+- `step3-75549ad-expand-01` 只读扩形 MatMul 回归包及 Step 1 的三个旧 Off 包。ReduceSum、SwiGLU、Residual+RMSNorm 均 7/7 正确，负加速各 2、0、1 个。其余题扩形随各自搜索同 PCI 运行。合计 81/82 正确，17 个已计时形状低于 1×。融合题 1024×2048×2048 上 C0、B 均有两个误差越界，首处误差 0.005859375 超过阈值 0.005046844482421875，该形状未计时。LogSoftmax 最低 0.0106×，长归约回退只能证明数值正确，不能保证速度。
+
+本地核验摘要与运行端 `step3-7623b62-01/temp/step3-hardware-91dec3a.json` 一致。下表按原路径保留旧试点与历次测量。
+
 [实施方案](../../tasks/plan.md#hip-forge-silicon-steps)。服务器目录相对 `/srv/hlk-learning/hip-forge-qwen-v7v2/`，本地复核 JSON 相对 `results/engineering/hip-forge-qwen-v7v2/verification/`。每次以各自的部署清单和实际 PCI 为准。完整请求、源码包和输入留在运行端。
 
 | 阶段 | 运行端证据 | 本地核验摘要及 SHA-256 |
 |---|---|---|
+| Step 3 逐项复核 | 上述各批次的 observations、temp 与 deployment.json | `step3-hardware-91dec3a.json` · `05d9c00fda9d8d1980f027ad9af2d3b36c7816c98f32717ad4126c0e60b9395b` |
+| Q08 负例与外部协议夹具 | 本地离线，无真实盲集、无外网请求 | `step3-75549ad-offline.json` · `09869254bf0c463975882967fad38ca78c206205200179b63671ef005e95ffd1` |
 | Step 1 试点，开发数据 | `step1-005c6a4-01/observations/q07`，中止标记在批次 `temp/interruption-matmul_v1-d0-HW-on.json` | `step1-005c6a4-01.json` · `b04e4679db5a01a1f81816eb3b97d2eaf9a436f5efb2cc29c487c2c15d65f36e` |
 | Q01 修复后审计通过 | `q01check-cbf074942/observations/q01/` | `q01-cbf074942.json` · `55909db545bb79c7a7b8c6096825a39789b81c5b5588b215a4f40b23f7eb1e92` |
 | Q02 首批含 ReduceSum 失败 | `safe-04309171e/observations/q02/`，MatMul 另见同级 `q02_matmul/` | 以各题 `verification.json` 和 `initial/eval_receipt.json` 回溯 |
