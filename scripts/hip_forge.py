@@ -298,10 +298,12 @@ def worker(args):
                                        shape_spec=SPEC, cpu_affinity=[CPU[args["card"]]],
                                        holdout_spec=out / "no-holdout")
     transport = OpenAICompatTransport(base_url=URL, model=MODEL, seed=args["seed"], temperature=0.2,
-                                      timeout_s=900, max_retries=0)
+                                      timeout_s=900, max_retries=0, thinking=args.get("thinking"))
     context = {"run_id": out.parent.name + "/" + out.name, "task_key": key, "task_hash": engine.abi.task_hash,
                "pci": pci, "model": MODEL, "seed": args["seed"], "mode": args["mode"],
                "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
+    if args.get("thinking"):
+        context["thinking"] = args["thinking"]
     panel = args.get("index") is not None
     if panel:
         require(pci == args["pci"], "changed panel device")
@@ -398,8 +400,11 @@ def main(argv=None):
     parser.add_argument("--safety", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--profile-initial", action="store_true")
-    parser.add_argument("--max-tokens", type=int, default=4096)
+    parser.add_argument("--thinking", choices=("on", "off"))
+    parser.add_argument("--max-tokens", type=int)
     args = parser.parse_args(argv)
+    if args.max_tokens is None:
+        args.max_tokens = 12288 if args.thinking else 4096
     require((args.experiment in START_PROBES) == bool(args.start), "unexpected or missing starting point")
     commit, tasks = deployment(ROOT)
     require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")

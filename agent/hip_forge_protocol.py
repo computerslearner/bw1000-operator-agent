@@ -7,6 +7,7 @@ from pathlib import Path
 import time
 
 from agent.hip_forge_generation import digest
+from agent.hip_forge_usage import TokenAccount
 from agent.hip_forge_runtime import read, require, sha
 from agent.hip_forge_schedule import Limits, StopBudget, round_limit
 from optimization.hip_multishape import partition_task_shapes
@@ -77,7 +78,9 @@ def plan(args, root=ROOT):
     run = root.parent
     samples = private_draws(config, run.parent / "q07-protocol/draws.json")
     mode, arm = args["experiment"], args.get("arm")
-    require(args.get("seed") is None and args["mode"] == "body" and args["max_tokens"] == 4096
+    thinking = args.get("thinking")
+    require(thinking in (None, "on", "off"), "invalid thinking setting")
+    require(args.get("seed") is None and args["mode"] == "body" and args["max_tokens"] == (12288 if thinking else 4096)
             and args["card"] == placement["card"] and mode in ("search", "generation")
             and Path(args["safety"]).resolve() == (run.parent / placement["safety"]).resolve(),
             "unregistered setup")
@@ -89,7 +92,7 @@ def plan(args, root=ROOT):
             "planner comparison requires a registered M2 search")
     if mode == "generation":
         require(not arm and not args.get("start") and args["profile_initial"], "invalid generation")
-        expected = origin
+        expected = panel / (prefix + "origin-on") if thinking == "on" else origin
     elif planner:
         # Explicit paired mode: one local autonomous draw for both planners, also on unseen tasks.
         require(not args["profile_initial"] and args.get("start") and Path(args["start"]).resolve() == origin,
@@ -101,7 +104,11 @@ def plan(args, root=ROOT):
                 and ctx["commit"] == args["commit"] and result["within_budget"]
                 and result["initial"]["autonomous"] and result["initial"]["origin"] == "C0",
                 "incompatible paired draw")
-        expected = panel / (prefix + ("HW" if planner == "hw_bottleneck" else "M2"))
+        if thinking:
+            require(ctx.get("thinking") == "off" and (planner != "m2" or thinking == "off"),
+                    "pilot needs the shared off origin and M2 off")
+        expected = panel / (prefix + ("HW-on" if thinking == "on" else
+                                     "HW" if planner == "hw_bottleneck" else "M2"))
     elif arm == "M2":
         # Only the original body-scaffold draw is shared. No previous search arm is opened.
         source = run.parent / "cohort-015d34298/observations/q07" / (prefix + "origin")
@@ -132,19 +139,22 @@ def plan(args, root=ROOT):
             "allowances": allowances(config, key)}
 
 
-class ChargedGenerator:
+class ChargedGenerator(TokenAccount):
     """Bound the initial calls separately from optimization. Reserve time for a verified return."""
     def __init__(self, transport, bounds, begin, clock=time.monotonic):
         self.inner, self.bounds, self.begin, self.clock = transport, bounds, begin, clock
         self.requests = self.tokens = 0
-        self.unknown = False
+        mode = getattr(transport, "thinking", None)
+        self.init_tokens(mode if mode in ("on", "off") else None)
 
     def invoke(self, **kwargs):
         payload = json.dumps(kwargs["user_payload"], ensure_ascii=False, sort_keys=True)
         worst = len(payload.encode()) + len(kwargs["system_prompt"].encode()) + 512 + kwargs["max_tokens"]
+        if self.thinking is not None:
+            worst = kwargs["max_tokens"]
         remaining = self.bounds["seconds"] - (self.clock() - self.begin)
         if (self.unknown or self.requests >= self.bounds["requests"]
-                or self.tokens + worst > self.bounds["tokens"] or remaining <= 150):
+                or self.charged_tokens + worst > self.bounds["tokens"] or remaining <= 150):
             raise StopBudget("origin reserve")
         self.inner.timeout_s = min(self.inner.timeout_s, remaining - 120)
         self.requests += 1
@@ -153,18 +163,16 @@ class ChargedGenerator:
         finally:
             path = kwargs["receipt_dir"] / "request-state.json"
             row = read(path) if path.is_file() else {}
-            usage = [row.get(k) for k in ("prompt_tokens", "completion_tokens")]
-            if all(type(v) is int and v > 0 for v in usage):
-                self.tokens += sum(usage)
-            else:
-                self.unknown = True
+            self.charge(row)
 
     def accounting(self):
-        return {"requests": self.requests, "tokens": self.tokens, "unknown_usage": self.unknown}
+        return {**self.token_snapshot(), "requests": self.requests, "tokens": self.tokens, "unknown_usage": self.unknown}
 
 
 def within_budget(plan, usage, duration):
     if usage["unknown_usage"] or not 0 <= duration <= plan["seconds"]:
         return False
+    if usage.get("thinking") in ("on", "off"):
+        usage = {**usage, "tokens": usage["charged_tokens"]}
     return all(type(usage.get(k)) is int and 0 <= usage[k] <= plan[k]
                for k in ("requests", "tokens", "builds", "shape_windows") if k in plan)

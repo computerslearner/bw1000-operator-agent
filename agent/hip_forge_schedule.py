@@ -8,6 +8,7 @@ import statistics
 import time
 
 from agent.hip_forge_generation import digest
+from agent.hip_forge_usage import TokenAccount
 from agent.hip_forge_runtime import read, require
 from optimization.hip_geometry_routing import group_shapes, variant_for, verify_routes
 from optimization.hip_live_runner import _logical_io_bytes
@@ -38,16 +39,16 @@ class Limits:
                 and self.rounds <= 16 and self.final_seconds < self.seconds, "invalid experiment cap")
 
 
-class Ledger:
+class Ledger(TokenAccount):
     """Count attempts, including failed dispatches. Unknown usage prevents a fresh call."""
-    def __init__(self, limits, *, clock=time.monotonic, start_time=None):
+    def __init__(self, limits, *, clock=time.monotonic, start_time=None, thinking=None):
         self.limits, self.clock = limits, clock
         self.start = clock() if start_time is None else start_time
         self.requests = self.tokens = self.rechecks = self.shape_windows = self.builds = 0
-        self.unknown = False
+        self.init_tokens(thinking)
 
     def snapshot(self):
-        return {"limits": asdict(self.limits), "elapsed": round(self.clock() - self.start, 3),
+        return {**self.token_snapshot(), "limits": asdict(self.limits), "elapsed": round(self.clock() - self.start, 3),
                 "requests": self.requests, "tokens": self.tokens, "unknown_usage": self.unknown,
                 "rechecks": self.rechecks, "shape_windows": self.shape_windows, "builds": self.builds}
 
@@ -57,7 +58,7 @@ class Ledger:
         for metric, used, limit in (
             ("time", elapsed + seconds + (0 if final else cap.final_seconds), cap.seconds),
             ("requests", self.requests + requests, cap.requests),
-            ("tokens", self.tokens + tokens, cap.tokens),
+            ("tokens", (self.tokens if self.thinking is None else self.charged_tokens) + tokens, cap.tokens),
             ("builds", self.builds + builds + (0 if final else 10), cap.builds),
             ("shape_windows", self.shape_windows + windows, cap.shape_windows),
             ("unknown_usage", int(self.unknown and not final), 0),

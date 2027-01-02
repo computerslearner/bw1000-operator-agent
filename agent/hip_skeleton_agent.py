@@ -435,7 +435,11 @@ class OpenAICompatTransport:
         seed: int | None = None,
         timeout_s: float = 300.0,
         max_retries: int = 2,
+        thinking: str | None = None,
     ) -> None:
+        if thinking not in (None, "on", "off"):
+            raise ValueError("invalid thinking mode")
+        self.thinking = thinking
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.temperature = temperature
@@ -467,6 +471,11 @@ class OpenAICompatTransport:
                 "json_schema": {"name": f"hip_skeleton_{role}", "strict": True, "schema": dict(schema)},
             },
         }
+        if self.thinking is not None:
+            body["chat_template_kwargs"] = {"enable_thinking": self.thinking == "on"}
+            body["max_completion_tokens"] = body.pop("max_tokens")
+            if self.thinking == "on":
+                body["thinking_token_budget"] = 4096
         if self.seed is not None:
             body["seed"] = int(self.seed)
         req_sha = _write_json(receipt_dir / "request.json", body)
@@ -511,6 +520,14 @@ class OpenAICompatTransport:
 
         elapsed = time.monotonic() - t0
         resp_obj = json.loads(resp_raw.decode("utf-8"))
+        if self.thinking is not None:
+            from agent.hip_forge_usage import split_usage
+            for entry in resp_obj["choices"]:
+                msg = entry["message"]
+                msg.pop("reasoning", None)
+                msg.pop("reasoning_content", None)
+            state.update(thinking=self.thinking, max_completion_tokens=max_tokens,
+                         **split_usage(resp_obj.get("usage") or {}))
         resp_sha = _write_json(receipt_dir / "response.json", resp_obj)
         choice = resp_obj["choices"][0]
         finish = choice.get("finish_reason")

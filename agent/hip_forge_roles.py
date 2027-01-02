@@ -65,9 +65,11 @@ class ModelFailure(RuntimeError):
 def invoke(transport, ledger, *, role, prompt, payload, spec, folder: Path, limit, model):
     # Upper bound for byte fallback tokenization of the user and system parts.
     size = len(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()) + len(prompt.encode())
+    if ledger.thinking is not None:
+        limit = 12288 if role in ("coder", "debugger", "single_agent") else limit + 4096
     if size + limit + 512 > 64000:
         raise StopBudget("context_limit")
-    ledger.ensure(requests=1, tokens=size + limit + 512)
+    ledger.ensure(requests=1, tokens=limit if ledger.thinking is not None else size + limit + 512)
     ledger.requests += 1
     before = time.monotonic()
     response = None
@@ -81,11 +83,7 @@ def invoke(transport, ledger, *, role, prompt, payload, spec, folder: Path, limi
     finally:
         state_path = folder / "request-state.json"
         state = read(state_path) if state_path.is_file() else {}
-        p, c = state.get("prompt_tokens"), state.get("completion_tokens")
-        if type(p) is int and type(c) is int and p > 0 and c > 0:
-            ledger.tokens += p + c
-        else:
-            ledger.unknown = True
+        ledger.charge(state)
         save(folder / "call.json", {"role": role, "payload": digest(payload), "schema": digest(spec),
                                     "prompt": digest(prompt), "seconds": time.monotonic() - before,
                                     "ledger": ledger.snapshot()})

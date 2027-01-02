@@ -1,0 +1,40 @@
+"""Keep actual cost and the body-only experimental allowance separate."""
+
+
+def split_usage(usage):
+    completion = usage.get("completion_tokens")
+    details = usage.get("completion_tokens_details") or {}
+    reason = details.get("reasoning_tokens", usage.get("reasoning_tokens"))
+    if type(completion) is not int or type(reason) is not int or not 0 <= reason <= completion:
+        return dict(reasoning_tokens=None, content_tokens=None)
+    return dict(reasoning_tokens=reason, content_tokens=completion-reason)
+
+
+class TokenAccount:
+    def init_tokens(self, thinking):
+        self.thinking = thinking
+        self.tokens = self.charged_tokens = self.prompt_tokens = 0
+        self.content_tokens = self.reasoning_tokens = 0
+        self.unknown = False
+
+    def charge(self, row):
+        p, c = row.get("prompt_tokens"), row.get("completion_tokens")
+        if type(p) is not int or type(c) is not int or min(p, c) <= 0:
+            self.unknown = True
+            return
+        self.tokens += p+c
+        self.prompt_tokens += p
+        if self.thinking is None:
+            self.charged_tokens += p+c
+            return
+        split = split_usage(row)
+        self.charged_tokens += c if split["content_tokens"] is None else split["content_tokens"]
+        for field, value in split.items():
+            prev = getattr(self, field)
+            setattr(self, field, prev+value if prev is not None and value is not None else None)
+
+    def token_snapshot(self):
+        if self.thinking is None:
+            return {}
+        return dict(thinking=self.thinking, prompt_tokens=self.prompt_tokens, content_tokens=self.content_tokens,
+                    reasoning_tokens=self.reasoning_tokens, charged_tokens=self.charged_tokens)

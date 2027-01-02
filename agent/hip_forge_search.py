@@ -700,7 +700,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
     if channel == "slot":
         current, anchor = pilot_slot_start(engine, current, anchor, out, context)
         marker = out / "slot-start.json"
-    budget = Ledger(limits, start_time=start_time)
+    budget = Ledger(limits, start_time=start_time, thinking=context.get("thinking"))
     if m2 and not context.get("planner"):
         budget.build()  # Fresh C0 timing belongs to this arm's existing budget.
     if hardware:
