@@ -436,7 +436,14 @@ class OpenAICompatTransport:
         timeout_s: float = 300.0,
         max_retries: int = 2,
         thinking: str | None = None,
+        profile=None,
     ) -> None:
+        self.profile = profile
+        if profile is not None:
+            base_url, model = profile.base_url, profile.model_id
+            timeout_s, max_retries = profile.timeout_s, profile.retries
+            if thinking is None:
+                raise ValueError("registered profiles require explicit thinking mode")
         if thinking not in (None, "on", "off"):
             raise ValueError("invalid thinking mode")
         self.thinking = thinking
@@ -478,6 +485,9 @@ class OpenAICompatTransport:
                 body["thinking_token_budget"] = 4096
         if self.seed is not None:
             body["seed"] = int(self.seed)
+        if self.profile is not None:
+            body = self.profile.request(role, system_prompt, user_payload, schema, seed=self.seed,
+                                        temperature=self.temperature, max_tokens=max_tokens, thinking=self.thinking)
         req_sha = _write_json(receipt_dir / "request.json", body)
         state: dict[str, Any] = {
             "role": role,
@@ -497,7 +507,7 @@ class OpenAICompatTransport:
             req = urllib.request.Request(
                 f"{self.base_url}/chat/completions",
                 data=json.dumps(body).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                headers=self.profile.headers() if self.profile else {"Content-Type": "application/json"},
                 method="POST",
             )
             try:
@@ -506,27 +516,37 @@ class OpenAICompatTransport:
                 break
             except Exception as exc:
                 last_exc = exc
-                attempt_errors.append(f"attempt={attempt}: {str(exc)[:200]}")
+                attempt_errors.append(f"attempt={attempt}: {type(exc).__name__}" if self.profile
+                                      else f"attempt={attempt}: {str(exc)[:200]}")
                 state["retry_count"] = attempt
                 state["attempt_errors"] = attempt_errors
                 _write_json(receipt_dir / "request-state.json", state)
+                if self.profile and not isinstance(getattr(exc,"reason",exc), ConnectionRefusedError):
+                    break
                 if attempt < self.max_retries:
                     time.sleep(3.0 * (attempt + 1))
         if resp_raw is None:
             state["status"] = "model_error"
-            state["error"] = str(last_exc)[:400]
+            state["error"] = type(last_exc).__name__ if self.profile else str(last_exc)[:400]
             _write_json(receipt_dir / "request-state.json", state)
+            if self.profile:
+                raise RuntimeError(f"LLM request failed for role={role}: {state['error']}") from None
             raise RuntimeError(f"LLM request failed for role={role} after {self.max_retries + 1} attempts: {last_exc}") from last_exc
 
         elapsed = time.monotonic() - t0
         resp_obj = json.loads(resp_raw.decode("utf-8"))
         if self.thinking is not None:
             from agent.hip_forge_usage import split_usage
+            from agent.hip_forge_model import strip_reasoning, FormatError
             for entry in resp_obj["choices"]:
                 msg = entry["message"]
                 msg.pop("reasoning", None)
                 msg.pop("reasoning_content", None)
-            state.update(thinking=self.thinking, max_completion_tokens=max_tokens,
+                try:
+                    msg["content"] = strip_reasoning(msg.get("content"))
+                except FormatError:
+                    msg["content"] = ""
+            state.update(thinking=self.thinking, max_completion_tokens=body.get("max_completion_tokens",body.get("max_tokens")),
                          **split_usage(resp_obj.get("usage") or {}))
         resp_sha = _write_json(receipt_dir / "response.json", resp_obj)
         choice = resp_obj["choices"][0]
@@ -548,7 +568,11 @@ class OpenAICompatTransport:
         _write_json(receipt_dir / "request-state.json", state)
         if finish == "length":
             raise ValueError(f"model_output_truncated for role={role} ({ct} tokens)")
-        parsed = json.loads(content)
+        if self.profile is not None:
+            from agent.hip_forge_model import extract
+            parsed = extract(choice["message"], schema, strict=self.profile.format == "strict_json_schema")
+        else:
+            parsed = json.loads(content)
         return LLMCallResult(parsed=parsed, prompt_tokens=pt, completion_tokens=ct, elapsed_s=elapsed, raw_text=content)
 
 

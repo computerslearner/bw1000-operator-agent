@@ -114,6 +114,7 @@ def shared_start(engine, context, folder, out, *, pilot=False):
     require(all(old[k] == context[k] for k in
                 ("task_key", "task_hash", "model", "mode", "seed", "shape_set_sha256", "pci")),
             "cross-task, mode, seed or PCI")
+    require(old.get("profile_hash") == context.get("profile_hash"), "changed provider profile")
     depot = path.parents[2]
     require(path.parents[1].name == "observations" and depot.parent == ROOT.parent.parent,
             "unrecognized evidence root")

@@ -297,13 +297,18 @@ def worker(args):
     engine = LiveBW1000EvaluationEngine(task_key=key, selected_card=card, bound_env=dict(os.environ),
                                        shape_spec=SPEC, cpu_affinity=[CPU[args["card"]]],
                                        holdout_spec=out / "no-holdout")
+    from agent.hip_forge_model import registered
+    profile = registered(args["model_profile"]) if args.get("model_profile") else None
     transport = OpenAICompatTransport(base_url=URL, model=MODEL, seed=args["seed"], temperature=0.2,
-                                      timeout_s=900, max_retries=0, thinking=args.get("thinking"))
+                                      timeout_s=900, max_retries=0, thinking=args.get("thinking"), profile=profile)
     context = {"run_id": out.parent.name + "/" + out.name, "task_key": key, "task_hash": engine.abi.task_hash,
                "pci": pci, "model": MODEL, "seed": args["seed"], "mode": args["mode"],
                "commit": args["commit"], "shape_set_sha256": args["shape_hash"]}
     if args.get("thinking"):
         context["thinking"] = args["thinking"]
+    if profile:
+        from agent.hip_forge_generation import digest
+        context.update(model=profile.model_id, model_profile=args["model_profile"], profile_hash=digest(vars(profile)))
     panel = args.get("index") is not None
     if panel:
         require(pci == args["pci"], "changed panel device")
@@ -401,10 +406,15 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--profile-initial", action="store_true")
     parser.add_argument("--thinking", choices=("on", "off"))
+    parser.add_argument("--model-profile", help="entry in configs/hip_forge_models.json")
     parser.add_argument("--max-tokens", type=int)
     args = parser.parse_args(argv)
     if args.max_tokens is None:
         args.max_tokens = 12288 if args.thinking else 4096
+    if args.model_profile:
+        from agent.hip_forge_model import registered
+        registered(args.model_profile)
+        require(args.thinking and args.experiment in ("generation","search"), "explicit mode required")
     require((args.experiment in START_PROBES) == bool(args.start), "unexpected or missing starting point")
     commit, tasks = deployment(ROOT)
     require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
@@ -421,7 +431,7 @@ def main(argv=None):
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",
                                               preferred_card=args.card, samples=5)
     require(selected["runtime_index"] == args.card, "requested card unavailable")
-    if args.experiment in ("generation", "search", "calibrate", *ROLE_PROBES):
+    if not args.model_profile and args.experiment in ("generation", "search", "calibrate", *ROLE_PROBES):
         model_check()
     pci = selected["pci_bus_id"]
     lock = ROOT.parent.parent / (".card-" + pci.replace(":", "_") + ".lock")

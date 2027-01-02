@@ -1,0 +1,28 @@
+{
+  "qwen-local": {
+    "base_url": "http://127.0.0.1:8003/v1",
+    "model_id": "Qwen3.8-Flash-Next",
+    "format": "strict_json_schema",
+    "sampling": ["temperature", "seed"],
+    "thinking_channel": "vllm",
+    "token_field": "max_completion_tokens"
+  },
+  "deepseek-chat": {
+    "base_url": "https://api.deepseek.com",
+    "model_id": "deepseek-chat",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "format": "json_object",
+    "sampling": ["temperature"],
+    "thinking_channel": "native",
+    "token_field": "max_tokens"
+  },
+  "deepseek-reasoner": {
+    "base_url": "https://api.deepseek.com",
+    "model_id": "deepseek-reasoner",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "format": "json_object",
+    "sampling": [],
+    "thinking_channel": "native",
+    "token_field": "max_tokens"
+  }
+}

@@ -148,6 +148,13 @@ class ChargedGenerator(TokenAccount):
         self.init_tokens(mode if mode in ("on", "off") else None)
 
     def invoke(self, **kwargs):
+        from agent.hip_forge_model import FormatError, correction
+        try:
+            return self._once(**kwargs)
+        except FormatError:
+            return self._once(**{**kwargs, **correction(kwargs["receipt_dir"])})
+
+    def _once(self, **kwargs):
         payload = json.dumps(kwargs["user_payload"], ensure_ascii=False, sort_keys=True)
         worst = len(payload.encode()) + len(kwargs["system_prompt"].encode()) + 512 + kwargs["max_tokens"]
         if self.thinking is not None:

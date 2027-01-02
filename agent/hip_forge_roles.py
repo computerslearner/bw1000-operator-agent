@@ -63,6 +63,22 @@ class ModelFailure(RuntimeError):
 
 
 def invoke(transport, ledger, *, role, prompt, payload, spec, folder: Path, limit, model):
+    from agent.hip_forge_model import FormatError, correction
+    try:
+        return _once(transport, ledger, role=role, prompt=prompt, payload=payload, spec=spec,
+                     folder=folder, limit=limit, model=model)
+    except FormatError:
+        try:
+            repair = correction(folder)
+        except FormatError as exc:
+            raise ModelFailure("malformed_response") from exc
+        return _once(transport, ledger, role=repair["role"], prompt=repair["system_prompt"],
+                     payload=repair["user_payload"], spec=spec, folder=repair["receipt_dir"],
+                     limit=repair["max_tokens"], model=model, correcting=True)
+
+
+def _once(transport, ledger, *, role, prompt, payload, spec, folder, limit, model, correcting=False):
+    from agent.hip_forge_model import FormatError
     # Upper bound for byte fallback tokenization of the user and system parts.
     size = len(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()) + len(prompt.encode())
     if ledger.thinking is not None:
@@ -77,6 +93,8 @@ def invoke(transport, ledger, *, role, prompt, payload, spec, folder: Path, limi
         response = transport.invoke(role=role, system_prompt=prompt, user_payload=payload, schema=spec,
                                     receipt_dir=folder, max_tokens=limit)
     except (OSError, TimeoutError, RuntimeError, KeyError, IndexError, TypeError, ValueError) as exc:
+        if isinstance(exc, FormatError) and not correcting:
+            raise
         category = ("truncated" if "truncated" in str(exc) else
                     "service_error" if isinstance(exc, (OSError, RuntimeError)) else "malformed_response")
         raise ModelFailure(category) from exc
