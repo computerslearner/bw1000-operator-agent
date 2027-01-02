@@ -1,5 +1,11 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 6437cac 定向续建结束，扩形失败，D 未锁
+
+[最新证据](../../流程/实施证据/README.md#step36-6437cac)与[清单](../../tasks/todo.md#hip-forge-step3-recovery)已登记。系统提交 `6437cac`，服务器独立批次 `step36-6437cac-main-01`、`step36-6437cac-public-01`，受控诊断 `step36-f5f837c-numeric-01`。本轮已派任务全部退出，未启动 Step 4。四题 40/40 正确、零 <1×，ReduceSum 用 B。无目录两题 20/20 正确。Softmax 终版保留的第 7 轮槽位已完成同卡撤销，MatMul 第 7 轮仅有受控原父版结果。
+
+扩形完成 56/82，已测全对，4 个 MatMul <0.5×。两个直接命中路由，两个首选图出现 VGPR spill 后回退 C0。4、5 号卡显存仍各占约 97%，未跨卡补 RMSNorm、Add+ReLU、LayerNorm、SiLU 的 26 个几何。保留全部回执，停止本轮调参。补缺测无法使本批达标。不得使用扩形时间修改分派或将开发批次拼入正式成绩。
+
 ## Step 3 定向守门已停止，D 未锁
 
 系统 `47e26ed` 的[回执和成本](../../流程/实施证据/README.md#step35-47e26ed)与[停止条件](../../tasks/todo.md#hip-forge-step3-recovery)已登记。主集融合题 4 个 <1×，扩形已测 48 个均正确但 3 个 <0.5×。4、5 号卡中途被其他 vLLM 占用。MatMul 和 ReduceSum 仅能核验到已结算父版，未终验，LogSoftmax 修复超时且用量未知。无续跑进程，禁止直接重抽或换卡拼接，未启动 Step 4。新代码和批次不得回写本轮。以下保留此前交接。
