@@ -96,7 +96,6 @@ def test_slot_noop_is_lexical_and_projection_guidance_is_generic():
 
 @pytest.mark.parametrize("task",["reduce_sum_v1","matmul_v1","residual_rmsnorm_v1","swiglu_fp16_v1"])
 def test_joint_plan_to_live_factory(task):
-    from agent.hip_forge_actions import decode_proposal
     from optimization.hip_geometry_routing import group_shapes, variant_for
     from optimization.hip_safe_baseline import build_safe_portfolio
     from agent.hip_forge_bottleneck import attach_profiles
@@ -130,7 +129,7 @@ def test_joint_plan_to_live_factory(task):
     spec,opt = search.hw_route_request(portfolio,locked,groups[rid],d,[],[],"ticket",0,True)
     assert opt["launch_tuple"]
     reply = {k:v["enum"][0] if "enum" in v else "test" for k,v in spec["properties"].items()}
-    actual = decode_proposal(reply,opt)
+    actual = search.decode_hw(reply,opt)
     roles.validate(actual,search.proposal_schema(task,m,"ticket"))
     payload = roles.hw_coder_payload(portfolio,locked,groups[rid],d,[],spec,options=opt)
     assert set(payload["analytical_roofline"]["by_tuple"]) == set(opt["launch_tuple"])
@@ -138,6 +137,9 @@ def test_joint_plan_to_live_factory(task):
         assert actual["accum_mode"] != "fp32"
     if "bm" in actual:
         assert actual["bm"] % (16*actual["wm"]) == 0
+        assert len(str(payload).encode()) < 24000
+        assert "layout_order" in payload["analytical_roofline"]
+        search.materialize_action(portfolio,locked,actual,tag="ticket",arm="M2",attempt=0)
 
 
 @pytest.mark.parametrize("changed",[False, True])
@@ -224,3 +226,51 @@ def test_bound_edit_anchor_and_local_context():
     assert step["edit_anchor"]==body.strip()
     assert not local.edit_anchors("  // a = b;\n#pragma unroll\n{}")
     assert local.edit_anchors("return make_uint2(k / n, k % n);")
+
+
+@pytest.mark.parametrize("pipeline",["sync","reg_prefetch","double_buffer","kmajor_double_buffer"])
+def test_joint_layout_matches_factory_for_every_offered_tuple(pipeline):
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    from optimization.hip_geometry_routing import group_shapes, variant_for
+    from optimization.hip_gfx936_library import instantiate_skeleton
+    from agent.hip_forge_actions import kmajor
+    port = build_safe_portfolio("matmul_v1")
+    rid = next(iter(group_shapes(port)))
+    lock = dict(regime=rid,mechanism="catalog/pipeline="+pipeline,round=1,parent_bundle="live",
+                source=variant_for(port,rid).source_sha256)
+    g = group()
+    g["bottleneck_profile"]["shapes"][0]["metrics"]["analytical_roofline"]["output_shape"]=[65,129]
+    spec,opt = search.hw_route_request(port,lock,g,dict(events=[],strategy="reuse"),[],[],"a",0,True)
+    values = spec["properties"]["launch_tuple"]["enum"]
+    assert len(values)>20
+    assert "pad_a" not in spec["properties"] and "bk" not in spec["properties"]
+    for key in values:
+        params = search.decode_hw(dict(launch_tuple=key,pipeline=pipeline,group_m=1),opt)
+        if "kk_dbuf" in params:
+            _, facts = kmajor(port.task_key,rid,lock,0,params)
+        else:
+            facts = instantiate_skeleton(port.task_key,"example",params).knobs
+        assert 0 < facts["static_lds_bytes"] <= routes.HARDWARE["lds_bytes_per_block"]
+    with pytest.raises(ValueError):
+        search.decode_hw(dict(launch_tuple="999/999"),opt)
+    assert min(opt["analytical_roofline"]["min_useful_output_pct"].values()) < 100
+    assert all(0 < a <= b <= 65536 for a,b in opt["analytical_roofline"]["lds_range_bytes"].values())
+
+
+def test_packing_costs_are_geometry_not_measured_occupancy():
+    table = routes.packing_costs(options(), {"rows_per_block":[1,2,4]})
+    assert table["by_rows_per_block"]["1"] == [200,100.,16.7]
+    assert table["by_rows_per_block"]["4"] == [50,62.5,37.5]
+    assert "occupancy" not in str(table)
+
+
+def test_layout_rejection_removes_failed_pair_even_if_indices_would_shift():
+    g = group()
+    g["bottleneck_profile"]["shapes"][0]["metrics"]["analytical_roofline"]["output_shape"]=[65,129]
+    domains = dict(bm=[32],bn=[64],wm=[1],wn=[1],bk=[16,32])
+    bad = dict(bm=32,bn=64,wm=1,wn=1,bk=16)
+    opt = routes.tile_options(g,domains)
+    assert routes.layout_pairs(opt,domains,lambda p: p["bk"]*100,[bad])==["0/0"]
+    assert search.decode_hw({"launch_tuple":"0/0"},opt)["bk"] == 32
+    opt = routes.tile_options(g,domains)
+    assert not routes.layout_pairs(opt,domains,lambda p: 4000,[bad,dict(bad,bk=32)])
