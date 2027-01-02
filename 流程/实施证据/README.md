@@ -15,6 +15,20 @@
 | 离线回归 | `offline-q08-d.json`。1213 通过，26 项失败集合与既有基线一致，HIP 473 项全过。首次断言不匹配的记录仍在 `q08-tests.xml`，修正后的独立记录为 `q08-final.xml` |
 | 正式结果 | `step4-evidence` 按阶段和成员记录。Q07a 先由 6 号卡 ReduceSum、7 号卡 MatMul 启动。后续阶段单列。百炼仅 qwen4-max，按现有 Profile 配对同 d0 与评测输入，云端生成请求不含采样 seed |
 
+### Q07a 外部争用与 F 复核
+
+2027-01-03 依用户授权，外部设备争用中断的搜索沿用首次合格自主 C0、同一登记路径、原 PCI 与 D 身份重新完整运行。原始请求和窗口全数保留，消耗独立累计。此授权只适用于外部争用，不允许因速度或数值失败重抽。服务器 `step4-evidence/external-contention-archive/first-index.json` 与[本地归档索引](../../results/engineering/hip-forge-qwen-v7v2/verification/step4-2a-external-contention.json) 的 SHA-256 均为 `093ad79908b161a61ebd99532ed622e0eea5e82775cdce2f72ec43d190089803`。
+
+| 原身份 | 已确认的中断事件 | 原搜索成本 |
+|---|---|---:|
+| d001 MatMul d0-M | 第七轮五次准入为 99%、99%、88%、84%、89% | 59,340 token |
+| d002 MatMul d0-K | 第二轮确认窗口计时前负载 99% | 16,214 token |
+| d015 MatMul+Bias+SiLU d0-M | 第六轮计时前负载 100% | 33,656 token |
+
+连同 d005、d006 的缺父版状态共 826 个文件及目录项按原相对路径核验。每批 `before.json` 保存各文件摘要，`verified.json` 锁定该清单。d015 对应的下游尚未执行。无自主 C0 导致的缺配单列。
+
+**d003 MatMul d0-F** 的原始终验为 1.4970×，4/10 达到 1.5×，1 个小于 1×。保留原始 `result.json`、请求与 `changed fixed planning view` 记录。复算时分组顺序和 `static_elf` 指标列顺序不同。将独立审计子进程的 PYTHONHASHSEED 分别设为 123 和 987，得到相同的复算摘要，现有证据不足以将差异归因于随机哈希种子。原 JSON 保存时按键排序。从任务分组与同次 Roofline 收据恢复内存顺序后，原 offer 摘要不变，完整请求、16 步封存计划、实际决策、三栏账本、100 个计时窗口与重载均通过独立复核。按终验参加 M/F 配对，保留审计告警，不重搜。详见 `step4-evidence/stage-2a/d003-search-7/fixed-order-review.json`。后续同类告警按同一口径复核。
+
 <a id="hip-forge-qwen-acceptance"></a>
 ## HIP-Forge Qwen3.8 连续开发验收
 
