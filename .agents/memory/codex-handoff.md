@@ -1,5 +1,9 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## 冻结前最后一轮，方案已登记，实卡暂停
+
+基线 `cd40ebc`。按[执行清单](../../tasks/todo.md#hip-forge-closeout)从 R0 开始，首项为根盘、运行环境与模型身份只读核查。[收口方案](../../tasks/plan.md#hip-forge-closeout)区分 R1 回归四题和 Q07a 核心四题，最终验收独立锁定 30 个起点、最多 54 条搜索。[第 6 节](../../tasks/plan.md#hip-forge-freeze-criteria)逐抽样要求零负加速。当前代码中的 M2 限制和旧面板判定仍待 R2/R3 实施，不能直接用旧汇总结论签发检查点 D。
+
 ## Q07a 硬件规划器收敛，实卡暂停
 
 当前工作树 `feature/hip-forge-qwen-v7v2`。按[改进方案](../../tasks/plan.md#hip-forge-hw-refinement)和[清单](../../tasks/todo.md#hip-forge-qwen-v7v2)推进。最后一批已测数据为 [hwroutes-bde57f594](../../流程/实施证据/README.md#hip-forge-qwen-acceptance)，仅作开发对照，保留旧收据。后续三个提交依次增加拆分恢复、局部编辑收口和工厂布局联动，尚无这些修改的实卡结果。恢复后分项使用独立部署，每项检查是否真的触发对应路径，沿用同卡同起点，禁止用上次成绩代替本次结果。优先关注原样退出后是否错失修复机会、精简源码是否丢失依赖、联合枚举是否增加服务端解码成本。
