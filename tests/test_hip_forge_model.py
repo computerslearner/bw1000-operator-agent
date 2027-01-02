@@ -34,13 +34,16 @@ def test_dashscope_wire(name, tmp_path, monkeypatch):
     short = body("on", 4095)
     assert short["thinking_budget"] == 2047 and short["enable_thinking"] is True
     assert body("on", 65536)["max_tokens"] == 16384
+    assert body("on", 16384)["thinking_budget"] == 8192
     off = body("off", 4096)
     assert off["enable_thinking"] is False and "thinking_budget" not in off
     def post(request, timeout):
         payload = json.loads(request.data)
         assert request.full_url == endpoint + "/chat/completions"
         assert request.get_header("Authorization") == "Bearer offline-placeholder"
-        assert payload["enable_thinking"] and payload["thinking_budget"] == 8192
+        from agent.hip_forge_usage import generation_reserve
+        assert payload["enable_thinking"] and payload["max_tokens"] == 16384
+        assert payload["thinking_budget"] == generation_reserve(900,0,True)["reasoning_cap"]
         assert not {"chat_template_kwargs", "thinking_token_budget", "thinking"} & payload.keys()
         fmt = payload["response_format"]
         assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
