@@ -7,6 +7,7 @@
 
 | 阶段 | 运行端证据 | 本地核验摘要及 SHA-256 |
 |---|---|---|
+| Step 1 试点，开发数据 | `step1-005c6a4-01/observations/q07`，中止标记在批次 `temp/interruption-matmul_v1-d0-HW-on.json` | `step1-005c6a4-01.json` · `b04e4679db5a01a1f81816eb3b97d2eaf9a436f5efb2cc29c487c2c15d65f36e` |
 | Q01 修复后审计通过 | `q01check-cbf074942/observations/q01/` | `q01-cbf074942.json` · `55909db545bb79c7a7b8c6096825a39789b81c5b5588b215a4f40b23f7eb1e92` |
 | Q02 首批含 ReduceSum 失败 | `safe-04309171e/observations/q02/`，MatMul 另见同级 `q02_matmul/` | 以各题 `verification.json` 和 `initial/eval_receipt.json` 回溯 |
 | Q02 十题同版双次通过 | `safe2-a1d9108eb/observations/q02/` | `q02-a1d9108eb.json` · `f7dacaa3f7213c175c1d9baf77e0abe10eefa82af73d36e935a4fbe88b5a87f6` |
