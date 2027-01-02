@@ -11,7 +11,7 @@ from optimization.hip_seed_extractor import build_task_abi_contract
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
 from optimization.shape_registry import task_shapes
 from runner.task_registry import get_task_adapter
-from optimization.hip_forge_stream import cyclic_order, stream_variant
+from optimization.hip_forge_stream import cyclic_order, parallel_order, stream_variant
 
 
 def delivery_floor():
@@ -81,9 +81,11 @@ def pack(portfolio, safe, context, candidate, origin):
         variants["__stream__"]=stream.to_dict()
     retry=cyclic_order(default) if allow_recovery else None
     recovery=retry.to_dict() if retry else None
-    return dict(version="public-reload-v2",context=context,candidate=candidate,origin=origin,
+    parallel=parallel_order(default,safe.abi) if retry and context.get("arm") in ("M","S") else None
+    extra={"parallel_recovery":parallel.to_dict()} if parallel else {}
+    return dict(version="public-reload-v3" if parallel else "public-reload-v2",context=context,candidate=candidate,origin=origin,
                 variants=variants,safety=default.to_dict(),numeric_recovery=recovery,
-                recovery_sha256=digest([safe.abi.task_hash,variants.get("__stream__"),recovery]),
+                recovery_sha256=digest([safe.abi.task_hash,variants.get("__stream__"),recovery,*extra.values()]),**extra,
                 splits=list(portfolio.custom_splits),mode=portfolio.regime_mode,
                 route_sha256=digest([portfolio.regime_mode,portfolio.custom_splits]),
                 formal_performance_eligible=False)
@@ -106,7 +108,7 @@ def build_shape(abi, variant, dims):
 
 def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_sizes=None, stream_only=False):
     """The callback can only approve correctness. Timing starts after this function returns."""
-    require(digest(data) == stamp and data["context"] == context and data["version"] in ("public-reload-v1","public-reload-v2")
+    require(digest(data) == stamp and data["context"] == context and data["version"] in ("public-reload-v1","public-reload-v2","public-reload-v3")
             and data["route_sha256"] == digest([data["mode"],data["splits"]]),"unbound portfolio or route")
     key = context["task_key"]
     abi = build_task_abi_contract(key)
@@ -118,15 +120,18 @@ def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_siz
     candidates = []
     if rid in variants:
         candidates.append(("route",variants[rid]))
-    reviewed = data["version"]=="public-reload-v2"
+    reviewed = data["version"]!="public-reload-v1"
+    extra = [data["parallel_recovery"]] if data["version"]=="public-reload-v3" else []
     recovery = data.get("numeric_recovery") if reviewed else None
     if reviewed:
-        require(data["recovery_sha256"]==digest([abi.task_hash,variants.get("__stream__"),recovery]),
+        require(data["recovery_sha256"]==digest([abi.task_hash,variants.get("__stream__"),recovery,*extra]),
                 "changed recovery evidence")
     if "__stream__" in variants and (not reviewed or dims[-1]>8192 or rid in variants):
         candidates.append(("stream",variants["__stream__"]))
     candidates.extend([(data["origin"],variants["__default__"]),("B",data["safety"])])
     if recovery:
+        if extra:
+            candidates.append(("parallel_recovery",extra[0]))
         candidates.append(("numeric_recovery",recovery))
     if stream_only:
         require(reviewed and "__stream__" in variants,"missing sealed stream")
@@ -140,7 +145,7 @@ def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_siz
     terms = dims[-1] if sensitive else 0
     trace, seen = [], set()
     for label, item in candidates:
-        if label=="numeric_recovery" and not any(
+        if label in ("numeric_recovery","parallel_recovery") and not any(
                 t["source"]==data["safety"]["source_sha256"] and t["reason"]=="numeric_failure" for t in trace):
             continue
         variant = unpack(item)

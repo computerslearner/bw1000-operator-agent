@@ -112,6 +112,27 @@ def test_numeric_recovery_requires_failed_b_and_does_not_touch_serial_origin():
     assert run(False)[0].primitive_id=="cyclic_order"
 
 
+@pytest.mark.parametrize("key", ["matmul_v1","matmul_bias_silu_v1"])
+def test_parallel_recovery_keeps_stage_order_and_terminal_serial_fallback(key):
+    from optimization.hip_forge_envelope import dispatch, pack
+    safe=build_safe_portfolio(key)
+    ctx=dict(task_key=key,task_hash=safe.task_hash,pci="test",arm="M")
+    data=pack(safe,safe,ctx,"id","B")
+    tiled=data["parallel_recovery"]
+    assert "hlk_mmac_f32_16x16x8_f32" in tiled["hip_source"]
+    assert "warpSize" in tiled["hip_source"]
+    def run(accept):
+        return dispatch(data,digest(data),ctx,task_shapes(key)[0]["values"],
+                        build=lambda abi,v,d:(v,{"resources":resources()}),
+                        check=lambda v:dict(passed=v.primitive_id==accept))
+    assert [a["path"] for a in run(tiled["primitive_id"])[1]]==["B","parallel_recovery"]
+    assert [a["path"] for a in run("cyclic_order")[1]]==["B","parallel_recovery","numeric_recovery"]
+    assert pack(safe,safe,dict(ctx,arm="K"),"id","B").get("parallel_recovery") is None
+    tiled["launch_spec"]["block"][0]=128
+    with pytest.raises(ValueError):
+        run("cyclic_order")
+
+
 @pytest.mark.parametrize("key",["softmax_v1","reduce_sum_v1"])
 def test_reviewed_stream_is_sealed_and_not_a_label(key):
     from optimization.hip_forge_envelope import dispatch, pack

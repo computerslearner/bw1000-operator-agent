@@ -26,6 +26,44 @@ def cyclic_order(base):
                    regime_id="__numeric__", primitive_id="cyclic_order",parent_regime_source=base.source_sha256)
 
 
+def parallel_order(base, abi):
+    """Retile a recognized serial dot, keeping the contract's own scalar epilogue.
+
+    Only a complete K tile range is permuted. A partial last tile always remains
+    the masked last tile. BN spans one wave of columns, matching cyclic_order.
+    """
+    from optimization.hip_gfx936_library import make_mmac_gemm_kmaj_hip
+    if not cyclic_order(base):
+        return None
+    src = base.hip_source
+    tail = src.split("for (size_t k = 0; k < depth; ++k) {",1)[1].split("}",1)[1].strip()
+    if not tail.endswith("}") or "output[row * cols + col]" not in tail:
+        return None
+    symbol = "forge_parallel_order"
+    tile = make_mmac_gemm_kmaj_hip(symbol=symbol, bn=64, precision="f32_mmac", fused_epilogue="plain")
+    body = tile.hip_source.split(") {\n    constexpr int BM",1)
+    if len(body)!=2:
+        return None
+    code = abi.expected_signature(symbol)+" {\n    constexpr int BM"+body[1]
+    store = "output[static_cast<size_t>(gm) * static_cast<size_t>(HIP_DIM_N) + gn] = hlk_f32_to_f16_rn(acc[ti][tj][i]);"
+    if code.count(store)!=2 or code.count("const int k0 = kt * BK;")!=1 or code.count("load_tile_masked(0, kt * BK);")!=1:
+        return None
+    names = {"acc":"acc[ti][tj][i]", "row":"static_cast<size_t>(gm)", "col":"gn", "cols":"HIP_DIM_N"}
+    epilogue = re.sub(r"\b(acc|row|col|cols)\b",lambda m:names[m[0]],tail[:-1].strip())
+    code = code.replace(store, epilogue)
+    offset = """    auto tile_offset = [&](int kt) {
+        if (HIP_DIM_K % BK != 0) return kt * BK;
+        const int start = (n0 / warpSize * warpSize) % HIP_DIM_K;
+        const int k = kt * BK;
+        return k >= HIP_DIM_K - start ? k - (HIP_DIM_K - start) : k + start;
+    };
+"""
+    code = code.replace("const int k0 = kt * BK;", "const int k0 = tile_offset(kt);")
+    code = code.replace("load_tile_masked(0, kt * BK);", "load_tile_masked(0, tile_offset(kt));")
+    code = code.replace("    int kt_tail_start = kt_start;",offset+"    int kt_tail_start = kt_start;")
+    return HIPRegimeVariant("__parallel__",code,tile.launch_spec,"parallel_cyclic_order",base.source_sha256,0)
+
+
 def _fold(name, expr, maximum):
     # Reduce in two stages with O(waves) shared storage, independent of row length.
     identity = "-INFINITY" if maximum else "0.0f"
