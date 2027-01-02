@@ -100,6 +100,48 @@ def request_decision(*, transport, budget, context, current, receipt, offer, his
     return None, None
 
 
+def price_actions(permissions, budget):
+    """Keep the independent terminal reload and challenge outside the model allowance."""
+    from agent.hip_forge_usage import COMPLETION_CAP
+    limits = budget.limits
+    seconds = max(0, limits.seconds - (budget.clock()-budget.start) - limits.final_seconds)
+    estimate = 630  # Step 3 observed joint request, not a guaranteed upper bound.
+    capacity = max(0, min(int((seconds-limits.challenge_seconds)//estimate),
+                          limits.requests-budget.requests,
+                          (limits.tokens-budget.charged_tokens)//COMPLETION_CAP))
+    def affordable(m):
+        if m.startswith("split/") or budget.thinking=="off":
+            return True
+        return capacity>0 or (budget.thinking!="on" and m.startswith("catalog/"))
+    filtered = {rid:[m for m in legal if affordable(m)] for rid,legal in permissions.items()}
+    return filtered, dict(seconds_available=round(seconds,3),long_calls=capacity,
+                          estimated_request_seconds=estimate,challenge_seconds=limits.challenge_seconds,
+                          removed=[rid for rid,v in permissions.items() if v and not filtered[rid]])
+
+
+def refresh_paid(state, permissions, history, current):
+    """Drop stale paid hypotheses before advancing phases. The Judge can still change strategy."""
+    if not state["plans"]:
+        return
+    kept = []
+    for step in state["pending"]:
+        rid, action = target_of(step["choice"])
+        if action not in permissions.get(rid,()):
+            continue
+        if action.startswith("slot_patch/") and any(
+                r.get("source_group")==variant_for(current,rid).source_sha256
+                and r.get("mechanism")==action and r.get("strategy")==step.get("strategy")
+                and set(r.get("reasons",())) & {"duplicate_device_code","gate0_unchanged_slot"}
+                for r in history):
+            continue
+        kept.append(step)
+    if state["pending"] and not kept:
+        state.pop("signal",None)
+    state["pending"] = kept
+    if not kept:
+        state["stage"] = 2
+
+
 def hw_menu(current, permissions, history, *, stage, arm="M2"):
     """Charge source experiments to this trajectory. Do not change the other arms' menu."""
     if arm == "K":
@@ -226,6 +268,11 @@ def m2_decision(transport, budget, context, current, offer, history, folder, sta
                 ranges = hw_grid_ranges(current, parent, mechanisms, tried, syntax=syntax)
                 return ranges, syntax
             payload = hw_plan_payload(current, groups, history, stage, offer["remaining"], preview=preview)
+            if "source_budget" in offer:
+                payload["source_budget"] = offer["source_budget"]
+                payload["priority"] = ("Rank the largest unresolved below-reference gaps first. "
+                    "Long calls are an estimate across all groups. Do not spend the last one repeating "
+                    "a failed edit. A fixed loop body cannot change launch, indexing bounds or barriers.")
         else:
             payload = m2_plan_payload(current, groups, history, stage, offer["remaining"])
         single = context.get("arm") == "S"
@@ -411,6 +458,8 @@ def hw_domain(current, parent, group, tried, *, tag, attempt=0, rejected=(), slo
     spec = proposal_schema(current.task_key, parent["mechanism"], tag)
     domains = {k:v["enum"] for k,v in spec["properties"].items()
                if k not in ("action","ticket") and "enum" in v}
+    if group.get("failed_arithmetic") and "precision" in domains:
+        domains["precision"] = [p for p in domains["precision"] if p!=group["failed_arithmetic"]]
     tiles = routes.tile_options(group, domains)
     if tiles:
         if "bk" in domains and "pipeline" in domains:
@@ -514,6 +563,11 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     check = dict(context=context, current=current, receipt=receipt, offer=offer,
                  decision=decision, turn=len(history) + 1, target=target)
     group = offer["groups"][target]
+    if arm!="F" and "change_arithmetic" in decision.get("events",()):
+        previous = next((r for r in reversed(history) if r.get("target")==target),{})
+        failed = (previous.get("numeric_failure") or {}).get("knobs",{}).get("precision")
+        if failed:
+            group = dict(group,failed_arithmetic=failed)
     hardware = context.get("planner") == "hw_bottleneck"
     require(arm != "K" or action in ("instantiate_skeleton","split"), "K cannot edit source")
     recent = [] if hardware or arm == "M2" else judge_payload(context, current, receipt, offer, history)["groups"][target]["prior_attempts"]
@@ -755,16 +809,30 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         current, receipt = restore(marker, engine.store, context=context, allow_assisted=assisted)
         pool = split_pool(current, receipt, history, rebase=m2)
         permissions = pilot_actions(actions(current, context["arm"], splits=pool, hardware=hardware), channel)
+        source_budget = None
         if hardware and channel is None:
             if context["arm"] == "F" and turn > 1:
                 planning["stage"] = 1 if turn <= len(read(out/"round-01/offer.json")["groups"]) else 2
             elif planning["stage"] == 1 and planning["plans"] and not planning["pending"]:
                 planning["stage"] = 2
-            permissions = hw_menu(current, permissions, history, stage=planning["stage"],arm=context["arm"])
+            original = permissions
+            stage = planning["stage"]
+            permissions = hw_menu(current,original,history,stage=stage,arm=context["arm"])
+            if context["arm"] in ("M","S","K") and budget.thinking:
+                permissions,source_budget = price_actions(permissions,budget)
+                refresh_paid(planning,permissions,history,current)
+                if planning["stage"]!=stage:
+                    revised = hw_menu(current,original,history,stage=planning["stage"],arm=context["arm"])
+                    permissions,source_budget = price_actions(revised,budget)
         offer = selection(current, receipt, history, budget, permissions,
                           dual=receipt["candidate_id"] != anchor["candidate_id"], include_spread=m2,
                           hardware=hardware)
         attach(offer, initial_profile, receipt)
+        if source_budget:
+            offer["source_budget"] = source_budget
+            for rid in source_budget["removed"]:
+                if offer["blocked"].get(rid)=="no_legal_mechanism":
+                    offer["blocked"][rid]="budget"
         if hardware:
             attach_profiles(offer, work, roof["rates"])
             offer.update(planner=context["planner"], calibration_sha256=roof["sha256"],
@@ -774,7 +842,8 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
                 offer["groups"][rid]["split_options"] = options
         save(folder / "offer.json", offer)
         if not offer["groups"]:
-            stop = stop_reason(offer["blocked"])
+            stop = ("budget:action" if source_budget and "budget" in offer["blocked"].values()
+                    else stop_reason(offer["blocked"]))
             break
         item = {"round": turn, "parent_id": receipt["candidate_id"], "promote": False}
         before_tokens = budget.tokens

@@ -272,13 +272,17 @@ def hw_groups(groups, history, *, stage):
         elif stage == 2 and split:
             options = split
         elif recent and recent[-1].get("numeric_failure"):
-            alternate = [m for m in options if m != recent[-1]["mechanism"]]
+            old = recent[-1]
+            arithmetic = old["numeric_failure"].get("knobs",{})
+            alternate = [m for m in options if m != old["mechanism"] or "precision" in arithmetic]
             if alternate:
                 options = alternate
                 events.append("change_arithmetic")
         if options:
             result[rid] = {**group, "mechanisms":options, "events": events, "pending": pending,
                            "unblocks": sorted(blockers[rid]) if rid in due else []}
+            if "change_arithmetic" in events and arithmetic.get("precision"):
+                result[rid]["failed_arithmetic"] = arithmetic["precision"]
             if rid in due and recent and not recent[-1].get("promote"):
                 result[rid]["avoid_strategy"] = recent[-1].get("strategy")
     return result

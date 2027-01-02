@@ -701,6 +701,17 @@ def hw_plan_payload(current, groups, history, stage, remaining, *, preview=None)
         sources[ref] = {"source": _excerpt(parent.hip_source, 480), "source_syntax": source_traits(parent.hip_source)}
         row = {"i": i, "group": rid, "choices": g["mechanisms"], "events": g["events"],
                "source_ref": ref, "bottleneck_profile": _decision_profile(g)}
+        attempts = [r for r in history if r.get("source_group")==parent.source_sha256
+                    and r.get("action")=="slot_patch" and
+                    set(r.get("reasons",())) & {"duplicate_device_code","gate0_unchanged_slot"}]
+        if attempts:
+            row["ineffective_edits_on_same_source"] = [
+                [r["mechanism"], r.get("strategy"),r["reasons"][0]] for r in attempts[-2:]]
+        costs = [(d["vs_torch"],d["us"]*(1-d["vs_torch"])) for d in g["details"]
+                 if d.get("vs_torch") is not None and d.get("us") is not None]
+        if costs:
+            row["measured_gap"] = dict(min_speedup=min(c[0] for c in costs),
+                                       largest_excess_us=max(0,max(c[1] for c in costs)))
         if g.get("routes"):
             row["routes"] = g["routes"]
         if g.get("edit_sites"):

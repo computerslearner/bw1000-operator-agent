@@ -300,3 +300,50 @@ def test_k_major_prefetch_is_checked_before_materialization():
     assert table["launch_tuple"]==keys
     assert table["depths"][keys[0]]==[16]
     assert table["depths"][keys[1]]==[16,32,64]
+
+
+def test_prune_unaffordable_source_before_judge_and_keep_cheap_actions():
+    from agent.hip_forge_schedule import Ledger, Limits
+    ledger = Ledger(Limits(10,49,352000,1320,120,150,700,1900),clock=lambda:807,start_time=0,
+                    thinking="selective")
+    menu = {"a":["custom_hip_patch","slot_patch/x"],"b":["catalog/v=1","split/p"]}
+    filtered,cost = search.price_actions(menu,ledger)
+    assert filtered == {"a":[],"b":["catalog/v=1","split/p"]}
+    assert cost["long_calls"]==0 and cost["seconds_available"]==393
+    ledger.clock=lambda:0
+    assert search.price_actions(menu,ledger)[0]==menu
+    assert search.price_actions(menu,ledger)[1]["long_calls"]>=1
+    ledger.clock=lambda:807
+    ledger.thinking="off"
+    assert search.price_actions(menu,ledger)[0]==menu
+
+
+def test_same_parent_ineffective_edit_invalidates_paid_step_not_others():
+    from types import SimpleNamespace
+    hist=[dict(target="a",source_group="src",mechanism="slot_patch/x",strategy="coalesce",
+               reasons=["duplicate_device_code"],round=1)]
+    plans=[dict(choice=k+"::slot_patch/x",strategy="coalesce") for k in ("b","c")]
+    from unittest.mock import patch
+    with patch.object(search,"variant_for",side_effect=lambda p,k:SimpleNamespace(source_sha256=p[k])):
+        state=dict(stage=1,plans=1,pending=plans[:])
+        search.refresh_paid(state,{"b":["slot_patch/x"],"c":["slot_patch/x"]},hist,{"b":"src","c":"other"})
+        assert state["pending"]==plans[1:] and state["stage"]==1
+        search.refresh_paid(state,{"b":["custom_hip_patch"],"c":[]},hist,{"b":"src","c":"other"})
+        assert not state["pending"] and state["stage"]==2
+
+
+def test_failed_arithmetic_is_removed_even_when_pipeline_is_reused():
+    from optimization.hip_safe_baseline import build_safe_portfolio
+    from optimization.hip_geometry_routing import group_shapes, variant_for
+    port = build_safe_portfolio("matmul_v1")
+    rid = next(iter(group_shapes(port)))
+    m = "catalog/pipeline=sync"
+    g = dict(group(),mechanisms=[m])
+    g["bottleneck_profile"]["shapes"][0]["metrics"]["analytical_roofline"]["output_shape"]=[65,129]
+    hist=[dict(target=rid,round=1,mechanism=m,action="instantiate_skeleton",
+               numeric_failure={"knobs":{"precision":"f16_mmac"}})]
+    live = schedule.hw_groups({rid:g},hist,stage=2)[rid]
+    assert "change_arithmetic" in live["events"]
+    lock=dict(regime=rid,mechanism=m,round=2,parent_bundle="trial",source=variant_for(port,rid).source_sha256)
+    spec,_=search.hw_route_request(port,lock,live,dict(events=live["events"],strategy="reuse"),[],[],"x",0,True)
+    assert spec["properties"]["precision"]["enum"]==["f32_mmac"]
