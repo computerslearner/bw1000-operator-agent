@@ -1,5 +1,9 @@
 # Codex 项目交接档案：毕业设计（BW1000 算子优化与 Agent）
 
+## Step 3 已执行，验收未通过
+
+系统提交 `91dec3a`，[原始结果索引](../../流程/实施证据/README.md#step3-hardware)登记于 `c4bfd60`。本次仅制定[针对性修复方案](../../tasks/plan.md#hip-forge-step3-recovery)与[待办](../../tasks/todo.md#hip-forge-step3-recovery)，未修改系统或派卡。后续先复现融合题扩形数值超差，再核验目录相容性、无目录源码动作和包内回退。未锁定，禁止把跨版本试点拼入正式主表。下方为早期交接记录。
+
 ## 冻结前最后一轮，已恢复分阶段实卡验证
 
 执行[四步清单](../../tasks/todo.md#hip-forge-closeout)。R0 已实测，归档后根盘余量 34 GiB。旧 r1a-e7ff245-01 启动器路径报错，未上卡。以四题三臂合并试点替代旧串行回归。实卡仅 4–7 空闲卡，PCI 组内固定。
