@@ -13,6 +13,30 @@ def test_profile_registry():
         assert "seed" not in req and req["max_tokens"] == 16384
         assert ("temperature" in req) == (name=="deepseek-chat")
 
+
+def test_native_reasoner_accounting_and_output_cap(tmp_path,monkeypatch):
+    import io
+    from agent.hip_forge_model import registered
+    from agent.hip_skeleton_agent import OpenAICompatTransport
+    from agent.hip_forge_protocol import ChargedGenerator
+    monkeypatch.setenv("DEEPSEEK_API_KEY","dummy-secret")
+    def post(request,timeout):
+        payload=json.loads(request.data)
+        assert payload["max_tokens"]==16384 and "thinking_token_budget" not in payload
+        reply=dict(content='<think>private</think>{"choice":"write"}', reasoning_content="private")
+        usage=dict(prompt_tokens=36,completion_tokens=8202,completion_tokens_details=dict(reasoning_tokens=8192))
+        return io.BytesIO(json.dumps(dict(usage=usage,choices=[dict(message=reply,finish_reason="stop")])).encode())
+    monkeypatch.setattr("urllib.request.urlopen",post)
+    transport=OpenAICompatTransport(profile=registered("deepseek-reasoner"),thinking="selective")
+    gen=ChargedGenerator(transport,dict(tokens=96000,requests=5,seconds=900),0,clock=lambda:0)
+    result=gen.invoke(role="gen_coder",system_prompt="test",user_payload={},schema=SPEC,
+                      receipt_dir=tmp_path,max_tokens=16384)
+    assert result.parsed=={"choice":"write"}
+    cost=gen.accounting()
+    assert (cost["tokens"],cost["prompt_tokens"],cost["reasoning_tokens"],cost["content_tokens"])==(8238,36,8192,10)
+    for f in tmp_path.glob("*.json"):
+        assert "private" not in f.read_text() and "dummy-secret" not in f.read_text()
+
 SPEC = {"type": "object", "properties": {"choice": {"type": "string", "enum": ["read","write"]}},
         "required": ["choice"], "additionalProperties": False}
 
@@ -78,6 +102,7 @@ def test_live_wrapper_counts_one_format_repair(tmp_path, monkeypatch):
     replies=iter(["bad",'<think>private</think>```json\n{"choice":"read"}\n```'])
     def post(request,timeout):
         assert request.get_header("Authorization") == "Bearer never-print"
+        assert json.loads(request.data)["max_completion_tokens"]==16384
         obj=dict(model="remote",choices=[dict(message=dict(content=next(replies)),finish_reason="stop")],
                  usage=dict(prompt_tokens=90,completion_tokens=20,completion_tokens_details=dict(reasoning_tokens=10)))
         return io.BytesIO(json.dumps(obj).encode())
@@ -85,7 +110,7 @@ def test_live_wrapper_counts_one_format_repair(tmp_path, monkeypatch):
     inner=OpenAICompatTransport(profile=p, thinking="on")
     gen=ChargedGenerator(inner,dict(tokens=96000,requests=5,seconds=600),0,clock=lambda:0)
     reply=gen.invoke(role="gen_coder",system_prompt="abc",user_payload={},schema=SPEC,
-                     receipt_dir=tmp_path,max_tokens=12288)
+                     receipt_dir=tmp_path,max_tokens=16384)
     assert reply.parsed=={"choice":"read"}
     assert gen.accounting()["tokens"]==220 and gen.accounting()["requests"]==2
     for f in tmp_path.rglob("*.json"):

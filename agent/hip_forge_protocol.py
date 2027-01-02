@@ -198,7 +198,10 @@ class ChargedGenerator(TokenAccount):
         try:
             return self._once(**kwargs)
         except FormatError:
-            return self._once(**{**kwargs, **correction(kwargs["receipt_dir"])})
+            repair = correction(kwargs["receipt_dir"])
+            if self.thinking == "on":
+                repair["max_tokens"] = panel_limit("on", None)
+            return self._once(**{**kwargs, **repair})
 
     def _once(self, **kwargs):
         payload = json.dumps(kwargs["user_payload"], ensure_ascii=False, sort_keys=True)
