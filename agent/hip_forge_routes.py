@@ -1,5 +1,6 @@
 """Physical choices for the HW arm. No timing predictions, task lookup or promotion rules."""
 from itertools import product
+from functools import lru_cache
 import math
 
 from agent.hip_forge_bottleneck import HARDWARE, action_menu, tile_costs
@@ -7,6 +8,69 @@ from agent.hip_forge_bottleneck import HARDWARE, action_menu, tile_costs
 
 def more(candidate, before):
     return all(a >= b for a, b in zip(candidate, before, strict=True)) and candidate != before
+
+
+TILE_AXES = ("bm", "bn", "wm", "wn")
+
+
+def check_tile(knobs):
+    """Run the emitter's pure constraints. No source construction or performance sorting."""
+    from optimization.hip_gfx936_library import check_kmajor_tile, check_lds_tile
+    args = [knobs[k] for k in ("bm", "bn", "bk", "wm", "wn")]
+    pipe = knobs["pipeline"]
+    if pipe.startswith("kmajor_"):
+        precision = "f16_mmac" if "_f16_" in pipe else "f32_mmac"
+        kind = "reg_prefetch" if pipe.endswith("_prefetch") else "reg_double_buffer"
+        return check_kmajor_tile(*args, precision, kind, "plain", 1)
+    return check_lds_tile(*args, knobs["precision"], pipe, knobs["pad_a"], knobs["pad_b"], knobs["b_layout"])
+
+
+@lru_cache(maxsize=1024)
+def _tile_completions(key, fields):
+    fixed = dict(zip(TILE_AXES, map(int,key.split("/")), strict=True))
+    legal = []
+    for values in product(*(domain for _,domain in fields)):
+        pick = dict(zip((k for k,_ in fields),values,strict=True))
+        try:
+            check_tile({**fixed,**pick})
+        except ValueError:
+            continue
+        legal.append(pick)
+    return tuple(legal)
+
+
+def tile_domain(keys, domains, rejected=None):
+    """Project legal completions onto named fields. Never decode a model choice into another one."""
+    fields = tuple((k,tuple(domains[k])) for k in
+                   ("pipeline","bk","precision","b_layout","pad_a","pad_b") if k in domains)
+    allowed = {k:set() for k,_ in fields}
+    layout, depths, repairs = {}, {}, {}
+    if rejected:
+        previous = {k:rejected[k] for k,_ in fields}
+        previous["launch_tuple"] = "/".join(str(rejected[k]) for k in TILE_AXES)
+    for key in keys:
+        values = _tile_completions(key,fields)
+        if not values:
+            continue
+        depths[key] = sorted({v["bk"] for v in values})
+        for v in values:
+            for k,val in v.items():
+                allowed[k].add(val)
+            if "b_layout" in v:
+                pads = layout.setdefault(v["precision"],{}).setdefault(v["b_layout"],{"pad_a":set(),"pad_b":set()})
+                for k in pads:
+                    pads[k].add(v[k])
+            if rejected:
+                diff = [(k,val) for k,val in dict(v,launch_tuple=key).items() if previous[k]!=val]
+                if len(diff)==1:
+                    repairs.setdefault(diff[0][0],set()).add(diff[0][1])
+    for choices in layout.values():
+        for pads in choices.values():
+            for k in pads:
+                pads[k] = sorted(pads[k])
+    return dict(launch_tuple=list(depths),depths=depths,layout=layout,
+                fields={k:[x for x in values if x in allowed[k]] for k,values in fields},
+                one_field_repairs={k:sorted(v) for k,v in repairs.items()})
 
 
 def tile_options(group, domains):

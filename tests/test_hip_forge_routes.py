@@ -247,6 +247,7 @@ def test_layout_depth_is_an_explicit_model_choice(pipeline):
     g["bottleneck_profile"]["shapes"][0]["metrics"]["analytical_roofline"]["output_shape"]=[65,129]
     spec,opt = search.hw_route_request(port,lock,g,dict(events=[],strategy="reuse"),[],[],"a",0,True)
     values = spec["properties"]["launch_tuple"]["enum"]
+    assert opt["constraints"]["source"] == "factory_validation"
     assert len(values)>20
     # The factory still validates the submission. The model owns the independent fields.
     assert spec["properties"]["bk"]["enum"] == list(search.proposal_schema(
@@ -266,3 +267,36 @@ def test_packing_costs_are_geometry_not_measured_occupancy():
     assert table["by_rows_per_block"]["1"] == [200,100.,16.7]
     assert table["by_rows_per_block"]["4"] == [50,62.5,37.5]
     assert "occupancy" not in str(table)
+
+
+def test_conditional_fields_keep_depth_and_remove_only_factory_conflicts():
+    from agent.hip_forge_routes import tile_domain
+    base = dict(pipeline=["reg_prefetch"],precision=["f32_mmac","f32_mmac_lds_f16"],
+                pad_a=[2,4,8],pad_b=[2,4,8],bk=[16,32,64],
+                b_layout=["transposed_vec4","row_major","transposed_vec2"])
+    keys = ["128/128/1/1","64/64/4/4","32/32/1/1"]
+    opt = tile_domain(keys, base)
+    assert opt["launch_tuple"] == keys
+    assert tile_domain(keys, dict(base,precision=["f32_mmac"]))["launch_tuple"] == keys[1:]
+    assert opt["fields"]["bk"] == base["bk"]
+    assert set(opt["layout"]["f32_mmac"])=={"row_major","transposed_vec2"}
+    assert set(opt["layout"]["f32_mmac_lds_f16"])=={"row_major","transposed_vec4"}
+    assert opt["layout"]["f32_mmac_lds_f16"]["transposed_vec4"]["pad_b"]==[4,8]
+    assert set(tile_domain(keys[::-1], base)["launch_tuple"])==set(opt["launch_tuple"])
+    assert not tile_domain(keys,dict(base,precision=["f32_mmac"],b_layout=["transposed_vec4"]))["launch_tuple"]
+    conflict=dict(bm=64,bn=64,wm=4,wn=4,pipeline="reg_prefetch",bk=32,pad_a=4,pad_b=4,
+                  precision="f32_mmac",b_layout="transposed_vec4")
+    repair=tile_domain(keys,base,conflict)
+    assert repair["one_field_repairs"]["precision"]==["f32_mmac_lds_f16"]
+    assert "bk" not in repair["one_field_repairs"]
+    assert set(repair["one_field_repairs"]["b_layout"])=={"row_major","transposed_vec2"}
+
+
+def test_k_major_prefetch_is_checked_before_materialization():
+    from agent.hip_forge_routes import tile_domain
+    d=dict(pipeline=["kmajor_prefetch"],bk=[16,32,64],kk_dbuf=[0,1])
+    keys=["128/128/1/1","128/128/2/2","128/128/4/4"]
+    table=tile_domain(keys,d)
+    assert table["launch_tuple"]==keys
+    assert table["depths"][keys[0]]==[16]
+    assert table["depths"][keys[1]]==[16,32,64]

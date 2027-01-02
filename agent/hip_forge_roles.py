@@ -782,6 +782,8 @@ def hw_coder_payload(current, locked, group, decision, history, spec, failure=No
                          if "enum" in v and k not in ("ticket", "action", "launch_tuple")}
         if options:
             data["launch_order"] = options["launch_order"]
+            if options.get("constraints"):
+                data["factory_constraints"] = options["constraints"]
             data["format"] = "Pick one slash-separated launch_tuple from by_tuple in launch_order. Family fixed."
             data["source_syntax"] = {"wide_types":sorted({t for x in options["source_syntax"].values()
                                                          for t in x["wide_types"]})}

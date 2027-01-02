@@ -908,36 +908,8 @@ extern "C" __global__ void __launch_bounds__({block_threads}) {symbol}(
     )
 
 
-def make_mmac_gemm_v2_hip(
-    *,
-    symbol: str = "mmac_v2_gfx936_gemm_hip",
-    precision: Literal["f16_mmac", "f32_mmac", "f32_mmac_lds_f16"] = "f16_mmac",
-    bm: int = 64,
-    bn: int = 64,
-    bk: int = 32,
-    wm: int = 2,
-    wn: int = 2,
-    pad_a: int = 4,
-    pad_b: int = 4,
-    b_layout: Literal["row_major", "transposed_vec4", "transposed_vec2"] = "transposed_vec4",
-    pipeline: Literal["sync", "reg_prefetch", "double_buffer"] = "reg_prefetch",
-    group_m: int = 4,
-    fused_epilogue: Literal["plain", "bias_silu_dual_round"] = "plain",
-    split_k_note: bool = False,
-) -> GeneratedHIPKernel:
-    """v2 BW1000 gfx936 v_mmac GEMM eliminating all 4 v1 silicon bottlenecks.
-
-    Fixes over `make_mmac_gemm_hip`:
-    1. Hoists `va[TM]` and `vb[TN]` into registers once per `kk` (eliminates TM-way redundant vb LDS reload).
-    2. `b_layout='transposed_vec4'` (f16) / `'transposed_vec2'` (f32): coalesced global loads +
-       pure-register transpose + `ds_write_b64` + bank-conflict-free (`pad=4`/`2`) `ds_read_b64`.
-       `b_layout='row_major'`: `global_load_dwordx4` + `ds_write_b128` + hoisted `vb[TN]`.
-    3. `pipeline='reg_prefetch'` overlaps global DRAM loads with `v_mmac` at 1x LDS (higher CU occupancy);
-       `pipeline='double_buffer'` uses 2x LDS with only 1 `__syncthreads()` per K-tile.
-    4. Decouples `full_mn` from `% 8` alignment so odd shapes (`M04: 257x1025x513`) execute a
-       branch-free unmasked interior `k_full_tiles` loop instead of falling into slow per-element masks.
-    """
-    del split_k_note
+def check_lds_tile(bm, bn, bk, wm, wn, precision, pipeline, pad_a, pad_b, b_layout):
+    """Factory constraints shared by proposal validation and source emission."""
     if bm % (wm * 16) != 0 or bn % (wn * 16) != 0:
         raise ValueError(f"tile ({bm},{bn}) must be divisible by wave grid ({wm}*16, {wn}*16)")
     tm = bm // (wm * 16)
@@ -1010,6 +982,41 @@ def make_mmac_gemm_v2_hip(
     else:
         a_iters = 1
         b_iters = 1
+    return tm, tn, block_threads, lds_is_f16, micro_k, b_transposed, lds_stages, total_lds, a_vec, b_vec, a_iters, b_iters
+
+
+def make_mmac_gemm_v2_hip(
+    *,
+    symbol: str = "mmac_v2_gfx936_gemm_hip",
+    precision: Literal["f16_mmac", "f32_mmac", "f32_mmac_lds_f16"] = "f16_mmac",
+    bm: int = 64,
+    bn: int = 64,
+    bk: int = 32,
+    wm: int = 2,
+    wn: int = 2,
+    pad_a: int = 4,
+    pad_b: int = 4,
+    b_layout: Literal["row_major", "transposed_vec4", "transposed_vec2"] = "transposed_vec4",
+    pipeline: Literal["sync", "reg_prefetch", "double_buffer"] = "reg_prefetch",
+    group_m: int = 4,
+    fused_epilogue: Literal["plain", "bias_silu_dual_round"] = "plain",
+    split_k_note: bool = False,
+) -> GeneratedHIPKernel:
+    """v2 BW1000 gfx936 v_mmac GEMM eliminating all 4 v1 silicon bottlenecks.
+
+    Fixes over `make_mmac_gemm_hip`:
+    1. Hoists `va[TM]` and `vb[TN]` into registers once per `kk` (eliminates TM-way redundant vb LDS reload).
+    2. `b_layout='transposed_vec4'` (f16) / `'transposed_vec2'` (f32): coalesced global loads +
+       pure-register transpose + `ds_write_b64` + bank-conflict-free (`pad=4`/`2`) `ds_read_b64`.
+       `b_layout='row_major'`: `global_load_dwordx4` + `ds_write_b128` + hoisted `vb[TN]`.
+    3. `pipeline='reg_prefetch'` overlaps global DRAM loads with `v_mmac` at 1x LDS (higher CU occupancy);
+       `pipeline='double_buffer'` uses 2x LDS with only 1 `__syncthreads()` per K-tile.
+    4. Decouples `full_mn` from `% 8` alignment so odd shapes (`M04: 257x1025x513`) execute a
+       branch-free unmasked interior `k_full_tiles` loop instead of falling into slow per-element masks.
+    """
+    del split_k_note
+    (tm, tn, block_threads, lds_is_f16, micro_k, b_transposed, lds_stages, total_lds, a_vec, b_vec, a_iters, b_iters) = check_lds_tile(
+        bm, bn, bk, wm, wn, precision, pipeline, pad_a, pad_b, b_layout)
 
     is_fused = fused_epilogue == "bias_silu_dual_round"
     if is_fused:
@@ -2750,6 +2757,36 @@ def _kmajor_f16_body(kk_dbuf: bool) -> str:
         }}"""
 
 
+def check_kmajor_tile(bm, bn, bk, wm, wn, precision, pipeline, fused_epilogue, split_k):
+    """Factory constraints shared by proposal validation and source emission."""
+    if bm % (wm * 16) != 0 or bn % (wn * 16) != 0:
+        raise ValueError(f"tile ({bm},{bn}) must be divisible by wave grid ({wm}*16, {wn}*16)")
+    tm = bm // (wm * 16)
+    tn = bn // (wn * 16)
+    block_threads = wm * wn * 64
+    if block_threads > 1024:
+        raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
+    if bk <= 0 or bk % 8 != 0 or bn % 8 != 0:
+        raise ValueError(f"kmaj requires bk and bn positive multiples of 8 (got bk={bk}, bn={bn})")
+    direct = precision == "f16_mmac"
+    if precision not in ("f32_mmac", "f16_mmac") or (direct and (
+            bk % 16 or fused_epilogue != "plain" or split_k != 1)):
+        raise ValueError("K-major FP16 MMAC needs plain GEMM, BK divisible by 16 and no split-K")
+    if pipeline not in ("reg_prefetch", "reg_double_buffer"):
+        raise ValueError(f"unsupported kmaj pipeline: {pipeline!r}")
+    if split_k < 1 or split_k > 16:
+        raise ValueError(f"split_k must be in [1, 16], got {split_k}")
+    stages = 2 if pipeline == "reg_double_buffer" else 1
+    total_lds = stages * (bk // 2) * (bm + bn) * 4
+    if total_lds > 65536:
+        raise ValueError(f"static LDS {total_lds} B exceeds BW1000 64 KiB limit")
+    a_iters = ((bm * bk) // 8 + block_threads - 1) // block_threads
+    b_iters = ((bk // 2) * (bn // 8) + block_threads - 1) // block_threads
+    if a_iters > 4 or b_iters > 4:
+        raise ValueError(f"kmaj register prefetch too large (a_iters={a_iters}, b_iters={b_iters})")
+    return tm, tn, block_threads, direct, stages, total_lds, a_iters, b_iters
+
+
 def make_mmac_gemm_kmaj_hip(
     *,
     symbol: str = "mmac_kmaj_f32_gfx936_gemm_hip",
@@ -2780,31 +2817,8 @@ def make_mmac_gemm_kmaj_hip(
       partial workspace `[split_k, M, N]` + vectorized `float4` ordered reduction kernel
       (zero floating-point atomics; 100% deterministic dual FP16 rounding).
     """
-    if bm % (wm * 16) != 0 or bn % (wn * 16) != 0:
-        raise ValueError(f"tile ({bm},{bn}) must be divisible by wave grid ({wm}*16, {wn}*16)")
-    tm = bm // (wm * 16)
-    tn = bn // (wn * 16)
-    block_threads = wm * wn * 64
-    if block_threads > 1024:
-        raise ValueError(f"block_threads {block_threads} exceeds gfx936 limit 1024")
-    if bk <= 0 or bk % 8 != 0 or bn % 8 != 0:
-        raise ValueError(f"kmaj requires bk and bn positive multiples of 8 (got bk={bk}, bn={bn})")
-    direct = precision == "f16_mmac"
-    if precision not in ("f32_mmac", "f16_mmac") or (direct and (
-            bk % 16 or fused_epilogue != "plain" or split_k != 1)):
-        raise ValueError("K-major FP16 MMAC needs plain GEMM, BK divisible by 16 and no split-K")
-    if pipeline not in ("reg_prefetch", "reg_double_buffer"):
-        raise ValueError(f"unsupported kmaj pipeline: {pipeline!r}")
-    if split_k < 1 or split_k > 16:
-        raise ValueError(f"split_k must be in [1, 16], got {split_k}")
-    stages = 2 if pipeline == "reg_double_buffer" else 1
-    total_lds = stages * (bk // 2) * (bm + bn) * 4
-    if total_lds > 65536:
-        raise ValueError(f"static LDS {total_lds} B exceeds BW1000 64 KiB limit")
-    a_iters = ((bm * bk) // 8 + block_threads - 1) // block_threads
-    b_iters = ((bk // 2) * (bn // 8) + block_threads - 1) // block_threads
-    if a_iters > 4 or b_iters > 4:
-        raise ValueError(f"kmaj register prefetch too large (a_iters={a_iters}, b_iters={b_iters})")
+    (tm, tn, block_threads, direct, stages, total_lds, a_iters, b_iters) = check_kmajor_tile(
+        bm, bn, bk, wm, wn, precision, pipeline, fused_epilogue, split_k)
 
     is_fused = fused_epilogue == "bias_silu_dual_round"
     if split_k > 1:

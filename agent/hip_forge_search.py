@@ -413,6 +413,11 @@ def hw_domain(current, parent, group, tried, *, tag, attempt=0, rejected=(), slo
                if k not in ("action","ticket") and "enum" in v}
     tiles = routes.tile_options(group, domains)
     if tiles:
+        if "bk" in domains and "pipeline" in domains:
+            allowed = routes.tile_domain(tiles["launch_tuple"],domains)
+            tiles["launch_tuple"] = allowed["launch_tuple"]
+            table = tiles["analytical_roofline"]["by_tuple"]
+            tiles["analytical_roofline"]["by_tuple"] = {k:table[k] for k in allowed["launch_tuple"]}
         return tiles, domains
     _, opt = hw_launch_options(current,parent,spec,rejected,tried,tag=tag,attempt=attempt,slots=slots)
     return opt, domains
@@ -458,6 +463,20 @@ def hw_route_request(current, locked, group, decision, tried, rejected, tag, att
         return None, {}
     props = spec["properties"]
     out = {k:v for k,v in props.items() if k not in opts["launch_order"] and k not in ("steps","risk")}
+    if "bk" in domains and "pipeline" in domains:
+        valid = routes.tile_domain(keys, domains, rejected[-1] if rejected else None)
+        keys = valid["launch_tuple"]
+        if not keys:
+            return None, {}
+        for field, values in valid["fields"].items():
+            out[field] = dict(out[field], enum=values)
+        opts["constraints"] = dict(
+            source="factory_validation",
+            layout_by_precision=valid["layout"],
+            bk_exceptions={k:v for k,v in valid["depths"].items() if set(v)!=set(valid["fields"]["bk"])},
+            one_field_repairs=valid["one_field_repairs"],
+            rule="Match precision, b_layout and both pads. Depths need a legal completion. "
+                 "For a rejected tuple, each one_field_repairs option is valid with all other fields unchanged.")
     opts["launch_tuple"] = keys
     opts["analytical_roofline"].update(routes.packing_costs(opts, domains))
     out.update(launch_tuple=enum(keys), steps=props["steps"],risk=props["risk"])
@@ -606,6 +625,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
         try:
             if hardware:
                 hw_write_feedback(decoded)
+                if options.get("constraints"):
+                    routes.check_tile(decoded)
             if hardware and mechanism.startswith("slot_patch/"+PREFIX):
                 validate(decoded, spec)
                 variant, knobs = local_variant(variant_for(current, target), locked, decoded)
