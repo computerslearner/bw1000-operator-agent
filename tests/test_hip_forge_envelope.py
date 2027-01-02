@@ -31,6 +31,12 @@ def test_development_expansion_is_read_only_and_pinned_to_terminal_receipt(tmp_p
             reload_store(root,meta,stamp,tmp_path/"independent/repo")
     with pytest.raises(ValueError):
         reload_store(root,ctx,pin,tmp_path/"foreign/independent/repo")
+    other=root.with_name("key-d0-M-selective")
+    main=dict(ctx,arm="M",thinking="selective",p0="C0")
+    save(other/"result.json",dict(context=main))
+    assert reload_store(other,main,sha(other/"result.json"),tmp_path/"independent/repo").directory==store.directory
+    with pytest.raises(ValueError):
+        reload_store(other,dict(main,arm="K"),sha(other/"result.json"),tmp_path/"independent/repo")
 
 
 def test_elf_and_offset_boundaries():
@@ -89,6 +95,55 @@ def test_expansion_disjoint_and_routable():
         assert 5 <= len(set(rows)) <= 8 and not set(rows).intersection(tuple(r["values"]) for r in old)
         assert any(d[-1]%8 for d in rows)
         assert all(classify_operator_shape(key,d)["regime_id"] for d in rows)
+
+
+def test_numeric_recovery_requires_failed_b_and_does_not_touch_serial_origin():
+    from optimization.hip_forge_envelope import dispatch, pack
+    safe = build_safe_portfolio("matmul_bias_silu_v1")
+    ctx=dict(task_key=safe.task_key,task_hash=safe.task_hash,pci="test")
+    data=pack(safe,safe,ctx,"id","B")
+    assert "warpSize" in data["numeric_recovery"]["hip_source"]
+    def run(ok):
+        return dispatch(data,digest(data),ctx,task_shapes(safe.task_key)[0]["values"],
+                        build=lambda abi,v,d:(v,{"resources":resources()}),
+                        check=lambda v:dict(passed=ok or v.primitive_id=="cyclic_order"))
+    assert [r["path"] for r in run(True)[1]]==["B"]
+    assert [r["reason"] for r in run(False)[1]]==["numeric_failure",None]
+    assert run(False)[0].primitive_id=="cyclic_order"
+
+
+@pytest.mark.parametrize("key",["softmax_v1","reduce_sum_v1"])
+def test_reviewed_stream_is_sealed_and_not_a_label(key):
+    from optimization.hip_forge_envelope import dispatch, pack
+    safe = build_safe_portfolio(key)
+    ctx=dict(task_key=key,task_hash=safe.task_hash,pci="test")
+    data=pack(safe,safe,ctx,"id","B")
+    stream=data["variants"]["__stream__"]
+    assert stream["source_sha256"]!=data["safety"]["source_sha256"]
+    def run():
+        return dispatch(data,digest(data),ctx,(64,16384),tensor_sizes=(1048576,2097152),
+                        build=lambda abi,v,d:(v,{"resources":resources()}),check=lambda v:dict(passed=True))
+    assert run()[1][-1]["path"]=="stream"
+    data["variants"]["__stream__"]=data["safety"]
+    with pytest.raises(ValueError):
+        run()
+
+
+def test_generalization_floor_separates_near_miss_unknown_and_disaster():
+    from optimization.hip_forge_envelope import generalization
+    v=generalization([1.5,1,.5,.95],4)
+    assert v["safe"] and v["fast_1"]==.5 and v["fast_1_5"]==.25
+    for speeds in [[1,None],[1,.4999],[1,float("nan")],[1]]:
+        assert not generalization(speeds,2)["safe"]
+
+
+@pytest.mark.parametrize("key",["softmax_v1","matmul_bias_silu_v1"])
+def test_evaluator_does_not_add_source_to_knob_only_or_fixed_plans(key):
+    from optimization.hip_forge_envelope import pack
+    safe=build_safe_portfolio(key)
+    for arm in ("K","F"):
+        data=pack(safe,safe,dict(task_key=key,task_hash=safe.task_hash,arm=arm),"id","B")
+        assert "__stream__" not in data["variants"] and data["numeric_recovery"] is None
 
 
 @pytest.mark.parametrize("key",list(cohort()["tasks"]))

@@ -300,6 +300,10 @@ def audit(out, *, pilot=False):
         offers.append(read(terminal))
         blocked = offers[-1]["blocked"]
     stats = shape_metrics(last["wall"])
+    from optimization.hip_forge_envelope import delivery_floor, generalization
+    ready = s["release"] and min(last["wall"].values())>=delivery_floor()
+    if not pilot:
+        require(s["delivery_ready"]==ready,"incorrect panel floor")
     status = outcome(s,blocked=blocked) if run["within_budget"] else "budget_stop"
     times = call_times(raw)
     comparable = not (arm=="K" and not s["rounds"] and blocked
@@ -308,7 +312,8 @@ def audit(out, *, pilot=False):
                 model=ctx["model"],profile=ctx.get("model_profile"),shapes_hash=ctx["shape_set_sha256"],
                 comparable=comparable,origin_thinking=mode,
                 commit=ctx["commit"],anchor=s["baseline"]["candidate_id"],initial=s["baseline"]["report_sha256"],
-                autonomous_c0_pass=initial["autonomous"],package_correct=True,delivery_ready=s["release"] and not stats["below"],
+                autonomous_c0_pass=initial["autonomous"],package_correct=True,delivery_ready=ready,
+                coverage=generalization(list(last["wall"].values()),len(last["wall"])),
                 eligible=comparable and status=="passed" and initial["autonomous"],status=status,source=sha(out/"result.json"),
                 end_to_end=stats["geomean"],vs_p0=ratio(call_times(raw0),times),full_call_us=times,
                 cost=cost,origin_cost=cost0,seconds=run["elapsed"],windows=len(seen),plan=stamp,

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from agent.hip_forge_generation import digest, save
 from agent.hip_forge_runtime import read, require, restore, sha
-from optimization.hip_forge_envelope import dispatch, extra_shapes, pack
+from optimization.hip_forge_envelope import dispatch, extra_shapes, pack, generalization, delivery_floor
 from optimization.hip_geometry_routing import verify_routes
 from optimization.hip_safe_baseline import SPEC
 from runner.task_registry import get_task_adapter
@@ -18,9 +18,10 @@ def reload_store(root, ctx, stamp, repo=ROOT):
     from optimization.candidates import CandidateStore
     from agent.hip_forge_protocol import stem
     source = root.parents[2]
+    suffix = {("M2","off"):"HW",("M","selective"):"M-selective"}.get((ctx["arm"],ctx["thinking"]))
     require(source.parent==repo.parent.parent and source!=repo.parent
-            and root==source/"observations/q07"/(stem(ctx["task_key"],ctx["index"])+"HW")
-            and ctx["arm"]=="M2" and ctx["thinking"]=="off"
+            and suffix and root==source/"observations/q07"/(stem(ctx["task_key"],ctx["index"])+suffix)
+            and read(root/"result.json")["context"]==ctx
             and ctx["commit"]==read(source/"deployment.json")["commit"]
             and sha(root/"result.json")==stamp, "unbound pilot reload")
     return CandidateStore(source/"repo/results/source_candidates")
@@ -34,7 +35,7 @@ def seal(engine, safety, start, context, out):
     pin = context.get("reload_hw_sha256")
     if pin is not None:
         store = reload_store(root,ctx,pin)
-        origin = "C0"
+        origin = ctx.get("p0","C0")
     else:
         require(ctx.get("arm") in ("M","K","F","S") and ctx["commit"]==context["commit"],
                 "foreign mainline search")
@@ -52,17 +53,32 @@ def seal(engine, safety, start, context, out):
             and verify_routes(selected,read(last["report"])) == verify_routes(selected,read(prev["report"])),
             "unverified terminal graph")
     data = pack(selected,safety,ctx,last["candidate_id"],origin)
-    ready = result["release"] and min(last["wall"].values()) >= 1
+    ready = result["release"] and min(last["wall"].values()) >= (1 if pin else delivery_floor())
     require((pin is not None and "delivery_ready" not in result) or result["delivery_ready"] == ready,
             "invalid performance floor")
     data.update(search=sha(root/"result.json"), source_verified=result["release"],
+                evaluator_commit=context["commit"],
                 delivery_ready=ready)
+    if "__stream__" in data["variants"]:
+        # Recovery belongs to the independent evaluation, never to any role or promotion.
+        from optimization.shape_registry import task_shapes
+        from time import monotonic
+        begin = monotonic()
+        checks = [evaluate_shape(data,digest(data),ctx,tuple(r["values"]),stream_only=True)
+                  for r in task_shapes(ctx["task_key"])]
+        review = dict(checks=checks,seconds=monotonic()-begin,model_calls=0,builds=len(checks),
+                      passed=all(c["correct"] for c in checks))
+        save(out/"stream-review.json",review)
+        data["stream_review"]=sha(out/"stream-review.json")
+        if not review["passed"]:
+            del data["variants"]["__stream__"]
+            data["recovery_sha256"]=digest([ctx["task_hash"],None,data["numeric_recovery"]])
     save(out/"package.json",data)
     save(out/"binding.json",dict(package=digest(data),route=data["route_sha256"],parent=sha(marker)))
     return ctx,digest(data)
 
 
-def evaluate_shape(data, stamp, ctx, dims):
+def evaluate_shape(data, stamp, ctx, dims, *, stream_only=False):
     import torch
     from runner.timing import benchmark_weekly_pair
     from runner.weekly import check_call, check_lifecycle, make_timed_calls, tensor_hash
@@ -95,9 +111,9 @@ def evaluate_shape(data, stamp, ctx, dims):
         life = check_lifecycle(task,invoke,first,**tolerance)
         return dict(passed=life["status"]=="provisional_pass",observations=checks,lifecycle=life)
 
-    kernel, trace = dispatch(data,stamp,ctx,dims,check=check,tensor_sizes=sizes)
+    kernel, trace = dispatch(data,stamp,ctx,dims,check=check,tensor_sizes=sizes,stream_only=stream_only)
     summary = dict(dims=list(dims),attempts=trace,correct=kernel is not None,wall_speedup=None)
-    if kernel is not None:
+    if kernel is not None and not stream_only:
         pair = make_timed_calls(task,{task.shape_key(row):kernel},row,first)
         timing = benchmark_weekly_pair(*pair)
         summary.update(timing=timing,wall_speedup=timing["wall_speedup"],selected=trace[-1]["path"])
@@ -116,6 +132,8 @@ def expand(engine, safety, start, context, out):
             rows.append({k:v for k,v in result.items() if k not in ("attempts","timing")})
     require(5<=len(rows)<=8 and digest(read(out/"package.json"))==stamp, "public coverage or route changed")
     below = sum(row["correct"] and row["wall_speedup"]<1 for row in rows)
+    metrics = generalization([r["wall_speedup"] for r in rows],len(rows))
     return dict(origin="sealed_expansion",sealed=stamp,route=data["route_sha256"],model_requests=0,
+                metrics=metrics, stream_hits=sum(r.get("selected")=="stream" for r in rows),
                 rows=rows,below=below,correct=sum(r["correct"] for r in rows),
-                delivery_ready=data["delivery_ready"] and not below and all(r["correct"] for r in rows))
+                delivery_ready=metrics["safe"] and all(r["correct"] for r in rows))

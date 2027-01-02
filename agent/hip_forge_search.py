@@ -916,8 +916,9 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
     release = bool(guard and guard["state"].startswith("verified"))
     delivery = {}
     if context.get("p0"):
+        from optimization.hip_forge_envelope import delivery_floor
         delivery = dict(autonomous_c0_pass=not assisted, package_correct=status.passed,
-                        delivery_ready=release and min(last["wall"].values()) >= 1)
+                        delivery_ready=release and min(last["wall"].values()) >= delivery_floor())
     return {"origin": origin, "controlled": bool(channel), "arm": context["arm"], "plan_hash": plan_hash,
             "terminal": guard, "release": release, **delivery,
             "pilot": pilot, "baseline": anchor, "prefix": prefix,

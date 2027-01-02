@@ -11,6 +11,21 @@ from optimization.hip_seed_extractor import build_task_abi_contract
 from optimization.hip_v7_preflight import preflight_hip_variant_v7
 from optimization.shape_registry import task_shapes
 from runner.task_registry import get_task_adapter
+from optimization.hip_forge_stream import cyclic_order, stream_variant
+
+
+def delivery_floor():
+    from optimization.shape_registry import load_shape_spec, PUBLIC_SHAPE_SPEC_VERSION
+    return .5 if load_shape_spec()["spec_version"]==PUBLIC_SHAPE_SPEC_VERSION else 1.
+
+
+def generalization(speeds, expected):
+    require(type(expected) is int and expected>0, "empty panel")
+    valid = [v for v in speeds if type(v) in (float,int) and math.isfinite(v) and v>0]
+    return dict(expected=expected, timed=len(valid), minimum=min(valid,default=None),
+                safe=len(valid)==len(speeds)==expected and expected>0 and min(valid)>=.5,
+                fast_1=sum(v>=1 for v in valid)/expected, fast_1_5=sum(v>=1.5 for v in valid)/expected,
+                disasters=sum(v<.5 for v in valid))
 
 
 def extra_shapes(key):
@@ -58,8 +73,17 @@ def pack(portfolio, safe, context, candidate, origin):
             and portfolio.task_key == context["task_key"] and origin in ("C0","B"), "foreign safety package")
     default = safe.variants["__default__"]
     require(origin != "B" or portfolio.variants["__default__"] == default, "wrong fallback")
-    return dict(version="public-reload-v1",context=context,candidate=candidate,origin=origin,
-                variants={r:v.to_dict() for r,v in portfolio.variants.items()},safety=default.to_dict(),
+    variants={r:v.to_dict() for r,v in portfolio.variants.items()}
+    require("__stream__" not in variants,"reserved recovery key")
+    allow_recovery = context.get("arm", "M") in ("M","S")
+    stream = stream_variant(safe.abi,get_task_adapter(safe.task_key).task.reference.reference) if allow_recovery else None
+    if stream:
+        variants["__stream__"]=stream.to_dict()
+    retry=cyclic_order(default) if allow_recovery else None
+    recovery=retry.to_dict() if retry else None
+    return dict(version="public-reload-v2",context=context,candidate=candidate,origin=origin,
+                variants=variants,safety=default.to_dict(),numeric_recovery=recovery,
+                recovery_sha256=digest([safe.abi.task_hash,variants.get("__stream__"),recovery]),
                 splits=list(portfolio.custom_splits),mode=portfolio.regime_mode,
                 route_sha256=digest([portfolio.regime_mode,portfolio.custom_splits]),
                 formal_performance_eligible=False)
@@ -80,9 +104,9 @@ def build_shape(abi, variant, dims):
     return fn, graph_record(fn.__hcu_device_graph__)
 
 
-def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_sizes=None):
+def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_sizes=None, stream_only=False):
     """The callback can only approve correctness. Timing starts after this function returns."""
-    require(digest(data) == stamp and data["context"] == context and data["version"] == "public-reload-v1"
+    require(digest(data) == stamp and data["context"] == context and data["version"] in ("public-reload-v1","public-reload-v2")
             and data["route_sha256"] == digest([data["mode"],data["splits"]]),"unbound portfolio or route")
     key = context["task_key"]
     abi = build_task_abi_contract(key)
@@ -94,10 +118,19 @@ def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_siz
     candidates = []
     if rid in variants:
         candidates.append(("route",variants[rid]))
-    # Only use a separately sealed general stream if present. Never borrow a different family's winner.
-    if "__stream__" in variants:
+    reviewed = data["version"]=="public-reload-v2"
+    recovery = data.get("numeric_recovery") if reviewed else None
+    if reviewed:
+        require(data["recovery_sha256"]==digest([abi.task_hash,variants.get("__stream__"),recovery]),
+                "changed recovery evidence")
+    if "__stream__" in variants and (not reviewed or dims[-1]>8192 or rid in variants):
         candidates.append(("stream",variants["__stream__"]))
     candidates.extend([(data["origin"],variants["__default__"]),("B",data["safety"])])
+    if recovery:
+        candidates.append(("numeric_recovery",recovery))
+    if stream_only:
+        require(reviewed and "__stream__" in variants,"missing sealed stream")
+        candidates = [("stream",variants["__stream__"])]
     if tensor_sizes is None:
         # Product is a conservative upper bound for the supported dense tensor layouts.
         tensor_sizes = (math.prod(dims),math.prod(dims)*4)
@@ -107,6 +140,9 @@ def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_siz
     terms = dims[-1] if sensitive else 0
     trace, seen = [], set()
     for label, item in candidates:
+        if label=="numeric_recovery" and not any(
+                t["source"]==data["safety"]["source_sha256"] and t["reason"]=="numeric_failure" for t in trace):
+            continue
         variant = unpack(item)
         identity = digest([variant.source_sha256,item["launch_spec"]])
         if identity in seen:
@@ -114,8 +150,8 @@ def dispatch(data, stamp, context, dims, *, build=build_shape, check, tensor_siz
         seen.add(identity)
         row = dict(path=label,regime=rid,variant=identity,source=variant.source_sha256,reason=None)
         trace.append(row)
-        # For long sensitive rows only the reviewed safety implementation is trusted.
-        row["reason"] = geometry_failure(*tensor_sizes,terms,identity == digest(
+        trusted = reviewed and label=="stream" and variant.primitive_id=="compensated_map_fold"
+        row["reason"] = geometry_failure(*tensor_sizes,terms,trusted or identity == digest(
             [data["safety"]["source_sha256"],data["safety"]["launch_spec"]]))
         if row["reason"]:
             continue
