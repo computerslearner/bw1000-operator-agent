@@ -47,12 +47,12 @@ def verify_pair(folder, a, b, targets, placement, seen):
     return data
 
 
-def charge_step(step, budget, state, prior):
+def charge_step(step, budget, state, prior, *, shape_count=10):
     calls = [read(p) for p in step.rglob("request-state.json")]
     frontier = dict(prior)
     frontier["requests"] += len(calls)
     frontier["tokens"] += sum(x["prompt_tokens"] + x["completion_tokens"] for x in calls)
-    frontier["builds"] += 10 * len(list(step.rglob("eval_receipt.json")))
+    frontier["builds"] += shape_count * len(list(step.rglob("eval_receipt.json")))
     for file in step.rglob("pair.json"):
         cost = len(read(file)["ids"]) * sum((file.parent / (k + ".json")).exists() for k in LABELS)
         frontier["shape_windows"] += cost
@@ -67,7 +67,7 @@ def expected_offer(port, b, history, offered, limits, prior, profile, arm, ancho
     require(frozen["limits"] == limits and all(frozen[k] == v for k, v in prior.items())
             and not frozen["unknown_usage"] and 0 <= frozen["rechecks"] <= 2,
             "unearned budget or inconsistent limits")
-    ledger = Ledger(Limits(**limits), clock=lambda: frozen["elapsed"], start_time=0)
+    ledger = Ledger(Limits(**limits), clock=lambda: frozen["elapsed"], start_time=0, shape_count=len(anchor["wall"]))
     for name in (*prior.keys(), "rechecks"):
         setattr(ledger, name, frozen[name])
     pool = split_pool(port, b, history)
@@ -363,12 +363,12 @@ def audit_turn(out, ctx, budget, port, b, anchor, history, profile, states, prev
                     and not {"duplicate_device_code", "unchanged_route"}.intersection(record.get("reasons", [])),
                     "promotion or graph verdict without validation")
     if index == 8 and (out / "prefix-08/eval_receipt.json").exists():
-        previous["builds"] += 10
-    updated = charge_step(step, record["budget"], budget, previous)
+        previous["builds"] += len(anchor["wall"])
+    updated = charge_step(step, record["budget"], budget, previous, shape_count=len(anchor["wall"]))
     return record, updated, stamp, marker, facts
 
 
-def trial_evidence(step, task, pci, fact):
+def trial_evidence(step, task, pci, fact, *, shape_count=10):
     """A submitted proposal may be a no-op, and a split can require a build without asking Coder."""
     trials = list(step.glob("code-*/challenge/trial/eval_receipt.json"))
     split = step / "split/trial/eval_receipt.json"
@@ -385,7 +385,7 @@ def trial_evidence(step, task, pci, fact):
                 "unbound trial evaluation")
         if raw["compile"]["status"] == "passed":
             builds = raw["compile"]["shapes"]
-            require(len(builds) == 10 and all(b["status"] == "passed" and b["launch_backend"] == "prepared"
+            require(len(builds) == shape_count and all(b["status"] == "passed" and b["launch_backend"] == "prepared"
                                               for b in builds), "partial trial build")
             compiled += 1
         if raw["status"] == "provisional_pass":
@@ -499,7 +499,7 @@ def trajectory(out, *, partial=False):
     else:
         allowed = not flags
     require(allowed == final["release"] == guard["state"].startswith("verified"), "wrong release permission")
-    usage = charge_step(out, run["usage"], limits, {k: 0 for k in paid})
+    usage = charge_step(out, run["usage"], limits, {k: 0 for k in paid}, shape_count=len(anchor["wall"]))
     rechecks = sum(x.get("rechecks", 0) for x in history) + int("pair" in guard)
     require(rechecks == final["ledger"]["rechecks"] <= 2 and len(seen) ==
             len(list(out.rglob("five_windows.json"))) * 5, "unaccounted measurement")
@@ -512,7 +512,7 @@ def trajectory(out, *, partial=False):
         row["precheck_duplicate_knobs"] = sum(a.get("stage") == "precheck_duplicate_knobs"
                                                for a in item.get("attempts", []))
         step = out / f"round-{item['round']:02d}"
-        row.update(trial_evidence(step, task, ctx["pci"], fact))
+        row.update(trial_evidence(step, task, ctx["pci"], fact, shape_count=len(anchor["wall"])))
         row["retained"] = []
         if fact:
             row.update(diff=fact["source_diff"], executed=fact["executed_shapes"],

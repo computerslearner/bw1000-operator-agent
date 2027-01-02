@@ -532,7 +532,8 @@ def implement(*, engine, transport, context, current, receipt, anchor, offer, hi
     if action == "split":
         verify()
         proposal, key, option = build_split(current, receipt, locked, history, arm=arm)
-        budget.check_round(10, dual=receipt["candidate_id"] != anchor["candidate_id"], requests=0, domain_size=10)
+        n = len(anchor["wall"])
+        budget.check_round(n, dual=receipt["candidate_id"] != anchor["candidate_id"], requests=0, domain_size=n)
         record.update(split_key=key, split_evidence=option)
         installed, error = run_challenge(
             engine=engine, current=current, receipt=receipt, anchor=anchor, trial=proposal, context=context,
@@ -700,7 +701,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
     if channel == "slot":
         current, anchor = pilot_slot_start(engine, current, anchor, out, context)
         marker = out / "slot-start.json"
-    budget = Ledger(limits, start_time=start_time, thinking=context.get("thinking"))
+    budget = Ledger(limits, start_time=start_time, thinking=context.get("thinking"), shape_count=len(anchor["wall"]))
     if m2 and not context.get("planner"):
         budget.build()  # Fresh C0 timing belongs to this arm's existing budget.
     if hardware:
@@ -800,7 +801,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         if turn == 8 and not pilot and not stop.startswith("budget:") and stop != "model_failure":
             # An independent read-only milestone. Scores must not feed the next decision.
             try:
-                budget.ensure(builds=10, seconds=limits.final_seconds / 2)
+                budget.ensure(builds=budget.shape_count, seconds=limits.final_seconds / 2)
                 budget.build()
                 prefix, status = evaluate(engine, current, out / "prefix-08", reference=read(receipt["report"]))
                 require(status.passed and prefix["candidate_id"] == receipt["candidate_id"]

@@ -59,7 +59,7 @@ def shape_metrics(wall):
 def task_metrics(key, r, ref, init):
     wall, times = r["wall"], r["full_call_us"]
     expected = {x["shape_id"] for x in task_shapes(key)}
-    require(expected == set(wall) == set(times) == set(init["full_call_us"]) and len(expected) == 10,
+    require(expected and expected == set(wall) == set(times) == set(init["full_call_us"]),
             "expected all ten task shapes")
     require(r["environment"] == ref["stages"]["final"]["environment"] == init["environment"]
             and r["commit"] == ref["commit"] == init["commit"], "different device, input or build")
@@ -191,15 +191,15 @@ def panel(origins, searches, references, *, core_only=False):
     pass_conditions = None
     if not core_only:
         common_ok = bool(common) and (median(d["vs_v7"] for d in intersection) >= gates["relative_to_frozen"]
-                and median(d["below"] - d["v7"]["below"] for d in intersection) <= 0
-                and median(d["hit"] for d in intersection) >= 0.9 * 10 * len(common))
+                and all(d["below"] == 0 for d in intersection)
+                and median(d["hit"]/d["shapes"] for d in intersection) >= 0.9)
         pass_conditions = {
             "available": all(not d["unreleased"] for d in draws),
             "autonomous": stats["autonomous"]["min"] >= gates["autonomous_per_draw"]
                           and min(counts.values()) >= gates["autonomous_per_task"],
             "hits": stats["hit"]["median"] >= gates["hit"],
             "vs_v7": stats["vs_v7"]["median"] >= gates["relative_to_frozen"],
-            "below": median(d["below"] - d["v7"]["below"] for d in draws) <= 0,
+            "below": all(d["below"] == 0 for d in draws),
             "common": common_ok,
             "consistent_arms": all(p["status"] in ("measured", "no_common_C0") for p in paired),
             "no_confirmed_losses": not any(r.get("terminal") == "confirmed_loss" for r in searches),

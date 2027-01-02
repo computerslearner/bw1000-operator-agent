@@ -36,3 +36,24 @@ def test_thinking_transport_and_charges(tmp_path, mode, reason):
         assert data["charged_tokens"] == (100-(reason or 0))
         assert within_budget(dict(seconds=600,tokens=100),data,10)
     ledger.ensure(tokens=100)
+
+
+@pytest.mark.parametrize("n", [4,10,18])
+def test_build_and_final_reserve_matches_actual_shape_count(n):
+    from agent.hip_forge_schedule import StopBudget
+    limits=Limits(3,10,50000,600,60,30,2000,n*2)
+    ledger=Ledger(limits,shape_count=n)
+    ledger.build()
+    assert ledger.builds == n
+    with pytest.raises(StopBudget):
+        ledger.ensure(builds=1)
+    ledger.build(final=True)
+    assert ledger.builds == 2*n
+
+
+def test_unregistered_shape_population_budget():
+    from agent.hip_forge_protocol import cohort, allowances
+    cfg=cohort()
+    limits=allowances(cfg,"development_contract",groups={"generic":list(range(17))})
+    assert limits["groups"]==1 and limits["search"]["rounds"]==6
+    assert limits["search"]["builds"] >= 17*5*2

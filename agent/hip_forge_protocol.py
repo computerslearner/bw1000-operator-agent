@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 import json
+import math
 from pathlib import Path
 import time
 
@@ -52,14 +53,20 @@ def arms(config, task, index):
     return list(config["arm_order"][index]) if task in config["core"] else ["M"]
 
 
-def allowances(config, task):
-    groups = partition_task_shapes(task, task_shapes(task))
-    band = config["bands"][str(len(groups))]
-    require(1 <= max(map(len, groups.values())) <= 4, "unbudgeted initial grouping")
+def allowances(config, task, *, groups=None):
+    if groups is None:
+        groups = partition_task_shapes(task, task_shapes(task))
+    require(groups and all(groups.values()), "empty initial grouping")
+    bands = config["bands"]
+    group_band = min(map(int,bands), key=lambda k: abs(k-len(groups)))
+    band = bands[str(group_band)]
+    # Existing bands are calibrated on the public panel. Scale only shape-dependent costs.
+    scale = sum(map(len,groups.values())) / len(task_shapes(config["core"][0]))
     cap = round_limit(len(groups))
     limit = Limits(cap, band["requests"], band["tokens"],
-                   cap * band["round_seconds"] + band["final_seconds"],
-                   band["final_seconds"], band["round_seconds"], band["shape_windows"], band["builds"])
+                   cap * band["round_seconds"] + math.ceil(band["final_seconds"]*scale),
+                   math.ceil(band["final_seconds"]*scale), band["round_seconds"],
+                   math.ceil(band["shape_windows"]*scale), math.ceil(band["builds"]*scale))
     return {"config": digest(config), "groups": len(groups), "search": asdict(limit),
             "generation": {"requests": config["origin_requests"], "tokens": config["origin_tokens"],
                            "seconds": band["origin_seconds"]}}

@@ -41,8 +41,11 @@ class Limits:
 
 class Ledger(TokenAccount):
     """Count attempts, including failed dispatches. Unknown usage prevents a fresh call."""
-    def __init__(self, limits, *, clock=time.monotonic, start_time=None, thinking=None):
+    def __init__(self, limits, *, clock=time.monotonic, start_time=None, thinking=None, shape_count=None):
         self.limits, self.clock = limits, clock
+        # Legacy receipt replay predates the explicit population in the live search.
+        self.shape_count = 10 if shape_count is None else shape_count
+        require(type(self.shape_count) is int and self.shape_count > 0, "missing evaluation population")
         self.start = clock() if start_time is None else start_time
         self.requests = self.tokens = self.rechecks = self.shape_windows = self.builds = 0
         self.init_tokens(thinking)
@@ -59,7 +62,7 @@ class Ledger(TokenAccount):
             ("time", elapsed + seconds + (0 if final else cap.final_seconds), cap.seconds),
             ("requests", self.requests + requests, cap.requests),
             ("tokens", (self.tokens if self.thinking is None else self.charged_tokens) + tokens, cap.tokens),
-            ("builds", self.builds + builds + (0 if final else 10), cap.builds),
+            ("builds", self.builds + builds + (0 if final else self.shape_count), cap.builds),
             ("shape_windows", self.shape_windows + windows, cap.shape_windows),
             ("unknown_usage", int(self.unknown and not final), 0),
         ):
@@ -75,7 +78,7 @@ class Ledger(TokenAccount):
         if domain_size is not None and self.rechecks < 2:
             windows += 5 * total
         runs = 4 if domain_size is not None else 2
-        self.ensure(requests=requests, tokens=2048 * requests, builds=10 * runs + 2 * windows,
+        self.ensure(requests=requests, tokens=2048 * requests, builds=self.shape_count * runs + 2 * windows,
                     seconds=self.limits.challenge_seconds, windows=windows)
 
     def window(self, size, *, final=False):
@@ -83,7 +86,8 @@ class Ledger(TokenAccount):
         self.shape_windows += size
         self.builds += 2 * size
 
-    def build(self, size=10, final=False):
+    def build(self, size=None, final=False):
+        size = self.shape_count if size is None else size
         self.ensure(builds=size, final=final)
         self.builds += size
 
