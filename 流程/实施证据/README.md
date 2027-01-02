@@ -1,5 +1,20 @@
 # 毕设工程证据与外部依赖索引
 
+<a id="step4-d-23b7e63"></a>
+## Step 4 正式实验 · Checkpoint D
+
+2027-01-02 22:06:09 北京时间锁定系统 `23b7e630bf3605b0e8058f1253256c1059c89f5d`。仅修正离线传输测试断言的 `94111f4` 不改变候选系统。本节依照[锁前登记](../../tasks/plan.md#hip-forge-qwen-v7v2)区分系统封存和第 6 节实验达标情况。开发期两个已披露的慢点按原观测保留，旧卡缺测不补入主表。
+
+运行根为 BW1000 的 `/srv/hlk-learning/hip-forge-qwen-v7v2`。只读 `checkpoint-d/manifest.json` 的 SHA-256 为 `902c390ee14a659c04e2d8f6cdd46d57a8b61a7e4a6cbfbfee5bf93adcbb5415`。以此独立核对 [本地清单](../../results/engineering/hip-forge-qwen-v7v2/verification/step4-q08-23b7e63.json) 与服务器清单。原始收据保留在服务器。418 项 Q08 文件摘要、两套部署身份、各卡校准、192 个正式入口、12 个反馈回放位置及执行顺序均已登记。启动器及清单权限均为 0400。
+
+| 验证 | 证据与结果 |
+|---|---|
+| 复建与身份 | `q08-d-main/observations` 下的 `environment.json`、`weights.log`、`redirects.json`。145 个模型文件逐项核验，旧错绑 11/11 拦截 |
+| 安全包 | 主集与公开新题分别见 `q08-d-main`、`q08-d-public` 下的 `observations/safety-proof.json`。6、7 号卡按预登记各 7 题，14/14 首验和独立重载通过。五个正式部署重新绑定验证通过 |
+| 负例与路由 | `q08-d-main/observations/q08/evidence.json`。受控拆分未晋升，原包 10/10 重载并重新计时。错父版、错 PCI、破坏快照及替换封包清单均被拒绝。140 项独立环境测试通过，含模拟盲集、K 越权、F 篡改、S/M 及三栏账本 |
+| 离线回归 | `offline-q08-d.json`。1213 通过，26 项失败集合与既有基线一致，HIP 473 项全过。首次断言不匹配的记录仍在 `q08-tests.xml`，修正后的独立记录为 `q08-final.xml` |
+| 正式结果 | `step4-evidence` 按阶段和成员记录。Q07a 先由 6 号卡 ReduceSum、7 号卡 MatMul 启动。后续阶段单列。百炼仅 qwen4-max，按现有 Profile 配对同 d0 与评测输入，云端生成请求不含采样 seed |
+
 <a id="hip-forge-qwen-acceptance"></a>
 ## HIP-Forge Qwen3.8 连续开发验收
 
