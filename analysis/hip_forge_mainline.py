@@ -10,7 +10,7 @@ from agent.hip_forge_generation import digest
 from agent.hip_forge_protocol import allowances, cohort, stem, within_budget
 from agent.hip_forge_roles import choices, verify_binding
 from agent.hip_forge_runtime import read, require, restore, sha
-from agent.hip_forge_usage import TokenAccount, request_thinking, split_usage
+from agent.hip_forge_usage import COMPLETION_CAP, REASONING_CAP, TokenAccount, request_thinking, split_usage
 from analysis.hip_forge_evidence import call_times, device, verify_measurement
 from analysis.hip_forge_panel import ratio, shape_metrics
 from analysis.hip_forge_pilot import outcome
@@ -48,10 +48,13 @@ def account(folder,ctx,count):
         role = state["role"]
         cap = state["max_completion_tokens"]
         system, payload, schema = message(req)
-        active = request_thinking(ctx["thinking"],role,schema)
+        active = request_thinking(ctx["thinking"],role,schema,payload)
+        if "thinking_policy" in state and active == "on":
+            require(cap == COMPLETION_CAP and (profile and profile.thinking_channel != "vllm"
+                    or req.get("thinking_token_budget") == REASONING_CAP), "thinking budget drift")
         require(res["model"] == req["model"] == state["model"] == ctx["model"]
                 and state.get("thinking_policy",state["thinking"]) == ctx["thinking"]
-                and state["thinking"] == active and 0 < cap <= 16384
+                and state["thinking"] == active and 0 < cap <= COMPLETION_CAP
                 and res["choices"][0]["finish_reason"] == state["finish_reason"]
                 and all(raw[k] == state[k] for k in ("prompt_tokens","completion_tokens"))
                 and all(state[k] == v for k,v in split_usage(raw).items()),"usage mismatch")

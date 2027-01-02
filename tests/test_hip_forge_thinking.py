@@ -10,7 +10,7 @@ from agent.hip_forge_schedule import Ledger, Limits
 
 
 @pytest.mark.parametrize("role,action,active",[
-    ("judge",None,False),("fixed_judge",None,False),("gen_coder",None,False),
+    ("judge",None,False),("fixed_judge",None,False),("gen_coder",None,True),
     ("gen_debugger",None,True),("coder","instantiate_skeleton",False),
     ("debugger","instantiate_skeleton",False),("coder","custom_hip_patch",True),
     ("single_agent",None,False),("single_agent","slot_patch",True),("format","slot_patch",False)])
@@ -24,13 +24,28 @@ def test_selective_is_per_request_and_not_per_model(tmp_path,role,action,active)
                    choices=[dict(finish_reason="stop",message=dict(content="{}"))])
         with patch("urllib.request.urlopen",return_value=io.BytesIO(json.dumps(raw).encode())):
             model.invoke(role=role,system_prompt="request",user_payload={},schema=spec,
-                         receipt_dir=path,max_tokens=12288)
+                         receipt_dir=path,max_tokens=16384)
         payload=json.loads((path/"request.json").read_text())
         assert payload["chat_template_kwargs"]["enable_thinking"] == active
         state=json.loads((path/"request-state.json").read_text())
         assert state["thinking"] == ("on" if active else "off")
         assert state["thinking_policy"] == "selective"
         assert ("thinking_token_budget" in payload) == active
+        if active:
+            assert payload["thinking_token_budget"] == 8192
+            assert payload["max_completion_tokens"] == state["max_completion_tokens"] == 16384
+
+
+@pytest.mark.parametrize("stage,active",[("gate1_compile","on"),("gate2_numeric","on"),
+                                         ("gate0","off"),("precheck_duplicate_knobs","off")])
+def test_debugger_uses_failure_stage(stage,active):
+    from agent.hip_forge_usage import request_thinking
+    spec={"properties":{"action":{"enum":["instantiate_skeleton"]}}}
+    payload={"current_failure":{"stage":stage}}
+    for role in ("debugger","single_agent"):
+        assert request_thinking("selective",role,spec,payload)==active
+        for forced in ("on","off"):
+            assert request_thinking(forced,role,spec,payload)==forced
 
 
 @pytest.mark.parametrize("mode,reason", [("on", 80), ("off", 0), ("on", None)])
@@ -44,10 +59,10 @@ def test_thinking_transport_and_charges(tmp_path, mode, reason):
     gen = ChargedGenerator(model, limits, 0, clock=lambda:0)
     with patch("urllib.request.urlopen",return_value=io.BytesIO(json.dumps(raw).encode())):
         gen.invoke(role="gen_coder", system_prompt="code", user_payload={}, schema={},
-                   receipt_dir=tmp_path, max_tokens=12288)
+                   receipt_dir=tmp_path, max_tokens=16384)
     payload=json.loads((tmp_path/"request.json").read_text())
     assert payload["chat_template_kwargs"]["enable_thinking"] == (mode=="on")
-    assert payload["max_completion_tokens"] >= 12288
+    assert payload["max_completion_tokens"] == 16384
     assert "private" not in (tmp_path/"response.json").read_text()
     state=json.loads((tmp_path/"request-state.json").read_text())
     ledger=Ledger(Limits(4, 8, 200, 600, 120, 90, 100, 100),thinking=mode)

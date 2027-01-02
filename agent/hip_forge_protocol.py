@@ -8,7 +8,7 @@ from pathlib import Path
 import time
 
 from agent.hip_forge_generation import digest
-from agent.hip_forge_usage import MODES, TokenAccount
+from agent.hip_forge_usage import MODES, TokenAccount, panel_limit
 from agent.hip_forge_runtime import read, require, sha
 from agent.hip_forge_schedule import Limits, StopBudget, round_limit
 from optimization.hip_multishape import partition_task_shapes
@@ -95,7 +95,7 @@ def plan(args, root=ROOT):
     mode, arm = args["experiment"], args.get("arm")
     thinking = args.get("thinking")
     require(thinking is None or thinking in MODES, "invalid thinking setting")
-    require(args.get("seed") is None and args["mode"] == "body" and args["max_tokens"] == (12288 if thinking else 4096)
+    require(args.get("seed") is None and args["mode"] == "body" and args["max_tokens"] == panel_limit(thinking,arm)
             and args["card"] == placement["card"] and mode in ("search", "generation")
             and Path(args["safety"]).resolve() == (run.parent / placement["safety"]).resolve(),
             "unregistered setup")
@@ -103,6 +103,14 @@ def plan(args, root=ROOT):
     prefix = stem(key, index)
     origin = panel / (prefix + "origin")
     planner = args.get("planner")
+    pin = args.get("paired_origin_sha256")
+    if pin is not None:
+        require(mode == "search" and arm == "M2" and planner == "hw_bottleneck" and thinking == "off"
+                and args.get("start"), "cross-deployment confirmation is a developer control only")
+        origin = Path(args["start"]).resolve()
+        require(origin.parents[2].parent == run.parent and origin.parents[2] != run
+                and origin == origin.parents[2]/"observations/q07"/(prefix+"origin")
+                and sha(origin/"result.json") == pin, "unbound or foreign generation")
     mainline = mode == "search" and arm in ("M","K","F","S") and (thinking or planner)
     if mainline:
         require(planner == "hw_bottleneck" and thinking and not args["profile_initial"],
@@ -137,7 +145,9 @@ def plan(args, root=ROOT):
         ctx = result["context"]
         require(ctx["task_key"] == key and ctx["index"] == index and ctx["seed"] == samples[index]
                 and ctx["pci"] == placement["pci"] and ctx["cohort"] == digest(config) and "arm" not in ctx
-                and ctx["commit"] == args["commit"] and result["within_budget"]
+                and (ctx["commit"] == args["commit"] if pin is None else
+                     ctx["commit"] != args["commit"] and result.get("formal_performance_eligible") is False)
+                and result["within_budget"]
                 and result["initial"]["autonomous"] and result["initial"]["origin"] == "C0",
                 "incompatible paired draw")
         if thinking:

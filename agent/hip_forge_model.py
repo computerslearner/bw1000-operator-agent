@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
+from agent.hip_forge_usage import COMPLETION_CAP, REASONING_CAP
 
 
 class FormatError(ValueError):
@@ -27,7 +28,7 @@ class ModelProfile:
     sampling: tuple[str, ...] = ("temperature","seed")
     thinking_channel: str = "vllm"
     token_field: str = "max_completion_tokens"
-    completion_cap: int = 16384
+    completion_cap: int = COMPLETION_CAP
     timeout_s: int = 900
     retries: int = 0
 
@@ -42,7 +43,7 @@ class ModelProfile:
             raise ValueError("unknown thinking protocol")
         if set(self.sampling)-{"seed","temperature"} or self.token_field not in ("max_tokens","max_completion_tokens"):
             raise ValueError("invalid provider parameters")
-        if self.timeout_s <= 0 or self.retries < 0 or self.completion_cap <= 0:
+        if self.timeout_s <= 0 or self.retries < 0 or not 0 < self.completion_cap <= COMPLETION_CAP:
             raise ValueError("invalid request bounds")
 
     def headers(self):
@@ -61,7 +62,7 @@ class ModelProfile:
         if self.thinking_channel=="vllm":
             body["chat_template_kwargs"]={"enable_thinking":thinking=="on"}
             if thinking=="on":
-                body["thinking_token_budget"]=min(4096,body[self.token_field]//2)
+                body["thinking_token_budget"]=min(REASONING_CAP,body[self.token_field]//2)
         elif self.thinking_channel=="deepseek":
             body["thinking"]={"type":"enabled" if thinking=="on" else "disabled"}
         if self.format=="strict_json_schema":

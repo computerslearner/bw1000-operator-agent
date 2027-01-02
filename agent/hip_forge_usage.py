@@ -2,15 +2,26 @@
 
 
 MODES = ("on","off","selective")
+COMPLETION_CAP = 16384
+REASONING_CAP = 8192
 
 
-def request_thinking(policy, role, schema):
+def panel_limit(policy, arm):
+    if policy is None:
+        return 4096
+    # Retain the exact off-only developer comparison protocol.
+    return 12288 if arm == "M2" and policy == "off" else COMPLETION_CAP
+
+
+def request_thinking(policy, role, schema, payload=None):
     """Classify a request from its executable permission, including the single-agent arm."""
     if policy != "selective":
         return policy
     action = schema.get("properties",{}).get("action",{}).get("enum",[])
     rewrite = role in ("coder","debugger","single_agent") and action in (["slot_patch"],["custom_hip_patch"])
-    return "on" if role == "gen_debugger" or rewrite else "off"
+    stage = ((payload or {}).get("current_failure") or {}).get("stage","")
+    repair = role in ("debugger","single_agent") and stage.startswith(("gate1_", "gate2_"))
+    return "on" if role in ("gen_coder","gen_debugger") or rewrite or repair else "off"
 
 
 def split_usage(usage):

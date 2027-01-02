@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 
 from agent.hip_forge_generation import save
+from agent.hip_forge_usage import COMPLETION_CAP
 from agent.hip_forge_model import registered
 from agent.hip_forge_protocol import ChargedGenerator
 from agent.hip_forge_runtime import require
@@ -23,7 +24,7 @@ def handshake(profile, task, thinking, out):
               "required":["rank"],"additionalProperties":False}
     reply = transport.invoke(role="handshake", system_prompt="Return JSON with rank equal to the length of dimensions.",
                              user_payload={"dimensions":shape},schema=schema,receipt_dir=out/"request",
-                             max_tokens=12288)
+                             max_tokens=COMPLETION_CAP)
     paid = transport.accounting()
     ok = reply.parsed["rank"] == len(shape) and not paid["unknown_usage"]
     save(out/"handshake.json",dict(task=task,model=profile.model_id,format=profile.format,thinking=thinking,

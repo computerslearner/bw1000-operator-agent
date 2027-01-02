@@ -105,6 +105,8 @@ def shared_start(engine, context, folder, out, *, pilot=False):
     from optimization.hip_geometry_routing import verify_routes
 
     path = Path(folder).resolve(strict=True)
+    if context.get("paired_origin_sha256"):
+        require(sha(path / "result.json") == context["paired_origin_sha256"], "changed paired generation")
     origin_run = read(path / "result.json")
     old = read(path / "context.json")
     origin = read(path / "origin.json")

@@ -478,13 +478,13 @@ class OpenAICompatTransport:
                 "json_schema": {"name": f"hip_skeleton_{role}", "strict": True, "schema": dict(schema)},
             },
         }
-        from agent.hip_forge_usage import request_thinking
-        active = request_thinking(self.thinking, role, schema)
+        from agent.hip_forge_usage import COMPLETION_CAP, REASONING_CAP, request_thinking
+        active = request_thinking(self.thinking, role, schema, user_payload)
         if active is not None:
             body["chat_template_kwargs"] = {"enable_thinking": active == "on"}
-            body["max_completion_tokens"] = body.pop("max_tokens")
+            body["max_completion_tokens"] = min(COMPLETION_CAP, body.pop("max_tokens"))
             if active == "on":
-                body["thinking_token_budget"] = 4096
+                body["thinking_token_budget"] = min(REASONING_CAP, body["max_completion_tokens"]//2)
         if self.seed is not None:
             body["seed"] = int(self.seed)
         if self.profile is not None:

@@ -9,8 +9,8 @@ def test_profile_registry():
     for name in ("deepseek-chat","deepseek-reasoner"):
         profile = registered(name)
         req = profile.request("judge","system",{},SPEC,seed=9,temperature=.2,
-                              max_tokens=12288,thinking="on")
-        assert "seed" not in req and req["max_tokens"] == 12288
+                              max_tokens=65536,thinking="on")
+        assert "seed" not in req and req["max_tokens"] == 16384
         assert ("temperature" in req) == (name=="deepseek-chat")
 
 SPEC = {"type": "object", "properties": {"choice": {"type": "string", "enum": ["read","write"]}},
@@ -39,9 +39,9 @@ def test_protocol_only(style,monkeypatch):
 
 def test_vllm_and_permissions_are_separate():
     q=ModelProfile("http://127.0.0.1:8003/v1","qwen")
-    body=q.request("coder","system",{},SPEC,seed=0,temperature=.2,max_tokens=12288,thinking="on")
+    body=q.request("coder","system",{},SPEC,seed=0,temperature=.2,max_tokens=16384,thinking="on")
     assert body["temperature"]==.2 and body["seed"]==0
-    assert body["chat_template_kwargs"]["enable_thinking"] and body["thinking_token_budget"]==4096
+    assert body["chat_template_kwargs"]["enable_thinking"] and body["thinking_token_budget"]==8192
     assert body["response_format"]["json_schema"]["schema"]==SPEC
     with pytest.raises(TypeError):
         ModelProfile(**{**vars(q),"hint":"faster"})

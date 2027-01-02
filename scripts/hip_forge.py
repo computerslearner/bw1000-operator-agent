@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.request import build_opener, ProxyHandler
 
 from agent.hip_forge_generation import generate, save
+from agent.hip_forge_usage import COMPLETION_CAP, panel_limit
 from agent.hip_forge_runtime import evaluate, read, require, restore, sha, snapshot, verify_safety
 from agent.hip_skeleton_agent import LiveBW1000EvaluationEngine, OpenAICompatTransport
 from optimization.hip_live_runner import admit_bw1000_compute_card
@@ -319,6 +320,8 @@ def worker(args):
         context.update(cohort=args["cohort"], index=args["index"])
         if args["experiment"] == "search":
             context["arm"] = args["arm"]
+            if args.get("paired_origin_sha256"):
+                context["paired_origin_sha256"] = args["paired_origin_sha256"]
             if args.get("p0"):
                 context.update(p0=args["p0"],origin_thinking=args["origin_thinking"])
             if args.get("planner"):
@@ -406,6 +409,7 @@ def main(argv=None):
     parser.add_argument("--task", required=True)
     parser.add_argument("--experiment", choices=["generation", "reference", "windows", "routing", *START_PROBES], default="generation")
     parser.add_argument("--start", help="Sealed initial generation directory, same task/seed/card")
+    parser.add_argument("--paired-origin-sha256", help="Pin original generation for a developer rollback control")
     parser.add_argument("--mode", choices=["raw", "body"], default="body")
     parser.add_argument("--card", type=int, choices=sorted(CPU), required=True)
     sampling = parser.add_mutually_exclusive_group(required=True)
@@ -431,14 +435,14 @@ def main(argv=None):
     require(not args.origin_thinking or args.experiment == "search" and args.arm != "M2",
             "origin override only applies to paired mainline search")
     if args.max_tokens is None:
-        args.max_tokens = 12288 if args.thinking else 4096
+        args.max_tokens = panel_limit(args.thinking,args.arm)
     if args.model_profile:
         from agent.hip_forge_model import registered
         registered(args.model_profile)
         require(args.thinking and args.experiment in ("generation","search"), "explicit mode required")
     require((args.experiment in START_PROBES) == bool(args.start), "unexpected or missing starting point")
     commit, tasks = deployment(ROOT)
-    require(args.task in tasks and 0 < args.max_tokens <= 12288, "invalid task or token limit")
+    require(args.task in tasks and 0 < args.max_tokens <= COMPLETION_CAP, "invalid task or token limit")
     out = args.out.resolve()
     request = {**vars(args), "out": str(out), "safety": str(args.safety.resolve()),
                "commit": commit, "shape_hash": tasks[args.task][1]}
@@ -446,7 +450,8 @@ def main(argv=None):
         from agent.hip_forge_protocol import plan
         request = plan(request)
     else:
-        require(args.experiment != "search" and not args.arm and not args.planner, "panel requires a sealed sample")
+        require(args.experiment != "search" and not args.arm and not args.planner
+                and args.paired_origin_sha256 is None, "panel requires a sealed sample")
     out.mkdir(parents=True, exist_ok=False)
     save(out / "request-plan.json", request)
     selected, env = admit_bw1000_compute_card(out / "device-selection.json",

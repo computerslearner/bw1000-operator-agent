@@ -697,7 +697,7 @@ def run_search(engine, transport, args, context, out, limits, *, pilot=False, st
         current, anchor = pilot_slot_start(engine, current, anchor, out, context)
         marker = out / "slot-start.json"
     budget = Ledger(limits, start_time=start_time, thinking=context.get("thinking"), shape_count=len(anchor["wall"]))
-    if m2 and not context.get("planner"):
+    if m2 and (not context.get("planner") or context.get("paired_origin_sha256")):
         budget.build()  # Fresh C0 timing belongs to this arm's existing budget.
     if hardware:
         from agent.hip_forge_bottleneck import HARDWARE, THRESHOLDS, attach_profiles, pmc_extras, workloads

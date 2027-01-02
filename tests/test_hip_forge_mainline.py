@@ -19,7 +19,7 @@ def test_mainline_accepts_exact_start_and_mode(tmp_path, arm, thinking, origin):
     save(start/"result.json",dict(context=context,within_budget=True,initial=dict(
         autonomous=origin=="C0",origin=origin)))
     args=dict(mode="body",commit="new",task=key,index=0,card=placement["card"],arm=arm,thinking=thinking,
-              experiment="search",max_tokens=12288,planner="hw_bottleneck",start=str(start),profile_initial=False,
+              experiment="search",max_tokens=16384,planner="hw_bottleneck",start=str(start),profile_initial=False,
               safety=str(tmp_path/placement["safety"]),out=str(prefix)+arm+"-"+thinking)
     with patch("agent.hip_forge_protocol.private_draws",return_value=[1,2,3]):
         r=plan(args,root)
@@ -32,6 +32,29 @@ def test_mainline_accepts_exact_start_and_mode(tmp_path, arm, thinking, origin):
 def test_restricted_menu_never_discovers_loop_edit():
     perms={"family":["catalog/vec_width=4","slot_patch/test","custom_hip_patch"]}
     assert hw_menu(None,perms,[],stage=2,arm="K")=={"family":["catalog/vec_width=4"]}
+
+
+def test_rollback_confirmation_needs_pinned_generation_and_exact_device(tmp_path):
+    from agent.hip_forge_runtime import sha
+    cfg = cohort()
+    key = cfg["core"][0]
+    place = cfg["tasks"][key]
+    repo = tmp_path/"new/repo"
+    prefix = key+"-d0-"
+    origin = tmp_path/"pilot/observations/q07"/(prefix+"origin")
+    ctx = dict(commit="old",task_key=key,seed=1,pci=place["pci"],cohort=digest(cfg),index=0,thinking="off")
+    save(origin/"result.json",dict(context=ctx,within_budget=True,formal_performance_eligible=False,
+                                  initial=dict(autonomous=True,origin="C0")))
+    args = dict(mode="body",commit="new",task=key,index=0,card=place["card"],arm="M2",thinking="off",
+                experiment="search",max_tokens=12288,planner="hw_bottleneck",start=str(origin),profile_initial=False,
+                safety=str(tmp_path/place["safety"]),out=str(repo.parent/"observations/q07"/(prefix+"HW")),
+                paired_origin_sha256=sha(origin/"result.json"))
+    with patch("agent.hip_forge_protocol.private_draws",return_value=[1,2,3]):
+        assert plan(args,repo)["pci"]==place["pci"]
+        for changes in [dict(paired_origin_sha256=None),dict(paired_origin_sha256="wrong"),dict(arm="M"),
+                        dict(thinking="on"),dict(card=3),dict(start=str(origin.parent/(prefix+"HW")))]:
+            with pytest.raises((ValueError,FileNotFoundError)):
+                plan(dict(args,**changes),repo)
 
 
 @pytest.mark.parametrize("task", ["matmul_v1", "reduce_sum_v1", "swiglu_fp16_v1", "residual_rmsnorm_v1"])
