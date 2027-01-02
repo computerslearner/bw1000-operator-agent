@@ -21,6 +21,10 @@ def write(path, data):
 def stage(dest: Path):
     dest = dest.resolve()
     dest.mkdir(parents=True,exist_ok=False)
+    # The assigned PCI and the evaluator's environment digest must match the parent deployment.
+    (dest/"env").mkdir()
+    for name in ("device_mapping.json","environment.json","packages.txt","activate.sh"):
+        shutil.copyfile(ROOT/"env"/name,dest/"env"/name)
     for folder in ("agent","analysis","optimization","runner","scripts","schemas","configs"):
         for source in sorted((ROOT/folder).rglob("*")):
             if (not source.is_file() or source.suffix not in (".json",".py",".h",".hpp")

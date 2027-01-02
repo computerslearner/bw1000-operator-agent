@@ -11,6 +11,8 @@ def test_public_extension_deployment(tmp_path):
     from scripts.hip_forge_extension import stage
     dest = tmp_path/"independent"/"repo"
     stage(dest)
+    for name in ("device_mapping.json","environment.json","packages.txt","activate.sh"):
+        assert (dest/"env"/name).read_bytes()==(ROOT/"env"/name).read_bytes()
     script = """
 from agent.hip_forge_protocol import cohort, allowances
 from agent.hip_forge_actions import actions
