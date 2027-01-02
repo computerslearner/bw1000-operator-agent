@@ -8,6 +8,9 @@ def test_missing_or_budget_stop_never_counts_as_rejection():
     assert outcome({"stop":"budget:time","release":True}) == "budget_stop"
     assert outcome({"stop":"model_failure","release":False}) == "failed"
     assert outcome({"stop":"no_refinement_event","release":True}) == "passed"
+    initial = {"stop":"no_eligible_group","release":True}
+    assert outcome(initial, blocked={"x":"budget","y":"budget"}) == "budget_stop"
+    assert outcome(initial, blocked={"x":"stall_cooldown"}) == "passed"
 
 
 def test_independent_usage_accounting():

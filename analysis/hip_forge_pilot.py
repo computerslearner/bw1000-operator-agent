@@ -12,11 +12,12 @@ from analysis.hip_forge_evidence import call_times, device
 from analysis.hip_forge_panel import ratio, shape_metrics
 
 
-def outcome(initial):
+def outcome(initial, *, blocked=None):
     if initial is None:
         return "missing"
     stop = initial.get("stop", "")
-    if stop.startswith("budget:"):
+    if stop.startswith("budget:") or (stop == "no_eligible_group" and blocked
+                                      and set(blocked.values()) == {"budget"}):
         return "budget_stop"
     if stop == "model_failure" or not initial.get("release", False):
         return "failed"
@@ -120,7 +121,10 @@ def pilot(root: Path, task: str, index: int):
                 require(lock["context"] == ctx and lock["parent_bundle"] == step["parent_id"]
                         and lock["round"] == i and lock["offer"] == digest(read(turn/"offer.json"))
                         and lock["hypothesis"] == digest(read(turn/"decision.json")), "wrong round binding")
-        row.update(status=outcome(s) if run["within_budget"] else "budget_stop",stop=s["stop"],
+        terminal = folder/f"round-{len(steps)+1:02d}"/"offer.json"
+        blocked = read(terminal)["blocked"] if terminal.is_file() else {}
+        row.update(status=outcome(s, blocked=blocked) if run["within_budget"] else "budget_stop",
+                   stop=s["stop"], terminal_blocked=blocked,
                    released=s["release"], rounds=len(steps), promotions=sum(t["promote"] for t in steps),
                    vs_origin=ratio(times,current), vs_v7=ratio(reference,current) if reference else None,
                    actions=dict(Counter(t.get("action","none") for t in steps)),
